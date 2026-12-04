@@ -1,4 +1,10 @@
 import { Color, MathUtils, Vector3, type Material, type Mesh, type Object3D } from "three";
+import {
+  attachScreenGlow,
+  setScreenGlowAmount,
+  sharedScreenGlow,
+  type ScreenGlow,
+} from "./screen-glow";
 
 /**
  * Luz da cena: "dia" ou "noite". É preferência de quem olha (fica no
@@ -67,6 +73,8 @@ export interface LightSetting {
 export interface BloomSetting {
   intensity: number;
   threshold: number;
+  /** Largura da rampa acima do limiar: o brilho entra aos poucos até `threshold + smoothing`. */
+  smoothing: number;
 }
 
 export interface LightingPreset {
@@ -86,12 +94,18 @@ export interface LightingPreset {
   /** Reflexos dos painéis de luz procedurais (`scene.environmentIntensity`). */
   environmentIntensity: number;
   /**
-   * Bloom (quando a qualidade tem compositor): força do halo e limiar de
-   * luminância, em HDR antes do tone mapping. De dia, o limiar fica acima do
-   * corpo claro das peças e da janela; à noite, abaixo das telas, do RGB e da
-   * lâmpada.
+   * Bloom (quando a qualidade tem compositor): força do halo, limiar de
+   * luminância e rampa, em HDR antes do tone mapping. De dia, o limiar fica
+   * acima do corpo claro das peças e da janela. À noite, fica acima do que a
+   * luz comum produz (o tampo e as peças sob a lâmpada e a tela) e abaixo do
+   * que acende: o centro das telas, o RGB e a lâmpada.
    */
   bloom: BloomSetting;
+  /**
+   * Quanto da área de trabalho desenhada aparece na tela (`screen-glow`), de
+   * 0 (a emissão chapada do GLB) a 1 (o degradê escuro com brilho no meio).
+   */
+  screenGradient: number;
   /** Cor e `emissiveIntensity` de cada material que acende. */
   emissive: Readonly<Record<GlowKind, LightSetting>>;
   /**
@@ -120,7 +134,8 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
     fill: { color: "#d8e0f0", intensity: 2.5 },
     rim: { color: "#e6ecff", intensity: 2.8 },
     environmentIntensity: 0.7,
-    bloom: { intensity: 0.15, threshold: 1.6 },
+    bloom: { intensity: 0.15, threshold: 1.6, smoothing: 0.35 },
+    screenGradient: 0,
     emissive: {
       screen: { color: SCREEN_COLOR, intensity: 0.35 },
       rgb: { color: RGB_COLOR, intensity: 0.6 },
@@ -140,11 +155,12 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
     fill: { color: "#6b58b8", intensity: 0.25 },
     rim: { color: "#8b9fe0", intensity: 0.4 },
     environmentIntensity: 0.12,
-    bloom: { intensity: 1.3, threshold: 0.6 },
+    bloom: { intensity: 2.2, threshold: 1.3, smoothing: 0.3 },
+    screenGradient: 1,
     emissive: {
-      screen: { color: SCREEN_COLOR, intensity: 1.2 },
-      rgb: { color: RGB_COLOR, intensity: 7 },
-      led: { color: LED_COLOR, intensity: 1.8 },
+      screen: { color: SCREEN_COLOR, intensity: 5 },
+      rgb: { color: RGB_COLOR, intensity: 12 },
+      led: { color: LED_COLOR, intensity: 2.2 },
       window: { color: "#22356b", intensity: 0.6 },
     },
     glow: {
@@ -218,7 +234,9 @@ export function mixPresets(
     bloom: {
       intensity: MathUtils.lerp(from.bloom.intensity, to.bloom.intensity, progress),
       threshold: MathUtils.lerp(from.bloom.threshold, to.bloom.threshold, progress),
+      smoothing: MathUtils.lerp(from.bloom.smoothing, to.bloom.smoothing, progress),
     },
+    screenGradient: MathUtils.lerp(from.screenGradient, to.screenGradient, progress),
     emissive: mixRecord(from.emissive, to.emissive, progress),
     glow: mixRecord(from.glow, to.glow, progress),
   };
@@ -262,8 +280,8 @@ const ALL_GLOW_KINDS = ["screen", "rgb", "led", "window"] as const satisfies rea
 
 /**
  * Estado reaproveitado entre quadros, para a sincronização não alocar nada:
- * somas e contagens por tipo, um vetor de rascunho, a função de visita e o
- * último estado de luz posto em cada material.
+ * somas e contagens por tipo, um vetor de rascunho, a função de visita, o
+ * último estado de luz posto em cada material e a textura das telas.
  */
 export interface GlowSyncState {
   readonly centers: GlowCenters;
@@ -272,11 +290,13 @@ export interface GlowSyncState {
   readonly scratch: Vector3;
   /** Material que já recebeu este estado de luz não é ajustado de novo. */
   readonly applied: WeakMap<Material, LightingPreset>;
+  /** A área de trabalho das telas (`screenGradient`). */
+  readonly screenGlow: ScreenGlow;
   preset: LightingPreset | null;
   readonly visit: (object: Object3D) => void;
 }
 
-export function createGlowSyncState(): GlowSyncState {
+export function createGlowSyncState(screenGlow: ScreenGlow = sharedScreenGlow()): GlowSyncState {
   const state: GlowSyncState = {
     centers: {},
     totals: {
@@ -288,6 +308,7 @@ export function createGlowSyncState(): GlowSyncState {
     counts: { screen: 0, rgb: 0, led: 0, window: 0 },
     scratch: new Vector3(),
     applied: new WeakMap(),
+    screenGlow,
     preset: null,
     visit: (object) => {
       if (!isMesh(object)) {
@@ -310,9 +331,10 @@ export function createGlowSyncState(): GlowSyncState {
  * filhas), aplica o estado da luz aos materiais que acendem (achados pelo
  * nome) e devolve o centro das malhas de cada tipo, para as luzes de brilho.
  * Material compartilhado entre malhas é ajustado uma vez só, e só quando o
- * estado de luz muda (a cada quadro de uma troca). Sem nenhum material desses
- * (GLBs antigos ou caixas), não faz nada. Quem chama a cada quadro passa o
- * mesmo `state`, para não alocar.
+ * estado de luz muda (a cada quadro de uma troca). As telas recebem a textura
+ * da área de trabalho, redesenhada quando o `screenGradient` muda. Sem nenhum
+ * material desses (GLBs antigos ou caixas), não faz nada. Quem chama a cada
+ * quadro passa o mesmo `state`, para não alocar.
  */
 export function syncGlowMaterials(
   root: Object3D,
@@ -326,6 +348,9 @@ export function syncGlowMaterials(
   state.preset = preset;
   root.traverseVisible(state.visit);
   state.preset = null;
+  if (state.counts.screen > 0) {
+    setScreenGlowAmount(state.screenGlow, preset.screenGradient);
+  }
 
   for (const kind of ALL_GLOW_KINDS) {
     const count = state.counts[kind];
@@ -343,6 +368,9 @@ function visitMaterial(state: GlowSyncState, mesh: Mesh, material: Material) {
   const kind = glowKindOf(material.name);
   if (!preset || !kind || !isEmissiveMaterial(material)) {
     return;
+  }
+  if (kind === "screen") {
+    attachScreenGlow(mesh.geometry, material, state.screenGlow);
   }
   if (state.applied.get(material) !== preset) {
     applyEmissive(material, preset.emissive[kind]);

@@ -24,11 +24,12 @@ export function useSceneComposer(): ComposerRef | null {
   return use(SceneComposerContext);
 }
 
-/** Põe a força e o limiar do estado de luz no bloom, quando ele existe. */
+/** Põe a força, o limiar e a rampa do estado de luz no bloom, quando ele existe. */
 export function applyBloom(bloom: BloomEffect | null, setting: BloomSetting): void {
   if (bloom) {
     bloom.intensity = setting.intensity;
     bloom.luminanceMaterial.threshold = setting.threshold;
+    bloom.luminanceMaterial.smoothing = setting.smoothing;
   }
 }
 
@@ -36,8 +37,6 @@ export function applyBloom(bloom: BloomEffect | null, setting: BloomSetting): vo
 const AO_COLOR = "#16111c";
 /** Raio do halo, de 0 a 1: suave, sem espalhar pela cena. */
 const BLOOM_RADIUS = 0.7;
-/** Transição do limiar: o brilho entra aos poucos, sem borda dura. */
-const BLOOM_SMOOTHING = 0.35;
 
 interface SceneEffectsProps {
   /** Nulo deixa a cena sem pós-processamento: o canvas desenha e faz o tone mapping. */
@@ -49,9 +48,10 @@ interface SceneEffectsProps {
 /**
  * Oclusão ambiente (N8AO em meia resolução, só no alto), bloom e o tone
  * mapping neutro no fim: o compositor desliga o do renderer. O bloom soma
- * (HDR) e só pega o que passa do limiar: a força e o limiar vêm do estado da
- * luz (`SceneLighting`), alto de dia (quase nada brilha) e baixo à noite (as
- * telas, o RGB e a lâmpada).
+ * (HDR) e só pega o que passa do limiar: a força, o limiar e a rampa vêm do
+ * estado da luz (`SceneLighting`), alto de dia (quase nada brilha) e, à
+ * noite, acima da luz comum e abaixo do que acende (as telas, o RGB e a
+ * lâmpada).
  */
 export function SceneEffects({ settings, composerRef, bloomRef }: SceneEffectsProps) {
   if (!settings) {
@@ -74,7 +74,6 @@ export function SceneEffects({ settings, composerRef, bloomRef }: SceneEffectsPr
         mipmapBlur
         levels={settings.bloomLevels}
         radius={BLOOM_RADIUS}
-        luminanceSmoothing={BLOOM_SMOOTHING}
         blendFunction={BlendFunction.ADD}
       />
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />

@@ -26,6 +26,7 @@ import {
   mixPresets,
   syncGlowMaterials,
 } from "./lighting";
+import { createScreenGlow, desktopColorAt } from "./screen-glow";
 
 const { day, night } = LIGHTING_PRESETS;
 
@@ -161,6 +162,38 @@ describe("transição", () => {
     expect(linearLuminance(window.color) * window.intensity).toBeLessThan(night.bloom.threshold / 4);
   });
 
+  it("à noite o limiar fica acima da luz comum e abaixo do que acende", () => {
+    // Medido no HDR da cena à noite (Vitrine001 e Vitrine002, vista 3/4): o
+    // tampo e o teclado sob a lâmpada e a tela chegam a 1,15; a janela, a 0,35.
+    const litSurfaceMax = 1.15;
+    expect(night.bloom.threshold).toBeGreaterThan(litSurfaceMax + 0.1);
+    const full = night.bloom.threshold + night.bloom.smoothing;
+    // A lâmpada e o RGB passam da rampa inteira.
+    for (const kind of ["led", "rgb"] as const) {
+      const { color, intensity } = night.emissive[kind];
+      expect(linearLuminance(color) * intensity, kind).toBeGreaterThan(full);
+    }
+    // A tela: o centro do brilho passa da rampa; os cantos, escuros, ficam abaixo do limiar.
+    const screen = new Color(night.emissive.screen.color).multiplyScalar(night.emissive.screen.intensity);
+    const at = (u: number, v: number) => {
+      const texel = desktopColorAt(u, v);
+      return 0.2126 * texel.r * screen.r + 0.7152 * texel.g * screen.g + 0.0722 * texel.b * screen.b;
+    };
+    expect(at(0.5, 0.62)).toBeGreaterThan(full);
+    expect(at(0, 0)).toBeLessThan(night.bloom.threshold / 10);
+    expect(at(1, 1)).toBeLessThan(night.bloom.threshold);
+    expect(night.bloom.intensity).toBeGreaterThan(2);
+  });
+
+  it("o dia fica como estava: bloom, emissão da tela e sem degradê", () => {
+    expect(day.bloom).toEqual({ intensity: 0.15, threshold: 1.6, smoothing: 0.35 });
+    expect(day.emissive.screen).toEqual({ color: "#b8c4ff", intensity: 0.35 });
+    expect(day.emissive.rgb.intensity).toBe(0.6);
+    expect(day.emissive.led.intensity).toBe(0.5);
+    expect(day.screenGradient).toBe(0);
+    expect(night.screenGradient).toBe(1);
+  });
+
   it("nos extremos devolve o próprio preset", () => {
     expect(mixPresets(day, night, 0)).toBe(day);
     expect(mixPresets(day, night, 1)).toBe(night);
@@ -181,6 +214,8 @@ describe("transição", () => {
     expect(half.glow.led.intensity).toBeCloseTo((day.glow.led.intensity + night.glow.led.intensity) / 2);
     expect(half.bloom.intensity).toBeCloseTo((day.bloom.intensity + night.bloom.intensity) / 2);
     expect(half.bloom.threshold).toBeCloseTo((day.bloom.threshold + night.bloom.threshold) / 2);
+    expect(half.bloom.smoothing).toBeCloseTo((day.bloom.smoothing + night.bloom.smoothing) / 2);
+    expect(half.screenGradient).toBeCloseTo(0.5);
     expect(half.background).toBe(mixColor(day.background, night.background, 0.5));
     expect(half.background).not.toBe(day.background);
     expect(half.background).not.toBe(night.background);
@@ -243,6 +278,39 @@ describe("materiais que acendem", () => {
     expect(centers.led?.x).toBeCloseTo(-0.5);
     expect(centers.led?.y).toBeCloseTo(1.15);
     expect(centers.rgb).toBeUndefined();
+  });
+
+  it("a tela recebe a textura da área de trabalho, branca de dia e com o degradê à noite", () => {
+    const glow = createScreenGlow();
+    const screen = namedMaterial("emissive_screen");
+    const rgb = namedMaterial("emissive_rgb");
+    const root = new Group();
+    const screenMesh = meshAt(screen, 0, 1, 0);
+    screenMesh.geometry.deleteAttribute("uv");
+    root.add(screenMesh, meshAt(rgb, 0.5, 1, 0));
+    const state = createGlowSyncState(glow);
+
+    syncGlowMaterials(root, day, state);
+    expect(screen.emissiveMap).toBe(glow.texture);
+    expect(screenMesh.geometry.hasAttribute("uv")).toBe(true);
+    expect(rgb.emissiveMap).toBeNull();
+    expect(glow.amount).toBe(0);
+    expect(glow.data.every((value) => value === 255)).toBe(true);
+
+    syncGlowMaterials(root, night, state);
+    expect(glow.amount).toBe(1);
+    expect(glow.data[0]!).toBeLessThan(255);
+
+    syncGlowMaterials(root, mixPresets(night, day, 0.5), state);
+    expect(glow.amount).toBeCloseTo(0.5);
+  });
+
+  it("sem tela na cena, a textura não é redesenhada", () => {
+    const glow = createScreenGlow();
+    const root = new Group();
+    root.add(meshAt(namedMaterial("emissive_led"), 0, 0, 0));
+    syncGlowMaterials(root, night, createGlowSyncState(glow));
+    expect(glow.amount).toBe(0);
   });
 
   it("ignora malhas escondidas e cena sem nada que acenda", () => {
