@@ -51,8 +51,11 @@ export interface CatalogSearchResult {
 
 export const DEFAULT_SEARCH_LIMIT = 20;
 export const MAX_SEARCH_LIMIT = 50;
-/** Texto acima disto é cortado: ninguém digita mais que isso numa busca. */
-export const MAX_SEARCH_TEXT_LENGTH = 100;
+/**
+ * Limite único do texto da busca: o campo do painel não deixa passar disso,
+ * a API recusa acima disso e o repositório corta o que sobrar.
+ */
+export const MAX_SEARCH_TEXT_LENGTH = 80;
 const MAX_SEARCH_TOKENS = 8;
 
 export interface NormalizedSearchQuery {

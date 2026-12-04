@@ -1,0 +1,113 @@
+/* Grupos de opções do painel: cores e quantidade de monitores. */
+
+.picker {
+  min-width: 0;
+  border: 0;
+}
+
+.legend {
+  margin-bottom: var(--space-1);
+  font-size: var(--font-size-small);
+  font-weight: 500;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.swatch,
+.colorInput {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* Borda interna escura: o branco aparece sobre o painel branco. */
+.swatch {
+  border: 0;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+}
+
+.swatch[aria-pressed="true"],
+.custom[data-active="true"] .colorInput,
+.original[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-accent);
+}
+
+.swatch:focus-visible,
+.colorInput:focus-visible,
+.original:focus-visible,
+.choice:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 4px;
+}
+
+.custom {
+  display: inline-flex;
+  border-radius: 50%;
+}
+
+.colorInput {
+  padding: 0;
+  border: 1px dashed var(--color-text-muted);
+  background: var(--color-surface);
+}
+
+.colorInput::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+
+.colorInput::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+.colorInput::-moz-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+
+.original {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-small);
+  cursor: pointer;
+}
+
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.choice:has(input:checked) {
+  border-color: var(--color-accent);
+}
+
+.choice input {
+  accent-color: var(--color-accent);
+}
+
+@media (forced-colors: active) {
+  .swatch {
+    forced-color-adjust: none;
+  }
+}

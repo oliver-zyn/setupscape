@@ -1,0 +1,51 @@
+"use client";
+
+import { CATEGORIES } from "@/lib/catalog/categories";
+import { ITEM_SWATCHES, originalItemColor } from "@/lib/panel/colors";
+import { useSceneStore } from "@/store/SceneStoreProvider";
+import { ColorPicker } from "./ColorPicker";
+import { ItemSummary } from "./ItemSummary";
+import panel from "./panel.module.css";
+
+interface ExtraItemProps {
+  produtoId: string;
+  productsLoading: boolean;
+  onRemove: (produtoId: string) => void;
+}
+
+/** Um extra da cena: resumo, cor e remover. */
+export function ExtraItem({ produtoId, productsLoading, onRemove }: ExtraItemProps) {
+  const item = useSceneStore((state) =>
+    state.scene.itens.find((entry) => entry.slot === "extra" && entry.produto_id === produtoId),
+  );
+  const product = useSceneStore((state) => state.products.get(produtoId));
+  const setExtraColor = useSceneStore((state) => state.setExtraColor);
+  if (item?.slot !== "extra") return null;
+  const name = product?.nome ?? "extra";
+
+  return (
+    <div className={panel.itemBox}>
+      {product && <p className={panel.tag}>{CATEGORIES[product.categoria].label}</p>}
+      <ItemSummary product={product} loading={productsLoading} />
+      <ColorPicker
+        legend={
+          <>
+            Cor
+            {product && <span className={panel.visuallyHidden}> de {product.nome}</span>}
+          </>
+        }
+        value={item.cor ?? null}
+        original={originalItemColor(product)}
+        swatches={ITEM_SWATCHES}
+        onChange={(cor) => setExtraColor(produtoId, cor)}
+        onReset={() => setExtraColor(produtoId, null)}
+      />
+      <div className={panel.actions}>
+        <button type="button" className={panel.secondaryButton} onClick={() => onRemove(produtoId)}>
+          Remover
+          <span className={panel.visuallyHidden}> {name}</span>
+        </button>
+      </div>
+    </div>
+  );
+}

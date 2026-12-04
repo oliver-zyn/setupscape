@@ -2,6 +2,7 @@ import * as z from "zod";
 import { ModelIdSchema, ProductIdSchema } from "../scene/schema";
 import { CATEGORY_IDS, type CategoryId } from "./categories";
 import { Params3dSchema, SpecsSchema, type Product } from "./product";
+import { MAX_SEARCH_TEXT_LENGTH } from "./repository";
 
 /**
  * Contrato da API do catálogo, usado pelas rotas e pelo navegador. O
@@ -15,7 +16,8 @@ export const CATALOG_API = {
 
 /** Peças por página da busca (fixo: o navegador não escolhe). */
 export const CATALOG_PAGE_SIZE = 20;
-export const MAX_SEARCH_QUERY_LENGTH = 80;
+/** O mesmo limite do repositório (um valor só para o site inteiro). */
+export const MAX_SEARCH_QUERY_LENGTH = MAX_SEARCH_TEXT_LENGTH;
 export const MAX_PRODUCT_IDS_PER_REQUEST = 30;
 const MAX_OFFSET_DIGITS = 6;
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useSceneProducts } from "@/components/panel/useSceneProducts";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { Scene } from "@/lib/scene/schema";
 import { SceneStoreProvider, useSceneStore } from "@/store/SceneStoreProvider";
@@ -28,7 +29,8 @@ export function SceneWorkspace({ scene, manifest }: SceneWorkspaceProps) {
 
 /**
  * A cena e o grupo escolhido vêm do store; a vista da câmera é estado da
- * tela, fora da cena salva.
+ * tela, fora da cena salva. Na montagem, as peças da cena vão para o cache
+ * do store (o painel e a cena 3D leem de lá).
  */
 function Workspace({ manifest }: { manifest: ModelManifest | null }) {
   const scene = useSceneStore((state) => state.scene);
@@ -36,6 +38,7 @@ function Workspace({ manifest }: { manifest: ModelManifest | null }) {
   const selectGroup = useSceneStore((state) => state.selectGroup);
   const [view, setView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
   const panelId = useId();
+  const products = useSceneProducts();
 
   return (
     <div className={styles.workspace}>
@@ -52,7 +55,7 @@ function Workspace({ manifest }: { manifest: ModelManifest | null }) {
           />
         </SceneErrorBoundary>
       </section>
-      <SlotPanel id={panelId} selectedGroup={selectedGroup} />
+      <SlotPanel id={panelId} selectedGroup={selectedGroup} products={products} />
     </div>
   );
 }
