@@ -2,28 +2,25 @@
 
 A especificação do produto está em `planejamento.md`. Leia inteira antes de começar e siga a seção "Instruções para a IA que vai desenvolver". Este arquivo define COMO trabalhar. Se os dois divergirem sobre escopo, vale o `planejamento.md`; sobre processo, vale este arquivo.
 
-## Escopo desta rodada (rodada 2)
+## Escopo desta rodada (rodada 2.5)
 
-A rodada 1 entregou o MVP (fase 1 e o núcleo da fase 2). A rodada 2 eleva a qualidade visual e a experiência, sem copiar modelos, cores ou assets de nenhum jogo. As tarefas são a T29 a T50 do `BACKLOG.md`:
+A rodada 2 entregou a luz da cena, os modelos novos e os testes de ponta a ponta. A rodada 2.5 corrige os defeitos apontados pelo dono (T51 a T58) e redesenha a interface (T59 a T68), que estava genérica. As tarefas estão no `BACKLOG.md`, com a ordem e as prioridades do `BACKLOG_RODADA2_5.md`:
 
-- Iluminação da cena (luz principal, preenchimento, ambiente, sombras de contato, oclusão ambiente, tone mapping) com estados dia e noite, e bloom nos materiais emissivos.
-- Tema claro e escuro do site, controle separado do dia/noite da cena, animações e micro-interações, marcadores que não cobrem os objetos.
-- Modelos novos: teclados por formato, desk mat, mesas `desk_140`, `desk_160`, `desk_120_drawers` e `desk_l`, cadeira ergonômica; escala conferida e cor padrão clara.
-- No site: escolha de mesa, mousepad, tipo de cadeira, segundo monitor e monitor em retrato.
-- Catálogo agrupado na apresentação.
-- Correções da v1: card, slug sem caracteres parecidos, e-mail mascarado no login, cópia da licença da base.
-- Testes de ponta a ponta com Playwright.
+- Correções da cena: quina branca no canto, contraste da cadeira e da parede de dia, bloom e telas à noite.
+- Catálogo e lógica: nome curto nos cards, seletor de formato do teclado (campo opcional da cena), cadeiras que não são de mesa fora do catálogo, login sem mover setup sem confirmação (CSRF com `retorno`), limpeza das sugestões da rodada 2.
+- Interface: direção visual e tokens em `docs/UI_DIRECTION.md` antes de qualquer tela; a cena como palco com painéis laterais recolhíveis (gaveta no celular); cor de destaque por categoria; wordmark, fontes locais e botões novos; painel de peças, painel da cena, login em sobreposição, página `/s/[slug]` redesenhada; micro-interações e fundo.
 
 Regras desta rodada:
 
-- Dependências novas autorizadas: `@react-three/postprocessing` (com o `postprocessing`) e Playwright, com o download do navegador. A licença precisa ser MIT ou Apache-2.0, registrada no `README.md`.
-- Nada de recurso externo em tempo de execução: nenhum HDRI nem fonte de CDN, e nada de presets do `Environment` do drei. Use luzes e `Lightformer` procedurais ou um arquivo local pequeno em `public/`.
-- Setups salvos e links já criados continuam abrindo. Se o schema da cena mudar, subir `versao` e escrever a migração da versão 1, com testes.
-- Desempenho:
-  - cena abaixo de ~100 mil triângulos;
-  - três níveis de qualidade (alto, médio, baixo), escolhidos pelo dispositivo e trocáveis pelo usuário;
-  - respeito a `prefers-reduced-motion`.
-- O Blender é uma instância só: o `blender-modeler` faz uma tarefa por vez, e o frontend avança em paralelo.
+- Design primeiro: a T59 vem antes de qualquer tarefa de tela. Nenhuma cor ou tamanho solto: tudo pelas variáveis da T59.
+- Nada de biblioteca de componentes pronta (nem shadcn, nem Material, nem Radix estilizado). CSS Modules e variáveis, como já está.
+- Fontes só pelo `next/font` com arquivos locais. Nada de recurso externo em tempo de execução: nenhum HDRI, fonte de CDN nem preset do `Environment` do drei.
+- Nenhuma funcionalidade some no redesign: catálogo agrupado, regras e avisos de monitor, seletor de mesa, tema do site, dia/noite, qualidade, marcadores, salvar, card, login e links antigos.
+- Setups salvos e links já criados continuam abrindo. Se o schema da cena mudar, subir `versao` e escrever a migração, com testes. O formato do teclado entra como campo opcional da versão atual.
+- Acessibilidade: texto com contraste 4,5:1, contornos de controle 3:1 quando o controle depende deles, foco visível, navegação por teclado nos painéis e no seletor de peças, `prefers-reduced-motion` respeitado.
+- Os testes de ponta a ponta usam papéis e rótulos acessíveis (ou `data-testid`), nunca classes de CSS.
+- Conferir o celular em 390 px e o computador em 1280 e 1920 px. Desempenho como na rodada 2: cena abaixo de ~100 mil triângulos e três níveis de qualidade.
+- O Blender só entra se a T52 precisar mudar material de modelo; a preferência é ajustar luz e material pelo site.
 
 Fora do escopo (não implementar):
 
@@ -62,7 +59,7 @@ Fora do escopo (não implementar):
 
 ## Stack (do planejamento)
 
-Next.js + React + TypeScript estrito, React Three Fiber + drei, Zustand, Zod, Vitest para testes de unidade, Playwright para os testes de ponta a ponta, `@react-three/postprocessing` para os efeitos.
+Next.js + React + TypeScript estrito, React Three Fiber + drei, Zustand, Zod, Vitest para testes de unidade, Playwright para os testes de ponta a ponta, `@react-three/postprocessing` para os efeitos. A direção visual da interface fica em `docs/UI_DIRECTION.md`.
 
 ## Sem credenciais
 
@@ -89,4 +86,4 @@ Não há chaves de Supabase, e-mail ou outros serviços nesta rodada. Portanto:
 
 ## Ao terminar
 
-Escrever o relatório da rodada na raiz (`RELATORIO_RODADA2.md` nesta rodada, mantendo o `RELATORIO.md` da anterior): o que foi feito, o que falhou ou ficou bloqueado, decisões que precisam do dono, como rodar, o que conferir primeiro e prints da cena antes e depois. Atualizar o `BACKLOG.md`. Se a lista acabar ou o tempo/uso apertar, escrever o relatório antes de parar.
+Escrever o relatório da rodada na raiz (`RELATORIO_RODADA2_5.md` nesta rodada, mantendo os relatórios anteriores): o que foi feito, o que falhou ou ficou bloqueado, decisões que precisam do dono, como rodar, o que conferir primeiro e prints antes e depois (editor, `/s/Vitrine002`, login, painéis escondidos e celular), em `RELATORIO_RODADA2_5/`. Atualizar o `BACKLOG.md`. Se a lista acabar ou o tempo/uso apertar, escrever o relatório antes de parar.
