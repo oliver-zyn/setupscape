@@ -78,6 +78,16 @@ def screen_size(diagonal_inches: float, aspect: str) -> tuple[float, float]:
     return diagonal * ratio_w / hypot, diagonal * ratio_h / hypot
 
 
+def check(diagonal: float, aspect: str, lift: float) -> None:
+    """Recusa medidas fora da faixa (roda antes de limpar a cena de trabalho)."""
+    sk.finite_positive(diagonal=diagonal, lift=lift)
+    if not 15.0 <= diagonal <= 57.0:
+        raise ValueError("diagonal fora de 15 a 57 polegadas")
+    if lift < 0.03 or lift > 0.25:
+        raise ValueError("lift fora de 0,03 a 0,25 m")
+    screen_size(diagonal, aspect)
+
+
 def build(
     scene: bpy.types.Scene,
     model_id: str = MODEL_ID,
@@ -87,11 +97,7 @@ def build(
     lift: float = DEFAULT_LIFT,
 ) -> list[bpy.types.Object]:
     """Cria painel (com tela) e pé na cena de trabalho e devolve os objetos do modelo."""
-    sk.finite_positive(diagonal=diagonal, lift=lift)
-    if not 15.0 <= diagonal <= 57.0:
-        raise ValueError("diagonal fora de 15 a 57 polegadas")
-    if lift < 0.03 or lift > 0.25:
-        raise ValueError("lift fora de 0,03 a 0,25 m")
+    check(diagonal, aspect, lift)
     screen_w, screen_h = screen_size(diagonal, aspect)
 
     paint = sk.paint_main(color, roughness=0.6, metallic=0.1)
@@ -163,7 +169,7 @@ def make_parser() -> sk.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica o monitor. Devolve None quando só a ajuda (--help) foi pedida."""
-    return sk.run(MODEL, make_parser(), build, argv)
+    return sk.run(MODEL, make_parser(), check, build, argv)
 
 
 if __name__ == "__main__":

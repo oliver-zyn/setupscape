@@ -106,6 +106,15 @@ def gpu_socket_position(width: float, height: float, depth: float) -> tuple[floa
     return (round(x, 4), round(y, 4), round(z, 4))
 
 
+def check(width: float, height: float, depth: float) -> None:
+    """Recusa medidas fora da faixa (roda antes de limpar a cena de trabalho)."""
+    sk.finite_positive(width=width, height=height, depth=depth)
+    if width < 0.14 or height < 0.25 or depth < 0.25:
+        raise ValueError("gabinete pequeno demais: mínimo 0,14 x 0,25 x 0,25 m")
+    if width > 0.35 or height > 0.75 or depth > 0.7:
+        raise ValueError("gabinete grande demais: máximo 0,35 x 0,75 x 0,70 m")
+
+
 def build(
     scene: bpy.types.Scene,
     model_id: str = MODEL_ID,
@@ -115,11 +124,7 @@ def build(
     color: str = DEFAULT_COLOR,
 ) -> list[bpy.types.Object]:
     """Cria corpo oco, vidro, tampa lateral e encaixe da GPU e devolve os objetos do modelo."""
-    sk.finite_positive(width=width, height=height, depth=depth)
-    if width < 0.14 or height < 0.25 or depth < 0.25:
-        raise ValueError("gabinete pequeno demais: mínimo 0,14 x 0,25 x 0,25 m")
-    if width > 0.35 or height > 0.75 or depth > 0.7:
-        raise ValueError("gabinete grande demais: máximo 0,35 x 0,75 x 0,70 m")
+    check(width, height, depth)
 
     paint = sk.paint_main(color, roughness=0.6, metallic=0.1)
     dark = sk.material(f"{model_id}_vent", "screen_off", roughness=0.9, metallic=0.0)
@@ -263,7 +268,7 @@ def make_parser() -> sk.ArgumentParser:
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica o gabinete. Devolve None quando só a ajuda (--help) foi pedida."""
-    return sk.run(MODEL, make_parser(), build, argv)
+    return sk.run(MODEL, make_parser(), check, build, argv)
 
 
 if __name__ == "__main__":

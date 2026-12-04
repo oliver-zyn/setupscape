@@ -116,6 +116,22 @@ ARM_PAD_Y = 0.0
 ARM_TOP_ABOVE_SEAT = 0.21
 
 
+def back_length(seat_height: float, height: float, recline: float) -> float:
+    """Comprimento do encosto reclinado, da base (dentro do assento) até o topo."""
+    return (height - (seat_height - BACK_SINK)) / math.cos(math.radians(recline)) - 0.01
+
+
+def check(seat_height: float, height: float, recline: float) -> None:
+    """Recusa medidas fora da faixa (roda antes de limpar a cena de trabalho)."""
+    sk.finite_positive(seat_height=seat_height, height=height)
+    if not 0.4 <= seat_height <= 0.6:
+        raise ValueError("altura do assento fora de 0,40 a 0,60 m")
+    if not 0.0 <= recline <= 25.0:
+        raise ValueError("reclinação fora de 0 a 25 graus")
+    if back_length(seat_height, height, recline) < 0.4:
+        raise ValueError("altura total baixa demais para o encosto")
+
+
 def build(
     scene: bpy.types.Scene,
     model_id: str = MODEL_ID,
@@ -126,11 +142,7 @@ def build(
     recline: float = DEFAULT_RECLINE,
 ) -> list[bpy.types.Object]:
     """Cria a cadeira (estofado e estrutura) e devolve os objetos do modelo."""
-    sk.finite_positive(seat_height=seat_height, height=height)
-    if not 0.4 <= seat_height <= 0.6:
-        raise ValueError("altura do assento fora de 0,40 a 0,60 m")
-    if not 0.0 <= recline <= 25.0:
-        raise ValueError("reclinação fora de 0 a 25 graus")
+    check(seat_height, height, recline)
 
     paint = sk.paint_main(color, roughness=0.75, metallic=0.0)
     insert = sk.material(f"{model_id}_insert", insert_color, roughness=0.85, metallic=0.0)
@@ -139,10 +151,7 @@ def build(
 
     seat_base_bottom = seat_height - SEAT_INSERT_THICKNESS - SEAT_BASE[2] + 0.02
     back_base_z = seat_height - BACK_SINK
-    back_length = (height - back_base_z) / math.cos(math.radians(recline)) - 0.01
-    if back_length < 0.4:
-        raise ValueError("altura total baixa demais para o encosto")
-    back_scale = back_length / BACK_OUTLINE[7][1]
+    back_scale = back_length(seat_height, height, recline) / BACK_OUTLINE[7][1]
 
     # --- Estrutura: base estrela, rodas, pistão, mecanismo e braços -------------
     frame = sk.MeshBuilder()
@@ -165,7 +174,6 @@ def build(
         (0.0, 0.0, (SHROUD_TOP + HUB_TOP - 0.005) / 2.0),
         dark,
         segments=14,
-        caps=True,
     )
     mech_w, mech_d, mech_h = MECH_SIZE
     mech_top = seat_base_bottom + 0.005
@@ -275,14 +283,16 @@ def make_parser() -> sk.ArgumentParser:
     parser = sk.base_parser(MODEL, "Cadeira gamer paramétrica do Setupscape", color=DEFAULT_COLOR)
     parser.add_argument("--seat-height", type=float, default=DEFAULT_SEAT_HEIGHT, help="altura do assento (m)")
     parser.add_argument("--height", type=float, default=DEFAULT_HEIGHT, help="altura total (m)")
-    parser.add_argument("--insert-color", default=DEFAULT_INSERT_COLOR, help="cor do miolo do estofado")
+    parser.add_argument(
+        "--insert-color", default=DEFAULT_INSERT_COLOR, type=sk.color_arg, help="cor do miolo do estofado"
+    )
     parser.add_argument("--recline", type=float, default=DEFAULT_RECLINE, help="inclinação do encosto (graus)")
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica a cadeira. Devolve None quando só a ajuda (--help) foi pedida."""
-    return sk.run(MODEL, make_parser(), build, argv)
+    return sk.run(MODEL, make_parser(), check, build, argv)
 
 
 if __name__ == "__main__":

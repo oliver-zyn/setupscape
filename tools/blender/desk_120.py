@@ -77,6 +77,15 @@ def socket_positions(width: float, depth: float, height: float) -> dict[str, tup
     return positions
 
 
+def check(width: float, depth: float, height: float) -> None:
+    """Recusa medidas fora da faixa (roda antes de limpar a cena de trabalho)."""
+    sk.finite_positive(width=width, depth=depth, height=height)
+    if width < 0.6 or depth < 0.4 or height < 0.5:
+        raise ValueError("mesa pequena demais: mínimo 0,6 x 0,4 m com tampo a 0,5 m")
+    if width > 3.0 or depth > 1.5 or height > 1.3:
+        raise ValueError("mesa grande demais: máximo 3,0 x 1,5 m com tampo a 1,3 m")
+
+
 def build(
     scene: bpy.types.Scene,
     model_id: str = MODEL_ID,
@@ -87,11 +96,7 @@ def build(
     color: str = DEFAULT_FRAME_COLOR,
 ) -> list[bpy.types.Object]:
     """Cria tampo, estrutura e encaixes na cena de trabalho e devolve os objetos do modelo."""
-    sk.finite_positive(width=width, depth=depth, height=height)
-    if width < 0.6 or depth < 0.4 or height < 0.5:
-        raise ValueError("mesa pequena demais: mínimo 0,6 x 0,4 m com tampo a 0,5 m")
-    if width > 3.0 or depth > 1.5 or height > 1.3:
-        raise ValueError("mesa grande demais: máximo 3,0 x 1,5 m com tampo a 1,3 m")
+    check(width, depth, height)
 
     wood = sk.material(f"{model_id}_wood", top_color, roughness=0.7, metallic=0.0)
     paint = sk.paint_main(color, roughness=0.6, metallic=0.1)
@@ -152,13 +157,15 @@ def make_parser() -> sk.ArgumentParser:
     parser.add_argument("--width", type=float, default=DEFAULT_WIDTH, help="largura em metros (eixo x do site)")
     parser.add_argument("--depth", type=float, default=DEFAULT_DEPTH, help="profundidade em metros (eixo z do site)")
     parser.add_argument("--height", type=float, default=DEFAULT_HEIGHT, help="altura do tampo em metros")
-    parser.add_argument("--top-color", default=DEFAULT_TOP_COLOR, help="nome da paleta ou hex do tampo")
+    parser.add_argument(
+        "--top-color", default=DEFAULT_TOP_COLOR, type=sk.color_arg, help="nome da paleta ou hex do tampo"
+    )
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica a mesa. Devolve None quando só a ajuda (--help) foi pedida."""
-    return sk.run(MODEL, make_parser(), build, argv)
+    return sk.run(MODEL, make_parser(), check, build, argv)
 
 
 if __name__ == "__main__":

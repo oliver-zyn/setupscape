@@ -115,6 +115,18 @@ def blade_outline(hub: float, tip: float, start: float) -> list[tuple[float, flo
     return [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for r, a in corners]
 
 
+def check(fans: int, slots: float, length: float, height: float) -> None:
+    """Recusa medidas fora da faixa (roda antes de limpar a cena de trabalho)."""
+    sk.finite_positive(slots=slots, length=length, height=height)
+    if not 1 <= fans <= 4:
+        raise ValueError("ventoinhas fora de 1 a 4")
+    if not 1.5 <= slots <= 3.5:
+        raise ValueError("espessura fora de 1,5 a 3,5 slots")
+    if not 0.15 <= length <= 0.40 or not 0.09 <= height <= 0.16:
+        raise ValueError("placa fora de 0,15 a 0,40 m de comprimento e 0,09 a 0,16 m de altura")
+    fan_layout(fans, length, height)
+
+
 def build(
     scene: bpy.types.Scene,
     model_id: str = MODEL_ID,
@@ -125,13 +137,7 @@ def build(
     color: str = DEFAULT_COLOR,
 ) -> list[bpy.types.Object]:
     """Cria a placa (shroud, aletas, backplate, suporte e ventoinhas) e devolve os objetos."""
-    sk.finite_positive(slots=slots, length=length, height=height)
-    if not 1 <= fans <= 4:
-        raise ValueError("ventoinhas fora de 1 a 4")
-    if not 1.5 <= slots <= 3.5:
-        raise ValueError("espessura fora de 1,5 a 3,5 slots")
-    if not 0.15 <= length <= 0.40 or not 0.09 <= height <= 0.16:
-        raise ValueError("placa fora de 0,15 a 0,40 m de comprimento e 0,09 a 0,16 m de altura")
+    check(fans, slots, length, height)
     fan_xs, ring_outer = fan_layout(fans, length, height)
 
     paint = sk.paint_main(color, roughness=0.6, metallic=0.1)
@@ -223,7 +229,15 @@ def build(
                 blades_mat,
                 axis="z",
             )
-        card.cylinder(hub, FAN_PROUD + 0.0005, (fan_x, 0.0, (FAN_PROUD + 0.0005) / 2.0 + 0.0005), paint, segments=16)
+        # Miolo: a tampa de cima fica dentro do shroud e sai (drop).
+        card.cylinder(
+            hub,
+            FAN_PROUD + 0.0005,
+            (fan_x, 0.0, (FAN_PROUD + 0.0005) / 2.0 + 0.0005),
+            paint,
+            segments=16,
+            drop=("+z",),
+        )
     return [card.to_object(f"{model_id}_body", scene)]
 
 
@@ -241,7 +255,7 @@ def make_parser(
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica a GPU. Devolve None quando só a ajuda (--help) foi pedida."""
-    return sk.run(MODEL, make_parser(), build, argv)
+    return sk.run(MODEL, make_parser(), check, build, argv)
 
 
 if __name__ == "__main__":

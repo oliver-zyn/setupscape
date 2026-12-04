@@ -53,7 +53,8 @@ def build(
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica a GPU. Devolve None quando só a ajuda (--help) foi pedida."""
-    return sk.run(MODEL, GPU["make_parser"](MODEL, fans=DEFAULT_FANS, slots=DEFAULT_SLOTS), build, argv)
+    parser = GPU["make_parser"](MODEL, fans=DEFAULT_FANS, slots=DEFAULT_SLOTS)
+    return sk.run(MODEL, parser, GPU["check"], build, argv)
 
 
 if __name__ == "__main__":

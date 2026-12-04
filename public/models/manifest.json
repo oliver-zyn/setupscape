@@ -123,8 +123,8 @@
       "id": "gpu_2fan",
       "file": "gpu_2fan.glb",
       "category": "gpu",
-      "triangles": 898,
-      "size_kb": 9.1,
+      "triangles": 870,
+      "size_kb": 9.0,
       "dimensions_m": {
         "x": 0.3,
         "y": 0.041,
@@ -143,8 +143,8 @@
       "id": "gpu_3fan",
       "file": "gpu_3fan.glb",
       "category": "gpu",
-      "triangles": 1264,
-      "size_kb": 10.1,
+      "triangles": 1222,
+      "size_kb": 9.9,
       "dimensions_m": {
         "x": 0.3,
         "y": 0.051,
@@ -155,6 +155,68 @@
         "scale_axes": [
           "x"
         ],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "mouse_basic",
+      "file": "mouse_basic.glb",
+      "category": "mouse",
+      "triangles": 870,
+      "size_kb": 6.0,
+      "dimensions_m": {
+        "x": 0.065,
+        "y": 0.04,
+        "z": 0.125
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x",
+          "y",
+          "z"
+        ],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "headset_basic",
+      "file": "headset_basic.glb",
+      "category": "headset",
+      "triangles": 1356,
+      "size_kb": 10.5,
+      "dimensions_m": {
+        "x": 0.191,
+        "y": 0.2,
+        "z": 0.159
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": [
+          "part_mic"
+        ]
+      },
+      "sockets": []
+    },
+    {
+      "id": "lamp_desk",
+      "file": "lamp_desk.glb",
+      "category": "lamp",
+      "triangles": 780,
+      "size_kb": 8.6,
+      "dimensions_m": {
+        "x": 0.197,
+        "y": 0.45,
+        "z": 0.155
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
         "parts": []
       },
       "sockets": []

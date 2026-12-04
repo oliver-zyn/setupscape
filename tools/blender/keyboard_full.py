@@ -125,6 +125,22 @@ def default_width(layout: str) -> float:
     return units_w * unit + 2.0 * MARGIN_X
 
 
+def key_unit(layout: str, width: float | None) -> tuple[float, float]:
+    """Largura do teclado (None: a padrão do layout) e tamanho da tecla (u), em metros."""
+    if width is None:
+        width = default_width(layout)
+    sk.finite_positive(width=width)
+    _keys, units_w, _units_d = key_layout(layout)
+    return width, (width - 2.0 * MARGIN_X) / units_w
+
+
+def check(layout: str, width: float | None) -> None:
+    """Recusa layout ou largura fora da faixa (roda antes de limpar a cena de trabalho)."""
+    width, unit = key_unit(layout, width)
+    if not 0.014 <= unit <= 0.024:
+        raise ValueError(f"largura {width} m dá teclas de {unit * 1000:.1f} mm; use 14 a 24 mm")
+
+
 def build(
     scene: bpy.types.Scene,
     model_id: str = MODEL_ID,
@@ -137,13 +153,9 @@ def build(
 
     width None: 0,44 m no full; nos outros layouts, a largura que mantém a tecla do full.
     """
-    if width is None:
-        width = default_width(layout)
-    sk.finite_positive(width=width)
-    keys, units_w, units_d = key_layout(layout)
-    unit = (width - 2.0 * MARGIN_X) / units_w
-    if not 0.014 <= unit <= 0.024:
-        raise ValueError(f"largura {width} m dá teclas de {unit * 1000:.1f} mm; use 14 a 24 mm")
+    check(layout, width)
+    width, unit = key_unit(layout, width)
+    keys, _units_w, units_d = key_layout(layout)
     depth = units_d * unit + 2.0 * MARGIN_Y
 
     paint = sk.paint_main(color, roughness=0.6, metallic=0.1)
@@ -192,13 +204,15 @@ def make_parser() -> sk.ArgumentParser:
         default=None,
         help="largura em metros (padrão: 0,44 no full; nos outros, a do full com as mesmas teclas)",
     )
-    parser.add_argument("--key-color", default=DEFAULT_KEY_COLOR, help="cor das teclas (paleta ou hex)")
+    parser.add_argument(
+        "--key-color", default=DEFAULT_KEY_COLOR, type=sk.color_arg, help="cor das teclas (paleta ou hex)"
+    )
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica o teclado. Devolve None quando só a ajuda (--help) foi pedida."""
-    return sk.run(MODEL, make_parser(), build, argv)
+    return sk.run(MODEL, make_parser(), check, build, argv)
 
 
 if __name__ == "__main__":

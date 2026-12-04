@@ -27,6 +27,16 @@ Variante nunca sobrescreve o modelo-base: se algum parâmetro sair do padrão (i
 `ValueError` antes de montar qualquer coisa. Ex.: `keyboard_full.py -- --layout tkl` é
 recusado; `keyboard_full.py -- --id keyboard_tkl --layout tkl` gera `keyboard_tkl.glb`.
 
+O `--id` também nunca é de outro script: ids planejados no STYLE_KIT, ids com script
+próprio (`tools/blender/<id>.py`) e variantes geradas por outro script são recusados
+(ex.: `gpu_2fan.py -- --id gpu_3fan --fans 1`). Cada variante publicada fica registrada
+em `tools/blender/variants.json` (`{"variants": {"desk_140": "desk_120"}}`), o que deixa
+o mesmo script regenerá-la; um id que está no manifesto sem registro é recusado.
+
+Medidas fora da faixa e cores inválidas param o script antes de a cena de trabalho
+ser limpa: a cor é conferida na leitura dos argumentos e as medidas pela função
+`check` do script, que `sk.run` chama antes de limpar a cena.
+
 Requisito: Blender 5.x (testado no 5.3) com o exportador glTF que vem com ele.
 
 ## Pela linha de comando (recomendado para regenerar)
@@ -81,26 +91,40 @@ Todos aceitam `--id`, `--color` (cor padrão de `paint_main`, nome da paleta ou 
 | `gpu_2fan.py` | `--fans` (2), `--slots` (2,0), `--length` (0,30), `--height` (0,12) | Placa de vídeo: shroud e aros `paint_main`, backplate e suporte `<id>_metal`, aletas e fundo das ventoinhas `<id>_dark`, pás `<id>_blades`, faixa de luz `<id>_light`. 300 mm em X. Prévia virada (ventoinhas para cima). `scale_axes` `["x"]`. |
 | `gpu_3fan.py` | os mesmos, com `--fans` (3) e `--slots` (2,5) | Mesmo desenho de `gpu_2fan.py`, só muda o padrão. |
 | `chair_gaming.py` | `--seat-height` (0,48), `--height` (1,25), `--recline` (12°), `--insert-color` | Estofado `paint_main` com miolo `<id>_insert` (duas cores), base `<id>_base`, rodas e braços `<id>_dark`. Origem no eixo do pistão. `scale_axes` `["x"]`. |
-| `pilot_set.py` | `--view X Y Z`, `--color`, `--name` | Só prévia, 1200 x 900: mesa com monitor, teclado, gabinete (com vidro e a `gpu_3fan` dentro) e cadeira (girada 180°) nos encaixes. `-- --color body_light --name pilot_set_light` gera a versão clara. Não exporta nem mexe no manifesto. |
+| `mouse_basic.py` | `--length` (0,125), `--width` (0,065), `--height` (0,04) | Casco liso `paint_main` com corcova para trás; sulcos dos botões, rebaixo da roda, botões laterais (lado -X) e saia da base em `<id>_dark`; roda `<id>_wheel` (acento). Botões para -Z do site (para o monitor), palma para +Z. `scale_axes` `["x", "y", "z"]`. |
+| `headset_basic.py` | `--width` (0,19), `--height` (0,20) | Em pé sobre as conchas, arco para cima. Conchas e arco `paint_main`, almofadas `<id>_cushion`, hastes `<id>_metal`, anel de luz `<id>_light`. Microfone (concha +X, para +Z do site) é `part_mic`. `scale_axes` `["x"]`. |
+| `lamp_desk.py` | `--height` (0,45) | Articulada: base, braços e cúpula `paint_main`, articulações `<id>_joint`, dentro da cúpula `<id>_inner`, lâmpada `<id>_bulb` (clara, sem emissão), botão `<id>_light`. Cúpula para +X do site girada 30° para +Z e 55° para baixo, pendendo sobre a frente da base; alcance em +X limitado a 0,11 m (`MAX_REACH`, conferido em `build`; hoje 0,102). `scale_axes` `[]`. |
+| `pilot_set.py` | `--view X Y Z`, `--color`, `--name` | Só prévia, 1200 x 900: mesa com monitor, teclado, mouse, gabinete (com vidro e a `gpu_3fan` dentro), luminária e cadeira (girada 180°) nos encaixes; o headset fica de fora (o `socket_extra` é um só). `-- --color body_light --name pilot_set_light` gera a versão clara. `--name` nunca pode ser id de modelo. Não exporta nem mexe no manifesto. |
 
 ## Como escrever um modelo novo
 
 1. Copie a estrutura de `desk_120.py`: o cabeçalho que acha e recarrega o kit,
    `MODEL = sk.ModelSpec(id, categoria, scale_axes=..., preview_view=...)`,
-   `build(scene, model_id=..., ...)` que cria os objetos e devolve a lista,
+   `check(medidas)` que recusa medida fora da faixa sem tocar no Blender,
+   `build(scene, model_id=..., ...)` que chama `check` e cria os objetos,
    `make_parser()` com `sk.base_parser(MODEL, descrição, color=...)` mais os parâmetros
-   próprios, e `main(argv)` que só chama `sk.run(MODEL, make_parser(), build, argv)`.
-   O nome (dest) de cada parâmetro é o argumento de `build` que ele preenche.
+   próprios (cores extras com `type=sk.color_arg`), e `main(argv)` que só chama
+   `sk.run(MODEL, make_parser(), check, build, argv)`. O nome (dest) de cada parâmetro
+   é o argumento de `build` que ele preenche; `check` recebe só os que declara.
 2. Monte as malhas com `sk.MeshBuilder()` em coordenadas do Blender (Z para cima,
    frente para -Y, origem no centro da base): `box` com chanfro leve, `cylinder` de
    poucos lados, `prism` para um contorno 2D extrudado, `ring` (anel), `disc` (disco de
-   um polígono) e `open_box` (caixa oca com uma face aberta numa moldura e cavidade com
-   outro material). Peças giradas ou inclinadas vão dentro de
-   `with builder.transformed(matriz):` (ex.: pés da cadeira, encosto reclinado).
+   um polígono), `open_box` (caixa oca com uma face aberta numa moldura e cavidade com
+   outro material), `lathe` (perfil (r, z) girado em volta de Z: bases redondas,
+   cúpulas, conchas; com `closed=True` e `angle` < 360, seção fechada varrida num arco
+   com tampa nas pontas, como o arco do headset; `sk.sphere_profile(raio)` dá o perfil
+   de uma esfera) e `grid` (superfície livre de fileiras de pontos, como o casco do
+   mouse). Faces escondidas saem com `drop=` (box, cylinder, ring). Peças
+   giradas ou inclinadas vão dentro de `with builder.transformed(matriz):` (ex.: pés
+   da cadeira, encosto reclinado, conchas do headset).
 3. Materiais: `sk.paint_main(cor)` no corpo que o site recolore,
    `sk.material("<id>_<uso>", "nome_da_paleta")` no resto e `sk.glass("<id>_glass")`
-   para vidro. O kit só reaproveita material criado por ele; um material de mesmo nome
-   que já existia no arquivo faz o modelo parar com erro, sem ser alterado.
+   para vidro. O kit só reaproveita dados criados por ele (materiais, a cena de
+   trabalho e o mundo da prévia); um homônimo que já existia no arquivo faz o modelo
+   parar com erro, sem ser alterado. Os nomes da prévia (mundo, câmera, sol, chão e o
+   material do chão) são conferidos antes de limpar a cena e de gravar GLB, manifesto
+   ou `variants.json` (`sk.check_preview_names`), então essa recusa não deixa nada
+   gravado pela metade.
 4. Partes escondíveis: objetos separados com nome `part_*`. Para a prévia mostrar o
    modelo como o site mostraria, liste as partes escondidas em `preview_hide`.
 5. Encaixes: `sk.socket("socket_<nome>", (x, y, z), scene)` com a posição no sistema do
@@ -135,3 +159,14 @@ Todos aceitam `--id`, `--color` (cor padrão de `paint_main`, nome da paleta ou 
   instalada. A escala do catálogo (`x = comprimento_mm / 300`) vai na GPU, que não deve
   herdar a escala do gabinete; o suporte continua encostado na parede de trás e cabe
   placa de até ~0,40 m. Escalas longe de 1 deixam as ventoinhas ovais.
+- Mouse, headset e luminária entram nos encaixes sem rotação. `mouse_basic` no
+  `socket_mouse` já sai com os botões para o monitor (-Z do site) e a palma para quem
+  senta. `headset_basic` e `lamp_desk` vão no `socket_extra` (um ou outro). A
+  luminária já sai mirando a mesa a partir do `socket_extra`: cúpula com o eixo em
+  (0,50, -0,82, 0,29) no sistema do site, e nada dela passa de x = +0,102 a partir do
+  eixo da base (no `socket_extra`, x = -0,378). A borda esquerda do monitor fica em
+  x = -0,307 x escala x do monitor, então a luminária cabe ao lado de monitores com
+  escala x até 1,23 (até 32" 16:9, escala 1,185, com ~1,4 cm de folga). Acima disso
+  (ultrawide de 34", escala 1,33, borda em x = -0,41) o site leva o extra para a
+  frente da mesa.
+- Headset sem microfone (`specs.microfone` falso no catálogo): esconda `part_mic`.

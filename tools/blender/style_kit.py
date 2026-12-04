@@ -19,17 +19,24 @@ MATERIAIS
     Demais materiais: <id do modelo>_<uso>, por exemplo desk_120_wood.
     Vidro (glass): o mesmo Principled com alfa constante menor que 1, que o
     exportador glTF grava como alphaMode BLEND. Sem textura e sem transmissão.
-    O kit só reaproveita materiais que ele mesmo criou (marcados com TAG). Um
-    material de mesmo nome que não é do kit nunca é alterado: o modelo para com erro.
+    O kit só reaproveita dados que ele mesmo criou (marcados com TAG): materiais,
+    a cena de trabalho e o mundo da prévia. Um homônimo que não é do kit nunca é
+    alterado: o modelo para com erro.
 
 SCRIPTS DE MODELO
     MODEL = ModelSpec(id, categoria, scale_axes, vista da prévia)
+    check(medidas): recusa medidas fora da faixa sem tocar no Blender; build() a chama
+        primeiro, e run() a chama antes de limpar a cena de trabalho.
     make_parser(): base_parser(MODEL, ...) com --id, --color e --no-preview, mais
-        os parâmetros do modelo, cujos nomes são os argumentos de build().
-    main(argv): run(MODEL, make_parser(), build, argv) lê os argumentos, monta,
-        confere e publica. --help só imprime a ajuda e devolve None.
+        os parâmetros do modelo, cujos nomes são os argumentos de build(). Cores
+        passam por color_arg, que recusa cor inválida já na leitura dos argumentos.
+    main(argv): run(MODEL, make_parser(), check, build, argv) lê os argumentos,
+        confere, monta, confere de novo e publica. --help só imprime a ajuda e devolve None.
     Variante: qualquer parâmetro fora do padrão exige --id diferente do id do
     modelo-base, para que uma variante nunca sobrescreva o GLB do modelo-base.
+    O --id também nunca pode ser de outro script: ids planejados no STYLE_KIT
+    (PLANNED_IDS), ids com script próprio (tools/blender/<id>.py) e variantes que
+    outro script registrou em tools/blender/variants.json.
 
 COORDENADAS
     Blender: Z para cima, frente do objeto virada para -Y.
@@ -46,6 +53,7 @@ CENA DE TRABALHO
 from __future__ import annotations
 
 import argparse
+import inspect
 import itertools
 import json
 import math
@@ -66,8 +74,15 @@ REPO_ROOT = os.path.dirname(os.path.dirname(KIT_DIR))
 MODELS_DIR = os.path.join(REPO_ROOT, "public", "models")
 PREVIEWS_DIR = os.path.join(KIT_DIR, "previews")
 MANIFEST_PATH = os.path.join(MODELS_DIR, "manifest.json")
+# Variantes publicadas e o modelo-base (script) de cada uma: {"variants": {"desk_140": "desk_120"}}.
+VARIANTS_PATH = os.path.join(KIT_DIR, "variants.json")
 
 BUILD_SCENE = "setupscape_build"
+PREVIEW_WORLD = "setupscape_preview_world"
+# Objetos auxiliares da prévia (a câmera e o sol usam o mesmo nome nos dados; o chão, no material).
+PREVIEW_CAMERA = "setupscape_preview_camera"
+PREVIEW_SUN = "setupscape_preview_sun"
+PREVIEW_GROUND = "setupscape_preview_ground"
 TAG = "setupscape"  # propriedade que marca os dados criados pelo kit
 PAINT_MAIN = "paint_main"
 MAX_GLB_KB = 150.0
@@ -117,7 +132,27 @@ TRIANGLE_BUDGET = {
     "poster": 500,
 }
 
+# Ids planejados no STYLE_KIT ("Contrato com o site"): cada um é o modelo-base de um script.
+PLANNED_IDS = (
+    "desk_120",
+    "room_basic",
+    "pc_case_mid",
+    "monitor_27_flat",
+    "keyboard_full",
+    "mouse_basic",
+    "chair_gaming",
+    "gpu_2fan",
+    "gpu_3fan",
+    "headset_basic",
+    "lamp_desk",
+    "plant_small",
+    "poster_frame",
+)
+
 SNAKE_CASE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
+
+# Cantos de perfil (lathe) que viram mais que isto ficam vivos; os outros, suaves.
+SHARP_TURN = 40.0
 
 # Direções locais (drop=, side=, facing= do MeshBuilder), em coordenadas do Blender.
 FACE_DIRECTIONS = {
@@ -129,7 +164,7 @@ FACE_DIRECTIONS = {
     "-z": Vector((0, 0, -1)),
 }
 
-# Giro que leva o eixo Z local de cylinder e ring ao eixo pedido.
+# Giro que leva o eixo Z local de cylinder ao eixo pedido.
 AXIS_ROTATION = {
     "x": Matrix.Rotation(math.radians(90), 4, "Y"),
     "y": Matrix.Rotation(math.radians(90), 4, "X"),
@@ -194,6 +229,15 @@ def color(value: str) -> tuple[float, float, float, float]:
     return (_srgb_to_linear(r), _srgb_to_linear(g), _srgb_to_linear(b), 1.0)
 
 
+def color_arg(value: str) -> str:
+    """type= de argparse para cores: devolve o texto se color() o aceita."""
+    try:
+        color(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+    return value
+
+
 def require_snake_case(name: str) -> str:
     if not SNAKE_CASE.match(name):
         raise ValueError(f"nome fora de snake_case: {name!r}")
@@ -225,6 +269,22 @@ def _tag(datablock: bpy.types.ID) -> bpy.types.ID:
     return datablock
 
 
+def _kit_datablock(collection: bpy.types.bpy_prop_collection, name: str, kind: str) -> bpy.types.ID:
+    """Dado do kit com esse nome: o existente (se o kit o criou) ou um novo, marcado com TAG.
+
+    Um homônimo que não é do kit nunca é tocado: para com erro, porque um dado novo
+    ganharia o sufixo .001 e o nome que o kit (ou o site) procura não bateria mais.
+    """
+    datablock = collection.get(name)
+    if datablock is not None and not datablock.get(TAG):
+        raise RuntimeError(f"já existe {kind} {name!r} que o kit não criou; renomeie antes")
+    if datablock is None:
+        datablock = collection.new(name)
+        if datablock.name != name:
+            raise RuntimeError(f"o Blender renomeou {kind} {name!r} para {datablock.name!r}")
+    return _tag(datablock)
+
+
 def _purge_tagged() -> None:
     """Remove só os dados criados pelo kit que ficaram sem uso."""
     for collection in (
@@ -249,11 +309,8 @@ def clear_scene(scene: bpy.types.Scene) -> None:
 
 
 def build_scene(name: str = BUILD_SCENE) -> bpy.types.Scene:
-    """Cria (ou reaproveita) a cena de trabalho, torna-a ativa na janela e a limpa."""
-    scene = bpy.data.scenes.get(name)
-    if scene is None:
-        scene = bpy.data.scenes.new(name)
-    _tag(scene)
+    """Cria (ou reaproveita, se o kit a criou) a cena de trabalho, torna-a ativa e a limpa."""
+    scene = _kit_datablock(bpy.data.scenes, name, "cena")
     window = bpy.context.window
     if window is None and bpy.context.window_manager is not None:
         windows = list(bpy.context.window_manager.windows)
@@ -295,14 +352,7 @@ def material(name: str, color_value: str, roughness: float = 0.75, metallic: flo
         raise ValueError(f"{name}: rugosidade {roughness} fora de 0,6 a 0,9")
     if not 0.0 <= metallic <= 0.2:
         raise ValueError(f"{name}: metal {metallic} fora de 0 a 0,2")
-    mat = bpy.data.materials.get(name)
-    if mat is not None and not mat.get(TAG):
-        raise RuntimeError(f"já existe um material {name!r} que não foi criado pelo kit; renomeie-o antes")
-    if mat is None:
-        mat = bpy.data.materials.new(name)
-        if mat.name != name:
-            raise RuntimeError(f"o Blender renomeou o material {name!r} para {mat.name!r}")
-    _tag(mat)
+    mat = _kit_datablock(bpy.data.materials, name, "material")
     if mat.node_tree is None:
         mat.use_nodes = True  # Blender 4.x; no 5.x a árvore já vem criada
     tree = mat.node_tree
@@ -353,6 +403,35 @@ def glass(name: str, color_value: str = "glass_tint", alpha: float = GLASS_ALPHA
 # ---------------------------------------------------------------------------
 # Geometria
 # ---------------------------------------------------------------------------
+
+
+def sphere_profile(radius: float, steps: int = 5) -> list[tuple[float, float]]:
+    """Perfil (r, z) de uma esfera centrada em z = 0 para lathe, de baixo para cima pelo
+    lado de fora (normais para fora). Ex.: lâmpada da luminária, cápsula do microfone."""
+    return [(radius * math.sin(math.pi * k / steps), -radius * math.cos(math.pi * k / steps)) for k in range(steps + 1)]
+
+
+def _smooth_runs(points: list[Vector], closed: bool) -> list[list[Vector]]:
+    """Corta o perfil nos cantos vivos (virada maior que SHARP_TURN graus) e devolve os
+    trechos suaves. Perfil fechado sem canto vivo é cortado no primeiro ponto (fica uma
+    emenda ali)."""
+    count = len(points)
+
+    def turn(k: int) -> float:
+        before = points[k] - points[k - 1]
+        after = points[(k + 1) % count] - points[k]
+        if before.length < 1e-12 or after.length < 1e-12:
+            return 0.0
+        return math.degrees(before.angle(after))
+
+    corners = [k for k in (range(count) if closed else range(1, count - 1)) if turn(k) > SHARP_TURN]
+    if closed:
+        start = corners[0] if corners else 0
+        points = points[start:] + points[:start] + [points[start]]
+        cuts = sorted({0, *((k - start) % count for k in corners)}) + [count]
+    else:
+        cuts = [0, *corners, count - 1]
+    return [points[a : b + 1] for a, b in itertools.pairwise(cuts)]
 
 
 class MeshBuilder:
@@ -433,14 +512,17 @@ class MeshBuilder:
         mat: bpy.types.Material | None = None,
         segments: int = 12,
         axis: str = "z",
-        caps: bool = True,
+        drop: Iterable[str] = (),
     ) -> None:
-        """Cilindro de poucos lados: laterais suaves, tampas planas."""
+        """Cilindro de poucos lados ao longo de axis: laterais suaves, tampas planas.
+
+        drop: tampas escondidas a remover, por direção ("+z", "-x", ...), como em box.
+        """
         rotation = AXIS_ROTATION[axis]
         part = bmesh.new()
         bmesh.ops.create_cone(
             part,
-            cap_ends=caps,
+            cap_ends=True,
             cap_tris=False,
             segments=segments,
             radius1=radius,
@@ -452,6 +534,10 @@ class MeshBuilder:
         axis_vector = (rotation @ Vector((0, 0, 1, 0))).to_3d()
         for face in part.faces:
             face.smooth = abs(face.normal.dot(axis_vector)) < 0.5
+        directions = [FACE_DIRECTIONS[d] for d in drop]
+        if directions:
+            doomed = [f for f in part.faces if any(f.normal.dot(d) > 0.999 for d in directions)]
+            bmesh.ops.delete(part, geom=doomed, context="FACES")
         self._merge(part, [mat])
 
     def prism(
@@ -558,6 +644,12 @@ class MeshBuilder:
             face.smooth = False
             if any(v in moved for v in face.verts):  # fundo e paredes da cavidade
                 face.material_index = 1
+        # A extrusão devolve as faces novas em ordem que muda a cada execução; ordenar
+        # deixa o GLB idêntico entre execuções (mesma geometria, mesma ordem).
+        part.verts.index_update()
+        for rank, face in enumerate(sorted(part.faces, key=lambda f: sorted(v.index for v in f.verts))):
+            face.index = rank
+        part.faces.sort(key=lambda f: f.index)
         self._merge(part, [mat, inner_mat])
 
     def ring(
@@ -568,12 +660,12 @@ class MeshBuilder:
         center: Sequence[float],
         mat: bpy.types.Material | None = None,
         segments: int = 24,
-        axis: str = "z",
         drop: Iterable[str] = (),
     ) -> None:
-        """Anel (tubo curto) de raios inner e outer: paredes suaves, pontas planas.
+        """Anel (tubo curto em Z) de raios inner e outer: paredes suaves, pontas planas.
 
-        drop: pontas escondidas a remover, por direção ("+z", "-x", ...), como em box.
+        drop: pontas escondidas a remover, "+z" ou "-z", como em box. Para outro eixo,
+        use with builder.transformed(...).
         """
         if not 0.0 < inner < outer:
             raise ValueError(f"ring: raios inválidos {inner} e {outer}")
@@ -593,7 +685,7 @@ class MeshBuilder:
             caps.append(part.faces.new((outer_high[k], outer_high[j], inner_high[j], inner_high[k])))
             caps.append(part.faces.new((outer_low[k], inner_low[k], inner_low[j], outer_low[j])))
         bmesh.ops.recalc_face_normals(part, faces=list(part.faces))
-        bmesh.ops.transform(part, matrix=Matrix.Translation(Vector(center)) @ AXIS_ROTATION[axis], verts=list(part.verts))
+        bmesh.ops.translate(part, vec=Vector(center), verts=list(part.verts))
         part.normal_update()
         for face in caps:
             face.smooth = False
@@ -623,6 +715,86 @@ class MeshBuilder:
                 face.normal_flip()
             face.smooth = False
         self._merge(part, [mat])
+
+    def grid(
+        self,
+        rows: Sequence[Sequence[Sequence[float]]],
+        mat: bpy.types.Material | None = None,
+        wrap_points: bool = False,
+    ) -> None:
+        """Superfície suave de quads ligando fileiras de pontos (todas do mesmo tamanho).
+
+        Quad entre os pontos j e j+1 das fileiras i e i+1. Normal: (ponto j -> j+1) x
+        (fileira i -> i+1); inverta a ordem das fileiras para virá-la. wrap_points liga o
+        último ponto de cada fileira ao primeiro. Fileira com todos os pontos iguais vira
+        uma ponta (leque de triângulos).
+        """
+        count = len(rows[0]) if rows else 0
+        if len(rows) < 2 or count < 2 or any(len(row) != count for row in rows):
+            raise ValueError("grid precisa de 2 ou mais fileiras com o mesmo número (2 ou mais) de pontos")
+        part = bmesh.new()
+        grid_verts = []
+        for row in rows:
+            points = [Vector(p) for p in row]
+            if all((p - points[0]).length < 1e-9 for p in points):
+                grid_verts.append([part.verts.new(points[0])] * count)
+            else:
+                grid_verts.append([part.verts.new(p) for p in points])
+        columns = count if wrap_points else count - 1
+        for here, there in itertools.pairwise(grid_verts):
+            for j in range(columns):
+                k = (j + 1) % count
+                corners = list(dict.fromkeys((here[j], here[k], there[k], there[j])))
+                if len(corners) >= 3:
+                    part.faces.new(corners).smooth = True
+        self._merge(part, [mat])
+
+    def lathe(
+        self,
+        profile: Sequence[Sequence[float]],
+        center: Sequence[float],
+        mat: bpy.types.Material | None = None,
+        segments: int = 24,
+        angle: float = 360.0,
+        closed: bool = False,
+    ) -> None:
+        """Gira o perfil (pontos (r, z) em ordem, r >= 0) em torno do eixo Z que passa por center.
+
+        Normais à direita de quem percorre o perfil no plano (r para a direita, z para
+        cima): perfil subindo pelo lado de fora tem normais para fora. Ponto com r = 0
+        fecha a superfície no eixo. Cantos que viram mais que SHARP_TURN graus ficam
+        vivos; o resto é suave. angle < 360 gira só de +X até angle graus (anti-horário
+        visto de cima). closed (só com angle < 360) liga o último ponto do perfil ao
+        primeiro e põe tampa plana nas duas pontas: seção fechada varrida num arco, como
+        o arco do headset. Para outro eixo, use with builder.transformed(...).
+        """
+        if len(profile) < 2 or any(r < 0.0 for r, _z in profile):
+            raise ValueError("lathe precisa de 2 ou mais pontos (r, z) com r >= 0")
+        if not 0.0 < angle <= 360.0:
+            raise ValueError(f"lathe: ângulo {angle} fora de 0 a 360")
+        full = angle == 360.0
+        if closed and full:
+            raise ValueError("lathe: perfil fechado só com angle < 360 (as pontas levam tampa)")
+        steps = segments if full else segments + 1
+        turns = [math.radians(angle) * k / segments for k in range(steps)]
+        origin = Vector(center)
+
+        def ring_at(r: float, z: float) -> list[Vector]:
+            return [origin + Vector((r * math.cos(a), r * math.sin(a), z)) for a in turns]
+
+        for run in _smooth_runs([Vector((r, z)) for r, z in profile], closed):
+            self.grid([ring_at(p.x, p.y) for p in run], mat, wrap_points=full)
+        if closed:
+            for a, outward in ((turns[0], -1.0), (turns[-1], 1.0)):
+                tangent = Vector((-math.sin(a), math.cos(a), 0.0)) * outward
+                points = [origin + Vector((r * math.cos(a), r * math.sin(a), z)) for r, z in profile]
+                cap = bmesh.new()
+                face = cap.faces.new([cap.verts.new(p) for p in points])
+                face.normal_update()
+                if face.normal.dot(tangent) < 0.0:
+                    face.normal_flip()
+                face.smooth = False
+                self._merge(cap, [mat])
 
     @contextmanager
     def transformed(self, matrix: Matrix) -> Iterator["MeshBuilder"]:
@@ -858,6 +1030,41 @@ def manifest_conflict(entry: dict, path: str = MANIFEST_PATH) -> str | None:
     return None
 
 
+def read_variants(path: str = VARIANTS_PATH) -> dict[str, str]:
+    """Variantes publicadas: id da variante -> id do modelo-base (o script que a gerou)."""
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as handle:
+        return dict(json.load(handle).get("variants", {}))
+
+
+def register_variant(model_id: str, base_id: str, path: str = VARIANTS_PATH) -> None:
+    """Registra que a variante model_id é do script base_id (só grava se mudou)."""
+    variants = read_variants(path)
+    if variants.get(model_id) == base_id:
+        return
+    variants[model_id] = base_id
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps({"variants": dict(sorted(variants.items()))}, indent=2) + "\n")
+
+
+def id_owner(model_id: str) -> str | None:
+    """Modelo-base (script) dono do id, ou None se o id está livre.
+
+    Id planejado no STYLE_KIT ou com script próprio (tools/blender/<id>.py) é do próprio
+    script; variante é do script registrado em variants.json. Id que está no manifesto
+    sem registro tem dono desconhecido: ValueError, para não sobrescrever às cegas.
+    """
+    if model_id in PLANNED_IDS or os.path.exists(os.path.join(KIT_DIR, f"{model_id}.py")):
+        return model_id
+    owner = read_variants().get(model_id)
+    if owner is not None:
+        return owner
+    if any(existing.get("id") == model_id for existing in _read_manifest_models(MANIFEST_PATH)):
+        raise ValueError(f"o id {model_id!r} já está no manifesto sem script registrado em variants.json")
+    return None
+
+
 def update_manifest(entry: dict, path: str = MANIFEST_PATH) -> None:
     """Substitui (pelo id) ou acrescenta a entrada e grava com indentação de 2 espaços."""
     conflict = manifest_conflict(entry, path)
@@ -893,8 +1100,7 @@ def world_bounds(objects: Iterable[bpy.types.Object]) -> tuple[Vector, Vector]:
 
 
 def _preview_world(scene: bpy.types.Scene, rgba: tuple[float, float, float, float], strength: float) -> None:
-    world = bpy.data.worlds.get("setupscape_preview_world") or bpy.data.worlds.new("setupscape_preview_world")
-    _tag(world)
+    world = _kit_datablock(bpy.data.worlds, PREVIEW_WORLD, "mundo")
     if world.node_tree is None:
         world.use_nodes = True
     background = next((n for n in world.node_tree.nodes if n.type == "BACKGROUND"), None)
@@ -908,6 +1114,29 @@ def _preview_world(scene: bpy.types.Scene, rgba: tuple[float, float, float, floa
     background.inputs["Strength"].default_value = strength
     world.color = rgba[:3]
     scene.world = world
+
+
+def check_preview_names() -> None:
+    """Para com erro se algum nome que a prévia cria já é de um dado que o kit não criou.
+
+    A prévia cria os objetos PREVIEW_CAMERA, PREVIEW_SUN e PREVIEW_GROUND, o material do
+    chão e o mundo PREVIEW_WORLD, e recusaria um homônimo do dono. run e publish chamam
+    esta conferência antes de limpar a cena e de gravar GLB, manifesto ou variants.json,
+    para a recusa não deixar a publicação pela metade.
+    """
+    taken = [
+        f"{kind} {name!r}"
+        for collection, name, kind in (
+            (bpy.data.objects, PREVIEW_CAMERA, "objeto"),
+            (bpy.data.objects, PREVIEW_SUN, "objeto"),
+            (bpy.data.objects, PREVIEW_GROUND, "objeto"),
+            (bpy.data.materials, PREVIEW_GROUND, "material"),
+            (bpy.data.worlds, PREVIEW_WORLD, "mundo"),
+        )
+        if (datablock := collection.get(name)) is not None and not datablock.get(TAG)
+    ]
+    if taken:
+        raise RuntimeError(f"a prévia usa nomes que o kit não criou: {', '.join(taken)}; renomeie antes")
 
 
 def _look_at(obj: bpy.types.Object, direction: Vector) -> None:
@@ -942,6 +1171,7 @@ def render_preview(
     as ventoinhas de baixo da GPU. Chame depois de exportar: os objetos ficam girados.
     hide: nomes de objetos (partes part_*) que a prévia esconde, como o site faria.
     """
+    check_preview_names()
     os.makedirs(PREVIEWS_DIR, exist_ok=True)
     path = os.path.join(PREVIEWS_DIR, f"{model_id}.png")
     missing = sorted(set(hide) - {obj.name for obj in objects})
@@ -957,10 +1187,10 @@ def render_preview(
     center = (low + high) / 2.0
     helpers: list[bpy.types.Object] = []
 
-    cam_data = _tag(bpy.data.cameras.new("setupscape_preview_camera"))
+    cam_data = _tag(bpy.data.cameras.new(PREVIEW_CAMERA))
     cam_data.lens = 50.0
     cam_data.sensor_fit = "AUTO"
-    camera = new_object("setupscape_preview_camera", cam_data, scene)
+    camera = new_object(PREVIEW_CAMERA, cam_data, scene)
     helpers.append(camera)
     direction = Vector(view).normalized()
     _look_at(camera, -direction)
@@ -977,18 +1207,18 @@ def render_preview(
     cam_data.clip_end = distance * 10.0
     scene.camera = camera
 
-    sun_data = _tag(bpy.data.lights.new("setupscape_preview_sun", "SUN"))
+    sun_data = _tag(bpy.data.lights.new(PREVIEW_SUN, "SUN"))
     sun_data.energy = 2.2
     sun_data.angle = math.radians(18.0)
-    sun = new_object("setupscape_preview_sun", sun_data, scene)
+    sun = new_object(PREVIEW_SUN, sun_data, scene)
     helpers.append(sun)
     _look_at(sun, -Vector((-0.55, -0.8, 1.3)).normalized())
 
     backdrop = color("#d9dade")
-    ground_mat = material("setupscape_preview_ground", "#d9dade", roughness=0.9)
+    ground_mat = material(PREVIEW_GROUND, "#d9dade", roughness=0.9)
     ground = MeshBuilder()
     ground.box((40.0, 40.0, 0.01), (0.0, 0.0, -0.005), ground_mat, drop=("-z",))
-    helpers.append(ground.to_object("setupscape_preview_ground", scene))
+    helpers.append(ground.to_object(PREVIEW_GROUND, scene))
     _preview_world(scene, backdrop, 0.55)
 
     render = scene.render
@@ -1036,17 +1266,22 @@ def publish(
     view: Sequence[float] = PREVIEW_VIEW,
     rotation: Sequence[float] = (0.0, 0.0, 0.0),
     hide: Sequence[str] = (),
+    base_id: str | None = None,
 ) -> dict:
     """Exporta, confere e só então publica: GLB, entrada no manifesto e prévia.
 
     O GLB vai primeiro para public/models/<id>.tmp.glb. Se alguma conferência falhar
     (orçamento, tamanho, texturas, duas faces, id de outra categoria), o <id>.glb e o
     manifesto anteriores ficam intactos e o temporário é apagado. view, rotation e hide
-    vão para render_preview (só mudam a prévia, nunca o GLB).
+    vão para render_preview (só mudam a prévia, nunca o GLB). Com preview, os nomes da
+    prévia são conferidos antes de qualquer gravação (check_preview_names). base_id: o
+    modelo-base de uma variante, registrado em variants.json junto com a entrada do manifesto.
     """
     require_snake_case(model_id)
     budget = require_category(category)
     require_scale_axes(scale_axes)
+    if preview:
+        check_preview_names()
 
     path = os.path.join(MODELS_DIR, f"{model_id}.glb")
     temporary = os.path.join(MODELS_DIR, f"{model_id}.tmp.glb")
@@ -1080,6 +1315,8 @@ def publish(
 
     info["path"] = path
     update_manifest(entry)
+    if base_id is not None and base_id != model_id:
+        register_variant(model_id, base_id)
     preview_path = (
         render_preview(model_id, objects, scene, view=view, rotation=rotation, hide=hide) if preview else None
     )
@@ -1116,13 +1353,14 @@ class ModelSpec:
 def base_parser(
     spec: ModelSpec,
     description: str,
-    color: str | None = "body_dark",
+    color: str = "body_dark",
     color_flags: Sequence[str] = ("--color",),
 ) -> ArgumentParser:
     """Parser com as opções comuns: --id, --color (cor padrão de paint_main) e --no-preview.
 
-    color=None deixa o modelo sem --color. color_flags permite apelidos (--frame-color).
-    O script acrescenta os parâmetros dele; o nome de cada um (dest) é o argumento de build().
+    color_flags permite apelidos (--frame-color). O script acrescenta os parâmetros
+    dele; o nome de cada um (dest) é o argumento de build(). Cores extras do script
+    usam type=color_arg, como --color.
     """
     parser = ArgumentParser(prog=f"{spec.model_id}.py", description=description)
     parser.add_argument(
@@ -1133,13 +1371,16 @@ def base_parser(
         help=(
             f"id da variante e nome do arquivo (snake_case). Sem --id sai o modelo-base "
             f"{spec.model_id}; com qualquer parâmetro fora do padrão, --id é obrigatório "
-            f"e diferente de {spec.model_id}"
+            f"e diferente de {spec.model_id}. Nunca o id de outro script"
         ),
     )
-    if color is not None:
-        parser.add_argument(
-            *color_flags, dest="color", default=color, help="cor padrão de paint_main (paleta ou hex #rrggbb)"
-        )
+    parser.add_argument(
+        *color_flags,
+        dest="color",
+        default=color,
+        type=color_arg,
+        help="cor padrão de paint_main (paleta ou hex #rrggbb)",
+    )
     parser.add_argument("--no-preview", action="store_true", help="não renderiza a prévia")
     return parser
 
@@ -1162,7 +1403,8 @@ def changed_params(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
 
 
 def resolve_model_id(spec: ModelSpec, parser: argparse.ArgumentParser, args: argparse.Namespace) -> str:
-    """Id a publicar. Variante (parâmetro fora do padrão) nunca usa o id do modelo-base."""
+    """Id a publicar. Variante (parâmetro fora do padrão) nunca usa o id do modelo-base,
+    e nenhum --id pode ser de outro script (veja id_owner)."""
     changed = changed_params(parser, args)
     if args.model_id is None:
         if changed:
@@ -1172,6 +1414,9 @@ def resolve_model_id(spec: ModelSpec, parser: argparse.ArgumentParser, args: arg
             )
         return spec.model_id
     require_snake_case(args.model_id)
+    owner = id_owner(args.model_id)
+    if owner is not None and owner != spec.model_id:
+        raise ValueError(f"{spec.model_id}: o id {args.model_id!r} é de {owner}.py; escolha outro --id")
     if args.model_id == spec.model_id and changed:
         raise ValueError(
             f"{spec.model_id}: com {', '.join(changed)} fora do padrão o --id precisa ser "
@@ -1183,12 +1428,16 @@ def resolve_model_id(spec: ModelSpec, parser: argparse.ArgumentParser, args: arg
 def run(
     spec: ModelSpec,
     parser: argparse.ArgumentParser,
+    check: Callable[..., None],
     build: Callable[..., list[bpy.types.Object]],
     argv: Sequence[str] | None = None,
 ) -> dict | None:
-    """main() de um script de modelo: lê os argumentos, monta, confere e publica.
+    """main() de um script de modelo: lê os argumentos, confere, monta e publica.
 
-    build(scene, model_id=..., **parâmetros) recebe cada opção do parser pelo dest.
+    check(...) recebe, pelo nome, os parâmetros que declara (as medidas) e roda antes de
+    a cena de trabalho ser limpa: medida inválida não apaga nada. O mesmo vale para os
+    nomes da prévia (check_preview_names), quando há prévia. build(scene,
+    model_id=..., **parâmetros) recebe cada opção do parser pelo dest.
     Devolve o resultado de publish, ou None quando só a ajuda (--help) foi pedida.
     """
     args = parse_args(parser, argv)
@@ -1196,6 +1445,9 @@ def run(
         return None
     model_id = resolve_model_id(spec, parser, args)
     params = {dest: value for dest, value in vars(args).items() if dest not in RUN_OPTIONS}
+    check(**{name: params[name] for name in inspect.signature(check).parameters})
+    if not args.no_preview:
+        check_preview_names()
     scene = build_scene()
     objects = build(scene, model_id=model_id, **params)
     return publish(
@@ -1208,4 +1460,5 @@ def run(
         view=spec.preview_view,
         rotation=spec.preview_rotation,
         hide=spec.preview_hide,
+        base_id=spec.model_id,
     )

@@ -1,9 +1,10 @@
 """pilot_set: prévia do conjunto montado (não exporta nem mexe no manifesto).
 
-Monta a mesa desk_120 e põe monitor, teclado, gabinete e cadeira nos encaixes
-socket_* da mesa, com a cadeira girada 180 graus para encarar a mesa, e a GPU de 3
-ventoinhas no socket_gpu do gabinete, girada -90 graus no eixo vertical (no site,
-rotation.y = -Math.PI / 2), como o site fará. O gabinete aparece com o vidro
+Monta a mesa desk_120 e põe monitor, teclado, mouse, gabinete, luminária e cadeira
+nos encaixes socket_* da mesa, com a cadeira girada 180 graus para encarar a mesa, e
+a GPU de 3 ventoinhas no socket_gpu do gabinete, girada -90 graus no eixo vertical
+(no site, rotation.y = -Math.PI / 2), como o site fará. O headset fica de fora: o
+socket_extra da mesa é um só e está com a luminária. O gabinete aparece com o vidro
 (part_glass_panel) e sem a tampa sólida (part_side_panel), para a GPU aparecer.
 Serve para conferir se os modelos parecem da mesma família.
 
@@ -11,7 +12,9 @@ Cada modelo mantém o próprio paint_main (com a cor e o acabamento padrão dele
 o material compartilhado é copiado por modelo só nesta cena de prévia. Com --color,
 todas as cópias recebem essa cor (por exemplo body_light), sem mudar o acabamento.
 
-Saída: tools/blender/previews/<--name>.png (padrão pilot_set.png), 1200 x 900.
+Saída: tools/blender/previews/<--name>.png (padrão pilot_set.png), 1200 x 900. O
+--name nunca pode ser id de modelo (planejado, com script ou no manifesto), para não
+sobrescrever a prévia de um modelo.
 
 Executar: veja tools/blender/README.md.
     blender --background --factory-startup --python tools/blender/pilot_set.py
@@ -46,7 +49,9 @@ DESK_ID = "desk_120"
 PLACEMENTS = (
     ("monitor_27_flat", DESK_ID, "socket_monitor", 0.0),
     ("keyboard_full", DESK_ID, "socket_keyboard", 0.0),
+    ("mouse_basic", DESK_ID, "socket_mouse", 0.0),
     ("pc_case_mid", DESK_ID, "socket_pc", 0.0),
+    ("lamp_desk", DESK_ID, "socket_extra", 0.0),
     ("gpu_3fan", "pc_case_mid", "socket_gpu", -90.0),
     ("chair_gaming", DESK_ID, "socket_chair", 180.0),
 )
@@ -98,9 +103,22 @@ def make_parser() -> sk.ArgumentParser:
         metavar=("X", "Y", "Z"),
         help="direção do centro do conjunto até a câmera, no Blender (Z para cima, frente -Y)",
     )
-    parser.add_argument("--color", default=None, help="cor de todos os paint_main (paleta ou hex); padrão: a de cada modelo")
-    parser.add_argument("--name", default=SET_ID, help="nome do PNG em previews/ (snake_case)")
+    parser.add_argument(
+        "--color",
+        default=None,
+        type=sk.color_arg,
+        help="cor de todos os paint_main (paleta ou hex); padrão: a de cada modelo",
+    )
+    parser.add_argument("--name", default=SET_ID, help="nome do PNG em previews/ (snake_case, nunca id de modelo)")
     return parser
+
+
+def check_name(name: str) -> None:
+    """Recusa nome fora de snake_case ou que seja id de modelo (sobrescreveria a prévia dele)."""
+    sk.require_snake_case(name)
+    owner = sk.id_owner(name)
+    if owner is not None and owner != SET_ID:
+        raise ValueError(f"pilot_set: {name!r} é id de modelo ({owner}.py); escolha outro --name")
 
 
 def main(argv: Sequence[str] | None = None) -> str | None:
@@ -108,9 +126,8 @@ def main(argv: Sequence[str] | None = None) -> str | None:
     args = sk.parse_args(make_parser(), argv)
     if args is None:
         return None
-    sk.require_snake_case(args.name)
-    if args.color is not None:
-        sk.color(args.color)  # recusa cor inválida antes de montar
+    check_name(args.name)
+    sk.check_preview_names()  # antes de limpar a cena de trabalho
     scene = sk.build_scene()
     desk = build_model(DESK_ID, scene, args.color)
     objects = list(desk)
