@@ -65,13 +65,20 @@ o arquivo `.blend` nunca é salvo.
 | Script | Parâmetros principais | Observações |
 | --- | --- | --- |
 | `desk_120.py` | `--width` (1,20), `--depth` (0,60), `--height` (0,75), `--top-color`, `--frame-color`, `--no-preview` | Tampo `desk_120_wood`, estrutura `paint_main`. Encaixes `socket_*` da tabela do STYLE_KIT; em outras medidas eles acompanham largura, profundidade e altura. |
+| `monitor_27_flat.py` | `--diagonal` (27 pol.), `--aspect` (16:9), `--lift` (0,105), `--color`, `--no-preview` | Moldura, carcaça e pé `paint_main`, tela `<id>_screen`. Pé (pescoço + base) é `part_stand`. `scale_axes` `["x"]` (24" a 34" ultrawide). |
+| `keyboard_full.py` | `--layout` (full, tkl, 60), `--width` (0,44 no full), `--color`, `--key-color`, `--no-preview` | ANSI 104 teclas, uma caixa por tecla. Corpo em cunha `paint_main`, teclas `<id>_keys` (cinza neutro). `scale_axes` `["x"]`. |
+| `pc_case_mid.py` | `--width` (0,21), `--height` (0,45), `--depth` (0,45), `--color`, `--no-preview` | Corpo e frente `paint_main`. Vidro lateral (-X) é `part_glass_panel`, opaco fumê; escondido, sobra a lateral sólida. `socket_gpu` no interior. Prévia pela frente-esquerda, para mostrar o vidro. `scale_axes` `["x", "y", "z"]`. |
+| `chair_gaming.py` | `--seat-height` (0,48), `--height` (1,25), `--recline` (12°), `--color`, `--insert-color`, `--no-preview` | Estofado `paint_main` com miolo `<id>_insert` (duas cores), base `<id>_base`, rodas e braços `<id>_dark`. Origem no eixo do pistão. `scale_axes` `["x"]`. |
+| `pilot_set.py` | `--view X Y Z` | Só prévia (`previews/pilot_set.png`): mesa com monitor, teclado, gabinete e cadeira (girada 180°) nos encaixes. Não exporta nem mexe no manifesto. |
 
 ## Como escrever um modelo novo
 
 1. Copie a estrutura de `desk_120.py`: `build(scene, ...)` cria os objetos e devolve a
    lista; `main(argv)` lê os parâmetros e chama `sk.publish(...)`.
 2. Monte as malhas com `sk.MeshBuilder()` (`box` com chanfro leve, `cylinder` de poucos
-   lados) em coordenadas do Blender: Z para cima, frente para -Y, origem no centro da base.
+   lados, `prism` para um contorno 2D extrudado) em coordenadas do Blender: Z para cima,
+   frente para -Y, origem no centro da base. Peças giradas ou inclinadas vão dentro de
+   `with builder.transformed(matriz):` (ex.: pés da cadeira, encosto reclinado).
 3. Materiais: `sk.paint_main(cor)` no corpo que o site recolore e
    `sk.material("<id>_<uso>", "nome_da_paleta")` no resto.
 4. Partes escondíveis: objetos separados com nome `part_*`.

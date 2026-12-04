@@ -39,7 +39,8 @@ import os
 import re
 import struct
 import sys
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from contextlib import contextmanager
 
 import bmesh
 import bpy
@@ -381,6 +382,81 @@ class MeshBuilder:
         for face in part.faces:
             face.smooth = abs(face.normal.dot(axis_vector)) < 0.5
         self._merge(part, mat)
+
+    def prism(
+        self,
+        profile: Sequence[Sequence[float]],
+        depth: float,
+        center: Sequence[float],
+        mat: bpy.types.Material | None = None,
+        axis: str = "y",
+        bevel: float = 0.0,
+    ) -> None:
+        """Polígono 2D (convexo ou não, sem cruzamentos) extrudado ao longo de axis.
+
+        profile: pontos (u, v) em ordem ao redor do contorno. Para axis "y" são (x, z),
+        para "x" são (y, z) e para "z" são (x, y). A extrusão vai de -depth/2 a +depth/2
+        em torno de center. As normais saem sempre para fora.
+        """
+        if len(profile) < 3:
+            raise ValueError("prism precisa de pelo menos 3 pontos")
+        if axis not in ("x", "y", "z"):
+            raise ValueError(f"eixo inválido: {axis!r}")
+
+        def point(u: float, v: float, w: float) -> Vector:
+            if axis == "x":
+                return Vector((w, u, v))
+            if axis == "y":
+                return Vector((u, w, v))
+            return Vector((u, v, w))
+
+        part = bmesh.new()
+        near = [part.verts.new(point(u, v, -depth / 2.0)) for u, v in profile]
+        far = [part.verts.new(point(u, v, depth / 2.0)) for u, v in profile]
+        part.faces.new(near)
+        part.faces.new(list(reversed(far)))
+        count = len(profile)
+        for i in range(count):
+            j = (i + 1) % count
+            part.faces.new((near[i], near[j], far[j], far[i]))
+        bmesh.ops.recalc_face_normals(part, faces=list(part.faces))
+        bmesh.ops.translate(part, vec=Vector(center), verts=list(part.verts))
+        if bevel > 0.0:
+            bmesh.ops.bevel(
+                part,
+                geom=list(part.edges),
+                offset=bevel,
+                segments=1,
+                profile=0.5,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
+        part.normal_update()
+        for face in part.faces:
+            face.smooth = False
+        self._merge(part, mat)
+
+    @contextmanager
+    def transformed(self, matrix: Matrix) -> Iterator["MeshBuilder"]:
+        """Aplica matrix (4x4, coordenadas do Blender) às peças criadas dentro do bloco.
+
+            with builder.transformed(Matrix.Rotation(math.radians(72), 4, "Z")):
+                builder.box(...)
+
+        Faces removidas com drop= saem antes da transformação, na direção local da peça.
+        Matriz espelhada (determinante negativo) inverte as faces para manter as normais.
+        """
+        first_vert = len(self.bm.verts)
+        first_face = len(self.bm.faces)
+        yield self
+        self.bm.verts.ensure_lookup_table()
+        self.bm.faces.ensure_lookup_table()
+        verts = [self.bm.verts[i] for i in range(first_vert, len(self.bm.verts))]
+        if verts:
+            bmesh.ops.transform(self.bm, matrix=matrix, verts=verts)
+        if matrix.to_3x3().determinant() < 0.0:
+            faces = [self.bm.faces[i] for i in range(first_face, len(self.bm.faces))]
+            bmesh.ops.reverse_faces(self.bm, faces=faces)
 
     def to_object(self, name: str, scene: bpy.types.Scene) -> bpy.types.Object:
         require_snake_case(name)

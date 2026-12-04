@@ -28,6 +28,94 @@
         "socket_mouse",
         "socket_pc"
       ]
+    },
+    {
+      "id": "monitor_27_flat",
+      "file": "monitor_27_flat.glb",
+      "category": "monitor",
+      "triangles": 140,
+      "size_kb": 3.8,
+      "dimensions_m": {
+        "x": 0.615,
+        "y": 0.466,
+        "z": 0.19
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": [
+          "part_stand"
+        ]
+      },
+      "sockets": []
+    },
+    {
+      "id": "keyboard_full",
+      "file": "keyboard_full.glb",
+      "category": "keyboard",
+      "triangles": 1084,
+      "size_kb": 6.6,
+      "dimensions_m": {
+        "x": 0.44,
+        "y": 0.027,
+        "z": 0.13
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "pc_case_mid",
+      "file": "pc_case_mid.glb",
+      "category": "pc_case",
+      "triangles": 254,
+      "size_kb": 5.5,
+      "dimensions_m": {
+        "x": 0.21,
+        "y": 0.45,
+        "z": 0.45
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x",
+          "y",
+          "z"
+        ],
+        "parts": [
+          "part_glass_panel"
+        ]
+      },
+      "sockets": [
+        "socket_gpu"
+      ]
+    },
+    {
+      "id": "chair_gaming",
+      "file": "chair_gaming.glb",
+      "category": "chair",
+      "triangles": 1596,
+      "size_kb": 18.1,
+      "dimensions_m": {
+        "x": 0.665,
+        "y": 1.247,
+        "z": 0.701
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }

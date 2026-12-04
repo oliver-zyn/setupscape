@@ -75,7 +75,7 @@ Ids de modelos planejados (o catálogo já aponta para eles; enquanto o GLB não
 
 Medidas nominais dos modelos-base (o catálogo calcula `params_3d.escala` como razão sobre elas, então o modelo precisa sair nesse tamanho): `gpu_2fan` e `gpu_3fan` com 300 mm de comprimento em X; `monitor_27_flat` com tela de 27" 16:9 (~0,60 m de largura da tela); `keyboard_full` de tamanho completo (~0,44 m em X).
 
-Sistema de coordenadas do site (three.js, depois da exportação glTF): Y para cima, frente do objeto virada para +Z (no Blender, frente virada para -Y), origem no centro da base.
+Sistema de coordenadas do site (three.js, depois da exportação glTF): Y para cima, frente do objeto virada para +Z (no Blender, frente virada para -Y), origem no centro da base. A origem é o ponto de apoio do objeto, que nem sempre é o centro da caixa envolvente (na `chair_gaming` é o eixo do pistão, e o encosto deixa a caixa 7 cm para trás): o site posiciona pela origem e nunca recentraliza pela caixa.
 
 Mesa `desk_120`: 1,20 m de largura (X), 0,60 m de profundidade (Z), tampo a 0,75 m de altura. Encaixes, no sistema do site, relativos à origem da mesa (os empties `socket_*` da mesa devem ficar nestas posições):
 
