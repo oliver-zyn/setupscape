@@ -1,0 +1,44 @@
+/* Botão de ícone, sem contorno: o ícone (texto, 14:1 no vidro) é o controle. */
+.toggle {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-compact);
+  height: var(--control-height-compact);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+/* Área de toque de 44 px sem aumentar o botão. */
+.toggle::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.toggle:hover {
+  background: var(--color-hover-tint);
+}
+
+/* Lua no claro (vai para o escuro) e sol no escuro; o nome segue o ícone. */
+.ifLight {
+  display: var(--display-if-light);
+}
+
+.ifDark {
+  display: var(--display-if-dark);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

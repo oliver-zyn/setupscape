@@ -26,11 +26,11 @@
   cursor: pointer;
 }
 
-/* Borda interna escura: o branco aparece sobre o painel branco. */
+/* Contorno interno: a branca (ou a preta, no escuro) aparece no painel. */
 .swatch {
   border: 0;
   background: var(--swatch);
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+  box-shadow: inset 0 0 0 1px var(--color-swatch-outline);
 }
 
 .swatch[aria-pressed="true"],

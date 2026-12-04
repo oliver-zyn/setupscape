@@ -19,6 +19,8 @@
   border-radius: var(--radius-pill);
   background: var(--color-overlay);
   box-shadow: var(--shadow-overlay);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
   color: var(--color-text);
   font: inherit;
   font-size: var(--font-size-xs);
@@ -53,16 +55,19 @@
   display: none;
 }
 
+/* Opaco: sem o desfoque, que só custaria GPU. */
 .label[data-active="true"] {
   border-color: transparent;
   background: var(--marker-accent);
-  color: var(--color-on-accent);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--color-on-marker);
 }
 
 /*
- * Anel duplo: branco, acento e branco de novo, para contrastar tanto com a
- * parede escura quanto com o chão claro. O contorno transparente aparece no
- * modo de alto contraste, que apaga as sombras.
+ * Anel duplo: superfície, acento e superfície de novo, para contrastar tanto
+ * com a parede escura quanto com o chão claro. O contorno transparente
+ * aparece no modo de alto contraste, que apaga as sombras.
  */
 .label:focus-visible {
   outline: 2px solid transparent;
