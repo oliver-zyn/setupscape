@@ -30,3 +30,6 @@ Thumbs.db
 # logs e deploy
 npm-debug.log*
 .vercel/
+
+BACKLOG*.md
+RELATORIO*.md
