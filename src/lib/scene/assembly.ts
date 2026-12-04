@@ -1,5 +1,5 @@
 import type { ModelManifest } from "@/lib/models/manifest";
-import { SLOT_ANCHORS, type AnchorSurface, type SlotAnchor } from "./anchors";
+import { DESK, SLOT_ANCHORS, type AnchorSurface, type SlotAnchor } from "./anchors";
 import {
   findItem,
   placed,
@@ -14,6 +14,12 @@ import {
 } from "./assembly-body";
 import { assembleExtras } from "./assembly-extras";
 import { assemblePc } from "./assembly-pc";
+import {
+  assemblePeripherals,
+  raiseOverDeskmat,
+  type PeripheralSockets,
+} from "./assembly-peripherals";
+import { DESK_LAYOUTS, mainTopRect } from "./desks";
 import type { MainSlotId } from "./edit";
 import type { Scene } from "./schema";
 import type { SlotId } from "./slots";
@@ -28,9 +34,13 @@ export type {
 export { sizeOf } from "./assembly-body";
 export { DESK_EXTRA_GAP } from "./assembly-extras";
 export { GPU_ROTATION_Y, GPU_SOCKET, PC_MONITOR_GAP } from "./assembly-pc";
+export { KEYBOARD_MOUSE_GAP, MOUSEPAD_MAX_WIDTH } from "./assembly-peripherals";
 
 export interface AssembledScene {
-  /** PC, monitor(es), teclado, mouse, cadeira e extras (mesa, chão, parede). */
+  /**
+   * PC, monitor(es), teclado, mouse, tapete, cadeira e extras (mesa, chão,
+   * parede). O que se apoia no tampo e cruza o tapete já subiu a espessura dele.
+   */
   items: readonly AssembledItem[];
   /**
    * Onde a peça de cada slot está ou entraria (o PC no chão quando não cabe
@@ -52,11 +62,23 @@ const SLOT_CATEGORIES = {
   monitor: "monitor",
   teclado: "keyboard",
   mouse: "mouse",
+  tapete: "deskmat",
   cadeira: "chair",
 } as const satisfies Record<MainSlotId, DrawnCategory>;
 
 /** Folga entre dois monitores lado a lado. */
 export const MONITOR_GAP = 0.02;
+
+/**
+ * Os periféricos usam os encaixes da `desk_120`, como os outros slots
+ * (`SLOT_ANCHORS`); `peripheralSockets` dá os de qualquer mesa do contrato.
+ */
+const PERIPHERAL_SOCKETS: PeripheralSockets = {
+  keyboard: SLOT_ANCHORS.teclado[0],
+  mouse: SLOT_ANCHORS.mouse[0],
+  deskmat: SLOT_ANCHORS.tapete[0],
+  top: mainTopRect(DESK_LAYOUTS.desk_120),
+};
 
 /**
  * Monta a lista do que desenhar a partir da cena, das peças e do manifesto.
@@ -72,27 +94,30 @@ export function assembleScene(
   const monitors = assembleMonitors(findItem(scene, "monitor"), lookup, manifest);
   const span = spanOf(monitors);
   const pc = assemblePc(findItem(scene, "pc"), lookup, manifest, span?.right ?? null);
+  const peripherals = assemblePeripherals(scene, lookup, manifest, PERIPHERAL_SOCKETS);
   const extras = assembleExtras(scene, lookup, manifest, span?.left ?? null);
-  return {
-    items: [
+  const items = raiseOverDeskmat(
+    [
       ...pc.items,
       ...monitors,
-      ...assembleSimple("teclado", findItem(scene, "teclado"), lookup, manifest),
-      ...assembleSimple("mouse", findItem(scene, "mouse"), lookup, manifest),
-      ...assembleSimple("cadeira", findItem(scene, "cadeira"), lookup, manifest),
+      ...peripherals.items,
+      ...assembleChair(findItem(scene, "cadeira"), lookup, manifest),
       ...extras.items,
     ],
+    DESK.topHeight,
+  );
+  return {
+    items,
     slotAnchors: {
       pc: pc.anchor,
       monitor: SLOT_ANCHORS.monitor[0],
-      teclado: SLOT_ANCHORS.teclado[0],
-      mouse: SLOT_ANCHORS.mouse[0],
+      ...peripherals.anchors,
       cadeira: SLOT_ANCHORS.cadeira[0],
       extra: extras.nextAnchor,
     },
     usedExtraSurfaces: extras.surfaces,
-    monitorTop: span?.top ?? null,
-    pcTop: pc.top,
+    monitorTop: topOf(items, "monitor"),
+    pcTop: topOf(items, "pc"),
   };
 }
 
@@ -116,20 +141,19 @@ function assembleMonitors(
   });
 }
 
-function assembleSimple(
-  slot: "teclado" | "mouse" | "cadeira",
-  item: ItemOf<"teclado" | "mouse" | "cadeira"> | undefined,
+function assembleChair(
+  item: ItemOf<"cadeira"> | undefined,
   lookup: ProductLookup,
   manifest: ModelManifest | null,
 ): AssembledItem[] {
-  const categoria = SLOT_CATEGORIES[slot];
+  const categoria = SLOT_CATEGORIES.cadeira;
   const product = item && productOf(lookup, item.produto_id, categoria);
   if (!item || !product) {
     return [];
   }
   const params = withColor(product.params_3d, item.cor);
   const body = resolveBody(categoria, product.modelo_3d_id, params, manifest);
-  return [placed(slot, slot, SLOT_ANCHORS[slot][0], body)];
+  return [placed("cadeira", "cadeira", SLOT_ANCHORS.cadeira[0], body)];
 }
 
 interface MonitorSpan {
@@ -137,22 +161,27 @@ interface MonitorSpan {
   left: number;
   /** Maior x da borda direita. */
   right: number;
-  /** Altura (y) do topo. */
-  top: number;
 }
 
-/** Bordas e topo dos monitores desenhados; `null` sem monitor. */
+/** Bordas dos monitores desenhados; `null` sem monitor. */
 function spanOf(monitors: readonly AssembledItem[]): MonitorSpan | null {
   if (monitors.length === 0) {
     return null;
   }
-  const bounds = monitors.map(({ position: [x, y], body }) => {
-    const [width, height] = sizeOf(body);
-    return { left: x - width / 2, right: x + width / 2, top: y + height };
+  const bounds = monitors.map(({ position: [x], body }) => {
+    const [width] = sizeOf(body);
+    return { left: x - width / 2, right: x + width / 2 };
   });
   return {
     left: Math.min(...bounds.map((bound) => bound.left)),
     right: Math.max(...bounds.map((bound) => bound.right)),
-    top: Math.max(...bounds.map((bound) => bound.top)),
   };
+}
+
+/** Altura (y) do topo mais alto das peças do slot; `null` sem nenhuma. */
+function topOf(items: readonly AssembledItem[], slot: SlotId): number | null {
+  const tops = items
+    .filter((item) => item.slot === slot)
+    .map(({ position: [, y], body }) => y + sizeOf(body)[1]);
+  return tops.length > 0 ? Math.max(...tops) : null;
 }

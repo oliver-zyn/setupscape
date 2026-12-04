@@ -40,8 +40,8 @@ export interface ProductDisplay {
   variant: (string | undefined)[];
 }
 
-/** Itens feitos à mão (luminária, planta, pôster): o nome já é curto e descritivo. */
-const MANUAL_CATEGORIES: ReadonlySet<CategoryId> = new Set(["lamp", "plant", "poster"]);
+/** Itens feitos à mão (tapete, luminária, planta, pôster): o nome já é curto e descritivo. */
+const MANUAL_CATEGORIES: ReadonlySet<CategoryId> = new Set(["deskmat", "lamp", "plant", "poster"]);
 
 const cache = new WeakMap<DisplayableProduct, ProductDisplay>();
 

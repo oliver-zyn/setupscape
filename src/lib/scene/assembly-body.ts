@@ -82,6 +82,7 @@ const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
   monitor: [0.615, 0.466, 0.06],
   keyboard: [0.44, 0.03, 0.13],
   mouse: [0.065, 0.04, 0.125],
+  deskmat: [0.9, 0.003, 0.4],
   chair: [0.62, 1.2, 0.62],
   headset: [0.19, 0.2, 0.16],
   lamp: [0.197, 0.45, 0.155],

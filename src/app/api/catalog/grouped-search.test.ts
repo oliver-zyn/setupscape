@@ -169,8 +169,8 @@ describe("busca agrupada: o nome do grupo é o da peça escolhida", () => {
   );
 });
 
-describe("busca agrupada: luminária, planta e pôster", () => {
-  const extras = ["lamp", "plant", "poster"] as const;
+describe("busca agrupada: tapete, luminária, planta e pôster", () => {
+  const extras = ["deskmat", "lamp", "plant", "poster"] as const;
 
   it("o manual.json só tem essas categorias e elas não vêm da base", () => {
     expect(new Set(MANUAL.map((item) => item.categoria))).toEqual(new Set(extras));
@@ -192,10 +192,18 @@ describe("busca agrupada: luminária, planta e pôster", () => {
     }
   });
 
-  it("as luminárias de cores diferentes não viram opções de um grupo", () => {
-    const lamps = MANUAL.filter((item) => item.categoria === "lamp");
-    expect(lamps.length).toBeGreaterThan(1);
-    expect(groupProducts(lamps).map((group) => group.name)).toEqual(lamps.map((item) => item.nome));
+  it.each(["lamp", "deskmat"] as const)(
+    "%s: as peças de cores diferentes não viram opções de um grupo",
+    (categoria) => {
+      const items = MANUAL.filter((item) => item.categoria === categoria);
+      expect(items.length).toBeGreaterThan(1);
+      expect(groupProducts(items).map((group) => group.name)).toEqual(items.map((item) => item.nome));
+    },
+  );
+
+  it("os tapetes cabem numa página só da busca, para o seletor de tamanho ver todos", () => {
+    const deskmats = MANUAL.filter((item) => item.categoria === "deskmat");
+    expect(deskmats.length).toBeLessThanOrEqual(CATALOG_PAGE_SIZE);
   });
 
   it.each(extras)("%s: peças com nome e marca iguais continuam separadas", (categoria) => {

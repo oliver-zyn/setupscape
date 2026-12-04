@@ -70,6 +70,126 @@
       "modelo_3d_id": "poster_frame",
       "params_3d": { "cor": "#f1f1f1" },
       "fonte": "manual"
+    },
+    {
+      "id": "mousepad-25x21-preto",
+      "categoria": "deskmat",
+      "nome": "Mousepad 25 × 21 cm preto",
+      "marca": "Genérica",
+      "specs": { "tipo": "mousepad", "largura_cm": 25, "profundidade_cm": 21 },
+      "modelo_3d_id": "deskmat",
+      "params_3d": { "cor": "#1e1f24", "escala": { "x": 0.278, "z": 0.525 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "mousepad-25x21-cinza",
+      "categoria": "deskmat",
+      "nome": "Mousepad 25 × 21 cm cinza",
+      "marca": "Genérica",
+      "specs": { "tipo": "mousepad", "largura_cm": 25, "profundidade_cm": 21 },
+      "modelo_3d_id": "deskmat",
+      "params_3d": { "cor": "#8a8d93", "escala": { "x": 0.278, "z": 0.525 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "mousepad-25x21-azul",
+      "categoria": "deskmat",
+      "nome": "Mousepad 25 × 21 cm azul",
+      "marca": "Genérica",
+      "specs": { "tipo": "mousepad", "largura_cm": 25, "profundidade_cm": 21 },
+      "modelo_3d_id": "deskmat",
+      "params_3d": { "cor": "#2f5fd0", "escala": { "x": 0.278, "z": 0.525 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "desk-mat-80x30-preto",
+      "categoria": "deskmat",
+      "nome": "Desk mat 80 × 30 cm preto",
+      "marca": "Genérica",
+      "specs": { "tipo": "desk mat", "largura_cm": 80, "profundidade_cm": 30 },
+      "modelo_3d_id": "deskmat",
+      "params_3d": { "cor": "#1e1f24", "escala": { "x": 0.889, "z": 0.75 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "desk-mat-80x30-cinza",
+      "categoria": "deskmat",
+      "nome": "Desk mat 80 × 30 cm cinza",
+      "marca": "Genérica",
+      "specs": { "tipo": "desk mat", "largura_cm": 80, "profundidade_cm": 30 },
+      "modelo_3d_id": "deskmat",
+      "params_3d": { "cor": "#8a8d93", "escala": { "x": 0.889, "z": 0.75 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "desk-mat-80x30-azul",
+      "categoria": "deskmat",
+      "nome": "Desk mat 80 × 30 cm azul",
+      "marca": "Genérica",
+      "specs": { "tipo": "desk mat", "largura_cm": 80, "profundidade_cm": 30 },
+      "modelo_3d_id": "deskmat",
+      "params_3d": { "cor": "#2f5fd0", "escala": { "x": 0.889, "z": 0.75 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "desk-mat-90x40-preto",
+      "categoria": "deskmat",
+      "nome": "Desk mat 90 × 40 cm preto",
+      "marca": "Genérica",
+      "specs": { "tipo": "desk mat", "largura_cm": 90, "profundidade_cm": 40 },
+      "modelo_3d_id": "deskmat",
+      "params_3d": { "cor": "#1e1f24" },
+      "fonte": "manual"
+    },
+    {
+      "id": "desk-mat-90x40-cinza",
+      "categoria": "deskmat",
+      "nome": "Desk mat 90 × 40 cm cinza",
+      "marca": "Genérica",
+      "specs": { "tipo": "desk mat", "largura_cm": 90, "profundidade_cm": 40 },
+      "modelo_3d_id": "deskmat",
+      "params_3d": { "cor": "#8a8d93" },
+      "fonte": "manual"
+    },
+    {
+      "id": "desk-mat-90x40-azul",
+      "categoria": "deskmat",
+      "nome": "Desk mat 90 × 40 cm azul",
+      "marca": "Genérica",
+      "specs": { "tipo": "desk mat", "largura_cm": 90, "profundidade_cm": 40 },
+      "modelo_3d_id": "deskmat",
+      "params_3d": { "cor": "#2f5fd0" },
+      "fonte": "manual"
+    },
+    {
+      "id": "desk-mat-120x60-preto",
+      "categoria": "deskmat",
+      "nome": "Desk mat 120 × 60 cm preto",
+      "marca": "Genérica",
+      "specs": { "tipo": "desk mat", "largura_cm": 120, "profundidade_cm": 60 },
+      "modelo_3d_id": "deskmat",
+      "params_3d": { "cor": "#1e1f24", "escala": { "x": 1.333, "z": 1.5 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "desk-mat-120x60-cinza",
+      "categoria": "deskmat",
+      "nome": "Desk mat 120 × 60 cm cinza",
+      "marca": "Genérica",
+      "specs": { "tipo": "desk mat", "largura_cm": 120, "profundidade_cm": 60 },
+      "modelo_3d_id": "deskmat",
+      "params_3d": { "cor": "#8a8d93", "escala": { "x": 1.333, "z": 1.5 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "desk-mat-120x60-azul",
+      "categoria": "deskmat",
+      "nome": "Desk mat 120 × 60 cm azul",
+      "marca": "Genérica",
+      "specs": { "tipo": "desk mat", "largura_cm": 120, "profundidade_cm": 60 },
+      "modelo_3d_id": "deskmat",
+      "params_3d": { "cor": "#2f5fd0", "escala": { "x": 1.333, "z": 1.5 } },
+      "fonte": "manual"
     }
   ]
 }

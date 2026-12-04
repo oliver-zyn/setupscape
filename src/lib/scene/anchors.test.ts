@@ -204,6 +204,7 @@ describe("getSlotGroupMarker", () => {
     monitor: firstAnchor("monitor"),
     teclado: firstAnchor("teclado"),
     mouse: firstAnchor("mouse"),
+    tapete: firstAnchor("tapete"),
     cadeira: firstAnchor("cadeira"),
     extra: EXTRA_ANCHORS.desk,
   };

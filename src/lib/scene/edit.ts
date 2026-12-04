@@ -50,8 +50,8 @@ export type CategoryPlacement =
 /** Categoria de um produto já visto, ou `undefined` se ainda não carregado. */
 export type CategoryLookup = (produtoId: string) => CategoryId | undefined;
 
-const MAIN_SLOT_IDS: readonly MainSlotId[] = ["pc", "monitor", "teclado", "mouse", "cadeira"];
-const COLORABLE_SLOT_IDS: readonly ColorableSlotId[] = ["pc", "teclado", "mouse", "cadeira"];
+const MAIN_SLOT_IDS: readonly MainSlotId[] = ["pc", "monitor", "teclado", "mouse", "tapete", "cadeira"];
+const COLORABLE_SLOT_IDS: readonly ColorableSlotId[] = ["pc", "teclado", "mouse", "tapete", "cadeira"];
 const PC_PART_KEYS: readonly PcPartKey[] = ["cpu", "gpu", "ram", "fonte"];
 const MAX_EXTRAS = SLOTS.extra.maxItems;
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -189,6 +189,22 @@ export function setWallColor(scene: Scene, cor: string): Scene {
 export function setDeskColor(scene: Scene, cor: string): Scene {
   const corMesa = normalizeColor(cor);
   return corMesa === scene.mesa.cor ? scene : { ...scene, mesa: { ...scene.mesa, cor: corMesa } };
+}
+
+/**
+ * Troca o tapete por outro tamanho (outra peça do catálogo) e, ao contrário
+ * de `setSlotItem`, mantém a cor escolhida: é o mesmo tapete, maior ou menor.
+ */
+export function setDeskmatSize(scene: Scene, produtoId: string): Scene {
+  checkProductId(produtoId);
+  const deskmat = findItem(scene, "tapete");
+  if (!deskmat) {
+    throw new SceneEditError("escolha um mousepad ou desk mat antes do tamanho");
+  }
+  if (deskmat.produto_id === produtoId) {
+    return scene;
+  }
+  return replaceItem(scene, deskmat, { ...deskmat, produto_id: produtoId });
 }
 
 /** Quantas unidades do mesmo monitor ficam lado a lado (1 ou 2). */

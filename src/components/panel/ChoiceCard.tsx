@@ -17,6 +17,8 @@ interface ChoiceCardProps {
   /** A peça escolhida, se houver. */
   produtoId: string | undefined;
   productsLoading: boolean;
+  /** Texto do cartão sem peça. */
+  emptyText?: string;
   onRemove: () => void;
   /** Aviso ao lado de "Remover", ligado ao botão. */
   removeNotice?: string | null;
@@ -30,6 +32,7 @@ export function ChoiceCard({
   hideLabel = false,
   produtoId,
   productsLoading,
+  emptyText = "Nenhuma peça escolhida.",
   onRemove,
   removeNotice = null,
   children,
@@ -57,7 +60,7 @@ export function ChoiceCard({
         {CATEGORIES[categoria].label}
       </h3>
       {produtoId === undefined ? (
-        <p className={panel.muted}>Nenhuma peça escolhida.</p>
+        <p className={panel.muted}>{emptyText}</p>
       ) : (
         <ItemSummary product={product} loading={productsLoading} />
       )}

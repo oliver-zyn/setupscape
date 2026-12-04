@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
+  GROUP_OPTIONAL_SLOTS,
   MAX_SCENE_ITEMS,
   MONITOR_QUANTITIES,
   PC_MAX_STORAGE_DRIVES,
@@ -10,12 +11,13 @@ import {
 } from "@/lib/scene/slots";
 
 describe("slots", () => {
-  it("tem os 6 slots da cena", () => {
+  it("tem os 7 slots da cena", () => {
     expect(SLOT_IDS).toEqual([
       "pc",
       "monitor",
       "teclado",
       "mouse",
+      "tapete",
       "cadeira",
       "extra",
     ]);
@@ -27,8 +29,8 @@ describe("slots", () => {
     }
   });
 
-  it("limita a cena a 8 itens: 5 slots de 1 mais 3 extras", () => {
-    expect(MAX_SCENE_ITEMS).toBe(8);
+  it("limita a cena a 9 itens: 6 slots de 1 mais 3 extras", () => {
+    expect(MAX_SCENE_ITEMS).toBe(9);
   });
 
   it("limita monitor a 1 ou 2 unidades e armazenamento a 4 ids", () => {
@@ -50,9 +52,19 @@ describe("slots", () => {
     ]);
   });
 
-  it("coloca cada slot em exatamente um grupo", () => {
-    const grouped = SLOT_GROUPS.flatMap((group) => group.slots);
+  it("coloca cada slot em exatamente um grupo, como slot ou opcional", () => {
+    const grouped = SLOT_GROUPS.flatMap((group) => [
+      ...group.slots,
+      ...(GROUP_OPTIONAL_SLOTS[group.id] ?? []),
+    ]);
     expect([...grouped].sort()).toEqual([...SLOT_IDS].sort());
+  });
+
+  it("mostra o tapete no painel de teclado e mouse, fora do marcador do grupo", () => {
+    expect(GROUP_OPTIONAL_SLOTS).toEqual({ perifericos: ["tapete"] });
+    expect(SLOT_GROUPS.some((group) => (group.slots as readonly string[]).includes("tapete"))).toBe(
+      false,
+    );
   });
 
   it("tem ids de grupo únicos e rótulos de slot preenchidos", () => {

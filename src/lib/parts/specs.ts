@@ -184,6 +184,8 @@ const SHORT_SPECS: Readonly<Record<CategoryId, readonly ShortSpec[]>> = {
     connection,
   ],
   mouse: [connection, withUnit("dpi_max", "DPI"), withUnit("peso_g", "g")],
+  // Tamanho e cor já estão no nome ("Desk mat 90 × 40 cm preto").
+  deskmat: [],
   chair: [],
   headset: [connection, microphone],
   lamp: [plain("tipo"), withUnit("altura_cm", "cm")],

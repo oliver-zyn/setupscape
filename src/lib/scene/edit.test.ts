@@ -12,6 +12,7 @@ import {
   setDeskColor,
   setExtraColor,
   setMonitorQuantity,
+  setDeskmatSize,
   setPcPart,
   setSlotColor,
   setSlotItem,
@@ -65,6 +66,7 @@ describe("mapa de categorias", () => {
     expect(placementOf("monitor")).toEqual({ kind: "slot", slot: "monitor" });
     expect(placementOf("keyboard")).toEqual({ kind: "slot", slot: "teclado" });
     expect(placementOf("mouse")).toEqual({ kind: "slot", slot: "mouse" });
+    expect(placementOf("deskmat")).toEqual({ kind: "slot", slot: "tapete" });
     expect(placementOf("chair")).toEqual({ kind: "slot", slot: "cadeira" });
     expect(placementOf("gpu")).toEqual({ kind: "pc_config", key: "gpu" });
     expect(placementOf("storage")).toEqual({ kind: "pc_config", key: "armazenamento" });
@@ -139,6 +141,44 @@ describe("item de um slot", () => {
     const scene = frozen(createEmptyScene());
     expect(() => setSlotItem(scene, "pc", "Gabinete A")).toThrow(SceneEditError);
     expect(() => setSlotItem(scene, "pc", "")).toThrow(SceneEditError);
+  });
+});
+
+describe("tapete (mousepad ou desk mat)", () => {
+  const MAT = "desk-mat-90x40-preto";
+
+  it("entra como item opcional e sai com removeSlotItem", () => {
+    const scene = sceneWith([{ slot: "teclado", produto_id: "teclado-a" }]);
+    const withMat = expectValid(setSlotItem(scene, "tapete", MAT));
+    expect(withMat.itens).toEqual([
+      { slot: "teclado", produto_id: "teclado-a" },
+      { slot: "tapete", produto_id: MAT },
+    ]);
+    expect(expectValid(removeSlotItem(withMat, "tapete")).itens).toEqual(scene.itens);
+  });
+
+  it("aceita cor própria e volta à do produto com null", () => {
+    const scene = sceneWith([{ slot: "tapete", produto_id: MAT }]);
+    const colored = expectValid(setSlotColor(scene, "tapete", "#C0392B"));
+    expect(colored.itens).toEqual([{ slot: "tapete", produto_id: MAT, cor: "#c0392b" }]);
+    expect(setSlotColor(colored, "tapete", null).itens).toEqual(scene.itens);
+  });
+
+  it("trocar o tamanho mantém a cor escolhida; trocar pela busca a apaga", () => {
+    const scene = sceneWith([{ slot: "tapete", produto_id: MAT, cor: "#c0392b" }]);
+    expect(expectValid(setDeskmatSize(scene, "desk-mat-120x60-preto")).itens).toEqual([
+      { slot: "tapete", produto_id: "desk-mat-120x60-preto", cor: "#c0392b" },
+    ]);
+    expect(setSlotItem(scene, "tapete", "desk-mat-120x60-preto").itens).toEqual([
+      { slot: "tapete", produto_id: "desk-mat-120x60-preto" },
+    ]);
+  });
+
+  it("o mesmo tamanho não muda nada; sem tapete ou com id inválido, recusa", () => {
+    const scene = sceneWith([{ slot: "tapete", produto_id: MAT }]);
+    expect(setDeskmatSize(scene, MAT)).toBe(scene);
+    expect(() => setDeskmatSize(sceneWith([]), MAT)).toThrow(SceneEditError);
+    expect(() => setDeskmatSize(scene, "Desk Mat")).toThrow(SceneEditError);
   });
 });
 
@@ -364,7 +404,7 @@ describe("config do PC", () => {
   });
 });
 
-/** Cena cheia: os 5 slots e 3 extras, uma em cada superfície (= MAX_SCENE_ITEMS). */
+/** Cena cheia: os 6 slots e 3 extras, uma em cada superfície (= MAX_SCENE_ITEMS). */
 const FULL_SCENE: Scene = {
   ...createEmptyScene(),
   itens: [
@@ -383,6 +423,7 @@ const FULL_SCENE: Scene = {
     { slot: "monitor", produto_id: "monitor-a", quantidade: 1 },
     { slot: "teclado", produto_id: "teclado-a", cor: "#111111" },
     { slot: "mouse", produto_id: "mouse-a", cor: "#222222" },
+    { slot: "tapete", produto_id: "desk-mat-90x40-preto", cor: "#555555" },
     { slot: "cadeira", produto_id: "cadeira-a", cor: "#333333" },
     { slot: "extra", produto_id: "headset", cor: "#444444" },
     { slot: "extra", produto_id: "planta" },
@@ -410,6 +451,10 @@ describe("nenhuma edição muta a entrada e o resultado sempre é válido", () =
     ["setSlotColor null no PC", (s) => setSlotColor(s, "pc", null)],
     ["setSlotColor na cadeira", (s) => setSlotColor(s, "cadeira", "#abcdef")],
     ["setSlotColor null no mouse", (s) => setSlotColor(s, "mouse", null)],
+    ["setSlotItem troca o tapete", (s) => setSlotItem(s, "tapete", "mousepad-25x21-preto")],
+    ["setSlotColor no tapete", (s) => setSlotColor(s, "tapete", "#ABCDEF")],
+    ["setDeskmatSize", (s) => setDeskmatSize(s, "desk-mat-120x60-preto")],
+    ["removeSlotItem do tapete", (s) => removeSlotItem(s, "tapete")],
     ["setExtraColor", (s) => setExtraColor(s, "planta", "#00FF00")],
     ["setExtraColor null", (s) => setExtraColor(s, "headset", null)],
     ["setWallColor", (s) => setWallColor(s, "#ABCDEF")],
@@ -431,12 +476,12 @@ describe("nenhuma edição muta a entrada e o resultado sempre é válido", () =
 });
 
 describe("limite de itens da cena", () => {
-  it("5 slots e 3 extras somam MAX_SCENE_ITEMS e a cena cheia é válida", () => {
-    expect(MAX_SCENE_ITEMS).toBe(8);
+  it("6 slots e 3 extras somam MAX_SCENE_ITEMS e a cena cheia é válida", () => {
+    expect(MAX_SCENE_ITEMS).toBe(9);
     expect(expectValid(frozenCopy(FULL_SCENE)).itens).toHaveLength(MAX_SCENE_ITEMS);
   });
 
-  it("na cena cheia, trocar item ou extra mantém 8 itens", () => {
+  it("na cena cheia, trocar item ou extra mantém 9 itens", () => {
     let scene = frozenCopy(FULL_SCENE);
     scene = setSlotItem(scene, "cadeira", "cadeira-b");
     scene = addExtra(scene, { id: "luminaria", categoria: "lamp" }, lookup);

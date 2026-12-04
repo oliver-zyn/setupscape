@@ -86,6 +86,7 @@ const SceneItemSchema = z.discriminatedUnion(
     MonitorItemSchema,
     colorableItemSchema("teclado"),
     colorableItemSchema("mouse"),
+    colorableItemSchema("tapete"),
     colorableItemSchema("cadeira"),
     colorableItemSchema("extra"),
   ],

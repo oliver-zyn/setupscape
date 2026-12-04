@@ -209,6 +209,44 @@ describe("buildPartsList", () => {
   });
 });
 
+describe("buildPartsList: tapete", () => {
+  const mat = product(
+    "tapete",
+    "deskmat",
+    { tipo: "desk mat", largura_cm: 90, profundidade_cm: 40 },
+    "Desk mat 90 × 40 cm preto",
+  );
+  const lookup = (id: string) => (id === mat.id ? mat : lookupAll(id));
+
+  it("entra nos periféricos depois do teclado e do mouse, com a cor escolhida", () => {
+    const scene = sceneWith([
+      { slot: "tapete", produto_id: "tapete", cor: "#C0392B" },
+      { slot: "mouse", produto_id: "mouse" },
+      { slot: "teclado", produto_id: "teclado" },
+    ]);
+    const [group] = buildPartsList(scene, lookup);
+    expect(group?.id).toBe("perifericos");
+    expect(group?.lines.map((line) => line.key)).toEqual(["teclado", "mouse", "tapete"]);
+    expect(group?.lines[2]).toMatchObject({
+      status: "ready",
+      categoryLabel: "Mousepad ou desk mat",
+      specs: [],
+      color: "#c0392b",
+    });
+  });
+
+  it("sozinho já forma o grupo; enquanto carrega, mostra o rótulo do tapete", () => {
+    const scene = sceneWith([{ slot: "tapete", produto_id: "tapete" }]);
+    expect(buildPartsList(scene, () => undefined)).toEqual([
+      {
+        id: "perifericos",
+        label: "Periféricos",
+        lines: [{ status: "loading", key: "tapete", quantity: 1, categoryLabel: "Mousepad ou desk mat" }],
+      },
+    ]);
+  });
+});
+
 describe("partsListAsText", () => {
   it("escreve um bloco por grupo e uma peça por linha", () => {
     const lookup = (id: string) => (id === "fonte" ? undefined : lookupAll(id));
@@ -462,6 +500,7 @@ describe("buildPartsList com peças reais de data/catalog", () => {
       { slot: "monitor", produto_id: first("monitor"), quantidade: 2 },
       { slot: "teclado", produto_id: first("keyboard") },
       { slot: "mouse", produto_id: first("mouse"), cor: "#fafafa" },
+      { slot: "tapete", produto_id: first("deskmat"), cor: "#c0392b" },
       { slot: "cadeira", produto_id: first("chair") },
       { slot: "extra", produto_id: first("headset") },
       { slot: "extra", produto_id: first("lamp") },
@@ -470,15 +509,52 @@ describe("buildPartsList com peças reais de data/catalog", () => {
     const groups = buildPartsList(scene, (id) => byId.get(id));
     const lines = allLines(groups);
     // PC: gabinete, CPU, GPU, RAM, armazenamento (2× numa linha), fonte.
-    expect(lines).toHaveLength(13);
+    expect(lines).toHaveLength(14);
     expect(lines.every((line) => line.status === "ready")).toBe(true);
 
     const text = partsListAsText(groups);
     expect(text).not.toMatch(/undefined|NaN|Infinity|\[object Object\]|\bnull\b/);
     const itemLines = text.split("\n").filter((line) => line.startsWith("- "));
-    expect(itemLines).toHaveLength(13);
+    expect(itemLines).toHaveLength(14);
+    expect(text).toContain("- Mousepad ou desk mat: Mousepad 25 × 21 cm preto · cor #c0392b");
     expect(itemLines.every((line) => !line.includes(" ·  · ") && !line.endsWith(" · "))).toBe(true);
     expect(text).toContain("- Armazenamento: 2× ");
     expect(text).toContain("- Monitor: 2× ");
+  });
+});
+
+describe("buildPartsList: o tapete vem depois do mouse", () => {
+  const deskmat = product("tapete", "deskmat", { tipo: "mousepad" }, "Mousepad 25 × 21 cm preto");
+  const lookup = (id: string) => (id === deskmat.id ? deskmat : lookupAll(id));
+  const mat = { slot: "tapete", produto_id: "tapete" };
+
+  it.each([
+    ["só o mouse", [mat, { slot: "mouse", produto_id: "mouse" }], ["mouse", "tapete"]],
+    ["só o teclado", [mat, { slot: "teclado", produto_id: "teclado" }], ["teclado", "tapete"]],
+  ])("com %s, o tapete fica por último nos periféricos", (_label, itens, keys) => {
+    const groups = buildPartsList(sceneWith(itens), lookup);
+    expect(groups.map((group) => group.id)).toEqual(["perifericos"]);
+    expect(groups[0]?.lines.map((line) => line.key)).toEqual(keys);
+  });
+
+  it("na cena cheia, os grupos mantêm a ordem e o texto põe o tapete logo depois do mouse", () => {
+    const scene = sceneWith([
+      { slot: "extra", produto_id: "planta" },
+      mat,
+      { slot: "cadeira", produto_id: "cadeira" },
+      { slot: "mouse", produto_id: "mouse" },
+      { slot: "teclado", produto_id: "teclado" },
+      { slot: "monitor", produto_id: "monitor", quantidade: 1 },
+      { slot: "pc", produto_id: "gabinete", config: {} },
+    ]);
+    const groups = buildPartsList(scene, lookup);
+    expect(groups.map((group) => group.id)).toEqual(["pc", "monitor", "perifericos", "cadeira", "extras"]);
+    const itemLines = partsListAsText(groups)
+      .split("\n")
+      .filter((line) => line.startsWith("- "));
+    const mouseAt = itemLines.findIndex((line) => line.startsWith("- Mouse:"));
+    expect(mouseAt).toBeGreaterThan(-1);
+    expect(itemLines[mouseAt + 1]).toBe("- Mousepad ou desk mat: Mousepad 25 × 21 cm preto");
+    expect(itemLines[mouseAt + 2]).toMatch(/^- Cadeira: /);
   });
 });

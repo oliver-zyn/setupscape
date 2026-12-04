@@ -31,6 +31,8 @@ export interface SceneStoreActions {
   setWallColor(cor: string): void;
   setDeskColor(cor: string): void;
   setMonitorQuantity(quantidade: edit.MonitorQuantity): void;
+  /** Outro tamanho do tapete, com a cor escolhida mantida. */
+  setDeskmatSize(product: PublicProduct): void;
   setPcPart(key: edit.PcPartKey, produtoId: string | null): void;
   addPcStorage(produtoId: string): void;
   removePcStorage(index: number): void;
@@ -95,6 +97,8 @@ export function createSceneStore(
       setDeskColor: (cor) => change((scene) => edit.setDeskColor(scene, cor)),
       setMonitorQuantity: (quantidade) =>
         change((scene) => edit.setMonitorQuantity(scene, quantidade)),
+      setDeskmatSize: (product) =>
+        changeWith(product, (scene) => edit.setDeskmatSize(scene, product.id)),
       setPcPart: (key, produtoId) => change((scene) => edit.setPcPart(scene, key, produtoId)),
       addPcStorage: (produtoId) => change((scene) => edit.addPcStorage(scene, produtoId)),
       removePcStorage: (index) => change((scene) => edit.removePcStorage(scene, index)),

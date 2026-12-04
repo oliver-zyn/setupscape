@@ -113,6 +113,7 @@ describe("nome da categoria no meio da frase", () => {
     monitor: "monitor",
     keyboard: "teclado",
     mouse: "mouse",
+    deskmat: "mousepad ou desk mat",
     chair: "cadeira",
     headset: "headset",
     lamp: "luminária",

@@ -10,6 +10,7 @@ import type { SceneItem } from "@/lib/scene/schema";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ChoiceCard } from "./ChoiceCard";
 import { ColorPicker } from "./ColorPicker";
+import { DeskmatSizePicker } from "./DeskmatSizePicker";
 import { MonitorQuantityPicker } from "./MonitorQuantityPicker";
 
 interface SlotCardProps {
@@ -19,6 +20,9 @@ interface SlotCardProps {
   /** As peças da cena ainda estão chegando do catálogo. */
   productsLoading: boolean;
 }
+
+/** O tapete é opcional: o cartão vazio diz para que serve. */
+const DESKMAT_EMPTY_TEXT = "Opcional: fica embaixo do teclado e do mouse.";
 
 /**
  * Um slot de item único: a peça atual com trocar, remover e ajustes, ou
@@ -37,6 +41,7 @@ export function SlotCard({ slot, groupLabel, productsLoading }: SlotCardProps) {
       hideLabel={CATEGORIES[categoria].label === groupLabel}
       produtoId={item?.produto_id}
       productsLoading={productsLoading}
+      emptyText={slot === "tapete" ? DESKMAT_EMPTY_TEXT : undefined}
       onRemove={() => removeSlotItem(slot)}
       removeNotice={item?.slot === "pc" ? pcRemoveNotice(item.config) : null}
     >
@@ -53,8 +58,9 @@ interface SlotOptionsProps {
 }
 
 /**
- * Ajustes do item: quantidade no monitor, cor nos que aceitam (no PC, a do
- * gabinete). As peças de dentro do PC têm cartões próprios (`PcConfig`).
+ * Ajustes do item: quantidade no monitor, tamanho no tapete e cor nos que
+ * aceitam (no PC, a do gabinete). As peças de dentro do PC têm cartões
+ * próprios (`PcConfig`).
  */
 function SlotOptions({ item, product, name }: SlotOptionsProps) {
   const setMonitorQuantity = useSceneStore((state) => state.setMonitorQuantity);
@@ -66,9 +72,10 @@ function SlotOptions({ item, product, name }: SlotOptionsProps) {
     case "pc":
     case "teclado":
     case "mouse":
+    case "tapete":
     case "cadeira": {
       const { slot } = item;
-      return (
+      const color = (
         <ColorPicker
           legend={`Cor ${slot === "cadeira" ? "da" : "do"} ${name}`}
           value={(item.slot === "pc" ? item.config.cor : item.cor) ?? null}
@@ -77,6 +84,14 @@ function SlotOptions({ item, product, name }: SlotOptionsProps) {
           onChange={(cor) => setSlotColor(slot, cor)}
           onReset={() => setSlotColor(slot, null)}
         />
+      );
+      return slot === "tapete" ? (
+        <>
+          <DeskmatSizePicker current={product} />
+          {color}
+        </>
+      ) : (
+        color
       );
     }
     case "extra":

@@ -91,6 +91,8 @@ export const SLOT_ANCHORS: Readonly<Record<SlotId, SlotAnchorList>> = {
   monitor: [onDesk(0, -0.12)],
   teclado: [onDesk(-0.08, 0.15)],
   mouse: [onDesk(0.28, 0.15)],
+  // `socket_deskmat`: o desk mat; o mousepad vai para baixo do mouse (`assembly-peripherals.ts`).
+  tapete: [onDesk(0.1, 0.1)],
   cadeira: [{ position: [0, 0, 0.55], rotationY: Math.PI, surface: "floor" }],
   extra: [EXTRA_ANCHORS.desk, EXTRA_ANCHORS.floor, EXTRA_ANCHORS.wall],
 };

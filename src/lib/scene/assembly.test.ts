@@ -20,6 +20,7 @@ import {
   DESK_EXTRA_GAP,
   GPU_ROTATION_Y,
   GPU_SOCKET,
+  KEYBOARD_MOUSE_GAP,
   MONITOR_GAP,
   PC_MONITOR_GAP,
   sizeOf,
@@ -632,7 +633,7 @@ describe("assembleScene: monitor", () => {
 });
 
 describe("assembleScene: teclado, mouse e cadeira", () => {
-  it("põe cada um no seu encaixe; só a cadeira gira 180°", () => {
+  it("põe teclado e cadeira no encaixe e o mouse à direita do teclado; só a cadeira gira 180°", () => {
     const assembled = assemble(
       sceneWith(
         { slot: "teclado", produto_id: "teclado" },
@@ -642,11 +643,31 @@ describe("assembleScene: teclado, mouse e cadeira", () => {
     );
     for (const slot of ["teclado", "mouse", "cadeira"] as const) {
       const item = itemByKey(assembled, slot);
-      expect(item.position).toEqual(SLOT_ANCHORS[slot][0].position);
       expect(item.rotationY).toBe(slot === "cadeira" ? Math.PI : 0);
       expect(item.mirrorX).toBe(false);
     }
+    expect(itemByKey(assembled, "teclado").position).toEqual(SLOT_ANCHORS.teclado[0].position);
+    expect(itemByKey(assembled, "cadeira").position).toEqual(SLOT_ANCHORS.cadeira[0].position);
     expect(asModel(itemByKey(assembled, "teclado").body).scale).toEqual([0.82, 1, 1]);
+    // Teclado de 0,82 × 0,44 m: o mouse chega mais perto, com a folga do teclado completo.
+    const keyboardRight = -0.08 + (0.44 * 0.82) / 2;
+    expectPosition(itemByKey(assembled, "mouse").position, [
+      keyboardRight + KEYBOARD_MOUSE_GAP + 0.065 / 2,
+      0.75,
+      0.15,
+    ]);
+    expect(assembled.slotAnchors.mouse.position).toEqual(itemByKey(assembled, "mouse").position);
+  });
+
+  it("com o teclado completo, o mouse fica no socket_mouse", () => {
+    const full = product("teclado-completo", "keyboard", "keyboard_full");
+    const assembled = assembleScene(
+      sceneWith({ slot: "teclado", produto_id: full.id }, { slot: "mouse", produto_id: "mouse" }),
+      lookupOf(full, PRODUCTS.mouse),
+      MANIFEST,
+    );
+    expect(itemByKey(assembled, "mouse").position).toEqual(SLOT_ANCHORS.mouse[0].position);
+    expect(assembled.slotAnchors.mouse).toBe(SLOT_ANCHORS.mouse[0]);
   });
 });
 

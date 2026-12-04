@@ -8,6 +8,7 @@ export const CATEGORY_IDS = [
   "monitor",
   "keyboard",
   "mouse",
+  "deskmat",
   "chair",
   "headset",
   "lamp",
@@ -18,7 +19,7 @@ export const CATEGORY_IDS = [
 export type CategoryId = (typeof CATEGORY_IDS)[number];
 
 /** Slot da cena onde a peça entra (mesmos ids de `src/lib/scene/slots.ts`). */
-export type CatalogSlot = "pc" | "monitor" | "teclado" | "mouse" | "cadeira" | "extra";
+export type CatalogSlot = "pc" | "monitor" | "teclado" | "mouse" | "tapete" | "cadeira" | "extra";
 
 /** Chave do `config` do PC na cena (`src/lib/scene/schema.ts`). */
 export type PcConfigKey = "cpu" | "gpu" | "ram" | "armazenamento" | "fonte";
@@ -47,6 +48,7 @@ export const CATEGORIES: Readonly<Record<CategoryId, Readonly<CategoryInfo>>> = 
   monitor: { label: "Monitor", slot: "monitor", boxColor: "#22223b" },
   keyboard: { label: "Teclado", slot: "teclado", boxColor: "#8d99ae" },
   mouse: { label: "Mouse", slot: "mouse", boxColor: "#adb5bd" },
+  deskmat: { label: "Mousepad ou desk mat", slot: "tapete", boxColor: "#5c677d" },
   chair: { label: "Cadeira", slot: "cadeira", boxColor: "#e76f51" },
   headset: { label: "Headset", slot: "extra", boxColor: "#f4a261" },
   lamp: { label: "Luminária", slot: "extra", boxColor: "#ffd166" },

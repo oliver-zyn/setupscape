@@ -58,7 +58,7 @@ type ItemOf<S extends SceneItem["slot"]> = Extract<SceneItem, { slot: S }>;
 /**
  * A lista das peças escolhidas, agrupada para mostrar: PC (gabinete,
  * processador, placa de vídeo, memória, armazenamento, fonte), Monitor,
- * Periféricos, Cadeira e Extras. Grupos vazios ficam de fora. Sem preço nem
+ * Periféricos (teclado, mouse e tapete), Cadeira e Extras. Grupos vazios ficam de fora. Sem preço nem
  * link de loja: só o que a cena e o catálogo dizem.
  */
 export function buildPartsList(scene: Scene, lookup: ProductLookup): PartsGroup[] {
@@ -71,6 +71,7 @@ export function buildPartsList(scene: Scene, lookup: ProductLookup): PartsGroup[
       entries: [
         ...colorableEntry(findItem(scene, "teclado"), "keyboard"),
         ...colorableEntry(findItem(scene, "mouse"), "mouse"),
+        ...colorableEntry(findItem(scene, "tapete"), "deskmat"),
       ],
     },
     { id: "cadeira", label: "Cadeira", entries: colorableEntry(findItem(scene, "cadeira"), "chair") },
@@ -166,7 +167,7 @@ function monitorEntries(monitor: ItemOf<"monitor"> | undefined): PartEntry[] {
 }
 
 function colorableEntry(
-  item: ItemOf<"teclado" | "mouse" | "cadeira"> | undefined,
+  item: ItemOf<"teclado" | "mouse" | "tapete" | "cadeira"> | undefined,
   expected: CategoryId,
 ): PartEntry[] {
   return item

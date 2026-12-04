@@ -273,6 +273,31 @@ describe("chooseProduct", () => {
     expect(products.size).toBe(13);
   });
 
+  it("põe o tapete no slot dele; outro tamanho mantém a cor escolhida", () => {
+    const store = createSceneStore(createEmptyScene());
+    store.getState().chooseProduct(product("desk-mat-90x40-preto", "deskmat"));
+    store.getState().setSlotColor("tapete", "#c0392b");
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.getState().setDeskmatSize(product("desk-mat-120x60-preto", "deskmat"));
+    expect(listener).toHaveBeenCalledTimes(1);
+    const { scene, products } = store.getState();
+    expect(scene.itens).toEqual([
+      { slot: "tapete", produto_id: "desk-mat-120x60-preto", cor: "#c0392b" },
+    ]);
+    expect(products.has("desk-mat-120x60-preto")).toBe(true);
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+  });
+
+  it("trocar o tamanho sem tapete lança erro e não muda nada", () => {
+    const store = createSceneStore(createEmptyScene());
+    const before = store.getState();
+    expect(() => store.getState().setDeskmatSize(product("desk-mat-120x60-preto", "deskmat"))).toThrow(
+      SceneEditError,
+    );
+    expect(store.getState()).toBe(before);
+  });
+
   it("troca o produto do slot e avisa uma vez só por escolha", () => {
     const store = createSceneStore(createEmptyScene());
     const listener = vi.fn();

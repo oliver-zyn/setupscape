@@ -25,8 +25,6 @@ export interface AssembledPc {
   items: AssembledItem[];
   /** Onde o gabinete está ou entraria: o marcador do PC aponta para lá. */
   anchor: SlotAnchor;
-  /** Altura (y) do topo do gabinete desenhado; `null` sem gabinete. */
-  top: number | null;
 }
 
 /**
@@ -44,7 +42,7 @@ export function assemblePc(
 ): AssembledPc {
   const product = item && productOf(lookup, item.produto_id, "pc_case");
   if (!item || !product) {
-    return { items: [], anchor: pcAnchor(boxSizeOf("pc_case")[0], monitorRight), top: null };
+    return { items: [], anchor: pcAnchor(boxSizeOf("pc_case")[0], monitorRight) };
   }
   const params: ModelParams = {
     ...withColor(product.params_3d, item.config.cor),
@@ -66,13 +64,8 @@ export function assemblePc(
           ],
         }
       : body;
-  const [width, height] = sizeOf(body);
-  const anchor = pcAnchor(width, monitorRight);
-  return {
-    items: [placed("pc", "pc", anchor, withGpu, { mirrorX: true })],
-    anchor,
-    top: anchor.position[1] + height,
-  };
+  const anchor = pcAnchor(sizeOf(body)[0], monitorRight);
+  return { items: [placed("pc", "pc", anchor, withGpu, { mirrorX: true })], anchor };
 }
 
 /**

@@ -1,4 +1,4 @@
-import type { SLOT_GROUPS } from "@/lib/scene/slots";
+import { GROUP_OPTIONAL_SLOTS, type SLOT_GROUPS, type SlotId } from "@/lib/scene/slots";
 import { ExtrasCard } from "./ExtrasCard";
 import panel from "./panel.module.css";
 import { PcConfig } from "./PcConfig";
@@ -9,11 +9,15 @@ interface GroupPanelProps {
   productsLoading: boolean;
 }
 
-/** Um cartão por slot do grupo; os extras têm cartão próprio e o PC, um por peça. */
+/**
+ * Um cartão por slot do grupo, e depois os opcionais dele (o tapete em
+ * "Teclado e mouse"); os extras têm cartão próprio e o PC, um por peça.
+ */
 export function GroupPanel({ group, productsLoading }: GroupPanelProps) {
+  const slots: readonly SlotId[] = [...group.slots, ...(GROUP_OPTIONAL_SLOTS[group.id] ?? [])];
   return (
     <div className={panel.cards}>
-      {group.slots.map((slot) =>
+      {slots.map((slot) =>
         slot === "extra" ? (
           <ExtrasCard key={slot} productsLoading={productsLoading} />
         ) : (

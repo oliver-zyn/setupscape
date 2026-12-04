@@ -3,6 +3,7 @@ export const SLOT_IDS = [
   "monitor",
   "teclado",
   "mouse",
+  "tapete",
   "cadeira",
   "extra",
 ] as const;
@@ -19,6 +20,7 @@ export const SLOTS: Readonly<Record<SlotId, Readonly<SlotInfo>>> = {
   monitor: { label: "Monitor", maxItems: 1 },
   teclado: { label: "Teclado", maxItems: 1 },
   mouse: { label: "Mouse", maxItems: 1 },
+  tapete: { label: "Mousepad ou desk mat", maxItems: 1 },
   cadeira: { label: "Cadeira", maxItems: 1 },
   extra: { label: "Extra", maxItems: 3 },
 };
@@ -41,7 +43,10 @@ interface SlotGroup {
   slots: readonly SlotId[];
 }
 
-/** Os 5 grupos do painel de escolha, na ordem em que aparecem. */
+/**
+ * Os 5 grupos do painel de escolha, na ordem em que aparecem. O marcador de
+ * cada grupo aponta os `slots` dele.
+ */
 export const SLOT_GROUPS = [
   { id: "pc", label: "PC", slots: ["pc"] },
   { id: "monitor", label: "Monitor", slots: ["monitor"] },
@@ -51,3 +56,11 @@ export const SLOT_GROUPS = [
 ] as const satisfies readonly SlotGroup[];
 
 export type SlotGroupId = (typeof SLOT_GROUPS)[number]["id"];
+
+/**
+ * Itens opcionais que o painel do grupo mostra depois dos slots dele, mas que
+ * o marcador do grupo não conta: o tapete fica no painel "Teclado e mouse".
+ */
+export const GROUP_OPTIONAL_SLOTS: Readonly<Partial<Record<SlotGroupId, readonly SlotId[]>>> = {
+  perifericos: ["tapete"],
+};

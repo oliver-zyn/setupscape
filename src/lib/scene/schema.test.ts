@@ -179,7 +179,7 @@ describe("parseScene", () => {
     expect(
       expectError(withItems([{ slot: "headset", produto_id: "headset" }])),
     ).toBe(
-      "itens[0].slot: slot inválido: use um de pc, monitor, teclado, mouse, cadeira, extra",
+      "itens[0].slot: slot inválido: use um de pc, monitor, teclado, mouse, tapete, cadeira, extra",
     );
   });
 
@@ -406,7 +406,7 @@ describe("parseScene: casos de borda", () => {
     "rejeita o slot %j",
     (slot) => {
       expect(expectError(withItems([{ slot, produto_id: "peca" }]))).toBe(
-        "itens[0].slot: slot inválido: use um de pc, monitor, teclado, mouse, cadeira, extra",
+        "itens[0].slot: slot inválido: use um de pc, monitor, teclado, mouse, tapete, cadeira, extra",
       );
     },
   );
@@ -531,8 +531,8 @@ describe("parseScene: casos de borda", () => {
 });
 
 describe("parseScene: limites de tamanho", () => {
-  function nineExtras() {
-    return Array.from({ length: 9 }, (_, index) => ({
+  function tenExtras() {
+    return Array.from({ length: 10 }, (_, index) => ({
       slot: "extra",
       produto_id: `extra-${index}`,
     }));
@@ -590,21 +590,21 @@ describe("parseScene: limites de tamanho", () => {
     expect(error.length).toBeLessThanOrEqual(1000);
   });
 
-  it("recusa mais de 8 itens antes de validar cada um", () => {
-    expect(expectError(withItems(nineExtras()))).toBe(
-      "itens: a cena aceita no máximo 8 itens",
+  it("recusa mais de 9 itens antes de validar cada um", () => {
+    expect(expectError(withItems(tenExtras()))).toBe(
+      "itens: a cena aceita no máximo 9 itens",
     );
     const hugeList = Array.from({ length: 100_000 }, () => "lixo");
     expect(expectError(withItems(hugeList))).toBe(
-      "itens: a cena aceita no máximo 8 itens",
+      "itens: a cena aceita no máximo 9 itens",
     );
   });
 
-  it("o schema também limita a lista a 8 itens", () => {
-    const result = SceneSchema.safeParse(withItems(nineExtras()));
+  it("o schema também limita a lista a 9 itens", () => {
+    const result = SceneSchema.safeParse(withItems(tenExtras()));
     expect(result.error?.issues[0]).toMatchObject({
       path: ["itens"],
-      message: "a cena aceita no máximo 8 itens",
+      message: "a cena aceita no máximo 9 itens",
     });
   });
 
@@ -642,6 +642,62 @@ describe("createEmptyScene", () => {
     const first = createEmptyScene();
     first.itens.push({ slot: "mouse", produto_id: "mouse" });
     expect(createEmptyScene().itens).toEqual([]);
+  });
+});
+
+describe("parseScene: tapete (mousepad ou desk mat)", () => {
+  /** Uma cena salva antes do tapete existir, como está nos links da rodada 1. */
+  const OLD_SCENE = {
+    versao: 1,
+    quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
+    mesa: { modelo: "desk_120", cor: "#f1f1f1" },
+    itens: [
+      { slot: "pc", produto_id: CASE_ID, config: { gpu: "gpu_rtx", cor: "#ffffff" } },
+      { slot: "monitor", produto_id: "monitor-27-144", quantidade: 1 },
+      { slot: "teclado", produto_id: "teclado-60" },
+      { slot: "mouse", produto_id: "mouse-basico", cor: "#1e1f24" },
+      { slot: "cadeira", produto_id: "cadeira-gamer-1" },
+      { slot: "extra", produto_id: "luminaria" },
+    ],
+  };
+
+  it("cena antiga, sem o tapete, abre exatamente igual e sem campo novo", () => {
+    const scene = expectScene(structuredClone(OLD_SCENE));
+    expect(scene).toEqual(OLD_SCENE);
+    expect(JSON.stringify(scene)).toBe(JSON.stringify(OLD_SCENE));
+    expect(scene.versao).toBe(1);
+    expect(scene.itens.some((item) => item.slot === "tapete")).toBe(false);
+  });
+
+  it("aceita o tapete como item opcional da versão 1, com cor normalizada", () => {
+    const input = {
+      ...OLD_SCENE,
+      itens: [...OLD_SCENE.itens, { slot: "tapete", produto_id: "desk-mat-90x40-preto", cor: "#C0392B" }],
+    };
+    const scene = expectScene(input);
+    expect(scene.versao).toBe(1);
+    expect(scene.itens.at(-1)).toEqual({
+      slot: "tapete",
+      produto_id: "desk-mat-90x40-preto",
+      cor: "#c0392b",
+    });
+    expect(expectScene(withItems([{ slot: "tapete", produto_id: "mousepad-25x21-preto" }])).itens).toEqual([
+      { slot: "tapete", produto_id: "mousepad-25x21-preto" },
+    ]);
+  });
+
+  it("aceita um tapete só e nenhuma chave além de produto e cor", () => {
+    expect(
+      expectError(
+        withItems([
+          { slot: "tapete", produto_id: "mousepad-25x21-preto" },
+          { slot: "tapete", produto_id: "desk-mat-90x40-preto" },
+        ]),
+      ),
+    ).toBe('itens[1].slot: o slot "tapete" aceita no máximo 1 item');
+    expect(
+      expectError(withItems([{ slot: "tapete", produto_id: "desk-mat-90x40-preto", tamanho: "90x40" }])),
+    ).toBe('itens[0]: chave desconhecida: "tamanho"');
   });
 });
 
