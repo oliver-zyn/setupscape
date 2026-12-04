@@ -22,7 +22,7 @@ interface SlotCardProps {
 }
 
 /** O tapete é opcional: o cartão vazio diz para que serve. */
-const DESKMAT_EMPTY_TEXT = "Opcional: fica embaixo do teclado e do mouse.";
+const DESKMAT_EMPTY_TEXT = "Opcional: mousepad sob o mouse ou desk mat sob o teclado e o mouse.";
 
 /**
  * Um slot de item único: a peça atual com trocar, remover e ajustes, ou

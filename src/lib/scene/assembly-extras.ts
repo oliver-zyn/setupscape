@@ -2,10 +2,9 @@ import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORY_IDS } from "@/lib/catalog/categories";
 import type { ModelManifest } from "@/lib/models/manifest";
 import {
-  EXTRA_ANCHORS,
-  EXTRA_DESK_FRONT_ANCHOR,
   EXTRA_SURFACE_ORDER,
   type AnchorSurface,
+  type DeskAnchors,
   type SlotAnchor,
 } from "./anchors";
 import {
@@ -44,6 +43,9 @@ export interface AssembledExtras {
   nextAnchor: SlotAnchor;
 }
 
+/** Os lugares dos extras numa mesa. */
+export type ExtraAnchors = Pick<DeskAnchors, "extras" | "extraFront">;
+
 interface ExtraEntry {
   item: ItemOf<"extra">;
   product: PublicProduct;
@@ -60,6 +62,7 @@ export function assembleExtras(
   lookup: ProductLookup,
   manifest: ModelManifest | null,
   monitorLeft: number | null,
+  anchors: ExtraAnchors,
 ): AssembledExtras {
   const bySurface = new Map<AnchorSurface, ExtraEntry>();
   for (const item of scene.itens) {
@@ -80,13 +83,14 @@ export function assembleExtras(
     const { item, product, categoria } = entry;
     const params = withColor(product.params_3d, item.cor);
     const body = resolveBody(categoria, product.modelo_3d_id, params, manifest);
-    return [placed(`extra-${item.produto_id}`, "extra", extraAnchor(surface, body, monitorLeft), body)];
+    const anchor = extraAnchor(surface, body, monitorLeft, anchors);
+    return [placed(`extra-${item.produto_id}`, "extra", anchor, body)];
   });
   const free = EXTRA_SURFACE_ORDER.find((surface) => !bySurface.has(surface));
   const nextAnchor =
     free === "desk"
-      ? deskExtraAnchor(WIDEST_DESK_EXTRA, monitorLeft)
-      : EXTRA_ANCHORS[free ?? "wall"];
+      ? deskExtraAnchor(WIDEST_DESK_EXTRA, monitorLeft, anchors)
+      : anchors.extras[free ?? "wall"];
   return { items, surfaces: new Set(bySurface.keys()), nextAnchor };
 }
 
@@ -98,12 +102,13 @@ function extraAnchor(
   surface: AnchorSurface,
   body: ItemBody,
   monitorLeft: number | null,
+  anchors: ExtraAnchors,
 ): SlotAnchor {
   const [width, , depth] = sizeOf(body);
   if (surface === "desk") {
-    return deskExtraAnchor(width, monitorLeft);
+    return deskExtraAnchor(width, monitorLeft, anchors);
   }
-  const anchor = EXTRA_ANCHORS[surface];
+  const anchor = anchors.extras[surface];
   if (surface === "wall") {
     const [x, y, z] = anchor.position;
     return { ...anchor, position: [x, y, z + depth / 2] };
@@ -113,11 +118,15 @@ function extraAnchor(
 
 /**
  * No `socket_extra` se o extra (largura já escalada) couber à esquerda do(s)
- * monitor(es), com `DESK_EXTRA_GAP` de folga; senão na frente à esquerda.
+ * monitor(es), com `DESK_EXTRA_GAP` de folga; senão na frente à esquerda (na
+ * `desk_l`, os dois são o mesmo lugar, no braço, à frente dos monitores).
  */
-function deskExtraAnchor(width: number, monitorLeft: number | null): SlotAnchor {
-  const anchor = EXTRA_ANCHORS.desk;
-  const right = anchor.position[0] + width / 2;
+function deskExtraAnchor(
+  width: number,
+  monitorLeft: number | null,
+  { extras, extraFront }: ExtraAnchors,
+): SlotAnchor {
+  const right = extras.desk.position[0] + width / 2;
   const fits = monitorLeft === null || right + DESK_EXTRA_GAP <= monitorLeft;
-  return fits ? anchor : EXTRA_DESK_FRONT_ANCHOR;
+  return fits ? extras.desk : extraFront;
 }

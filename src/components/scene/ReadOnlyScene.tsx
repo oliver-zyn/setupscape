@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { assembleScene } from "@/lib/scene/assembly";
+import { resolveDeskModel } from "@/lib/scene/desks";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { useViewStore } from "@/store/view-store";
-import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "./camera";
+import { cameraViewFor, DEFAULT_CAMERA_VIEW, type CameraViewId } from "./camera";
 import { CameraViewToggle } from "./CameraViewToggle";
 import { LightingToggle } from "./LightingToggle";
 import { QualityMenu } from "./QualityMenu";
@@ -53,7 +54,13 @@ export function ReadOnlyScene({ manifest, onSnapshotReady }: ReadOnlySceneProps)
         manifest={manifest}
         items={assembled.items}
       >
-        {onSnapshotReady && <SceneCapture view={view} onReady={onSnapshotReady} />}
+        {onSnapshotReady && (
+          // A mesma vista da tela: a 3/4 própria da mesa, se ela tiver uma.
+          <SceneCapture
+            view={cameraViewFor(view, resolveDeskModel(scene.mesa.modelo))}
+            onReady={onSnapshotReady}
+          />
+        )}
       </SceneCanvas>
       <CameraViewToggle value={view} onChange={setView} />
       <LightingToggle value={lighting} onChange={setLighting} />

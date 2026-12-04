@@ -15,7 +15,13 @@ export const DESK_MODEL_IDS = [
 
 export type DeskModelId = (typeof DESK_MODEL_IDS)[number];
 
-/** Retângulo no plano do tampo (x, z), em metros, no sistema do site. */
+/** A mesa da rodada 1: a de toda cena sem `mesa.modelo` ou com um modelo desconhecido. */
+export const DEFAULT_DESK_MODEL: DeskModelId = "desk_120";
+
+/** Altura do tampo de todas as mesas do contrato. */
+export const DESK_TOP_Y = 0.75;
+
+/** Retângulo no plano do tampo (x, z), em metros. */
 export interface TopRect {
   minX: number;
   maxX: number;
@@ -23,8 +29,8 @@ export interface TopRect {
   maxZ: number;
 }
 
-/** Encaixes do contrato que o site usa nos periféricos. */
-export type DeskSocket = "keyboard" | "mouse" | "deskmat";
+/** Encaixes (empties `socket_*`) do contrato. */
+export type DeskSocket = "monitor" | "keyboard" | "mouse" | "deskmat" | "pc" | "extra" | "chair";
 
 export interface DeskLayout {
   /** Onde o site põe a origem do GLB. */
@@ -37,37 +43,101 @@ export interface DeskLayout {
   top: { width: number; depth: number };
   /** Encaixes relativos à origem, como no contrato. */
   sockets: Readonly<Record<DeskSocket, Vec3>>;
+  /** Gabinete no chão, embaixo do lado direito, relativo à origem. */
+  pcFloor: Vec3;
+  /** Extra da mesa que não cabe ao lado dos monitores, relativo à origem. */
+  extraFront: Vec3;
+  /** Extra no chão (planta), à direita da mesa, no sistema do site. */
+  extraFloor: Vec3;
+  /** Braço da `desk_l`, relativo à origem (inclui o canto que é do tampo principal). */
+  arm: TopRect | null;
 }
 
-const TOP_Y = 0.75;
+const at = (x: number, z: number): Vec3 => [x, DESK_TOP_Y, z];
+const onFloor = (x: number, z: number): Vec3 => [x, 0, z];
+
+/** Encaixes iguais na `desk_120` e na `desk_120_drawers`: o gaveteiro fica embaixo. */
+const DESK_120: DeskLayout = {
+  origin: [0, 0, 0],
+  top: { width: 1.2, depth: 0.6 },
+  sockets: {
+    monitor: at(0, -0.12),
+    keyboard: at(-0.08, 0.15),
+    mouse: at(0.28, 0.15),
+    deskmat: at(0.1, 0.1),
+    pc: at(0.45, -0.05),
+    extra: at(-0.48, -0.12),
+    chair: onFloor(0, 0.55),
+  },
+  pcFloor: onFloor(0.4, -0.05),
+  extraFront: at(-0.48, 0.12),
+  extraFloor: onFloor(0.85, -0.1),
+  arm: null,
+};
+
+interface DeepDesk {
+  width: number;
+  pcX: number;
+  pcFloorX: number;
+  extraX: number;
+  plantX: number;
+}
+
+/** Mesas de 70 cm de fundo: a origem anda 5 cm para a frente. */
+function deep({ width, pcX, pcFloorX, extraX, plantX }: DeepDesk): DeskLayout {
+  return {
+    origin: [0, 0, 0.05],
+    top: { width, depth: 0.7 },
+    sockets: {
+      monitor: at(0, -0.15),
+      keyboard: at(-0.08, 0.18),
+      mouse: at(0.28, 0.18),
+      deskmat: at(0.1, 0.15),
+      pc: at(pcX, -0.08),
+      extra: at(extraX, -0.15),
+      chair: onFloor(0, 0.6),
+    },
+    pcFloor: onFloor(pcFloorX, -0.08),
+    extraFront: at(extraX, 0.18),
+    extraFloor: onFloor(plantX, -0.1),
+    arm: null,
+  };
+}
 
 export const DESK_LAYOUTS: Readonly<Record<DeskModelId, DeskLayout>> = {
-  desk_120: {
-    origin: [0, 0, 0],
-    top: { width: 1.2, depth: 0.6 },
-    sockets: { keyboard: [-0.08, TOP_Y, 0.15], mouse: [0.28, TOP_Y, 0.15], deskmat: [0.1, TOP_Y, 0.1] },
-  },
-  desk_120_drawers: {
-    origin: [0, 0, 0],
-    top: { width: 1.2, depth: 0.6 },
-    sockets: { keyboard: [-0.08, TOP_Y, 0.15], mouse: [0.28, TOP_Y, 0.15], deskmat: [0.1, TOP_Y, 0.1] },
-  },
-  desk_140: {
-    origin: [0, 0, 0.05],
-    top: { width: 1.4, depth: 0.7 },
-    sockets: { keyboard: [-0.08, TOP_Y, 0.18], mouse: [0.28, TOP_Y, 0.18], deskmat: [0.1, TOP_Y, 0.15] },
-  },
-  desk_160: {
-    origin: [0, 0, 0.05],
-    top: { width: 1.6, depth: 0.7 },
-    sockets: { keyboard: [-0.08, TOP_Y, 0.18], mouse: [0.28, TOP_Y, 0.18], deskmat: [0.1, TOP_Y, 0.15] },
-  },
+  desk_120: DESK_120,
+  desk_120_drawers: DESK_120,
+  desk_140: deep({ width: 1.4, pcX: 0.55, pcFloorX: 0.48, extraX: -0.55, plantX: 0.95 }),
+  desk_160: deep({ width: 1.6, pcX: 0.65, pcFloorX: 0.58, extraX: -0.65, plantX: 1.05 }),
   desk_l: {
     origin: [0, 0, 0],
     top: { width: 1.6, depth: 0.6 },
-    sockets: { keyboard: [0.02, TOP_Y, 0.15], mouse: [0.38, TOP_Y, 0.15], deskmat: [0.2, TOP_Y, 0.1] },
+    // O posto de trabalho anda 0,10 m para a direita: a cadeira não bate no braço.
+    sockets: {
+      monitor: at(0.1, -0.12),
+      keyboard: at(0.02, 0.15),
+      mouse: at(0.38, 0.15),
+      deskmat: at(0.2, 0.1),
+      pc: at(0.65, -0.05),
+      extra: at(-0.55, 0.35),
+      chair: onFloor(0.1, 0.55),
+    },
+    pcFloor: onFloor(0.58, -0.05),
+    // O extra já fica no braço, longe dos monitores: não há para onde ir.
+    extraFront: at(-0.55, 0.35),
+    extraFloor: onFloor(1.05, -0.1),
+    arm: { minX: -0.8, maxX: -0.3, minZ: -0.3, maxZ: 0.7 },
   },
 };
+
+export function isDeskModelId(modelo: string): modelo is DeskModelId {
+  return (DESK_MODEL_IDS as readonly string[]).includes(modelo);
+}
+
+/** A mesa da cena; um modelo que o site não conhece cai na `desk_120`. */
+export function resolveDeskModel(modelo: string): DeskModelId {
+  return isDeskModelId(modelo) ? modelo : DEFAULT_DESK_MODEL;
+}
 
 /** O tampo principal no sistema do site. */
 export function mainTopRect({ origin, top }: DeskLayout): TopRect {
@@ -80,8 +150,12 @@ export function mainTopRect({ origin, top }: DeskLayout): TopRect {
   };
 }
 
-/** O encaixe no sistema do site: a origem da mesa mais o encaixe do contrato. */
-export function deskSocket({ origin, sockets }: DeskLayout, socket: DeskSocket): Vec3 {
-  const [x, y, z] = sockets[socket];
+/** Um ponto relativo à origem da mesa, no sistema do site. */
+export function onDesk({ origin }: DeskLayout, [x, y, z]: Vec3): Vec3 {
   return [origin[0] + x, origin[1] + y, origin[2] + z];
+}
+
+/** O encaixe no sistema do site: a origem da mesa mais o encaixe do contrato. */
+export function deskSocket(desk: DeskLayout, socket: DeskSocket): Vec3 {
+  return onDesk(desk, desk.sockets[socket]);
 }

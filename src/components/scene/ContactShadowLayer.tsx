@@ -2,7 +2,8 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { DESK, type Vec3 } from "@/lib/scene/anchors";
+import type { Vec3 } from "@/lib/scene/anchors";
+import { DESK_TOP_Y, type TopRect } from "@/lib/scene/desks";
 import type { ContactShadowResolution } from "@/lib/scene/quality";
 import { sceneSignature } from "@/lib/scene/scene-signature";
 import { ContactShadow, renderContactShadows } from "./contact-shadow";
@@ -25,10 +26,8 @@ interface ContactShadowLayerProps {
   contactShadows: ContactShadowResolution | null;
   /** Lado do mapa de sombra da luz principal; 0 quando não há sombra. */
   shadowMapSize: number;
-  /** Largura (X) do tampo, em metros. */
-  deskWidth: number;
-  /** Profundidade (Z) do tampo, em metros. */
-  deskDepth: number;
+  /** Tampo principal da mesa, no sistema do site: a sombra do tampo cobre só ele. */
+  deskTop: TopRect;
 }
 
 /**
@@ -44,12 +43,11 @@ interface ContactShadowLayerProps {
 export function ContactShadowLayer({
   contactShadows,
   shadowMapSize,
-  deskWidth,
-  deskDepth,
+  deskTop,
 }: ContactShadowLayerProps) {
   const get = useThree((state) => state.get);
   const invalidate = useThree((state) => state.invalidate);
-  const shadows = useContactShadows(contactShadows, deskWidth, deskDepth);
+  const shadows = useContactShadows(contactShadows, deskTop);
   const drawnSignature = useRef<number | null>(null);
 
   useEffect(() => {
@@ -93,13 +91,12 @@ export function ContactShadowLayer({
 
 /**
  * As duas sombras de contato na resolução dada, recriadas só quando a
- * resolução ou a medida do tampo mudam. As antigas são liberadas: trocar de
- * qualidade várias vezes não deixa alvos de desenho para trás na GPU.
+ * resolução ou o tampo mudam. As antigas são liberadas: trocar de qualidade
+ * ou de mesa várias vezes não deixa alvos de desenho para trás na GPU.
  */
 function useContactShadows(
   resolution: ContactShadowResolution | null,
-  deskWidth: number,
-  deskDepth: number,
+  { minX, maxX, minZ, maxZ }: TopRect,
 ): readonly ContactShadow[] {
   const floorResolution = resolution?.floor ?? 0;
   const deskResolution = resolution?.desk ?? 0;
@@ -118,8 +115,8 @@ function useContactShadows(
         color: SHADOW_COLOR,
       }),
       new ContactShadow({
-        position: [0, DESK.topHeight + DESK_SHADOW_LIFT, 0],
-        scale: [deskWidth, deskDepth],
+        position: [(minX + maxX) / 2, DESK_TOP_Y + DESK_SHADOW_LIFT, (minZ + maxZ) / 2],
+        scale: [maxX - minX, maxZ - minZ],
         resolution: deskResolution,
         far: 0.35,
         blur: 1.6,
@@ -127,7 +124,7 @@ function useContactShadows(
         color: SHADOW_COLOR,
       }),
     ];
-  }, [floorResolution, deskResolution, deskWidth, deskDepth]);
+  }, [floorResolution, deskResolution, minX, maxX, minZ, maxZ]);
 
   useEffect(
     () => () => {

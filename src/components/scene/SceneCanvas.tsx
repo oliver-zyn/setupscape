@@ -1,17 +1,17 @@
 "use client";
 
 import { Canvas, type RootState } from "@react-three/fiber";
-import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { NeutralToneMapping, type WebGLRenderer } from "three";
 import type { BloomEffect, EffectComposer as EffectComposerImpl } from "postprocessing";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { findModel } from "@/lib/models/params";
-import { DESK } from "@/lib/scene/anchors";
 import type { AssembledItem } from "@/lib/scene/assembly";
+import { DESK_LAYOUTS, mainTopRect, resolveDeskModel } from "@/lib/scene/desks";
 import type { LightingMode, LightingPreset } from "@/lib/scene/lighting";
 import type { QualitySettings } from "@/lib/scene/quality";
 import type { Scene } from "@/lib/scene/schema";
-import { CAMERA_VIEWS, type CameraViewId } from "./camera";
+import { cameraViewFor, type CameraViewId } from "./camera";
 import { ContactShadowLayer } from "./ContactShadowLayer";
 import { Desk } from "./Desk";
 import { FixedCamera } from "./FixedCamera";
@@ -68,7 +68,11 @@ export function SceneCanvas({
   children,
 }: SceneCanvasProps) {
   const roomModel = findModel(manifest, scene.quarto.modelo);
-  const deskModel = findModel(manifest, scene.mesa.modelo);
+  // Mesa que o site não conhece: a `desk_120`, a mesma da montagem das peças.
+  const deskId = resolveDeskModel(scene.mesa.modelo);
+  const deskLayout = DESK_LAYOUTS[deskId];
+  const deskModel = findModel(manifest, deskId);
+  const deskTop = useMemo(() => mainTopRect(deskLayout), [deskLayout]);
   const composerRef = useRef<EffectComposerImpl>(null);
   const bloomRef = useRef<BloomEffect>(null);
   const withComposer = quality.composer !== null;
@@ -98,7 +102,7 @@ export function SceneCanvas({
           : undefined
       }
     >
-      <FixedCamera view={CAMERA_VIEWS[view]} />
+      <FixedCamera view={cameraViewFor(view, deskId)} />
       <SceneLighting
         mode={lighting}
         shadowMapSize={quality.shadowMapSize}
@@ -108,12 +112,11 @@ export function SceneCanvas({
         <ContactShadowLayer
           contactShadows={quality.contactShadows}
           shadowMapSize={quality.shadowMapSize}
-          deskWidth={deskModel?.dimensions_m.x ?? DESK.width}
-          deskDepth={deskModel?.dimensions_m.z ?? DESK.depth}
+          deskTop={deskTop}
         />
       )}
       <Room model={roomModel} wallColor={scene.quarto.cor_parede} />
-      <Desk model={deskModel} frameColor={scene.mesa.cor} />
+      <Desk layout={deskLayout} model={deskModel} frameColor={scene.mesa.cor} />
       <SceneItems items={items} />
       <SceneEffects settings={quality.composer} composerRef={composerRef} bloomRef={bloomRef} />
       <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>

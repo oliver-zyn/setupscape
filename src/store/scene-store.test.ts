@@ -46,6 +46,7 @@ describe("store da cena", () => {
     actions.setSlotItem("mouse", "mouse-a");
     actions.setWallColor("#101010");
     actions.setDeskColor("#202020");
+    actions.setDeskModel("desk_l");
     actions.addExtra(product("luminaria", "lamp"));
     actions.setExtraColor("luminaria", "#00ff00");
     actions.removeSlotItem("mouse");
@@ -56,7 +57,7 @@ describe("store da cena", () => {
     expect(scene).toEqual({
       ...createEmptyScene(),
       quarto: { modelo: "room_basic", cor_parede: "#101010" },
-      mesa: { modelo: "desk_120", cor: "#202020" },
+      mesa: { modelo: "desk_l", cor: "#202020" },
       itens: [
         { slot: "pc", produto_id: "gabinete-a", config: { gpu: "rtx", cor: "#ffffff" } },
         { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },

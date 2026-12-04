@@ -1,68 +1,85 @@
 "use client";
 
 import type { ModelEntry } from "@/lib/models/manifest";
-import { DESK } from "@/lib/scene/anchors";
+import type { Vec3 } from "@/lib/scene/anchors";
+import { DESK_TOP_Y, type DeskLayout, type TopRect } from "@/lib/scene/desks";
 import { ModelInstance } from "./models/ModelInstance";
 
-/** Tampo em madeira; a cor da cena vai na estrutura, como no `desk_120`. */
+/** Tampo em madeira; a cor da cena vai na estrutura, como nos GLBs das mesas. */
 const TOP_COLOR = "#c9a47c";
 const TOP_THICKNESS = 0.03;
 const LEG_SIZE = 0.045;
 /** Da borda do tampo até a face externa da perna. */
 const LEG_INSET = 0.03;
-const LEG_HEIGHT = DESK.topHeight - TOP_THICKNESS;
-const LEG_X = DESK.width / 2 - LEG_INSET - LEG_SIZE / 2;
-const LEG_Z = DESK.depth / 2 - LEG_INSET - LEG_SIZE / 2;
-const LEG_POSITIONS = [
-  [-LEG_X, LEG_HEIGHT / 2, -LEG_Z],
-  [LEG_X, LEG_HEIGHT / 2, -LEG_Z],
-  [-LEG_X, LEG_HEIGHT / 2, LEG_Z],
-  [LEG_X, LEG_HEIGHT / 2, LEG_Z],
-] as const;
+const LEG_HEIGHT = DESK_TOP_Y - TOP_THICKNESS;
 
 interface DeskProps {
-  /** Modelo da mesa no manifesto (`desk_120`); `null` usa as caixas. */
+  /** Onde fica a origem da mesa e as medidas do tampo (`DESK_LAYOUTS`). */
+  layout: DeskLayout;
+  /** Modelo da mesa no manifesto; `null` usa as caixas. */
   model: ModelEntry | null;
   frameColor: string;
 }
 
-/** Mesa do GLB com a cor da cena na estrutura (`paint_main`). */
-export function Desk({ model, frameColor }: DeskProps) {
+/** Mesa do GLB, na origem do contrato, com a cor da cena na estrutura (`paint_main`). */
+export function Desk({ layout, model, frameColor }: DeskProps) {
   return (
-    <ModelInstance
-      model={model}
-      color={frameColor}
-      fallback={<BoxDesk frameColor={frameColor} />}
-    />
+    <group position={layout.origin}>
+      <ModelInstance
+        model={model}
+        color={frameColor}
+        fallback={<BoxDesk layout={layout} frameColor={frameColor} />}
+      />
+    </group>
   );
 }
 
 interface BoxDeskProps {
+  layout: DeskLayout;
   frameColor: string;
 }
 
-/** Mesa em caixas, nas medidas do `desk_120`: sem modelo ou enquanto ele carrega. */
-function BoxDesk({ frameColor }: BoxDeskProps) {
+/**
+ * Mesa em caixas, nas medidas do tampo da mesa: sem modelo ou enquanto ele
+ * carrega. Na `desk_l`, o braço é o pedaço à frente do tampo principal, com
+ * dois pés na frente dele.
+ */
+function BoxDesk({ layout, frameColor }: BoxDeskProps) {
+  const { width, depth } = layout.top;
+  const main: TopRect = { minX: -width / 2, maxX: width / 2, minZ: -depth / 2, maxZ: depth / 2 };
+  const arm = layout.arm && { ...layout.arm, minZ: main.maxZ };
+  const tops = arm ? [main, arm] : [main];
+  const legs = [...legsOf(main, true), ...(arm ? legsOf(arm, false) : [])];
   return (
     <group>
-      <mesh
-        position={[0, DESK.topHeight - TOP_THICKNESS / 2, 0]}
-        castShadow
-        receiveShadow
-      >
-        <boxGeometry args={[DESK.width, TOP_THICKNESS, DESK.depth]} />
-        <meshStandardMaterial color={TOP_COLOR} roughness={0.7} />
-      </mesh>
-      {LEG_POSITIONS.map((position) => (
+      {tops.map((top) => (
+        <mesh key={rectKey(top)} position={topCenter(top)} castShadow receiveShadow>
+          <boxGeometry args={[top.maxX - top.minX, TOP_THICKNESS, top.maxZ - top.minZ]} />
+          <meshStandardMaterial color={TOP_COLOR} roughness={0.7} />
+        </mesh>
+      ))}
+      {legs.map((position) => (
         <mesh key={position.join()} position={position} castShadow>
           <boxGeometry args={[LEG_SIZE, LEG_HEIGHT, LEG_SIZE]} />
-          <meshStandardMaterial
-            color={frameColor}
-            roughness={0.6}
-            metalness={0.1}
-          />
+          <meshStandardMaterial color={frameColor} roughness={0.6} metalness={0.1} />
         </mesh>
       ))}
     </group>
   );
+}
+
+function topCenter(top: TopRect): Vec3 {
+  return [(top.minX + top.maxX) / 2, DESK_TOP_Y - TOP_THICKNESS / 2, (top.minZ + top.maxZ) / 2];
+}
+
+function rectKey(top: TopRect): string {
+  return [top.minX, top.maxX, top.minZ, top.maxZ].join();
+}
+
+/** Pés nos cantos do retângulo; sem os de trás, só os dois da frente. */
+function legsOf(top: TopRect, withBack: boolean): Vec3[] {
+  const offset = LEG_INSET + LEG_SIZE / 2;
+  const xs = [top.minX + offset, top.maxX - offset];
+  const zs = withBack ? [top.minZ + offset, top.maxZ - offset] : [top.maxZ - offset];
+  return xs.flatMap((x) => zs.map((z): Vec3 => [x, LEG_HEIGHT / 2, z]));
 }

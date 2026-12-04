@@ -1,5 +1,5 @@
 import type { ModelManifest } from "@/lib/models/manifest";
-import type { SlotAnchor, Vec3 } from "./anchors";
+import type { DeskAnchors, SlotAnchor, Vec3 } from "./anchors";
 import {
   boxSizeOf,
   findItem,
@@ -14,7 +14,7 @@ import {
   type ItemOf,
   type ProductLookup,
 } from "./assembly-body";
-import { deskSocket, mainTopRect, type DeskLayout, type TopRect } from "./desks";
+import type { TopRect } from "./desks";
 import type { Scene } from "./schema";
 
 /**
@@ -28,17 +28,17 @@ export const KEYBOARD_MOUSE_GAP = 0.1075;
 /** Até esta largura o tapete é um mousepad e fica sob o mouse; mais largo, é desk mat. */
 export const MOUSEPAD_MAX_WIDTH = 0.5;
 
+/** Folga entre o mousepad e o gabinete na mesa. */
+export const MOUSEPAD_CASE_GAP = 0.01;
+
 /** Diferença que não conta como sair do lugar (arredondamento de ponto flutuante). */
 const EPSILON = 1e-9;
 
-/** Encaixes dos periféricos numa mesa, no sistema do site. */
-export interface PeripheralSockets {
-  keyboard: SlotAnchor;
-  mouse: SlotAnchor;
-  deskmat: SlotAnchor;
-  /** Tampo principal: o tapete nunca passa da borda dele. */
-  top: TopRect;
-}
+/**
+ * Encaixes dos periféricos numa mesa, no sistema do site, e o tampo
+ * principal, de onde o tapete nunca passa: os de `DESK_ANCHORS`.
+ */
+export type PeripheralSockets = Pick<DeskAnchors, "keyboard" | "mouse" | "deskmat" | "top">;
 
 export interface AssembledPeripherals {
   /** Teclado, mouse e tapete, os que estiverem na cena e carregados. */
@@ -47,35 +47,28 @@ export interface AssembledPeripherals {
   anchors: { teclado: SlotAnchor; mouse: SlotAnchor; tapete: SlotAnchor };
 }
 
-/** Os encaixes dos periféricos de uma mesa do contrato. */
-export function peripheralSockets(desk: DeskLayout): PeripheralSockets {
-  const onTop = (position: Vec3): SlotAnchor => ({ position, rotationY: 0, surface: "desk" });
-  return {
-    keyboard: onTop(deskSocket(desk, "keyboard")),
-    mouse: onTop(deskSocket(desk, "mouse")),
-    deskmat: onTop(deskSocket(desk, "deskmat")),
-    top: mainTopRect(desk),
-  };
-}
-
 /**
  * Teclado no encaixe dele, mouse à direita do teclado (`mouseAnchor`) e o
- * tapete embaixo deles (`deskmatAnchor`). Quem fica sobre o tapete sobe
- * depois, em `raiseOverDeskmat`, junto com o resto do tampo.
+ * tapete embaixo deles (`deskmatAnchor`), longe do gabinete que estiver no
+ * tampo (`caseArea`, o contorno dele). Quem fica sobre o tapete sobe depois,
+ * em `raiseOverDeskmat`, junto com o resto do tampo.
  */
 export function assemblePeripherals(
   scene: Scene,
   lookup: ProductLookup,
   manifest: ModelManifest | null,
   sockets: PeripheralSockets,
+  caseArea: TopRect | null = null,
 ): AssembledPeripherals {
   const keyboard = bodyOf(findItem(scene, "teclado"), "keyboard", lookup, manifest);
   const mouse = bodyOf(findItem(scene, "mouse"), "mouse", lookup, manifest);
   const deskmat = bodyOf(findItem(scene, "tapete"), "deskmat", lookup, manifest);
   // Sem mouse, o marcador aponta onde o mouse-base entraria.
-  const mouseWidth = mouse ? sizeOf(mouse)[0] : boxSizeOf("mouse")[0];
-  const mouseAt = mouseAnchor(sockets, keyboard ? sizeOf(keyboard)[0] : null, mouseWidth);
-  const deskmatAt = deskmat ? deskmatAnchor(sockets, sizeOf(deskmat), mouseAt) : sockets.deskmat;
+  const mouseSize = mouse ? sizeOf(mouse) : boxSizeOf("mouse");
+  const mouseAt = mouseAnchor(sockets, keyboard ? sizeOf(keyboard)[0] : null, mouseSize[0]);
+  const deskmatAt = deskmat
+    ? deskmatAnchor(sockets, sizeOf(deskmat), mouseAt, { mouseWidth: mouseSize[0], caseArea })
+    : sockets.deskmat;
   return {
     items: [
       ...(keyboard ? [placed("teclado", "teclado", sockets.keyboard, keyboard)] : []),
@@ -106,18 +99,30 @@ export function mouseAnchor(
   return Math.abs(x - socketX) < EPSILON ? mouse : { ...mouse, position: [x, y, z] };
 }
 
+/** O que o mousepad evita: o gabinete no tampo, sem tirar o mouse de cima dele. */
+export interface MousepadContext {
+  /** Largura do mouse (já escalada), centrado em `mouseAt`. */
+  mouseWidth: number;
+  /** Contorno do gabinete no tampo; `null` sem gabinete ou com ele no chão. */
+  caseArea: TopRect | null;
+}
+
 /**
- * O mousepad (até `MOUSEPAD_MAX_WIDTH` de largura) fica centrado sob o mouse;
- * o desk mat, no `socket_deskmat`. Nos dois casos o centro é puxado para
- * dentro do tampo principal até o tapete caber nele inteiro; o que é maior
- * que o tampo fica centrado nele.
+ * O mousepad (até `MOUSEPAD_MAX_WIDTH` de largura) fica centrado sob o mouse,
+ * ou desliza em x para longe do gabinete no tampo (`awayFromCase`); o desk
+ * mat fica no `socket_deskmat`. Nos dois casos o centro é puxado para dentro
+ * do tampo principal até o tapete caber nele inteiro; o que é maior que o
+ * tampo fica centrado nele.
  */
 export function deskmatAnchor(
   sockets: PeripheralSockets,
   [width, , depth]: Vec3,
   mouseAt: SlotAnchor,
+  mousepad: MousepadContext,
 ): SlotAnchor {
-  const [x, , z] = width <= MOUSEPAD_MAX_WIDTH ? mouseAt.position : sockets.deskmat.position;
+  const isMousepad = width <= MOUSEPAD_MAX_WIDTH;
+  const [socketX, , z] = isMousepad ? mouseAt.position : sockets.deskmat.position;
+  const x = isMousepad ? awayFromCase(socketX, [width, depth], mouseAt, mousepad) : socketX;
   const { top } = sockets;
   return {
     position: [
@@ -154,12 +159,40 @@ export function raiseOverDeskmat(items: readonly AssembledItem[], topY: number):
 }
 
 /**
- * Contorno no tampo: a caixa da peça centrada na origem (os itens do tampo
- * não giram).
+ * O centro do mousepad em x: sob o mouse se não cruza o gabinete; senão
+ * encostado no gabinete, com `MOUSEPAD_CASE_GAP` de folga, do lado do mouse,
+ * mas nunca tanto que o mouse saia de cima do mousepad (aí ele fica sob a
+ * borda do gabinete, que sobe a espessura dele).
  */
-export function footprint({ position: [x, , z], body }: AssembledItem): TopRect {
+function awayFromCase(
+  x: number,
+  [width, depth]: readonly [number, number],
+  { position: [mouseX, , z] }: SlotAnchor,
+  { mouseWidth, caseArea }: MousepadContext,
+): number {
+  const pad = { minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 };
+  if (!caseArea || !overlaps(pad, caseArea)) {
+    return x;
+  }
+  const halfMouse = mouseWidth / 2;
+  if (caseArea.minX >= mouseX) {
+    return Math.max(caseArea.minX - MOUSEPAD_CASE_GAP - width / 2, mouseX + halfMouse - width / 2);
+  }
+  return Math.min(caseArea.maxX + MOUSEPAD_CASE_GAP + width / 2, mouseX - halfMouse + width / 2);
+}
+
+/**
+ * Contorno no tampo: a caixa da peça em volta da origem, girada em Y. Com
+ * giro de ±90° (o monitor em retrato), largura e profundidade trocam de eixo;
+ * em outro ângulo, vale a caixa alinhada aos eixos que envolve a girada.
+ */
+export function footprint({ position: [x, , z], rotationY, body }: AssembledItem): TopRect {
   const [width, , depth] = sizeOf(body);
-  return { minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 };
+  const cos = Math.abs(Math.cos(rotationY));
+  const sin = Math.abs(Math.sin(rotationY));
+  const halfX = (cos * width + sin * depth) / 2;
+  const halfZ = (sin * width + cos * depth) / 2;
+  return { minX: x - halfX, maxX: x + halfX, minZ: z - halfZ, maxZ: z + halfZ };
 }
 
 /** Os contornos se cruzam; só encostar a borda não conta. */
@@ -172,8 +205,11 @@ export function overlaps(a: TopRect, b: TopRect): boolean {
   );
 }
 
-/** O centro puxado até a peça caber entre `min` e `max`; quem já cabe não se mexe. */
-function clampCenter(center: number, size: number, min: number, max: number): number {
+/**
+ * O centro puxado até a peça caber entre `min` e `max`; quem já cabe não se
+ * mexe, e a peça maior que o espaço fica no meio dele.
+ */
+export function clampCenter(center: number, size: number, min: number, max: number): number {
   if (size >= max - min) {
     return (min + max) / 2;
   }

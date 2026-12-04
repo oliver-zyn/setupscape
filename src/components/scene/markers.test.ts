@@ -11,10 +11,13 @@ import {
   EXTRA_DESK_FRONT_ANCHOR,
   PC_FLOOR_ANCHOR,
   ROOM,
+  DESK_ANCHORS,
   SLOT_ANCHORS,
   type AnchorSurface,
+  type Vec3,
 } from "@/lib/scene/anchors";
 import { assembleScene, type AssembledScene, type ProductLookup } from "@/lib/scene/assembly";
+import { DESK_LAYOUTS, DESK_MODEL_IDS, mainTopRect, type DeskModelId, type TopRect } from "@/lib/scene/desks";
 import { createEmptyScene, type SceneItem } from "@/lib/scene/schema";
 import { SLOT_GROUPS, type SlotGroupId } from "@/lib/scene/slots";
 import {
@@ -701,5 +704,59 @@ describe("nome acessível de cada grupo", () => {
         expect(name).not.toMatch(/:\s*$|\(\s*\)/);
       }
     }
+  });
+});
+
+describe("buildSlotMarkers em cada mesa", () => {
+  const full: SceneItem[] = [
+    pc,
+    monitor("monitor-27", 2),
+    { slot: "teclado", produto_id: "teclado" },
+    { slot: "mouse", produto_id: "mouse" },
+    { slot: "cadeira", produto_id: "cadeira" },
+    ...extras("luminaria"),
+  ];
+
+  function markersOn(desk: DeskModelId, itens: SceneItem[]): SlotMarkerModel[] {
+    const empty = createEmptyScene();
+    return buildSlotMarkers(
+      assembleScene({ ...empty, mesa: { ...empty.mesa, modelo: desk }, itens }, lookupAll, REAL_MANIFEST),
+    );
+  }
+
+  function within([x, , z]: Vec3, rect: TopRect | null): boolean {
+    return rect !== null && x >= rect.minX && x <= rect.maxX && z >= rect.minZ && z <= rect.maxZ;
+  }
+
+  it.each(DESK_MODEL_IDS)("%s: os marcadores da mesa ficam no tampo (o dos extras da L, no braço)", (desk) => {
+    const layout = DESK_LAYOUTS[desk];
+    for (const itens of [[], full]) {
+      for (const marker of markersOn(desk, itens)) {
+        const { position, surface } = marker.placement;
+        if (surface === "desk") {
+          // O braço da L é relativo à origem dela, que fica em (0, 0, 0).
+          const rect = marker.groupId === "extras" && layout.arm ? layout.arm : mainTopRect(layout);
+          expect(within(position, rect), `${marker.groupId} com ${itens.length} itens`).toBe(true);
+          expect(position[1]).toBe(DESK.topHeight);
+        }
+        expect(marker.labelPosition[1]).toBeGreaterThan(position[1]);
+        expect(marker.labelPosition[1]).toBeLessThan(ROOM.wallHeight);
+      }
+    }
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: monitor, PC e cadeira apontam os encaixes da mesa", (desk) => {
+    const anchors = DESK_ANCHORS[desk];
+    const byGroup = new Map(markersOn(desk, []).map((marker) => [marker.groupId, marker.placement]));
+    expect(byGroup.get("monitor")?.position).toEqual(anchors.monitor.position);
+    expect(byGroup.get("pc")?.position).toEqual(anchors.pc.position);
+    expect(byGroup.get("cadeira")).toEqual({ position: anchors.cadeira.position, surface: "floor" });
+    expect(byGroup.get("extras")?.position).toEqual(anchors.extras.desk.position);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: com dois 27\", o marcador do PC segue o gabinete até o chão da mesa", (desk) => {
+    const marker = markersOn(desk, full).find((candidate) => candidate.groupId === "pc");
+    expect(marker?.placement).toEqual({ position: DESK_ANCHORS[desk].pcFloor.position, surface: "floor" });
+    expect(marker?.labelPosition[1]).toBeLessThan(DESK.topHeight);
   });
 });

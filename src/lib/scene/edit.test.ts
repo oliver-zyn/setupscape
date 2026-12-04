@@ -10,6 +10,7 @@ import {
   removeSlotItem,
   SceneEditError,
   setDeskColor,
+  setDeskModel,
   setExtraColor,
   setMonitorQuantity,
   setDeskmatSize,
@@ -19,6 +20,7 @@ import {
   setWallColor,
   type CategoryLookup,
 } from "./edit";
+import type { DeskModelId } from "./desks";
 import { createEmptyScene, parseScene, type Scene } from "./schema";
 import { MAX_SCENE_ITEMS } from "./slots";
 
@@ -304,6 +306,19 @@ describe("cores", () => {
     const next = expectValid(setDeskColor(setWallColor(scene, "#FF0000"), "#00FF00"));
     expect(next.quarto.cor_parede).toBe("#ff0000");
     expect(next.mesa.cor).toBe("#00ff00");
+  });
+
+  it("troca a mesa e mantém a cor; repetir a mesa devolve a mesma cena", () => {
+    const next = expectValid(setDeskModel(setDeskColor(scene, "#00FF00"), "desk_160"));
+    expect(next.mesa).toEqual({ modelo: "desk_160", cor: "#00ff00" });
+    expect(next.itens).toBe(scene.itens);
+    expect(setDeskModel(next, "desk_160")).toBe(next);
+  });
+
+  it("recusa uma mesa que o site não conhece", () => {
+    const unknown = "desk_l_160" as DeskModelId;
+    expect(() => setDeskModel(scene, unknown)).toThrow(SceneEditError);
+    expect(() => setDeskModel(scene, unknown)).toThrow(/mesa inválida/);
   });
 
   it("repetir a cor atual devolve a mesma cena", () => {

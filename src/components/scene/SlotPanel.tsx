@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { GroupPanel } from "@/components/panel/GroupPanel";
+import { DeskCard } from "@/components/panel/DeskCard";
 import { RoomColors } from "@/components/panel/RoomColors";
 import type { SceneProductsLoad } from "@/components/panel/useSceneProducts";
 import { SLOT_GROUPS, type SlotGroupId } from "@/lib/scene/slots";
@@ -34,7 +35,7 @@ export function SlotPanel({ id, selectedGroup, products }: SlotPanelProps) {
         </h2>
         {group && (
           <button type="button" className={styles.backButton} onClick={closeGroup}>
-            Cores do quarto
+            Quarto e mesa
           </button>
         )}
       </div>
@@ -59,6 +60,7 @@ export function SlotPanel({ id, selectedGroup, products }: SlotPanelProps) {
               Clique em um marcador da cena para escolher o que vai em cada lugar.
             </p>
             <RoomColors />
+            <DeskCard />
           </>
         )}
       </div>

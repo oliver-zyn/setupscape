@@ -32,7 +32,7 @@ export function DeskmatSizePicker({ current }: DeskmatSizePickerProps) {
   const currentKey = current ? deskmatSizeKey(current) : null;
   return (
     <fieldset className={styles.picker}>
-      <legend className={styles.legend}>Tamanho</legend>
+      <legend className={styles.legend}>Tamanho do tapete</legend>
       <div className={styles.options}>
         {sizes.map((size) => (
           <label key={size.key} className={styles.choice}>

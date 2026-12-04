@@ -5,6 +5,7 @@ import {
   type PerspectiveCamera,
 } from "three";
 import type { Vec3 } from "@/lib/scene/anchors";
+import type { DeskModelId } from "@/lib/scene/desks";
 
 export type CameraViewId = "frontal" | "tres_quartos";
 
@@ -48,6 +49,43 @@ export const CAMERA_VIEWS: Readonly<Record<CameraViewId, CameraView>> = {
     minHorizontalFov: 34,
   },
 };
+
+/**
+ * Frontal das mesas de 160 cm: em tela estreita (celular, tablet em pé), a
+ * planta encostava na borda direita; em tela larga, é a frontal de sempre.
+ */
+const NARROW_FRONTAL: CameraView = { ...CAMERA_VIEWS.frontal, minHorizontalFov: 36 };
+
+/**
+ * Vistas próprias das mesas de 160 cm. Na 3/4 de sempre, a cadeira, à frente
+ * do centro, tapava o que fica à esquerda na frente. Na 160, a câmera sobe
+ * 60 cm e vai um pouco para a direita: a luminária aparece inteira por cima
+ * do encosto. Na L, a câmera vem mais pela frente (cerca de 17° da frontal,
+ * contra 40° da 3/4 de sempre), mais alta, e mira à esquerda: o braço e a
+ * luminária aparecem ao lado da cadeira. As outras mesas usam `CAMERA_VIEWS`,
+ * sem mudança.
+ */
+const DESK_VIEWS: Readonly<Partial<Record<DeskModelId, Partial<Record<CameraViewId, CameraView>>>>> = {
+  desk_160: {
+    frontal: NARROW_FRONTAL,
+    tres_quartos: { ...CAMERA_VIEWS.tres_quartos, position: [2.5, 2.4, 2.9], target: [-0.15, 0.74, 0.1] },
+  },
+  desk_l: {
+    frontal: NARROW_FRONTAL,
+    tres_quartos: {
+      ...CAMERA_VIEWS.tres_quartos,
+      position: [1, 2.4, 3.4],
+      target: [-0.1, 0.74, 0.1],
+      fov: 42,
+      minHorizontalFov: 40,
+    },
+  },
+};
+
+/** A vista para a mesa da cena: a mesma vista (o mesmo objeto) entre montagens. */
+export function cameraViewFor(id: CameraViewId, desk: DeskModelId): CameraView {
+  return DESK_VIEWS[desk]?.[id] ?? CAMERA_VIEWS[id];
+}
 
 /** Ordem dos botões de troca. */
 export const CAMERA_VIEW_IDS: readonly CameraViewId[] = ["frontal", "tres_quartos"];

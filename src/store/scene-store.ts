@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { PublicProduct } from "@/lib/catalog/api";
+import type { DeskModelId } from "@/lib/scene/desks";
 import * as edit from "@/lib/scene/edit";
 import type { Scene } from "@/lib/scene/schema";
 import type { SlotGroupId } from "@/lib/scene/slots";
@@ -30,6 +31,8 @@ export interface SceneStoreActions {
   setExtraColor(produtoId: string, cor: string | null): void;
   setWallColor(cor: string): void;
   setDeskColor(cor: string): void;
+  /** Outra mesa: as peças seguem para os encaixes dela. */
+  setDeskModel(modelo: DeskModelId): void;
   setMonitorQuantity(quantidade: edit.MonitorQuantity): void;
   /** Outro tamanho do tapete, com a cor escolhida mantida. */
   setDeskmatSize(product: PublicProduct): void;
@@ -95,6 +98,7 @@ export function createSceneStore(
         change((scene) => edit.setExtraColor(scene, produtoId, cor)),
       setWallColor: (cor) => change((scene) => edit.setWallColor(scene, cor)),
       setDeskColor: (cor) => change((scene) => edit.setDeskColor(scene, cor)),
+      setDeskModel: (modelo) => change((scene) => edit.setDeskModel(scene, modelo)),
       setMonitorQuantity: (quantidade) =>
         change((scene) => edit.setMonitorQuantity(scene, quantidade)),
       setDeskmatSize: (product) =>

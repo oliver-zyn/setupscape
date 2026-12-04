@@ -1,5 +1,5 @@
 import { Vector2, type Camera, type Object3D, type PerspectiveCamera } from "three";
-import { applyPose, CAMERA_VIEWS, poseForView, type CameraViewId } from "./camera";
+import { applyPose, poseForView, type CameraView } from "./camera";
 
 /** O que a captura usa do `WebGLRenderer` (os testes passam um falso). */
 export interface SnapshotRenderer {
@@ -38,7 +38,7 @@ export interface SnapshotTarget {
  */
 export function drawSnapshot<T>(
   { gl, scene, camera, composer = null }: SnapshotTarget,
-  view: CameraViewId,
+  view: CameraView,
   width: number,
   height: number,
   read: (canvas: HTMLCanvasElement) => T,
@@ -64,7 +64,7 @@ export function drawSnapshot<T>(
     gl.setSize(width, height, false);
     composer?.setSize(width, height, false);
     camera.aspect = width / height;
-    applyPose(camera, poseForView(CAMERA_VIEWS[view], camera.aspect));
+    applyPose(camera, poseForView(view, camera.aspect));
     draw();
     return read(gl.domElement);
   } finally {

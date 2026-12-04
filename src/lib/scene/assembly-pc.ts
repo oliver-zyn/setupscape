@@ -1,6 +1,6 @@
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { ModelParams } from "@/lib/models/params";
-import { PC_FLOOR_ANCHOR, SLOT_ANCHORS, type SlotAnchor } from "./anchors";
+import type { DeskAnchors, SlotAnchor } from "./anchors";
 import {
   boxSizeOf,
   placed,
@@ -27,22 +27,26 @@ export interface AssembledPc {
   anchor: SlotAnchor;
 }
 
+/** Os dois lugares do gabinete numa mesa. */
+export type PcAnchors = Pick<DeskAnchors, "pc" | "pcFloor">;
+
 /**
  * Gabinete espelhado em X, para o vidro (lateral -X) ficar virado para a
- * câmera 3/4. Fica no `socket_pc` se couber à direita do(s) monitor(es);
- * senão vai para o chão, embaixo da mesa. A GPU entra no `socket_gpu` do
- * modelo; sem o modelo do gabinete, a caixa opaca já a esconderia, então ela
- * não aparece.
+ * câmera 3/4. Fica no `socket_pc` da mesa se couber à direita do(s)
+ * monitor(es); senão vai para o chão, embaixo do lado direito da mesa. A GPU
+ * entra no `socket_gpu` do modelo; sem o modelo do gabinete, a caixa opaca já
+ * a esconderia, então ela não aparece.
  */
 export function assemblePc(
   item: ItemOf<"pc"> | undefined,
   lookup: ProductLookup,
   manifest: ModelManifest | null,
   monitorRight: number | null,
+  anchors: PcAnchors,
 ): AssembledPc {
   const product = item && productOf(lookup, item.produto_id, "pc_case");
   if (!item || !product) {
-    return { items: [], anchor: pcAnchor(boxSizeOf("pc_case")[0], monitorRight) };
+    return { items: [], anchor: pcAnchor(boxSizeOf("pc_case")[0], monitorRight, anchors) };
   }
   const params: ModelParams = {
     ...withColor(product.params_3d, item.config.cor),
@@ -64,7 +68,7 @@ export function assemblePc(
           ],
         }
       : body;
-  const anchor = pcAnchor(sizeOf(body)[0], monitorRight);
+  const anchor = pcAnchor(sizeOf(body)[0], monitorRight, anchors);
   return { items: [placed("pc", "pc", anchor, withGpu, { mirrorX: true })], anchor };
 }
 
@@ -73,13 +77,16 @@ export function assemblePc(
  * `socket_pc`) fica a pelo menos `PC_MONITOR_GAP` da borda direita do(s)
  * monitor(es); senão no chão, embaixo do lado direito da mesa.
  */
-function pcAnchor(caseWidth: number, monitorRight: number | null): SlotAnchor {
-  const [deskAnchor] = SLOT_ANCHORS.pc;
+function pcAnchor(
+  caseWidth: number,
+  monitorRight: number | null,
+  { pc, pcFloor }: PcAnchors,
+): SlotAnchor {
   if (monitorRight === null) {
-    return deskAnchor;
+    return pc;
   }
-  const caseLeft = deskAnchor.position[0] - caseWidth / 2;
-  return monitorRight + PC_MONITOR_GAP <= caseLeft ? deskAnchor : PC_FLOOR_ANCHOR;
+  const caseLeft = pc.position[0] - caseWidth / 2;
+  return monitorRight + PC_MONITOR_GAP <= caseLeft ? pc : pcFloor;
 }
 
 /**

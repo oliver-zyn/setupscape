@@ -2,8 +2,26 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
-import { DESK, ROOM, SLOT_ANCHORS } from "./anchors";
-import { DESK_LAYOUTS, DESK_MODEL_IDS, deskSocket, mainTopRect } from "./desks";
+import {
+  DESK,
+  DESK_ANCHORS,
+  EXTRA_ANCHORS,
+  EXTRA_DESK_FRONT_ANCHOR,
+  PC_FLOOR_ANCHOR,
+  ROOM,
+  SLOT_ANCHORS,
+  type Vec3,
+} from "./anchors";
+import {
+  DESK_LAYOUTS,
+  DESK_MODEL_IDS,
+  deskSocket,
+  mainTopRect,
+  onDesk,
+  resolveDeskModel,
+  type DeskModelId,
+  type DeskSocket,
+} from "./desks";
 
 function loadManifest(): ModelManifest {
   const file = path.join(process.cwd(), "public", "models", "manifest.json");
@@ -84,4 +102,121 @@ describe("mesas do contrato", () => {
     expect(deskSocket(desk, "deskmat")).toEqual(SLOT_ANCHORS.tapete[0].position);
     expect(DESK_LAYOUTS.desk_120_drawers).toEqual(desk);
   });
+
+  it("o desenho da mesa e os encaixes do site saem dos mesmos números (DESK_ANCHORS)", () => {
+    const anchors = DESK_ANCHORS.desk_120;
+    expect(SLOT_ANCHORS.pc[0]).toBe(anchors.pc);
+    expect(SLOT_ANCHORS.monitor[0]).toBe(anchors.monitor);
+    expect(SLOT_ANCHORS.teclado[0]).toBe(anchors.keyboard);
+    expect(SLOT_ANCHORS.mouse[0]).toBe(anchors.mouse);
+    expect(SLOT_ANCHORS.tapete[0]).toBe(anchors.deskmat);
+    expect(SLOT_ANCHORS.cadeira[0]).toBe(anchors.cadeira);
+    expect(EXTRA_ANCHORS).toBe(anchors.extras);
+    expect(EXTRA_DESK_FRONT_ANCHOR).toBe(anchors.extraFront);
+    expect(PC_FLOOR_ANCHOR).toBe(anchors.pcFloor);
+  });
+});
+
+/** Tabela de encaixes do contrato, relativos à origem da mesa. */
+const SOCKETS: Readonly<Record<DeskModelId, Readonly<Record<DeskSocket, Vec3>>>> = (() => {
+  const desk120: Record<DeskSocket, Vec3> = {
+    monitor: [0, 0.75, -0.12],
+    keyboard: [-0.08, 0.75, 0.15],
+    mouse: [0.28, 0.75, 0.15],
+    deskmat: [0.1, 0.75, 0.1],
+    pc: [0.45, 0.75, -0.05],
+    extra: [-0.48, 0.75, -0.12],
+    chair: [0, 0, 0.55],
+  };
+  const deep = (pcX: number, extraX: number): Record<DeskSocket, Vec3> => ({
+    monitor: [0, 0.75, -0.15],
+    keyboard: [-0.08, 0.75, 0.18],
+    mouse: [0.28, 0.75, 0.18],
+    deskmat: [0.1, 0.75, 0.15],
+    pc: [pcX, 0.75, -0.08],
+    extra: [extraX, 0.75, -0.15],
+    chair: [0, 0, 0.6],
+  });
+  return {
+    desk_120: desk120,
+    desk_120_drawers: desk120,
+    desk_140: deep(0.55, -0.55),
+    desk_160: deep(0.65, -0.65),
+    desk_l: {
+      monitor: [0.1, 0.75, -0.12],
+      keyboard: [0.02, 0.75, 0.15],
+      mouse: [0.38, 0.75, 0.15],
+      deskmat: [0.2, 0.75, 0.1],
+      pc: [0.65, 0.75, -0.05],
+      extra: [-0.55, 0.75, 0.35],
+      chair: [0.1, 0, 0.55],
+    },
+  };
+})();
+
+/** Posições que o site calcula: gabinete no chão e extra na frente (relativos), planta (absoluta). */
+const COMPUTED: Readonly<Record<DeskModelId, { pcFloor: Vec3; extraFront: Vec3; plant: Vec3 }>> = {
+  desk_120: { pcFloor: [0.4, 0, -0.05], extraFront: [-0.48, 0.75, 0.12], plant: [0.85, 0, -0.1] },
+  desk_120_drawers: { pcFloor: [0.4, 0, -0.05], extraFront: [-0.48, 0.75, 0.12], plant: [0.85, 0, -0.1] },
+  desk_140: { pcFloor: [0.48, 0, -0.08], extraFront: [-0.55, 0.75, 0.18], plant: [0.95, 0, -0.1] },
+  desk_160: { pcFloor: [0.58, 0, -0.08], extraFront: [-0.65, 0.75, 0.18], plant: [1.05, 0, -0.1] },
+  desk_l: { pcFloor: [0.58, 0, -0.05], extraFront: [-0.55, 0.75, 0.35], plant: [1.05, 0, -0.1] },
+};
+
+describe("encaixes de cada mesa", () => {
+  it.each(DESK_MODEL_IDS)("%s: os sete encaixes da tabela do contrato", (id) => {
+    expect(DESK_LAYOUTS[id].sockets).toEqual(SOCKETS[id]);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: gabinete no chão, extra na frente e planta da tabela", (id) => {
+    const { pcFloor, extraFront, extraFloor } = DESK_LAYOUTS[id];
+    expect({ pcFloor, extraFront, plant: extraFloor }).toEqual(COMPUTED[id]);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: DESK_ANCHORS põe cada encaixe na origem da mesa", (id) => {
+    const desk = DESK_LAYOUTS[id];
+    const anchors = DESK_ANCHORS[id];
+    expect(anchors.top).toEqual(mainTopRect(desk));
+    expect(anchors.topY).toBe(0.75);
+    expect(anchors.monitor).toEqual({ position: deskSocket(desk, "monitor"), rotationY: 0, surface: "desk" });
+    expect(anchors.pc).toEqual({ position: deskSocket(desk, "pc"), rotationY: 0, surface: "desk" });
+    expect(anchors.pcFloor).toEqual({ position: onDesk(desk, COMPUTED[id].pcFloor), rotationY: 0, surface: "floor" });
+    expect(anchors.cadeira).toEqual({ position: deskSocket(desk, "chair"), rotationY: Math.PI, surface: "floor" });
+    expect(anchors.extras.desk.position).toEqual(deskSocket(desk, "extra"));
+    expect(anchors.extraFront.position).toEqual(onDesk(desk, COMPUTED[id].extraFront));
+    expect(anchors.extras.floor.position).toEqual(COMPUTED[id].plant);
+    expect(anchors.extras.wall).toBe(EXTRA_ANCHORS.wall);
+  });
+
+  it("na desk_140, a origem 5 cm à frente leva junto todos os encaixes", () => {
+    const near = (actual: Vec3, expected: Vec3) =>
+      actual.forEach((value, axis) => expect(value).toBeCloseTo(expected[axis] ?? Number.NaN, 9));
+    near(DESK_ANCHORS.desk_140.monitor.position, [0, 0.75, -0.1]);
+    near(DESK_ANCHORS.desk_140.cadeira.position, [0, 0, 0.65]);
+    near(DESK_ANCHORS.desk_140.pcFloor.position, [0.48, 0, -0.03]);
+  });
+
+  it("só a desk_l tem braço, de x -0,80 a -0,30 e z -0,30 a 0,70, e o extra fica nele", () => {
+    const { arm, origin } = DESK_LAYOUTS.desk_l;
+    expect(origin).toEqual([0, 0, 0]);
+    expect(arm).toEqual({ minX: -0.8, maxX: -0.3, minZ: -0.3, maxZ: 0.7 });
+    const [x, , z] = DESK_ANCHORS.desk_l.extras.desk.position;
+    expect(x > (arm?.minX ?? 0) && x < (arm?.maxX ?? 0) && z > (arm?.minZ ?? 0) && z < (arm?.maxZ ?? 0)).toBe(true);
+    for (const id of DESK_MODEL_IDS.filter((desk) => desk !== "desk_l")) {
+      expect(DESK_LAYOUTS[id].arm, id).toBeNull();
+    }
+  });
+});
+
+describe("resolveDeskModel", () => {
+  it.each(DESK_MODEL_IDS)("mantém a mesa conhecida %s", (id) => {
+    expect(resolveDeskModel(id)).toBe(id);
+  });
+
+  it.each(["desk_l_160", "desk_200", "", "constructor", "__proto__"])(
+    "cai na desk_120 com a mesa desconhecida %j",
+    (modelo) => {
+      expect(resolveDeskModel(modelo)).toBe("desk_120");
+    },
+  );
 });

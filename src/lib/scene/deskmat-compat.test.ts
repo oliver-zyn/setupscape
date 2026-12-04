@@ -115,7 +115,7 @@ describe("compatibilidade: cena da rodada 1, sem tapete", () => {
     expect(items.get("teclado")?.position).toEqual(SLOT_ANCHORS.teclado[0].position);
     expect(items.get("monitor-0")?.position).toEqual(SLOT_ANCHORS.monitor[0].position);
     expect(items.get("cadeira")?.position).toEqual(SLOT_ANCHORS.cadeira[0].position);
-    expect(assembled.slotAnchors.tapete).toBe(SLOT_ANCHORS.tapete[0]);
+    expect(assembled.slotAnchors.tapete).toEqual(SLOT_ANCHORS.tapete[0]);
   });
 
   it("com o teclado TKL, o mouse chega mais perto dele, na mesma profundidade e altura", () => {
@@ -181,7 +181,7 @@ describe("compatibilidade: tapete com produto que o catálogo não tem", () => {
     for (const item of assembled.items) {
       expect(item.position[1] === 0 || item.position[1] === DESK.topHeight, item.key).toBe(true);
     }
-    expect(assembled.slotAnchors.tapete).toBe(SLOT_ANCHORS.tapete[0]);
+    expect(assembled.slotAnchors.tapete).toEqual(SLOT_ANCHORS.tapete[0]);
   });
 
   it("o resto da cena monta igual à mesma cena sem o tapete", () => {
@@ -267,5 +267,37 @@ describe("limite de itens com o tapete", () => {
       { slot: "tapete", produto_id: "desk-mat-120x60-cinza" },
     ]);
     expect(parseScene(scene)).toEqual({ ok: true, scene });
+  });
+});
+
+describe("compatibilidade: a mesa da cena da rodada 1", () => {
+  const withDesk = (modelo: string | undefined) => {
+    const { mesa, ...rest } = structuredClone(ROUND_1_SCENE);
+    return parsed({ ...rest, mesa: modelo === undefined ? { cor: mesa.cor } : { ...mesa, modelo } });
+  };
+  const reference = assembleScene(parsed(structuredClone(ROUND_1_SCENE)), lookup, MANIFEST);
+
+  it("sem `mesa.modelo`, a cena ganha a desk_120 e monta igual", () => {
+    const scene = withDesk(undefined);
+    expect(scene.mesa.modelo).toBe("desk_120");
+    expect(assembleScene(scene, lookup, MANIFEST)).toEqual(reference);
+  });
+
+  it("com um modelo que o site não conhece, a cena continua válida e monta na desk_120", () => {
+    const scene = withDesk("desk_l_160");
+    expect(scene.mesa.modelo).toBe("desk_l_160");
+    expect(scene.versao).toBe(1);
+    expect(assembleScene(scene, lookup, MANIFEST)).toEqual(reference);
+  });
+
+  it("monta nos números da rodada 1 (encaixes da desk_120)", () => {
+    const at = new Map(reference.items.map((item) => [item.key, item.position]));
+    expect(at.get("pc")).toEqual([0.45, 0.75, -0.05]);
+    expect(at.get("monitor-0")).toEqual([0, 0.75, -0.12]);
+    expect(at.get("teclado")).toEqual([-0.08, 0.75, 0.15]);
+    expect(at.get("cadeira")).toEqual([0, 0, 0.55]);
+    expect(at.get("extra-luminaria-articulada-preta")).toEqual([-0.48, 0.75, -0.12]);
+    expect(at.get("extra-planta-media-vaso-cinza")).toEqual([0.85, 0, -0.1]);
+    expect(reference.slotAnchors.pc).toBe(SLOT_ANCHORS.pc[0]);
   });
 });

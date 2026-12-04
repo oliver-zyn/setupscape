@@ -1,6 +1,7 @@
 import { OrthographicCamera, PerspectiveCamera, Scene } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CAMERA_VIEWS, fitVerticalFov } from "./camera";
+import type { DeskModelId } from "@/lib/scene/desks";
+import { CAMERA_VIEWS, cameraViewFor, fitVerticalFov, type CameraViewId } from "./camera";
 import { drawSnapshot, type SnapshotComposer, type SnapshotRenderer } from "./snapshot";
 
 /** Renderer falso: guarda tamanho e densidade e anota cada desenho. */
@@ -59,7 +60,7 @@ describe("drawSnapshot", () => {
       expect(camera.position.toArray()).toEqual(CAMERA_VIEWS.frontal.position);
       return source;
     });
-    const result = drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, read);
+    const result = drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 984, 1100, read);
 
     expect(result).toBe(canvas);
     expect(read).toHaveBeenCalledOnce();
@@ -71,7 +72,7 @@ describe("drawSnapshot", () => {
     const { gl, state, renders } = fakeRenderer();
     const camera = cameraOnScreen();
     const before = cameraState(camera);
-    drawSnapshot({ gl, scene: new Scene(), camera }, "tres_quartos", 984, 700, () => null);
+    drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.tres_quartos, 984, 700, () => null);
 
     expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
     expect(cameraState(camera)).toEqual(before);
@@ -89,7 +90,7 @@ describe("drawSnapshot", () => {
     const read = vi.fn();
 
     expect(() =>
-      drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, read),
+      drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 984, 1100, read),
     ).toThrow("contexto WebGL perdido");
     expect(read).not.toHaveBeenCalled();
     expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
@@ -101,7 +102,7 @@ describe("drawSnapshot", () => {
     const { gl, state, renders } = fakeRenderer();
     const camera = cameraOnScreen();
     expect(() =>
-      drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, () => {
+      drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 984, 1100, () => {
         throw new Error("sem canvas 2D");
       }),
     ).toThrow("sem canvas 2D");
@@ -113,7 +114,7 @@ describe("drawSnapshot", () => {
     const { gl, state, renders } = fakeRenderer();
     const camera = new OrthographicCamera();
     expect(() =>
-      drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 10, 10, () => null),
+      drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 10, 10, () => null),
     ).toThrow("câmera fixa");
     expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
     expect(renders).toHaveLength(0);
@@ -157,7 +158,7 @@ describe("drawSnapshot: densidade de pixels", () => {
       const { gl, state, renders } = recordingRenderer({ width: 640, height: 480, pixelRatio: dpr });
       const camera = cameraOnScreen();
       let atRead: typeof state | null = null;
-      drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 1080, 1920, () => {
+      drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 1080, 1920, () => {
         atRead = { ...state };
       });
 
@@ -170,7 +171,7 @@ describe("drawSnapshot: densidade de pixels", () => {
 
   it("nunca mexe no tamanho em CSS do canvas (updateStyle false nas duas trocas)", () => {
     const { gl, setSizeCalls } = recordingRenderer({ width: 640, height: 480, pixelRatio: 2 });
-    drawSnapshot({ gl, scene: new Scene(), camera: cameraOnScreen() }, "tres_quartos", 1200, 630, () => null);
+    drawSnapshot({ gl, scene: new Scene(), camera: cameraOnScreen() }, CAMERA_VIEWS.tres_quartos, 1200, 630, () => null);
     expect(setSizeCalls).toEqual([
       { width: 1200, height: 630, updateStyle: false },
       { width: 640, height: 480, updateStyle: false },
@@ -191,7 +192,7 @@ describe("drawSnapshot: falhas", () => {
     );
     const camera = cameraOnScreen();
     const before = cameraState(camera);
-    const result = drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, () => "png");
+    const result = drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 984, 1100, () => "png");
 
     expect(result).toBe("png");
     expect(renders).toHaveLength(2);
@@ -206,7 +207,7 @@ describe("drawSnapshot: falhas", () => {
     const camera = cameraOnScreen();
     const before = cameraState(camera);
     expect(() =>
-      drawSnapshot({ gl, scene: new Scene(), camera }, "tres_quartos", 1080, 1920, () => {
+      drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.tres_quartos, 1080, 1920, () => {
         throw new DOMException("canvas contaminado", "SecurityError");
       }),
     ).toThrow("canvas contaminado");
@@ -228,7 +229,7 @@ describe("drawSnapshot: falhas", () => {
     const camera = cameraOnScreen();
     const before = cameraState(camera);
     expect(() =>
-      drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, () => {
+      drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 984, 1100, () => {
         throw new Error("toBlob falhou");
       }),
     ).toThrow("toBlob falhou");
@@ -250,7 +251,7 @@ describe("drawSnapshot: falhas", () => {
     const before = cameraState(camera);
     const read = vi.fn();
     expect(() =>
-      drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 99999, 99999, read),
+      drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 99999, 99999, read),
     ).toThrow(RangeError);
     expect(read).not.toHaveBeenCalled();
     expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
@@ -274,9 +275,9 @@ describe("drawSnapshot: falhas", () => {
     );
     const camera = cameraOnScreen();
     const before = cameraState(camera);
-    expect(() => drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, () => null)).toThrow();
+    expect(() => drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 984, 1100, () => null)).toThrow();
     renders.length = 0;
-    expect(drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, () => "ok")).toBe("ok");
+    expect(drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 984, 1100, () => "ok")).toBe("ok");
     expect(renders).toEqual([
       { width: 984, height: 1100, pixelRatio: 1 },
       { width: 800, height: 600, pixelRatio: 2 },
@@ -293,19 +294,38 @@ describe("drawSnapshot: câmera", () => {
     const before = cameraState(camera);
     for (const view of ["frontal", "tres_quartos", "frontal"] as const) {
       for (const [width, height] of [[1080, 1920], [1080, 1350], [1200, 630]] as const) {
-        drawSnapshot({ gl, scene: new Scene(), camera }, view, width, height, () => null);
+        drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS[view], width, height, () => null);
       }
     }
     expect(cameraState(camera)).toEqual(before);
   });
 
-  it("cada vista usa a própria posição na captura", () => {
+  /** Posição da câmera na captura da vista da mesa, como a `ReadOnlyScene` resolve. */
+  function seenOn(desk: DeskModelId, view: CameraViewId) {
     const { gl } = recordingRenderer({ width: 800, height: 600, pixelRatio: 1 });
     const camera = cameraOnScreen();
-    const seen = (view: "frontal" | "tres_quartos") =>
-      drawSnapshot({ gl, scene: new Scene(), camera }, view, 1200, 630, () => camera.position.toArray());
-    expect(seen("frontal")).toEqual(CAMERA_VIEWS.frontal.position);
-    expect(seen("tres_quartos")).toEqual(CAMERA_VIEWS.tres_quartos.position);
+    return drawSnapshot({ gl, scene: new Scene(), camera }, cameraViewFor(view, desk), 1200, 630, () => ({
+      position: camera.position.toArray(),
+      fov: camera.fov,
+    }));
+  }
+
+  it("cada vista usa a própria posição na captura (desk_120: as de CAMERA_VIEWS)", () => {
+    expect(seenOn("desk_120", "frontal").position).toEqual(CAMERA_VIEWS.frontal.position);
+    expect(seenOn("desk_120", "tres_quartos").position).toEqual(CAMERA_VIEWS.tres_quartos.position);
+  });
+
+  it("a L em 3/4 sai na pose da L, como na tela; de frente, na posição de sempre", () => {
+    const own = cameraViewFor("tres_quartos", "desk_l");
+    const seen = seenOn("desk_l", "tres_quartos");
+    expect(seen.position).toEqual(own.position);
+    expect(seen.position).not.toEqual(CAMERA_VIEWS.tres_quartos.position);
+    expect(seen.fov).toBeCloseTo(fitVerticalFov(own, 1200 / 630), 9);
+    expect(seenOn("desk_l", "frontal").position).toEqual(CAMERA_VIEWS.frontal.position);
+  });
+
+  it("a 160 em 3/4 também sai na pose dela", () => {
+    expect(seenOn("desk_160", "tres_quartos").position).toEqual(cameraViewFor("tres_quartos", "desk_160").position);
   });
 
   it("câmera ortográfica não é suportada: lança antes de ler o renderer e não muda a câmera", () => {
@@ -315,7 +335,7 @@ describe("drawSnapshot: câmera", () => {
     camera.updateMatrixWorld();
     const before = { position: camera.position.toArray(), zoom: camera.zoom, left: camera.left };
     const read = vi.fn();
-    expect(() => drawSnapshot({ gl, scene: new Scene(), camera }, "tres_quartos", 1080, 1920, read)).toThrow(
+    expect(() => drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.tres_quartos, 1080, 1920, read)).toThrow(
       "câmera fixa",
     );
     expect(read).not.toHaveBeenCalled();
@@ -336,7 +356,7 @@ describe("drawSnapshot: câmera", () => {
     };
     const read = vi.fn(() => "lido");
 
-    expect(drawSnapshot({ gl, scene: new Scene(), camera, composer }, "frontal", 1080, 1920, read)).toBe(
+    expect(drawSnapshot({ gl, scene: new Scene(), camera, composer }, CAMERA_VIEWS.frontal, 1080, 1920, read)).toBe(
       "lido",
     );
 

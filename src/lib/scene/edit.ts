@@ -4,6 +4,7 @@ import {
   type PcConfigKey,
 } from "../catalog/categories";
 import type { AnchorSurface } from "./anchors";
+import { DESK_MODEL_IDS, isDeskModelId, type DeskModelId } from "./desks";
 import { ProductIdSchema, type Scene, type SceneItem } from "./schema";
 import {
   MONITOR_QUANTITIES,
@@ -189,6 +190,17 @@ export function setWallColor(scene: Scene, cor: string): Scene {
 export function setDeskColor(scene: Scene, cor: string): Scene {
   const corMesa = normalizeColor(cor);
   return corMesa === scene.mesa.cor ? scene : { ...scene, mesa: { ...scene.mesa, cor: corMesa } };
+}
+
+/**
+ * Troca o modelo da mesa, mantendo a cor; as peças vão para os encaixes da
+ * mesa nova na montagem. Repetir a mesa atual devolve a mesma cena.
+ */
+export function setDeskModel(scene: Scene, modelo: DeskModelId): Scene {
+  if (!isDeskModelId(modelo)) {
+    throw new SceneEditError(`mesa inválida: use uma de ${DESK_MODEL_IDS.join(", ")}`);
+  }
+  return modelo === scene.mesa.modelo ? scene : { ...scene, mesa: { ...scene.mesa, modelo } };
 }
 
 /**

@@ -1,21 +1,27 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
 import type { PublicProduct } from "@/lib/catalog/api";
+import { parseModelManifest } from "@/lib/models/manifest";
 import {
   DESK,
+  DESK_ANCHORS,
   EXTRA_DESK_FRONT_ANCHOR,
   PC_FLOOR_ANCHOR,
   ROOM,
   SLOT_ANCHORS,
   type Vec3,
 } from "@/lib/scene/anchors";
-import { assembleScene } from "@/lib/scene/assembly";
+import { assembleScene, sizeOf } from "@/lib/scene/assembly";
+import { DESK_LAYOUTS, DESK_MODEL_IDS, mainTopRect, type DeskModelId } from "@/lib/scene/desks";
 import { createEmptyScene, type SceneItem } from "@/lib/scene/schema";
 import { SLOT_IDS } from "@/lib/scene/slots";
 import {
   applyPose,
   CAMERA_VIEW_IDS,
   CAMERA_VIEWS,
+  cameraViewFor,
   DEFAULT_CAMERA_VIEW,
   fitVerticalFov,
   interpolatePose,
@@ -26,7 +32,7 @@ import {
   type CameraPose,
   type CameraView,
 } from "./camera";
-import { buildSlotMarkers, type MarkerLayout } from "./markers";
+import { buildSlotMarkers, itemBoxes, type Box3D, type MarkerLayout } from "./markers";
 
 const view: CameraView = {
   id: "frontal",
@@ -109,14 +115,15 @@ function expectFramed(
   points: readonly Vec3[],
   cameraView: CameraView,
   size: { width: number; height: number },
+  margin = MARGIN,
 ) {
   const camera = cameraFor(cameraView, size);
   for (const point of points) {
     const { x, y } = projectToScreen(point, camera, size);
-    expect(x).toBeGreaterThanOrEqual(size.width * MARGIN);
-    expect(x).toBeLessThanOrEqual(size.width * (1 - MARGIN));
-    expect(y).toBeGreaterThanOrEqual(size.height * MARGIN);
-    expect(y).toBeLessThanOrEqual(size.height * (1 - MARGIN));
+    expect(x).toBeGreaterThanOrEqual(size.width * margin);
+    expect(x).toBeLessThanOrEqual(size.width * (1 - margin));
+    expect(y).toBeGreaterThanOrEqual(size.height * margin);
+    expect(y).toBeLessThanOrEqual(size.height * (1 - margin));
   }
 }
 
@@ -451,5 +458,183 @@ describe("troca entre as vistas fixas", () => {
       interpolatePose(to, from, progress);
     }
     expect(CAMERA_VIEWS).toEqual(before);
+  });
+});
+
+describe("vista por mesa (cameraViewFor)", () => {
+  const REAL_MANIFEST = (() => {
+    const file = path.join(process.cwd(), "public", "models", "manifest.json");
+    const result = parseModelManifest(JSON.parse(readFileSync(file, "utf8")) as unknown);
+    if (!result.ok) throw new Error(result.error);
+    return result.manifest;
+  })();
+  const SAME_AS_BEFORE = ["desk_120", "desk_120_drawers", "desk_140"] as const;
+  /**
+   * As mesas maiores enchem mais o quadro: na frontal da 140 e da 160, o pé
+   * da cadeira fica a 4% da borda de baixo; na 3/4 da 140 em tablet em pé, a
+   * planta a 4% da direita. Tudo continua a pelo menos 2% da borda.
+   */
+  const DESK_MARGIN = 0.02;
+  const OWN_THREE_QUARTER = ["desk_160", "desk_l"] as const;
+
+  const sceneOn = (desk: DeskModelId, itens: SceneItem[]) => {
+    const empty = createEmptyScene();
+    return { ...empty, mesa: { ...empty.mesa, modelo: desk }, itens };
+  };
+
+  /** Tampo principal, braço da L (origem em (0, 0, 0)), encaixes da mesa e rótulos. */
+  function pointsOf(desk: DeskModelId): Vec3[] {
+    const layout = DESK_LAYOUTS[desk];
+    const top = mainTopRect(layout);
+    const rects = layout.arm ? [top, layout.arm] : [top];
+    const corners = rects.flatMap((rect) =>
+      [rect.minX, rect.maxX].flatMap((x) => [rect.minZ, rect.maxZ].map((z): Vec3 => [x, DESK.topHeight, z])),
+    );
+    const anchors = DESK_ANCHORS[desk];
+    const anchorPoints = [
+      anchors.monitor, anchors.keyboard, anchors.mouse, anchors.deskmat, anchors.pc, anchors.pcFloor,
+      anchors.cadeira, anchors.extraFront, ...Object.values(anchors.extras),
+    ].map((anchor) => anchor.position);
+    const labels = MARKER_SCENES.flatMap((itens) =>
+      buildSlotMarkers(assembleScene(sceneOn(desk, itens), (id) => MARKER_PRODUCTS.get(id), null)).map(
+        (marker) => marker.labelPosition,
+      ),
+    );
+    return [...corners, ...anchorPoints, ...labels];
+  }
+
+  /** O segmento da câmera até o ponto passa por dentro da caixa. */
+  function blocks(from: Vec3, to: Vec3, box: Box3D): boolean {
+    let enter = 0;
+    let exit = 1;
+    for (let axis = 0; axis < 3; axis += 1) {
+      const start = from[axis] ?? 0;
+      const delta = (to[axis] ?? 0) - start;
+      const low = ((box.min[axis] ?? 0) - start) / delta;
+      const high = ((box.max[axis] ?? 0) - start) / delta;
+      enter = Math.max(enter, Math.min(low, high));
+      exit = Math.min(exit, Math.max(low, high));
+    }
+    return enter < exit;
+  }
+
+  /**
+   * Pontos da base da luminária (o centro e os quatro cantos, 1 cm acima do
+   * tampo) que a cadeira esconde, por cadeira. As caixas da cadeira são as
+   * dos marcadores: o encosto com a largura dos braços, maior que o real.
+   */
+  function hiddenLampBase(desk: DeskModelId, cameraView: CameraView): string[] {
+    const lamp = product("luminaria-real", "lamp", "lamp_desk");
+    const chairs = [product("cadeira-gamer", "chair", "chair_gaming"), product("cadeira-ergo", "chair", "chair_ergonomic")];
+    return chairs.flatMap((chair) => {
+      const lookup = (id: string) => [lamp, chair].find((item) => item.id === id);
+      const assembled = assembleScene(
+        sceneOn(desk, [{ slot: "cadeira", produto_id: chair.id }, { slot: "extra", produto_id: lamp.id }]),
+        lookup,
+        REAL_MANIFEST,
+      );
+      const drawnLamp = assembled.items.find((item) => item.slot === "extra");
+      const drawnChair = assembled.items.find((item) => item.slot === "cadeira");
+      if (!drawnLamp || !drawnChair) throw new Error("faltou desenhar a luminária ou a cadeira");
+      const [x, y, z] = drawnLamp.position;
+      const [width, , depth] = sizeOf(drawnLamp.body);
+      const base: Vec3[] = [[x, y + 0.01, z], ...[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sz): Vec3 => [x + (sx * width) / 2, y + 0.01, z + (sz * depth) / 2]),
+      )];
+      const boxes = itemBoxes(drawnChair);
+      return base.flatMap((point, index) =>
+        boxes.some((box) => blocks(cameraView.position, point, box))
+          ? [`${chair.id} ${index === 0 ? "centro" : `canto ${index}`}`]
+          : [],
+      );
+    });
+  }
+
+  function product(id: string, categoria: PublicProduct["categoria"], modelo_3d_id: string): PublicProduct {
+    return { id, categoria, nome: id, marca: "Marca", specs: {}, modelo_3d_id, params_3d: {} };
+  }
+
+  it.each(SAME_AS_BEFORE)("%s usa as duas vistas de sempre (os mesmos objetos)", (desk) => {
+    for (const id of CAMERA_VIEW_IDS) {
+      expect(cameraViewFor(id, desk)).toBe(CAMERA_VIEWS[id]);
+    }
+  });
+
+  it.each(OWN_THREE_QUARTER)("%s: a frontal é a de sempre em tela larga e só abre o campo na estreita", (desk) => {
+    const frontal = cameraViewFor("frontal", desk);
+    expect({ ...frontal, minHorizontalFov: FRONTAL.minHorizontalFov }).toEqual(FRONTAL);
+    expect(frontal.minHorizontalFov).toBeGreaterThan(FRONTAL.minHorizontalFov);
+    for (const { width, height } of CANVAS_SIZES) {
+      const aspect = width / height;
+      const [own, before] = [fitVerticalFov(frontal, aspect), fitVerticalFov(FRONTAL, aspect)];
+      expect(own).toBeGreaterThanOrEqual(before);
+      if (aspect > 1) expect(own).toBe(before);
+    }
+  });
+
+  it.each(OWN_THREE_QUARTER)("%s: a 3/4 é própria, estável entre chamadas", (desk) => {
+    const own = cameraViewFor("tres_quartos", desk);
+    expect(own).not.toEqual(THREE_QUARTER);
+    expect(cameraViewFor("tres_quartos", desk)).toBe(own);
+    expect({ id: own.id, label: own.label, spokenHint: own.spokenHint }).toEqual({
+      id: THREE_QUARTER.id,
+      label: THREE_QUARTER.label,
+      spokenHint: THREE_QUARTER.spokenHint,
+    });
+  });
+
+  describe.each(DESK_MODEL_IDS)("%s", (desk) => {
+    const points = pointsOf(desk);
+
+    it.each(ALL_VIEWS.map((base) => cameraViewFor(base.id, desk)))(
+      "vista $id: dentro do quarto, à frente da mesa, com tampo, encaixes e rótulos no quadro",
+      (cameraView) => {
+        expectInsideRoom(cameraView.position);
+        expect(cameraView.position[2]).toBeGreaterThan(mainTopRect(DESK_LAYOUTS[desk]).maxZ);
+        for (const size of CANVAS_SIZES) {
+          expectFramed(points, cameraView, size, DESK_MARGIN);
+        }
+      },
+    );
+
+    it("a 3/4 fica à direita da mesa e mostra a mesa inteira no meio da troca de vista", () => {
+      const own = cameraViewFor("tres_quartos", desk);
+      expect(own.position[0]).toBeGreaterThan(mainTopRect(DESK_LAYOUTS[desk]).maxX);
+      const corners = points.slice(0, DESK_LAYOUTS[desk].arm ? 8 : 4);
+      for (const [from, to] of [[FRONTAL, own], [THREE_QUARTER, own]] as const) {
+        for (const size of CANVAS_SIZES) {
+          const aspect = size.width / size.height;
+          const camera = new PerspectiveCamera(50, aspect, 0.1, 30);
+          for (let frame = 0; frame <= 10; frame += 1) {
+            const pose = interpolatePose(poseForView(from, aspect), poseForView(to, aspect), frame / 10);
+            expectInsideRoom(pose.position);
+            applyPose(camera, pose);
+            for (const corner of corners) {
+              const { x, y } = projectToScreen(corner, camera, size);
+              expect(x).toBeGreaterThanOrEqual(0);
+              expect(x).toBeLessThanOrEqual(size.width);
+              expect(y).toBeGreaterThanOrEqual(0);
+              expect(y).toBeLessThanOrEqual(size.height);
+            }
+          }
+        }
+      }
+    });
+  });
+
+  it("160: na 3/4 própria, a cadeira não esconde a base da luminária", () => {
+    expect(hiddenLampBase("desk_160", cameraViewFor("tres_quartos", "desk_160"))).toEqual([]);
+  });
+
+  it("L: na 3/4 própria, o centro da base aparece e no máximo dois cantos ficam atrás da cadeira", () => {
+    const hidden = hiddenLampBase("desk_l", cameraViewFor("tres_quartos", "desk_l"));
+    expect(hidden.filter((point) => point.endsWith("centro"))).toEqual([]);
+    for (const chair of ["cadeira-gamer", "cadeira-ergo"]) {
+      expect(hidden.filter((point) => point.startsWith(chair)).length, chair).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it.each(OWN_THREE_QUARTER)("%s: com a 3/4 de sempre, a cadeira escondia a base da luminária", (desk) => {
+    expect(hiddenLampBase(desk, THREE_QUARTER).length).toBeGreaterThanOrEqual(3);
   });
 });

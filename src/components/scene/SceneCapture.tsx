@@ -2,7 +2,7 @@
 
 import { useThree } from "@react-three/fiber";
 import { useEffect } from "react";
-import type { CameraViewId } from "./camera";
+import type { CameraView } from "./camera";
 import { useSceneComposer } from "./SceneEffects";
 import { drawSnapshot } from "./snapshot";
 
@@ -14,7 +14,8 @@ import { drawSnapshot } from "./snapshot";
 export type SceneSnapshot = (width: number, height: number) => HTMLCanvasElement;
 
 interface SceneCaptureProps {
-  view: CameraViewId;
+  /** A vista da mesa da cena (`cameraViewFor`), a mesma da tela. */
+  view: CameraView;
   /** Recebe a função de captura quando o canvas existe e null quando ele sai. */
   onReady: (snapshot: SceneSnapshot | null) => void;
 }

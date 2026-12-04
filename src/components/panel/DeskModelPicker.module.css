@@ -1,0 +1,5 @@
+/* Uma mesa por linha: os nomes são longos e a lista cabe no painel estreito. */
+.list {
+  flex-direction: column;
+  align-items: flex-start;
+}

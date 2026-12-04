@@ -556,7 +556,7 @@ describe("assembleScene: onde cada slot põe a peça (para os marcadores)", () =
   it("sem peças, aponta os encaixes da mesa e o socket_extra", () => {
     const { slotAnchors } = assemble(createEmptyScene());
     for (const slot of ["pc", "monitor", "teclado", "mouse", "cadeira"] as const) {
-      expect(slotAnchors[slot]).toBe(SLOT_ANCHORS[slot][0]);
+      expect(slotAnchors[slot]).toEqual(SLOT_ANCHORS[slot][0]);
     }
     expect(slotAnchors.extra).toBe(EXTRA_ANCHORS.desk);
   });
@@ -667,7 +667,7 @@ describe("assembleScene: teclado, mouse e cadeira", () => {
       MANIFEST,
     );
     expect(itemByKey(assembled, "mouse").position).toEqual(SLOT_ANCHORS.mouse[0].position);
-    expect(assembled.slotAnchors.mouse).toBe(SLOT_ANCHORS.mouse[0]);
+    expect(assembled.slotAnchors.mouse).toEqual(SLOT_ANCHORS.mouse[0]);
   });
 });
 
