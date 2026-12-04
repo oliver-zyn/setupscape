@@ -1,0 +1,230 @@
+{
+  "repositorio": "https://github.com/buildcores/buildcores-open-db",
+  "commit": "2ec94628fa91bcd175742da900b89d56ddcb810d",
+  "data_commit": "2026-09-04",
+  "licenca": {
+    "nome": "ODC-By 1.0",
+    "url": "https://opendatacommons.org/licenses/by/1-0/"
+  },
+  "atribuicao": "Dados de peças da buildcores-open-db (https://github.com/buildcores/buildcores-open-db), commit 2ec9462, licença ODC-By 1.0 (https://opendatacommons.org/licenses/by/1-0/). Base modificada: veja mudancas.",
+  "importado_em": "2026-12-04",
+  "mudancas": [
+    "Só as categorias usadas pelo site: gabinete, CPU, GPU, RAM, armazenamento, fonte, monitor, teclado, mouse, cadeira e headset.",
+    "Filtro por categoria para manter o catálogo pequeno e atual (veja filtros).",
+    "Campos reduzidos ao id (o opendb_id da base, mantido para rastrear a origem), nome, marca e poucas especificações por categoria; sem part numbers, códigos de barras, links de fabricante nem anúncios de lojas.",
+    "Nomes sem símbolos ™ ® ©; nomes de anúncio (mais de 90 caracteres), kits e recondicionados descartados.",
+    "Nomes de gabinete encurtados: sai a descrição depois de \"with\" (painel lateral, portas e às vezes a cor, que ficam nas especificações); quando dois gabinetes ficam com o mesmo nome, o painel lateral ou a cor que os diferencia entra entre parênteses.",
+    "Registros com o mesmo nome e as mesmas variantes aparecem uma vez (fica o de mais especificações).",
+    "Parâmetros 3D (modelo-base, cor, escala, painel de vidro) derivados dos dados da peça.",
+    "Correções manuais de data/catalog/overrides.json aplicadas por cima."
+  ],
+  "filtros": {
+    "cpu": "lançados em 2019 ou depois (sem ano na base, estimado pela microarquitetura)",
+    "gpu": "GeForce RTX 20/30/40/50, Radeon RX 5000/6000/7000/9000 e Arc A/B (sem linhas profissionais)",
+    "ram": "kits de 2 módulos DIMM de desktop (sem ECC nem registro), de 16 a 96 GB, DDR4 a partir de 3200 MT/s e DDR5 a partir de 5600 MT/s",
+    "storage": "SSD NVMe M.2 de 1 a 8 TB",
+    "psu": "ATX, SFX ou SFX-L de 650 a 1600 W, 80+ Gold, Platinum ou Titanium",
+    "pc_case": "gabinetes torre (mini, mid e full tower), sem slim, desktop, HTPC ou bancada",
+    "monitor": "de 23 a 49 polegadas com 144 Hz ou mais",
+    "keyboard": "com gaming, gamer, esports ou mechanical no nome, ou com formato, switch ou conexão na base; sem teclados numéricos avulsos",
+    "mouse": "com gaming, gamer ou esports no nome, ou com conexão, DPI, peso ou sensor na base",
+    "chair": "todas",
+    "headset": "headsets (nome com headset ou gaming), sem fones intra-auriculares"
+  },
+  "contagens": {
+    "pc_case": {
+      "lidos": 3772,
+      "importados": 3239,
+      "filtrados": 517,
+      "invalidos": 16,
+      "corrigidos": 0,
+      "excluidos": 0,
+      "motivos_filtro": {
+        "nome de anúncio (longo demais)": 383,
+        "não é gabinete torre": 113,
+        "nome repetido": 21
+      },
+      "motivos_invalido": {
+        "campo ausente ou inválido: form_factor": 1,
+        "campo ausente ou inválido: metadata.manufacturer": 15
+      }
+    },
+    "cpu": {
+      "lidos": 789,
+      "importados": 259,
+      "filtrados": 529,
+      "invalidos": 1,
+      "corrigidos": 0,
+      "excluidos": 0,
+      "motivos_filtro": {
+        "sem ano de lançamento": 90,
+        "lançado antes de 2019": 422,
+        "nome repetido": 17
+      },
+      "motivos_invalido": {
+        "campo ausente ou inválido: metadata.manufacturer": 1
+      }
+    },
+    "gpu": {
+      "lidos": 3837,
+      "importados": 2627,
+      "filtrados": 1199,
+      "invalidos": 11,
+      "corrigidos": 0,
+      "excluidos": 0,
+      "motivos_filtro": {
+        "geração antiga ou linha profissional": 1125,
+        "nome de anúncio (longo demais)": 43,
+        "nome repetido": 31
+      },
+      "motivos_invalido": {
+        "campo ausente ou inválido: memory": 10,
+        "campo ausente ou inválido: metadata.manufacturer": 1
+      }
+    },
+    "ram": {
+      "lidos": 4840,
+      "importados": 2312,
+      "filtrados": 2525,
+      "invalidos": 3,
+      "corrigidos": 0,
+      "excluidos": 0,
+      "motivos_filtro": {
+        "kit fora de 16 a 96 GB": 73,
+        "kit sem 2 módulos": 1285,
+        "DDR5 abaixo de 5600 MT/s": 202,
+        "memória de notebook (SO-DIMM)": 112,
+        "geração de memória antiga": 370,
+        "DDR4 abaixo de 3200 MT/s": 237,
+        "nome de anúncio (longo demais)": 36,
+        "memória de servidor (ECC ou registrada)": 4,
+        "nome repetido": 206
+      },
+      "motivos_invalido": {
+        "campo ausente ou inválido: form_factor": 1,
+        "campo ausente ou inválido: metadata.manufacturer": 2
+      }
+    },
+    "storage": {
+      "lidos": 3495,
+      "importados": 1011,
+      "filtrados": 2482,
+      "invalidos": 2,
+      "corrigidos": 0,
+      "excluidos": 0,
+      "motivos_filtro": {
+        "nome de anúncio (longo demais)": 19,
+        "não é SSD NVMe M.2": 1988,
+        "fora de 1 a 8 TB": 466,
+        "nome repetido": 9
+      },
+      "motivos_invalido": {
+        "campo ausente ou inválido: metadata.manufacturer": 2
+      }
+    },
+    "psu": {
+      "lidos": 3297,
+      "importados": 1584,
+      "filtrados": 1708,
+      "invalidos": 5,
+      "corrigidos": 0,
+      "excluidos": 0,
+      "motivos_filtro": {
+        "potência fora de 650 a 1600 W": 996,
+        "eficiência abaixo de 80+ Gold": 589,
+        "nome de anúncio (longo demais)": 50,
+        "formato fora de ATX, SFX e SFX-L": 54,
+        "nome repetido": 19
+      },
+      "motivos_invalido": {
+        "campo ausente ou inválido: wattage": 1,
+        "campo ausente ou inválido: metadata.manufacturer": 4
+      }
+    },
+    "monitor": {
+      "lidos": 3851,
+      "importados": 1495,
+      "filtrados": 1938,
+      "invalidos": 418,
+      "corrigidos": 0,
+      "excluidos": 0,
+      "motivos_filtro": {
+        "abaixo de 144 Hz": 1538,
+        "tela fora de 23 a 49 polegadas": 344,
+        "nome de anúncio (longo demais)": 3,
+        "nome repetido": 53
+      },
+      "motivos_invalido": {
+        "campo ausente ou inválido: refresh_rate": 320,
+        "campo ausente ou inválido: screen_size": 96,
+        "campo ausente ou inválido: resolution": 1,
+        "campo ausente ou inválido: metadata.manufacturer": 1
+      }
+    },
+    "keyboard": {
+      "lidos": 4179,
+      "importados": 1845,
+      "filtrados": 2333,
+      "invalidos": 1,
+      "corrigidos": 0,
+      "excluidos": 0,
+      "motivos_filtro": {
+        "nome de anúncio (longo demais)": 655,
+        "sem linha gamer no nome nem dados técnicos": 1351,
+        "kit, pacote ou recondicionado": 25,
+        "teclado numérico avulso": 4,
+        "nome repetido": 298
+      },
+      "motivos_invalido": {
+        "campo ausente ou inválido: metadata.manufacturer": 1
+      }
+    },
+    "mouse": {
+      "lidos": 4453,
+      "importados": 2013,
+      "filtrados": 2439,
+      "invalidos": 1,
+      "corrigidos": 0,
+      "excluidos": 0,
+      "motivos_filtro": {
+        "sem linha gamer no nome nem dados técnicos": 1933,
+        "nome de anúncio (longo demais)": 418,
+        "kit, pacote ou recondicionado": 10,
+        "nome repetido": 78
+      },
+      "motivos_invalido": {
+        "campo ausente ou inválido: metadata.manufacturer": 1
+      }
+    },
+    "chair": {
+      "lidos": 255,
+      "importados": 220,
+      "filtrados": 35,
+      "invalidos": 0,
+      "corrigidos": 0,
+      "excluidos": 0,
+      "motivos_filtro": {
+        "nome de anúncio (longo demais)": 4,
+        "nome repetido": 31
+      },
+      "motivos_invalido": {}
+    },
+    "headset": {
+      "lidos": 3037,
+      "importados": 821,
+      "filtrados": 2215,
+      "invalidos": 1,
+      "corrigidos": 0,
+      "excluidos": 0,
+      "motivos_filtro": {
+        "fone intra-auricular": 813,
+        "fone sem headset ou gaming no nome": 1329,
+        "nome de anúncio (longo demais)": 6,
+        "nome repetido": 67
+      },
+      "motivos_invalido": {
+        "campo ausente ou inválido: metadata.manufacturer": 1
+      }
+    }
+  }
+}

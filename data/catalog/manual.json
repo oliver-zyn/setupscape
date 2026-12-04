@@ -1,0 +1,75 @@
+{
+  "_leia_me": "Peças cadastradas à mão (fonte manual). O seed não sobrescreve este arquivo. Id em slug: letras minúsculas, números, _ ou -, até 64. Sem marcas reais. Depois de editar, rode npm test para validar.",
+  "produtos": [
+    {
+      "id": "luminaria-articulada-preta",
+      "categoria": "lamp",
+      "nome": "Luminária articulada preta",
+      "marca": "Genérica",
+      "specs": { "tipo": "articulada", "altura_cm": 45 },
+      "modelo_3d_id": "lamp_desk",
+      "params_3d": { "cor": "#1e1f24" },
+      "fonte": "manual"
+    },
+    {
+      "id": "luminaria-articulada-branca",
+      "categoria": "lamp",
+      "nome": "Luminária articulada branca",
+      "marca": "Genérica",
+      "specs": { "tipo": "articulada", "altura_cm": 45 },
+      "modelo_3d_id": "lamp_desk",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "luminaria-articulada-azul",
+      "categoria": "lamp",
+      "nome": "Luminária articulada azul",
+      "marca": "Genérica",
+      "specs": { "tipo": "articulada", "altura_cm": 45 },
+      "modelo_3d_id": "lamp_desk",
+      "params_3d": { "cor": "#3d5afe" },
+      "fonte": "manual"
+    },
+    {
+      "id": "planta-pequena-vaso-branco",
+      "categoria": "plant",
+      "nome": "Planta pequena em vaso branco",
+      "marca": "Genérica",
+      "specs": { "porte": "pequeno", "altura_cm": 25 },
+      "modelo_3d_id": "plant_small",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "planta-media-vaso-cinza",
+      "categoria": "plant",
+      "nome": "Planta média em vaso cinza",
+      "marca": "Genérica",
+      "specs": { "porte": "médio", "altura_cm": 35 },
+      "modelo_3d_id": "plant_small",
+      "params_3d": { "cor": "#8a8d93", "escala": { "x": 1.4, "y": 1.4, "z": 1.4 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "poster-moldura-preta",
+      "categoria": "poster",
+      "nome": "Pôster com moldura preta",
+      "marca": "Genérica",
+      "specs": { "formato": "A3", "moldura": "preta" },
+      "modelo_3d_id": "poster_frame",
+      "params_3d": { "cor": "#1e1f24" },
+      "fonte": "manual"
+    },
+    {
+      "id": "poster-moldura-branca",
+      "categoria": "poster",
+      "nome": "Pôster com moldura branca",
+      "marca": "Genérica",
+      "specs": { "formato": "A3", "moldura": "branca" },
+      "modelo_3d_id": "poster_frame",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    }
+  ]
+}

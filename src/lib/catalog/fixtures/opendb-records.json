@@ -1,0 +1,395 @@
+{
+  "cpu": [
+    {
+      "opendb_id": "4dcfffec-423b-4052-8aca-db6c0f84bb43",
+      "metadata": {
+        "name": "AMD Ryzen 7 7800X3D",
+        "manufacturer": "AMD",
+        "releaseYear": 2023
+      },
+      "socket": "AM5",
+      "microarchitecture": "Zen 4",
+      "cores": {
+        "total": 8,
+        "threads": 16
+      },
+      "clocks": {
+        "performance": {
+          "base": 4.2,
+          "boost": 5
+        }
+      },
+      "specifications": {
+        "tdp": 120,
+        "integratedGraphics": {
+          "model": "AMD Radeon Graphics"
+        },
+        "memory": {
+          "types": [
+            "DDR5"
+          ]
+        }
+      }
+    },
+    {
+      "opendb_id": "6c0ac2b9-20b2-40f8-b206-06877dc8f047",
+      "metadata": {
+        "name": "AMD Ryzen 7 5800X3D 3.4 GHz 8-Core AM4",
+        "manufacturer": "AMD"
+      },
+      "socket": "AM4",
+      "microarchitecture": "Zen 3",
+      "cores": {
+        "total": 8,
+        "threads": 16
+      },
+      "clocks": {
+        "performance": {
+          "base": 3.4,
+          "boost": 4.5
+        }
+      },
+      "specifications": {
+        "tdp": 105,
+        "integratedGraphics": {
+          "model": "None"
+        },
+        "memory": {
+          "types": [
+            "DDR4"
+          ]
+        }
+      }
+    },
+    {
+      "opendb_id": "070c78bb-0589-40b2-986b-c592fe9303f2",
+      "metadata": {
+        "name": "Intel Xeon E3 1220 V5 3 GHz 4-Core LGA1151 OEM/Tray",
+        "manufacturer": "Intel"
+      },
+      "socket": "LGA 1151",
+      "microarchitecture": "Skylake",
+      "cores": {
+        "total": 4,
+        "threads": 4
+      },
+      "clocks": {
+        "performance": {
+          "base": 3,
+          "boost": 3.5
+        }
+      },
+      "specifications": {
+        "tdp": 80,
+        "integratedGraphics": {
+          "model": "None"
+        },
+        "memory": {
+          "types": []
+        }
+      }
+    }
+  ],
+  "gpu": [
+    {
+      "opendb_id": "0727e86b-28e0-4e2f-ac18-ab3c5cd0382b",
+      "metadata": {
+        "name": "Asus DUAL GeForce RTX 4070 SUPER 12GB GDDR6X White",
+        "manufacturer": "ASUS"
+      },
+      "chipset_manufacturer": "NVIDIA",
+      "chipset": "GeForce RTX 4070 SUPER",
+      "memory": 12,
+      "memory_type": "GDDR6X",
+      "length": 267,
+      "total_slot_width": 3,
+      "cooling": "2 Fans",
+      "color": [
+        "WHITE"
+      ],
+      "tdp": 220
+    },
+    {
+      "opendb_id": "01110bc3-78da-4304-8bb6-ec8f0e56fb0e",
+      "metadata": {
+        "name": "Sapphire Radeon RX 7600 PULSE 8GB GDDR6 Black / Red",
+        "manufacturer": "Sapphire"
+      },
+      "chipset_manufacturer": "AMD",
+      "chipset": "Radeon RX 7600",
+      "memory": 8,
+      "memory_type": "GDDR6",
+      "length": 240,
+      "total_slot_width": 3,
+      "cooling": "2 Fans",
+      "color": [
+        "BLACK",
+        "RED"
+      ],
+      "tdp": 185
+    },
+    {
+      "opendb_id": "007aa248-c727-4a07-8c28-28a68bf44262",
+      "metadata": {
+        "name": "EVGA GeForce GTX 1060 GAMING 6GB GDDR5 Black / Silver",
+        "manufacturer": "EVGA"
+      },
+      "chipset_manufacturer": "NVIDIA",
+      "chipset": "GeForce GTX 1060",
+      "memory": 6,
+      "memory_type": "GDDR5",
+      "length": 267,
+      "total_slot_width": 2,
+      "cooling": "1 Fan",
+      "color": [
+        "BLACK",
+        "GREY"
+      ],
+      "tdp": 120
+    }
+  ],
+  "ram": [
+    {
+      "opendb_id": "016ab36c-c699-4cf1-b6bf-b8fe01c75e0f",
+      "metadata": {
+        "name": "Corsair Dominator Platinum RGB Gray / Black DDR5-6000 CL30 32GB (2x16GB)",
+        "manufacturer": "Corsair"
+      },
+      "ram_type": "DDR5",
+      "form_factor": "288-pin DIMM",
+      "capacity": 32,
+      "speed": 6000,
+      "modules": {
+        "quantity": 2,
+        "capacity_gb": 16
+      },
+      "cas_latency": 30,
+      "ecc": "Non-ECC",
+      "registered": "Unbuffered",
+      "rgb": true,
+      "lighting": []
+    },
+    {
+      "opendb_id": "02201f54-8c7c-4bf3-bfb9-afdc61479917",
+      "metadata": {
+        "name": "ADATA AD3U1600W8G11-R Black / Green DDR3-1600 CL11 8GB (1x8GB)",
+        "manufacturer": "ADATA"
+      },
+      "ram_type": "DDR3",
+      "form_factor": "240-pin DIMM",
+      "capacity": 8,
+      "speed": 1600,
+      "modules": {
+        "quantity": 1,
+        "capacity_gb": 8
+      },
+      "cas_latency": 11,
+      "ecc": "Non-ECC",
+      "registered": "Unbuffered",
+      "rgb": false,
+      "lighting": []
+    }
+  ],
+  "storage": [
+    {
+      "opendb_id": "060a50e7-3cfd-4582-9b81-ead8ed1c1dee",
+      "metadata": {
+        "name": "Samsung 990 Pro w/Heatsink 2TB SSD M.2-2280 PCIe 4.0 NVMe",
+        "manufacturer": "Samsung",
+        "releaseYear": 2022
+      },
+      "storage_type": "SSD",
+      "form_factor": "M.2-2280",
+      "interface": "M.2 PCIe 4.0 x4",
+      "capacity": 2000,
+      "nvme": true
+    },
+    {
+      "opendb_id": "00274e77-58c3-4fec-a978-180eaa79bee8",
+      "metadata": {
+        "name": "Seagate Barracuda Compute 2TB 3.5\" HDD 5400RPM SATA 6.0 Gb/s",
+        "manufacturer": "Seagate"
+      },
+      "storage_type": "HDD",
+      "form_factor": "3.5\"",
+      "interface": "SATA 6.0 Gb/s",
+      "capacity": 2000,
+      "nvme": false
+    }
+  ],
+  "psu": [
+    {
+      "opendb_id": "1904d6f1-b154-4eb3-bae7-79b50ca97770",
+      "metadata": {
+        "name": "Corsair RM850x (2018) ATX 850W Fully Modular 80+ Gold Certified",
+        "manufacturer": "Corsair"
+      },
+      "wattage": 850,
+      "form_factor": "ATX",
+      "efficiency_rating": "80+ Gold",
+      "modular": "Full"
+    },
+    {
+      "opendb_id": "01ecac67-0c7d-403c-8912-7d9cd916cab2",
+      "metadata": {
+        "name": "be quiet! System Power 9 500 CM Black 500W Semi-Modular 80+ Bronze Certified",
+        "manufacturer": "be quiet!"
+      },
+      "wattage": 500,
+      "form_factor": "ATX",
+      "efficiency_rating": "80+ Bronze",
+      "modular": "Semi-Modular"
+    }
+  ],
+  "pc_case": [
+    {
+      "opendb_id": "090334a6-3c7c-42e6-9b7c-901b9781f7cd",
+      "metadata": {
+        "name": "Corsair 4000D Airflow ATX Mid Tower Black Tempered Glass Side Panel, w/750 W Power Supply",
+        "manufacturer": "Corsair",
+        "releaseYear": 2020
+      },
+      "form_factor": "ATX Mid Tower",
+      "side_panel": "Tempered Glass",
+      "has_transparent_side_panel": true,
+      "color": [
+        "BLACK"
+      ],
+      "max_video_card_length": 360
+    },
+    {
+      "opendb_id": "11c227f9-6338-44eb-8e82-5dd417870fcd",
+      "metadata": {
+        "name": "In Win BL040.300TB3LF HTPC Black w/300 W Power Supply",
+        "manufacturer": "InWin"
+      },
+      "form_factor": "HTPC",
+      "side_panel": "Solid",
+      "has_transparent_side_panel": false,
+      "color": [
+        "BLACK"
+      ],
+      "max_video_card_length": null
+    }
+  ],
+  "monitor": [
+    {
+      "opendb_id": "00077353-e930-4159-82b3-ee19e30b9a25",
+      "metadata": {
+        "name": "Acer ED270U P 31.5\" 1440p 165Hz VA Curved Monitor",
+        "manufacturer": "Acer"
+      },
+      "screen_size": 31.5,
+      "refresh_rate": 165,
+      "resolution": {
+        "horizontalRes": 2560,
+        "verticalRes": 1440
+      },
+      "aspect_ratio": "16:9",
+      "panel_type": "VA",
+      "response_time": 0,
+      "color": [
+        "BLACK"
+      ]
+    },
+    {
+      "opendb_id": "1432e32a-c2b1-42e4-86c2-7c76b193d24d",
+      "metadata": {
+        "name": "YEYIAN Sigurd 4000 34\" 1440p 165Hz VA Curved Monitor",
+        "manufacturer": "YEYIAN"
+      },
+      "screen_size": 34,
+      "refresh_rate": 165,
+      "resolution": {
+        "horizontalRes": 3440,
+        "verticalRes": 1440
+      },
+      "aspect_ratio": "21:9",
+      "panel_type": "VA",
+      "response_time": 0,
+      "color": [
+        "BLACK"
+      ]
+    },
+    {
+      "opendb_id": "01856e7e-6661-469e-a486-e75933228fcc",
+      "metadata": {
+        "name": "Dell U2412M 24\" 1920x1200 60Hz IPS Monitor",
+        "manufacturer": "Dell"
+      },
+      "screen_size": 24,
+      "refresh_rate": 60,
+      "resolution": {
+        "horizontalRes": 1920,
+        "verticalRes": 1200
+      },
+      "aspect_ratio": "16:10",
+      "panel_type": "IPS",
+      "response_time": 8,
+      "color": []
+    }
+  ],
+  "keyboard": [
+    {
+      "opendb_id": "00935e59-e148-4afe-91df-bf4ff735ea19",
+      "metadata": {
+        "name": "SteelSeries Apex 9 TKL RGB Wired SteelSeries OptiPoint Linear Gaming Keyboard",
+        "manufacturer": "SteelSeries"
+      },
+      "connectivity": []
+    },
+    {
+      "opendb_id": "013af086-a19b-4fe6-8167-612ef97bc772",
+      "metadata": {
+        "name": "Keychron K8 RGB Bluetooth/Wired Standard Keyboard",
+        "manufacturer": "Keychron"
+      },
+      "connectivity": []
+    }
+  ],
+  "mouse": [
+    {
+      "opendb_id": "06a8e5e7-2072-4174-a1be-c9a932a0e775",
+      "metadata": {
+        "name": "Logitech G Pro X Superlight Wireless Optical Gaming Mouse",
+        "manufacturer": "Logitech"
+      },
+      "connectivity": []
+    },
+    {
+      "opendb_id": "00e641e3-c3ac-4948-994d-a6fe86b1a35b",
+      "metadata": {
+        "name": "Microsoft Mobile Mouse 4000 Wireless Optical Mouse",
+        "manufacturer": "Microsoft"
+      },
+      "connectivity": []
+    }
+  ],
+  "chair": [
+    {
+      "opendb_id": "04906ca3-16be-4a39-a487-c1c415bea14b",
+      "metadata": {
+        "name": "GTPLAYER Ace Series GT829 - Gray",
+        "manufacturer": "GTPLAYER"
+      }
+    }
+  ],
+  "headset": [
+    {
+      "opendb_id": "003f1b6d-9df0-4299-8678-d929ea45a251",
+      "metadata": {
+        "name": "Logitech Pro X Shroud Closed Gaming Headset",
+        "manufacturer": "Logitech"
+      },
+      "connection_types": []
+    },
+    {
+      "opendb_id": "0021ebcc-42a4-4630-b187-8f602fc5d6e8",
+      "metadata": {
+        "name": "Audio-Technica ATH-CKL202iSRD Closed In-Ear Headphones With Microphone",
+        "manufacturer": "Audio-Technica"
+      },
+      "connection_types": []
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+export const CATEGORY_IDS = [
+  "pc_case",
+  "cpu",
+  "gpu",
+  "ram",
+  "storage",
+  "psu",
+  "monitor",
+  "keyboard",
+  "mouse",
+  "chair",
+  "headset",
+  "lamp",
+  "plant",
+  "poster",
+] as const;
+
+export type CategoryId = (typeof CATEGORY_IDS)[number];
+
+/** Slot da cena onde a peça entra (mesmos ids de `src/lib/scene/slots.ts`). */
+export type CatalogSlot = "pc" | "monitor" | "teclado" | "mouse" | "cadeira" | "extra";
+
+/** Chave do `config` do PC na cena (`src/lib/scene/schema.ts`). */
+export type PcConfigKey = "cpu" | "gpu" | "ram" | "armazenamento" | "fonte";
+
+export interface CategoryInfo {
+  label: string;
+  slot: CatalogSlot;
+  /** Presente nas peças que entram na configuração do PC, não na mesa. */
+  pcConfigKey?: PcConfigKey;
+  /** Cor da caixa genérica usada quando a peça não tem modelo 3D. */
+  boxColor: string;
+}
+
+export const CATEGORIES: Readonly<Record<CategoryId, Readonly<CategoryInfo>>> = {
+  pc_case: { label: "Gabinete", slot: "pc", boxColor: "#4a4e69" },
+  cpu: { label: "Processador", slot: "pc", pcConfigKey: "cpu", boxColor: "#9a8c98" },
+  gpu: { label: "Placa de vídeo", slot: "pc", pcConfigKey: "gpu", boxColor: "#3d5afe" },
+  ram: { label: "Memória RAM", slot: "pc", pcConfigKey: "ram", boxColor: "#2a9d8f" },
+  storage: {
+    label: "Armazenamento",
+    slot: "pc",
+    pcConfigKey: "armazenamento",
+    boxColor: "#e9c46a",
+  },
+  psu: { label: "Fonte", slot: "pc", pcConfigKey: "fonte", boxColor: "#6c757d" },
+  monitor: { label: "Monitor", slot: "monitor", boxColor: "#22223b" },
+  keyboard: { label: "Teclado", slot: "teclado", boxColor: "#8d99ae" },
+  mouse: { label: "Mouse", slot: "mouse", boxColor: "#adb5bd" },
+  chair: { label: "Cadeira", slot: "cadeira", boxColor: "#e76f51" },
+  headset: { label: "Headset", slot: "extra", boxColor: "#f4a261" },
+  lamp: { label: "Luminária", slot: "extra", boxColor: "#ffd166" },
+  plant: { label: "Planta", slot: "extra", boxColor: "#52b788" },
+  poster: { label: "Pôster", slot: "extra", boxColor: "#c9ada7" },
+};
+
+/** Categorias importadas da buildcores-open-db. As demais são só manuais. */
+export const IMPORTED_CATEGORY_IDS = [
+  "pc_case",
+  "cpu",
+  "gpu",
+  "ram",
+  "storage",
+  "psu",
+  "monitor",
+  "keyboard",
+  "mouse",
+  "chair",
+  "headset",
+] as const satisfies readonly CategoryId[];
+
+export type ImportedCategoryId = (typeof IMPORTED_CATEGORY_IDS)[number];

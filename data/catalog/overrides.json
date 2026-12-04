@@ -1,0 +1,11 @@
+{
+  "_leia_me": [
+    "Correções manuais das peças importadas da buildcores-open-db, aplicadas por npm run seed:catalog.",
+    "A chave é o id da peça (o opendb_id, UUID em minúsculas, igual ao id em <categoria>.json).",
+    "Campos aceitos, todos opcionais: nome, marca, modelo_3d_id (ou null), params_3d (substitui o valor inteiro),",
+    "specs (mescla chave a chave; null remove a chave) e excluir: true (tira a peça do catálogo).",
+    "Exemplo: \"0a1b2c3d-0000-4000-8000-000000000000\": { \"nome\": \"Nome corrigido\", \"specs\": { \"tdp_w\": 105, \"ano\": null } }",
+    "Depois de editar, rode npm run seed:catalog e npm test."
+  ],
+  "overrides": {}
+}
