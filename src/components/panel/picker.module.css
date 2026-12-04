@@ -8,7 +8,7 @@
 .legend {
   margin-bottom: var(--space-1);
   font-size: var(--font-size-small);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .options {
@@ -41,12 +41,20 @@
     0 0 0 4px var(--color-accent);
 }
 
+/* O anel de escolhido fica colado; o foco passa por fora dele. */
 .swatch:focus-visible,
 .colorInput:focus-visible,
-.original:focus-visible,
-.choice:focus-within {
-  outline: 2px solid var(--color-accent);
+.original:focus-visible {
   outline-offset: 4px;
+}
+
+.choice:has(:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.choice input:focus-visible {
+  outline: none;
 }
 
 .custom {
@@ -75,26 +83,32 @@
 }
 
 .original {
-  min-height: 2rem;
-  padding: 0.25rem 0.75rem;
+  min-height: var(--control-height-compact);
+  padding: var(--button-padding-compact);
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
-  color: var(--color-text);
+  color: var(--color-accent);
   font: inherit;
   font-size: var(--font-size-small);
+  font-weight: 600;
+  line-height: 1.3;
   cursor: pointer;
+}
+
+.original:hover {
+  background: var(--color-bg);
 }
 
 .choice {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: 2rem;
-  padding: 0.25rem 0.75rem;
+  min-height: var(--control-height-compact);
+  padding: var(--button-padding-compact);
   border: 1px solid var(--color-border);
-  border-radius: 999px;
-  font-size: 0.9375rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-body);
   cursor: pointer;
 }
 

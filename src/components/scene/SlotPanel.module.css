@@ -1,15 +1,14 @@
 /*
- * Na tela larga o painel acompanha a rolagem e rola por dentro: assim não
- * estica a linha da grade nem a cena 3D ao lado.
+ * Na tela larga o painel tem a altura da coluna da cena e rola por dentro:
+ * `contain: size` impede que o conteúdo estique a linha da grade (e a cena
+ * ao lado) quando a busca abre.
  */
 .panel {
-  position: sticky;
-  top: var(--space-3);
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  align-self: start;
-  max-height: calc(100svh - 2 * var(--space-3));
+  contain: size;
   overflow-y: auto;
   padding: var(--space-4);
   border: 1px solid var(--color-border);
@@ -26,29 +25,24 @@
 }
 
 .panelTitle {
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-size: var(--font-size-heading);
 }
 
-.panelTitle:focus {
-  outline: none;
-}
-
-.panelTitle:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
+/* Botão secundário compacto, o mesmo de "Entrar" no cabeçalho. */
 .backButton {
-  min-height: 2rem;
-  padding: 0.25rem 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height-compact);
+  padding: var(--button-padding-compact);
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-accent);
   font: inherit;
   font-size: var(--font-size-small);
-  font-weight: 500;
+  font-weight: 600;
+  line-height: 1.3;
   cursor: pointer;
 }
 
@@ -56,14 +50,9 @@
   background: var(--color-bg);
 }
 
-.backButton:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
 .hint {
   color: var(--color-text-muted);
-  font-size: 0.9375rem;
+  font-size: var(--font-size-body);
 }
 
 .loadError {
@@ -71,7 +60,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
-  color: #b3261e;
+  color: var(--color-error);
   font-size: var(--font-size-small);
 }
 
@@ -85,10 +74,11 @@
   white-space: nowrap;
 }
 
+/* Celular: o painel vem depois da cena, com a altura do conteúdo. */
 @media (max-width: 52rem) {
   .panel {
-    position: static;
-    max-height: none;
+    contain: none;
     overflow-y: visible;
+    padding: var(--space-3);
   }
 }

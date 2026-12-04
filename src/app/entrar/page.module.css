@@ -3,7 +3,7 @@
   flex: 1;
   align-items: flex-start;
   justify-content: center;
-  padding: var(--space-5) var(--space-3);
+  padding: var(--space-5) var(--gutter);
 }
 
 .card {
@@ -19,10 +19,11 @@
 }
 
 .title {
-  font-size: 1.5rem;
-  line-height: 1.2;
+  font-size: var(--font-size-title);
+  letter-spacing: -0.01em;
 }
 
 .lead {
   color: var(--color-text-muted);
+  text-wrap: pretty;
 }

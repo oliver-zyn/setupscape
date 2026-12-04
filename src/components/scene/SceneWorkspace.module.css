@@ -1,9 +1,13 @@
+/*
+ * Na tela larga, a grade ocupa a altura que sobra entre cabeçalho e rodapé:
+ * a cena cresce até ali e o painel acompanha a mesma altura.
+ */
 .workspace {
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 1fr) 20rem;
   gap: var(--space-3);
-  padding: var(--space-3);
+  padding: var(--gutter);
 }
 
 /* A cena ocupa a altura que sobra; o botão de salvar fica embaixo dela. */
@@ -25,6 +29,10 @@
   background: var(--color-bg);
 }
 
+/*
+ * Celular: cena em cima, quase quadrada (a câmera abre o campo vertical em
+ * telas em pé), e o painel logo abaixo.
+ */
 @media (max-width: 52rem) {
   .workspace {
     grid-template-columns: minmax(0, 1fr);
@@ -33,7 +41,7 @@
 
   .stage {
     flex: none;
-    height: 62svh;
+    height: min(115vw, 62svh);
     min-height: 20rem;
   }
 }

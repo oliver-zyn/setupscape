@@ -1,24 +1,70 @@
+/*
+ * Tokens do visual. Os componentes usam só estas variáveis: nenhuma cor solta
+ * repetida nos módulos. Contrastes medidos (WCAG) ao lado de cada cor.
+ */
 :root {
+  color-scheme: light;
+
   --color-bg: #f4f4f2;
   --color-surface: #ffffff;
+  /* 16,8:1 no branco. */
   --color-text: #1d1d1f;
+  /* 5,3:1 no branco e 4,8:1 no fundo: passa AA em texto pequeno. */
   --color-text-muted: #6b6b70;
+  /* Divisórias e contornos de cartões (decorativos). */
   --color-border: #e2e2df;
+  /* Contorno de campos de texto: 3,4:1 no branco (componente de interface). */
+  --color-border-strong: #8a8a8f;
+  /* 13,5:1 com texto branco. */
   --color-accent: #2b2d42;
+  /* Ainda 8,4:1 com texto branco. */
+  --color-accent-hover: color-mix(in srgb, var(--color-accent) 85%, #ffffff);
+  --color-on-accent: #ffffff;
+  /* 6,5:1 no branco e 5,9:1 no fundo. */
+  --color-error: #b3261e;
+  /* 6,5:1 no branco. */
+  --color-success: #1e6b34;
+  /* Aviso: faixa âmbar e fundo claro; o texto continua escuro (15,6:1). */
+  --color-warning: #b7791f;
+  --color-warning-bg: #fdf6e3;
+
+  /* Botões e etiquetas por cima da cena 3D. */
+  --color-overlay: rgb(255 255 255 / 0.9);
+  --color-overlay-border: rgb(0 0 0 / 0.08);
+  --shadow-overlay: 0 1px 3px rgb(0 0 0 / 0.12);
 
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
     Arial, sans-serif;
+  /* Escala: 12, 13, 15, 16, 18 e 24 px. */
+  --font-size-xs: 0.75rem;
   --font-size-small: 0.8125rem;
+  --font-size-body: 0.9375rem;
   --font-size-base: 1rem;
-  --font-size-title: 2.5rem;
+  --font-size-heading: 1.125rem;
+  --font-size-title: 1.5rem;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 1rem;
   --space-4: 1.5rem;
   --space-5: 2.5rem;
+  /* Margem lateral da página: cabeçalho, conteúdo e rodapé alinhados. */
+  --gutter: var(--space-3);
 
   --radius: 12px;
+  --radius-small: 8px;
+  --radius-pill: 999px;
+
+  /* Botões: o normal (ações) e o compacto (cabeçalho, voltar, vistas). */
+  --control-height: 2.5rem;
+  --control-height-compact: 2rem;
+  --button-padding: var(--space-2) var(--space-4);
+  --button-padding-compact: var(--space-1) 0.875rem;
+
+  /* Anel de foco com folga branca, para usar onde o contorno não serve. */
+  --focus-ring:
+    0 0 0 2px var(--color-surface),
+    0 0 0 4px var(--color-accent);
 }
 
 *,
@@ -34,7 +80,12 @@ body {
   height: 100%;
 }
 
-body {
+/*
+ * `html body`, e não só `body`: o 404 padrão do Next injeta
+ * `body { background }` (preto no modo escuro do sistema), e o site não tem
+ * tema escuro.
+ */
+html body {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
@@ -46,6 +97,21 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
 a {
   color: var(--color-accent);
+  text-underline-offset: 2px;
+}
+
+/* Foco padrão do site; os módulos só trocam quando precisam do anel. */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
