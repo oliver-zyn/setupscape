@@ -1,0 +1,29 @@
+.workspace {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+
+.stage {
+  position: relative;
+  container-type: inline-size;
+  min-height: 28rem;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+@media (max-width: 52rem) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+
+  .stage {
+    height: 62svh;
+    min-height: 20rem;
+  }
+}
