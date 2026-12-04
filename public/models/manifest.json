@@ -281,6 +281,86 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "keyboard_60",
+      "file": "keyboard_60.glb",
+      "category": "keyboard",
+      "triangles": 654,
+      "size_kb": 5.2,
+      "dimensions_m": {
+        "x": 0.295,
+        "y": 0.027,
+        "z": 0.103
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "keyboard_65",
+      "file": "keyboard_65.glb",
+      "category": "keyboard",
+      "triangles": 724,
+      "size_kb": 5.6,
+      "dimensions_m": {
+        "x": 0.313,
+        "y": 0.027,
+        "z": 0.103
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "keyboard_75",
+      "file": "keyboard_75.glb",
+      "category": "keyboard",
+      "triangles": 874,
+      "size_kb": 6.2,
+      "dimensions_m": {
+        "x": 0.317,
+        "y": 0.027,
+        "z": 0.126
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "keyboard_tkl",
+      "file": "keyboard_tkl.glb",
+      "category": "keyboard",
+      "triangles": 914,
+      "size_kb": 6.3,
+      "dimensions_m": {
+        "x": 0.358,
+        "y": 0.027,
+        "z": 0.13
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }

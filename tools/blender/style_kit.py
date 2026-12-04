@@ -171,7 +171,7 @@ CATEGORIES = (
 
 # Orçamento de triângulos do STYLE_KIT. publish() recusa categoria sem limite aqui.
 TRIANGLE_BUDGET = {
-    "keyboard": 1500,
+    "keyboard": 2000,  # todos os formatos
     "mouse": 1500,
     "headset": 1500,
     "lamp": 1500,
@@ -185,13 +185,18 @@ TRIANGLE_BUDGET = {
     "poster": 500,
 }
 
-# Ids planejados no STYLE_KIT ("Contrato com o site"): cada um é o modelo-base de um script.
+# Ids planejados no STYLE_KIT ("Contrato com o site" e "Rodada 2: modelos novos"): cada um
+# é o modelo-base de um script.
 PLANNED_IDS = (
     "desk_120",
     "room_basic",
     "pc_case_mid",
     "monitor_27_flat",
     "keyboard_full",
+    "keyboard_60",
+    "keyboard_65",
+    "keyboard_75",
+    "keyboard_tkl",
     "mouse_basic",
     "chair_gaming",
     "gpu_2fan",

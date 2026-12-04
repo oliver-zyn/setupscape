@@ -4,16 +4,24 @@ Padrão: teclado completo ANSI de 104 teclas, 0,44 m de largura (eixo x do site)
 perfil baixo (~2,5 cm), corpo em cunha com inclinação leve para trás. O corpo usa
 paint_main, que o site recolore; as teclas usam <id>_keys (cinza neutro da paleta,
 que contrasta tanto com corpo escuro quanto claro). Cada tecla é uma caixa simples
-sem chanfro (10 triângulos), o que cabe com folga no orçamento de 1.500.
+sem chanfro (10 triângulos), o que cabe com folga no orçamento de 2.000.
 
-Layouts: full (104 teclas), tkl (sem teclado numérico) e 60 (só o bloco principal,
-sem a fileira F). O catálogo pode também encolher o modelo completo em x para
-TKL, 75% e 60% (scale_axes ["x"]).
+Gerador comum dos formatos (--layout), todos com a mesma tecla (u) do teclado completo:
+    full  104 teclas, 0,44 x 0,13 m (este script)
+    tkl   sem teclado numérico, com o bloco de navegação e as setas, ~0,36 x 0,13 m
+    75    fileira F compacta (grupos de 4), setas e coluna à direita, ~0,32 x 0,126 m
+    65    sem fileira F, com setas e coluna à direita, ~0,31 x 0,10 m
+    60    só o bloco principal, sem setas nem F, ~0,29 x 0,10 m
+Cada formato tem o próprio GLB e o próprio script (keyboard_tkl.py, keyboard_75.py,
+keyboard_65.py e keyboard_60.py), que só chamam layout_entry daqui. Todos saem com a
+mesma origem, a mesma frente, a mesma altura, os mesmos materiais e scale_axes ["x"]:
+o site troca um pelo outro sem ajuste.
 
 Origem no centro da base, apoiada na mesa. Frente (barra de espaço) para -Y no Blender.
 
 Executar: veja tools/blender/README.md. Exemplo de variante:
-    blender --background --factory-startup --python tools/blender/keyboard_full.py -- --id keyboard_tkl --layout tkl
+    blender --background --factory-startup --python tools/blender/keyboard_full.py --
+        --id keyboard_full_black --color body_dark
 """
 
 from __future__ import annotations
@@ -22,7 +30,7 @@ import importlib
 import math
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 import bpy
 from mathutils import Matrix, Vector
@@ -47,8 +55,6 @@ DEFAULT_KEY_COLOR = "neutral_gray"
 # Desenho, em metros (o tamanho da tecla, "u", sai da largura pedida).
 MARGIN_X = 0.011  # da borda do corpo até a primeira coluna de teclas
 MARGIN_Y = 0.006
-CLUSTER_GAP = 0.5  # vão entre blocos, em u
-FROW_GAP = 0.5  # vão entre a fileira F e a numérica, em u
 KEY_GAP = 0.0035  # folga entre teclas vizinhas
 KEY_HEIGHT = 0.008
 FRONT_HEIGHT = 0.013  # altura do corpo na frente
@@ -57,7 +63,7 @@ BODY_BEVEL = 0.003
 
 # Fileiras em u, de trás (fileira F) para a frente (barra de espaço).
 # Cada tecla: (x inicial, largura, altura). Fileira 0 é a F; as demais vêm
-# depois do vão FROW_GAP.
+# depois do vão da fileira F do formato (LAYOUTS).
 MAIN_ROWS: list[list[tuple[float, float, float]]] = [
     [(0, 1, 1)] + [(x, 1, 1) for x in (2, 3, 4, 5, 6.5, 7.5, 8.5, 9.5, 11, 12, 13, 14)],
     [(x, 1, 1) for x in range(13)] + [(13, 2, 1)],
@@ -83,38 +89,73 @@ NUMPAD_ROWS: list[list[tuple[float, float, float]]] = [
     [(x, 1, 1) for x in range(3)] + [(3, 1, 2)],
     [(0, 2, 1), (2, 1, 1)],
 ]
-CLUSTERS = {"main": (MAIN_ROWS, 15.0), "nav": (NAV_ROWS, 3.0), "numpad": (NUMPAD_ROWS, 4.0)}
-LAYOUTS = {
-    "full": ("main", "nav", "numpad"),
-    "tkl": ("main", "nav"),
-    "60": ("main",),
+# 65%: o bloco principal com a coluna da direita (x = 15) e as setas no canto; o shift
+# da direita e os modificadores encolhem para abrir espaço. Sem fileira F.
+SHIFT_ROW = [(0, 2.25, 1)] + [(2.25 + x, 1, 1) for x in range(10)] + [(12.25, 1.75, 1)]
+MODS_LEFT = [(0, 1.25, 1), (1.25, 1.25, 1), (2.5, 1.25, 1), (3.75, 6.25, 1)]
+ROWS_65: list[list[tuple[float, float, float]]] = [
+    [],
+    MAIN_ROWS[1] + [(15, 1, 1)],
+    MAIN_ROWS[2] + [(15, 1, 1)],
+    MAIN_ROWS[3] + [(15, 1, 1)],
+    SHIFT_ROW + [(14, 1, 1), (15, 1, 1)],
+    MODS_LEFT + [(10 + x, 1, 1) for x in range(6)],
+]
+# 75%: fileira F compacta (Esc e três grupos de 4 com vão de 0,25 u), coluna da direita
+# e setas afastadas 0,25 u do bloco principal.
+ROWS_75: list[list[tuple[float, float, float]]] = [
+    [(0, 1, 1)] + [(start + x, 1, 1) for start in (1.25, 5.5, 9.75) for x in range(4)] + [(14, 1, 1), (15.25, 1, 1)],
+    MAIN_ROWS[1] + [(15.25, 1, 1)],
+    MAIN_ROWS[2] + [(15.25, 1, 1)],
+    MAIN_ROWS[3] + [(15.25, 1, 1)],
+    SHIFT_ROW + [(14.25, 1, 1), (15.25, 1, 1)],
+    MODS_LEFT + [(10, 1, 1), (11, 1, 1), (12, 1, 1), (13.25, 1, 1), (14.25, 1, 1), (15.25, 1, 1)],
+]
+# Bloco: (fileiras, largura em u).
+CLUSTERS = {
+    "main": (MAIN_ROWS, 15.0),
+    "nav": (NAV_ROWS, 3.0),
+    "numpad": (NUMPAD_ROWS, 4.0),
+    "compact65": (ROWS_65, 16.0),
+    "compact75": (ROWS_75, 16.25),
+}
+# Formato -> (blocos da esquerda para a direita, cada um com o vão antes dele em u; vão
+# entre a fileira F e a numérica em u, ou None quando o formato não tem fileira F).
+LAYOUTS: dict[str, tuple[tuple[tuple[str, float], ...], float | None]] = {
+    "full": ((("main", 0.0), ("nav", 0.5), ("numpad", 0.5)), 0.5),
+    "tkl": ((("main", 0.0), ("nav", 0.5)), 0.5),
+    "75": ((("compact75", 0.0),), 0.25),
+    "65": ((("compact65", 0.0),), None),
+    "60": ((("main", 0.0),), None),
 }
 
 
 def row_offset(row: int, layout: str) -> float:
     """Distância em u da borda de trás do bloco de teclas até o topo da fileira."""
-    if layout == "60":
+    frow_gap = LAYOUTS[layout][1]
+    if frow_gap is None:
         return float(row - 1)  # sem fileira F
-    return float(row) + (FROW_GAP if row > 0 else 0.0)
+    return float(row) + (frow_gap if row > 0 else 0.0)
 
 
 def key_layout(layout: str) -> tuple[list[tuple[float, float, float, float]], float, float]:
     """Teclas (x, y, largura, altura) em u, com y crescendo para a frente, e o tamanho total."""
     if layout not in LAYOUTS:
         raise ValueError(f"layout inválido: {layout!r} (use {', '.join(LAYOUTS)})")
+    clusters, frow_gap = LAYOUTS[layout]
     keys = []
     cursor = 0.0
-    for name in LAYOUTS[layout]:
+    for name, gap in clusters:
         rows, width = CLUSTERS[name]
+        cursor += gap
         for row, row_keys in enumerate(rows):
-            if layout == "60" and row == 0:
+            if frow_gap is None and row == 0:
                 continue
             for x, w, h in row_keys:
                 keys.append((cursor + x, row_offset(row, layout), w, h))
-        cursor += width + CLUSTER_GAP
-    total_w = cursor - CLUSTER_GAP
+        cursor += width
     total_d = row_offset(5, layout) + 1.0
-    return keys, total_w, total_d
+    return keys, cursor, total_d
 
 
 def default_width(layout: str) -> float:
@@ -194,10 +235,11 @@ def build(
     return objects
 
 
-def make_parser() -> sk.ArgumentParser:
-    """Parâmetros do teclado (os nomes são os argumentos de build)."""
-    parser = sk.base_parser(MODEL, "Teclado paramétrico do Setupscape", color=DEFAULT_COLOR)
-    parser.add_argument("--layout", default=DEFAULT_LAYOUT, choices=sorted(LAYOUTS), help="blocos de teclas")
+def make_parser(spec: sk.ModelSpec = MODEL, layout: str = DEFAULT_LAYOUT) -> sk.ArgumentParser:
+    """Parâmetros do teclado (os nomes são os argumentos de build). Os formatos com script
+    próprio mudam o id (spec) e o padrão de --layout."""
+    parser = sk.base_parser(spec, f"Teclado paramétrico do Setupscape ({spec.model_id})", color=DEFAULT_COLOR)
+    parser.add_argument("--layout", default=layout, choices=sorted(LAYOUTS), help="formato (blocos de teclas)")
     parser.add_argument(
         "--width",
         type=float,
@@ -213,6 +255,26 @@ def make_parser() -> sk.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica o teclado. Devolve None quando só a ajuda (--help) foi pedida."""
     return sk.run(MODEL, make_parser(), check, build, argv)
+
+
+def layout_entry(
+    model_id: str, layout: str
+) -> tuple[Callable[..., list[bpy.types.Object]], Callable[..., dict | None]]:
+    """build e main do script de um formato (keyboard_tkl.py, keyboard_75.py, ...): o mesmo
+    desenho, com o id e o --layout padrão do formato e os scale_axes do keyboard_full."""
+    if layout not in LAYOUTS:
+        raise ValueError(f"layout inválido: {layout!r} (use {', '.join(LAYOUTS)})")
+    spec = sk.ModelSpec(model_id, MODEL.category, scale_axes=MODEL.scale_axes)
+
+    def build_layout(
+        scene: bpy.types.Scene, model_id: str = model_id, layout: str = layout, **params: object
+    ) -> list[bpy.types.Object]:
+        return build(scene, model_id=model_id, layout=layout, **params)
+
+    def main_layout(argv: Sequence[str] | None = None) -> dict | None:
+        return sk.run(spec, make_parser(spec, layout), check, build_layout, argv)
+
+    return build_layout, main_layout
 
 
 if __name__ == "__main__":
