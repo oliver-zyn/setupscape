@@ -6,7 +6,93 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-xl);
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+/* Rótulo de seção: caixa alta, largo e espaçado. */
+.label {
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+  font-stretch: var(--stretch-wide);
+  font-weight: 650;
+  letter-spacing: var(--label-tracking);
+  line-height: var(--leading-ui);
+  text-transform: uppercase;
+}
+
+.groupList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  list-style: none;
+}
+
+/*
+ * Linha de grupo: transparente, com o hover e o pressionado por cima. A linha
+ * está na zona do próprio grupo (`data-accent`), então o ponto, a tinta da
+ * linha aberta e o anel de foco são da cor dela.
+ */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 var(--space-s);
+  border: 0;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: 500;
+  line-height: var(--leading-ui);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.row:hover {
+  background-image: linear-gradient(var(--color-hover), var(--color-hover));
+}
+
+.row:active {
+  background-image: linear-gradient(var(--color-press), var(--color-press));
+}
+
+.row[aria-pressed="true"] {
+  background-color: var(--accent-tint);
+  font-weight: 650;
+}
+
+/* Ponto de estado: anel na cor da zona; cheio na linha aberta. */
+.dot {
+  flex: none;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 var(--dot-ring) var(--accent);
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.row[aria-pressed="true"] .dot {
+  background-color: var(--accent);
+}
+
+/* O grupo aberto, depois da única divisória do painel. */
+.detail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  padding-top: var(--space-xl);
+  border-top: 1px solid var(--color-line);
 }
 
 .header {
@@ -14,11 +100,19 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-s);
 }
 
+/* O título do grupo aberto leva o ponto cheio da zona dele. */
 .panelTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
   font-size: var(--font-size-heading);
+}
+
+.panelTitle .dot {
+  background-color: var(--accent);
 }
 
 /* Botão secundário compacto, o mesmo de "Entrar" no cabeçalho. */
@@ -45,14 +139,14 @@
 }
 
 /*
- * O grupo escolhido ou as cores do quarto. Trocar de grupo remonta o bloco,
- * que entra subindo poucos pixels e acendendo; ele já está na página (foco
- * e leitor de tela não esperam a animação).
+ * O grupo escolhido ou o convite. Trocar de grupo remonta o bloco, que entra
+ * subindo poucos pixels e acendendo; ele já está na página (foco e leitor de
+ * tela não esperam a animação).
  */
 .content {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-l);
   animation: content-in var(--motion-base) var(--motion-ease-out);
 }
 
@@ -65,14 +159,15 @@
 
 .hint {
   color: var(--color-text-muted);
-  font-size: var(--font-size-body);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
 }
 
 .loadError {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-s);
   color: var(--color-error);
   font-size: var(--font-size-small);
 }
@@ -85,4 +180,23 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/*
+ * Gaveta do celular: área de toque de pelo menos `--hit-min` em cada linha e,
+ * com um grupo aberto, só ele (a gaveta é baixa); "Fechar grupo" volta à lista.
+ */
+@media (width < 900px) {
+  .row {
+    min-height: var(--hit-min);
+  }
+
+  .withGroup .groups {
+    display: none;
+  }
+
+  .withGroup .detail {
+    padding-top: 0;
+    border-top: 0;
+  }
 }

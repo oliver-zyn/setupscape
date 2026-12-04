@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
   type RefObject,
@@ -24,6 +25,8 @@ import { SaveSetupPopover } from "@/components/share/SaveSetupPopover";
 import { HeaderBar } from "@/components/ui/HeaderBar";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { deviceQualityLevel } from "@/lib/scene/device-profile";
+import { resolveQualityLevel } from "@/lib/scene/quality";
 import type { SlotGroupId } from "@/lib/scene/slots";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { BaseScene } from "@/lib/setups/shared-setup";
@@ -32,7 +35,9 @@ import { MEDIA } from "@/lib/ui/breakpoints";
 import { readMotionTiming, type MotionTiming } from "@/lib/ui/motion-tokens";
 import { isPanelsShortcut, panelsCookie, panelsStateOf, type PanelsState } from "@/lib/ui/panels";
 import { stageInsets, type StageFrame } from "@/lib/ui/stage-insets";
+import { accentZone, type WorkArea } from "@/store/accent-zone";
 import { useSceneStore } from "@/store/SceneStoreProvider";
+import { useViewStore } from "@/store/view-store";
 import { DrawerBar, type PanelTab } from "./DrawerBar";
 import { PanelsToggle } from "./PanelsToggle";
 import { useChromeSizes, type ChromeElements } from "./useChromeSizes";
@@ -55,6 +60,10 @@ interface EditorShellProps {
  * botão de menu (ou `\`) mostra e esconde; no celular, uma gaveta inferior
  * com as abas "Peças" e "Cena". O canvas nunca muda de tamanho: a câmera
  * recentra o setup no espaço que sobra, medido do DOM.
+ *
+ * A casca acende na zona de onde a pessoa está mexendo (`data-accent`, veja
+ * `accentZone`): o grupo aberto, o `ambiente` no painel da cena ou o
+ * `neutro`. Cabeçalho, popover de salvar, painéis e gaveta ficam dentro dela.
  */
 export function EditorShell({
   initialPanels,
@@ -74,6 +83,8 @@ export function EditorShell({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [tab, setTab] = useState<PanelTab>("pecas");
   const [motion, setMotion] = useState<MotionTiming | null>(null);
+  const [area, setArea] = useState<WorkArea>("pecas");
+  const directMotion = useLowQuality();
 
   const leftId = useId();
   const rightId = useId();
@@ -99,6 +110,11 @@ export function EditorShell({
   );
   const frame = useMemo<StageFrame>(() => ({ insets, motion }), [insets, motion]);
   const expanded = drawerMode ? drawerOpen : panelsOpen;
+  const zone = accentZone({
+    group: selectedGroup,
+    area,
+    scenePanelShown: drawerMode ? drawerOpen && tab === "cena" : panelsOpen,
+  });
 
   /** Mostra ou esconde, com a câmera indo junto na mesma duração e curva. */
   function reveal(open: boolean, apply: () => void) {
@@ -131,6 +147,7 @@ export function EditorShell({
   /** Marcador clicado: o grupo abre no painel de peças, que aparece se estava escondido. */
   function showGroup(groupId: SlotGroupId) {
     selectGroup(groupId);
+    setArea("pecas");
     if (drawerMode) {
       setTab("pecas");
       if (!drawerOpen) {
@@ -143,6 +160,7 @@ export function EditorShell({
 
   function chooseTab(next: PanelTab) {
     setTab(next);
+    setArea(next);
     if (!drawerOpen) {
       setDrawer(true);
     }
@@ -169,6 +187,8 @@ export function EditorShell({
       data-panels={panelsStateOf(panelsOpen)}
       data-drawer={drawerOpen ? "aberta" : "recolhida"}
       data-tab={tab}
+      data-accent={zone}
+      data-movimento={directMotion ? "direto" : undefined}
     >
       <HeaderBar
         ref={header}
@@ -220,6 +240,8 @@ export function EditorShell({
             id={leftId}
             aria-label="Painel do setup"
             className={`${styles.panel} ${styles.left}`}
+            onFocus={() => setArea("pecas")}
+            onPointerDown={() => setArea("pecas")}
           >
             <ModelManifestContext value={manifest}>
               <SlotPanel selectedGroup={selectedGroup} products={products} />
@@ -230,8 +252,10 @@ export function EditorShell({
             id={rightId}
             aria-label="Cena"
             className={`${styles.panel} ${styles.right}`}
+            onFocus={() => setArea("cena")}
+            onPointerDown={() => setArea("cena")}
           >
-            <ScenePanel />
+            <ScenePanel active={zone === "ambiente"} />
           </aside>
         </div>
       </main>
@@ -250,6 +274,22 @@ function panelMotion(open: boolean): MotionTiming | null {
     getComputedStyle(document.documentElement),
     "--dur-panel",
     open ? "--ease-out" : "--ease-in",
+  );
+}
+
+/**
+ * A cena está na qualidade Baixa: a troca de zona fica direta, como a câmera.
+ * A qualidade vem do navegador (preferência guardada e aparelho), então no
+ * servidor e na hidratação vale falso, e o valor certo chega logo depois.
+ */
+function useLowQuality(): boolean {
+  return useSyncExternalStore(
+    useViewStore.subscribe,
+    () => {
+      const { quality, effectsFailed } = useViewStore.getState();
+      return resolveQualityLevel(quality, deviceQualityLevel(), effectsFailed) === "low";
+    },
+    () => false,
   );
 }
 

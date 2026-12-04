@@ -18,24 +18,30 @@ A ousadia fica num lugar só: a luz por zona. Todo o resto é quieto.
 
 Os neutros puxam para o índigo da parede padrão do quarto (`#2b2d42`), para a interface parecer parte do mesmo cômodo. Os dois temas têm a mesma personalidade: o escuro é o quarto à noite (vidro fumê, cores de LED claras); o claro é o quarto de dia (vidro leitoso, cores de LED profundas). O tema claro não é o escuro invertido: os acentos mudam de tom, o brilho do botão é menor e a vinheta do palco continua.
 
+O que faz os dois serem o mesmo cômodo:
+
+- **O vidro tem o tom do fundo.** No escuro, painéis, cabeçalho e rodapé são a mesma fumaça índigo. No claro também: o vidro é um leitoso lavanda (`rgb(238 238 246)`), perto do fundo e da faixa do palco, e não uma folha branca por cima da cena.
+- **Profundidade pela luz, não por borda.** Em cada tema, quanto mais alto, mais claro: fundo, vidro e, por cima de tudo, a superfície elevada (popover, diálogo), a única quase branca no claro e a única com sombra.
+- **Nada de preto puro no claro.** Hover, pressionado, linhas, sombra, véu e vinheta usam a tinta índigo (`rgb(28 30 64)` e `rgb(22 24 48)`), como o escuro usa o branco translúcido.
+
 ### Neutros
 
 | Token | Escuro | Claro | Uso |
 | --- | --- | --- | --- |
-| `--color-bg` | `#14151f` | `#e6e5ed` | base da janela, atrás do palco e das telas sem cena |
-| `--color-raised` | `#1e1f2d` | `#ffffff` | popover, diálogo, menu |
-| `--color-glass-tint` | `rgb(21 22 34 / 0.9)` | `rgb(248 248 251 / 0.9)` | painéis sobre o palco (interno: os módulos usam `--color-glass`) |
-| `--color-glass-strong-tint` | `rgb(21 22 34 / 0.96)` | `rgb(248 248 251 / 0.96)` | coluna do seletor de peças, gaveta do celular (interno: os módulos usam `--color-glass-strong`) |
-| `--color-text` | `#f2f1f8` | `#171824` | texto (4,5:1 em toda camada: lisa, hover, pressionado e as tintas) |
-| `--color-text-muted` | `#bdbcd0` | `#48475c` | texto secundário (4,5:1 só na superfície lisa, no hover e na tinta da seleção) |
-| `--color-line` | `rgb(255 255 255 / 0.08)` | `rgb(25 26 38 / 0.1)` | divisória decorativa, rara |
-| `--color-line-strong` | `#8e8da6` | `#6c6b83` | contorno de campo e de controle que depende dele (3:1 na superfície lisa e no hover) |
-| `--color-hover` | `rgb(255 255 255 / 0.06)` | `rgb(25 26 38 / 0.05)` | fundo no hover de item e botão fantasma |
-| `--color-press` | `rgb(255 255 255 / 0.09)` | `rgb(25 26 38 / 0.08)` | fundo pressionado |
-| `--color-scrim` | `rgb(8 8 14 / 0.62)` | `rgb(20 21 31 / 0.42)` | atrás do diálogo (cena escurecida) |
-| `--color-vignette` | `rgb(8 8 14 / 0.6)` | `rgb(20 21 31 / 0.34)` | bordas do palco |
-| `--color-stage-fade` | `rgb(20 21 31 / 0.88)` | `rgb(230 229 237 / 0.88)` | faixa sob o texto direto sobre o palco (rodapé, título e aviso do /s) |
-| `--color-error` | `#ff9a8f` | `#b2261e` | erro (texto, 4,5:1) |
+| `--color-bg` | `#14151f` | `#e2e2ec` | base da janela, atrás do palco e das telas sem cena |
+| `--color-raised` | `#1e1f2d` | `#fbfbfe` | popover, diálogo, menu |
+| `--color-glass-tint` | `rgb(21 22 34 / 0.9)` | `rgb(238 238 246 / 0.9)` | painéis sobre o palco (interno: os módulos usam `--color-glass`) |
+| `--color-glass-strong-tint` | `rgb(21 22 34 / 0.96)` | `rgb(238 238 246 / 0.95)` | coluna do seletor de peças, gaveta do celular (interno: os módulos usam `--color-glass-strong`) |
+| `--color-text` | `#f2f1f8` | `#161727` | texto (4,5:1 em toda camada: lisa, hover, pressionado e as tintas) |
+| `--color-text-muted` | `#bdbcd0` | `#45465e` | texto secundário (4,5:1 só na superfície lisa, no hover e na tinta da seleção) |
+| `--color-line` | `rgb(255 255 255 / 0.08)` | `rgb(28 30 64 / 0.1)` | divisória decorativa, rara |
+| `--color-line-strong` | `#8e8da6` | `#666783` | contorno de campo e de controle que depende dele (3:1 na superfície lisa e no hover) |
+| `--color-hover` | `rgb(255 255 255 / 0.06)` | `rgb(28 30 64 / 0.06)` | fundo no hover de item e botão fantasma |
+| `--color-press` | `rgb(255 255 255 / 0.09)` | `rgb(28 30 64 / 0.1)` | fundo pressionado |
+| `--color-scrim` | `rgb(8 8 14 / 0.62)` | `rgb(22 24 48 / 0.42)` | atrás do diálogo (cena escurecida) |
+| `--color-vignette` | `rgb(8 8 14 / 0.6)` | `rgb(22 24 48 / 0.32)` | bordas do palco |
+| `--color-stage-fade` | `rgb(20 21 31 / 0.88)` | `rgb(226 226 236 / 0.88)` | faixa sob o texto direto sobre o palco (rodapé, título e aviso do /s) |
+| `--color-error` | `#ff9a8f` | `#ad241c` | erro (texto, 4,5:1) |
 | `--color-success` | `#7fd69b` | `#1e6a34` | confirmação |
 | `--color-warning` | `#e0a64a` | `#8a5a00` | faixa e ícone de aviso |
 | `--color-warning-bg` | `#2a2418` | `#f7efdc` | fundo de aviso |
@@ -63,6 +69,14 @@ Os neutros puxam para o índigo da parede padrão do quarto (`#2b2d42`), para a 
 - Toda variável que usa o acento ou um derivado é declarada no bloco `:root, [data-accent]` do `globals.css`: declarada em outra regra, ela seria resolvida uma vez e ficaria com o neutro dentro das zonas.
 - O ponto de estado de cada linha do painel de peças usa sempre a cor da própria zona, mesmo sem seleção: a pessoa aprende o mapa de cores olhando a lista.
 - Erro nunca usa acento: vermelho é só erro, por isso nenhuma zona é vermelha.
+
+#### Quem acende e quando apaga
+
+- A casca do editor (o elemento que envolve cabeçalho, popover de salvar, painéis, gaveta e rodapé) põe a zona ativa em `data-accent`. A regra está em `src/store/accent-zone.ts`, e a lista de zonas de lá é a mesma que o teste dos tokens confere.
+- A zona é a do grupo aberto no painel de peças, aberto pela linha da lista ou por um marcador da cena. Quando a pessoa mexe no painel da cena (foco ou toque nele, ou a aba "Cena" da gaveta) e ele está à mostra, a zona vira `ambiente`. Sem nada disso, `neutro`.
+- Volta ao `neutro` ao fechar o grupo ("Fechar grupo" ou de novo a linha aberta), ao sair do painel da cena sem grupo aberto (foco ou toque no painel de peças, um marcador, a aba "Peças") e ao esconder o painel da cena sem grupo aberto. Mostrar o painel da cena de novo devolve o `ambiente` a quem estava nele. A zona nunca muda sozinha, por tempo; o cabeçalho (tema, conta, salvar) não muda a zona.
+- A troca anima o `--accent` na casca em `--dur-accent` com `--ease-standard`, e tudo o que usa o acento (botão principal, LED do wordmark, tintas, foco) vai junto. Com menos movimento, `--dur-accent` é zero; na qualidade Baixa, a casca ganha `data-movimento="direto"` e a troca também é direta.
+- Cada linha do painel de peças mora na zona do próprio grupo (`data-accent` na linha): o ponto, a tinta da linha aberta e o anel de foco são da cor dela, seja qual for a zona da casca. A linha aberta tem `aria-pressed="true"`, `--accent-tint` e o ponto cheio. O rótulo "Cena" do painel da direita tem o ponto da zona `ambiente`, cheio quando a casca acende nela.
 
 ## Tipografia
 
@@ -163,6 +177,8 @@ Com `prefers-reduced-motion: reduce` (e na qualidade Baixa, onde fizer sentido),
 | `--popover-width` | 320 px (largura do popover e do menu presos a um botão; no celular, a janela menos `--space-s` de cada lado) |
 | `--wordmark-size` | 19 px |
 | `--disabled-opacity` | 0.45 |
+| `--dot-size` | 8 px (ponto de estado na cor da zona) |
+| `--dot-ring` | 1,5 px (anel do ponto vazio) |
 
 ## Pontos de quebra
 
@@ -281,8 +297,8 @@ Os tokens da rodada 2 continuam no `globals.css` como apelidos dos novos até as
 | `--color-hover-tint` | `--color-hover` |
 | `--color-overlay` | `--color-glass` |
 | `--color-overlay-border` | `--color-line` |
-| `--color-bg-glow` | sem equivalente: brilho do fundo das telas atuais, valor antigo por tema |
-| `--shadow-overlay` | sem equivalente: valor antigo por tema (o novo só tem `--shadow-pop`) |
+| `--color-bg-glow` | sem equivalente: brilho do fundo das telas atuais, por tema (luz índigo de LED nos dois) |
+| `--shadow-overlay` | sem equivalente: valor por tema, com a tinta índigo no claro (o novo só tem `--shadow-pop`) |
 | `--font-size-*` | `--text-*`: `-xs` e `-base` apontam para `--text-meta` e `--text-body` (mesmo valor); `-small`, `-body`, `-heading` e `-title` mantêm o valor antigo |
 | `--space-1` a `--space-5` | `--space-xs`, `--space-s`, `--space-l`, `--space-xl`; `--space-5` mantém 2.5rem (o `--space-3xl` é 3rem) |
 | `--gutter` | `--space-l` |

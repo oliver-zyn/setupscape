@@ -1,4 +1,27 @@
-/* O mesmo título do painel esquerdo ("Monte seu setup"). */
+/* Rótulo de seção, como o "Peças" do painel esquerdo, com o ponto da zona `ambiente`. */
 .title {
-  font-size: var(--font-size-heading);
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+  font-stretch: var(--stretch-wide);
+  font-weight: 650;
+  letter-spacing: var(--label-tracking);
+  line-height: var(--leading-ui);
+  text-transform: uppercase;
+}
+
+/* Anel na cor da zona; cheio quando a casca acende nela. */
+.dot {
+  flex: none;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 var(--dot-ring) var(--accent);
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.dot[data-cheio="true"] {
+  background-color: var(--accent);
 }

@@ -26,34 +26,40 @@
 :root {
   color-scheme: light;
 
-  /* Neutros do quarto de dia: puxam para o índigo da parede padrão. */
-  --color-bg: #e6e5ed;
-  --color-raised: #ffffff;
+  /*
+   * O quarto de dia, com a mesma personalidade do escuro: o vidro tem o tom
+   * do fundo e da faixa do cabeçalho (não é uma folha branca por cima), e o
+   * hover, as linhas, as sombras e a vinheta usam a tinta índigo da parede
+   * padrão, nunca o preto puro. Só o que flutua (popover, diálogo) é quase
+   * branco, como no escuro só ele é mais claro.
+   */
+  --color-bg: #e2e2ec;
+  --color-raised: #fbfbfe;
   /* Vidro leitoso dos painéis sobre o palco e, mais denso, do seletor. */
-  --color-glass-tint: rgb(248 248 251 / 0.9);
-  --color-glass-strong-tint: rgb(248 248 251 / 0.96);
-  --color-text: #171824;
+  --color-glass-tint: rgb(238 238 246 / 0.9);
+  --color-glass-strong-tint: rgb(238 238 246 / 0.95);
+  --color-text: #161727;
   /*
    * Secundário: só na superfície lisa, no hover e na tinta da seleção; no
    * pressionado e no botão secundário (tinta forte), só o `--color-text`.
    */
-  --color-text-muted: #48475c;
+  --color-text-muted: #45465e;
   /* Divisória decorativa, rara. */
-  --color-line: rgb(25 26 38 / 0.1);
+  --color-line: rgb(28 30 64 / 0.1);
   /* Contorno de campo e de controle que depende dele (3:1). */
-  --color-line-strong: #6c6b83;
-  --color-hover: rgb(25 26 38 / 0.05);
-  --color-press: rgb(25 26 38 / 0.08);
+  --color-line-strong: #666783;
+  --color-hover: rgb(28 30 64 / 0.06);
+  --color-press: rgb(28 30 64 / 0.1);
   /* Atrás do diálogo e nas bordas do palco. */
-  --color-scrim: rgb(20 21 31 / 0.42);
-  --color-vignette: rgb(20 21 31 / 0.34);
+  --color-scrim: rgb(22 24 48 / 0.42);
+  --color-vignette: rgb(22 24 48 / 0.32);
   /*
    * Faixa para texto direto sobre o palco (rodapé, título e aviso do /s): o
    * texto fica na parte opaca, por exemplo de um gradiente dela até o
    * transparente. Sem ela, texto sobre o palco só no vidro.
    */
-  --color-stage-fade: rgb(230 229 237 / 0.88);
-  --color-error: #b2261e;
+  --color-stage-fade: rgb(226 226 236 / 0.88);
+  --color-error: #ad241c;
   --color-success: #1e6a34;
   --color-warning: #8a5a00;
   --color-warning-bg: #f7efdc;
@@ -73,13 +79,13 @@
   --tint-amount-strong: 18%;
 
   /* Só o que flutua acima de tudo tem sombra (popover, menu, diálogo). */
-  --shadow-pop: 0 12px 32px -8px rgb(20 21 31 / 0.24), 0 2px 6px rgb(20 21 31 / 0.08);
+  --shadow-pop: 0 12px 32px -8px rgb(22 24 64 / 0.22), 0 2px 6px rgb(22 24 64 / 0.08);
   /* Forma do brilho do botão principal; a cor vem do acento. Menor no claro. */
   --glow-primary-shape: 0 2px 12px -4px;
 
   /* Da rodada 2, sem equivalente na direção: saem quando as telas forem refeitas. */
-  --color-bg-glow: rgb(43 45 66 / 0.06);
-  --shadow-overlay: 0 1px 3px rgb(0 0 0 / 0.12);
+  --color-bg-glow: rgb(72 86 220 / 0.08);
+  --shadow-overlay: 0 1px 3px rgb(22 24 64 / 0.12);
 
   /* Mostra um elemento só no tema claro ou só no escuro (botão de tema). */
   --display-if-light: block;
@@ -184,6 +190,9 @@
   --popover-width: 320px;
   /* Controle desabilitado, sem brilho e com o motivo em texto perto. */
   --disabled-opacity: 0.45;
+  /* Ponto de estado na cor da zona: anel em repouso, cheio no escolhido. */
+  --dot-size: 8px;
+  --dot-ring: 1.5px;
 
   /*
    * Apelidos da rodada 2, para as telas atuais funcionarem até serem refeitas
@@ -308,7 +317,8 @@
  * dali para dentro, `--accent` vale a cor dela; sem zona, o neutro. Os
  * derivados são declarados de novo em cada elemento com zona: uma variável
  * que usa outra é resolvida onde é declarada, e a herdada do <html> ficaria
- * com o acento neutro.
+ * com o acento neutro. A casca do editor troca a zona com transição do
+ * `--accent` (em `--dur-accent`), e os derivados acompanham a cada quadro.
  */
 :root,
 [data-accent] {

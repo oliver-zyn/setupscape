@@ -6,6 +6,7 @@ import { MARKER_ACCENT } from "@/components/scene/markers";
 import { ROOM_FLOOR_FINISH } from "@/lib/scene/room-surfaces";
 import { createEmptyScene } from "@/lib/scene/schema";
 import { SYSTEM_DARK_QUERY } from "@/lib/theme/theme";
+import { ACCENT_ZONES } from "@/store/accent-zone";
 
 /**
  * Confere os tokens do `globals.css` contra a direção visual
@@ -34,8 +35,11 @@ const SHARED_MARKER = "Daqui para baixo";
 /** Seção da direção com os apelidos antigos, que saem quando as telas forem refeitas. */
 const ALIASES_HEADING = "## Do token antigo para o novo";
 
-/** Zonas da luz por zona (`data-accent`); `neutro` é a de quando nada está escolhido. */
-const ZONES = ["neutro", "pc", "monitor", "perifericos", "cadeira", "extras", "ambiente"] as const;
+/**
+ * Zonas da luz por zona (`data-accent`), as mesmas que a casca do editor põe
+ * (`accent-zone.ts`); `neutro` é a de quando nada está escolhido.
+ */
+const ZONES = ACCENT_ZONES;
 
 type Rgba = [number, number, number, number];
 type Tokens = Map<string, string>;

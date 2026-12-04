@@ -19,6 +19,17 @@
   flex: 1;
   height: 100dvh;
   overflow: hidden;
+  /*
+   * Luz por zona: a troca de `data-accent` acende a cor nova devagar, e tudo
+   * o que usa o acento (botão principal, LED do wordmark, tintas, foco) vai
+   * junto. Com menos movimento, `--dur-accent` é zero; na qualidade Baixa
+   * (`data-movimento="direto"`), também direta.
+   */
+  transition: --accent var(--dur-accent) var(--ease-standard);
+}
+
+.shell[data-movimento="direto"] {
+  transition: none;
 }
 
 .shell[data-panels="escondidos"] {
