@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { ConfirmLoginForm } from "@/components/auth/ConfirmLoginForm";
 import { ExpiredLinkNotice } from "@/components/auth/ExpiredLinkNotice";
-import { isTokenFormat } from "@/lib/auth/token";
+import { getLoginTokenRepository } from "@/lib/server/repositories";
 import styles from "../page.module.css";
+import { loadConfirmPageData } from "./confirm-page-data";
 
 export const metadata: Metadata = {
   title: "Confirmar acesso",
@@ -12,8 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ConfirmLoginPage({ searchParams }: PageProps<"/entrar/confirmar">) {
-  const value = (await searchParams).token;
-  const token = Array.isArray(value) ? value[0] : value;
+  const data = await loadConfirmPageData((await searchParams).token, getLoginTokenRepository());
 
   return (
     <main className={styles.main}>
@@ -21,7 +21,11 @@ export default async function ConfirmLoginPage({ searchParams }: PageProps<"/ent
         <h1 id="confirm-title" className={styles.title}>
           Confirmar acesso
         </h1>
-        {isTokenFormat(token) ? <ConfirmLoginForm token={token} /> : <ExpiredLinkNotice />}
+        {data.status === "ready" ? (
+          <ConfirmLoginForm token={data.token} maskedEmail={data.maskedEmail} />
+        ) : (
+          <ExpiredLinkNotice />
+        )}
       </section>
     </main>
   );

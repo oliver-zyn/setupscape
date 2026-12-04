@@ -98,6 +98,15 @@ export function createFileLoginTokenRepository(
       });
     },
 
+    async peekEmail(token) {
+      if (!isTokenFormat(token)) return null;
+      const hash = hashToken(token);
+      return store.run(async (state) => {
+        const record = state.items.find((item) => item.token_hash === hash);
+        return record && !isPastExpiry(record.expira_em, now()) ? record.email : null;
+      });
+    },
+
     async deleteExpired(agora) {
       return store.run(async (state) => {
         const kept = valid(state.items, agora);

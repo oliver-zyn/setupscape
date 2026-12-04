@@ -46,6 +46,12 @@ export interface LoginTokenRepository {
    * não existe, já foi usado ou venceu.
    */
   consume(token: string): Promise<LoginTokenRequest | null>;
+  /**
+   * E-mail do pedido, sem gastar o token nem gravar nada: para a tela de
+   * confirmação mostrar a conta antes do clique. null nos mesmos casos de
+   * `consume`.
+   */
+  peekEmail(token: string): Promise<string | null>;
   /** Apaga os vencidos e devolve quantos saíram. */
   deleteExpired(agora: Date): Promise<number>;
 }
