@@ -1,0 +1,91 @@
+# Kit de estilo dos modelos 3D (ponto de partida)
+
+O `blender-modeler` deve refinar este kit na primeira tarefa e registrá-lo em `tools/blender/style_kit.py` (paleta, materiais e funções auxiliares). Todos os modelos importam o mesmo módulo, para ficarem da mesma família.
+
+## Direção
+
+Minimalista e estilizado, formas simples, cores sólidas, sem texturas e sem detalhes finos. Inspiração geral no estilo de jogos de montar setup, sem copiar modelos, cores ou assets de nenhum jogo. Sem logos nem marcas reais.
+
+## Regras
+
+- Unidade: metros. Escala real aproximada (mesa 1,20 m a 1,60 m, monitor 27" com ~0,61 m de largura).
+- Origem: no centro da base do objeto, apoiada no chão ou na superfície onde fica (z = 0 no Blender).
+- Exportar em glTF 2.0 (GLB) com eixo Y para cima (padrão do exportador) e aplicar transformações (escala 1, rotação 0) antes.
+- Nomes: `snake_case` em minúsculas. Arquivo `monitor_27_flat.glb`, malhas e materiais com prefixo do modelo.
+- Pontos de encaixe: objetos vazios (empties) nomeados `socket_<nome>` (por exemplo `socket_keyboard`) quando o modelo tiver encaixes.
+- Partes que o site pode esconder (painel de vidro, cooler extra): objetos separados com prefixo `part_` (por exemplo `part_glass_panel`).
+- Cor aplicável pelo site: material com nome `paint_main` no corpo principal, para o site trocar a cor sem mexer no resto.
+- Materiais: Principled BSDF simples, sem texturas. Rugosidade alta (0,6 a 0,9), metal 0 a 0,2.
+- Normais consistentes, sem faces duplicadas, sem geometria oculta ou interna desnecessária.
+
+## Paleta inicial (ajustar se ficar feio)
+
+| Uso | Cor |
+| --- | --- |
+| Corpo claro | #f1f1f1 |
+| Corpo escuro | #1e1f24 |
+| Cinza neutro | #8a8d93 |
+| Madeira da mesa | #c9a47c |
+| Tela desligada | #0b0c0f |
+| Detalhe (acento) | #3d5afe |
+
+## Orçamento de triângulos (por modelo)
+
+| Modelo | Limite |
+| --- | --- |
+| Teclado, mouse, headset, luminária | 1.500 |
+| Monitor, GPU | 2.500 |
+| Gabinete, cadeira | 4.000 |
+| Mesa | 3.000 |
+| Quarto (paredes, chão, janela) | 3.000 |
+
+Cena inteira abaixo de ~100 mil triângulos. Tamanho do GLB: idealmente abaixo de 150 KB cada, com compressão meshopt ou Draco quando disponível.
+
+## Contrato com o site (definido pelo orquestrador)
+
+O site lê os modelos só pelo `public/models/manifest.json`. Só o `blender-modeler` escreve nesse arquivo; o site nunca o altera. Formato:
+
+```json
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "monitor_27_flat",
+      "file": "monitor_27_flat.glb",
+      "category": "monitor",
+      "triangles": 1180,
+      "size_kb": 38,
+      "dimensions_m": { "x": 0.61, "y": 0.46, "z": 0.2 },
+      "params": { "color": true, "scale_axes": ["x"], "parts": ["part_stand"] },
+      "sockets": []
+    }
+  ]
+}
+```
+
+- `id`: igual ao nome do arquivo sem extensão, `snake_case`.
+- `category`: uma de `desk`, `room`, `pc_case`, `monitor`, `keyboard`, `mouse`, `chair`, `gpu`, `headset`, `lamp`, `plant`, `poster`.
+- `dimensions_m`: caixa envolvente já no sistema do site (Y para cima), em metros.
+- `params.color`: `true` se o modelo tem material `paint_main`. `params.scale_axes`: eixos que o site pode esticar sem deformar feio. `params.parts`: nomes exatos dos objetos `part_*`.
+- `sockets`: nomes dos empties `socket_*` presentes no GLB.
+
+Sistema de coordenadas do site (three.js, depois da exportação glTF): Y para cima, frente do objeto virada para +Z (no Blender, frente virada para -Y), origem no centro da base.
+
+Mesa `desk_120`: 1,20 m de largura (X), 0,60 m de profundidade (Z), tampo a 0,75 m de altura. Encaixes, no sistema do site, relativos à origem da mesa (os empties `socket_*` da mesa devem ficar nestas posições):
+
+| Socket | Posição (x, y, z) em metros | Uso |
+| --- | --- | --- |
+| `socket_monitor` | (0, 0.75, -0.12) | monitor |
+| `socket_keyboard` | (-0.08, 0.75, 0.15) | teclado |
+| `socket_mouse` | (0.28, 0.75, 0.15) | mouse |
+| `socket_pc` | (0.45, 0.75, -0.05) | gabinete sobre a mesa |
+| `socket_extra` | (-0.48, 0.75, -0.12) | luminária, planta, headset |
+| `socket_chair` | (0, 0, 0.55) | cadeira no chão, girada 180° para olhar a mesa |
+
+## Piloto (primeira entrega)
+
+1. `style_kit.py` com paleta, materiais e helpers.
+2. `desk_120` (mesa), `monitor_27_flat`, `keyboard_full`, `pc_case_mid`, `chair_gaming`.
+3. Para cada um: script em `tools/blender/`, GLB em `public/models/`, linha no `manifest.json` com `id`, `file`, `triangles`, `params` aceitos (cor, escala por eixo, partes visíveis) e `sockets`.
+4. Renderizar uma imagem de prévia de cada modelo e salvar em `tools/blender/previews/`.
+5. Depois do piloto, seguir pela ordem: GPU (2 e 3 coolers), mouse, headset, luminária, quarto básico, planta, poster.

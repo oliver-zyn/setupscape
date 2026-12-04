@@ -1,0 +1,23 @@
+# dependências e build
+node_modules/
+.next/
+out/
+dist/
+coverage/
+
+# segredos e configuração local
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+planejamento.md
+
+# Blender
+*.blend
+*.blend1
+*.blend@
+
+# dados gerados e sistema
+.data/
+.DS_Store
+Thumbs.db
