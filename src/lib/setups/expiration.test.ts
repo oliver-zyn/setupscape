@@ -23,6 +23,7 @@ function anonymousSetup(): SetupRecord {
     slug: "aZ09bY18cX",
     dono_id: null,
     segredo_hash: hashEditSecret(SECRET),
+    titulo: null,
     cena: createEmptyScene(),
     expira_em: computeExpiration(null, CREATED),
     criado_em: CREATED.toISOString(),

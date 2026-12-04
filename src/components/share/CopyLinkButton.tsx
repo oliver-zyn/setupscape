@@ -10,8 +10,11 @@ const STATUS_MESSAGES: Readonly<Record<CopyStatus, string>> = {
   failed: "Não deu para copiar. Copie o endereço da barra do navegador.",
 };
 
-/** Copia o endereço completo do caminho (`/s/<slug>`) no site aberto agora. */
-export function CopyLinkButton({ path }: { path: string }) {
+/**
+ * Copia o endereço completo do setup, montado no servidor com a origem
+ * pública (APP_URL): nunca o localhost de quem está desenvolvendo.
+ */
+export function CopyLinkButton({ href }: { href: string }) {
   const { announcement, copy } = useCopyFeedback(STATUS_MESSAGES);
 
   return (
@@ -19,7 +22,7 @@ export function CopyLinkButton({ path }: { path: string }) {
       <button
         type="button"
         className={styles.secondaryButton}
-        onClick={() => copy(new URL(path, window.location.origin).href)}
+        onClick={() => copy(href)}
       >
         Copiar link
       </button>

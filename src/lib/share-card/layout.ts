@@ -47,6 +47,8 @@ export interface ShareCardLayout {
 }
 
 export interface ShareCardContent {
+  /** Título dado ao setup, logo abaixo da marca; null ou ausente: sem linha de título. */
+  title?: string | null;
   parts: readonly CardPart[];
   /** Endereço curto do setup, sem protocolo (veja `shortSetupLink`). */
   link: string;
@@ -59,6 +61,10 @@ interface Metrics {
   gap: number;
   radius: number;
   brandSize: number;
+  titleSize: number;
+  titleLineHeight: number;
+  /** O story tem altura para o título em duas linhas; o feed, uma. */
+  titleMaxLines: number;
   panelPadding: number;
   labelSize: number;
   nameSize: number;
@@ -77,6 +83,9 @@ const METRICS: Readonly<Record<ShareCardFormatId, Metrics>> = {
     gap: 40,
     radius: 32,
     brandSize: 64,
+    titleSize: 56,
+    titleLineHeight: 68,
+    titleMaxLines: 2,
     panelPadding: 44,
     labelSize: 30,
     nameSize: 40,
@@ -91,6 +100,9 @@ const METRICS: Readonly<Record<ShareCardFormatId, Metrics>> = {
     gap: 28,
     radius: 28,
     brandSize: 52,
+    titleSize: 42,
+    titleLineHeight: 52,
+    titleMaxLines: 1,
     panelPadding: 32,
     labelSize: 26,
     nameSize: 34,
@@ -112,9 +124,10 @@ export function cardFont(weight: number, size: number): string {
 }
 
 /**
- * Posições de tudo no card: a marca no alto, a cena no meio, a lista das
- * peças num painel branco e o link no rodapé. A cena fica com a altura que
- * sobra; nomes longos quebram de linha (story) ou terminam em "…".
+ * Posições de tudo no card: a marca e o título do setup (se houver) no alto,
+ * a cena no meio, a lista das peças num painel branco e o link no rodapé. A
+ * cena fica com a altura que sobra; títulos e nomes longos quebram de linha
+ * (story) ou terminam em "…".
  */
 export function layoutShareCard(
   format: ShareCardFormat,
@@ -134,6 +147,9 @@ export function layoutShareCard(
     font: cardFont(700, m.brandSize),
     color: CARD_COLORS.accent,
   });
+
+  const title = titleTexts(content.title ?? null, m, innerWidth, m.margin + brandHeight, measure);
+  texts.push(...title.texts);
 
   const linkHeight = Math.round(m.linkSize * LINE_HEIGHT);
   const footerTop = height - m.margin - linkHeight;
@@ -155,7 +171,7 @@ export function layoutShareCard(
     texts.push(...list.texts.map((text) => ({ ...text, x: text.x + panel.x, y: text.y + panel.y })));
   }
 
-  const sceneTop = m.margin + brandHeight + m.gap;
+  const sceneTop = m.margin + brandHeight + title.height + m.gap;
   const sceneBottom = (panel ? panel.y : footerTop) - m.gap;
   return {
     width,
@@ -170,6 +186,27 @@ export function layoutShareCard(
     panel,
     texts,
   };
+}
+
+/** As linhas do título a partir de `top`, e a altura que ocupam (0 sem título). */
+function titleTexts(
+  title: string | null,
+  m: Metrics,
+  innerWidth: number,
+  top: number,
+  measure: MeasureText,
+): { height: number; texts: CardText[] } {
+  if (title === null) return { height: 0, texts: [] };
+  const font = cardFont(700, m.titleSize);
+  const lines = wrapText(title, innerWidth, m.titleMaxLines, font, measure);
+  const texts = lines.map((line, index) => ({
+    text: line,
+    x: m.margin,
+    y: top + (index + 0.5) * m.titleLineHeight,
+    font,
+    color: CARD_COLORS.text,
+  }));
+  return { height: lines.length * m.titleLineHeight, texts };
 }
 
 /** "Veja em 3D em" e o link logo depois; link longo demais termina em "…". */

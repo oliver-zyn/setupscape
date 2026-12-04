@@ -9,7 +9,8 @@ export const MAX_OG_PARTS = 4;
 export const OG_GENERIC_HEADLINE = "Monte o setup dos sonhos em 3D";
 
 export type OgCardContent =
-  | { kind: "setup"; parts: CardPart[] }
+  /** `title`: o título dado ao setup, já limpo por `toOgText`; null sem título. */
+  | { kind: "setup"; title: string | null; parts: CardPart[] }
   /** Setup inexistente, expirado ou que não deu para ler: a imagem do site. */
   | { kind: "generic" };
 
@@ -17,7 +18,8 @@ export type OgCardContent =
  * O que a imagem Open Graph do setup mostra. Nunca lança: se abrir os
  * repositórios (`getDeps`) ou ler o setup falhar, a prévia sai genérica em vez
  * de quebrar. Os textos já vêm só com caracteres que a fonte do `next/og`
- * desenha (veja `toOgText`); peça cujo nome fica vazio dá lugar à próxima.
+ * desenha (veja `toOgText`); peça cujo nome fica vazio dá lugar à próxima e
+ * título que fica vazio (só emoji, por exemplo) vira null.
  */
 export async function loadOgCardContent(
   slug: string,
@@ -36,5 +38,6 @@ export async function loadOgCardContent(
   const parts = cardParts(data.setup.cena, (id) => byId.get(id), MAX_OG_PARTS, toOgText).map(
     (part) => ({ ...part, label: toOgText(part.label) }),
   );
-  return { kind: "setup", parts };
+  const title = toOgText(data.setup.titulo ?? "");
+  return { kind: "setup", title: title === "" ? null : title, parts };
 }

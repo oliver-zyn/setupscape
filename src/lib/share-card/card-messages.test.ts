@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cardHint, cardStatusMessage, type CardStatus } from "./card-messages";
 
-const READY = "PNG com a cena na vista escolhida, as peças principais e o link.";
+const READY = "PNG com a cena na vista e na luz escolhidas, as peças principais e o link.";
 
 describe("cardHint", () => {
   it("pronto: diz o que o card traz", () => {

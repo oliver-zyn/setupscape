@@ -17,6 +17,7 @@ import {
   ownerIdOrThrow,
   parseStoredSetup,
   sceneForStorageOrThrow,
+  titleForStorageOrThrow,
   toPublicSetup,
   type SetupMutationResult,
   type SetupRecord,
@@ -130,8 +131,13 @@ export function createFileSetupRepository(options: FileSetupRepositoryOptions): 
     await writeFileAtomic(file, `${JSON.stringify(content, null, 2)}\n`);
   }
 
+  /** Slug livre também entre os registros inválidos, que continuam no arquivo. */
   function uniqueSlug(state: StoreState): string {
     const taken = new Set(state.setups.map((setup) => setup.slug));
+    for (const raw of state.ignored) {
+      const slug = (raw as { slug?: unknown } | null)?.slug;
+      if (typeof slug === "string") taken.add(slug);
+    }
     for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt += 1) {
       const slug = generateSlug();
       if (!taken.has(slug)) return slug;
@@ -146,6 +152,7 @@ export function createFileSetupRepository(options: FileSetupRepositoryOptions): 
   return {
     async create(input) {
       const cena = sceneForStorageOrThrow(input.cena);
+      const titulo = titleForStorageOrThrow(input.titulo);
       const donoId = input.dono_id === null ? null : ownerIdOrThrow(input.dono_id);
       const segredo = donoId === null ? generateEditSecret() : null;
       return run(async (state) => {
@@ -155,6 +162,7 @@ export function createFileSetupRepository(options: FileSetupRepositoryOptions): 
           slug: uniqueSlug(state),
           dono_id: donoId,
           segredo_hash: segredo === null ? null : hashEditSecret(segredo),
+          titulo,
           cena,
           expira_em: computeExpiration(donoId, created),
           criado_em: created.toISOString(),

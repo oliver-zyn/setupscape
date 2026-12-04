@@ -12,7 +12,9 @@ import {
 } from "@/lib/setups/edit-cookie";
 import {
   SCENE_FIELD,
+  TITLE_FIELD,
   fitsInSceneLimit,
+  readSaveTitle,
   type ClaimSetupState,
   type SaveSetupState,
 } from "@/lib/setups/save-form";
@@ -20,8 +22,10 @@ import { validateSceneForStorage } from "@/lib/setups/setup";
 import { setupPath } from "@/lib/setups/share-path";
 
 /**
- * Botão "Salvar e compartilhar": grava a cena como um setup novo e vai para o
- * link público. O tamanho é conferido antes do JSON.parse. Com sessão, o
+ * Botão "Salvar e compartilhar": grava a cena (e o título opcional, fora da
+ * cena) como um setup novo e vai para o link público. O título passa pela
+ * mesma regra do navegador; o tamanho da cena é conferido antes do
+ * JSON.parse. Com sessão, o
  * setup é da conta e não expira; sem sessão, expira em 7 dias e o segredo de
  * edição vai para um cookie httpOnly deste navegador (nunca na URL nem no HTML).
  * O navegador guarda no máximo MAX_EDIT_COOKIES segredos: os mais antigos saem.
@@ -30,6 +34,8 @@ export async function saveSetupAction(
   _previous: SaveSetupState,
   formData: FormData,
 ): Promise<SaveSetupState> {
+  const title = readSaveTitle(formData.get(TITLE_FIELD));
+  if (!title.ok) return { status: title.status };
   const raw = formData.get(SCENE_FIELD);
   if (typeof raw !== "string") return { status: "invalid" };
   if (!fitsInSceneLimit(raw)) return { status: "too_large" };
@@ -50,6 +56,7 @@ export async function saveSetupAction(
     const { setup, segredo } = await getSetupRepository().create({
       cena: parsed.scene,
       dono_id: user?.id ?? null,
+      titulo: title.titulo,
     });
     slug = setup.slug;
     const cookieName = editCookieName(slug);

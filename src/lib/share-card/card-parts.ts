@@ -17,17 +17,36 @@ export const MAX_CARD_PARTS = 5;
 interface Candidate {
   produtoId: string | undefined;
   quantity: number;
+  /** Menor entra primeiro no card quando não cabem todas. */
+  priority: number;
 }
+
+/** Quanto cada peça diz sobre o setup: decide quais entram quando não cabem todas. */
+const PRIORITY = {
+  gpu: 0,
+  cpu: 1,
+  monitor: 2,
+  teclado: 3,
+  mouse: 4,
+  cadeira: 5,
+  gabinete: 6,
+  ram: 7,
+  armazenamento: 8,
+  fonte: 9,
+  extra: 10,
+} as const;
 
 type ItemOf<S extends SceneItem["slot"]> = Extract<SceneItem, { slot: S }>;
 
 /**
- * As peças que mais dizem sobre o setup, na ordem em que aparecem no card:
- * placa de vídeo, processador, monitor, teclado, mouse e, para completar
- * quando faltar alguma, cadeira, gabinete, memória, armazenamento, fonte e
- * extras. Peça que o catálogo não tem fica de fora e a próxima entra no lugar.
- * `cleanName` limpa o nome antes do "2×" (a imagem Open Graph passa
- * `toOgText`); peça cujo nome fica vazio também dá lugar à próxima.
+ * As peças que mais dizem sobre o setup: placa de vídeo, processador,
+ * monitor, teclado, mouse e, para completar quando faltar alguma, cadeira,
+ * gabinete, memória, armazenamento, fonte e extras. No card elas saem na
+ * ordem da lista de peças da página (`buildPartsList`: gabinete, processador,
+ * placa de vídeo, memória, armazenamento, fonte, monitor, teclado, mouse,
+ * cadeira, extras). Peça que o catálogo não tem fica de fora e a próxima
+ * entra no lugar. `cleanName` limpa o nome antes do "2×" (a imagem Open
+ * Graph passa `toOgText`); peça cujo nome fica vazio também dá lugar à próxima.
  */
 export function cardParts(
   scene: Scene,
@@ -37,33 +56,43 @@ export function cardParts(
 ): CardPart[] {
   const pc = findItem(scene, "pc");
   const monitor = findItem(scene, "monitor");
+  // Na ordem da lista de peças.
   const candidates: Candidate[] = [
-    { produtoId: pc?.config.gpu, quantity: 1 },
-    { produtoId: pc?.config.cpu, quantity: 1 },
-    { produtoId: monitor?.produto_id, quantity: monitor?.quantidade ?? 1 },
-    { produtoId: findItem(scene, "teclado")?.produto_id, quantity: 1 },
-    { produtoId: findItem(scene, "mouse")?.produto_id, quantity: 1 },
-    { produtoId: findItem(scene, "cadeira")?.produto_id, quantity: 1 },
-    { produtoId: pc?.produto_id, quantity: 1 },
-    { produtoId: pc?.config.ram, quantity: 1 },
+    { produtoId: pc?.produto_id, quantity: 1, priority: PRIORITY.gabinete },
+    { produtoId: pc?.config.cpu, quantity: 1, priority: PRIORITY.cpu },
+    { produtoId: pc?.config.gpu, quantity: 1, priority: PRIORITY.gpu },
+    { produtoId: pc?.config.ram, quantity: 1, priority: PRIORITY.ram },
     ...countRepeated(pc?.config.armazenamento ?? []).map(([produtoId, quantity]) => ({
       produtoId,
       quantity,
+      priority: PRIORITY.armazenamento,
     })),
-    { produtoId: pc?.config.fonte, quantity: 1 },
+    { produtoId: pc?.config.fonte, quantity: 1, priority: PRIORITY.fonte },
+    {
+      produtoId: monitor?.produto_id,
+      quantity: monitor?.quantidade ?? 1,
+      priority: PRIORITY.monitor,
+    },
+    { produtoId: findItem(scene, "teclado")?.produto_id, quantity: 1, priority: PRIORITY.teclado },
+    { produtoId: findItem(scene, "mouse")?.produto_id, quantity: 1, priority: PRIORITY.mouse },
+    { produtoId: findItem(scene, "cadeira")?.produto_id, quantity: 1, priority: PRIORITY.cadeira },
     ...scene.itens
       .filter((item) => item.slot === "extra")
-      .map((item) => ({ produtoId: item.produto_id, quantity: 1 })),
+      .map((item) => ({ produtoId: item.produto_id, quantity: 1, priority: PRIORITY.extra })),
   ];
-  return candidates
-    .flatMap(({ produtoId, quantity }) => {
-      const product = produtoId === undefined ? undefined : lookup(produtoId);
-      const name = product ? cleanName(displayName(product)) : "";
-      if (!product || name === "") return [];
-      const prefix = quantity > 1 ? `${quantity}× ` : "";
-      return [{ label: CATEGORIES[product.categoria].label, name: `${prefix}${name}` }];
-    })
-    .slice(0, Math.max(0, max));
+  const available = candidates.flatMap(({ produtoId, quantity, priority }) => {
+    const product = produtoId === undefined ? undefined : lookup(produtoId);
+    const name = product ? cleanName(displayName(product)) : "";
+    if (!product || name === "") return [];
+    const prefix = quantity > 1 ? `${quantity}× ` : "";
+    const part: CardPart = { label: CATEGORIES[product.categoria].label, name: `${prefix}${name}` };
+    return [{ part, priority }];
+  });
+  // O sort é estável: entre prioridades iguais (extras, armazenamentos) vale a ordem da lista.
+  const chosen = new Set(
+    [...available].sort((a, b) => a.priority - b.priority).slice(0, Math.max(0, max)),
+  );
+  return available.filter((entry) => chosen.has(entry)).map((entry) => entry.part);
 }
 
 function findItem<S extends SceneItem["slot"]>(scene: Scene, slot: S): ItemOf<S> | undefined {

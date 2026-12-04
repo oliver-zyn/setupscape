@@ -6,6 +6,11 @@ export interface CreateSetupInput {
   cena: Scene;
   /** null para quem não tem conta: o setup expira em 7 dias. */
   dono_id: string | null;
+  /**
+   * Título opcional, normalizado na gravação (`normalizeSetupTitle`); ausente,
+   * vazio ou só espaços: sem título. Inválido lança SetupValidationError.
+   */
+  titulo?: string | null;
 }
 
 export interface CreateSetupResult {
@@ -68,7 +73,9 @@ export function normalizeListOptions(options: ListByOwnerOptions = {}) {
  * - O registro interno (id, dono_id, segredo_hash) nunca sai daqui: toda
  *   resposta traz só `PublicSetup` (veja `toPublicSetup`).
  * - Toda cena gravada passa por `validateSceneForStorage` (parseScene e limite
- *   de 16 KB); cena ou dono_id inválidos lançam SetupValidationError.
+ *   de 16 KB) e o título por `normalizeSetupTitle`; cena, título ou dono_id
+ *   inválidos lançam SetupValidationError. `update` troca só a cena: o título
+ *   fica como foi criado.
  * - Setup expirado se comporta como inexistente em leituras e alterações, até
  *   `deleteExpired` apagá-lo de fato.
  * - A checagem de dono fica aqui, junto da gravação: `update` e `claim`

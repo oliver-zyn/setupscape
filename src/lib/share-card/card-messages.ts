@@ -22,7 +22,7 @@ export const CARD_ERROR_MESSAGE = "Não deu para gerar o card. Tente de novo.";
  * enquanto o card é gerado: esse aviso vai na região de status.
  */
 export function cardHint({ snapshotReady, sceneFailed }: CardSceneState): string {
-  if (snapshotReady) return "PNG com a cena na vista escolhida, as peças principais e o link.";
+  if (snapshotReady) return "PNG com a cena na vista e na luz escolhidas, as peças principais e o link.";
   return sceneFailed
     ? "O card precisa da cena 3D, que não abriu neste navegador."
     : "O card usa a cena 3D: espere ela carregar.";

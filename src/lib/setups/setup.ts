@@ -3,19 +3,23 @@ import { parseScene, type ParseSceneResult, type Scene } from "../scene/schema";
 import { EDIT_SECRET_HASH_PATTERN } from "./edit-secret";
 import { MAX_SCENE_BYTES } from "./scene-size";
 import { SLUG_PATTERN } from "./slug";
+import { isNormalizedSetupTitle, normalizeSetupTitle } from "./title";
 
 /**
  * Registro interno de um setup salvo: nunca sai do repositório (veja
  * PublicSetup). Guarda só a cena (referências a peças, nunca cópias). Datas
  * em ISO 8601 UTC. Sem dono, `expira_em` é a criação + 7 dias e
  * `segredo_hash` guarda o SHA-256 do segredo de edição (null depois de
- * assumido); com dono, os dois são null e o setup não expira.
+ * assumido); com dono, os dois são null e o setup não expira. O título fica
+ * no registro, fora da cena (setups antigos não têm: null).
  */
 export interface SetupRecord {
   id: string;
   slug: string;
   dono_id: string | null;
   segredo_hash: string | null;
+  /** Título opcional, já normalizado por `normalizeSetupTitle`. */
+  titulo: string | null;
   cena: Scene;
   expira_em: string | null;
   criado_em: string;
@@ -25,6 +29,7 @@ export interface SetupRecord {
 /** O que sai do repositório: sem id, dono nem hash do segredo. */
 export interface PublicSetup {
   slug: string;
+  titulo: string | null;
   cena: Scene;
   expira_em: string | null;
   criado_em: string;
@@ -34,6 +39,7 @@ export interface PublicSetup {
 export function toPublicSetup(record: SetupRecord): PublicSetup {
   return {
     slug: record.slug,
+    titulo: record.titulo,
     cena: record.cena,
     expira_em: record.expira_em,
     criado_em: record.criado_em,
@@ -90,6 +96,13 @@ export function sceneForStorageOrThrow(input: unknown): Scene {
   return result.scene;
 }
 
+/** Normaliza o título (veja `normalizeSetupTitle`) e lança se ele não puder ser gravado. */
+export function titleForStorageOrThrow(input: unknown): string | null {
+  const result = normalizeSetupTitle(input);
+  if (!result.ok) throw new SetupValidationError(`título inválido: ${result.reason}`);
+  return result.titulo;
+}
+
 export function ownerIdOrThrow(input: unknown): string {
   const result = OwnerIdSchema.safeParse(input);
   if (!result.success) throw new SetupValidationError("dono_id inválido");
@@ -102,6 +115,13 @@ const StoredSetupSchema = z
     slug: z.string().regex(SLUG_PATTERN),
     dono_id: OwnerIdSchema.nullable(),
     segredo_hash: z.string().regex(EDIT_SECRET_HASH_PATTERN).nullable(),
+    // Ausente nos setups gravados antes do título: vira null.
+    titulo: z
+      .string()
+      .refine(isNormalizedSetupTitle, "título fora do formato")
+      .nullable()
+      .optional()
+      .transform((value) => value ?? null),
     cena: z.unknown(),
     expira_em: z.iso.datetime().nullable(),
     criado_em: z.iso.datetime(),

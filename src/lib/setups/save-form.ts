@@ -1,7 +1,15 @@
 /** Estados e textos do botão "Salvar e compartilhar" e do "Guardar na minha conta". */
 import { MAX_SCENE_BYTES } from "./scene-size";
+import { SETUP_TITLE_MAX_LENGTH, normalizeSetupTitle } from "./title";
 
-export type SaveSetupStatus = "idle" | "empty" | "too_large" | "invalid" | "failed";
+export type SaveSetupStatus =
+  | "idle"
+  | "empty"
+  | "too_large"
+  | "invalid"
+  | "title_too_long"
+  | "title_invalid"
+  | "failed";
 
 export interface SaveSetupState {
   status: SaveSetupStatus;
@@ -11,6 +19,23 @@ export const INITIAL_SAVE_SETUP_STATE: SaveSetupState = { status: "idle" };
 
 /** Campo do formulário com a cena em JSON. */
 export const SCENE_FIELD = "cena";
+
+/** Campo do formulário com o título opcional do setup. */
+export const TITLE_FIELD = "titulo";
+
+export type SaveTitleResult =
+  | { ok: true; titulo: string | null }
+  | { ok: false; status: "title_too_long" | "title_invalid" };
+
+/**
+ * O título do formulário pela regra de `normalizeSetupTitle`, com o estado
+ * de erro do botão. Vale no navegador (antes de mandar) e na action.
+ */
+export function readSaveTitle(input: unknown): SaveTitleResult {
+  const result = normalizeSetupTitle(input);
+  if (result.ok) return result;
+  return { ok: false, status: result.reason === "too_long" ? "title_too_long" : "title_invalid" };
+}
 
 /**
  * A cena em JSON cabe no limite de bytes (UTF-8)? Vale no navegador, antes de
@@ -27,6 +52,8 @@ export const SAVE_SETUP_MESSAGES: Record<Exclude<SaveSetupStatus, "idle">, strin
   empty: "Escolha pelo menos uma peça antes de salvar.",
   too_large: "Este setup passou do tamanho que dá para salvar. Tire alguns itens e tente de novo.",
   invalid: "Não deu para salvar: o setup tem dados inválidos. Recarregue a página e tente de novo.",
+  title_too_long: `O título pode ter até ${SETUP_TITLE_MAX_LENGTH} caracteres.`,
+  title_invalid: "O título tem caracteres invisíveis ou de controle. Apague e digite de novo.",
   failed: "Não deu para salvar agora. Tente de novo em instantes.",
 };
 

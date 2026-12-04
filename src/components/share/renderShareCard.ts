@@ -10,15 +10,18 @@ import type { SceneSnapshot } from "@/components/scene/SceneCapture";
 
 interface RenderShareCardInput {
   format: ShareCardFormat;
+  /** Título do setup, abaixo da marca; null sem título. */
+  title: string | null;
   parts: readonly CardPart[];
   /** Link curto que aparece no rodapé. */
   link: string;
   snapshot: SceneSnapshot;
 }
 
-/** Compõe o card num canvas 2D (cena capturada, marca, peças e link) e devolve o PNG. */
+/** Compõe o card num canvas 2D (marca, título, cena capturada, peças e link) e devolve o PNG. */
 export async function renderShareCard({
   format,
+  title,
   parts,
   link,
   snapshot,
@@ -29,7 +32,7 @@ export async function renderShareCard({
   const context = canvas.getContext("2d");
   if (!context) throw new Error("O navegador não deu um canvas 2D para o card.");
 
-  const layout = layoutShareCard(format, { parts, link }, (text, font) => {
+  const layout = layoutShareCard(format, { title, parts, link }, (text, font) => {
     context.font = font;
     return context.measureText(text).width;
   });

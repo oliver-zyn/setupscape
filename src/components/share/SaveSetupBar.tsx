@@ -6,9 +6,13 @@ import {
   INITIAL_SAVE_SETUP_STATE,
   SAVE_SETUP_MESSAGES,
   SCENE_FIELD,
+  TITLE_FIELD,
   fitsInSceneLimit,
+  readSaveTitle,
+  type SaveSetupState,
   type SaveSetupStatus,
 } from "@/lib/setups/save-form";
+import { SETUP_TITLE_MAX_LENGTH } from "@/lib/setups/title";
 import { useSceneStore, useSceneStoreApi } from "@/store/SceneStoreProvider";
 import styles from "./share.module.css";
 
@@ -17,33 +21,80 @@ interface SaveSetupBarProps {
   signedIn: boolean;
 }
 
+const TITLE_ERRORS: readonly SaveSetupStatus[] = ["title_too_long", "title_invalid"];
+
 /**
- * "Salvar e compartilhar": manda a cena do store em JSON e, se der certo, a
- * action leva para o link público. Sem peças, o botão fica desativado e o
- * texto ao lado diz por quê. Cena grande demais nem sai do navegador.
+ * "Salvar e compartilhar": manda a cena do store em JSON e o título opcional
+ * e, se der certo, a action leva para o link público. Sem peças, o botão fica
+ * desativado e o texto ao lado diz por quê. Cena grande demais ou título fora
+ * da regra nem saem do navegador (a action confere de novo).
  */
 export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
   const store = useSceneStoreApi();
   const empty = useSceneStore((state) => state.scene.itens.length === 0);
   const [state, dispatch, pending] = useActionState(saveSetupAction, INITIAL_SAVE_SETUP_STATE);
   const [clientStatus, setClientStatus] = useState<SaveSetupStatus>("idle");
+  // Resposta do servidor que a pessoa já corrigiu editando o título: deixa de aparecer.
+  const [dismissedState, setDismissedState] = useState<SaveSetupState | null>(null);
+  // Controlado: o React limpa campos não controlados depois da action, e um erro apagaria o título.
+  const [title, setTitle] = useState("");
   const hintId = useId();
-  const status = clientStatus === "idle" ? state.status : clientStatus;
+  const titleId = useId();
+  const titleHintId = useId();
+  const errorId = useId();
+  const serverStatus = state === dismissedState ? "idle" : state.status;
+  const status = clientStatus === "idle" ? serverStatus : clientStatus;
+  const titleError = TITLE_ERRORS.includes(status);
+
+  function editTitle(value: string) {
+    setTitle(value);
+    if (!titleError) return;
+    setClientStatus("idle");
+    setDismissedState(state);
+  }
 
   /** A cena entra na hora do envio: sempre a versão atual do store. */
   function submit(formData: FormData) {
+    const parsedTitle = readSaveTitle(title);
+    if (!parsedTitle.ok) {
+      setClientStatus(parsedTitle.status);
+      return;
+    }
     const json = JSON.stringify(store.getState().scene);
     if (!fitsInSceneLimit(json)) {
       setClientStatus("too_large");
       return;
     }
     setClientStatus("idle");
+    formData.set(TITLE_FIELD, parsedTitle.titulo ?? "");
     formData.set(SCENE_FIELD, json);
     dispatch(formData);
   }
 
   return (
     <form action={submit} className={styles.saveBar}>
+      <div className={styles.titleField}>
+        <label htmlFor={titleId} className={styles.titleLabel}>
+          Título (opcional)
+        </label>
+        <input
+          id={titleId}
+          name={TITLE_FIELD}
+          type="text"
+          className={styles.titleInput}
+          value={title}
+          onChange={(event) => editTitle(event.target.value)}
+          placeholder="Ex.: Meu canto de jogo"
+          autoComplete="off"
+          enterKeyHint="send"
+          aria-invalid={titleError || undefined}
+          aria-describedby={titleError ? `${titleHintId} ${errorId}` : titleHintId}
+        />
+        {/* Sem maxLength: ele conta unidades UTF-16 e cortaria emoji em silêncio; quem barra é readSaveTitle. */}
+        <p id={titleHintId} className={styles.hint}>
+          Até {SETUP_TITLE_MAX_LENGTH} caracteres.
+        </p>
+      </div>
       <button
         type="submit"
         className={styles.primaryButton}
@@ -56,7 +107,7 @@ export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
         <p id={hintId} className={styles.hint}>
           {saveHint(empty, signedIn)}
         </p>
-        <p className={styles.error} role="alert">
+        <p id={errorId} className={styles.error} role="alert">
           {status === "idle" ? "" : SAVE_SETUP_MESSAGES[status]}
         </p>
       </div>

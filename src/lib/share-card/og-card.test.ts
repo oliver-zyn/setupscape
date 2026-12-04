@@ -58,6 +58,7 @@ const SCENE: Scene = {
 function setup(cena: Scene): PublicSetup {
   return {
     slug: "Ab3dE9xYz1",
+    titulo: null,
     cena,
     expira_em: null,
     criado_em: "2026-12-04T12:00:00.000Z",
@@ -73,13 +74,25 @@ describe("loadOgCardContent", () => {
     expect(MAX_OG_PARTS).toBe(4);
     expect(content).toEqual({
       kind: "setup",
+      title: null,
       parts: [
-        { label: "Placa de vídeo", name: "GeForce RTX 4070" },
         { label: "Processador", name: "Ryzen 7 7800X3D" },
+        { label: "Placa de vídeo", name: "GeForce RTX 4070" },
         { label: "Monitor", name: "Monitor de 27″ com ção" },
         { label: "Teclado", name: "Teclado mecânico" },
       ],
     });
+  });
+
+  it("traz o título do setup limpo para a fonte; só com glifos fora dela, fica sem título", async () => {
+    const titled = (titulo: string) => ({
+      getBySlug: vi.fn(async () => ({ ...setup(SCENE), titulo })),
+    });
+    const load = (titulo: string) =>
+      loadOgCardContent("Ab3dE9xYz1", () => ({ setups: titled(titulo), catalog }));
+    expect(await load("Meu canto ✨ noturno")).toMatchObject({ kind: "setup", title: "Meu canto noturno" });
+    expect(await load("Estação ção")).toMatchObject({ title: "Estação ção" });
+    expect(await load("🎮🎮")).toMatchObject({ kind: "setup", title: null });
   });
 
   it("limpa o nome que tem caractere fora da fonte", async () => {
@@ -90,6 +103,7 @@ describe("loadOgCardContent", () => {
     const content = await loadOgCardContent("Ab3dE9xYz1", () => ({ setups: found(scene), catalog }));
     expect(content).toEqual({
       kind: "setup",
+      title: null,
       parts: [
         { label: "Gabinete", name: "Lian Li O11 Dynamic" },
         { label: "Memória RAM", name: "TEAMGROUP T-Force DELTA RGB" },
@@ -103,7 +117,7 @@ describe("loadOgCardContent", () => {
       itens: [{ slot: "cadeira", produto_id: "cadeira-que-saiu" }],
     };
     const content = await loadOgCardContent("Ab3dE9xYz1", () => ({ setups: found(scene), catalog }));
-    expect(content).toEqual({ kind: "setup", parts: [] });
+    expect(content).toEqual({ kind: "setup", title: null, parts: [] });
   });
 
   it("setup inexistente ou expirado dá a imagem genérica", async () => {
@@ -313,11 +327,12 @@ describe("loadOgCardContent: nomes vazios, limite e getDeps", () => {
     );
     expect(content).toEqual({
       kind: "setup",
+      title: null,
       parts: [
+        { label: "Gabinete", name: "Lian Li O11 Dynamic" },
         { label: "Monitor", name: "LG UltraGear 27" },
         { label: "Mouse", name: "Logitech G Pro" },
         { label: "Cadeira", name: "Cadeira gamer" },
-        { label: "Gabinete", name: "Lian Li O11 Dynamic" },
       ],
     });
   });
@@ -356,6 +371,7 @@ describe("loadOgCardContent: nomes vazios, limite e getDeps", () => {
     };
     expect(await loadOgCardContent("Ab3dE9xYz1", () => ({ setups: found(scene), catalog: only }))).toEqual({
       kind: "setup",
+      title: null,
       parts: [],
     });
   });
@@ -363,16 +379,19 @@ describe("loadOgCardContent: nomes vazios, limite e getDeps", () => {
   it("monitor repetido cujo nome some na limpeza também é pulado (não sobra só \"2×\")", async () => {
     const content = await load(sceneWith({ monitor: "monitor-vazio", quantidade: 2 }));
     expect(content.kind === "setup" && content.parts.map((part) => part.label)).toEqual([
-      "Mouse",
-      "Cadeira",
       "Gabinete",
       "Memória RAM",
+      "Mouse",
+      "Cadeira",
     ]);
   });
 
   it("monitor repetido com nome desenhável mantém o \"2×\" na frente", async () => {
     const content = await load(sceneWith({ monitor: "monitor", quantidade: 2 }));
-    expect(content.kind === "setup" && content.parts[0]).toEqual({ label: "Monitor", name: "2× LG UltraGear 27" });
+    expect(content.kind === "setup" && content.parts.find((part) => part.label === "Monitor")).toEqual({
+      label: "Monitor",
+      name: "2× LG UltraGear 27",
+    });
   });
 
   it.each([
@@ -393,5 +412,30 @@ describe("loadOgCardContent: nomes vazios, limite e getDeps", () => {
     expect(getDeps).toHaveBeenCalledOnce();
     await pending;
     expect(getDeps).toHaveBeenCalledOnce();
+  });
+});
+
+describe("loadOgCardContent: título com HTML, emoji e acentos combinados", () => {
+  const load = (titulo: string) =>
+    loadOgCardContent("Ab3dE9xYz1", () => ({
+      setups: { getBySlug: vi.fn(async () => ({ ...setup(SCENE), titulo })) },
+      catalog,
+    }));
+
+  it("HTML chega à imagem como texto, igual ao que a pessoa digitou (o JSX escapa)", async () => {
+    const html = `<script>alert("x")</script> & <b>oi</b>`;
+    expect(await load(html)).toMatchObject({ kind: "setup", title: html });
+  });
+
+  it("acento combinado vira a letra acentuada que a fonte tem; emoji sai sem deixar espaço duplo", async () => {
+    expect(await load("Cafe\u0301 🎮 da noite ça\u0303o")).toMatchObject({
+      kind: "setup",
+      title: "Café da noite ção",
+    });
+  });
+
+  it("título no limite (60 caracteres) cabe inteiro, sem reticências", async () => {
+    const max = "á".repeat(60);
+    expect(await load(max)).toMatchObject({ title: max });
   });
 });

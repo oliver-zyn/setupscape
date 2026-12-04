@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { getCatalogRepository, getSetupRepository } from "@/lib/server/repositories";
 import type { CardPart } from "@/lib/share-card/card-parts";
 import { CARD_BRAND, CARD_COLORS } from "@/lib/share-card/layout";
-import { SHARED_SETUP_TITLE } from "@/lib/share-card/metadata";
+import { sharedSetupHeading } from "@/lib/share-card/metadata";
 import { loadOgCardContent, OG_GENERIC_HEADLINE } from "@/lib/share-card/og-card";
 import { SITE_DESCRIPTION } from "@/lib/site";
 
@@ -28,7 +28,11 @@ export default async function Image({ params }: { params: Promise<{ slug: string
     catalog: getCatalogRepository(),
   }));
   return new ImageResponse(
-    content.kind === "setup" ? <SetupCard parts={content.parts} /> : <GenericCard />,
+    content.kind === "setup" ? (
+      <SetupCard title={content.title} parts={content.parts} />
+    ) : (
+      <GenericCard />
+    ),
     { ...size, headers: { "cache-control": CACHE_CONTROL } },
   );
 }
@@ -55,10 +59,22 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function SetupCard({ parts }: { parts: readonly CardPart[] }) {
+/** O título dado ao setup (ou "Setup compartilhado") e as peças principais. */
+function SetupCard({ title, parts }: { title: string | null; parts: readonly CardPart[] }) {
   return (
     <Frame>
-      <div style={{ marginTop: 28, fontSize: 68, letterSpacing: -1.5 }}>{SHARED_SETUP_TITLE}</div>
+      <div
+        style={{
+          marginTop: 28,
+          fontSize: 68,
+          letterSpacing: -1.5,
+          overflow: "hidden",
+          whiteSpace: "nowrap",
+          textOverflow: "ellipsis",
+        }}
+      >
+        {sharedSetupHeading(title)}
+      </div>
       {parts.length === 0 ? (
         <div style={{ marginTop: 20, fontSize: 32, color: CARD_COLORS.muted }}>
           {SITE_DESCRIPTION}

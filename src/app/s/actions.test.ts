@@ -42,7 +42,9 @@ const { claimSetupAction, saveSetupAction } = await import("./actions");
 const { getSessionRepository, getSetupRepository, getUserRepository } = await import(
   "@/lib/server/repositories"
 );
-const { INITIAL_SAVE_SETUP_STATE, SCENE_FIELD } = await import("@/lib/setups/save-form");
+const { INITIAL_SAVE_SETUP_STATE, SCENE_FIELD, TITLE_FIELD } = await import(
+  "@/lib/setups/save-form"
+);
 const { SESSION_COOKIE_NAME } = await import("@/lib/auth/session-cookie");
 const { EDIT_SECRET_PATTERN } = await import("@/lib/setups/edit-secret");
 const { ANONYMOUS_SETUP_TTL_MS } = await import("@/lib/setups/expiration");
@@ -202,6 +204,48 @@ describe("saveSetupAction sem sessão", () => {
     for (const name of old) jar.set(name, { value: "s".repeat(43) });
     const slug = await saveAndGetSlug();
     expect(editCookies().map(([name]) => name)).toEqual([...old, `${EDIT_PREFIX}${slug}`]);
+  });
+});
+
+describe("saveSetupAction: título opcional", () => {
+  function titledForm(titulo: string): FormData {
+    const data = sceneForm(JSON.stringify(SCENE));
+    data.set(TITLE_FIELD, titulo);
+    return data;
+  }
+
+  it("grava o título normalizado no setup, fora da cena", async () => {
+    const result = await settle(saveSetupAction(INITIAL_SAVE_SETUP_STATE, titledForm("  Meu   canto ")));
+    if (!("redirect" in result)) throw new Error("esperava redirecionar");
+    const slug = result.redirect.replace("/s/", "");
+    const setup = await getSetupRepository().getBySlug(slug);
+    expect(setup?.titulo).toBe("Meu canto");
+    expect(JSON.stringify(setup?.cena)).not.toContain("Meu canto");
+  });
+
+  it("sem o campo, ou com ele vazio, salva sem título", async () => {
+    const slug = await saveAndGetSlug();
+    expect((await getSetupRepository().getBySlug(slug))?.titulo).toBeNull();
+    const blank = await settle(saveSetupAction(INITIAL_SAVE_SETUP_STATE, titledForm("   ")));
+    if (!("redirect" in blank)) throw new Error("esperava redirecionar");
+    expect((await getSetupRepository().getBySlug(blank.redirect.slice(3)))?.titulo).toBeNull();
+  });
+
+  it("título longo ou com caractere de controle não salva nada nem deixa cookie", async () => {
+    const create = vi.spyOn(getSetupRepository(), "create");
+    expect(await saveSetupAction(INITIAL_SAVE_SETUP_STATE, titledForm("a".repeat(61)))).toEqual({
+      status: "title_too_long",
+    });
+    expect(await saveSetupAction(INITIAL_SAVE_SETUP_STATE, titledForm("Meu‮canto"))).toEqual({
+      status: "title_invalid",
+    });
+    const withFile = sceneForm(JSON.stringify(SCENE));
+    withFile.set(TITLE_FIELD, new Blob(["Meu canto"]));
+    expect(await saveSetupAction(INITIAL_SAVE_SETUP_STATE, withFile)).toEqual({
+      status: "title_invalid",
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(editCookies()).toEqual([]);
   });
 });
 
@@ -636,4 +680,59 @@ describe("claimSetupAction: bordas", () => {
       expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
     },
   );
+});
+
+describe("saveSetupAction: título vindo do formulário, bordas", () => {
+  function titledForm(titulo: string): FormData {
+    const data = sceneForm(JSON.stringify(SCENE));
+    data.set(TITLE_FIELD, titulo);
+    return data;
+  }
+
+  async function savedTitle(titulo: string): Promise<string | null | undefined> {
+    const result = await settle(saveSetupAction(INITIAL_SAVE_SETUP_STATE, titledForm(titulo)));
+    if (!("redirect" in result)) throw new Error(`esperava redirecionar: ${JSON.stringify(result)}`);
+    return (await getSetupRepository().getBySlug(result.redirect.slice("/s/".length)))?.titulo;
+  }
+
+  it("60 emoji (120 unidades UTF-16) passam: o limite é em pontos de código, como no navegador", async () => {
+    const emoji = "🎮".repeat(60);
+    expect(emoji.length).toBe(120);
+    expect(await savedTitle(emoji)).toBe(emoji);
+  });
+
+  it("61 pontos de código com emoji e acento combinado: title_too_long, nada gravado", async () => {
+    const create = vi.spyOn(getSetupRepository(), "create");
+    const long = `${"e\u0301".repeat(30)}🎮`;
+    expect(await saveSetupAction(INITIAL_SAVE_SETUP_STATE, titledForm(long))).toEqual({
+      status: "title_too_long",
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(editCookies()).toEqual([]);
+  });
+
+  it("título enorme (forjado fora do formulário) é recusado sem gravar, não cortado", async () => {
+    const create = vi.spyOn(getSetupRepository(), "create");
+    expect(await saveSetupAction(INITIAL_SAVE_SETUP_STATE, titledForm("x".repeat(10_000)))).toEqual({
+      status: "title_too_long",
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("controles de direção (RLO, LRI) e de terminal: title_invalid", async () => {
+    for (const titulo of ["Meu \u202Ecanto", "Meu \u2066canto\u2069", "Meu\u001B[31mcanto"]) {
+      expect(await saveSetupAction(INITIAL_SAVE_SETUP_STATE, titledForm(titulo)), titulo).toEqual({
+        status: "title_invalid",
+      });
+    }
+  });
+
+  it("quebras de linha e tabs viram um espaço; HTML fica como texto", async () => {
+    expect(await savedTitle("Meu\r\n\tcanto")).toBe("Meu canto");
+    expect(await savedTitle("<script>alert(1)</script>")).toBe("<script>alert(1)</script>");
+  });
+
+  it("título só de espaços invisíveis comuns (NBSP) é sem título", async () => {
+    expect(await savedTitle("\u00A0 \u00A0")).toBeNull();
+  });
 });

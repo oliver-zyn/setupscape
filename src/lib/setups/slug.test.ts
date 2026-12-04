@@ -1,15 +1,31 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SLUG_LENGTH, SLUG_PATTERN, generateSlug, isValidSlug } from "./slug";
+import {
+  NEW_SLUG_PATTERN,
+  SLUG_ALPHABET,
+  SLUG_LENGTH,
+  SLUG_PATTERN,
+  generateSlug,
+  isValidSlug,
+} from "./slug";
 
 describe("generateSlug", () => {
   const slugs = Array.from({ length: 2000 }, generateSlug);
 
-  it("tem 10 caracteres base62, seguros para URL", () => {
+  it("tem 10 caracteres do alfabeto novo, seguros para URL e aceitos pelo isValidSlug", () => {
     for (const slug of slugs) {
       expect(slug).toHaveLength(SLUG_LENGTH);
+      expect(slug).toMatch(NEW_SLUG_PATTERN);
       expect(slug).toMatch(SLUG_PATTERN);
+      expect(isValidSlug(slug)).toBe(true);
       expect(encodeURIComponent(slug)).toBe(slug);
     }
+  });
+
+  it("nunca usa 0, O, I nem l, que se confundem na leitura", () => {
+    expect(SLUG_ALPHABET).toHaveLength(58);
+    expect(new Set(SLUG_ALPHABET).size).toBe(58);
+    for (const char of "0OIl") expect(SLUG_ALPHABET, char).not.toContain(char);
+    expect(slugs.join("")).not.toMatch(/[0OIl]/);
   });
 
   it("não repete nem segue uma sequência", () => {
@@ -20,17 +36,15 @@ describe("generateSlug", () => {
 
   it("usa todo o alfabeto em todas as posições", () => {
     const chars = new Set(slugs.join(""));
-    expect(chars.size).toBe(62);
+    expect(chars.size).toBe(58);
     for (let position = 0; position < SLUG_LENGTH; position += 1) {
       const atPosition = new Set(slugs.map((slug) => slug[position]));
-      expect(atPosition.size, `posição ${position}`).toBeGreaterThan(55);
+      expect(atPosition.size, `posição ${position}`).toBeGreaterThan(52);
     }
   });
 });
 
 describe("generateSlug sem viés", () => {
-  const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-
   /** Cada chamada a getRandomValues recebe o próximo lote da lista. */
   function stubRandom(batches: number[][]) {
     let call = 0;
@@ -50,17 +64,17 @@ describe("generateSlug sem viés", () => {
     vi.restoreAllMocks();
   });
 
-  it("descarta os bytes 248 a 255 e sorteia de novo se faltar", () => {
+  it("descarta os bytes 232 a 255 e sorteia de novo se faltar", () => {
     const spy = stubRandom([
-      [248, 249, 250, 251, 252, 253, 254, 255],
-      [0, 61, 62, 123, 124, 185, 186, 247, 10, 36],
+      [232, 240, 248, 255],
+      [0, 57, 58, 115, 116, 173, 174, 231, 9, 33],
     ]);
-    expect(generateSlug()).toBe("0z0z0z0zAa");
+    expect(generateSlug()).toBe("1z1z1z1zAa");
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
   it("com bytes uniformes, cada caractere sai o mesmo número de vezes", () => {
-    const accepted = Array.from({ length: 248 }, (_, byte) => byte);
+    const accepted = Array.from({ length: 232 }, (_, byte) => byte);
     const stream = Array.from({ length: 5 }, () => accepted).flat();
     const batches = Array.from({ length: stream.length / SLUG_LENGTH }, (_, i) =>
       stream.slice(i * SLUG_LENGTH, (i + 1) * SLUG_LENGTH),
@@ -71,12 +85,19 @@ describe("generateSlug sem viés", () => {
     for (let i = 0; i < batches.length; i += 1) {
       for (const char of generateSlug()) counts.set(char, (counts.get(char) ?? 0) + 1);
     }
-    expect([...counts.keys()].sort()).toEqual([...ALPHABET].sort());
-    for (const char of ALPHABET) expect(counts.get(char), char).toBe(20);
+    expect([...counts.keys()].sort()).toEqual([...SLUG_ALPHABET].sort());
+    for (const char of SLUG_ALPHABET) expect(counts.get(char), char).toBe(20);
   });
 });
 
 describe("isValidSlug", () => {
+  it("aceita os slugs antigos, de base62 com 0, O, I e l: os links já criados continuam abrindo", () => {
+    for (const old of ["0OIl0OIl0O", "aZ0bOcIdlE", "llllllllll", "0000000000"]) {
+      expect(isValidSlug(old), old).toBe(true);
+      expect(old).not.toMatch(NEW_SLUG_PATTERN);
+    }
+  });
+
   it("aceita só 10 caracteres base62", () => {
     expect(isValidSlug("aZ09bY18cX")).toBe(true);
     const invalid = ["", "abc", "aZ09bY18cX1", "aZ09bY18c-", "aZ09bY18c_", "../etc/pas"];

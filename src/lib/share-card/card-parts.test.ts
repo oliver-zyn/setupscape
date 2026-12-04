@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { CategoryId } from "@/lib/catalog/categories";
+import { buildPartsList } from "@/lib/parts/parts-list";
 import { createEmptyScene, parseScene, type Scene } from "@/lib/scene/schema";
 import { cardParts, MAX_CARD_PARTS } from "./card-parts";
 
@@ -64,11 +65,11 @@ const FULL = sceneWith([
 const labels = (parts: { label: string }[]) => parts.map((part) => part.label);
 
 describe("cardParts", () => {
-  it("destaca placa de vídeo, processador, monitor, teclado e mouse, nessa ordem", () => {
+  it("destaca placa de vídeo, processador, monitor, teclado e mouse, na ordem da lista de peças", () => {
     expect(cardParts(FULL, lookup)).toEqual([
+      { label: "Processador", name: "AMD Ryzen 7 7800X3D" },
       // Só o nome curto: marca + série + chip, sem memória nem "OC Edition".
       { label: "Placa de vídeo", name: "ASUS TUF Gaming RTX 4070" },
-      { label: "Processador", name: "AMD Ryzen 7 7800X3D" },
       { label: "Monitor", name: "2× LG UltraGear 27GP850-B" },
       { label: "Teclado", name: "Marca teclado-1" },
       { label: "Mouse", name: "Marca mouse-1" },
@@ -76,21 +77,39 @@ describe("cardParts", () => {
     expect(MAX_CARD_PARTS).toBe(5);
   });
 
-  it("segue a ordem de destaque até o fim quando o limite deixa", () => {
-    expect(labels(cardParts(FULL, lookup, 20))).toEqual([
-      "Placa de vídeo",
-      "Processador",
-      "Monitor",
-      "Teclado",
-      "Mouse",
-      "Cadeira",
+  it("quando o limite deixa, mostra tudo na ordem da lista de peças: gabinete primeiro", () => {
+    const expected = [
       "Gabinete",
+      "Processador",
+      "Placa de vídeo",
       "Memória RAM",
       "Armazenamento",
       "Armazenamento",
       "Fonte",
+      "Monitor",
+      "Teclado",
+      "Mouse",
+      "Cadeira",
       "Planta",
       "Headset",
+    ];
+    expect(labels(cardParts(FULL, lookup, 20))).toEqual(expected);
+    const listed = buildPartsList(FULL, lookup).flatMap((group) =>
+      group.lines.map((line) => line.categoryLabel),
+    );
+    expect(listed).toEqual(expected);
+  });
+
+  it("com menos espaço, entram as de maior destaque, ainda na ordem da lista", () => {
+    expect(labels(cardParts(FULL, lookup, 3))).toEqual(["Processador", "Placa de vídeo", "Monitor"]);
+    expect(labels(cardParts(FULL, lookup, 7))).toEqual([
+      "Gabinete",
+      "Processador",
+      "Placa de vídeo",
+      "Monitor",
+      "Teclado",
+      "Mouse",
+      "Cadeira",
     ]);
   });
 
@@ -106,7 +125,7 @@ describe("cardParts", () => {
       { slot: "pc", produto_id: "gabinete", config: { ram: "ram" } },
       { slot: "extra", produto_id: "planta" },
     ]);
-    expect(labels(cardParts(scene, lookup))).toEqual(["Cadeira", "Gabinete", "Memória RAM", "Planta"]);
+    expect(labels(cardParts(scene, lookup))).toEqual(["Gabinete", "Memória RAM", "Cadeira", "Planta"]);
   });
 
   it("pula peça que o catálogo não tem e põe a próxima no lugar", () => {
@@ -114,7 +133,7 @@ describe("cardParts", () => {
       { slot: "pc", produto_id: "gabinete", config: { gpu: "gpu-que-saiu", cpu: "cpu" } },
       { slot: "teclado", produto_id: "teclado" },
     ]);
-    expect(labels(cardParts(scene, lookup))).toEqual(["Processador", "Teclado", "Gabinete"]);
+    expect(labels(cardParts(scene, lookup))).toEqual(["Gabinete", "Processador", "Teclado"]);
   });
 
   it("devolve lista vazia para cena vazia ou limite zero", () => {
@@ -125,7 +144,7 @@ describe("cardParts", () => {
 
   it("usa o rótulo da categoria da peça, mesmo fora do lugar esperado", () => {
     const scene = sceneWith([{ slot: "pc", produto_id: "gabinete", config: { gpu: "cpu" } }]);
-    expect(cardParts(scene, lookup)[0]).toEqual({ label: "Processador", name: "AMD Ryzen 7 7800X3D" });
+    expect(cardParts(scene, lookup)[1]).toEqual({ label: "Processador", name: "AMD Ryzen 7 7800X3D" });
   });
 });
 
@@ -178,14 +197,17 @@ describe("cardParts: casos de borda", () => {
     expect(cardParts(scene, lookup)).toEqual([{ label: "Gabinete", name: "Marca gabinete-1" }]);
   });
 
-  it("com mais de 5 candidatas, para nas 5 primeiras da ordem de destaque", () => {
+  it("com mais de 5 candidatas, fica com as 5 de maior destaque, na ordem da lista completa", () => {
     const parts = cardParts(FULL, lookup);
     expect(parts).toHaveLength(5);
-    expect(parts).toEqual(cardParts(FULL, lookup, 20).slice(0, 5));
+    const all = cardParts(FULL, lookup, 20);
+    const positions = parts.map((part) => all.findIndex((other) => other.label === part.label));
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
 
-  it("um limite menor corta a mesma ordem", () => {
-    expect(labels(cardParts(FULL, lookup, 2))).toEqual(["Placa de vídeo", "Processador"]);
+  it("um limite menor fica com as de maior destaque", () => {
+    expect(labels(cardParts(FULL, lookup, 2))).toEqual(["Processador", "Placa de vídeo"]);
+    expect(labels(cardParts(FULL, lookup, 1))).toEqual(["Placa de vídeo"]);
   });
 
   it("a ordem não depende da ordem dos itens na cena", () => {
@@ -201,7 +223,7 @@ describe("cardParts: casos de borda", () => {
 
   it("limpa o nome antes do \"2×\" e pula a peça cujo nome some", () => {
     const sumir = (name: string) => (name.startsWith("LG") ? "" : name.toUpperCase());
-    expect(labels(cardParts(FULL, lookup, 3, sumir))).toEqual(["Placa de vídeo", "Processador", "Teclado"]);
+    expect(labels(cardParts(FULL, lookup, 3, sumir))).toEqual(["Processador", "Placa de vídeo", "Teclado"]);
     const scene = sceneWith([{ slot: "monitor", produto_id: "monitor", quantidade: 2 }]);
     expect(cardParts(scene, lookup, 5, (name) => name.toUpperCase())).toEqual([
       { label: "Monitor", name: "2× LG ULTRAGEAR 27GP850-B" },

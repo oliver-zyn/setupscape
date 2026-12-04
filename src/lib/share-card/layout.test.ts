@@ -71,6 +71,47 @@ describe.each(SHARE_CARD_FORMAT_IDS)("layoutShareCard (%s)", (format) => {
     expect(prefix.y).toBeLessThan(height);
   });
 
+  it("com título, ele fica entre a marca e a cena, e a cena encolhe para caber", () => {
+    const plain = layoutFor(format, SHORT_PARTS);
+    const titled = layoutShareCard(
+      SHARE_CARD_FORMATS[format],
+      { title: "Meu canto gamer", parts: SHORT_PARTS, link: LINK },
+      measure,
+    );
+    const brand = titled.texts.find((text) => text.text === CARD_BRAND);
+    const title = titled.texts.find((text) => text.text === "Meu canto gamer");
+    expect(brand && title).toBeTruthy();
+    if (!brand || !title) return;
+    expect(title.font.startsWith("700 ")).toBe(true);
+    expect(title.color).toBe(CARD_COLORS.text);
+    expect(brand.y).toBeLessThan(title.y);
+    expect(title.y).toBeLessThan(titled.scene.y);
+    expect(titled.scene.height).toBeLessThan(plain.scene.height);
+    expect(titled.texts).toHaveLength(plain.texts.length + 1);
+  });
+
+  it("sem título (null ou ausente) o card fica igual ao de antes", () => {
+    const plain = layoutFor(format, SHORT_PARTS);
+    const nullTitle = layoutShareCard(
+      SHARE_CARD_FORMATS[format],
+      { title: null, parts: SHORT_PARTS, link: LINK },
+      measure,
+    );
+    expect(nullTitle).toEqual(plain);
+  });
+
+  it("título longo quebra em até duas linhas no story e numa no feed, com reticências", () => {
+    const title = "Estação ".repeat(30).trim();
+    const layout = layoutShareCard(
+      SHARE_CARD_FORMATS[format],
+      { title, parts: SHORT_PARTS, link: LINK },
+      measure,
+    );
+    const lines = layout.texts.filter((text) => text.text.startsWith("Estação"));
+    expect(lines).toHaveLength(format === "story" ? 2 : 1);
+    expect(lines.at(-1)?.text.endsWith(ELLIPSIS)).toBe(true);
+  });
+
   it("põe as peças dentro do painel, uma linha por peça, na ordem recebida", () => {
     const layout = layoutFor(format, SHORT_PARTS);
     const panel = layout.panel;
@@ -179,7 +220,7 @@ function partsOf(count: number, name: string, label = "Placa de vídeo"): CardPa
   return Array.from({ length: count }, (_, index) => ({ label, name: `${name} ${index}` }));
 }
 
-const CASES: { title: string; parts: CardPart[] }[] = [
+const CASES: { title: string; parts: CardPart[]; cardTitle?: string }[] = [
   { title: "0 peças", parts: [] },
   { title: "1 peça curta", parts: [{ label: "Monitor", name: "LG 27GP850-B" }] },
   { title: "5 peças curtas", parts: partsOf(5, "RTX 4070") },
@@ -187,6 +228,13 @@ const CASES: { title: string; parts: CardPart[] }[] = [
   { title: "5 peças com rótulos e nomes enormes", parts: partsOf(5, HUGE_NAME, HUGE_LABEL) },
   { title: "8 peças com nomes enormes", parts: partsOf(8, HUGE_NAME, HUGE_LABEL) },
   { title: "nome só de espaços", parts: [{ label: "Mouse", name: "   " }] },
+  { title: "título curto sem peças", parts: [], cardTitle: "Meu canto" },
+  {
+    title: "título enorme com 8 peças enormes",
+    parts: partsOf(8, HUGE_NAME, HUGE_LABEL),
+    cardTitle: `${"Estação de trabalho e jogo ".repeat(2)}🎮`.slice(0, 60),
+  },
+  { title: "título de uma palavra enorme", parts: partsOf(5, HUGE_NAME), cardTitle: "W".repeat(60) },
 ];
 
 describe.each(SHARE_CARD_FORMAT_IDS)("layoutShareCard (%s): geometria", (format) => {
@@ -197,10 +245,10 @@ describe.each(SHARE_CARD_FORMAT_IDS)("layoutShareCard (%s): geometria", (format)
     ["medida estreita", measure],
     ["medida larga", wideMeasure],
   ] as const)("%s", (_, measureText) => {
-    it.each(CASES)("$title: nada sai do canvas nem se sobrepõe", ({ parts }) => {
+    it.each(CASES)("$title: nada sai do canvas nem se sobrepõe", ({ parts, cardTitle }) => {
       const layout = layoutShareCard(
         SHARE_CARD_FORMATS[format],
-        { parts, link: `${"sub.".repeat(30)}setupscape.app/s/Ab3dE9xYz1` },
+        { title: cardTitle, parts, link: `${"sub.".repeat(30)}setupscape.app/s/Ab3dE9xYz1` },
         measureText,
       );
       const scene = rectBox(layout.scene);

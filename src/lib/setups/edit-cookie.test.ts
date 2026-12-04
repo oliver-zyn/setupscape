@@ -260,6 +260,7 @@ describe("cabeçalho Set-Cookie do segredo (serializador do Next)", () => {
       ok: true,
       setup: {
         slug: SLUG,
+        titulo: null,
         cena: createEmptyScene(),
         expira_em: null,
         criado_em: START.toISOString(),

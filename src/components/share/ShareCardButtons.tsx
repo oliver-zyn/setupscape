@@ -14,7 +14,6 @@ import {
   shareCardFileName,
   type ShareCardFormatId,
 } from "@/lib/share-card/formats";
-import { shortSetupLink } from "@/lib/share-card/short-link";
 import { renderShareCard } from "./renderShareCard";
 import { useShareCard } from "./ShareCardProvider";
 import styles from "./share.module.css";
@@ -24,16 +23,21 @@ const DOWNLOAD_URL_TTL_MS = 10_000;
 
 interface ShareCardButtonsProps {
   slug: string;
+  /** Título dado ao setup, ou null. */
+  title: string | null;
+  /** Link curto do rodapé, na origem pública (veja `shortSetupLink`). */
+  link: string;
   /** Até 5 peças principais, de `cardParts`. */
   parts: readonly CardPart[];
 }
 
 /**
  * "Baixar card (story)" e "Baixar card (feed)": PNG gerado no navegador com a
- * cena na vista escolhida, as peças principais e o link curto. Sem a cena 3D
+ * cena na vista e na luz escolhidas, o título (se houver), as peças
+ * principais e o link curto. Sem a cena 3D
  * (carregando ou com falha), os botões ficam desativados e o texto diz por quê.
  */
-export function ShareCardButtons({ slug, parts }: ShareCardButtonsProps) {
+export function ShareCardButtons({ slug, title, link, parts }: ShareCardButtonsProps) {
   const { snapshot, sceneFailed } = useShareCard();
   const [status, setStatus] = useState<CardStatus>({ kind: "idle" });
   const running = useRef(false);
@@ -48,8 +52,9 @@ export function ShareCardButtons({ slug, parts }: ShareCardButtonsProps) {
       await nextPaint();
       const blob = await renderShareCard({
         format: SHARE_CARD_FORMATS[format],
+        title,
         parts,
-        link: shortSetupLink(window.location.origin, slug),
+        link,
         snapshot,
       });
       saveFile(blob, shareCardFileName(slug, format));
