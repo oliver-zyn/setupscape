@@ -2,25 +2,44 @@
 
 A especificação do produto está em `planejamento.md`. Leia inteira antes de começar e siga a seção "Instruções para a IA que vai desenvolver". Este arquivo define COMO trabalhar. Se os dois divergirem sobre escopo, vale o `planejamento.md`; sobre processo, vale este arquivo.
 
-## Escopo desta rodada
+## Escopo desta rodada (rodada 2)
 
-Fase 1 inteira e o núcleo da fase 2:
+A rodada 1 entregou o MVP (fase 1 e o núcleo da fase 2). A rodada 2 eleva a qualidade visual e a experiência, sem copiar modelos, cores ou assets de nenhum jogo. As tarefas são a T29 a T50 do `BACKLOG.md`:
 
-- Cena 3D com quarto, mesa e 5 slots, dois ângulos fixos de câmera (frontal e 3/4).
-- Catálogo de peças importado da buildcores-open-db para JSON, com atribuição visível.
-- Escolha de itens por slot e painel de configuração do PC.
-- Cena em JSON validada por schema (Zod), salvar, link público `/s/[slug]`, expiração de 7 dias sem conta.
-- Login por link mágico por e-mail.
-- Lista das peças escolhidas e card de imagem para redes sociais.
+- Iluminação da cena (luz principal, preenchimento, ambiente, sombras de contato, oclusão ambiente, tone mapping) com estados dia e noite, e bloom nos materiais emissivos.
+- Tema claro e escuro do site, controle separado do dia/noite da cena, animações e micro-interações, marcadores que não cobrem os objetos.
+- Modelos novos: teclados por formato, desk mat, mesas `desk_140`, `desk_160`, `desk_120_drawers` e `desk_l`, cadeira ergonômica; escala conferida e cor padrão clara.
+- No site: escolha de mesa, mousepad, tipo de cadeira, segundo monitor e monitor em retrato.
+- Catálogo agrupado na apresentação.
+- Correções da v1: card, slug sem caracteres parecidos, e-mail mascarado no login, cópia da licença da base.
+- Testes de ponta a ponta com Playwright.
 
-Fora do escopo (não implementar): preços, links de loja, afiliados, LLM dentro do site, arrastar e soltar livre, galeria pública, comentários, vídeo/GIF, verificação completa de compatibilidade.
+Regras desta rodada:
+
+- Dependências novas autorizadas: `@react-three/postprocessing` (com o `postprocessing`) e Playwright, com o download do navegador. A licença precisa ser MIT ou Apache-2.0, registrada no `README.md`.
+- Nada de recurso externo em tempo de execução: nenhum HDRI nem fonte de CDN, e nada de presets do `Environment` do drei. Use luzes e `Lightformer` procedurais ou um arquivo local pequeno em `public/`.
+- Setups salvos e links já criados continuam abrindo. Se o schema da cena mudar, subir `versao` e escrever a migração da versão 1, com testes.
+- Desempenho:
+  - cena abaixo de ~100 mil triângulos;
+  - três níveis de qualidade (alto, médio, baixo), escolhidos pelo dispositivo e trocáveis pelo usuário;
+  - respeito a `prefers-reduced-motion`.
+- O Blender é uma instância só: o `blender-modeler` faz uma tarefa por vez, e o frontend avança em paralelo.
+
+Fora do escopo (não implementar):
+
+- O que já estava fora: preços, links de loja, afiliados, LLM dentro do site, arrastar e soltar livre, galeria pública, comentários, vídeo/GIF, verificação completa de compatibilidade.
+- A lista da rodada 3:
+  - decoração e ambiente (prateleira, painel ripado, pisos, mais plantas, quadros, suporte de controle, figuras);
+  - barra de luz do monitor, microfone, caixas de som, braço de monitor;
+  - presets de um clique;
+  - vários extras por superfície.
 
 ## Orquestração
 
 - A sessão principal é o orquestrador: lê o planejamento, mantém o `BACKLOG.md`, delega tarefas aos subagentes em `.claude/agents/` e é a ÚNICA que faz commit.
 - Subagentes: `blender-modeler` (modelos 3D, único com acesso ao MCP do Blender), `frontend-dev` (código do site), `tester` (testes), `reviewer` (revisão somente leitura).
 - Cada subagente trabalha só nos arquivos da sua tarefa. Duas tarefas paralelas nunca mexem no mesmo arquivo.
-- Subagentes atualizam o status da sua linha no `BACKLOG.md` (todo, doing, done, blocked) e anotam o que fizeram em uma frase.
+- Só o orquestrador edita o `BACKLOG.md` (todo, doing, done, blocked, com uma frase do que foi feito): os subagentes devolvem a nota no relatório. O `BACKLOG.md` e os relatórios (`RELATORIO*.md` e a pasta de prints) ficam só locais, no `.gitignore`.
 
 ## Ciclo de cada tarefa
 
@@ -43,7 +62,7 @@ Fora do escopo (não implementar): preços, links de loja, afiliados, LLM dentro
 
 ## Stack (do planejamento)
 
-Next.js + React + TypeScript estrito, React Three Fiber + drei, Zustand, Zod, Vitest para testes de unidade, Playwright só se sobrar tempo.
+Next.js + React + TypeScript estrito, React Three Fiber + drei, Zustand, Zod, Vitest para testes de unidade, Playwright para os testes de ponta a ponta, `@react-three/postprocessing` para os efeitos.
 
 ## Sem credenciais
 
@@ -64,10 +83,10 @@ Não há chaves de Supabase, e-mail ou outros serviços nesta rodada. Portanto:
 ## Qualidade
 
 - TypeScript estrito, componentes pequenos, nomes claros, sem código morto.
-- Testes para: schema da cena, montagem da cena a partir das peças, expiração do link, importação do catálogo.
+- Testes para: schema da cena e migração entre versões, montagem da cena a partir das peças, expiração do link, importação do catálogo.
 - README com como rodar, como cadastrar peças, como gerar modelos e como publicar.
 - Atribuição da buildcores-open-db (ODC-By) visível no rodapé do site.
 
 ## Ao terminar
 
-Escrever `RELATORIO.md` na raiz: o que foi feito, o que falhou ou ficou bloqueado, decisões que precisam do dono, como rodar e o que conferir primeiro. Atualizar o `BACKLOG.md`. Se a lista acabar ou o tempo/uso apertar, escrever o relatório antes de parar.
+Escrever o relatório da rodada na raiz (`RELATORIO_RODADA2.md` nesta rodada, mantendo o `RELATORIO.md` da anterior): o que foi feito, o que falhou ou ficou bloqueado, decisões que precisam do dono, como rodar, o que conferir primeiro e prints da cena antes e depois. Atualizar o `BACKLOG.md`. Se a lista acabar ou o tempo/uso apertar, escrever o relatório antes de parar.

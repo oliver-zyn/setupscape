@@ -41,10 +41,14 @@ Minimalista e estilizado, formas simples, cores sólidas, sem texturas e sem det
 
 | Modelo | Limite |
 | --- | --- |
-| Teclado, mouse, headset, luminária | 1.500 |
+| Teclado (todos os formatos) | 2.000 |
+| Mouse, headset, luminária | 1.500 |
 | Monitor, GPU | 2.500 |
-| Gabinete, cadeira | 4.000 |
-| Mesa | 3.000 |
+| Gabinete, cadeira gamer | 4.000 |
+| Cadeira ergonômica | 5.500 |
+| Mesa simples (`desk_120`, `desk_140`, `desk_160`) | 3.000 |
+| Mesa com gaveteiro e em L (`desk_120_drawers`, `desk_l`) | 4.500 |
+| Desk mat e mousepad (`deskmat`) | 300 |
 | Quarto (paredes, chão, janela) | 3.000 |
 | Planta | 1.500 |
 | Pôster | 500 |
@@ -74,7 +78,7 @@ O site lê os modelos só pelo `public/models/manifest.json`. Só o `blender-mod
 ```
 
 - `id`: igual ao nome do arquivo sem extensão, `snake_case`.
-- `category`: uma de `desk`, `room`, `pc_case`, `monitor`, `keyboard`, `mouse`, `chair`, `gpu`, `headset`, `lamp`, `plant`, `poster`.
+- `category`: uma de `desk`, `room`, `pc_case`, `monitor`, `keyboard`, `mouse`, `chair`, `gpu`, `headset`, `lamp`, `plant`, `poster`, `deskmat`.
 - `dimensions_m`: caixa envolvente já no sistema do site (Y para cima), em metros.
 - `params.color`: `true` se o modelo tem material `paint_main`. `params.scale_axes`: eixos que o site pode esticar sem deformar feio. `params.parts`: nomes exatos dos objetos `part_*`.
 - `sockets`: nomes dos empties `socket_*` presentes no GLB.
@@ -109,3 +113,88 @@ Encaixes dos extras fora da mesa (no sistema do site, definidos em `src/lib/scen
 3. Para cada um: script em `tools/blender/`, GLB em `public/models/`, linha no `manifest.json` com `id`, `file`, `triangles`, `params` aceitos (cor, escala por eixo, partes visíveis) e `sockets`.
 4. Renderizar uma imagem de prévia de cada modelo e salvar em `tools/blender/previews/`.
 5. Depois do piloto, seguir pela ordem: GPU (2 e 3 coolers), mouse, headset, luminária, quarto básico, planta, poster.
+
+## Rodada 2: materiais emissivos
+
+Telas, RGB e LEDs brilham no site (mais à noite) e alimentam o bloom. Para isso, cada parte que acende usa um material próprio com prefixo `emissive_`, separado do `paint_main`. Assim a cor do corpo nunca muda o brilho, e o brilho nunca muda a cor do corpo.
+
+| Material | Onde | Cor de emissão padrão |
+| --- | --- | --- |
+| `emissive_screen` | tela do monitor (a face da tela inteira) | #b8c4ff (azul claro suave) |
+| `emissive_rgb` | faixas RGB e anéis das ventoinhas do gabinete; acento da GPU, se houver | #3d5afe (acento da paleta) |
+| `emissive_led` | lâmpada ou LED da luminária | #fff1d6 (branco quente) |
+
+- No Blender: Principled BSDF com cor base escura (#0b0c0f na tela) e `Emission Color` na cor padrão acima, com `Emission Strength` 1,0. O exportador grava o `emissiveFactor`. Não use força acima de 1: o site controla a intensidade (`emissiveIntensity`) por dia/noite e pelo nível de qualidade.
+- O site acha esses materiais pelo nome (prefixo `emissive_`) e pode trocar a cor de emissão (por exemplo a cor do RGB) e a intensidade. O nome não pode mudar na exportação nem ser compartilhado com outra parte.
+- Os GLBs continuam determinísticos: regerar com os mesmos parâmetros dá os mesmos bytes.
+
+## Rodada 2: modelos novos
+
+| Id | Categoria | Medida nominal (X = largura, Z = profundidade) | Observação |
+| --- | --- | --- | --- |
+| `keyboard_60` | `keyboard` | ~0,29 m em X | 60%, sem setas nem F |
+| `keyboard_65` | `keyboard` | ~0,31 m em X | 65%, com setas |
+| `keyboard_75` | `keyboard` | ~0,32 m em X | 75%, linha de F compacta |
+| `keyboard_tkl` | `keyboard` | ~0,36 m em X | sem teclado numérico |
+| `keyboard_full` | `keyboard` | ~0,44 m em X | o da rodada 1 |
+| `deskmat` | `deskmat` | 0,90 × 0,40 m, 3 mm de espessura | paramétrico: ver abaixo |
+| `desk_140`, `desk_160`, `desk_120_drawers`, `desk_l` | `desk` | ver o contrato das mesas | |
+| `chair_ergonomic` | `chair` | até 0,66 m de largura, assento a ~0,46 m | encosto de malha com apoio de cabeça, braços, base de cinco pontas |
+
+- **Teclados.** Todos os formatos usam o mesmo corpo com `paint_main`, as teclas no mesmo material do `keyboard_full` e a origem no centro da base. O site escolhe o GLB pelo formato (`layout` do catálogo).
+- **Desk mat.** Um GLB só, com origem no centro da base, `paint_main`, cantos arredondados simples (raio de ~1,5 cm) e `scale_axes` `["x", "z"]`. Os tamanhos saem do `params_3d.escala`:
+
+  | Tamanho | Escala X | Escala Z |
+  | --- | --- | --- |
+  | Mousepad pequeno (0,25 × 0,21 m) | 0,278 | 0,525 |
+  | 80 × 30 cm | 0,889 | 0,75 |
+  | 90 × 40 cm | 1 | 1 |
+  | 120 × 60 cm | 1,333 | 1,5 |
+
+  O site eleva em 3 mm tudo o que fica sobre o tapete (teclado, mouse e o que mais encostar nele), para nada atravessar nem flutuar.
+- **Cadeira ergonômica.** A origem fica no eixo do pistão, como na `chair_gaming`. O site também gira a cadeira 180° para olhar a mesa.
+
+## Rodada 2: contrato das mesas
+
+Todas as mesas têm o tampo a 0,75 m do chão e a borda de trás do tampo em z = -0,30 no site (2 cm da parede de fundo, que fica em z = -0,32). A origem de cada GLB é o centro da base do tampo principal (no `desk_l`, o trecho encostado na parede). O site coloca essa origem na posição abaixo e soma a ela os encaixes da segunda tabela.
+
+| Mesa | Tampo (X × Z) | Origem no site | Observação |
+| --- | --- | --- | --- |
+| `desk_120` | 1,20 × 0,60 m | (0, 0, 0) | a da rodada 1 |
+| `desk_120_drawers` | 1,20 × 0,60 m | (0, 0, 0) | gaveteiro sob o lado esquerdo: x de -0,555 a -0,155, z de -0,27 a 0,23 (relativo à origem), do chão até o tampo |
+| `desk_140` | 1,40 × 0,70 m | (0, 0, 0,05) | |
+| `desk_160` | 1,60 × 0,70 m | (0, 0, 0,05) | |
+| `desk_l` | 1,60 × 0,60 m, mais um braço à esquerda | (0, 0, 0) | braço de x -0,80 a -0,30 e z -0,30 a 0,70 (relativo à origem); o posto de trabalho fica 0,10 m à direita para a cadeira não bater no braço |
+
+Encaixes (empties `socket_*` no GLB), relativos à origem da mesa, em metros (x, y, z):
+
+| Socket | `desk_120` e `desk_120_drawers` | `desk_140` | `desk_160` | `desk_l` |
+| --- | --- | --- | --- | --- |
+| `socket_monitor` | (0, 0,75, -0,12) | (0, 0,75, -0,15) | (0, 0,75, -0,15) | (0,10, 0,75, -0,12) |
+| `socket_keyboard` | (-0,08, 0,75, 0,15) | (-0,08, 0,75, 0,18) | (-0,08, 0,75, 0,18) | (0,02, 0,75, 0,15) |
+| `socket_mouse` | (0,28, 0,75, 0,15) | (0,28, 0,75, 0,18) | (0,28, 0,75, 0,18) | (0,38, 0,75, 0,15) |
+| `socket_deskmat` | (0,10, 0,75, 0,10) | (0,10, 0,75, 0,15) | (0,10, 0,75, 0,15) | (0,20, 0,75, 0,10) |
+| `socket_pc` | (0,45, 0,75, -0,05) | (0,55, 0,75, -0,08) | (0,65, 0,75, -0,08) | (0,65, 0,75, -0,05) |
+| `socket_extra` | (-0,48, 0,75, -0,12) | (-0,55, 0,75, -0,15) | (-0,65, 0,75, -0,15) | (-0,55, 0,75, 0,35), no braço |
+| `socket_chair` | (0, 0, 0,55) | (0, 0, 0,60) | (0, 0, 0,60) | (0,10, 0, 0,55) |
+
+Posições que o site calcula (não são empties), também relativas à origem da mesa:
+
+| Posição | `desk_120` e `desk_120_drawers` | `desk_140` | `desk_160` | `desk_l` |
+| --- | --- | --- | --- | --- |
+| Gabinete no chão | (0,40, 0, -0,05) | (0,48, 0, -0,08) | (0,58, 0, -0,08) | (0,58, 0, -0,05) |
+| Face interna das pernas da direita (x) | 0,525 | 0,625 | 0,725 | 0,725 |
+| Extra da mesa na frente, quando não cabe ao lado dos monitores | (-0,48, 0,75, 0,12) | (-0,55, 0,75, 0,18) | (-0,65, 0,75, 0,18) | igual ao `socket_extra` |
+
+E no sistema do site (absoluto):
+
+| Posição | `desk_120` e `desk_120_drawers` | `desk_140` | `desk_160` | `desk_l` |
+| --- | --- | --- | --- | --- |
+| Extra no chão (planta) | (0,85, 0, -0,10) | (0,95, 0, -0,10) | (1,05, 0, -0,10) | (1,05, 0, -0,10) |
+| Extra na parede (pôster) | (-0,50, 1,30, -0,32) | igual | igual | igual |
+
+Regras para o modelador:
+
+- Embaixo do lado direito de cada mesa, o espaço do gabinete no chão fica livre: de x = (gabinete no chão - 0,125) até a face interna das pernas, de z na borda de trás até (gabinete no chão + 0,25), do chão até 0,47 m. Nenhuma travessa ou gaveta ali.
+- O vão das pernas da cadeira (x de -0,35 a 0,35 em volta do `socket_chair`, z a partir de 0) fica livre até 0,70 m de altura.
+- Pernas e travessas seguem o estilo da `desk_120` (pernas quadradas chanfradas, tampo em madeira da paleta, estrutura em `paint_main`). O `desk_120` ganha o `socket_deskmat` quando for regerado.
