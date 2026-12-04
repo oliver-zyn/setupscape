@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { Scene } from "@/lib/scene/schema";
-import type { SlotGroupId } from "@/lib/scene/slots";
+import { SceneStoreProvider, useSceneStore } from "@/store/SceneStoreProvider";
 import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "./camera";
 import { SceneErrorBoundary } from "./SceneErrorBoundary";
 import { EditableSceneView } from "./SceneView";
@@ -11,18 +11,30 @@ import { SlotPanel } from "./SlotPanel";
 import styles from "./SceneWorkspace.module.css";
 
 interface SceneWorkspaceProps {
+  /** Cena inicial: depois da montagem, a cena vive no store. */
   scene: Scene;
   /** Manifesto dos modelos lido no servidor; `null` deixa tudo em caixas. */
   manifest: ModelManifest | null;
 }
 
-/**
- * Cena 3D e painel lateral. O slot escolhido é estado local até a T10; a vista
- * da câmera é estado da tela, fora da cena salva.
- */
+/** Cena 3D e painel lateral, ligados ao store da cena. */
 export function SceneWorkspace({ scene, manifest }: SceneWorkspaceProps) {
+  return (
+    <SceneStoreProvider scene={scene}>
+      <Workspace manifest={manifest} />
+    </SceneStoreProvider>
+  );
+}
+
+/**
+ * A cena e o grupo escolhido vêm do store; a vista da câmera é estado da
+ * tela, fora da cena salva.
+ */
+function Workspace({ manifest }: { manifest: ModelManifest | null }) {
+  const scene = useSceneStore((state) => state.scene);
+  const selectedGroup = useSceneStore((state) => state.selectedGroup);
+  const selectGroup = useSceneStore((state) => state.selectGroup);
   const [view, setView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
-  const [selectedGroup, setSelectedGroup] = useState<SlotGroupId | null>(null);
   const panelId = useId();
 
   return (
@@ -36,7 +48,7 @@ export function SceneWorkspace({ scene, manifest }: SceneWorkspaceProps) {
             selectedGroup={selectedGroup}
             panelId={panelId}
             onViewChange={setView}
-            onSlotSelect={setSelectedGroup}
+            onSlotSelect={selectGroup}
           />
         </SceneErrorBoundary>
       </section>

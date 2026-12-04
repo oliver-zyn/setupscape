@@ -1,0 +1,133 @@
+import { createStore, type StoreApi } from "zustand/vanilla";
+import type { PublicProduct } from "@/lib/catalog/api";
+import * as edit from "@/lib/scene/edit";
+import type { Scene } from "@/lib/scene/schema";
+import type { SlotGroupId } from "@/lib/scene/slots";
+
+export interface SceneStoreState {
+  /** A cena em edição: única fonte de verdade para renderizar e salvar. */
+  scene: Scene;
+  /** Grupo de slots aberto no painel. */
+  selectedGroup: SlotGroupId | null;
+  /** Peças já vistas nesta sessão (buscas e cargas por id), por id. */
+  products: ReadonlyMap<string, PublicProduct>;
+}
+
+export interface SceneStoreActions {
+  selectGroup(group: SlotGroupId | null): void;
+  /**
+   * Põe a peça onde a categoria manda: no slot (gabinete, monitor, teclado,
+   * mouse, cadeira), no config do PC (armazenamento soma mais uma unidade) ou
+   * nos extras. Assim nenhuma peça cai no slot errado.
+   */
+  chooseProduct(product: PublicProduct): void;
+  setSlotItem(slot: edit.MainSlotId, produtoId: string): void;
+  removeSlotItem(slot: edit.MainSlotId): void;
+  /** Usa as peças já vistas para saber a superfície dos extras da cena. */
+  addExtra(product: PublicProduct): void;
+  removeExtra(produtoId: string): void;
+  setSlotColor(slot: edit.ColorableSlotId, cor: string | null): void;
+  setExtraColor(produtoId: string, cor: string | null): void;
+  setWallColor(cor: string): void;
+  setDeskColor(cor: string): void;
+  setMonitorQuantity(quantidade: edit.MonitorQuantity): void;
+  setPcPart(key: edit.PcPartKey, produtoId: string | null): void;
+  addPcStorage(produtoId: string): void;
+  removePcStorage(index: number): void;
+  /** Guarda as peças no cache, trocando a versão antiga do mesmo id. */
+  rememberProducts(products: readonly PublicProduct[]): void;
+}
+
+export type SceneStore = SceneStoreState & SceneStoreActions;
+export type SceneStoreApi = StoreApi<SceneStore>;
+
+type ProductCache = SceneStoreState["products"];
+
+/**
+ * Um store por tela de edição, criado com a cena recebida por props (nunca um
+ * store global: no servidor ele seria dividido entre pedidos). As ações só
+ * chamam as funções puras de `edit.ts`; argumento inválido lança
+ * `SceneEditError` sem mudar o estado, e ação sem efeito não avisa ninguém.
+ */
+export function createSceneStore(initialScene: Scene): SceneStoreApi {
+  return createStore<SceneStore>()((set) => {
+    const change = (apply: (scene: Scene) => Scene) =>
+      set((state) => {
+        const scene = apply(state.scene);
+        return scene === state.scene ? state : { scene };
+      });
+
+    /** Edita com a peça no cache (se ainda não estava), num aviso só. */
+    const changeWith = (
+      product: PublicProduct,
+      apply: (scene: Scene, categoryOf: edit.CategoryLookup) => Scene,
+    ) =>
+      set((state) => {
+        const products = withProduct(state.products, product);
+        const scene = apply(state.scene, (id) => products.get(id)?.categoria);
+        if (scene === state.scene && products === state.products) return state;
+        return { scene, products };
+      });
+
+    return {
+      scene: initialScene,
+      selectedGroup: null,
+      products: new Map(),
+
+      selectGroup: (group) =>
+        set((state) => (state.selectedGroup === group ? state : { selectedGroup: group })),
+      chooseProduct: (product) =>
+        changeWith(product, (scene, categoryOf) => placeProduct(scene, product, categoryOf)),
+      setSlotItem: (slot, produtoId) => change((scene) => edit.setSlotItem(scene, slot, produtoId)),
+      removeSlotItem: (slot) => change((scene) => edit.removeSlotItem(scene, slot)),
+      addExtra: (product) =>
+        changeWith(product, (scene, categoryOf) => edit.addExtra(scene, product, categoryOf)),
+      removeExtra: (produtoId) => change((scene) => edit.removeExtra(scene, produtoId)),
+      setSlotColor: (slot, cor) => change((scene) => edit.setSlotColor(scene, slot, cor)),
+      setExtraColor: (produtoId, cor) =>
+        change((scene) => edit.setExtraColor(scene, produtoId, cor)),
+      setWallColor: (cor) => change((scene) => edit.setWallColor(scene, cor)),
+      setDeskColor: (cor) => change((scene) => edit.setDeskColor(scene, cor)),
+      setMonitorQuantity: (quantidade) =>
+        change((scene) => edit.setMonitorQuantity(scene, quantidade)),
+      setPcPart: (key, produtoId) => change((scene) => edit.setPcPart(scene, key, produtoId)),
+      addPcStorage: (produtoId) => change((scene) => edit.addPcStorage(scene, produtoId)),
+      removePcStorage: (index) => change((scene) => edit.removePcStorage(scene, index)),
+
+      rememberProducts: (products) => {
+        if (products.length === 0) return;
+        set((state) => {
+          const next = new Map(state.products);
+          for (const product of products) next.set(product.id, product);
+          return { products: next };
+        });
+      },
+    };
+  });
+}
+
+function placeProduct(
+  scene: Scene,
+  product: PublicProduct,
+  categoryOf: edit.CategoryLookup,
+): Scene {
+  const placement = edit.placementOf(product.categoria);
+  switch (placement.kind) {
+    case "slot":
+      return edit.setSlotItem(scene, placement.slot, product.id);
+    case "pc_config":
+      return placement.key === "armazenamento"
+        ? edit.addPcStorage(scene, product.id)
+        : edit.setPcPart(scene, placement.key, product.id);
+    case "extra":
+      return edit.addExtra(scene, product, categoryOf);
+  }
+}
+
+/**
+ * O cache com a peça. Se o id já está, fica a versão do cache (as buscas e
+ * cargas por id já a atualizam) e o mapa não muda.
+ */
+function withProduct(products: ProductCache, product: PublicProduct): ProductCache {
+  return products.has(product.id) ? products : new Map(products).set(product.id, product);
+}

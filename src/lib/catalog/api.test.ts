@@ -1,0 +1,223 @@
+import { describe, expect, it } from "vitest";
+import {
+  MAX_PRODUCT_IDS_PER_REQUEST,
+  MAX_SEARCH_QUERY_LENGTH,
+  parseProductIdsParams,
+  parseSearchParams,
+  PublicProductSchema,
+  toPublicProduct,
+} from "./api";
+import type { Product } from "./product";
+
+const search = (query: string) => parseSearchParams(new URLSearchParams(query));
+const productIds = (query: string) => parseProductIdsParams(new URLSearchParams(query));
+
+describe("query da busca", () => {
+  it("aceita categoria, texto e offset", () => {
+    expect(search("categoria=gpu&texto=rtx%204070&offset=40")).toEqual({
+      ok: true,
+      value: { categoria: "gpu", texto: "rtx 4070", offset: 40 },
+    });
+    expect(search("categoria=lamp")).toEqual({ ok: true, value: { categoria: "lamp" } });
+  });
+
+  it("trata parâmetro vazio como ausente e ignora os desconhecidos", () => {
+    expect(search("categoria=gpu&texto=&offset=&limite=500")).toEqual({
+      ok: true,
+      value: { categoria: "gpu" },
+    });
+  });
+
+  it("exige categoria válida", () => {
+    expect(search("texto=rtx")).toEqual({ ok: false, error: "informe a categoria" });
+    expect(search("categoria=")).toEqual({ ok: false, error: "informe a categoria" });
+    expect(search("categoria=geladeira")).toEqual({ ok: false, error: "categoria inválida" });
+  });
+
+  it("limita o texto a 80 caracteres", () => {
+    const ok = search(`categoria=gpu&texto=${"a".repeat(MAX_SEARCH_QUERY_LENGTH)}`);
+    expect(ok.ok).toBe(true);
+    const long = search(`categoria=gpu&texto=${"a".repeat(MAX_SEARCH_QUERY_LENGTH + 1)}`);
+    expect(long).toEqual({ ok: false, error: expect.stringContaining("80 caracteres") });
+  });
+
+  it("recusa offset que não é inteiro de 0 a 999999", () => {
+    for (const offset of ["-1", "1.5", "abc", "1e3", "1000000"]) {
+      expect(search(`categoria=gpu&offset=${offset}`).ok).toBe(false);
+    }
+    expect(search("categoria=gpu&offset=0")).toEqual({
+      ok: true,
+      value: { categoria: "gpu", offset: 0 },
+    });
+  });
+});
+
+describe("query de peças por id", () => {
+  it("separa por vírgula e mantém a ordem", () => {
+    expect(productIds("ids=b,a,c")).toEqual({ ok: true, value: ["b", "a", "c"] });
+  });
+
+  it("exige ao menos um id", () => {
+    expect(productIds("")).toEqual({ ok: false, error: "informe os ids das peças" });
+    expect(productIds("ids=")).toEqual({ ok: false, error: "informe os ids das peças" });
+  });
+
+  it("recusa id inválido e mais de 30 ids", () => {
+    expect(productIds("ids=a,,b").ok).toBe(false);
+    expect(productIds("ids=a,B").ok).toBe(false);
+    const ids = (count: number) => Array.from({ length: count }, (_, i) => `p${i}`).join(",");
+    expect(productIds(`ids=${ids(MAX_PRODUCT_IDS_PER_REQUEST)}`).ok).toBe(true);
+    expect(productIds(`ids=${ids(MAX_PRODUCT_IDS_PER_REQUEST + 1)}`)).toEqual({
+      ok: false,
+      error: "peça no máximo 30 ids por vez",
+    });
+  });
+});
+
+describe("peça pública", () => {
+  it("leva só os campos públicos", () => {
+    const product: Product = {
+      id: "luminaria",
+      categoria: "lamp",
+      nome: "Luminária",
+      marca: "Genérica",
+      specs: { watts: 9 },
+      modelo_3d_id: "lamp_desk",
+      params_3d: { cor: "#ffffff" },
+      fonte: "manual",
+    };
+    const result = toPublicProduct(product);
+    expect(result).toEqual({
+      id: "luminaria",
+      categoria: "lamp",
+      nome: "Luminária",
+      marca: "Genérica",
+      specs: { watts: 9 },
+      modelo_3d_id: "lamp_desk",
+      params_3d: { cor: "#ffffff" },
+    });
+    expect(PublicProductSchema.parse(result)).toEqual(result);
+  });
+});
+
+describe("query da busca, casos de borda", () => {
+  it.each(["GPU", "Gpu", "gpu ", "pc", "extra", "__proto__", "toString"])(
+    "recusa a categoria %j",
+    (categoria) => {
+      expect(search(`categoria=${encodeURIComponent(categoria)}`)).toEqual({
+        ok: false,
+        error: "categoria inválida",
+      });
+    },
+  );
+
+  it("conta caracteres do texto já decodificado", () => {
+    const accents = "é".repeat(MAX_SEARCH_QUERY_LENGTH);
+    expect(search(`categoria=gpu&texto=${encodeURIComponent(accents)}`)).toEqual({
+      ok: true,
+      value: { categoria: "gpu", texto: accents },
+    });
+    const long = search(`categoria=gpu&texto=${encodeURIComponent(`${accents}x`)}`);
+    expect(long.ok).toBe(false);
+  });
+
+  it.each(["-1", "-0", "1.5", "1.0", "+1", " 1", "0x10", "1e3", "Infinity", "NaN", "1000000", "99999999999999999999"])(
+    "recusa offset %j",
+    (offset) => {
+      expect(search(`categoria=gpu&offset=${encodeURIComponent(offset)}`)).toEqual({
+        ok: false,
+        error: "offset inválido: use um número inteiro a partir de 0",
+      });
+    },
+  );
+
+  it("aceita offset no limite e com zeros à esquerda", () => {
+    expect(search("categoria=gpu&offset=999999")).toEqual({
+      ok: true,
+      value: { categoria: "gpu", offset: 999999 },
+    });
+    expect(search("categoria=gpu&offset=007")).toEqual({
+      ok: true,
+      value: { categoria: "gpu", offset: 7 },
+    });
+  });
+
+  it("parâmetro repetido: vale o primeiro", () => {
+    expect(search("categoria=gpu&categoria=geladeira")).toEqual({
+      ok: true,
+      value: { categoria: "gpu" },
+    });
+  });
+
+  it("a mensagem de erro não ecoa o que veio na query", () => {
+    const result = search("categoria=%3Cscript%3E");
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result)).not.toContain("script");
+  });
+});
+
+describe("query de peças por id, casos de borda", () => {
+  const ids = (count: number) => Array.from({ length: count }, (_, i) => `p${i}`);
+
+  it("31 ids são recusados, mesmo que alguns se repitam", () => {
+    expect(productIds(`ids=${ids(31).join(",")}`).ok).toBe(false);
+    expect(productIds(`ids=${Array(31).fill("a").join(",")}`).ok).toBe(false);
+  });
+
+  it("repetidos passam adiante na ordem pedida (o repositório tira a repetição)", () => {
+    expect(productIds("ids=b,a,b")).toEqual({ ok: true, value: ["b", "a", "b"] });
+  });
+
+  it("tira espaços em volta de cada id", () => {
+    expect(productIds("ids=a,%20b%20,c")).toEqual({ ok: true, value: ["a", "b", "c"] });
+  });
+
+  it.each(["a,,b", "a,b,", ",a", ",", "a, ,b"])("recusa vazio entre vírgulas em %j", (raw) => {
+    expect(productIds(`ids=${encodeURIComponent(raw)}`).ok).toBe(false);
+  });
+
+  it.each(["A", "a b", "-a", "_a", "../a", "a/b", "ação", "a".repeat(65)])(
+    "recusa o id inválido %j",
+    (id) => {
+      const result = productIds(`ids=ok,${encodeURIComponent(id)}`);
+      expect(result.ok).toBe(false);
+      expect(JSON.stringify(result)).not.toContain("../");
+    },
+  );
+
+  it("aceita id de 64 caracteres e UUID importado", () => {
+    const long = "a".repeat(64);
+    const uuid = "0f8fad5b-d9cb-469f-a165-70867728950e";
+    expect(productIds(`ids=${long},${uuid}`)).toEqual({ ok: true, value: [long, uuid] });
+  });
+});
+
+describe("peça pública, casos de borda", () => {
+  it("o schema do navegador descarta campos extras como fonte", () => {
+    const parsed = PublicProductSchema.parse({
+      id: "luminaria",
+      categoria: "lamp",
+      nome: "Luminária",
+      marca: "Genérica",
+      specs: {},
+      modelo_3d_id: null,
+      params_3d: {},
+      fonte: "manual",
+    });
+    expect(parsed).not.toHaveProperty("fonte");
+  });
+
+  it("peça sem modelo 3D passa com modelo_3d_id null", () => {
+    const product: Product = {
+      id: "sem-modelo",
+      categoria: "chair",
+      nome: "Cadeira",
+      marca: "Genérica",
+      specs: {},
+      modelo_3d_id: null,
+      params_3d: {},
+      fonte: "manual",
+    };
+    expect(PublicProductSchema.parse(toPublicProduct(product)).modelo_3d_id).toBeNull();
+  });
+});

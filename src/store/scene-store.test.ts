@@ -1,0 +1,286 @@
+import { describe, expect, it, vi } from "vitest";
+import type { PublicProduct } from "@/lib/catalog/api";
+import type { CategoryId } from "@/lib/catalog/categories";
+import { SceneEditError } from "@/lib/scene/edit";
+import { createEmptyScene, parseScene } from "@/lib/scene/schema";
+import { createSceneStore } from "./scene-store";
+
+function product(id: string, categoria: CategoryId): PublicProduct {
+  return {
+    id,
+    categoria,
+    nome: id,
+    marca: "Genérica",
+    specs: {},
+    modelo_3d_id: null,
+    params_3d: {},
+  };
+}
+
+describe("store da cena", () => {
+  it("começa com a cena recebida e sem grupo escolhido", () => {
+    const scene = createEmptyScene();
+    const store = createSceneStore(scene);
+    expect(store.getState().scene).toBe(scene);
+    expect(store.getState().selectedGroup).toBeNull();
+    expect(store.getState().products.size).toBe(0);
+  });
+
+  it("escolhe o grupo do painel", () => {
+    const store = createSceneStore(createEmptyScene());
+    store.getState().selectGroup("perifericos");
+    expect(store.getState().selectedGroup).toBe("perifericos");
+    store.getState().selectGroup(null);
+    expect(store.getState().selectedGroup).toBeNull();
+  });
+
+  it("as ações editam a cena e o resultado segue válido", () => {
+    const store = createSceneStore(createEmptyScene());
+    const actions = store.getState();
+    actions.setSlotItem("pc", "gabinete-a");
+    actions.setPcPart("gpu", "rtx");
+    actions.addPcStorage("ssd");
+    actions.setSlotColor("pc", "#FFFFFF");
+    actions.setSlotItem("monitor", "monitor-a");
+    actions.setMonitorQuantity(2);
+    actions.setSlotItem("mouse", "mouse-a");
+    actions.setWallColor("#101010");
+    actions.setDeskColor("#202020");
+    actions.addExtra(product("luminaria", "lamp"));
+    actions.setExtraColor("luminaria", "#00ff00");
+    actions.removeSlotItem("mouse");
+    actions.removePcStorage(0);
+
+    const { scene } = store.getState();
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+    expect(scene).toEqual({
+      ...createEmptyScene(),
+      quarto: { modelo: "room_basic", cor_parede: "#101010" },
+      mesa: { modelo: "desk_120", cor: "#202020" },
+      itens: [
+        { slot: "pc", produto_id: "gabinete-a", config: { gpu: "rtx", cor: "#ffffff" } },
+        { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },
+        { slot: "extra", produto_id: "luminaria", cor: "#00ff00" },
+      ],
+    });
+    actions.removeExtra("luminaria");
+    expect(store.getState().scene.itens).toHaveLength(2);
+  });
+
+  it("usa as peças já vistas para trocar o extra da mesma superfície", () => {
+    const store = createSceneStore(createEmptyScene());
+    const actions = store.getState();
+    actions.rememberProducts([product("luminaria", "lamp")]);
+    actions.addExtra(product("luminaria", "lamp"));
+    actions.addExtra(product("headset", "headset"));
+    expect(store.getState().scene.itens).toEqual([{ slot: "extra", produto_id: "headset" }]);
+  });
+
+  it("edição sem efeito não avisa os ouvintes", () => {
+    const store = createSceneStore(createEmptyScene());
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.getState().removeSlotItem("cadeira");
+    store.getState().rememberProducts([]);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("argumento inválido lança erro sem mudar o estado", () => {
+    const store = createSceneStore(createEmptyScene());
+    const before = store.getState().scene;
+    expect(() => store.getState().setSlotColor("teclado", "#000000")).toThrow(SceneEditError);
+    expect(() => store.getState().setWallColor("azul")).toThrow(SceneEditError);
+    expect(store.getState().scene).toBe(before);
+  });
+});
+
+describe("store da cena, ações sem efeito", () => {
+  /** Cena com tudo que as ações abaixo tocam, já com as cores escolhidas. */
+  function storeWithScene() {
+    const store = createSceneStore({
+      ...createEmptyScene(),
+      quarto: { modelo: "room_basic", cor_parede: "#101010" },
+      mesa: { modelo: "desk_120", cor: "#202020" },
+      itens: [
+        { slot: "pc", produto_id: "gabinete-a", config: { cpu: "ryzen", cor: "#ffffff" } },
+        { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },
+        { slot: "teclado", produto_id: "teclado-a", cor: "#aabbcc" },
+        { slot: "mouse", produto_id: "mouse-a" },
+        { slot: "extra", produto_id: "luminaria", cor: "#123456" },
+        { slot: "extra", produto_id: "planta" },
+      ],
+    });
+    store.getState().rememberProducts([product("luminaria", "lamp"), product("planta", "plant")]);
+    return store;
+  }
+
+  type Store = ReturnType<typeof storeWithScene>;
+  const noOps: [string, (store: Store) => void][] = [
+    ["selectGroup com o grupo atual", (s) => s.getState().selectGroup(null)],
+    ["setSlotItem com o mesmo produto", (s) => s.getState().setSlotItem("teclado", "teclado-a")],
+    ["removeSlotItem de slot vazio", (s) => s.getState().removeSlotItem("cadeira")],
+    ["addExtra do extra que já está", (s) => s.getState().addExtra(product("luminaria", "lamp"))],
+    ["removeExtra de extra ausente", (s) => s.getState().removeExtra("poster")],
+    ["setSlotColor com a mesma cor", (s) => s.getState().setSlotColor("teclado", "#aabbcc")],
+    ["setSlotColor com a mesma cor em maiúsculas", (s) => s.getState().setSlotColor("teclado", "#AABBCC")],
+    ["setSlotColor null sem cor", (s) => s.getState().setSlotColor("mouse", null)],
+    ["setSlotColor do PC com a mesma cor", (s) => s.getState().setSlotColor("pc", "#ffffff")],
+    ["setExtraColor com a mesma cor", (s) => s.getState().setExtraColor("luminaria", "#123456")],
+    ["setExtraColor null sem cor", (s) => s.getState().setExtraColor("planta", null)],
+    ["setWallColor com a mesma cor", (s) => s.getState().setWallColor("#101010")],
+    ["setDeskColor com a mesma cor", (s) => s.getState().setDeskColor("#202020")],
+    ["setMonitorQuantity com a mesma quantidade", (s) => s.getState().setMonitorQuantity(2)],
+    ["setPcPart com a mesma peça", (s) => s.getState().setPcPart("cpu", "ryzen")],
+    ["setPcPart null de peça ausente", (s) => s.getState().setPcPart("gpu", null)],
+    ["removePcStorage sem armazenamento", (s) => s.getState().removePcStorage(0)],
+    ["rememberProducts vazio", (s) => s.getState().rememberProducts([])],
+  ];
+
+  it.each(noOps)("%s não avisa os ouvintes nem troca a cena", (_name, run) => {
+    const store = storeWithScene();
+    const before = store.getState();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    run(store);
+    expect(listener).not.toHaveBeenCalled();
+    expect(store.getState().scene).toBe(before.scene);
+  });
+
+  it("argumento inválido não avisa os ouvintes", () => {
+    const store = storeWithScene();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    expect(() => store.getState().setSlotItem("mouse", "Mouse B")).toThrow(SceneEditError);
+    expect(() => store.getState().setExtraColor("luminaria", "verde")).toThrow(SceneEditError);
+    expect(() => store.getState().setMonitorQuantity(3 as never)).toThrow(SceneEditError);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("uma ação com efeito avisa uma vez só", () => {
+    const store = storeWithScene();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.getState().setSlotItem("cadeira", "cadeira-a");
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("cache de produtos do store", () => {
+  it("guarda por id, troca a versão antiga e não muda o mapa anterior", () => {
+    const store = createSceneStore(createEmptyScene());
+    store.getState().rememberProducts([product("a", "lamp"), product("b", "plant")]);
+    const first = store.getState().products;
+    const renamed = { ...product("a", "lamp"), nome: "Luminária nova" };
+    store.getState().rememberProducts([renamed]);
+
+    const { products } = store.getState();
+    expect(products).not.toBe(first);
+    expect(first.get("a")?.nome).toBe("a");
+    expect(products.get("a")).toBe(renamed);
+    expect([...products.keys()]).toEqual(["a", "b"]);
+  });
+
+  it("guardar peças não mexe na cena", () => {
+    const store = createSceneStore(createEmptyScene());
+    const scene = store.getState().scene;
+    store.getState().rememberProducts([product("a", "lamp")]);
+    expect(store.getState().scene).toBe(scene);
+  });
+
+  it("extra da cena ainda não visto não é trocado por superfície", () => {
+    const store = createSceneStore({
+      ...createEmptyScene(),
+      itens: [{ slot: "extra", produto_id: "luminaria" }],
+    });
+    store.getState().addExtra(product("headset", "headset"));
+    expect(store.getState().scene.itens).toEqual([
+      { slot: "extra", produto_id: "luminaria" },
+      { slot: "extra", produto_id: "headset" },
+    ]);
+  });
+
+  it("addExtra guarda a peça no cache: o próximo extra da mesma superfície a troca", () => {
+    const store = createSceneStore(createEmptyScene());
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.getState().addExtra(product("luminaria", "lamp"));
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.getState().products.get("luminaria")?.categoria).toBe("lamp");
+    store.getState().addExtra(product("headset", "headset"));
+    expect(store.getState().scene.itens).toEqual([{ slot: "extra", produto_id: "headset" }]);
+  });
+
+  it("peça já no cache fica com a versão do cache", () => {
+    const store = createSceneStore(createEmptyScene());
+    const cached = product("luminaria", "lamp");
+    store.getState().rememberProducts([cached]);
+    store.getState().addExtra({ ...cached, nome: "outra versão" });
+    expect(store.getState().products.get("luminaria")).toBe(cached);
+  });
+});
+
+describe("chooseProduct", () => {
+  it("põe cada peça onde a categoria manda e guarda no cache", () => {
+    const store = createSceneStore(createEmptyScene());
+    const choose = (id: string, categoria: CategoryId) =>
+      store.getState().chooseProduct(product(id, categoria));
+    choose("gabinete-a", "pc_case");
+    choose("ryzen", "cpu");
+    choose("rtx", "gpu");
+    choose("ddr5", "ram");
+    choose("fonte-750", "psu");
+    choose("ssd", "storage");
+    choose("ssd", "storage");
+    choose("monitor-a", "monitor");
+    choose("teclado-a", "keyboard");
+    choose("mouse-a", "mouse");
+    choose("cadeira-a", "chair");
+    choose("luminaria", "lamp");
+    choose("planta", "plant");
+    choose("headset", "headset");
+
+    const { scene, products } = store.getState();
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+    expect(scene.itens).toEqual([
+      {
+        slot: "pc",
+        produto_id: "gabinete-a",
+        config: { cpu: "ryzen", gpu: "rtx", ram: "ddr5", fonte: "fonte-750", armazenamento: ["ssd", "ssd"] },
+      },
+      { slot: "monitor", produto_id: "monitor-a", quantidade: 1 },
+      { slot: "teclado", produto_id: "teclado-a" },
+      { slot: "mouse", produto_id: "mouse-a" },
+      { slot: "cadeira", produto_id: "cadeira-a" },
+      { slot: "extra", produto_id: "planta" },
+      { slot: "extra", produto_id: "headset" },
+    ]);
+    expect(products.size).toBe(13);
+  });
+
+  it("troca o produto do slot e avisa uma vez só por escolha", () => {
+    const store = createSceneStore(createEmptyScene());
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.getState().chooseProduct(product("teclado-a", "keyboard"));
+    store.getState().chooseProduct(product("teclado-b", "keyboard"));
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(store.getState().scene.itens).toEqual([{ slot: "teclado", produto_id: "teclado-b" }]);
+  });
+
+  it("escolher de novo o que já está, com a peça no cache, não avisa", () => {
+    const store = createSceneStore(createEmptyScene());
+    store.getState().chooseProduct(product("teclado-a", "keyboard"));
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.getState().chooseProduct(product("teclado-a", "keyboard"));
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("peça do PC sem gabinete lança erro e não guarda nada", () => {
+    const store = createSceneStore(createEmptyScene());
+    const before = store.getState();
+    expect(() => store.getState().chooseProduct(product("rtx", "gpu"))).toThrow(SceneEditError);
+    expect(store.getState()).toBe(before);
+    expect(store.getState().products.size).toBe(0);
+  });
+});
