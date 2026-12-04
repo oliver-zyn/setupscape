@@ -498,6 +498,26 @@
         "socket_mouse",
         "socket_pc"
       ]
+    },
+    {
+      "id": "chair_ergonomic",
+      "file": "chair_ergonomic.glb",
+      "category": "chair",
+      "triangles": 4116,
+      "size_kb": 30.1,
+      "dimensions_m": {
+        "x": 0.655,
+        "y": 1.24,
+        "z": 0.656
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }
