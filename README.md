@@ -5,12 +5,27 @@ Monte o setup dos sonhos num quarto 3D, escolha as peças de um catálogo real e
 O que esta versão faz:
 
 - Cena 3D com quarto, mesa e 5 grupos de lugares (PC, monitor, teclado e mouse, cadeira, extras), com duas câmeras fixas (frente e 3/4).
-- Escolha de peças por grupo no painel lateral, cores, 1 ou 2 monitores e configuração do PC (processador, placa de vídeo, memória, até 4 unidades de armazenamento e fonte).
-- Salvar e compartilhar: link público `/s/<slug>` só de leitura, com a lista das peças e o botão "Montar o meu", que abre uma cópia no editor. Sem conta, o link expira em 7 dias; com conta, fica salvo.
-- Login por link mágico (no desenvolvimento, o link aparece no console).
+- Escolha de peças por grupo no painel lateral, cores e configuração do PC (processador, placa de vídeo, memória, até 4 unidades de armazenamento e fonte).
+- Cinco mesas, com a cor da estrutura: `desk_120` (120 × 60 cm), `desk_140` (140 × 70 cm), `desk_160` (160 × 70 cm), `desk_120_drawers` (120 × 60 cm com gaveteiro) e `desk_l` (em L, 160 cm, com braço à esquerda). As peças vão para os encaixes da mesa escolhida.
+- Teclado no formato da peça: 60%, 65%, 75%, TKL, 96% e completo.
+- Mousepad (25 × 21 cm) ou desk mat (80 × 30, 90 × 40 ou 120 × 60 cm), em preto, cinza ou azul, no grupo "Teclado e mouse". O mousepad fica sob o mouse; o desk mat, sob o teclado e o mouse.
+- Cadeira gamer ou ergonômica: o modelo 3D segue o tipo da cadeira escolhida no catálogo.
+- Até dois monitores, cada um em paisagem ou retrato (o ultrawide só em paisagem). Quando o par não cabe lado a lado na mesa, o painel avisa.
+- Iluminação de dia e de noite (botão Dia/Noite no editor e no `/s`), com sombras e bloom nas telas, no RGB e na lâmpada.
+- Três níveis de qualidade da cena (alta, média e baixa), escolhidos pelo aparelho e trocáveis pela pessoa (veja "Desempenho").
+- Tema claro e escuro do site, separado do dia/noite da cena: segue o sistema e pode ser trocado no cabeçalho.
+- Animações na entrada e na troca das peças, nos marcadores e no painel. Com `prefers-reduced-motion`, as peças trocam direto.
+- Catálogo agrupado: as variações de uma mesma peça (OC, cor, tamanho) aparecem como um item só, com opções.
+- Salvar e compartilhar: link público `/s/<slug>` só de leitura, com a lista das peças e o botão "Montar o meu", que abre uma cópia no editor. Sem conta, o link expira em 7 dias; com conta, fica salvo. O setup pode ter um título opcional (até 60 caracteres), mostrado no card, na página pública e na prévia do link.
+- Login por link mágico (no desenvolvimento, o link aparece no console). A tela de confirmação mostra o e-mail mascarado (`fulano@example.com` aparece como `fu***@ex***.com`).
 - Card de imagem para redes sociais (story e feed) e imagem de prévia (Open Graph) dos links.
 
-Fora desta versão: preços, links de loja, galeria pública, comentários, vídeo/GIF e verificação completa de compatibilidade.
+Fora desta versão: preços, links de loja, afiliados, LLM dentro do site, arrastar e soltar livre, galeria pública, comentários, vídeo/GIF e verificação completa de compatibilidade. Ficam para a próxima rodada:
+
+- decoração e ambiente (prateleira, painel ripado, pisos, mais plantas, quadros, suporte de controle, figuras);
+- barra de luz do monitor, microfone, caixas de som e braço de monitor;
+- presets de um clique;
+- vários extras por superfície.
 
 ## Como rodar
 
@@ -30,9 +45,11 @@ Ficam em `.env.local`, que o git ignora. O `.env.example` explica cada uma.
 
 | Variável | Para quê |
 | --- | --- |
-| `APP_URL` | URL pública do site, usada nos links compartilháveis, nos links de login e nas imagens de prévia. Sem ela, o desenvolvimento usa `http://localhost:3000` e a produção recusa mandar links. |
+| `APP_URL` | URL pública do site (só a origem conta), usada nos links compartilháveis, nos links de login e nas imagens de prévia. Sem ela, no desenvolvimento, a página do setup usa o endereço aberto no navegador e o resto usa `http://localhost:3000`. Em produção é obrigatória: sem ela, o site recusa mandar links de login e a página do setup dá erro em vez de mostrar um link com localhost. |
 | `DATA_DIR` | Pasta dos dados gravados pelos adaptadores em arquivo (setups, contas, tokens, sessões e a caixa de saída de e-mail). Padrão `.data`, já ignorada pelo git. Precisa ficar dentro do projeto. |
 | `DEV_MAIL_IN_PRODUCTION` | Só para testar o build localmente: com `1`, o e-mail de desenvolvimento funciona em produção. Nunca defina num servidor de verdade. |
+
+Os testes de ponta a ponta leem também `E2E_PORT` (a porta do servidor dos testes, padrão 3210), passada na linha de comando, e não no `.env.local` (veja "Testes de ponta a ponta").
 
 ### Entrar no desenvolvimento
 
@@ -48,6 +65,8 @@ Não há envio de e-mail nesta versão. Ao pedir o link em `/entrar`, ele aparec
 | `npm run lint` | ESLint em todo o projeto, sem tolerar avisos |
 | `npm run typecheck` | Gera os tipos de rota do Next.js e roda `tsc --noEmit` |
 | `npm test` | Testes de unidade com Vitest |
+| `npm run test:e2e` | Testes de ponta a ponta com Playwright (veja "Testes de ponta a ponta") |
+| `npm run seed:vitrines` | Grava no `DATA_DIR` as vitrines que o e2e abre (`/s/Vitrine001` e `/s/Vitrine002`), se faltarem |
 | `npm run fetch:opendb` | Baixa a buildcores-open-db, no commit fixado, para `.data/opendb/` |
 | `npm run seed:catalog` | Gera `data/catalog/` a partir da base baixada |
 | `npm run limpar:expirados` | Apaga setups sem dono expirados, tokens de login e sessões vencidos (para agendar no servidor) |
@@ -58,7 +77,7 @@ O catálogo fica em `data/catalog/`, um JSON por categoria. O site lê esses arq
 
 - **Peças importadas** (`<categoria>.json`): geradas pelo seed, não edite à mão. Para atualizar, rode `npm run fetch:opendb` e depois `npm run seed:catalog`. A importação está fixada no commit da base que ainda é ODC-By (veja "Dados de peças" abaixo); os filtros e os motivos de cada descarte ficam em `data/catalog/source.json`.
 - **Correções** (`data/catalog/overrides.json`): por id da peça importada, troca nome, marca, modelo 3D ou `params_3d`, mescla specs ou tira a peça (`"excluir": true`). O próprio arquivo explica o formato no campo `_leia_me`. Rode `npm run seed:catalog` depois de editar.
-- **Peças novas** (`data/catalog/manual.json`): peças cadastradas à mão (luminárias, plantas e pôsteres genéricos, por exemplo). O id é um slug (`luminaria-articulada-azul`), sem marcas reais. O seed não sobrescreve esse arquivo.
+- **Peças novas** (`data/catalog/manual.json`): peças cadastradas à mão (luminárias, plantas, pôsteres, mousepads e desk mats genéricos, por exemplo). O id é um slug (`luminaria-articulada-azul`), sem marcas reais. O seed não sobrescreve esse arquivo.
 
 Cada peça aponta para um modelo 3D (`modelo_3d_id`, um id do `public/models/manifest.json`) e pode trazer `params_3d`:
 
@@ -67,6 +86,26 @@ Cada peça aponta para um modelo 3D (`modelo_3d_id`, um id do `public/models/man
 - `partes`: partes `part_*` visíveis ou escondidas.
 
 Peça sem modelo aparece como uma caixa na cor da categoria. Depois de qualquer mudança, `npm test` valida o catálogo inteiro contra o schema.
+
+### Formato do teclado e tipo da cadeira
+
+O seed deduz o formato de cada teclado e o tipo de cada cadeira dos dados da base e do nome. Quando erra, corrija pelo id no `overrides.json`:
+
+- **Teclado:** `{ "specs": { "layout": "tkl" } }`, com `layout` `60`, `65`, `75`, `tkl` ou `full`. O seed troca junto o rótulo (`specs.formato`) e o modelo (`keyboard_<layout>`), a não ser que o próprio override traga outros. O 96% é o `full` com `"formato": "96%"` e usa o `keyboard_full` estreitado. Com `layout: null`, o teclado fica sem formato (rótulo e modelo do completo).
+- **Cadeira:** `{ "specs": { "tipo": "ergonomica" } }`, com `tipo` `gamer` ou `ergonomica`. O seed troca junto o modelo (`chair_gaming` ou `chair_ergonomic`), a não ser que o override traga outro. Com `tipo: null`, a cadeira fica sem tipo (modelo gamer).
+
+Para achar o que corrigir, as varreduras contam as peças por formato ou por tipo e listam as que ficaram sem:
+
+```bash
+npx tsx scripts/keyboard-layouts.ts
+npx tsx scripts/chair-types.ts
+```
+
+Depois de editar, rode `npm run seed:catalog` e `npm test`.
+
+### Grupos do catálogo
+
+O agrupamento só muda a apresentação: os dados importados ficam iguais e a cena guarda o `produto_id` da opção escolhida. Peças importadas da mesma categoria com a mesma marca, série e chip (sem diferenciar maiúsculas e pontuação) viram um grupo, e o nome do grupo é a grafia mais comum desse nome curto (marca + série + chip) entre as peças dele (`src/lib/catalog/display/`). Antes disso, na importação, placas de vídeo, monitores e gabinetes com o mesmo nome que diferem na cor (ou, nos gabinetes, na lateral) ganham esse atributo entre parênteses (`src/lib/catalog/variants.ts`).
 
 ## Como gerar os modelos 3D
 
@@ -77,6 +116,26 @@ blender --background --factory-startup --python tools/blender/desk_120.py
 ```
 
 Cada execução grava `public/models/<id>.glb` (glTF com compressão Draco), atualiza a linha do modelo em `public/models/manifest.json` e salva uma prévia em `tools/blender/previews/`. As regras de estilo, as medidas e o contrato com o site (encaixes, partes, cor aplicável) estão em `STYLE_KIT.md`; parâmetros, variantes e o uso dentro de um Blender aberto estão em `tools/blender/README.md`. O site só lê os GLBs e o manifesto: nunca depende do Blender em tempo de execução. O decodificador Draco fica em `public/draco/`, sem CDN.
+
+Nesta rodada entraram os teclados `keyboard_60`, `keyboard_65`, `keyboard_75` e `keyboard_tkl`, o `deskmat` (um GLB só: o mousepad e os desk mats saem dele pela escala), as mesas `desk_140`, `desk_160`, `desk_120_drawers` e `desk_l` e a cadeira `chair_ergonomic`. Todas as mesas seguem o contrato da seção "Rodada 2: contrato das mesas" do `STYLE_KIT.md`: tampo a 0,75 m, os mesmos encaixes `socket_*` com a posição de cada um por mesa, e o espaço do gabinete no chão e o vão das pernas da cadeira livres. O `tools/blender/desk_set.py` monta as cinco mesas e confere que nada se cruza.
+
+## Cenas salvas e compatibilidade
+
+Toda cena vinda de fora (link público, "Montar o meu", o que vai ser gravado) passa pelo `parseScene`, em `src/lib/scene/schema.ts`.
+
+- A cena atual tem `versao: 2`: até dois monitores, cada um com `orientacao` (`paisagem` ou `retrato`).
+- A versão 1 (um item de monitor com `quantidade` 1 ou 2) é migrada ao ler, em `src/lib/scene/migrate.ts`: `quantidade: 2` vira dois monitores iguais em paisagem, e o resto passa como está.
+- Ler não regrava: abrir um link ou copiar uma cena antiga não muda o arquivo. Salvar grava sempre a v2. No adaptador em arquivo, cada gravação reescreve o `setups.json` inteiro, então, depois de qualquer salvamento, os registros v1 que estavam lá também ficam na v2 e abrem igual.
+- Links antigos continuam abrindo, com as peças nos mesmos lugares. O `src/lib/scene/v1-compat.test.ts` compara a montagem de 165 cenas v1 com a que foi guardada antes do schema 2; o e2e abre a `/s/Vitrine001`, gravada na v1. Só mudam, de propósito, os pares de monitores de 49" (32:9), cuja tela entrava na parede da esquerda.
+- Se o par de monitores não cabe lado a lado na mesa (link antigo ou mesa trocada), a cena mostra só o principal, o primeiro da lista, e a lista de peças mostra o outro com "(não coube na mesa)". A cena continua guardando os dois: numa mesa maior, o segundo volta.
+- Os slugs novos usam o alfabeto `SLUG_ALPHABET` de `src/lib/setups/slug.ts`: base62 sem `0`, `O`, `I` e `l`, que se confundem. Os links aceitam qualquer slug base62 de 10 caracteres, então os antigos (como `Vitrine001`) continuam válidos.
+
+Para criar uma versão 3:
+
+1. Em `schema.ts`, guarde o schema atual como `SceneV2Schema`, só para leitura (como o `SceneV1Schema`), suba `SCENE_VERSION` para 3 e mude o `SceneSchema`.
+2. Em `migrate.ts`, escreva a migração da v2 para a v3 e faça a v1 passar pelas duas.
+3. No `parseScene`, leia a versão 2 pelo `SceneV2Schema` e migre, como já acontece com a 1.
+4. Antes de mudar a montagem, guarde as montagens de cenas v2 em `src/lib/scene/fixtures/` e compare num teste como o `v1-compat.test.ts`. Cubra a migração no `migrate.test.ts`.
 
 ## Como publicar
 
@@ -146,14 +205,15 @@ O que o navegador não informa não pesa na escolha. `prefers-reduced-motion` n�
 
 `npm test` roda os testes de unidade (Vitest, ambiente Node). Eles cobrem:
 
-- o schema da cena;
-- a montagem da cena a partir das peças e dos modelos;
+- o schema da cena e a migração da versão 1 (com as montagens guardadas em `src/lib/scene/fixtures/`);
+- a montagem da cena a partir das peças e dos modelos, nas cinco mesas;
 - a expiração dos links;
-- a importação do catálogo;
+- a importação do catálogo, o formato dos teclados, o tipo das cadeiras e os grupos do catálogo;
 - o login;
 - salvar e compartilhar;
 - o painel e a lista de peças;
-- o card de imagem.
+- o card de imagem;
+- a luz da cena, os níveis de qualidade e o tema do site.
 
 Os testes de unidade nunca tocam a pasta `.data` real.
 
@@ -178,32 +238,37 @@ npx playwright test --project=desktop   # um projeto só
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/app` | Rotas do Next.js (App Router): editor (`/`), link público (`/s/[slug]`), login (`/entrar`) e API do catálogo |
-| `src/components/scene` | Cena 3D (React Three Fiber): quarto, mesa, peças, marcadores e câmera |
-| `src/components/panel` | Painel lateral: escolha de peças por grupo e configuração do PC |
+| `src/app` | Rotas do Next.js (App Router): editor (`/`), link público (`/s/[slug]`, com a imagem de prévia), login (`/entrar` e `/entrar/confirmar`) e API do catálogo |
+| `src/components/scene` | Cena 3D (React Three Fiber): quarto, mesa, peças e animações, marcadores, câmera, luzes e efeitos, e os botões de vista, Dia/Noite e qualidade |
+| `src/components/panel` | Painel lateral: mesa, escolha de peças por grupo, monitores, tapete e configuração do PC |
 | `src/components/share` | Salvar, página pública, botões de copiar e o card de imagem |
 | `src/components/parts` | Lista das peças escolhidas |
 | `src/components/auth` | Cabeçalho, formulários de entrar e sair |
-| `src/components/ui` | Rodapé com a atribuição e utilidades de interface |
-| `src/lib/scene` | Schema Zod da cena, encaixes e montagem da cena a partir das peças |
-| `src/lib/catalog` | Tipos, importação e `CatalogRepository` |
-| `src/lib/setups` | `SetupRepository`, slugs, expiração e cookie de edição |
-| `src/lib/auth` | Login por link mágico, sessões e `MailSender` |
+| `src/components/ui` | Rodapé com a atribuição, botão do tema e utilidades de interface |
+| `src/lib/scene` | Schema Zod da cena e migração da v1, mesas e encaixes, montagem da cena a partir das peças, luz e níveis de qualidade |
+| `src/lib/scene/fixtures` | Montagens de 165 cenas da versão 1, guardadas antes do schema 2 para o teste de compatibilidade |
+| `src/lib/catalog` | Tipos, importação, formato do teclado, tipo da cadeira e `CatalogRepository`; em `display/`, nome curto e grupos do catálogo |
+| `src/lib/setups` | `SetupRepository`, slugs, título, expiração, origem pública dos links e cookie de edição |
+| `src/lib/auth` | Login por link mágico, sessões, e-mail mascarado e `MailSender` |
 | `src/lib/models` | Leitura do manifesto e parâmetros 3D |
 | `src/lib/panel`, `src/lib/parts`, `src/lib/share-card` | Regras puras do painel, da lista de peças e do card |
+| `src/lib/theme` | Tema claro e escuro do site |
 | `src/lib/server` | Fábricas dos adaptadores e limpeza dos expirados |
-| `src/store` | Estado da cena no navegador (Zustand) |
-| `scripts` | Scripts de linha de comando (importação do catálogo, limpeza) |
-| `data/catalog` | Catálogo de peças em JSON |
+| `src/store` | Estado no navegador (Zustand): a cena e as preferências de luz e qualidade |
+| `scripts` | Scripts de linha de comando (importação do catálogo, varreduras de teclados e cadeiras, limpeza, vitrines do e2e) |
+| `e2e` | Testes de ponta a ponta (Playwright) e as vitrines que eles abrem |
+| `data/catalog` | Catálogo de peças em JSON e, em `licenca/`, a cópia da licença da base |
 | `public/models` | Modelos GLB e o manifesto |
 | `tools/blender` | Scripts Python que geram os modelos |
 
 ## Bibliotecas de terceiros
 
-As bibliotecas da cena e dos testes de ponta a ponta, com a licença de cada uma (conferida no `package.json` de cada pacote):
+As bibliotecas do site, da cena e dos testes de ponta a ponta, com a licença de cada uma (conferida no `package.json` de cada pacote):
 
 | Biblioteca | Uso | Licença |
 | --- | --- | --- |
+| `next`, `react`, `react-dom` | Site | MIT |
+| `zod`, `zustand` | Validação da cena e estado no navegador | MIT |
 | `three`, `@react-three/fiber`, `@react-three/drei` | Cena 3D | MIT |
 | `@react-three/postprocessing` | Efeitos (bloom, oclusão ambiente) | MIT |
 | `postprocessing` | Base dos efeitos, exigida pelo pacote acima | Zlib |
@@ -214,4 +279,4 @@ Zlib e ISC são licenças permissivas, como a MIT: permitem uso comercial e só 
 
 ## Dados de peças
 
-Os dados de peças vêm da [buildcores-open-db](https://github.com/buildcores/buildcores-open-db), licença [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). A atribuição fica visível no rodapé do site. A base mudou de licença para conteúdo novo (CC BY-NC-SA 4.0) em outubro de 2026, por isso a importação está fixada no commit `2ec94628fa91bcd175742da900b89d56ddcb810d`, publicado sob ODC-By. Não atualize para commits mais novos sem rever a licença (detalhes no `RELATORIO.md`). Cópias do `LICENSE.txt` e do `README.md` da base nesse commit, com os hashes e a data em que foram obtidas, ficam em `data/catalog/licenca/`.
+Os dados de peças vêm da [buildcores-open-db](https://github.com/buildcores/buildcores-open-db), licença [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). A atribuição fica visível no rodapé do site. A base mudou de licença para conteúdo novo (CC BY-NC-SA 4.0) em outubro de 2026, por isso a importação está fixada no commit `2ec94628fa91bcd175742da900b89d56ddcb810d`, publicado sob ODC-By. Não atualize para commits mais novos sem rever a licença. Cópias do `LICENSE.txt` e do `README.md` da base nesse commit ficam em `data/catalog/licenca/`; o `ORIGEM.md` da mesma pasta traz os hashes, a data em que foram obtidas e o motivo da fixação.
