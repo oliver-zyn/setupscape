@@ -45,7 +45,10 @@ function dataDir(): string {
 /** Catálogo lido de data/catalog. Quando houver Postgres, escolher o adaptador aqui. */
 export function getCatalogRepository(): CatalogRepository {
   const cache = adapters();
-  cache.catalog ??= createFileCatalogRepository({ dir: path.join(projectRoot(), CATALOG_DIR) });
+  // O build não segue este caminho (senão rastrearia o projeto inteiro): os
+  // arquivos do catálogo entram por `outputFileTracingIncludes` no next.config.ts.
+  const dir = path.join(/* turbopackIgnore: true */ projectRoot(), CATALOG_DIR);
+  cache.catalog ??= createFileCatalogRepository({ dir });
   return cache.catalog;
 }
 
