@@ -94,6 +94,8 @@ O seed deduz o formato de cada teclado e o tipo de cada cadeira dos dados da bas
 - **Teclado:** `{ "specs": { "layout": "tkl" } }`, com `layout` `60`, `65`, `75`, `tkl` ou `full`. O seed troca junto o rótulo (`specs.formato`) e o modelo (`keyboard_<layout>`), a não ser que o próprio override traga outros. O 96% é o `full` com `"formato": "96%"` e usa o `keyboard_full` estreitado. Com `layout: null`, o teclado fica sem formato (rótulo e modelo do completo).
 - **Cadeira:** `{ "specs": { "tipo": "ergonomica" } }`, com `tipo` `gamer` ou `ergonomica`. O seed troca junto o modelo (`chair_gaming` ou `chair_ergonomic`), a não ser que o override traga outro. Com `tipo: null`, a cadeira fica sem tipo (modelo gamer).
 
+Cadeira no catálogo é só cadeira de mesa: sofás, futons, poltronas reclináveis, lounge chairs, a cadeira monobloco, pufes e bancos saem com `"excluir": true` no `overrides.json`. Com isso, o catálogo tem 203 cadeiras: 127 gamer, 52 ergonômicas e 24 sem tipo (17 peças excluídas).
+
 Para achar o que corrigir, as varreduras contam as peças por formato ou por tipo e listam as que ficaram sem:
 
 ```bash

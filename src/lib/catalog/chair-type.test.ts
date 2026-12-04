@@ -14,6 +14,7 @@ import {
 } from "./chair-type";
 import { CATALOG_DIR, MANUAL_FILE, OVERRIDES_FILE, importedFileName } from "./files";
 import { mapRecord } from "./mappers";
+import { createMemoryCatalogRepository } from "./memory-repository";
 import { PLANNED_MODEL_IDS } from "./models3d";
 import { OverridesFileSchema, applyOverrides } from "./overrides";
 import { CatalogFileSchema, type Product } from "./product";
@@ -93,6 +94,7 @@ describe("inferChairType: linha de produto e pistas fracas", () => {
     expect(inferChairType(name)).toBe("ergonomica");
   });
 
+  // Em overrides.json, a HBADA X7 vira ergonômica e o monobloco, o futon e a reclinável saem.
   it.each([
     "Generic Monobloc Chair",
     "HBADA X7 Black",
@@ -239,11 +241,10 @@ function readCatalog(name: string): unknown {
   return JSON.parse(readFileSync(path.join(process.cwd(), CATALOG_DIR, name), "utf8"));
 }
 
+const CATALOG_FILES = [...IMPORTED_CATEGORY_IDS.map((category) => importedFileName(category)), MANUAL_FILE];
+
 describe("varredura das cadeiras do catálogo", () => {
-  const catalog = [
-    ...IMPORTED_CATEGORY_IDS.map((category) => importedFileName(category)),
-    MANUAL_FILE,
-  ].flatMap((name) => CatalogFileSchema.parse(readCatalog(name)).produtos);
+  const catalog = CATALOG_FILES.flatMap((name) => CatalogFileSchema.parse(readCatalog(name)).produtos);
   const chairs = catalog.filter((product) => product.categoria === "chair");
   const survey = surveyChairTypes(catalog);
   const { overrides } = OverridesFileSchema.parse(readCatalog(OVERRIDES_FILE));
@@ -294,5 +295,65 @@ describe("varredura das cadeiras do catálogo", () => {
       specs: { tipo: "gamer" },
       modelo_3d_id: "chair_gaming",
     });
+  });
+
+  it("as três HBADA X7 vão para a ergonômica pela correção", () => {
+    const hbada = chairs.filter((product) => product.nome.startsWith("HBADA X7 "));
+    expect(hbada.map((product) => product.nome).sort()).toEqual([
+      "HBADA X7 Air",
+      "HBADA X7 Black",
+      "HBADA X7 Grey",
+    ]);
+    for (const product of hbada) {
+      expect(product, product.nome).toMatchObject({
+        specs: { tipo: "ergonomica" },
+        modelo_3d_id: "chair_ergonomic",
+      });
+    }
+  });
+});
+
+/** Nomes que não são de cadeira de mesa: saem com `excluir: true` em overrides.json. */
+const NOT_DESK_CHAIR = /\b(sofa|futon|recliner|lounge|easy chair|monobloc|pouf|ottoman|bean ?bag|stool|bench)\b/i;
+
+describe("só cadeira de mesa no catálogo", () => {
+  const catalog = CATALOG_FILES.flatMap((name) => CatalogFileSchema.parse(readCatalog(name)).produtos);
+  const { overrides } = OverridesFileSchema.parse(readCatalog(OVERRIDES_FILE));
+  const excludedIds = Object.entries(overrides)
+    .filter(([, override]) => override.excluir)
+    .map(([id]) => id);
+
+  it("nenhuma cadeira tem nome de sofá, futon, reclinável, lounge, monobloco, pufe ou banco", () => {
+    const chairs = catalog.filter((product) => product.categoria === "chair");
+    expect(chairs.filter((product) => NOT_DESK_CHAIR.test(product.nome)).map((product) => product.nome)).toEqual(
+      [],
+    );
+  });
+
+  it("a regra pega os nomes que saíram", () => {
+    for (const name of [
+      "Generic Monobloc Chair",
+      "GTPLAYER 3-in-1 Folding Floor Sofa Bed B002 - Beige",
+      "GTPLAYER Futon-Sofa B001 - BLACK",
+      "GTPLAYER Recliner Chair H7134 - Beige",
+      "IKEA BRÄNNBOLL Gaming easy chair",
+      "IKEA BRÄNNBOLL Gaming lounge chair",
+      "IKEA BRÄNNBOLL Inflatable gaming lounge chair",
+    ]) {
+      expect(NOT_DESK_CHAIR.test(name), name).toBe(true);
+    }
+    for (const name of ["GTPLAYER Footrest Series GT800A - BLACK", "IKEA LÄKTARE Conference chair"]) {
+      expect(NOT_DESK_CHAIR.test(name), name).toBe(false);
+    }
+  });
+
+  it("peça com excluir: true não está no catálogo nem na busca de cadeira", async () => {
+    expect(excludedIds.length).toBeGreaterThan(0);
+    const repo = createMemoryCatalogRepository(catalog);
+    expect(await repo.getByIds(excludedIds)).toEqual([]);
+    for (const texto of ["sofa", "futon", "recliner", "lounge", "easy chair", "monobloc"]) {
+      const { produtos } = await repo.search({ categoria: "chair", texto });
+      expect(produtos.map((product) => product.nome), texto).toEqual([]);
+    }
   });
 });

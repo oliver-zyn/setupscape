@@ -201,11 +201,11 @@
     },
     "chair": {
       "lidos": 255,
-      "importados": 220,
+      "importados": 203,
       "filtrados": 35,
       "invalidos": 0,
-      "corrigidos": 1,
-      "excluidos": 0,
+      "corrigidos": 4,
+      "excluidos": 17,
       "motivos_filtro": {
         "nome de anúncio (longo demais)": 4,
         "nome repetido": 31

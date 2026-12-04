@@ -7,7 +7,7 @@ import { CATALOG_DIR, MANUAL_FILE, importedFileName } from "@/lib/catalog/files"
 import { CatalogFileSchema } from "@/lib/catalog/product";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { assembleScene, sizeOf } from "./assembly";
-import { parseScene } from "./schema";
+import { parseScene, type Scene } from "./schema";
 
 const ROOT = process.cwd();
 
@@ -53,12 +53,27 @@ const BY_ID = new Map<string, PublicProduct>(
  */
 const CHANGED_ON_PURPOSE = /, 2× 49, /;
 
-function assembledNow(scene: unknown) {
+function parsed(scene: unknown): Scene {
   const result = parseScene(scene);
   if (!result.ok) {
     throw new Error(result.error);
   }
-  const assembled = assembleScene(result.scene, (id) => BY_ID.get(id), MANIFEST);
+  return result.scene;
+}
+
+/**
+ * Slots das peças que saíram do catálogo depois da referência (as cadeiras
+ * que não são de mesa, tiradas por `overrides.json`): a cena abre sem elas,
+ * como com qualquer id desconhecido.
+ */
+function removedSlots(scene: unknown): string[] {
+  return parsed(scene)
+    .itens.filter((item) => !BY_ID.has(item.produto_id))
+    .map((item) => item.slot);
+}
+
+function assembledNow(scene: unknown) {
+  const assembled = assembleScene(parsed(scene), (id) => BY_ID.get(id), MANIFEST);
   return {
     items: assembled.items.map((item) => ({
       key: item.key,
@@ -78,6 +93,8 @@ function assembledNow(scene: unknown) {
 
 describe("cena da versão 1 abre igual depois da migração", () => {
   const cases = FIXTURE.cases.filter(({ label }) => !CHANGED_ON_PURPOSE.test(label));
+  const intact = cases.filter(({ scene }) => removedSlots(scene).length === 0);
+  const withRemovedChair = cases.filter(({ scene }) => removedSlots(scene).length > 0);
 
   it("cobre a Vitrine001, a Vitrine002 e as cinco mesas", () => {
     const labels = cases.map(({ label }) => label);
@@ -93,10 +110,27 @@ describe("cena da versão 1 abre igual depois da migração", () => {
     expect(cases.length).toBeGreaterThan(140);
   });
 
-  it.each(cases.map((entry) => [entry.label, entry] as const))(
+  it.each(intact.map((entry) => [entry.label, entry] as const))(
     "%s: mesmos itens, posições, giros, medidas e marcadores",
     (_label, { scene, assembled }) => {
       expect(assembledNow(scene)).toEqual(assembled);
+    },
+  );
+
+  it("só a cadeira reclinável do setup salvo 10 saiu do catálogo", () => {
+    expect(withRemovedChair.map(({ label, scene }) => [label, removedSlots(scene)])).toEqual([
+      ["setup salvo 10", ["cadeira"]],
+    ]);
+  });
+
+  it.each(withRemovedChair.map((entry) => [entry.label, entry] as const))(
+    "%s: abre sem a cadeira que saiu do catálogo, o resto igual",
+    (_label, { scene, assembled }) => {
+      const expected = assembled as ReturnType<typeof assembledNow>;
+      expect(assembledNow(scene)).toEqual({
+        ...expected,
+        items: expected.items.filter((item) => item.slot !== "cadeira"),
+      });
     },
   );
 });
