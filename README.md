@@ -1,10 +1,20 @@
 # Setupscape
 
-Monte o setup dos sonhos em um quarto 3D, escolha as peças e compartilhe por link ou imagem. As regras de trabalho estão em `CLAUDE.md` (a especificação completa, `planejamento.md`, é um arquivo local do dono e não vai para o git).
+Monte o setup dos sonhos num quarto 3D, escolha as peças de um catálogo real e compartilhe por link ou por imagem. As regras de trabalho estão em `CLAUDE.md`; a especificação completa (`planejamento.md`) é um arquivo local do dono e não vai para o git.
+
+O que esta versão faz:
+
+- Cena 3D com quarto, mesa e 5 grupos de lugares (PC, monitor, teclado e mouse, cadeira, extras), com duas câmeras fixas (frente e 3/4).
+- Escolha de peças por grupo no painel lateral, cores, 1 ou 2 monitores e configuração do PC (processador, placa de vídeo, memória, até 4 unidades de armazenamento e fonte).
+- Salvar e compartilhar: link público `/s/<slug>` só de leitura, com a lista das peças e o botão "Montar o meu", que abre uma cópia no editor. Sem conta, o link expira em 7 dias; com conta, fica salvo.
+- Login por link mágico (no desenvolvimento, o link aparece no console).
+- Card de imagem para redes sociais (story e feed) e imagem de prévia (Open Graph) dos links.
+
+Fora desta versão: preços, links de loja, galeria pública, comentários, vídeo/GIF e verificação completa de compatibilidade.
 
 ## Como rodar
 
-Requer Node.js 22.12+ ou 24+ (versões ímpares como 23 e 25 não são suportadas pelo Vitest) e npm.
+Requer npm e Node.js 22.12 ou mais novo da linha 22, a linha 24 ou 26 em diante, como no campo `engines` do `package.json` (o Vitest não aceita as linhas 23 e 25).
 
 ```bash
 npm install
@@ -12,7 +22,21 @@ cp .env.example .env.local
 npm run dev
 ```
 
-O site abre em http://localhost:3000.
+O site abre em http://localhost:3000. O catálogo de peças e os modelos 3D já estão no repositório; não é preciso importar nada para começar.
+
+### Variáveis de ambiente
+
+Ficam em `.env.local`, que o git ignora. O `.env.example` explica cada uma.
+
+| Variável | Para quê |
+| --- | --- |
+| `APP_URL` | URL pública do site, usada nos links compartilháveis, nos links de login e nas imagens de prévia. Sem ela, o desenvolvimento usa `http://localhost:3000` e a produção recusa mandar links. |
+| `DATA_DIR` | Pasta dos dados gravados pelos adaptadores em arquivo (setups, contas, tokens, sessões e a caixa de saída de e-mail). Padrão `.data`, já ignorada pelo git. Precisa ficar dentro do projeto. |
+| `DEV_MAIL_IN_PRODUCTION` | Só para testar o build localmente: com `1`, o e-mail de desenvolvimento funciona em produção. Nunca defina num servidor de verdade. |
+
+### Entrar no desenvolvimento
+
+Não há envio de e-mail nesta versão. Ao pedir o link em `/entrar`, ele aparece no console do `npm run dev` e numa linha nova de `.data/mail-outbox.jsonl`. Abra o link e clique em "Entrar".
 
 ## Scripts
 
@@ -21,31 +45,90 @@ O site abre em http://localhost:3000.
 | `npm run dev` | Servidor de desenvolvimento |
 | `npm run build` | Build de produção |
 | `npm start` | Serve o build de produção |
-| `npm run lint` | ESLint em todo o projeto |
+| `npm run lint` | ESLint em todo o projeto, sem tolerar avisos |
 | `npm run typecheck` | Gera os tipos de rota do Next.js e roda `tsc --noEmit` |
 | `npm test` | Testes de unidade com Vitest |
-| `npm run seed:catalog` | Importa o catálogo de peças da buildcores-open-db |
+| `npm run fetch:opendb` | Baixa a buildcores-open-db, no commit fixado, para `.data/opendb/` |
+| `npm run seed:catalog` | Gera `data/catalog/` a partir da base baixada |
+| `npm run limpar:expirados` | Apaga setups sem dono expirados, tokens de login e sessões vencidos (para agendar no servidor) |
+
+## Como cadastrar peças
+
+O catálogo fica em `data/catalog/`, um JSON por categoria. O site lê esses arquivos na primeira consulta e guarda na memória: depois de mudar o catálogo, reinicie o `npm run dev` (ou o servidor de produção).
+
+- **Peças importadas** (`<categoria>.json`): geradas pelo seed, não edite à mão. Para atualizar, rode `npm run fetch:opendb` e depois `npm run seed:catalog`. A importação está fixada no commit da base que ainda é ODC-By (veja "Dados de peças" abaixo); os filtros e os motivos de cada descarte ficam em `data/catalog/source.json`.
+- **Correções** (`data/catalog/overrides.json`): por id da peça importada, troca nome, marca, modelo 3D ou `params_3d`, mescla specs ou tira a peça (`"excluir": true`). O próprio arquivo explica o formato no campo `_leia_me`. Rode `npm run seed:catalog` depois de editar.
+- **Peças novas** (`data/catalog/manual.json`): peças cadastradas à mão (luminárias, plantas e pôsteres genéricos, por exemplo). O id é um slug (`luminaria-articulada-azul`), sem marcas reais. O seed não sobrescreve esse arquivo.
+
+Cada peça aponta para um modelo 3D (`modelo_3d_id`, um id do `public/models/manifest.json`) e pode trazer `params_3d`:
+
+- `cor`: hexadecimal;
+- `escala`: razão por eixo, de 0,25 a 4, sobre a medida nominal do modelo;
+- `partes`: partes `part_*` visíveis ou escondidas.
+
+Peça sem modelo aparece como uma caixa na cor da categoria. Depois de qualquer mudança, `npm test` valida o catálogo inteiro contra o schema.
+
+## Como gerar os modelos 3D
+
+Os modelos são gerados por scripts Python no Blender, nunca baixados de bancos prontos. Cada modelo tem um script em `tools/blender/<id>.py`, que usa o kit comum `tools/blender/style_kit.py` (paleta, materiais, geometria e exportação).
+
+```bash
+blender --background --factory-startup --python tools/blender/desk_120.py
+```
+
+Cada execução grava `public/models/<id>.glb` (glTF com compressão Draco), atualiza a linha do modelo em `public/models/manifest.json` e salva uma prévia em `tools/blender/previews/`. As regras de estilo, as medidas e o contrato com o site (encaixes, partes, cor aplicável) estão em `STYLE_KIT.md`; parâmetros, variantes e o uso dentro de um Blender aberto estão em `tools/blender/README.md`. O site só lê os GLBs e o manifesto: nunca depende do Blender em tempo de execução. O decodificador Draco fica em `public/draco/`, sem CDN.
+
+## Como publicar
+
+1. Defina no servidor `APP_URL` (a URL pública, com https) e `DATA_DIR` (uma pasta persistente dentro do projeto). A `APP_URL` precisa existir também na hora do `npm run build`, porque a base das imagens de prévia é lida quando o site é montado.
+2. `npm ci && npm run build && npm start`. O build e o `limpar:expirados` usam dependências de desenvolvimento (`typescript`, `tsx`): não defina `NODE_ENV=production` antes do `npm ci`, ou use `npm ci --include=dev`. O build inclui o manifesto dos modelos e o catálogo (`outputFileTracingIncludes` em `next.config.ts`).
+3. Agende `npm run limpar:expirados` uma vez por dia, por exemplo com cron: `0 4 * * * cd /caminho/do/setupscape && npm run limpar:expirados`.
+4. Atrás de um proxy que muda o cabeçalho Host, configure `experimental.serverActions.allowedOrigins` no `next.config.ts`, ou o Next recusa os formulários (salvar, entrar, sair).
+
+Limites desta versão, que dependem de credenciais que ainda não existem:
+
+- **Dados em arquivo.** Os adaptadores gravam JSON em `DATA_DIR` e servem a uma instância só. Para mais de uma instância ou para serverless, falta o adaptador de Postgres. As interfaces `SetupRepository`, `CatalogRepository`, `UserRepository`, `LoginTokenRepository` e `SessionRepository` já estão prontas para ele; a troca é feita nas fábricas de `src/lib/server/repositories.ts`.
+- **E-mail.** Não há envio real: o `MailSender` de desenvolvimento se recusa a rodar em produção. O adaptador de e-mail de verdade entra no mesmo lugar.
+
+## Testes
+
+`npm test` roda os testes de unidade (Vitest, ambiente Node). Eles cobrem:
+
+- o schema da cena;
+- a montagem da cena a partir das peças e dos modelos;
+- a expiração dos links;
+- a importação do catálogo;
+- o login;
+- salvar e compartilhar;
+- o painel e a lista de peças;
+- o card de imagem.
+
+Os testes nunca tocam a pasta `.data` real.
 
 ## Estrutura de pastas
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/app` | Rotas do Next.js (App Router), layout e estilos globais |
-| `src/components/scene` | Componentes 3D (React Three Fiber): quarto, mesa, slots e câmera |
-| `src/components/ui` | Componentes de interface: painéis, botões e rodapé |
-| `src/lib/scene` | Schema Zod da cena e montagem da cena a partir das peças |
-| `src/lib/catalog` | Tipos do catálogo e `CatalogRepository` |
-| `src/lib/setups` | `SetupRepository`, slugs e expiração dos links |
-| `src/lib/auth` | Login por link mágico e `MailSender` |
-| `src/lib/models` | Leitura do `public/models/manifest.json` e parâmetros 3D |
+| `src/app` | Rotas do Next.js (App Router): editor (`/`), link público (`/s/[slug]`), login (`/entrar`) e API do catálogo |
+| `src/components/scene` | Cena 3D (React Three Fiber): quarto, mesa, peças, marcadores e câmera |
+| `src/components/panel` | Painel lateral: escolha de peças por grupo e configuração do PC |
+| `src/components/share` | Salvar, página pública, botões de copiar e o card de imagem |
+| `src/components/parts` | Lista das peças escolhidas |
+| `src/components/auth` | Cabeçalho, formulários de entrar e sair |
+| `src/components/ui` | Rodapé com a atribuição e utilidades de interface |
+| `src/lib/scene` | Schema Zod da cena, encaixes e montagem da cena a partir das peças |
+| `src/lib/catalog` | Tipos, importação e `CatalogRepository` |
+| `src/lib/setups` | `SetupRepository`, slugs, expiração e cookie de edição |
+| `src/lib/auth` | Login por link mágico, sessões e `MailSender` |
+| `src/lib/models` | Leitura do manifesto e parâmetros 3D |
+| `src/lib/panel`, `src/lib/parts`, `src/lib/share-card` | Regras puras do painel, da lista de peças e do card |
+| `src/lib/server` | Fábricas dos adaptadores e limpeza dos expirados |
 | `src/store` | Estado da cena no navegador (Zustand) |
-| `scripts` | Scripts de linha de comando, como a importação do catálogo |
-| `data/catalog` | Catálogo de peças em JSON, editável sem mexer no código |
-| `public/models` | Modelos GLB gerados no Blender e o manifesto |
-| `tools/blender` | Scripts Python que geram os modelos 3D |
-
-Pastas ainda vazias são criadas pelas tarefas que trazem o conteúdo delas.
+| `scripts` | Scripts de linha de comando (importação do catálogo, limpeza) |
+| `data/catalog` | Catálogo de peças em JSON |
+| `public/models` | Modelos GLB e o manifesto |
+| `tools/blender` | Scripts Python que geram os modelos |
 
 ## Dados de peças
 
-Os dados de peças vêm da [buildcores-open-db](https://github.com/buildcores/buildcores-open-db), licença [ODC-By](https://opendatacommons.org/licenses/by/1-0/). A atribuição fica visível no rodapé do site.
+Os dados de peças vêm da [buildcores-open-db](https://github.com/buildcores/buildcores-open-db), licença [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). A atribuição fica visível no rodapé do site. A base mudou de licença para conteúdo novo (CC BY-NC-SA 4.0) em outubro de 2026, por isso a importação está fixada no commit `2ec94628fa91bcd175742da900b89d56ddcb810d`, publicado sob ODC-By. Não atualize para commits mais novos sem rever a licença (detalhes no `RELATORIO.md`).
