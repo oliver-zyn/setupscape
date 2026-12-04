@@ -4,6 +4,7 @@ import {
   type CategoryId,
   type PcConfigKey,
 } from "@/lib/catalog/categories";
+import type { SceneItem } from "@/lib/scene/schema";
 import { PC_MAX_STORAGE_DRIVES } from "@/lib/scene/slots";
 import { categoryName } from "./categories";
 
@@ -28,6 +29,28 @@ const list = new Intl.ListFormat("pt-BR", { type: "conjunction" });
 export const PC_CONFIG_HINT = `Escolha um gabinete para configurar ${list.format(
   PC_CONFIG_PARTS.map((part) => categoryName(part.categoria)),
 )}.`;
+
+type PcConfig = Extract<SceneItem, { slot: "pc" }>["config"];
+
+/** Peças que o PC guarda além do gabinete; cada unidade de armazenamento conta. */
+export function pcPartCount(config: PcConfig): number {
+  return PC_CONFIG_PARTS.reduce((count, { key }) => {
+    if (key === "armazenamento") return count + (config.armazenamento?.length ?? 0);
+    return config[key] === undefined ? count : count + 1;
+  }, 0);
+}
+
+/**
+ * Aviso ao lado do "Remover" do gabinete: as peças ficam no item do PC e
+ * saem com ele. Sem peças, `null`.
+ */
+export function pcRemoveNotice(config: PcConfig): string | null {
+  const count = pcPartCount(config);
+  if (count === 0) return null;
+  return count === 1
+    ? "Remover o gabinete tira também a peça do PC."
+    : `Remover o gabinete tira também as ${count} peças do PC.`;
+}
 
 /** Uma unidade de armazenamento do PC, na posição que `removePcStorage` usa. */
 export interface StorageDrive {

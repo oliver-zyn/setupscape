@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type RefObject } from "react";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { CategoryId } from "@/lib/catalog/categories";
 import { MAX_SEARCH_TEXT_LENGTH } from "@/lib/catalog/repository";
@@ -18,13 +18,18 @@ interface ProductSearchProps {
   /** Uma aba por categoria quando há mais de uma. */
   categories: readonly CategoryId[];
   initialCategory: CategoryId;
-  chosenIds: ReadonlySet<string>;
+  /** Peças que já estão no lugar; sem elas, nenhum resultado fica como "atual". */
+  chosenIds?: ReadonlySet<string>;
+  /** Campo de texto, de `useSearchToggle`: recebe o foco ao abrir e depois de remover. */
+  fieldRef: RefObject<HTMLInputElement | null>;
   /** Aviso da categoria ativa, mostrado acima da lista. */
   noticeFor?: (categoria: CategoryId) => string | null;
   /** Ação do store; `SceneEditError` vira mensagem aqui. */
   onChoose: (product: PublicProduct) => void;
   onClose: () => void;
 }
+
+const NO_IDS: ReadonlySet<string> = new Set();
 
 /**
  * Busca de peças no lugar dos botões do cartão. Abre com o foco no campo;
@@ -34,7 +39,8 @@ export function ProductSearch({
   title,
   categories,
   initialCategory,
-  chosenIds,
+  chosenIds = NO_IDS,
+  fieldRef,
   noticeFor,
   onChoose,
   onClose,
@@ -43,15 +49,14 @@ export function ProductSearch({
   const [categoria, setCategoria] = useState(initialCategory);
   const [texto, setTexto] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const search = useCatalogSearch(categoria, texto);
   const hasTabs = categories.length > 1;
   const notice = noticeFor?.(categoria) ?? null;
   const ids = { title: `${id}-titulo`, panel: `${id}-painel`, input: `${id}-campo`, notice: `${id}-aviso` };
 
   useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+    fieldRef.current?.focus();
+  }, [fieldRef]);
 
   function choose(product: PublicProduct) {
     try {
@@ -66,7 +71,7 @@ export function ProductSearch({
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "Escape") return;
     event.preventDefault();
-    if (event.target === inputRef.current && texto !== "") {
+    if (event.target === fieldRef.current && texto !== "") {
       setTexto("");
     } else {
       onClose();
@@ -107,7 +112,7 @@ export function ProductSearch({
           Buscar {categoryName(categoria)}
         </label>
         <input
-          ref={inputRef}
+          ref={fieldRef}
           id={ids.input}
           type="search"
           className={styles.input}

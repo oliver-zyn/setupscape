@@ -6,21 +6,32 @@ import {
   removePcStorage,
   removeSlotItem,
   SceneEditError,
+  setPcPart,
   setSlotItem,
 } from "@/lib/scene/edit";
 import { createEmptyScene, parseScene, type Scene } from "@/lib/scene/schema";
 import { PC_MAX_STORAGE_DRIVES } from "@/lib/scene/slots";
-import { categoryName } from "./categories";
+import { categoryName, mainSlotCategory } from "./categories";
 import {
   PC_CONFIG_HINT,
   PC_CONFIG_PARTS,
+  pcPartCount,
+  pcRemoveNotice,
   storageDrives,
   storageStatus,
 } from "./pc-config";
 
+type PcConfig = Extract<Scene["itens"][number], { slot: "pc" }>["config"];
+
 function storageOf(scene: Scene): readonly string[] {
   const pc = scene.itens.find((item) => item.slot === "pc");
   return pc?.slot === "pc" ? (pc.config.armazenamento ?? []) : [];
+}
+
+function pcConfigOf(scene: Scene): PcConfig {
+  const pc = scene.itens.find((item) => item.slot === "pc");
+  if (pc?.slot !== "pc") throw new Error("cena sem PC");
+  return pc.config;
 }
 
 /** PC com o gabinete e as unidades na ordem dada (ids repetidos valem). */
@@ -267,5 +278,51 @@ describe("contagem do armazenamento", () => {
     });
     expect(parseScene(withDrives(PC_MAX_STORAGE_DRIVES)).ok).toBe(true);
     expect(parseScene(withDrives(PC_MAX_STORAGE_DRIVES + 1)).ok).toBe(false);
+  });
+});
+
+describe("peças que saem com o gabinete", () => {
+  it("sem peças (só a cor, por exemplo), nada a avisar", () => {
+    expect(pcPartCount({})).toBe(0);
+    expect(pcPartCount({ cor: "#ffffff" })).toBe(0);
+    expect(pcRemoveNotice({ cor: "#ffffff" })).toBeNull();
+  });
+
+  it("conta processador, placa de vídeo, memória e fonte, uma cada", () => {
+    let scene = setSlotItem(createEmptyScene(), "pc", "gabinete");
+    const parts = [
+      ["cpu", "ryzen"],
+      ["gpu", "rtx"],
+      ["ram", "ddr5"],
+      ["fonte", "750w"],
+    ] as const;
+    parts.forEach(([key, id], index) => {
+      scene = setPcPart(scene, key, id);
+      expect(pcPartCount(pcConfigOf(scene))).toBe(index + 1);
+    });
+  });
+
+  it("cada unidade de armazenamento conta, mesmo repetida", () => {
+    const scene = setPcPart(pcWithStorage(["ssd", "ssd", "hd"]), "gpu", "rtx");
+    expect(pcPartCount(pcConfigOf(scene))).toBe(4);
+  });
+
+  it("o aviso diz quantas peças saem, no singular com uma", () => {
+    const one = "Remover o gabinete tira também a peça do PC.";
+    expect(pcRemoveNotice({ cpu: "ryzen" })).toBe(one);
+    expect(pcRemoveNotice({ armazenamento: ["ssd"] })).toBe(one);
+    expect(pcRemoveNotice({ cpu: "ryzen", gpu: "rtx", armazenamento: ["ssd", "ssd", "hd"] })).toBe(
+      "Remover o gabinete tira também as 5 peças do PC.",
+    );
+  });
+});
+
+describe("categoria de cada slot de item único", () => {
+  it("cada slot escolhe uma categoria; o PC, o gabinete", () => {
+    expect(mainSlotCategory("pc")).toBe("pc_case");
+    expect(mainSlotCategory("monitor")).toBe("monitor");
+    expect(mainSlotCategory("teclado")).toBe("keyboard");
+    expect(mainSlotCategory("mouse")).toBe("mouse");
+    expect(mainSlotCategory("cadeira")).toBe("chair");
   });
 });

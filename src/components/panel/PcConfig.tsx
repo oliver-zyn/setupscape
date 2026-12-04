@@ -2,8 +2,8 @@
 
 import { PC_CONFIG_HINT, PC_CONFIG_PARTS } from "@/lib/panel/pc-config";
 import { useSceneStore } from "@/store/SceneStoreProvider";
+import { ChoiceCard } from "./ChoiceCard";
 import panel from "./panel.module.css";
-import { PcPartCard } from "./PcPartCard";
 import { StorageCard } from "./StorageCard";
 
 interface PcConfigProps {
@@ -16,25 +16,26 @@ interface PcConfigProps {
  */
 export function PcConfig({ productsLoading }: PcConfigProps) {
   const pc = useSceneStore((state) => state.scene.itens.find((item) => item.slot === "pc"));
+  const setPcPart = useSceneStore((state) => state.setPcPart);
   if (pc?.slot !== "pc") {
     return <p className={panel.muted}>{PC_CONFIG_HINT}</p>;
   }
   const { config } = pc;
 
-  return PC_CONFIG_PARTS.map((part) =>
-    part.key === "armazenamento" ? (
+  return PC_CONFIG_PARTS.map(({ key, categoria }) =>
+    key === "armazenamento" ? (
       <StorageCard
-        key={part.key}
+        key={key}
         drives={config.armazenamento ?? []}
         productsLoading={productsLoading}
       />
     ) : (
-      <PcPartCard
-        key={part.key}
-        partKey={part.key}
-        categoria={part.categoria}
-        produtoId={config[part.key]}
+      <ChoiceCard
+        key={key}
+        categoria={categoria}
+        produtoId={config[key]}
         productsLoading={productsLoading}
+        onRemove={() => setPcPart(key, null)}
       />
     ),
   );

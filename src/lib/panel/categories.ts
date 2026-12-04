@@ -1,4 +1,5 @@
 import { CATEGORIES, CATEGORY_IDS, type CategoryId } from "@/lib/catalog/categories";
+import type { MainSlotId } from "@/lib/scene/edit";
 import type { SlotId } from "@/lib/scene/slots";
 
 /**
@@ -11,6 +12,15 @@ export function searchCategoriesForSlot(slot: SlotId): CategoryId[] {
   return CATEGORY_IDS.filter(
     (id) => CATEGORIES[id].slot === slot && CATEGORIES[id].pcConfigKey === undefined,
   );
+}
+
+/** A categoria que um slot de item único escolhe (no PC, o gabinete). */
+export function mainSlotCategory(slot: MainSlotId): CategoryId {
+  const [categoria] = searchCategoriesForSlot(slot);
+  if (!categoria) {
+    throw new Error(`slot sem categoria no catálogo: ${slot}`);
+  }
+  return categoria;
 }
 
 /** Nome da categoria no meio da frase: "placa de vídeo", "memória RAM". */

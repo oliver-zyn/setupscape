@@ -25,13 +25,15 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
   const products = useSceneStore((state) => state.products);
   const chooseProduct = useSceneStore((state) => state.chooseProduct);
   const removeExtra = useSceneStore((state) => state.removeExtra);
-  const { open, triggerRef, openSearch, closeSearch } = useSearchToggle();
+  const { open, triggerRef, fieldRef, openSearch, closeSearch, focusAfterChange } =
+    useSearchToggle();
   const extras = sceneExtras(scene, products);
   const initialCategory = firstFreeExtraCategory(EXTRA_CATEGORIES, extras);
 
   function remove(produtoId: string) {
     removeExtra(produtoId);
-    triggerRef.current?.focus();
+    // O foco vai para "Adicionar extra" (ou para a busca, se aberta).
+    focusAfterChange();
   }
 
   function noticeFor(categoria: CategoryId): string | null {
@@ -68,6 +70,7 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
           categories={EXTRA_CATEGORIES}
           initialCategory={initialCategory}
           chosenIds={new Set(extras.map((extra) => extra.produtoId))}
+          fieldRef={fieldRef}
           noticeFor={noticeFor}
           onChoose={chooseProduct}
           onClose={closeSearch}

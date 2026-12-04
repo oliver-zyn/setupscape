@@ -16,8 +16,6 @@ interface StorageCardProps {
   productsLoading: boolean;
 }
 
-/** A mesma unidade pode entrar de novo: nenhum resultado fica como "atual". */
-const NO_IDS: ReadonlySet<string> = new Set();
 const LABEL = CATEGORIES.storage.label;
 const NAME = categoryName("storage");
 
@@ -27,13 +25,14 @@ export function StorageCard({ drives, productsLoading }: StorageCardProps) {
   const countId = useId();
   const chooseProduct = useSceneStore((state) => state.chooseProduct);
   const removePcStorage = useSceneStore((state) => state.removePcStorage);
-  const { open, triggerRef, openSearch, closeSearch } = useSearchToggle();
+  const { open, triggerRef, fieldRef, openSearch, closeSearch, focusAfterChange } =
+    useSearchToggle();
   const status = storageStatus(drives.length);
 
   function remove(index: number) {
     removePcStorage(index);
-    // A linha some; "adicionar" continua no lugar e volta a valer.
-    triggerRef.current?.focus();
+    // A linha some: o foco vai para "Adicionar" (ou para a busca, se aberta).
+    focusAfterChange();
   }
 
   return (
@@ -41,7 +40,7 @@ export function StorageCard({ drives, productsLoading }: StorageCardProps) {
       <h3 id={headingId} className={panel.cardTitle}>
         {LABEL}
       </h3>
-      <p id={countId} className={panel.muted}>
+      <p id={countId} className={panel.muted} aria-live="polite">
         {status.text}
       </p>
       {drives.length > 0 && (
@@ -58,11 +57,12 @@ export function StorageCard({ drives, productsLoading }: StorageCardProps) {
         </ul>
       )}
       {open ? (
+        // Sem `chosenIds`: a mesma unidade pode entrar de novo.
         <ProductSearch
           title={`Adicionar ${NAME}`}
           categories={["storage"]}
           initialCategory="storage"
-          chosenIds={NO_IDS}
+          fieldRef={fieldRef}
           onChoose={chooseProduct}
           onClose={closeSearch}
         />
