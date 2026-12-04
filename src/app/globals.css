@@ -1,139 +1,260 @@
 /*
- * Tokens do visual. Os componentes usam só estas variáveis: nenhuma cor solta
- * repetida nos módulos.
+ * Tokens do visual, tirados da direção em `docs/UI_DIRECTION.md`. Os módulos
+ * usam só estas variáveis: nenhuma cor, tamanho, raio, sombra ou duração solta.
  *
  * Tema do site (independente do dia/noite da cena): claro por padrão; escuro
  * quando o sistema pede e não há escolha salva, ou quando o botão do
  * cabeçalho escolheu (`data-theme` no <html>, posto pelo servidor a partir do
  * cookie). Tudo em CSS: nada de JavaScript antes da primeira pintura.
  *
- * Contrastes (WCAG) medidos no pior caso, como o texto no vidro por cima do
- * ponto mais tingido do brilho do fundo. O teste `theme-tokens.test.ts`
- * confere os pares principais e que os dois blocos do tema escuro são iguais.
+ * Contrastes (WCAG 2.x) conferidos pelo `theme-tokens.test.ts` nos dois
+ * temas, na superfície elevada, no fundo e no vidro (sobre branco, sobre preto
+ * e sobre o fundo): texto a 4,5:1 em toda camada (lisa, hover, pressionado e
+ * as tintas de cada acento); secundário a 4,5:1 só na lisa, no hover e na
+ * tinta da seleção; acentos, erro e sucesso a 4,5:1; contorno forte a 3:1;
+ * cada acento a 3:1 sobre a própria tinta; texto sobre o palco a 4,5:1 na
+ * faixa de `--color-stage-fade`.
  */
+
+/* O acento é uma cor registrada, para poder transicionar entre as zonas. */
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #191a26;
+}
+
 :root {
   color-scheme: light;
 
-  --color-bg: #f4f4f2;
-  /* Brilho suave nos cantos do fundo, para o vidro dos painéis aparecer. */
-  --color-bg-glow: rgb(43 45 66 / 0.06);
-  --color-surface: #ffffff;
-  /* Vidro fosco: 72% da superfície, com desfoque do que está atrás. */
-  --color-glass-tint: rgb(255 255 255 / 0.72);
-  /* 16,8:1 na superfície e 13,7:1 no fundo tingido. */
-  --color-text: #1d1d1f;
-  /* 5,9:1 na superfície, 5,6:1 no vidro e 4,8:1 no fundo tingido. */
-  --color-text-muted: #646469;
-  /* Divisórias e contornos de cartões (decorativos). */
-  --color-border: #e2e2df;
-  /* Contorno de campos de texto: 3,4:1 na superfície e 3,3:1 no vidro. */
-  --color-border-strong: #8a8a8f;
+  /* Neutros do quarto de dia: puxam para o índigo da parede padrão. */
+  --color-bg: #e6e5ed;
+  --color-raised: #ffffff;
+  /* Vidro leitoso dos painéis sobre o palco e, mais denso, do seletor. */
+  --color-glass-tint: rgb(248 248 251 / 0.9);
+  --color-glass-strong-tint: rgb(248 248 251 / 0.96);
+  --color-text: #171824;
   /*
-   * Contorno das amostras de cor, para a branca (ou a preta, no escuro) não
-   * sumir no painel: 4,2:1 na superfície, 3,9:1 no vidro e 3,4:1 no fundo.
+   * Secundário: só na superfície lisa, no hover e na tinta da seleção; no
+   * pressionado e no botão secundário (tinta forte), só o `--color-text`.
    */
-  --color-swatch-outline: #7c7c82;
-  /* 13,5:1 com o texto do botão e 11:1 no fundo tingido (links, foco). */
-  --color-accent: #2b2d42;
+  --color-text-muted: #48475c;
+  /* Divisória decorativa, rara. */
+  --color-line: rgb(25 26 38 / 0.1);
+  /* Contorno de campo e de controle que depende dele (3:1). */
+  --color-line-strong: #6c6b83;
+  --color-hover: rgb(25 26 38 / 0.05);
+  --color-press: rgb(25 26 38 / 0.08);
+  /* Atrás do diálogo e nas bordas do palco. */
+  --color-scrim: rgb(20 21 31 / 0.42);
+  --color-vignette: rgb(20 21 31 / 0.34);
+  /*
+   * Faixa para texto direto sobre o palco (rodapé, título e aviso do /s): o
+   * texto fica na parte opaca, por exemplo de um gradiente dela até o
+   * transparente. Sem ela, texto sobre o palco só no vidro.
+   */
+  --color-stage-fade: rgb(230 229 237 / 0.88);
+  --color-error: #b2261e;
+  --color-success: #1e6a34;
+  --color-warning: #8a5a00;
+  --color-warning-bg: #f7efdc;
+
+  /* Luz por zona: no claro, cores de LED profundas. */
+  --color-zone-neutro: #191a26;
+  --color-zone-pc: #2f42c8;
+  --color-zone-monitor: #085e6c;
+  --color-zone-perifericos: #9a1f7b;
+  --color-zone-cadeira: #854c00;
+  --color-zone-extras: #166640;
+  --color-zone-ambiente: #5e3cc2;
+  /* Texto sobre qualquer acento do tema. */
   --color-on-accent: #ffffff;
-  /* Fundo de hover dos botões transparentes. */
-  --color-hover-tint: rgb(0 0 0 / 0.06);
-  /* 6,5:1 na superfície e 6,2:1 no vidro. */
-  --color-error: #b3261e;
-  /* 6,5:1 na superfície e 6,2:1 no vidro. */
-  --color-success: #1e6b34;
-  /* Aviso: faixa âmbar e fundo claro; o texto continua escuro (15,6:1). */
-  --color-warning: #b7791f;
-  --color-warning-bg: #fdf6e3;
-  /* Contorno e sombra dos botões e etiquetas por cima da cena 3D. */
-  --color-overlay-border: rgb(0 0 0 / 0.08);
+  /* Quanto do acento entra na tinta da seleção e na forte (botão secundário). */
+  --tint-amount: 12%;
+  --tint-amount-strong: 18%;
+
+  /* Só o que flutua acima de tudo tem sombra (popover, menu, diálogo). */
+  --shadow-pop: 0 12px 32px -8px rgb(20 21 31 / 0.24), 0 2px 6px rgb(20 21 31 / 0.08);
+  /* Forma do brilho do botão principal; a cor vem do acento. Menor no claro. */
+  --glow-primary-shape: 0 2px 12px -4px;
+
+  /* Da rodada 2, sem equivalente na direção: saem quando as telas forem refeitas. */
+  --color-bg-glow: rgb(43 45 66 / 0.06);
   --shadow-overlay: 0 1px 3px rgb(0 0 0 / 0.12);
+
   /* Mostra um elemento só no tema claro ou só no escuro (botão de tema). */
   --display-if-light: block;
   --display-if-dark: none;
 
   /* Daqui para baixo, o mesmo nos dois temas. */
 
-  /* Hover do botão primário: o acento puxado para o fundo (8,6:1 e 8,4:1). */
-  --color-accent-hover: color-mix(in srgb, var(--color-accent) 85%, var(--color-bg));
+  /*
+   * Vidro dos painéis por cima da cena. Os módulos usam estes dois, nunca os
+   * `-tint`: sem desfoque, eles viram superfície lisa (abaixo).
+   */
+  --color-glass: var(--color-glass-tint);
+  --color-glass-strong: var(--color-glass-strong-tint);
+  --glass-filter: blur(20px) saturate(160%);
   /* Texto do rótulo ativo na cor do marcador (#3d5afe): 5,1:1. */
   --color-on-marker: #ffffff;
-  /* Painéis e botões por cima da cena; vira superfície lisa sem suporte. */
-  --color-glass: var(--color-glass-tint);
-  --glass-filter: blur(20px) saturate(160%);
-  --color-overlay: var(--color-glass);
-
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
-    Arial, sans-serif;
-  /* Escala: 12, 13, 15, 16, 18 e 24 px. */
-  --font-size-xs: 0.75rem;
-  --font-size-small: 0.8125rem;
-  --font-size-body: 0.9375rem;
-  --font-size-base: 1rem;
-  --font-size-heading: 1.125rem;
-  --font-size-title: 1.5rem;
-
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 1rem;
-  --space-4: 1.5rem;
-  --space-5: 2.5rem;
-  /* Margem lateral da página: cabeçalho, conteúdo e rodapé alinhados. */
-  --gutter: var(--space-3);
-
-  --radius: 12px;
-  --radius-small: 8px;
-  --radius-pill: 999px;
-
-  /* Botões: o normal (ações) e o compacto (cabeçalho, voltar, vistas). */
-  --control-height: 2.5rem;
-  --control-height-compact: 2rem;
-  --button-padding: var(--space-2) var(--space-4);
-  --button-padding-compact: var(--space-1) 0.875rem;
-
-  /* Anel de foco com folga na cor da superfície, onde o contorno não serve. */
-  --focus-ring:
-    0 0 0 2px var(--color-surface),
-    0 0 0 4px var(--color-accent);
 
   /*
-   * Movimento do site: hover e foco (rápido), o painel que troca ou abre
-   * (base) e o deslocamento de quem entra. Curvas: a padrão (hover, cor) e a
-   * de chegada, que desacelera no fim. Com menos movimento, tudo vai a zero.
+   * Tipografia: Archivo para tudo e Martian Mono só para números e medidas,
+   * carregadas pelo `layout.tsx` (`next/font/local`). A largura da letra é a
+   * hierarquia: `font-stretch` com os tokens `--stretch-*`.
    */
+  --font-sans: var(--font-archivo, system-ui, sans-serif);
+  --font-mono: var(--font-martian, ui-monospace, monospace);
+  --stretch-expanded: 125%;
+  --stretch-wide: 112%;
+  --stretch-normal: 100%;
+  --stretch-condensed: 88%;
+  /* Escala de ~1,25 sobre a base de interface de 14 px: 11, 12, 14, 16, 20 e 32 px. */
+  --text-label: 0.6875rem;
+  --text-meta: 0.75rem;
+  --text-ui: 0.875rem;
+  --text-body: 1rem;
+  --text-lead: 1.25rem;
+  --text-title: 2rem;
+  --text-display: clamp(2.5rem, 4vw, 3.5rem);
+  --leading-tight: 1.1;
+  --leading-ui: 1.35;
+  --leading-body: 1.5;
+  /* Espaçamento do rótulo de seção em caixa alta. */
+  --label-tracking: 0.14em;
+  /* Wordmark no cabeçalho: 19 px. */
+  --wordmark-size: 1.1875rem;
+
+  /* Espaço: 2, 4, 8, 12, 16, 24, 32 e 48 px. */
+  --space-2xs: 0.125rem;
+  --space-xs: 0.25rem;
+  --space-s: 0.5rem;
+  --space-m: 0.75rem;
+  --space-l: 1rem;
+  --space-xl: 1.5rem;
+  --space-2xl: 2rem;
+  --space-3xl: 3rem;
+
+  --radius-pill: 999px;
+  --radius-control: 8px;
+  --radius-pop: 12px;
+  /* Diálogo e gaveta (na gaveta, só nos cantos de cima). */
+  --radius-dialog: 18px;
+
+  /*
+   * Movimento: hover e foco, conteúdo do painel, painel inteiro e troca do
+   * acento. Curvas: a padrão (cor, opacidade), a de chegada e a de saída.
+   * Com menos movimento, tudo vai a zero (abaixo).
+   */
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-panel: 320ms;
+  --dur-accent: 450ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --shift: 8px;
+
+  --z-stage: 0;
+  --z-markers: 10;
+  --z-panels: 20;
+  --z-header: 30;
+  --z-popover: 40;
+  --z-drawer: 50;
+  --z-dialog: 60;
+  --z-toast: 70;
+
+  /* Tamanhos; os que mudam com a janela trocam nas media queries abaixo. */
+  --header-height: 3.25rem;
+  --panel-left-width: 300px;
+  --panel-right-width: 268px;
+  --picker-width: 340px;
+  --control-height: 2.25rem;
+  --control-height-s: 1.75rem;
+  /* Linha de peça com duas linhas de texto. */
+  --row-height: 3.25rem;
+  /* Área de toque mínima no celular. */
+  --hit-min: 44px;
+  /* Gaveta do celular: recolhida (alça e abas) e aberta; alça de arrastar. */
+  --drawer-peek: 88px;
+  --drawer-open: 55dvh;
+  --handle-width: 36px;
+  --handle-height: 4px;
+  --dialog-width: 400px;
+  /* Controle desabilitado, sem brilho e com o motivo em texto perto. */
+  --disabled-opacity: 0.45;
+
+  /*
+   * Apelidos da rodada 2, para as telas atuais funcionarem até serem refeitas
+   * (T60 a T67). Onde o valor antigo não tem token igual, ele fica.
+   */
+  --color-surface: var(--color-raised);
+  --color-border: var(--color-line);
+  --color-border-strong: var(--color-line-strong);
+  --color-swatch-outline: var(--color-line-strong);
+  --color-hover-tint: var(--color-hover);
+  --color-overlay: var(--color-glass);
+  --color-overlay-border: var(--color-line);
+  --font-size-xs: var(--text-meta);
+  --font-size-small: 0.8125rem;
+  --font-size-body: 0.9375rem;
+  --font-size-base: var(--text-body);
+  --font-size-heading: 1.125rem;
+  --font-size-title: 1.5rem;
+  --space-1: var(--space-xs);
+  --space-2: var(--space-s);
+  --space-3: var(--space-l);
+  --space-4: var(--space-xl);
+  --space-5: 2.5rem;
+  --gutter: var(--space-l);
+  --radius: var(--radius-pop);
+  --radius-small: var(--radius-control);
+  --control-height-compact: 2rem;
+  --button-padding: var(--space-s) var(--space-xl);
+  --button-padding-compact: var(--space-xs) 0.875rem;
   --motion-fast: 120ms;
   --motion-base: 180ms;
   --motion-shift: 4px;
-  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
-  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease: var(--ease-standard);
+  --motion-ease-out: var(--ease-out);
 }
 
 /*
- * Tema escuro. Os contrastes valem também para o outro bloco: 13,9:1 do
- * texto na superfície, 6,5:1 do secundário no vidro, 10,5:1 do acento no
- * vidro, 11,3:1 do texto do botão no acento, 4:1 do contorno dos campos,
- * 3,6:1 do contorno das amostras no vidro, 7,4:1 do erro e 8,8:1 do sucesso.
+ * Tema escuro: o quarto à noite, com vidro fumê e cores de LED claras. Os
+ * contrastes valem também para o outro bloco, que é cópia exata deste.
  */
 :root[data-theme="escuro"] {
   color-scheme: dark;
 
-  --color-bg: #131315;
+  --color-bg: #14151f;
+  --color-raised: #1e1f2d;
+  --color-glass-tint: rgb(21 22 34 / 0.9);
+  --color-glass-strong-tint: rgb(21 22 34 / 0.96);
+  --color-text: #f2f1f8;
+  --color-text-muted: #bdbcd0;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: #8e8da6;
+  --color-hover: rgb(255 255 255 / 0.06);
+  --color-press: rgb(255 255 255 / 0.09);
+  --color-scrim: rgb(8 8 14 / 0.62);
+  --color-vignette: rgb(8 8 14 / 0.6);
+  --color-stage-fade: rgb(20 21 31 / 0.88);
+  --color-error: #ff9a8f;
+  --color-success: #7fd69b;
+  --color-warning: #e0a64a;
+  --color-warning-bg: #2a2418;
+  --color-zone-neutro: #f1f0f7;
+  --color-zone-pc: #8c9dff;
+  --color-zone-monitor: #4fd3e6;
+  --color-zone-perifericos: #ff85dc;
+  --color-zone-cadeira: #ffb648;
+  --color-zone-extras: #6fdc9c;
+  --color-zone-ambiente: #c4a6ff;
+  --color-on-accent: #14151f;
+  --tint-amount: 14%;
+  --tint-amount-strong: 20%;
+  --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.32);
+  --glow-primary-shape: 0 2px 20px -2px;
   --color-bg-glow: rgb(125 140 255 / 0.07);
-  --color-surface: #1f1f23;
-  --color-glass-tint: rgb(31 31 35 / 0.72);
-  --color-text: #ececef;
-  --color-text-muted: #a2a2aa;
-  --color-border: #3c3c44;
-  --color-border-strong: #7c7c85;
-  --color-swatch-outline: #74747c;
-  --color-accent: #c9cce6;
-  --color-on-accent: #16171f;
-  --color-hover-tint: rgb(255 255 255 / 0.08);
-  --color-error: #f2958c;
-  --color-success: #7fcf97;
-  --color-warning: #d9a145;
-  --color-warning-bg: #2a2417;
-  --color-overlay-border: rgb(255 255 255 / 0.1);
   --shadow-overlay: 0 1px 3px rgb(0 0 0 / 0.5);
   --display-if-light: none;
   --display-if-dark: block;
@@ -144,26 +265,108 @@
   :root:not([data-theme]) {
     color-scheme: dark;
 
-    --color-bg: #131315;
+    --color-bg: #14151f;
+    --color-raised: #1e1f2d;
+    --color-glass-tint: rgb(21 22 34 / 0.9);
+    --color-glass-strong-tint: rgb(21 22 34 / 0.96);
+    --color-text: #f2f1f8;
+    --color-text-muted: #bdbcd0;
+    --color-line: rgb(255 255 255 / 0.08);
+    --color-line-strong: #8e8da6;
+    --color-hover: rgb(255 255 255 / 0.06);
+    --color-press: rgb(255 255 255 / 0.09);
+    --color-scrim: rgb(8 8 14 / 0.62);
+    --color-vignette: rgb(8 8 14 / 0.6);
+    --color-stage-fade: rgb(20 21 31 / 0.88);
+    --color-error: #ff9a8f;
+    --color-success: #7fd69b;
+    --color-warning: #e0a64a;
+    --color-warning-bg: #2a2418;
+    --color-zone-neutro: #f1f0f7;
+    --color-zone-pc: #8c9dff;
+    --color-zone-monitor: #4fd3e6;
+    --color-zone-perifericos: #ff85dc;
+    --color-zone-cadeira: #ffb648;
+    --color-zone-extras: #6fdc9c;
+    --color-zone-ambiente: #c4a6ff;
+    --color-on-accent: #14151f;
+    --tint-amount: 14%;
+    --tint-amount-strong: 20%;
+    --shadow-pop: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.32);
+    --glow-primary-shape: 0 2px 20px -2px;
     --color-bg-glow: rgb(125 140 255 / 0.07);
-    --color-surface: #1f1f23;
-    --color-glass-tint: rgb(31 31 35 / 0.72);
-    --color-text: #ececef;
-    --color-text-muted: #a2a2aa;
-    --color-border: #3c3c44;
-    --color-border-strong: #7c7c85;
-    --color-swatch-outline: #74747c;
-    --color-accent: #c9cce6;
-    --color-on-accent: #16171f;
-    --color-hover-tint: rgb(255 255 255 / 0.08);
-    --color-error: #f2958c;
-    --color-success: #7fcf97;
-    --color-warning: #d9a145;
-    --color-warning-bg: #2a2417;
-    --color-overlay-border: rgb(255 255 255 / 0.1);
     --shadow-overlay: 0 1px 3px rgb(0 0 0 / 0.5);
     --display-if-light: none;
     --display-if-dark: block;
+  }
+}
+
+/*
+ * Luz por zona. O elemento que define a zona põe `data-accent="<zona>"` e,
+ * dali para dentro, `--accent` vale a cor dela; sem zona, o neutro. Os
+ * derivados são declarados de novo em cada elemento com zona: uma variável
+ * que usa outra é resolvida onde é declarada, e a herdada do <html> ficaria
+ * com o acento neutro.
+ */
+:root,
+[data-accent] {
+  --accent: var(--color-zone-neutro);
+  /*
+   * Tinta: fundo do item escolhido. Tinta forte: botão secundário. Brilho:
+   * botão principal e LED do wordmark.
+   */
+  --accent-tint: color-mix(in srgb, var(--accent) var(--tint-amount), transparent);
+  --accent-tint-strong: color-mix(in srgb, var(--accent) var(--tint-amount-strong), transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 55%, transparent);
+  --glow-primary: var(--glow-primary-shape) var(--accent-glow);
+  /* Anel de 2 px no acento, afastado 2 px, onde o contorno não serve. */
+  --focus-ring:
+    0 0 0 2px var(--color-raised),
+    0 0 0 4px var(--accent);
+  /* Apelidos da rodada 2. */
+  --color-accent: var(--accent);
+  --color-accent-hover: color-mix(in srgb, var(--accent) 85%, var(--color-bg));
+}
+
+[data-accent="pc"] {
+  --accent: var(--color-zone-pc);
+}
+
+[data-accent="monitor"] {
+  --accent: var(--color-zone-monitor);
+}
+
+[data-accent="perifericos"] {
+  --accent: var(--color-zone-perifericos);
+}
+
+[data-accent="cadeira"] {
+  --accent: var(--color-zone-cadeira);
+}
+
+[data-accent="extras"] {
+  --accent: var(--color-zone-extras);
+}
+
+[data-accent="ambiente"] {
+  --accent: var(--color-zone-ambiente);
+}
+
+/*
+ * Pontos de quebra (as mesmas media queries de `src/lib/ui/breakpoints.ts`):
+ * gaveta abaixo de 900 px, com cabeçalho mais baixo; largo a partir de
+ * 1600 px, com painéis um pouco mais largos.
+ */
+@media (width < 900px) {
+  :root {
+    --header-height: 2.75rem;
+  }
+}
+
+@media (width >= 1600px) {
+  :root {
+    --panel-left-width: 340px;
+    --panel-right-width: 300px;
   }
 }
 
@@ -180,13 +383,15 @@
  */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root {
-    --color-glass: var(--color-surface);
+    --color-glass: var(--color-raised);
+    --color-glass-strong: var(--color-raised);
   }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --color-glass: var(--color-surface);
+    --color-glass: var(--color-raised);
+    --color-glass-strong: var(--color-raised);
     --glass-filter: none;
   }
 }
@@ -194,6 +399,11 @@
 /* Menos movimento: transições e entradas viram troca direta, sem deslocar. */
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-panel: 0ms;
+    --dur-accent: 0ms;
+    --shift: 0px;
     --motion-fast: 0ms;
     --motion-base: 0ms;
     --motion-shift: 0px;
@@ -224,8 +434,8 @@ html body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
-  font-size: var(--font-size-base);
-  line-height: 1.5;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -254,12 +464,12 @@ h4 {
 }
 
 a {
-  color: var(--color-accent);
+  color: var(--accent);
   text-underline-offset: 2px;
 }
 
 /* Foco padrão do site; os módulos só trocam quando precisam do anel. */
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

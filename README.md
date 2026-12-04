@@ -278,6 +278,8 @@ As bibliotecas do site, da cena e dos testes de ponta a ponta, com a licença de
 
 Zlib e ISC são licenças permissivas, como a MIT: permitem uso comercial e só pedem que o aviso de licença não seja removido do código.
 
+As fontes Archivo e Martian Mono (licença SIL Open Font License 1.1) ficam em `src/app/fonts/`, com a licença de cada uma ao lado do arquivo. Os `.woff2` vieram dos pacotes `@fontsource-variable/archivo` e `@fontsource-variable/martian-mono` 5.3.0, sem dependência instalada; o site as carrega com `next/font/local`, sem CDN.
+
 ## Dados de peças
 
 Os dados de peças vêm da [buildcores-open-db](https://github.com/buildcores/buildcores-open-db), licença [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). A atribuição fica visível no rodapé do site. A base mudou de licença para conteúdo novo (CC BY-NC-SA 4.0) em outubro de 2026, por isso a importação está fixada no commit `2ec94628fa91bcd175742da900b89d56ddcb810d`, publicado sob ODC-By. Não atualize para commits mais novos sem rever a licença. Cópias do `LICENSE.txt` e do `README.md` da base nesse commit ficam em `data/catalog/licenca/`; o `ORIGEM.md` da mesma pasta traz os hashes, a data em que foram obtidas e o motivo da fixação.
