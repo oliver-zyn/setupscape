@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import type { Scene } from "@/lib/scene/schema";
 import type { SlotGroupId } from "@/lib/scene/slots";
+import type { CameraViewId } from "./camera";
+import { CameraViewToggle } from "./CameraViewToggle";
 import { LabelProjector } from "./LabelProjector";
 import {
   buildSlotMarkers,
@@ -16,17 +18,24 @@ import { SlotMarkers } from "./SlotMarkers";
 
 export interface EditableSceneProps {
   scene: Scene;
+  view: CameraViewId;
   selectedGroup: SlotGroupId | null;
   /** Id do painel que mostra o grupo escolhido, para o `aria-controls`. */
   panelId: string;
+  onViewChange: (view: CameraViewId) => void;
   onSlotSelect: (groupId: SlotGroupId) => void;
 }
 
-/** A cena com a camada de edição por cima: discos, hastes e rótulos dos slots. */
+/**
+ * A cena com a camada de edição por cima: discos, hastes e rótulos dos slots,
+ * e a troca de vista da câmera.
+ */
 export function EditableScene({
   scene,
+  view,
   selectedGroup,
   panelId,
+  onViewChange,
   onSlotSelect,
 }: EditableSceneProps) {
   const markers = useMemo(() => buildSlotMarkers(scene), [scene]);
@@ -53,7 +62,7 @@ export function EditableScene({
 
   return (
     <>
-      <SceneCanvas scene={scene}>
+      <SceneCanvas scene={scene} view={view}>
         <SlotMarkers
           markers={markers}
           isActive={isActive}
@@ -63,6 +72,7 @@ export function EditableScene({
         />
         <LabelProjector markers={markers} onProject={setLabelPoints} />
       </SceneCanvas>
+      <CameraViewToggle value={view} onChange={onViewChange} />
       <SlotLabels
         markers={markers}
         points={labelPoints}

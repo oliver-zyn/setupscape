@@ -1,7 +1,19 @@
-import { MathUtils, Vector3, type Camera } from "three";
+import {
+  MathUtils,
+  Vector3,
+  type Camera,
+  type PerspectiveCamera,
+} from "three";
 import type { Vec3 } from "@/lib/scene/anchors";
 
+export type CameraViewId = "frontal" | "tres_quartos";
+
 export interface CameraView {
+  id: CameraViewId;
+  /** Texto do botão que escolhe a vista. */
+  label: string;
+  /** Complemento lido só pelo leitor de tela, quando o rótulo é abreviado. */
+  spokenHint?: string;
   position: Vec3;
   target: Vec3;
   /** Campo de visão vertical em telas largas, em graus. */
@@ -10,13 +22,37 @@ export interface CameraView {
   minHorizontalFov: number;
 }
 
-/** Vista 3/4 provisória: da frente e da direita, enquadrando mesa e cadeira. */
-export const THREE_QUARTER_VIEW: CameraView = {
-  position: [2.1, 1.8, 2.75],
-  target: [-0.08, 0.74, 0.12],
-  fov: 40,
-  minHorizontalFov: 34,
+/**
+ * As duas vistas fixas. A frontal olha reto para a parede de fundo, alta o
+ * bastante para ver a tela do monitor por cima do encosto da cadeira (1,25 m)
+ * e com o pôster inteiro no quadro; fica 6 cm à esquerda do centro da mesa
+ * para equilibrar a planta, no chão à esquerda. A 3/4 vem da frente e da
+ * direita, os lados abertos do quarto.
+ */
+export const CAMERA_VIEWS: Readonly<Record<CameraViewId, CameraView>> = {
+  frontal: {
+    id: "frontal",
+    label: "Frente",
+    position: [-0.06, 2.15, 3.3],
+    target: [-0.06, 0.95, -0.05],
+    fov: 42,
+    minHorizontalFov: 31,
+  },
+  tres_quartos: {
+    id: "tres_quartos",
+    label: "3/4",
+    spokenHint: "três quartos",
+    position: [2.1, 1.8, 2.75],
+    target: [-0.08, 0.74, 0.12],
+    fov: 40,
+    minHorizontalFov: 34,
+  },
 };
+
+/** Ordem dos botões de troca. */
+export const CAMERA_VIEW_IDS: readonly CameraViewId[] = ["frontal", "tres_quartos"];
+
+export const DEFAULT_CAMERA_VIEW: CameraViewId = "tres_quartos";
 
 /**
  * Abre o campo vertical em telas estreitas (celular em pé) até caber o campo
@@ -28,6 +64,60 @@ export function fitVerticalFov(view: CameraView, aspect: number): number {
     2 * Math.atan(Math.tan(halfHorizontal) / aspect),
   );
   return Math.max(view.fov, needed);
+}
+
+/** Onde a câmera está num quadro: a vista já ajustada ao formato do canvas. */
+export interface CameraPose {
+  position: Vec3;
+  target: Vec3;
+  /** Campo de visão vertical, em graus. */
+  fov: number;
+}
+
+export function poseForView(view: CameraView, aspect: number): CameraPose {
+  return {
+    position: view.position,
+    target: view.target,
+    fov: fitVerticalFov(view, aspect),
+  };
+}
+
+/** Duração da troca de vista; sem animação quando o sistema pede menos movimento. */
+export const VIEW_TRANSITION_MS = 350;
+
+/** Quanto da troca já passou, de 0 a 1, com início e fim suaves. */
+export function transitionProgress(elapsedMs: number): number {
+  return MathUtils.smoothstep(elapsedMs, 0, VIEW_TRANSITION_MS);
+}
+
+/** Pose em linha reta entre duas outras; `progress` vai de 0 a 1. */
+export function interpolatePose(
+  from: CameraPose,
+  to: CameraPose,
+  progress: number,
+): CameraPose {
+  return {
+    position: lerpVec3(from.position, to.position, progress),
+    target: lerpVec3(from.target, to.target, progress),
+    fov: MathUtils.lerp(from.fov, to.fov, progress),
+  };
+}
+
+function lerpVec3(from: Vec3, to: Vec3, progress: number): Vec3 {
+  return [
+    MathUtils.lerp(from[0], to[0], progress),
+    MathUtils.lerp(from[1], to[1], progress),
+    MathUtils.lerp(from[2], to[2], progress),
+  ];
+}
+
+/** Põe a câmera na pose: posição, direção e campo de visão. */
+export function applyPose(camera: PerspectiveCamera, pose: CameraPose): void {
+  camera.position.set(...pose.position);
+  camera.lookAt(...pose.target);
+  camera.fov = pose.fov;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
 }
 
 /** Ponto em pixels do canvas, a partir do canto superior esquerdo. */

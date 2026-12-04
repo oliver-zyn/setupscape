@@ -4,19 +4,44 @@ import { DESK, ROOM, SLOT_ANCHORS, type Vec3 } from "@/lib/scene/anchors";
 import { createEmptyScene, type Scene } from "@/lib/scene/schema";
 import { SLOT_IDS } from "@/lib/scene/slots";
 import {
+  applyPose,
+  CAMERA_VIEW_IDS,
+  CAMERA_VIEWS,
+  DEFAULT_CAMERA_VIEW,
   fitVerticalFov,
+  interpolatePose,
+  poseForView,
   projectToScreen,
-  THREE_QUARTER_VIEW,
+  transitionProgress,
+  VIEW_TRANSITION_MS,
+  type CameraPose,
   type CameraView,
 } from "./camera";
 import { buildSlotMarkers } from "./markers";
 
 const view: CameraView = {
+  id: "frontal",
+  label: "Teste",
   position: [0, 1, 2],
   target: [0, 0, 0],
   fov: 40,
   minHorizontalFov: 60,
 };
+
+const FRONTAL = CAMERA_VIEWS.frontal;
+const THREE_QUARTER = CAMERA_VIEWS.tres_quartos;
+const ALL_VIEWS = CAMERA_VIEW_IDS.map((id) => CAMERA_VIEWS[id]);
+
+/** Canvas de desktop, desktop com painel, tablet e celular em pé. */
+const CANVAS_SIZES = [
+  { width: 1280, height: 720 },
+  { width: 900, height: 448 },
+  { width: 768, height: 1024 },
+  { width: 390, height: 523 },
+  { width: 360, height: 760 },
+];
+/** Folga mínima até a borda do canvas, em fração do lado. */
+const MARGIN = 0.05;
 
 function horizontalFov(verticalFov: number, aspect: number): number {
   const half = (verticalFov * Math.PI) / 360;
@@ -26,16 +51,33 @@ function horizontalFov(verticalFov: number, aspect: number): number {
 /** Câmera como a `FixedCamera` monta: fov ajustado ao formato do canvas. */
 function cameraFor(cameraView: CameraView, size: { width: number; height: number }) {
   const aspect = size.width / size.height;
-  const camera = new PerspectiveCamera(
-    fitVerticalFov(cameraView, aspect),
-    aspect,
-    0.1,
-    30,
-  );
-  camera.position.set(...cameraView.position);
-  camera.lookAt(...cameraView.target);
-  camera.updateMatrixWorld();
+  const camera = new PerspectiveCamera(50, aspect, 0.1, 30);
+  applyPose(camera, poseForView(cameraView, aspect));
   return camera;
+}
+
+function expectFramed(
+  points: readonly Vec3[],
+  cameraView: CameraView,
+  size: { width: number; height: number },
+) {
+  const camera = cameraFor(cameraView, size);
+  for (const point of points) {
+    const { x, y } = projectToScreen(point, camera, size);
+    expect(x).toBeGreaterThanOrEqual(size.width * MARGIN);
+    expect(x).toBeLessThanOrEqual(size.width * (1 - MARGIN));
+    expect(y).toBeGreaterThanOrEqual(size.height * MARGIN);
+    expect(y).toBeLessThanOrEqual(size.height * (1 - MARGIN));
+  }
+}
+
+/** Nem atrás da parede de fundo, nem atrás da parede da esquerda, nem acima do teto. */
+function expectInsideRoom(position: Vec3) {
+  const [x, y, z] = position;
+  expect(x).toBeGreaterThan(ROOM.leftWallX);
+  expect(z).toBeGreaterThan(ROOM.backWallZ);
+  expect(y).toBeGreaterThan(DESK.topHeight);
+  expect(y).toBeLessThan(ROOM.wallHeight);
 }
 
 describe("fitVerticalFov", () => {
@@ -53,22 +95,52 @@ describe("fitVerticalFov", () => {
     expect(fitVerticalFov(view, 1)).toBeCloseTo(60, 6);
   });
 
-  it("deixa a vista 3/4 com o campo dela em 16:9", () => {
-    expect(fitVerticalFov(THREE_QUARTER_VIEW, 16 / 9)).toBe(THREE_QUARTER_VIEW.fov);
+  it.each(ALL_VIEWS)("deixa a vista $id com o campo dela em 16:9", (cameraView) => {
+    expect(fitVerticalFov(cameraView, 16 / 9)).toBe(cameraView.fov);
   });
 
-  it("nunca fecha abaixo do campo da vista nem do horizontal mínimo, e não abre além do necessário", () => {
-    for (const aspect of [0.4, 9 / 16, 3 / 4, 1, 4 / 3, 16 / 9, 21 / 9]) {
-      const fov = fitVerticalFov(THREE_QUARTER_VIEW, aspect);
-      const horizontal = horizontalFov(fov, aspect);
-      expect(fov).toBeGreaterThanOrEqual(THREE_QUARTER_VIEW.fov);
-      expect(horizontal).toBeGreaterThanOrEqual(THREE_QUARTER_VIEW.minHorizontalFov - 1e-6);
-      const atViewFov = fov === THREE_QUARTER_VIEW.fov;
-      const atMinHorizontal =
-        Math.abs(horizontal - THREE_QUARTER_VIEW.minHorizontalFov) < 1e-6;
-      expect(atViewFov || atMinHorizontal).toBe(true);
+  it.each(ALL_VIEWS)(
+    "na vista $id, nunca fecha abaixo do campo da vista nem do horizontal mínimo, e não abre além do necessário",
+    (cameraView) => {
+      for (const aspect of [0.4, 9 / 16, 3 / 4, 1, 4 / 3, 16 / 9, 21 / 9]) {
+        const fov = fitVerticalFov(cameraView, aspect);
+        const horizontal = horizontalFov(fov, aspect);
+        expect(fov).toBeGreaterThanOrEqual(cameraView.fov);
+        expect(horizontal).toBeGreaterThanOrEqual(cameraView.minHorizontalFov - 1e-6);
+        const atViewFov = fov === cameraView.fov;
+        const atMinHorizontal =
+          Math.abs(horizontal - cameraView.minHorizontalFov) < 1e-6;
+        expect(atViewFov || atMinHorizontal).toBe(true);
+      }
+    },
+  );
+
+  it.each(ALL_VIEWS)("na vista $id, abre o campo à medida que a tela estreita", (cameraView) => {
+    const aspects = [3, 21 / 9, 16 / 9, 4 / 3, 1, 3 / 4, 9 / 16, 0.45, 0.4, 0.3];
+    const fovs = aspects.map((aspect) => fitVerticalFov(cameraView, aspect));
+    for (let index = 1; index < fovs.length; index += 1) {
+      expect(fovs[index]).toBeGreaterThanOrEqual(fovs[index - 1] ?? Infinity);
     }
   });
+
+  /** Acima disso a perspectiva deforma a mesa nas bordas. */
+  const MAX_PORTRAIT_FOV = 75;
+
+  it.each(ALL_VIEWS)(
+    "na vista $id, não passa de 75° em celular em pé, até 9:20",
+    (cameraView) => {
+      const portraitSizes = [
+        ...CANVAS_SIZES.filter((size) => size.width < size.height),
+        { width: 390, height: 844 },
+        { width: 360, height: 800 },
+      ];
+      for (const size of portraitSizes) {
+        expect(fitVerticalFov(cameraView, size.width / size.height)).toBeLessThanOrEqual(
+          MAX_PORTRAIT_FOV,
+        );
+      }
+    },
+  );
 });
 
 describe("projectToScreen", () => {
@@ -99,61 +171,239 @@ describe("projectToScreen", () => {
   });
 });
 
-describe("THREE_QUARTER_VIEW", () => {
-  /** Canvas de desktop, desktop com painel, tablet e celular em pé. */
-  const CANVAS_SIZES = [
-    { width: 1280, height: 720 },
-    { width: 900, height: 448 },
-    { width: 768, height: 1024 },
-    { width: 390, height: 523 },
-    { width: 360, height: 760 },
-  ];
-  /** Folga mínima até a borda do canvas, em fração do lado. */
-  const MARGIN = 0.05;
+describe("applyPose", () => {
+  it("põe a câmera na posição, com o alvo no centro do canvas e o campo da pose", () => {
+    const size = { width: 1000, height: 500 };
+    const camera = new PerspectiveCamera(50, size.width / size.height, 0.1, 30);
+    applyPose(camera, { position: [1, 2, 3], target: [-0.5, 0.5, 0], fov: 33 });
+    expect(camera.position.toArray()).toEqual([1, 2, 3]);
+    expect(camera.fov).toBe(33);
+    expect(projectToScreen([-0.5, 0.5, 0], camera, size)).toEqual({ x: 500, y: 250 });
+  });
+});
 
-  const deskCorners: Vec3[] = [-1, 1].flatMap((sx) =>
-    [-1, 1].map((sz): Vec3 => [
-      (sx * DESK.width) / 2,
-      DESK.topHeight,
-      (sz * DESK.depth) / 2,
-    ]),
-  );
-  const anchorPoints: Vec3[] = SLOT_IDS.flatMap((slot) =>
-    SLOT_ANCHORS[slot].map((anchor) => anchor.position),
-  );
-  /** Cenas com 0, 1 e 2 extras: o marcador dos extras passa por mesa, chão e parede. */
-  const scenes: Scene[] = [0, 1, 2].map((count) => ({
-    ...createEmptyScene(),
-    itens: Array.from({ length: count }, (_, index) => ({
-      slot: "extra" as const,
-      produto_id: `extra-${index}`,
-    })),
-  }));
-  const labelPoints: Vec3[] = scenes.flatMap((scene) =>
-    buildSlotMarkers(scene).map((marker) => marker.labelPosition),
-  );
-
-  it("fica à frente e à direita da mesa, acima do tampo e sem parede no caminho", () => {
-    const [x, y, z] = THREE_QUARTER_VIEW.position;
-    expect(x).toBeGreaterThan(DESK.width / 2);
-    expect(z).toBeGreaterThan(DESK.depth / 2);
-    expect(y).toBeGreaterThan(DESK.topHeight);
-    expect(y).toBeLessThan(ROOM.wallHeight);
-    expect(x).toBeGreaterThan(ROOM.leftWallX);
-    expect(z).toBeGreaterThan(ROOM.backWallZ);
+describe("CAMERA_VIEWS", () => {
+  it("tem a frontal e a 3/4, com id igual à chave, nesta ordem de botões", () => {
+    expect(CAMERA_VIEW_IDS).toEqual(["frontal", "tres_quartos"]);
+    expect(Object.keys(CAMERA_VIEWS).sort()).toEqual([...CAMERA_VIEW_IDS].sort());
+    for (const id of CAMERA_VIEW_IDS) {
+      expect(CAMERA_VIEWS[id].id).toBe(id);
+    }
+    expect(FRONTAL.label).toBe("Frente");
+    expect(THREE_QUARTER.label).toBe("3/4");
   });
 
-  it.each(CANVAS_SIZES)(
-    "enquadra o tampo, todos os encaixes e os rótulos em $width x $height",
-    (size) => {
-      const camera = cameraFor(THREE_QUARTER_VIEW, size);
-      for (const point of [...deskCorners, ...anchorPoints, ...labelPoints]) {
-        const { x, y } = projectToScreen(point, camera, size);
-        expect(x).toBeGreaterThanOrEqual(size.width * MARGIN);
-        expect(x).toBeLessThanOrEqual(size.width * (1 - MARGIN));
-        expect(y).toBeGreaterThanOrEqual(size.height * MARGIN);
-        expect(y).toBeLessThanOrEqual(size.height * (1 - MARGIN));
+  it("começa na vista 3/4", () => {
+    expect(DEFAULT_CAMERA_VIEW).toBe("tres_quartos");
+  });
+
+  it.each(ALL_VIEWS)("põe a câmera da vista $id dentro do quarto, sem parede no caminho", (cameraView) => {
+    expectInsideRoom(cameraView.position);
+  });
+
+  it("vista 3/4: fica à frente e à direita da mesa", () => {
+    const [x, , z] = THREE_QUARTER.position;
+    expect(x).toBeGreaterThan(DESK.width / 2);
+    expect(z).toBeGreaterThan(DESK.depth / 2);
+  });
+
+  it("vista frontal: olha reto para a parede de fundo, com a mesa no meio e a cadeira entre a câmera e a mesa", () => {
+    const [x, , z] = FRONTAL.position;
+    const [targetX] = FRONTAL.target;
+    const [chairX, , chairZ] = SLOT_ANCHORS.cadeira[0].position;
+    expect(targetX).toBe(x);
+    expect(Math.abs(x)).toBeLessThan(0.1);
+    expect(Math.abs(chairX - x)).toBeLessThan(0.1);
+    expect(z).toBeGreaterThan(chairZ);
+  });
+
+  describe.each(ALL_VIEWS)("vista $id", (cameraView) => {
+    const deskCorners: Vec3[] = [-1, 1].flatMap((sx) =>
+      [-1, 1].map((sz): Vec3 => [
+        (sx * DESK.width) / 2,
+        DESK.topHeight,
+        (sz * DESK.depth) / 2,
+      ]),
+    );
+    const anchorPoints: Vec3[] = SLOT_IDS.flatMap((slot) =>
+      SLOT_ANCHORS[slot].map((anchor) => anchor.position),
+    );
+    /** Cenas com 0, 1 e 2 extras: o marcador dos extras passa por mesa, chão e parede. */
+    const scenes: Scene[] = [0, 1, 2].map((count) => ({
+      ...createEmptyScene(),
+      itens: Array.from({ length: count }, (_, index) => ({
+        slot: "extra" as const,
+        produto_id: `extra-${index}`,
+      })),
+    }));
+    const labelPoints: Vec3[] = scenes.flatMap((scene) =>
+      buildSlotMarkers(scene).map((marker) => marker.labelPosition),
+    );
+
+    it.each(CANVAS_SIZES)(
+      "enquadra o tampo, todos os encaixes e os rótulos em $width x $height",
+      (size) => {
+        expectFramed([...deskCorners, ...anchorPoints, ...labelPoints], cameraView, size);
+      },
+    );
+  });
+
+  describe("vista frontal com cadeira e pôster", () => {
+    const wallAnchor = SLOT_ANCHORS.extra.find((anchor) => anchor.surface === "wall");
+    if (!wallAnchor) {
+      throw new Error("falta o encaixe de parede dos extras");
+    }
+    const [posterX, posterBottom, wallZ] = wallAnchor.position;
+    /** Moldura de até 0,5 x 0,7 m, ainda sem modelo, com a borda de baixo no encaixe. */
+    const posterCorners: Vec3[] = [-0.25, 0.25].flatMap((dx) =>
+      [0, 0.7].map((dy): Vec3 => [posterX + dx, posterBottom + dy, wallZ]),
+    );
+    /** Topo do encosto da `chair_gaming` (1,25 m, reclinado para trás) no encaixe. */
+    const chairBackTop: Vec3 = [0, 1.25, 0.93];
+    /** Borda de baixo do painel do `monitor_27_flat`, 0,105 m acima do tampo. */
+    const screenBottom: Vec3 = [0, DESK.topHeight + 0.105, -0.12];
+
+    it.each(CANVAS_SIZES)(
+      "mostra o pôster inteiro e o encosto da cadeira em $width x $height",
+      (size) => {
+        expectFramed([...posterCorners, chairBackTop], FRONTAL, size);
+      },
+    );
+
+    it.each(CANVAS_SIZES)(
+      "vê a tela do monitor por cima do encosto em $width x $height",
+      (size) => {
+        const camera = cameraFor(FRONTAL, size);
+        const chair = projectToScreen(chairBackTop, camera, size);
+        const screen = projectToScreen(screenBottom, camera, size);
+        expect(chair.y).toBeGreaterThanOrEqual(screen.y);
+      },
+    );
+  });
+});
+
+describe("troca de vista", () => {
+  it("dura no máximo 400 ms, começa em 0 e termina em 1", () => {
+    expect(VIEW_TRANSITION_MS).toBeLessThanOrEqual(400);
+    expect(transitionProgress(-10)).toBe(0);
+    expect(transitionProgress(0)).toBe(0);
+    expect(transitionProgress(VIEW_TRANSITION_MS)).toBe(1);
+    expect(transitionProgress(VIEW_TRANSITION_MS * 2)).toBe(1);
+  });
+
+  it("avança sempre, mais devagar nas pontas que no meio", () => {
+    const steps = Array.from({ length: 11 }, (_, index) =>
+      transitionProgress((VIEW_TRANSITION_MS * index) / 10),
+    );
+    for (let index = 1; index < steps.length; index += 1) {
+      expect(steps[index]).toBeGreaterThan(steps[index - 1] ?? 1);
+    }
+    expect(transitionProgress(VIEW_TRANSITION_MS / 2)).toBeCloseTo(0.5, 6);
+    expect(steps[1]).toBeLessThan(0.1);
+  });
+
+  const from: CameraPose = { position: [0, 1, 2], target: [0, 0, 0], fov: 40 };
+  const to: CameraPose = { position: [2, 3, 4], target: [1, 1, 1], fov: 50 };
+
+  it("sai da pose de origem e chega à de destino", () => {
+    expect(interpolatePose(from, to, 0)).toEqual(from);
+    expect(interpolatePose(from, to, 1)).toEqual(to);
+  });
+
+  it("passa pelo meio do caminho na metade", () => {
+    expect(interpolatePose(from, to, 0.5)).toEqual({
+      position: [1, 2, 3],
+      target: [0.5, 0.5, 0.5],
+      fov: 45,
+    });
+  });
+
+  it.each([
+    { start: FRONTAL, end: THREE_QUARTER },
+    { start: THREE_QUARTER, end: FRONTAL },
+  ])("de $start.id para $end.id, a câmera não atravessa parede", ({ start, end }) => {
+    for (const aspect of [16 / 9, 9 / 16]) {
+      for (let step = 0; step <= 10; step += 1) {
+        const pose = interpolatePose(
+          poseForView(start, aspect),
+          poseForView(end, aspect),
+          step / 10,
+        );
+        expectInsideRoom(pose.position);
       }
-    },
+    }
+  });
+});
+
+describe("troca entre as vistas fixas", () => {
+  const deskCorners: Vec3[] = [-1, 1].flatMap((sx) =>
+    [-1, 1].map((sz): Vec3 => [(sx * DESK.width) / 2, DESK.topHeight, (sz * DESK.depth) / 2]),
   );
+
+  describe.each([
+    { start: FRONTAL, end: THREE_QUARTER },
+    { start: THREE_QUARTER, end: FRONTAL },
+  ])("de $start.id para $end.id", ({ start, end }) => {
+    it.each(CANVAS_SIZES)(
+      "começa exatamente na vista de origem e termina exatamente na de destino em $width x $height",
+      (size) => {
+        const aspect = size.width / size.height;
+        const from = poseForView(start, aspect);
+        const to = poseForView(end, aspect);
+        expect(interpolatePose(from, to, transitionProgress(0))).toEqual(from);
+        expect(interpolatePose(from, to, transitionProgress(VIEW_TRANSITION_MS))).toEqual(to);
+      },
+    );
+
+    it.each(CANVAS_SIZES)(
+      "mantém o tampo inteiro na tela e o campo entre os das duas vistas em $width x $height",
+      (size) => {
+        const aspect = size.width / size.height;
+        const from = poseForView(start, aspect);
+        const to = poseForView(end, aspect);
+        const camera = new PerspectiveCamera(50, aspect, 0.1, 30);
+        for (let frame = 0; frame <= 20; frame += 1) {
+          const pose = interpolatePose(
+            from,
+            to,
+            transitionProgress((VIEW_TRANSITION_MS * frame) / 20),
+          );
+          expect(pose.fov).toBeGreaterThanOrEqual(Math.min(from.fov, to.fov));
+          expect(pose.fov).toBeLessThanOrEqual(Math.max(from.fov, to.fov));
+          applyPose(camera, pose);
+          for (const corner of deskCorners) {
+            const { x, y } = projectToScreen(corner, camera, size);
+            expect(x).toBeGreaterThanOrEqual(0);
+            expect(x).toBeLessThanOrEqual(size.width);
+            expect(y).toBeGreaterThanOrEqual(0);
+            expect(y).toBeLessThanOrEqual(size.height);
+          }
+        }
+      },
+    );
+
+    it("trocada de volta no meio, parte de onde parou, fica no quarto e chega exata à origem", () => {
+      for (const aspect of [16 / 9, 9 / 16]) {
+        const from = poseForView(start, aspect);
+        const to = poseForView(end, aspect);
+        const midway = interpolatePose(from, to, transitionProgress(VIEW_TRANSITION_MS * 0.4));
+        for (let step = 0; step <= 10; step += 1) {
+          expectInsideRoom(interpolatePose(midway, from, step / 10).position);
+        }
+        expect(interpolatePose(midway, from, 0)).toEqual(midway);
+        expect(interpolatePose(midway, from, 1)).toEqual(from);
+      }
+    });
+  });
+
+  it("não altera as vistas fixas ao interpolar a partir delas", () => {
+    const before = structuredClone(CAMERA_VIEWS);
+    const from = poseForView(FRONTAL, 16 / 9);
+    const to = poseForView(THREE_QUARTER, 16 / 9);
+    for (const progress of [0, 0.3, 0.7, 1]) {
+      interpolatePose(from, to, progress);
+      interpolatePose(to, from, progress);
+    }
+    expect(CAMERA_VIEWS).toEqual(before);
+  });
 });

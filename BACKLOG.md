@@ -12,7 +12,7 @@ Contratos fixos: formato do `public/models/manifest.json` e posições dos slots
 | T08 | Importar a buildcores-open-db para JSON do catálogo (com itens manuais para cadeira, mesa e extras), atribuição e script de seed; testes de importação | frontend-dev | doing | (T01) Registrar cobertura (quantas CPUs e GPUs) no relatório |
 | T03 | Cena 3D: quarto, mesa, 5 slots clicáveis, luz suave | frontend-dev | done | Quarto em canto (chão 4x4, paredes de 2,8 m), mesa provisória, luz hemisférica + sol com sombra 1024, marcadores com rótulos acessíveis, error boundary, cena separada da camada de edição; caixas genéricas movidas para a T11 |
 | T09 | Interfaces `CatalogRepository`, `SetupRepository` e `MailSender` com adaptadores em arquivo | frontend-dev | todo | (T02, T08) |
-| T04 | Dois ângulos fixos de câmera (frontal e 3/4) com botão para alternar | frontend-dev | doing | (T03) |
+| T04 | Dois ângulos fixos de câmera (frontal e 3/4) com botão para alternar | frontend-dev | done | Vistas tipadas, transição de 350 ms (corte com movimento reduzido), controle acessível "Frente / 3/4", testes de enquadramento em 5 formatos de tela |
 | T07 | Carregador de GLB pelo `manifest.json`, com cor (`paint_main`), escala por eixo e partes `part_`; fallback para caixa | frontend-dev | todo | (T03) Não depende dos modelos: usa o contrato do manifesto |
 | T10 | Estado da cena (Zustand) e painel de slots: clicar no slot, buscar e escolher item do catálogo | frontend-dev | todo | (T04, T09) Extras por superfície: no máximo um na mesa (luminária, headset), um no chão (planta) e um na parede (pôster); o painel desabilita o que não cabe |
 | T20 | Painel de configuração do PC: CPU, GPU, RAM, armazenamento, fonte e cor do gabinete | frontend-dev | todo | (T10) |
@@ -25,7 +25,7 @@ Contratos fixos: formato do `public/models/manifest.json` e posições dos slots
 | T05 | Kit de estilo (`style_kit.py`) e modelo da mesa `desk_120` | blender-modeler | done | Kit com paleta, materiais, export Draco com conferência antes de publicar; mesa com 156 triângulos, 3,6 KB, 6 sockets |
 | T06 | Modelos do piloto: `monitor_27_flat`, `keyboard_full`, `pc_case_mid`, `chair_gaming` | blender-modeler | done | 140 a 1.596 triângulos, até 18 KB cada; prévia do conjunto coerente. Vidro do gabinete ainda opaco (ver T16) |
 | T16 | Kit: parser e execução comuns, material de vidro translúcido; refazer `pc_case_mid` com lateral aberta, vidro translúcido e lateral sólida; modelos `gpu_2fan` e `gpu_3fan` | blender-modeler | done | Kit com `ModelSpec`/`run` e trava de variante; gabinete 312 triângulos; GPUs 898 e 1.264; monitor com escala x e y; prévias do conjunto escura e clara |
-| T21 | Modelos `mouse_basic`, `headset_basic` e `lamp_desk` | blender-modeler | todo | (T16) |
+| T21 | Modelos `mouse_basic`, `headset_basic` e `lamp_desk` | blender-modeler | doing | (T16) |
 | T22 | Modelos `room_basic`, `plant_small` e `poster_frame` | blender-modeler | todo | (T21, T03) Medidas do quarto iguais às constantes da cena |
 | T18 | Testes de ponta a ponta do fluxo principal (Playwright), se sobrar tempo | tester | todo | (T14) |
 | T19 | README, `RELATORIO.md` e revisão final do reviewer sobre o projeto inteiro | orquestrador | todo | Última tarefa |
