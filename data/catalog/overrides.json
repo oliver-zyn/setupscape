@@ -7,6 +7,8 @@
     "Exemplo: \"0a1b2c3d-0000-4000-8000-000000000000\": { \"nome\": \"Nome corrigido\", \"specs\": { \"tdp_w\": 105, \"ano\": null } }",
     "Teclados: specs.layout corrige o formato (\"60\", \"65\", \"75\", \"tkl\" ou \"full\"); o seed troca junto o rótulo specs.formato e o modelo_3d_id (keyboard_<layout>), mas o formato ou o modelo_3d_id que o próprio override trouxer vale mais. layout null deixa o teclado sem layout (rótulo e modelo do completo).",
     "Exemplo: \"0a1b2c3d-0000-4000-8000-000000000000\": { \"specs\": { \"layout\": \"tkl\" } }. Para achar teclados sem layout ou com layout errado: npx tsx scripts/keyboard-layouts.ts.",
+    "Cadeiras: specs.tipo corrige o tipo (\"gamer\" ou \"ergonomica\"); o seed troca junto o modelo_3d_id (chair_gaming ou chair_ergonomic), mas o modelo_3d_id que o próprio override trouxer vale mais. tipo null deixa a cadeira sem tipo (modelo gamer).",
+    "Exemplo: \"0a1b2c3d-0000-4000-8000-000000000000\": { \"specs\": { \"tipo\": \"ergonomica\" } }. Para achar cadeiras sem tipo ou com tipo errado: npx tsx scripts/chair-types.ts.",
     "Depois de editar, rode npm run seed:catalog e npm test."
   ],
   "overrides": {
@@ -44,6 +46,7 @@
     "e0cccad1-c8e1-4917-8d97-00189f07591d": { "specs": { "layout": "full" } },
     "e17b28fd-b271-400d-b081-6abc005fe176": { "specs": { "layout": "full" } },
     "e1815ad1-e5e8-4578-880a-aa2551d15b18": { "specs": { "layout": "75" } },
+    "e2314ba6-b044-445e-9d2f-0da3c105c01c": { "specs": { "tipo": "ergonomica" } },
     "eeb05990-7d23-43a5-ab46-7a4e777688e3": { "specs": { "layout": "75" } },
     "f3544b59-aa1f-4dad-bd3e-5d2149260f84": { "specs": { "layout": "75" } },
     "f4fa7514-afb0-43c6-93a9-f1e1d5ea4646": { "specs": { "layout": "75" } },

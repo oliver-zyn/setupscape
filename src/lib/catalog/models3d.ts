@@ -19,6 +19,7 @@ export const PLANNED_MODEL_IDS = [
   "keyboard_tkl",
   "mouse_basic",
   "chair_gaming",
+  "chair_ergonomic",
   "gpu_2fan",
   "gpu_3fan",
   "headset_basic",

@@ -1,3 +1,4 @@
+import { chairTypeFields, inferChairType } from "./chair-type";
 import { colorFromNames, colorFromText, keyboardColorFromText } from "./colors";
 import {
   CPU_MIN_YEAR,
@@ -328,8 +329,8 @@ export function mapMouse(raw: RawMouse, name: string): Draft | Filtered {
 }
 
 export function mapChair(_raw: RawBase, name: string): Draft {
-  const color = colorFromText(name);
-  return { specs: {}, modelo_3d_id: "chair_gaming", params_3d: params3d(color) };
+  const { specs, modelo_3d_id } = chairTypeFields(inferChairType(name));
+  return { specs, modelo_3d_id, params_3d: params3d(colorFromText(name)) };
 }
 
 export function mapHeadset(raw: RawHeadset, name: string): Draft | Filtered {

@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { ModelIdSchema } from "../scene/schema";
+import { applyChairTypeOverride } from "./chair-type";
 import { applyKeyboardLayoutOverride } from "./keyboard-layout";
 import {
   ImportedIdSchema,
@@ -17,7 +18,9 @@ import {
  * - `specs` mescla chave a chave, e `null` remove a chave;
  * - `excluir: true` tira a peça do catálogo.
  * Num teclado, `specs.layout` também troca o `formato` e o `modelo_3d_id`
- * (veja keyboard-layout.ts); o que a própria correção trouxer vale mais.
+ * (veja keyboard-layout.ts); numa cadeira, `specs.tipo` troca o
+ * `modelo_3d_id` (veja chair-type.ts). O que a própria correção trouxer vale
+ * mais.
  */
 export const ProductOverrideSchema = z.strictObject({
   nome: z.string().trim().min(1).max(PRODUCT_NAME_MAX).optional(),
@@ -55,10 +58,13 @@ function mergeSpecs(
   return merged;
 }
 
-/** Layout de teclado corrigido; layout fora da lista gera erro com o id da peça. */
-function withLayout(product: Product, override: ProductOverride): Product {
+/**
+ * Layout de teclado ou tipo de cadeira corrigido, com o modelo que segue cada
+ * um; valor fora da lista gera erro com o id da peça.
+ */
+function withModelChoice(product: Product, override: ProductOverride): Product {
   try {
-    return applyKeyboardLayoutOverride(product, override);
+    return applyChairTypeOverride(applyKeyboardLayoutOverride(product, override), override);
   } catch (error) {
     throw new Error(`override de ${product.id}: ${(error as Error).message}`);
   }
@@ -85,7 +91,7 @@ export function applyOverrides(
     }
     const { specs, ...fields } = override;
     const merged = { ...product, ...fields, specs: specs ? mergeSpecs(product.specs, specs) : product.specs };
-    const corrected = ProductSchema.safeParse(withLayout(merged, override));
+    const corrected = ProductSchema.safeParse(withModelChoice(merged, override));
     if (!corrected.success) {
       throw new Error(
         `override de ${product.id} deixa a peça inválida: ${corrected.error.issues[0]?.message ?? ""}`,

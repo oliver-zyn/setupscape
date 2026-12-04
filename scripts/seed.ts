@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { IMPORTED_CATEGORY_IDS, type ImportedCategoryId } from "../src/lib/catalog/categories";
+import { formatChairSurvey, surveyChairTypes } from "../src/lib/catalog/chair-type";
 import {
   CATALOG_DIR,
   MANUAL_FILE,
@@ -57,6 +58,7 @@ export const CHANGES: readonly string[] = [
   "Registros com o mesmo nome e as mesmas variantes aparecem uma vez (fica o de mais especificações).",
   "Parâmetros 3D (modelo-base, cor, escala, painel de vidro) derivados dos dados da peça.",
   "Formato do teclado (layout 60, 65, 75, TKL ou completo) pelo campo de tamanho da base ou, sem ele, por regras sobre o nome, depois pela linha de produto (Keychron, Ducky One SF, HyperX Alloy Origins Core, Razer Huntsman Tournament Edition, Corsair K63 e K65 PLUS) e por fim por Mini no nome (60%); sem pista, o teclado fica sem layout e cai no completo.",
+  "Tipo da cadeira (gamer ou ergonômica, que escolhe o modelo 3D) por regras sobre o nome (gaming, racing ou e-sports é gamer; ergonomic, office ou task chair é ergonômica), depois pela linha de produto (Razer Iskur, BLACKLYTE Kraken, séries Ace, Footrest, Music e Pro da GTPLAYER, Fractal Refine) e por fim por mesh, swivel ou conference no nome (ergonômica); sem pista, a cadeira fica sem tipo e usa o modelo gamer.",
   "Correções manuais de data/catalog/overrides.json aplicadas por cima.",
 ];
 
@@ -209,6 +211,8 @@ export function runSeed({
 
   const survey = surveyKeyboardLayouts(corrected.products);
   logger.info(`Teclados por layout: ${formatSurvey(survey)} (lista: npx tsx scripts/keyboard-layouts.ts).`);
+  const chairs = surveyChairTypes(corrected.products);
+  logger.info(`Cadeiras por tipo: ${formatChairSurvey(chairs)} (lista: npx tsx scripts/chair-types.ts).`);
 
   const source = sourceFile(counts);
   writeFileSync(path.join(catalogPath, SOURCE_FILE), source);
