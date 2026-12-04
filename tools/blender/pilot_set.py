@@ -1,16 +1,21 @@
-"""pilot_set: prévia do conjunto do piloto montado (não exporta nem mexe no manifesto).
+"""pilot_set: prévia do conjunto montado (não exporta nem mexe no manifesto).
 
 Monta a mesa desk_120 e põe monitor, teclado, gabinete e cadeira nos encaixes
-socket_* da mesa, com a cadeira girada 180 graus para encarar a mesa, como o site
-fará. Serve para conferir se os modelos parecem da mesma família.
+socket_* da mesa, com a cadeira girada 180 graus para encarar a mesa, e a GPU de 3
+ventoinhas no socket_gpu do gabinete, girada -90 graus no eixo vertical (no site,
+rotation.y = -Math.PI / 2), como o site fará. O gabinete aparece com o vidro
+(part_glass_panel) e sem a tampa sólida (part_side_panel), para a GPU aparecer.
+Serve para conferir se os modelos parecem da mesma família.
 
 Cada modelo mantém o próprio paint_main (com a cor e o acabamento padrão dele):
-o material compartilhado é copiado por modelo só nesta cena de prévia.
+o material compartilhado é copiado por modelo só nesta cena de prévia. Com --color,
+todas as cópias recebem essa cor (por exemplo body_light), sem mudar o acabamento.
 
-Saída: tools/blender/previews/pilot_set.png
+Saída: tools/blender/previews/<--name>.png (padrão pilot_set.png), 1200 x 900.
 
 Executar: veja tools/blender/README.md.
     blender --background --factory-startup --python tools/blender/pilot_set.py
+    blender --background --factory-startup --python tools/blender/pilot_set.py -- --color body_light --name pilot_set_light
 """
 
 from __future__ import annotations
@@ -20,7 +25,6 @@ import math
 import os
 import runpy
 import sys
-from argparse import Namespace
 from collections.abc import Sequence
 
 import bpy
@@ -37,19 +41,24 @@ importlib.reload(sk)  # pega edições do kit ao rodar de novo na mesma sessão 
 
 SET_ID = "pilot_set"
 DESK_ID = "desk_120"
-# (modelo, encaixe da mesa, giro em graus em torno do eixo vertical)
+# (modelo, modelo onde encaixa, encaixe, giro em graus em torno do eixo vertical).
+# A ordem importa: o gabinete vem antes da GPU, que encaixa nele.
 PLACEMENTS = (
-    ("monitor_27_flat", "socket_monitor", 0.0),
-    ("keyboard_full", "socket_keyboard", 0.0),
-    ("pc_case_mid", "socket_pc", 0.0),
-    ("chair_gaming", "socket_chair", 180.0),
+    ("monitor_27_flat", DESK_ID, "socket_monitor", 0.0),
+    ("keyboard_full", DESK_ID, "socket_keyboard", 0.0),
+    ("pc_case_mid", DESK_ID, "socket_pc", 0.0),
+    ("gpu_3fan", "pc_case_mid", "socket_gpu", -90.0),
+    ("chair_gaming", DESK_ID, "socket_chair", 180.0),
 )
+HIDDEN_PARTS = ("part_side_panel",)
 # 3/4 pela frente-esquerda e um pouco mais alto que as prévias individuais, para a
 # cadeira não esconder o tampo e o vidro do gabinete aparecer.
 DEFAULT_VIEW = (-0.8, -1.4, 1.15)
+# Maior que as prévias individuais (800 x 600), para a GPU aparecer pelo vidro.
+RESOLUTION = (1200, 900)
 
 
-def build_model(model_id: str, scene: bpy.types.Scene) -> list[bpy.types.Object]:
+def build_model(model_id: str, scene: bpy.types.Scene, paint_color: str | None) -> list[bpy.types.Object]:
     """Roda o build() padrão de tools/blender/<id>.py e isola o paint_main dele."""
     namespace = runpy.run_path(os.path.join(HERE, f"{model_id}.py"))
     objects = namespace["build"](scene)
@@ -62,6 +71,10 @@ def build_model(model_id: str, scene: bpy.types.Scene) -> list[bpy.types.Object]
                 if own_paint is None:
                     own_paint = mat.copy()
                     own_paint.name = f"{model_id}_paint_preview"
+                    if paint_color is not None:
+                        bsdf = next(n for n in own_paint.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+                        bsdf.inputs["Base Color"].default_value = sk.color(paint_color)
+                        own_paint.diffuse_color = sk.color(paint_color)
                 obj.data.materials[index] = own_paint
     return objects
 
@@ -75,8 +88,8 @@ def place(objects: Sequence[bpy.types.Object], socket: bpy.types.Object, turn_de
         obj.matrix_basis = matrix @ obj.matrix_basis
 
 
-def parse_args(argv: Sequence[str]) -> Namespace:
-    parser = sk.ArgumentParser(prog="pilot_set.py", description="Prévia do conjunto do piloto montado")
+def make_parser() -> sk.ArgumentParser:
+    parser = sk.ArgumentParser(prog="pilot_set.py", description="Prévia do conjunto montado")
     parser.add_argument(
         "--view",
         type=float,
@@ -85,27 +98,33 @@ def parse_args(argv: Sequence[str]) -> Namespace:
         metavar=("X", "Y", "Z"),
         help="direção do centro do conjunto até a câmera, no Blender (Z para cima, frente -Y)",
     )
-    return parser.parse_args(list(argv))
+    parser.add_argument("--color", default=None, help="cor de todos os paint_main (paleta ou hex); padrão: a de cada modelo")
+    parser.add_argument("--name", default=SET_ID, help="nome do PNG em previews/ (snake_case)")
+    return parser
 
 
 def main(argv: Sequence[str] | None = None) -> str | None:
     """Monta o conjunto e renderiza a prévia. Devolve o caminho do PNG (None com --help)."""
-    try:
-        args = parse_args(sk.script_args() if argv is None else argv)
-    except sk.HelpShown:
+    args = sk.parse_args(make_parser(), argv)
+    if args is None:
         return None
+    sk.require_snake_case(args.name)
+    if args.color is not None:
+        sk.color(args.color)  # recusa cor inválida antes de montar
     scene = sk.build_scene()
-    desk = build_model(DESK_ID, scene)
-    sockets = {obj.name: obj for obj in desk if obj.name.startswith("socket_")}
+    desk = build_model(DESK_ID, scene, args.color)
     objects = list(desk)
-    for model_id, socket_name, turn in PLACEMENTS:
-        if socket_name not in sockets:
-            raise RuntimeError(f"a mesa não tem o encaixe {socket_name}")
-        parts = build_model(model_id, scene)
-        place(parts, sockets[socket_name], turn)
+    sockets = {DESK_ID: {obj.name: obj for obj in desk if obj.name.startswith("socket_")}}
+    for model_id, host_id, socket_name, turn in PLACEMENTS:
+        host_sockets = sockets.get(host_id, {})
+        if socket_name not in host_sockets:
+            raise RuntimeError(f"{host_id} não tem o encaixe {socket_name}")
+        parts = build_model(model_id, scene, args.color)
+        place(parts, host_sockets[socket_name], turn)
+        sockets[model_id] = {obj.name: obj for obj in parts if obj.name.startswith("socket_")}
         objects.extend(parts)
     scene.view_layers[0].update()
-    path = sk.render_preview(SET_ID, objects, scene, view=tuple(args.view))
+    path = sk.render_preview(args.name, objects, scene, RESOLUTION, view=tuple(args.view), hide=HIDDEN_PARTS)
     print(path)
     return path
 

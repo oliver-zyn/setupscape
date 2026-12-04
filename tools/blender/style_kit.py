@@ -10,12 +10,26 @@ PALETA FINAL (hex em sRGB; convertida para linear ao entrar no Principled BSDF)
     wood          #c9a47c   madeira da mesa
     screen_off    #0b0c0f   tela desligada
     accent        #3d5afe   detalhe (acento)
+    glass_tint    #46546b   vidro fumê translúcido (com alfa GLASS_ALPHA, só em glass())
 
 MATERIAIS
     Principled BSDF sem texturas, rugosidade 0,6 a 0,9, metal 0 a 0,2,
     face única (backface culling ligado, exporta doubleSided = false).
     paint_main: corpo principal que o site recolore.
     Demais materiais: <id do modelo>_<uso>, por exemplo desk_120_wood.
+    Vidro (glass): o mesmo Principled com alfa constante menor que 1, que o
+    exportador glTF grava como alphaMode BLEND. Sem textura e sem transmissão.
+    O kit só reaproveita materiais que ele mesmo criou (marcados com TAG). Um
+    material de mesmo nome que não é do kit nunca é alterado: o modelo para com erro.
+
+SCRIPTS DE MODELO
+    MODEL = ModelSpec(id, categoria, scale_axes, vista da prévia)
+    make_parser(): base_parser(MODEL, ...) com --id, --color e --no-preview, mais
+        os parâmetros do modelo, cujos nomes são os argumentos de build().
+    main(argv): run(MODEL, make_parser(), build, argv) lê os argumentos, monta,
+        confere e publica. --help só imprime a ajuda e devolve None.
+    Variante: qualquer parâmetro fora do padrão exige --id diferente do id do
+    modelo-base, para que uma variante nunca sobrescreva o GLB do modelo-base.
 
 COORDENADAS
     Blender: Z para cima, frente do objeto virada para -Y.
@@ -39,12 +53,13 @@ import os
 import re
 import struct
 import sys
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 
 import bmesh
 import bpy
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Euler, Matrix, Quaternion, Vector
 
 KIT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(os.path.dirname(KIT_DIR))
@@ -64,7 +79,12 @@ PALETTE = {
     "wood": "#c9a47c",
     "screen_off": "#0b0c0f",
     "accent": "#3d5afe",
+    "glass_tint": "#46546b",
 }
+GLASS_ALPHA = 0.3  # opacidade do vidro: o interior aparece escurecido pela cor glass_tint
+
+# Direção (no Blender) do centro do modelo até a câmera da prévia: 3/4 frente-direita, de cima.
+PREVIEW_VIEW = (0.9, -1.5, 0.85)
 
 CATEGORIES = (
     "desk",
@@ -99,7 +119,7 @@ TRIANGLE_BUDGET = {
 
 SNAKE_CASE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
 
-# Direções locais usadas por MeshBuilder.box(drop=...), em coordenadas do Blender.
+# Direções locais (drop=, side=, facing= do MeshBuilder), em coordenadas do Blender.
 FACE_DIRECTIONS = {
     "+x": Vector((1, 0, 0)),
     "-x": Vector((-1, 0, 0)),
@@ -107,6 +127,13 @@ FACE_DIRECTIONS = {
     "-y": Vector((0, -1, 0)),
     "+z": Vector((0, 0, 1)),
     "-z": Vector((0, 0, -1)),
+}
+
+# Giro que leva o eixo Z local de cylinder e ring ao eixo pedido.
+AXIS_ROTATION = {
+    "x": Matrix.Rotation(math.radians(90), 4, "Y"),
+    "y": Matrix.Rotation(math.radians(90), 4, "X"),
+    "z": Matrix.Identity(4),
 }
 
 
@@ -171,6 +198,21 @@ def require_snake_case(name: str) -> str:
     if not SNAKE_CASE.match(name):
         raise ValueError(f"nome fora de snake_case: {name!r}")
     return name
+
+
+def require_category(category: str) -> int:
+    """Confere a categoria e devolve o orçamento de triângulos dela."""
+    if category not in CATEGORIES:
+        raise ValueError(f"categoria desconhecida: {category!r}")
+    budget = TRIANGLE_BUDGET.get(category)
+    if budget is None:
+        raise ValueError(f"categoria {category!r} sem orçamento de triângulos definido")
+    return budget
+
+
+def require_scale_axes(scale_axes: Sequence[str]) -> None:
+    if any(axis not in ("x", "y", "z") for axis in scale_axes):
+        raise ValueError(f"scale_axes inválido: {scale_axes!r}")
 
 
 # ---------------------------------------------------------------------------
@@ -242,13 +284,24 @@ def new_object(name: str, data: bpy.types.ID | None, scene: bpy.types.Scene) -> 
 
 
 def material(name: str, color_value: str, roughness: float = 0.75, metallic: float = 0.0) -> bpy.types.Material:
-    """Principled BSDF simples, reaproveitado pelo nome e sempre reconfigurado."""
+    """Principled BSDF simples e opaco, reaproveitado pelo nome e sempre reconfigurado.
+
+    Só reaproveita material criado pelo kit (marcado com TAG). Se o arquivo tiver um
+    material de mesmo nome que não é do kit, ele não é tocado e o modelo para com erro
+    (um material novo ganharia o sufixo .001 e quebraria o nome que o site procura).
+    """
     require_snake_case(name)
     if not 0.6 <= roughness <= 0.9:
         raise ValueError(f"{name}: rugosidade {roughness} fora de 0,6 a 0,9")
     if not 0.0 <= metallic <= 0.2:
         raise ValueError(f"{name}: metal {metallic} fora de 0 a 0,2")
-    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    mat = bpy.data.materials.get(name)
+    if mat is not None and not mat.get(TAG):
+        raise RuntimeError(f"já existe um material {name!r} que não foi criado pelo kit; renomeie-o antes")
+    if mat is None:
+        mat = bpy.data.materials.new(name)
+        if mat.name != name:
+            raise RuntimeError(f"o Blender renomeou o material {name!r} para {mat.name!r}")
     _tag(mat)
     if mat.node_tree is None:
         mat.use_nodes = True  # Blender 4.x; no 5.x a árvore já vem criada
@@ -264,16 +317,37 @@ def material(name: str, color_value: str, roughness: float = 0.75, metallic: flo
     bsdf.inputs["Base Color"].default_value = rgba
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
+    bsdf.inputs["Alpha"].default_value = 1.0  # opaco (o glTF sai com alphaMode OPAQUE)
     mat.diffuse_color = rgba
     mat.roughness = roughness
     mat.metallic = metallic
     mat.use_backface_culling = True
+    mat.surface_render_method = "DITHERED"
     return mat
 
 
 def paint_main(color_value: str = "body_dark", roughness: float = 0.6, metallic: float = 0.1) -> bpy.types.Material:
     """Material do corpo principal, que o site recolore."""
     return material(PAINT_MAIN, color_value, roughness, metallic)
+
+
+def glass(name: str, color_value: str = "glass_tint", alpha: float = GLASS_ALPHA) -> bpy.types.Material:
+    """Vidro translúcido simples: Principled com alfa constante, sem textura.
+
+    O exportador glTF grava alfa constante menor que 1 como alphaMode BLEND (o three.js
+    liga transparent e desliga depthWrite). Face única, como os outros materiais: o
+    lado de dentro do vidro não é desenhado. Na prévia (EEVEE), modo BLENDED com
+    sombra transparente, para o interior não ficar preto atrás do vidro.
+    """
+    if not 0.05 <= alpha <= 0.95:
+        raise ValueError(f"{name}: alfa {alpha} fora de 0,05 a 0,95")
+    mat = material(name, color_value, roughness=0.6, metallic=0.0)
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Alpha"].default_value = alpha
+    mat.diffuse_color = (*mat.diffuse_color[:3], alpha)
+    mat.surface_render_method = "BLENDED"
+    mat.use_transparent_shadow = True
+    return mat
 
 
 # ---------------------------------------------------------------------------
@@ -298,13 +372,14 @@ class MeshBuilder:
             self.materials.append(mat)
         return self.materials.index(mat)
 
-    def _merge(self, part: bmesh.types.BMesh, mat: bpy.types.Material | None) -> None:
-        index = self._slot(mat)
+    def _merge(self, part: bmesh.types.BMesh, mats: Sequence[bpy.types.Material | None]) -> None:
+        """Copia a peça para a malha. O material_index de cada face da peça indexa mats."""
+        indices = [self._slot(mat) for mat in mats]
         part.verts.index_update()
         verts = [self.bm.verts.new(v.co) for v in part.verts]
         for face in part.faces:
             new_face = self.bm.faces.new([verts[v.index] for v in face.verts])
-            new_face.material_index = index
+            new_face.material_index = indices[face.material_index]
             new_face.smooth = face.smooth
         part.free()
 
@@ -348,7 +423,7 @@ class MeshBuilder:
             bmesh.ops.delete(part, geom=doomed, context="FACES")
         for face in part.faces:
             face.smooth = False
-        self._merge(part, mat)
+        self._merge(part, [mat])
 
     def cylinder(
         self,
@@ -361,11 +436,7 @@ class MeshBuilder:
         caps: bool = True,
     ) -> None:
         """Cilindro de poucos lados: laterais suaves, tampas planas."""
-        rotation = {
-            "x": Matrix.Rotation(math.radians(90), 4, "Y"),
-            "y": Matrix.Rotation(math.radians(90), 4, "X"),
-            "z": Matrix.Identity(4),
-        }[axis]
+        rotation = AXIS_ROTATION[axis]
         part = bmesh.new()
         bmesh.ops.create_cone(
             part,
@@ -381,7 +452,7 @@ class MeshBuilder:
         axis_vector = (rotation @ Vector((0, 0, 1, 0))).to_3d()
         for face in part.faces:
             face.smooth = abs(face.normal.dot(axis_vector)) < 0.5
-        self._merge(part, mat)
+        self._merge(part, [mat])
 
     def prism(
         self,
@@ -434,7 +505,124 @@ class MeshBuilder:
         part.normal_update()
         for face in part.faces:
             face.smooth = False
-        self._merge(part, mat)
+        self._merge(part, [mat])
+
+    def open_box(
+        self,
+        size: Sequence[float],
+        center: Sequence[float],
+        mat: bpy.types.Material | None,
+        inner_mat: bpy.types.Material | None,
+        side: str,
+        rim: float,
+        wall: float,
+        bevel: float = 0.0,
+    ) -> None:
+        """Caixa oca com a face `side` aberta numa moldura de largura rim.
+
+        A cavidade entra pela abertura até ficar a `wall` da face oposta. As paredes da
+        cavidade, viradas para dentro, usam inner_mat; o resto (com a moldura) usa mat.
+        bevel chanfra as arestas de fora, como em box; rim conta da aresta da caixa e
+        precisa ser maior que bevel. Ex.: gabinete com a lateral -X aberta para o vidro.
+        """
+        direction = FACE_DIRECTIONS[side]
+        axis = next(i for i in range(3) if abs(direction[i]) > 0.5)
+        if not 0.0 <= bevel < rim:
+            raise ValueError(f"open_box: rim {rim} precisa ser maior que o chanfro {bevel}")
+        if not 0.0 < wall < size[axis]:
+            raise ValueError(f"open_box: wall {wall} fora de 0 a {size[axis]}")
+        sx, sy, sz = size
+        part = bmesh.new()
+        matrix = Matrix.Translation(Vector(center)) @ Matrix.Diagonal((sx, sy, sz, 1.0))
+        bmesh.ops.create_cube(part, size=1.0, matrix=matrix)
+        if bevel > 0.0:
+            bmesh.ops.bevel(
+                part,
+                geom=list(part.edges),
+                offset=bevel,
+                segments=1,
+                profile=0.5,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
+        part.normal_update()
+        opening = next(f for f in part.faces if f.normal.dot(direction) > 0.999)
+        bmesh.ops.inset_region(part, faces=[opening], thickness=rim - bevel, depth=0.0, use_even_offset=True)
+        extruded = bmesh.ops.extrude_face_region(part, geom=[opening])
+        if opening.is_valid:
+            bmesh.ops.delete(part, geom=[opening], context="FACES")
+        moved = {g for g in extruded["geom"] if isinstance(g, bmesh.types.BMVert)}
+        bmesh.ops.translate(part, vec=-direction * (size[axis] - wall), verts=list(moved))
+        bmesh.ops.recalc_face_normals(part, faces=list(part.faces))
+        for face in part.faces:
+            face.smooth = False
+            if any(v in moved for v in face.verts):  # fundo e paredes da cavidade
+                face.material_index = 1
+        self._merge(part, [mat, inner_mat])
+
+    def ring(
+        self,
+        inner: float,
+        outer: float,
+        depth: float,
+        center: Sequence[float],
+        mat: bpy.types.Material | None = None,
+        segments: int = 24,
+        axis: str = "z",
+        drop: Iterable[str] = (),
+    ) -> None:
+        """Anel (tubo curto) de raios inner e outer: paredes suaves, pontas planas.
+
+        drop: pontas escondidas a remover, por direção ("+z", "-x", ...), como em box.
+        """
+        if not 0.0 < inner < outer:
+            raise ValueError(f"ring: raios inválidos {inner} e {outer}")
+        part = bmesh.new()
+        angles = [2.0 * math.pi * k / segments for k in range(segments)]
+        loops = [
+            [part.verts.new((radius * math.cos(a), radius * math.sin(a), z)) for a in angles]
+            for radius in (outer, inner)
+            for z in (-depth / 2.0, depth / 2.0)
+        ]
+        outer_low, outer_high, inner_low, inner_high = loops
+        caps = []
+        for k in range(segments):
+            j = (k + 1) % segments
+            part.faces.new((outer_low[k], outer_low[j], outer_high[j], outer_high[k])).smooth = True
+            part.faces.new((inner_low[k], inner_high[k], inner_high[j], inner_low[j])).smooth = True
+            caps.append(part.faces.new((outer_high[k], outer_high[j], inner_high[j], inner_high[k])))
+            caps.append(part.faces.new((outer_low[k], inner_low[k], inner_low[j], outer_low[j])))
+        bmesh.ops.recalc_face_normals(part, faces=list(part.faces))
+        bmesh.ops.transform(part, matrix=Matrix.Translation(Vector(center)) @ AXIS_ROTATION[axis], verts=list(part.verts))
+        part.normal_update()
+        for face in caps:
+            face.smooth = False
+        directions = [FACE_DIRECTIONS[d] for d in drop]
+        if directions:
+            doomed = [f for f in caps if any(f.normal.dot(d) > 0.999 for d in directions)]
+            bmesh.ops.delete(part, geom=doomed, context="FACES")
+        self._merge(part, [mat])
+
+    def disc(
+        self,
+        radius: float,
+        center: Sequence[float],
+        mat: bpy.types.Material | None = None,
+        segments: int = 24,
+        facing: str = "+z",
+    ) -> None:
+        """Disco plano de um polígono só, visível do lado facing ("+z", "-x", ...)."""
+        direction = FACE_DIRECTIONS[facing]
+        part = bmesh.new()
+        bmesh.ops.create_circle(part, cap_ends=True, cap_tris=False, segments=segments, radius=radius)
+        turn = Vector((0.0, 0.0, 1.0)).rotation_difference(direction).to_matrix().to_4x4()
+        bmesh.ops.transform(part, matrix=Matrix.Translation(Vector(center)) @ turn, verts=list(part.verts))
+        part.normal_update()
+        for face in part.faces:
+            if face.normal.dot(direction) < 0.0:
+                face.normal_flip()
+            face.smooth = False
+        self._merge(part, [mat])
 
     @contextmanager
     def transformed(self, matrix: Matrix) -> Iterator["MeshBuilder"]:
@@ -624,6 +812,7 @@ def inspect_glb(path: str) -> dict:
         "parts": sorted(n for n in names.values() if n.startswith("part_")),
         "materials": [m.get("name") for m in gltf.get("materials", [])],
         "double_sided": [m.get("name") for m in gltf.get("materials", []) if m.get("doubleSided")],
+        "blend": [m.get("name") for m in gltf.get("materials", []) if m.get("alphaMode") == "BLEND"],
         "extensions": gltf.get("extensionsUsed", []),
         "textures": len(gltf.get("textures", [])) + len(gltf.get("images", [])),
     }
@@ -725,16 +914,45 @@ def _look_at(obj: bpy.types.Object, direction: Vector) -> None:
     obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
 
 
+def _turn_for_preview(objects: Sequence[bpy.types.Object], scene: bpy.types.Scene, rotation: Sequence[float]) -> None:
+    """Gira os objetos (graus, Euler XYZ do Blender, em torno da origem) e os apoia no chão."""
+    turn = Euler([math.radians(angle) for angle in rotation], "XYZ").to_matrix().to_4x4()
+    for obj in objects:
+        obj.matrix_basis = turn @ obj.matrix_basis
+    scene.view_layers[0].update()
+    low, _high = world_bounds(objects)
+    lift = Matrix.Translation((0.0, 0.0, -low.z))
+    for obj in objects:
+        obj.matrix_basis = lift @ obj.matrix_basis
+
+
 def render_preview(
     model_id: str,
     objects: Sequence[bpy.types.Object],
     scene: bpy.types.Scene,
     resolution: tuple[int, int] = (800, 600),
-    view: Sequence[float] = (0.9, -1.5, 0.85),
+    view: Sequence[float] = PREVIEW_VIEW,
+    rotation: Sequence[float] = (0.0, 0.0, 0.0),
+    hide: Sequence[str] = (),
 ) -> str:
-    """Render EEVEE pequeno em 3/4 (frente à direita, de cima), salvo em previews/<id>.png."""
+    """Render EEVEE pequeno, salvo em previews/<id>.png.
+
+    view: direção do centro dos objetos até a câmera (padrão 3/4 frente-direita, de cima).
+    rotation: giro só da prévia (graus, Euler XYZ), por exemplo (0, 180, 0) para mostrar
+    as ventoinhas de baixo da GPU. Chame depois de exportar: os objetos ficam girados.
+    hide: nomes de objetos (partes part_*) que a prévia esconde, como o site faria.
+    """
     os.makedirs(PREVIEWS_DIR, exist_ok=True)
     path = os.path.join(PREVIEWS_DIR, f"{model_id}.png")
+    missing = sorted(set(hide) - {obj.name for obj in objects})
+    if missing:
+        raise ValueError(f"prévia: objetos para esconder que não existem: {missing}")
+    for obj in objects:
+        obj.hide_render = obj.name in hide
+    objects = [obj for obj in objects if obj.name not in hide]
+    if any(rotation):
+        _turn_for_preview(objects, scene, rotation)
+    scene.view_layers[0].update()
     low, high = world_bounds(objects)
     center = (low + high) / 2.0
     helpers: list[bpy.types.Object] = []
@@ -815,21 +1033,20 @@ def publish(
     scene: bpy.types.Scene,
     scale_axes: Sequence[str] = (),
     preview: bool = True,
+    view: Sequence[float] = PREVIEW_VIEW,
+    rotation: Sequence[float] = (0.0, 0.0, 0.0),
+    hide: Sequence[str] = (),
 ) -> dict:
     """Exporta, confere e só então publica: GLB, entrada no manifesto e prévia.
 
     O GLB vai primeiro para public/models/<id>.tmp.glb. Se alguma conferência falhar
     (orçamento, tamanho, texturas, duas faces, id de outra categoria), o <id>.glb e o
-    manifesto anteriores ficam intactos e o temporário é apagado.
+    manifesto anteriores ficam intactos e o temporário é apagado. view, rotation e hide
+    vão para render_preview (só mudam a prévia, nunca o GLB).
     """
     require_snake_case(model_id)
-    if category not in CATEGORIES:
-        raise ValueError(f"categoria desconhecida: {category!r}")
-    budget = TRIANGLE_BUDGET.get(category)
-    if budget is None:
-        raise ValueError(f"categoria {category!r} sem orçamento de triângulos definido")
-    if any(axis not in ("x", "y", "z") for axis in scale_axes):
-        raise ValueError(f"scale_axes inválido: {scale_axes!r}")
+    budget = require_category(category)
+    require_scale_axes(scale_axes)
 
     path = os.path.join(MODELS_DIR, f"{model_id}.glb")
     temporary = os.path.join(MODELS_DIR, f"{model_id}.tmp.glb")
@@ -863,6 +1080,132 @@ def publish(
 
     info["path"] = path
     update_manifest(entry)
-    preview_path = render_preview(model_id, objects, scene) if preview else None
-    print(json.dumps({"entry": entry, "nodes": info["nodes"], "extensions": info["extensions"]}, indent=2))
+    preview_path = (
+        render_preview(model_id, objects, scene, view=view, rotation=rotation, hide=hide) if preview else None
+    )
+    report = {"entry": entry, "nodes": info["nodes"], "extensions": info["extensions"], "blend": info["blend"]}
+    print(json.dumps(report, indent=2))
     return {"glb": path, "preview": preview_path, "entry": entry, "info": info}
+
+
+# ---------------------------------------------------------------------------
+# Scripts de modelo: parâmetros comuns e execução
+# ---------------------------------------------------------------------------
+
+# Opções de execução, que não mudam a forma do modelo nem entram em build().
+RUN_OPTIONS = ("model_id", "no_preview")
+
+
+@dataclass(frozen=True)
+class ModelSpec:
+    """Dados fixos de um modelo-base: id, categoria, eixos de escala e como fazer a prévia."""
+
+    model_id: str
+    category: str
+    scale_axes: tuple[str, ...] = ()
+    preview_view: tuple[float, float, float] = PREVIEW_VIEW
+    preview_rotation: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    preview_hide: tuple[str, ...] = ()  # partes que a prévia esconde (ex.: part_side_panel)
+
+    def __post_init__(self) -> None:
+        require_snake_case(self.model_id)
+        require_category(self.category)
+        require_scale_axes(self.scale_axes)
+
+
+def base_parser(
+    spec: ModelSpec,
+    description: str,
+    color: str | None = "body_dark",
+    color_flags: Sequence[str] = ("--color",),
+) -> ArgumentParser:
+    """Parser com as opções comuns: --id, --color (cor padrão de paint_main) e --no-preview.
+
+    color=None deixa o modelo sem --color. color_flags permite apelidos (--frame-color).
+    O script acrescenta os parâmetros dele; o nome de cada um (dest) é o argumento de build().
+    """
+    parser = ArgumentParser(prog=f"{spec.model_id}.py", description=description)
+    parser.add_argument(
+        "--id",
+        dest="model_id",
+        default=None,
+        metavar="ID",
+        help=(
+            f"id da variante e nome do arquivo (snake_case). Sem --id sai o modelo-base "
+            f"{spec.model_id}; com qualquer parâmetro fora do padrão, --id é obrigatório "
+            f"e diferente de {spec.model_id}"
+        ),
+    )
+    if color is not None:
+        parser.add_argument(
+            *color_flags, dest="color", default=color, help="cor padrão de paint_main (paleta ou hex #rrggbb)"
+        )
+    parser.add_argument("--no-preview", action="store_true", help="não renderiza a prévia")
+    return parser
+
+
+def parse_args(parser: argparse.ArgumentParser, argv: Sequence[str] | None = None) -> argparse.Namespace | None:
+    """Lê argv (ou os argumentos depois de "--"). Devolve None se só a ajuda foi pedida."""
+    try:
+        return parser.parse_args(list(script_args() if argv is None else argv))
+    except HelpShown:
+        return None
+
+
+def changed_params(parser: argparse.ArgumentParser, args: argparse.Namespace) -> list[str]:
+    """Opções (como --nome) com valor diferente do padrão, fora --id e --no-preview."""
+    return sorted(
+        "--" + dest.replace("_", "-")
+        for dest, value in vars(args).items()
+        if dest not in RUN_OPTIONS and value != parser.get_default(dest)
+    )
+
+
+def resolve_model_id(spec: ModelSpec, parser: argparse.ArgumentParser, args: argparse.Namespace) -> str:
+    """Id a publicar. Variante (parâmetro fora do padrão) nunca usa o id do modelo-base."""
+    changed = changed_params(parser, args)
+    if args.model_id is None:
+        if changed:
+            raise ValueError(
+                f"{spec.model_id}: {', '.join(changed)} fora do padrão; passe --id <variante> "
+                f"para não sobrescrever o modelo-base"
+            )
+        return spec.model_id
+    require_snake_case(args.model_id)
+    if args.model_id == spec.model_id and changed:
+        raise ValueError(
+            f"{spec.model_id}: com {', '.join(changed)} fora do padrão o --id precisa ser "
+            f"diferente de {spec.model_id}"
+        )
+    return args.model_id
+
+
+def run(
+    spec: ModelSpec,
+    parser: argparse.ArgumentParser,
+    build: Callable[..., list[bpy.types.Object]],
+    argv: Sequence[str] | None = None,
+) -> dict | None:
+    """main() de um script de modelo: lê os argumentos, monta, confere e publica.
+
+    build(scene, model_id=..., **parâmetros) recebe cada opção do parser pelo dest.
+    Devolve o resultado de publish, ou None quando só a ajuda (--help) foi pedida.
+    """
+    args = parse_args(parser, argv)
+    if args is None:
+        return None
+    model_id = resolve_model_id(spec, parser, args)
+    params = {dest: value for dest, value in vars(args).items() if dest not in RUN_OPTIONS}
+    scene = build_scene()
+    objects = build(scene, model_id=model_id, **params)
+    return publish(
+        model_id,
+        spec.category,
+        objects,
+        scene,
+        spec.scale_axes,
+        preview=not args.no_preview,
+        view=spec.preview_view,
+        rotation=spec.preview_rotation,
+        hide=spec.preview_hide,
+    )

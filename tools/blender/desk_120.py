@@ -18,7 +18,6 @@ from __future__ import annotations
 import importlib
 import os
 import sys
-from argparse import Namespace
 from collections.abc import Sequence
 
 import bpy
@@ -33,8 +32,7 @@ import style_kit as sk  # noqa: E402
 importlib.reload(sk)  # pega edições do kit ao rodar de novo na mesma sessão do Blender
 
 MODEL_ID = "desk_120"
-CATEGORY = "desk"
-SCALE_AXES = ("x", "z")
+MODEL = sk.ModelSpec(MODEL_ID, "desk", scale_axes=("x", "z"))
 
 # Medidas da mesa de referência (STYLE_KIT), em metros. São também os padrões.
 DEFAULT_WIDTH = 1.20
@@ -86,7 +84,7 @@ def build(
     depth: float = DEFAULT_DEPTH,
     height: float = DEFAULT_HEIGHT,
     top_color: str = DEFAULT_TOP_COLOR,
-    frame_color: str = DEFAULT_FRAME_COLOR,
+    color: str = DEFAULT_FRAME_COLOR,
 ) -> list[bpy.types.Object]:
     """Cria tampo, estrutura e encaixes na cena de trabalho e devolve os objetos do modelo."""
     sk.finite_positive(width=width, depth=depth, height=height)
@@ -96,7 +94,7 @@ def build(
         raise ValueError("mesa grande demais: máximo 3,0 x 1,5 m com tampo a 1,3 m")
 
     wood = sk.material(f"{model_id}_wood", top_color, roughness=0.7, metallic=0.0)
-    paint = sk.paint_main(frame_color, roughness=0.6, metallic=0.1)
+    paint = sk.paint_main(color, roughness=0.6, metallic=0.1)
 
     # Tampo: chanfro leve em todas as arestas.
     top = sk.MeshBuilder()
@@ -143,39 +141,24 @@ def build(
     return objects
 
 
-def parse_args(argv: Sequence[str]) -> Namespace:
-    """Lê os parâmetros sem chamar sys.exit (seguro dentro do Blender aberto)."""
-    parser = sk.ArgumentParser(prog="desk_120.py", description="Mesa paramétrica do Setupscape")
-    parser.add_argument("--id", dest="model_id", default=MODEL_ID, help="id e nome do arquivo (snake_case)")
+def make_parser() -> sk.ArgumentParser:
+    """Parâmetros da mesa (os nomes são os argumentos de build)."""
+    parser = sk.base_parser(
+        MODEL,
+        "Mesa paramétrica do Setupscape",
+        color=DEFAULT_FRAME_COLOR,
+        color_flags=("--color", "--frame-color"),
+    )
     parser.add_argument("--width", type=float, default=DEFAULT_WIDTH, help="largura em metros (eixo x do site)")
     parser.add_argument("--depth", type=float, default=DEFAULT_DEPTH, help="profundidade em metros (eixo z do site)")
     parser.add_argument("--height", type=float, default=DEFAULT_HEIGHT, help="altura do tampo em metros")
     parser.add_argument("--top-color", default=DEFAULT_TOP_COLOR, help="nome da paleta ou hex do tampo")
-    parser.add_argument("--frame-color", default=DEFAULT_FRAME_COLOR, help="cor padrão de paint_main")
-    parser.add_argument("--no-preview", action="store_true", help="não renderiza a prévia")
-    args = parser.parse_args(list(argv))
-    sk.require_snake_case(args.model_id)
-    sk.finite_positive(width=args.width, depth=args.depth, height=args.height)
-    return args
+    return parser
 
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica a mesa. Devolve None quando só a ajuda (--help) foi pedida."""
-    try:
-        args = parse_args(sk.script_args() if argv is None else argv)
-    except sk.HelpShown:
-        return None
-    scene = sk.build_scene()
-    objects = build(
-        scene,
-        model_id=args.model_id,
-        width=args.width,
-        depth=args.depth,
-        height=args.height,
-        top_color=args.top_color,
-        frame_color=args.frame_color,
-    )
-    return sk.publish(args.model_id, CATEGORY, objects, scene, SCALE_AXES, preview=not args.no_preview)
+    return sk.run(MODEL, make_parser(), build, argv)
 
 
 if __name__ == "__main__":

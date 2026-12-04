@@ -7,7 +7,8 @@ Regras de estilo em `STYLE_KIT.md`, na raiz.
 
 Cada execução gera:
 
-- `public/models/<id>.glb`: glTF 2.0 binário, Y para cima, compressão Draco, sem texturas.
+- `public/models/<id>.glb`: glTF 2.0 binário, Y para cima, compressão Draco, sem texturas
+  (o vidro é o único material translúcido: `alphaMode` `BLEND`).
 - uma entrada em `public/models/manifest.json` (substitui a de mesmo `id`).
 - `tools/blender/previews/<id>.png`: prévia 800x600 em EEVEE, câmera em 3/4.
 
@@ -21,6 +22,11 @@ temporário é apagado. Categoria sem orçamento no STYLE_KIT é recusada.
 `--help` ou argumento inválido nunca chamam `sys.exit`: no Blender aberto, `--help` só
 imprime a ajuda e argumento inválido vira um `ValueError` com a mensagem.
 
+Variante nunca sobrescreve o modelo-base: se algum parâmetro sair do padrão (inclusive
+`--color`), o script exige `--id` com um nome diferente do id do modelo-base e para com
+`ValueError` antes de montar qualquer coisa. Ex.: `keyboard_full.py -- --layout tkl` é
+recusado; `keyboard_full.py -- --id keyboard_tkl --layout tkl` gera `keyboard_tkl.glb`.
+
 Requisito: Blender 5.x (testado no 5.3) com o exportador glTF que vem com ele.
 
 ## Pela linha de comando (recomendado para regenerar)
@@ -31,7 +37,8 @@ Na raiz do repositório:
 blender --background --factory-startup --python tools/blender/desk_120.py
 ```
 
-Parâmetros vêm depois de `--`. Exemplo de variante (gera `desk_140.glb` e a entrada `desk_140`):
+Parâmetros vêm depois de `--`. Exemplo de variante (gera `desk_140.glb` e a entrada `desk_140`;
+sem `--id` o script recusa, porque `--width` saiu do padrão):
 
 ```sh
 blender --background --factory-startup --python tools/blender/desk_120.py -- --id desk_140 --width 1.4
@@ -62,29 +69,44 @@ o arquivo `.blend` nunca é salvo.
 
 ## Modelos
 
+Todos aceitam `--id`, `--color` (cor padrão de `paint_main`, nome da paleta ou hex) e
+`--no-preview`; a tabela lista os parâmetros próprios.
+
 | Script | Parâmetros principais | Observações |
 | --- | --- | --- |
-| `desk_120.py` | `--width` (1,20), `--depth` (0,60), `--height` (0,75), `--top-color`, `--frame-color`, `--no-preview` | Tampo `desk_120_wood`, estrutura `paint_main`. Encaixes `socket_*` da tabela do STYLE_KIT; em outras medidas eles acompanham largura, profundidade e altura. |
-| `monitor_27_flat.py` | `--diagonal` (27 pol.), `--aspect` (16:9), `--lift` (0,105), `--color`, `--no-preview` | Moldura, carcaça e pé `paint_main`, tela `<id>_screen`. Pé (pescoço + base) é `part_stand`. `scale_axes` `["x"]` (24" a 34" ultrawide). |
-| `keyboard_full.py` | `--layout` (full, tkl, 60), `--width` (0,44 no full), `--color`, `--key-color`, `--no-preview` | ANSI 104 teclas, uma caixa por tecla. Corpo em cunha `paint_main`, teclas `<id>_keys` (cinza neutro). `scale_axes` `["x"]`. |
-| `pc_case_mid.py` | `--width` (0,21), `--height` (0,45), `--depth` (0,45), `--color`, `--no-preview` | Corpo e frente `paint_main`. Vidro lateral (-X) é `part_glass_panel`, opaco fumê; escondido, sobra a lateral sólida. `socket_gpu` no interior. Prévia pela frente-esquerda, para mostrar o vidro. `scale_axes` `["x", "y", "z"]`. |
-| `chair_gaming.py` | `--seat-height` (0,48), `--height` (1,25), `--recline` (12°), `--color`, `--insert-color`, `--no-preview` | Estofado `paint_main` com miolo `<id>_insert` (duas cores), base `<id>_base`, rodas e braços `<id>_dark`. Origem no eixo do pistão. `scale_axes` `["x"]`. |
-| `pilot_set.py` | `--view X Y Z` | Só prévia (`previews/pilot_set.png`): mesa com monitor, teclado, gabinete e cadeira (girada 180°) nos encaixes. Não exporta nem mexe no manifesto. |
+| `desk_120.py` | `--width` (1,20), `--depth` (0,60), `--height` (0,75), `--top-color`; `--frame-color` é apelido de `--color` | Tampo `desk_120_wood`, estrutura `paint_main`. Encaixes `socket_*` da tabela do STYLE_KIT; em outras medidas eles acompanham largura, profundidade e altura. |
+| `monitor_27_flat.py` | `--diagonal` (27 pol.), `--aspect` (16:9), `--lift` (0,105) | Moldura, carcaça e pé `paint_main`, tela `<id>_screen`. Pé (pescoço + base) é `part_stand`. `scale_axes` `["x", "y"]`: conferido de 0,85 a 1,3 em y e 0,89 a 1,33 em x (24" a 34" ultrawide). |
+| `keyboard_full.py` | `--layout` (full, tkl, 60), `--width` (0,44 no full), `--key-color` | ANSI 104 teclas, uma caixa por tecla. Corpo em cunha `paint_main`, teclas `<id>_keys` (cinza neutro). `scale_axes` `["x"]`. |
+| `pc_case_mid.py` | `--width` (0,21), `--height` (0,45), `--depth` (0,45) | Corpo oco com a lateral -X aberta e interior escuro liso (`<id>_interior`). Sobre a abertura, `part_glass_panel` (vidro translúcido `<id>_glass`) e `part_side_panel` (tampa sólida `paint_main`): o site mostra uma ou outra. `socket_gpu` no interior. Prévia pela frente-esquerda, sem a tampa. `scale_axes` `["x", "y", "z"]`. |
+| `gpu_2fan.py` | `--fans` (2), `--slots` (2,0), `--length` (0,30), `--height` (0,12) | Placa de vídeo: shroud e aros `paint_main`, backplate e suporte `<id>_metal`, aletas e fundo das ventoinhas `<id>_dark`, pás `<id>_blades`, faixa de luz `<id>_light`. 300 mm em X. Prévia virada (ventoinhas para cima). `scale_axes` `["x"]`. |
+| `gpu_3fan.py` | os mesmos, com `--fans` (3) e `--slots` (2,5) | Mesmo desenho de `gpu_2fan.py`, só muda o padrão. |
+| `chair_gaming.py` | `--seat-height` (0,48), `--height` (1,25), `--recline` (12°), `--insert-color` | Estofado `paint_main` com miolo `<id>_insert` (duas cores), base `<id>_base`, rodas e braços `<id>_dark`. Origem no eixo do pistão. `scale_axes` `["x"]`. |
+| `pilot_set.py` | `--view X Y Z`, `--color`, `--name` | Só prévia, 1200 x 900: mesa com monitor, teclado, gabinete (com vidro e a `gpu_3fan` dentro) e cadeira (girada 180°) nos encaixes. `-- --color body_light --name pilot_set_light` gera a versão clara. Não exporta nem mexe no manifesto. |
 
 ## Como escrever um modelo novo
 
-1. Copie a estrutura de `desk_120.py`: `build(scene, ...)` cria os objetos e devolve a
-   lista; `main(argv)` lê os parâmetros e chama `sk.publish(...)`.
-2. Monte as malhas com `sk.MeshBuilder()` (`box` com chanfro leve, `cylinder` de poucos
-   lados, `prism` para um contorno 2D extrudado) em coordenadas do Blender: Z para cima,
-   frente para -Y, origem no centro da base. Peças giradas ou inclinadas vão dentro de
+1. Copie a estrutura de `desk_120.py`: o cabeçalho que acha e recarrega o kit,
+   `MODEL = sk.ModelSpec(id, categoria, scale_axes=..., preview_view=...)`,
+   `build(scene, model_id=..., ...)` que cria os objetos e devolve a lista,
+   `make_parser()` com `sk.base_parser(MODEL, descrição, color=...)` mais os parâmetros
+   próprios, e `main(argv)` que só chama `sk.run(MODEL, make_parser(), build, argv)`.
+   O nome (dest) de cada parâmetro é o argumento de `build` que ele preenche.
+2. Monte as malhas com `sk.MeshBuilder()` em coordenadas do Blender (Z para cima,
+   frente para -Y, origem no centro da base): `box` com chanfro leve, `cylinder` de
+   poucos lados, `prism` para um contorno 2D extrudado, `ring` (anel), `disc` (disco de
+   um polígono) e `open_box` (caixa oca com uma face aberta numa moldura e cavidade com
+   outro material). Peças giradas ou inclinadas vão dentro de
    `with builder.transformed(matriz):` (ex.: pés da cadeira, encosto reclinado).
-3. Materiais: `sk.paint_main(cor)` no corpo que o site recolore e
-   `sk.material("<id>_<uso>", "nome_da_paleta")` no resto.
-4. Partes escondíveis: objetos separados com nome `part_*`.
+3. Materiais: `sk.paint_main(cor)` no corpo que o site recolore,
+   `sk.material("<id>_<uso>", "nome_da_paleta")` no resto e `sk.glass("<id>_glass")`
+   para vidro. O kit só reaproveita material criado por ele; um material de mesmo nome
+   que já existia no arquivo faz o modelo parar com erro, sem ser alterado.
+4. Partes escondíveis: objetos separados com nome `part_*`. Para a prévia mostrar o
+   modelo como o site mostraria, liste as partes escondidas em `preview_hide`.
 5. Encaixes: `sk.socket("socket_<nome>", (x, y, z), scene)` com a posição no sistema do
    site (Y para cima, frente para +Z). O kit converte para o Blender: (x, y, z) vira (x, -z, y).
-6. `sk.publish(id, categoria, objetos, cena, scale_axes)` exporta, confere e registra.
+6. `sk.run` exporta, confere e registra pelo `sk.publish` (que também aceita `view`,
+   `rotation` e `hide` só para a prévia).
 
 ## Para o site
 
@@ -94,3 +116,22 @@ o arquivo `.blend` nunca é salvo.
   `three/examples/jsm/libs/draco/` para `public/draco/` e aponte o carregador para lá.
 - Os encaixes não têm rotação. `socket_chair` marca só a posição; quem posiciona a cadeira
   a gira 180° para olhar a mesa.
+- Vidro: `pc_case_mid_glass` sai com `alphaMode` `BLEND` e `baseColorFactor` com alfa 0,3; o
+  `GLTFLoader` liga `transparent` e desliga `depthWrite`. Com sombras ligadas, vale tirar
+  `castShadow` do `part_glass_panel`, senão o mapa de sombra do three.js o trata como opaco
+  e escurece o interior.
+- Gabinete: mostre `part_glass_panel` ou `part_side_panel`, nunca os dois (se os dois
+  aparecerem, o vidro fica 1 mm à frente da tampa, sem briga de profundidade). O vidro
+  fica na lateral -X do gabinete; a vista 3/4 provisória do site (câmera em x positivo)
+  enxerga a lateral +X, sólida. Para mostrar o vidro, a câmera precisa vir da esquerda
+  ou o gabinete e a GPU podem ser espelhados juntos (`scale.x = -1` no grupo; o three.js
+  corrige a ordem das faces com escala negativa).
+- GPU no gabinete: a origem de `gpu_2fan` e `gpu_3fan` é a ponta do suporte traseiro, na
+  face de baixo, no meio da altura da placa. Ponha essa origem na posição do
+  `socket_gpu` (já transformada pelo gabinete) e gire a GPU **-90° em Y**
+  (`rotation.y = -Math.PI / 2`): o comprimento (X da GPU, 300 mm) passa a correr ao
+  longo de +Z do gabinete, da traseira para a frente, e a borda da frente da GPU (com a
+  faixa de luz) fica virada para -X, para o vidro. Ventoinhas para baixo, como numa GPU
+  instalada. A escala do catálogo (`x = comprimento_mm / 300`) vai na GPU, que não deve
+  herdar a escala do gabinete; o suporte continua encostado na parede de trás e cabe
+  placa de até ~0,40 m. Escalas longe de 1 deixam as ventoinhas ovais.

@@ -7,8 +7,10 @@ a tela usa <id>_screen (tela desligada da paleta). Frente para -Y no Blender.
 Partes: o pé (pescoço + base) é o objeto part_stand, que o site esconde para
 monitor em braço articulado. Origem no centro da base do pé, apoiada na mesa.
 
-Escala no site: scale_axes ["x"]. Esticar só a largura serve para variações de
-24" a 34" ultrawide: a moldura e o pé engordam um pouco, mas continuam limpos.
+Escala no site: scale_axes ["x", "y"]. O catálogo estica largura e altura a partir do
+27" 16:9 (24" 16:9 dá x = y = 0,89; 34" ultrawide dá x 1,33 e y 0,99). Conferido de
+0,85 a 1,3 em y e de 0,89 a 1,33 em x: moldura, pescoço e base engordam ou afinam um
+pouco, mas continuam limpos. A altura do painel sobre a mesa acompanha a escala y.
 
 Executar: veja tools/blender/README.md. Exemplo de variante:
     blender --background --factory-startup --python tools/blender/monitor_27_flat.py -- --id monitor_34_wide --diagonal 34 --aspect 21:9
@@ -21,7 +23,6 @@ import math
 import os
 import re
 import sys
-from argparse import Namespace
 from collections.abc import Sequence
 
 import bpy
@@ -36,8 +37,7 @@ import style_kit as sk  # noqa: E402
 importlib.reload(sk)  # pega edições do kit ao rodar de novo na mesma sessão do Blender
 
 MODEL_ID = "monitor_27_flat"
-CATEGORY = "monitor"
-SCALE_AXES = ("x",)
+MODEL = sk.ModelSpec(MODEL_ID, "monitor", scale_axes=("x", "y"))
 
 INCH = 0.0254
 
@@ -83,7 +83,7 @@ def build(
     model_id: str = MODEL_ID,
     diagonal: float = DEFAULT_DIAGONAL,
     aspect: str = DEFAULT_ASPECT,
-    body_color: str = DEFAULT_COLOR,
+    color: str = DEFAULT_COLOR,
     lift: float = DEFAULT_LIFT,
 ) -> list[bpy.types.Object]:
     """Cria painel (com tela) e pé na cena de trabalho e devolve os objetos do modelo."""
@@ -94,7 +94,7 @@ def build(
         raise ValueError("lift fora de 0,03 a 0,25 m")
     screen_w, screen_h = screen_size(diagonal, aspect)
 
-    paint = sk.paint_main(body_color, roughness=0.6, metallic=0.1)
+    paint = sk.paint_main(color, roughness=0.6, metallic=0.1)
     screen_mat = sk.material(f"{model_id}_screen", "screen_off", roughness=0.6, metallic=0.0)
 
     panel_w = screen_w + 2.0 * BEZEL
@@ -152,37 +152,18 @@ def build(
     return objects
 
 
-def parse_args(argv: Sequence[str]) -> Namespace:
-    """Lê os parâmetros sem chamar sys.exit (seguro dentro do Blender aberto)."""
-    parser = sk.ArgumentParser(prog="monitor_27_flat.py", description="Monitor plano paramétrico do Setupscape")
-    parser.add_argument("--id", dest="model_id", default=MODEL_ID, help="id e nome do arquivo (snake_case)")
+def make_parser() -> sk.ArgumentParser:
+    """Parâmetros do monitor (os nomes são os argumentos de build)."""
+    parser = sk.base_parser(MODEL, "Monitor plano paramétrico do Setupscape", color=DEFAULT_COLOR)
     parser.add_argument("--diagonal", type=float, default=DEFAULT_DIAGONAL, help="diagonal da tela em polegadas")
     parser.add_argument("--aspect", default=DEFAULT_ASPECT, help="proporção da tela, por exemplo 16:9 ou 21:9")
-    parser.add_argument("--color", default=DEFAULT_COLOR, help="cor padrão de paint_main (paleta ou hex)")
     parser.add_argument("--lift", type=float, default=DEFAULT_LIFT, help="altura do painel sobre a mesa (m)")
-    parser.add_argument("--no-preview", action="store_true", help="não renderiza a prévia")
-    args = parser.parse_args(list(argv))
-    sk.require_snake_case(args.model_id)
-    sk.finite_positive(diagonal=args.diagonal, lift=args.lift)
-    return args
+    return parser
 
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica o monitor. Devolve None quando só a ajuda (--help) foi pedida."""
-    try:
-        args = parse_args(sk.script_args() if argv is None else argv)
-    except sk.HelpShown:
-        return None
-    scene = sk.build_scene()
-    objects = build(
-        scene,
-        model_id=args.model_id,
-        diagonal=args.diagonal,
-        aspect=args.aspect,
-        body_color=args.color,
-        lift=args.lift,
-    )
-    return sk.publish(args.model_id, CATEGORY, objects, scene, SCALE_AXES, preview=not args.no_preview)
+    return sk.run(MODEL, make_parser(), build, argv)
 
 
 if __name__ == "__main__":

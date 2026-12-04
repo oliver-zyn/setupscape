@@ -43,7 +43,8 @@
       "params": {
         "color": true,
         "scale_axes": [
-          "x"
+          "x",
+          "y"
         ],
         "parts": [
           "part_stand"
@@ -75,8 +76,8 @@
       "id": "pc_case_mid",
       "file": "pc_case_mid.glb",
       "category": "pc_case",
-      "triangles": 254,
-      "size_kb": 5.5,
+      "triangles": 312,
+      "size_kb": 7.3,
       "dimensions_m": {
         "x": 0.21,
         "y": 0.45,
@@ -90,7 +91,8 @@
           "z"
         ],
         "parts": [
-          "part_glass_panel"
+          "part_glass_panel",
+          "part_side_panel"
         ]
       },
       "sockets": [
@@ -107,6 +109,46 @@
         "x": 0.665,
         "y": 1.247,
         "z": 0.701
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "gpu_2fan",
+      "file": "gpu_2fan.glb",
+      "category": "gpu",
+      "triangles": 898,
+      "size_kb": 9.1,
+      "dimensions_m": {
+        "x": 0.3,
+        "y": 0.041,
+        "z": 0.121
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "gpu_3fan",
+      "file": "gpu_3fan.glb",
+      "category": "gpu",
+      "triangles": 1264,
+      "size_kb": 10.1,
+      "dimensions_m": {
+        "x": 0.3,
+        "y": 0.051,
+        "z": 0.121
       },
       "params": {
         "color": true,

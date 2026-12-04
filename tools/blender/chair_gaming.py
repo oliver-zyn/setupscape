@@ -27,7 +27,6 @@ import importlib
 import math
 import os
 import sys
-from argparse import Namespace
 from collections.abc import Sequence
 
 import bpy
@@ -43,9 +42,8 @@ import style_kit as sk  # noqa: E402
 importlib.reload(sk)  # pega edições do kit ao rodar de novo na mesma sessão do Blender
 
 MODEL_ID = "chair_gaming"
-CATEGORY = "chair"
 # Só largura (cadeiras XL): esticar altura ou profundidade deixaria rodas e pistão ovais.
-SCALE_AXES = ("x",)
+MODEL = sk.ModelSpec(MODEL_ID, "chair", scale_axes=("x",))
 
 DEFAULT_SEAT_HEIGHT = 0.48
 DEFAULT_HEIGHT = 1.25
@@ -123,7 +121,7 @@ def build(
     model_id: str = MODEL_ID,
     seat_height: float = DEFAULT_SEAT_HEIGHT,
     height: float = DEFAULT_HEIGHT,
-    body_color: str = DEFAULT_COLOR,
+    color: str = DEFAULT_COLOR,
     insert_color: str = DEFAULT_INSERT_COLOR,
     recline: float = DEFAULT_RECLINE,
 ) -> list[bpy.types.Object]:
@@ -134,7 +132,7 @@ def build(
     if not 0.0 <= recline <= 25.0:
         raise ValueError("reclinação fora de 0 a 25 graus")
 
-    paint = sk.paint_main(body_color, roughness=0.75, metallic=0.0)
+    paint = sk.paint_main(color, roughness=0.75, metallic=0.0)
     insert = sk.material(f"{model_id}_insert", insert_color, roughness=0.85, metallic=0.0)
     base_mat = sk.material(f"{model_id}_base", "neutral_gray", roughness=0.6, metallic=0.2)
     dark = sk.material(f"{model_id}_dark", "screen_off", roughness=0.7, metallic=0.0)
@@ -272,39 +270,19 @@ def build(
     return objects
 
 
-def parse_args(argv: Sequence[str]) -> Namespace:
-    """Lê os parâmetros sem chamar sys.exit (seguro dentro do Blender aberto)."""
-    parser = sk.ArgumentParser(prog="chair_gaming.py", description="Cadeira gamer paramétrica do Setupscape")
-    parser.add_argument("--id", dest="model_id", default=MODEL_ID, help="id e nome do arquivo (snake_case)")
+def make_parser() -> sk.ArgumentParser:
+    """Parâmetros da cadeira (os nomes são os argumentos de build)."""
+    parser = sk.base_parser(MODEL, "Cadeira gamer paramétrica do Setupscape", color=DEFAULT_COLOR)
     parser.add_argument("--seat-height", type=float, default=DEFAULT_SEAT_HEIGHT, help="altura do assento (m)")
     parser.add_argument("--height", type=float, default=DEFAULT_HEIGHT, help="altura total (m)")
-    parser.add_argument("--color", default=DEFAULT_COLOR, help="cor padrão de paint_main (paleta ou hex)")
     parser.add_argument("--insert-color", default=DEFAULT_INSERT_COLOR, help="cor do miolo do estofado")
     parser.add_argument("--recline", type=float, default=DEFAULT_RECLINE, help="inclinação do encosto (graus)")
-    parser.add_argument("--no-preview", action="store_true", help="não renderiza a prévia")
-    args = parser.parse_args(list(argv))
-    sk.require_snake_case(args.model_id)
-    sk.finite_positive(seat_height=args.seat_height, height=args.height)
-    return args
+    return parser
 
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica a cadeira. Devolve None quando só a ajuda (--help) foi pedida."""
-    try:
-        args = parse_args(sk.script_args() if argv is None else argv)
-    except sk.HelpShown:
-        return None
-    scene = sk.build_scene()
-    objects = build(
-        scene,
-        model_id=args.model_id,
-        seat_height=args.seat_height,
-        height=args.height,
-        body_color=args.color,
-        insert_color=args.insert_color,
-        recline=args.recline,
-    )
-    return sk.publish(args.model_id, CATEGORY, objects, scene, SCALE_AXES, preview=not args.no_preview)
+    return sk.run(MODEL, make_parser(), build, argv)
 
 
 if __name__ == "__main__":

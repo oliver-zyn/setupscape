@@ -22,7 +22,6 @@ import importlib
 import math
 import os
 import sys
-from argparse import Namespace
 from collections.abc import Sequence
 
 import bpy
@@ -38,8 +37,7 @@ import style_kit as sk  # noqa: E402
 importlib.reload(sk)  # pega edições do kit ao rodar de novo na mesma sessão do Blender
 
 MODEL_ID = "keyboard_full"
-CATEGORY = "keyboard"
-SCALE_AXES = ("x",)
+MODEL = sk.ModelSpec(MODEL_ID, "keyboard", scale_axes=("x",))
 
 DEFAULT_LAYOUT = "full"
 DEFAULT_WIDTH = 0.44  # largura do teclado completo (STYLE_KIT)
@@ -119,15 +117,28 @@ def key_layout(layout: str) -> tuple[list[tuple[float, float, float, float]], fl
     return keys, total_w, total_d
 
 
+def default_width(layout: str) -> float:
+    """Largura do layout com o mesmo tamanho de tecla do teclado completo de 0,44 m."""
+    _keys, full_w, _full_d = key_layout("full")
+    _keys, units_w, _units_d = key_layout(layout)
+    unit = (DEFAULT_WIDTH - 2.0 * MARGIN_X) / full_w
+    return units_w * unit + 2.0 * MARGIN_X
+
+
 def build(
     scene: bpy.types.Scene,
     model_id: str = MODEL_ID,
     layout: str = DEFAULT_LAYOUT,
-    width: float = DEFAULT_WIDTH,
-    body_color: str = DEFAULT_COLOR,
+    width: float | None = None,
+    color: str = DEFAULT_COLOR,
     key_color: str = DEFAULT_KEY_COLOR,
 ) -> list[bpy.types.Object]:
-    """Cria o corpo em cunha e as teclas e devolve os objetos do modelo."""
+    """Cria o corpo em cunha e as teclas e devolve os objetos do modelo.
+
+    width None: 0,44 m no full; nos outros layouts, a largura que mantém a tecla do full.
+    """
+    if width is None:
+        width = default_width(layout)
     sk.finite_positive(width=width)
     keys, units_w, units_d = key_layout(layout)
     unit = (width - 2.0 * MARGIN_X) / units_w
@@ -135,7 +146,7 @@ def build(
         raise ValueError(f"largura {width} m dá teclas de {unit * 1000:.1f} mm; use 14 a 24 mm")
     depth = units_d * unit + 2.0 * MARGIN_Y
 
-    paint = sk.paint_main(body_color, roughness=0.6, metallic=0.1)
+    paint = sk.paint_main(color, roughness=0.6, metallic=0.1)
     key_mat = sk.material(f"{model_id}_keys", key_color, roughness=0.75, metallic=0.0)
 
     # Corpo: cunha (mais alta atrás), chanfro leve, base fora (fica na mesa).
@@ -171,10 +182,9 @@ def build(
     return objects
 
 
-def parse_args(argv: Sequence[str]) -> Namespace:
-    """Lê os parâmetros sem chamar sys.exit (seguro dentro do Blender aberto)."""
-    parser = sk.ArgumentParser(prog="keyboard_full.py", description="Teclado paramétrico do Setupscape")
-    parser.add_argument("--id", dest="model_id", default=MODEL_ID, help="id e nome do arquivo (snake_case)")
+def make_parser() -> sk.ArgumentParser:
+    """Parâmetros do teclado (os nomes são os argumentos de build)."""
+    parser = sk.base_parser(MODEL, "Teclado paramétrico do Setupscape", color=DEFAULT_COLOR)
     parser.add_argument("--layout", default=DEFAULT_LAYOUT, choices=sorted(LAYOUTS), help="blocos de teclas")
     parser.add_argument(
         "--width",
@@ -182,37 +192,13 @@ def parse_args(argv: Sequence[str]) -> Namespace:
         default=None,
         help="largura em metros (padrão: 0,44 no full; nos outros, a do full com as mesmas teclas)",
     )
-    parser.add_argument("--color", default=DEFAULT_COLOR, help="cor padrão de paint_main (paleta ou hex)")
     parser.add_argument("--key-color", default=DEFAULT_KEY_COLOR, help="cor das teclas (paleta ou hex)")
-    parser.add_argument("--no-preview", action="store_true", help="não renderiza a prévia")
-    args = parser.parse_args(list(argv))
-    sk.require_snake_case(args.model_id)
-    if args.width is None:
-        # Mesmo tamanho de tecla do teclado completo de 0,44 m.
-        _keys, full_w, _full_d = key_layout("full")
-        _keys, units_w, _units_d = key_layout(args.layout)
-        unit = (DEFAULT_WIDTH - 2.0 * MARGIN_X) / full_w
-        args.width = units_w * unit + 2.0 * MARGIN_X
-    sk.finite_positive(width=args.width)
-    return args
+    return parser
 
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica o teclado. Devolve None quando só a ajuda (--help) foi pedida."""
-    try:
-        args = parse_args(sk.script_args() if argv is None else argv)
-    except sk.HelpShown:
-        return None
-    scene = sk.build_scene()
-    objects = build(
-        scene,
-        model_id=args.model_id,
-        layout=args.layout,
-        width=args.width,
-        body_color=args.color,
-        key_color=args.key_color,
-    )
-    return sk.publish(args.model_id, CATEGORY, objects, scene, SCALE_AXES, preview=not args.no_preview)
+    return sk.run(MODEL, make_parser(), build, argv)
 
 
 if __name__ == "__main__":

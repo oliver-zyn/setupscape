@@ -28,6 +28,7 @@ Minimalista e estilizado, formas simples, cores sólidas, sem texturas e sem det
 | Madeira da mesa | #c9a47c |
 | Tela desligada | #0b0c0f |
 | Detalhe (acento) | #3d5afe |
+| Vidro (alfa 0,3) | #46546b |
 
 ## Orçamento de triângulos (por modelo)
 
@@ -87,6 +88,10 @@ Mesa `desk_120`: 1,20 m de largura (X), 0,60 m de profundidade (Z), tampo a 0,75
 | `socket_pc` | (0.45, 0.75, -0.05) | gabinete sobre a mesa |
 | `socket_extra` | (-0.48, 0.75, -0.12) | luminária, planta, headset |
 | `socket_chair` | (0, 0, 0.55) | cadeira no chão, girada 180° para olhar a mesa |
+
+Gabinete e GPU: o `pc_case_mid` tem a lateral -X aberta, com `part_glass_panel` (vidro translúcido, `alphaMode` BLEND) e `part_side_panel` (lateral sólida) no mesmo lugar; o site mostra um ou outro. A GPU tem origem na ponta do suporte traseiro (face das ventoinhas, meio da altura) e entra no `socket_gpu` girada -90° em Y, sem herdar a escala do gabinete. Como o vidro fica em -X (virado para o monitor) e a câmera 3/4 vem da direita, o site espelha o grupo gabinete + GPU com `scale.x = -1`; o modelo é simétrico o bastante para isso. O vidro não projeta sombra no site.
+
+Quarto `room_basic` (no sistema do site, com a origem da mesa em (0, 0, 0)): canto com duas paredes de 2,8 m de altura. Parede de fundo no plano z = -0,32 (face para +Z), de x = -1,2 a 2,8. Parede da esquerda no plano x = -1,2 (face para +X), de z = -0,32 a 3,68. Chão de 4,0 x 4,0 m, de x -1,2 a 2,8 e de z -0,32 a 3,68. Frente e direita abertas (é de onde a câmera olha). A origem do GLB do quarto é a mesma da mesa, para o site colocar os dois em (0, 0, 0). Parede com `paint_main` (o site aplica `quarto.cor_parede`); chão em material próprio. O pôster fica na parede de fundo com a borda de baixo a 1,30 m.
 
 ## Piloto (primeira entrega)
 

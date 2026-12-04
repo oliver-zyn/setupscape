@@ -5,17 +5,30 @@ Corpo e painel frontal usam paint_main, que o site recolore. Detalhes fixos:
 tela de ventilação escura na frente e no topo, faixa de luz e botão de ligar na cor
 de acento, aberturas traseiras escuras.
 
-Partes: part_glass_panel é o vidro lateral, do lado esquerdo de quem olha de frente
-(-X no Blender e no site). O kit só tem materiais opacos (Principled sem alfa,
-rugosidade mínima 0,6), então o vidro é um painel sólido fumê (GLASS_TINT),
-levemente metálico, colado sobre a lateral fechada. Escondido pelo site, aparece
-a lateral sólida (gabinete sem janela). O lado +X é sempre sólido.
+Lateral -X (esquerda de quem olha de frente, igual no Blender e no site): o corpo é
+oco, com essa lateral aberta numa moldura de RIM e o interior escuro e liso
+(<id>_interior, sem detalhes internos). Duas partes ocupam o mesmo lugar sobre a
+abertura, e o site mostra uma ou outra:
+    part_glass_panel  vidro fumê translúcido (sk.glass, alphaMode BLEND no GLB);
+    part_side_panel   tampa sólida opaca em paint_main (gabinete sem janela).
+A tampa sólida fica 1 mm por dentro do vidro: se as duas aparecerem juntas, o vidro
+fica na frente, sem briga de profundidade. Escondendo as duas, a lateral fica aberta.
+O lado +X é sempre sólido.
+
+Encaixe socket_gpu (só posição, sem rotação): onde fica a GPU instalada no slot
+PCIe de cima, como numa placa-mãe ATX presa na parede +X. O ponto marca a origem da
+GPU-base (gpu_2fan e gpu_3fan): a ponta do suporte traseiro (bracket), na face de
+baixo, no meio da altura da placa. Fica encostado na parede de trás por dentro, com
+a borda PCIe da placa a GPU_MOBO_CLEARANCE da parede +X. A GPU-base tem 300 mm em X;
+aqui dentro ela corre ao longo de Z (da traseira para a frente), então o site gira a
+GPU -90 graus em Y (rotation.y = -Math.PI / 2 no three.js): X da GPU vira +Z do
+site (para a frente do gabinete) e a borda da frente da GPU (+Z dela, com a faixa
+de luz) vira -X, para o vidro. Ventoinhas para baixo (-Y), como numa GPU instalada
+de verdade. Cabe GPU de até ~0,40 m (escala x até ~1,35) sem passar da parede da frente.
 
 Escala no site: scale_axes ["x", "y", "z"]. É uma caixa, então esticar qualquer
 eixo (mini ITX a full tower) continua limpo; só pés e botão acompanham a escala.
-
-Encaixes: socket_gpu no interior, no centro aproximado de uma placa de vídeo
-de 300 mm instalada no slot de cima (só a posição; uso futuro).
+O socket_gpu acompanha a escala do gabinete; a GPU não deve herdar essa escala.
 
 Origem no centro da base, apoiada na mesa (fica no socket_pc da mesa).
 Frente para -Y no Blender.
@@ -29,7 +42,6 @@ from __future__ import annotations
 import importlib
 import os
 import sys
-from argparse import Namespace
 from collections.abc import Sequence
 
 import bpy
@@ -44,22 +56,28 @@ import style_kit as sk  # noqa: E402
 importlib.reload(sk)  # pega edições do kit ao rodar de novo na mesma sessão do Blender
 
 MODEL_ID = "pc_case_mid"
-CATEGORY = "pc_case"
-SCALE_AXES = ("x", "y", "z")
+# Prévia pela frente-esquerda e sem a tampa sólida, para mostrar o vidro lateral (-X).
+MODEL = sk.ModelSpec(
+    MODEL_ID,
+    "pc_case",
+    scale_axes=("x", "y", "z"),
+    preview_view=(-0.9, -1.5, 0.85),
+    preview_hide=("part_side_panel",),
+)
 
 DEFAULT_WIDTH = 0.21
 DEFAULT_HEIGHT = 0.45
 DEFAULT_DEPTH = 0.45
 DEFAULT_COLOR = "body_dark"
-# Vidro fumê opaco: cinza azulado entre screen_off e neutral_gray. Mais claro e mais
-# frio que body_dark, para o vidro se destacar no gabinete escuro e no claro.
-GLASS_TINT = "#323a4a"
+INTERIOR_COLOR = "body_dark"  # fixo: não acompanha paint_main
 
 # Desenho, em metros.
 FOOT_HEIGHT = 0.012
 FOOT_SIZE = (0.035, 0.06)
 FOOT_INSET = (0.03, 0.05)  # da borda até o centro do pé, em x e y
 BODY_BEVEL = 0.008
+RIM = 0.014  # moldura em volta da lateral aberta (-X), contada da aresta do corpo
+SHELL_WALL = 0.006  # espessura da lateral +X, vista por dentro
 FRONT_PROUD = 0.008  # o painel frontal fica à frente do corpo
 FRONT_TUCK = 0.004  # quanto o painel frontal entra no corpo
 FRONT_REVEAL = 0.005  # vão visível entre a borda do painel frontal e a do corpo
@@ -67,13 +85,25 @@ FRONT_BEVEL = 0.004
 VENT_BORDER = (0.03, 0.035)  # borda do painel frontal em volta da tela de ventilação (x, z)
 LIGHT_WIDTH = 0.006
 GLASS_THICKNESS = 0.004
-GLASS_MARGIN = 0.014  # moldura da lateral em volta do vidro
+GLASS_OVERLAP = 0.005  # quanto vidro e tampa cobrem a moldura em volta da abertura
+SIDE_PANEL_THICKNESS = 0.003
+SIDE_PANEL_BEVEL = 0.0015
 TOP_VENT = (0.05, 0.55)  # recuo lateral total e fração da profundidade da tela do topo
 BUTTON_RADIUS = 0.0075
 DETAIL_PROUD = 0.0015
 
-# socket_gpu no sistema do site, como fração das medidas do gabinete (x, y, z).
-GPU_SOCKET_FRACTION = (-0.1, 0.53, -0.13)
+# Posição da GPU instalada (socket_gpu).
+GPU_MOBO_CLEARANCE = 0.022  # da parede +X por dentro até a borda PCIe da GPU (bandeja, placa-mãe, slot)
+GPU_HALF_HEIGHT = 0.06  # metade da altura da GPU-base (0,12 m)
+GPU_BASE_FRACTION = 0.53  # altura da face de baixo da GPU, como fração da altura do gabinete
+
+
+def gpu_socket_position(width: float, height: float, depth: float) -> tuple[float, float, float]:
+    """socket_gpu no sistema do site: origem da GPU-base instalada no slot de cima."""
+    x = width / 2.0 - SHELL_WALL - GPU_MOBO_CLEARANCE - GPU_HALF_HEIGHT
+    y = GPU_BASE_FRACTION * height
+    z = -(depth / 2.0 - DETAIL_PROUD - RIM)  # parede de trás, por dentro
+    return (round(x, 4), round(y, 4), round(z, 4))
 
 
 def build(
@@ -82,24 +112,25 @@ def build(
     width: float = DEFAULT_WIDTH,
     height: float = DEFAULT_HEIGHT,
     depth: float = DEFAULT_DEPTH,
-    body_color: str = DEFAULT_COLOR,
+    color: str = DEFAULT_COLOR,
 ) -> list[bpy.types.Object]:
-    """Cria corpo, vidro lateral e encaixe da GPU e devolve os objetos do modelo."""
+    """Cria corpo oco, vidro, tampa lateral e encaixe da GPU e devolve os objetos do modelo."""
     sk.finite_positive(width=width, height=height, depth=depth)
     if width < 0.14 or height < 0.25 or depth < 0.25:
         raise ValueError("gabinete pequeno demais: mínimo 0,14 x 0,25 x 0,25 m")
     if width > 0.35 or height > 0.75 or depth > 0.7:
         raise ValueError("gabinete grande demais: máximo 0,35 x 0,75 x 0,70 m")
 
-    paint = sk.paint_main(body_color, roughness=0.6, metallic=0.1)
+    paint = sk.paint_main(color, roughness=0.6, metallic=0.1)
     dark = sk.material(f"{model_id}_vent", "screen_off", roughness=0.9, metallic=0.0)
     accent = sk.material(f"{model_id}_light", "accent", roughness=0.6, metallic=0.0)
-    glass = sk.material(f"{model_id}_glass", GLASS_TINT, roughness=0.6, metallic=0.2)
+    interior = sk.material(f"{model_id}_interior", INTERIOR_COLOR, roughness=0.9, metallic=0.0)
+    glass = sk.glass(f"{model_id}_glass")
 
     # A caixa envolvente do modelo (com vidro e detalhes saltados) mede exatamente
     # width x depth x height. O corpo fica um pouco para dentro para caber o vidro (-X),
     # a tela da frente (-Y), as aberturas de trás (+Y) e a tela do topo.
-    side_x = -width / 2.0 + GLASS_THICKNESS  # lateral sólida sob o vidro
+    side_x = -width / 2.0 + GLASS_THICKNESS  # face da lateral aberta, sob o vidro
     body_w = width / 2.0 - side_x
     body_cx = (side_x + width / 2.0) / 2.0
     top_z = height - DETAIL_PROUD
@@ -108,13 +139,19 @@ def build(
     front_y = -depth / 2.0 + DETAIL_PROUD  # face da frente do painel frontal
     shell_front_y = front_y + FRONT_PROUD
     back_y = depth / 2.0 - DETAIL_PROUD
+    body_d = back_y - shell_front_y
+    body_cy = (shell_front_y + back_y) / 2.0
 
     case = sk.MeshBuilder()
-    # Corpo fechado (a lateral sólida fica por baixo do vidro).
-    case.box(
-        (body_w, back_y - shell_front_y, body_h),
-        (body_cx, (shell_front_y + back_y) / 2.0, body_mid_z),
+    # Corpo oco: lateral -X aberta numa moldura, cavidade escura até a parede +X.
+    case.open_box(
+        (body_w, body_d, body_h),
+        (body_cx, body_cy, body_mid_z),
         paint,
+        interior,
+        side="-x",
+        rim=RIM,
+        wall=SHELL_WALL,
         bevel=BODY_BEVEL,
     )
     # Painel frontal um pouco menor que o corpo, saltado para a frente.
@@ -144,7 +181,7 @@ def build(
         drop=("+y",),
     )
     # Topo: tela de ventilação atrás e botão de ligar na frente.
-    top_vent_d = (back_y - shell_front_y) * TOP_VENT[1]
+    top_vent_d = body_d * TOP_VENT[1]
     case.box(
         (body_w - TOP_VENT[0], top_vent_d, 2.0 * DETAIL_PROUD),
         (body_cx, back_y - BODY_BEVEL - 0.02 - top_vent_d / 2.0, top_z),
@@ -171,7 +208,7 @@ def build(
         dark,
         drop=("-y",),
     )
-    # Pés de borracha (entram no corpo até a altura do chanfro, escondidos).
+    # Pés de borracha (entram na parede de baixo até a altura do chanfro, escondidos).
     foot_w, foot_d = FOOT_SIZE
     for sx in (-1.0, 1.0):
         for sy in (-1.0, 1.0):
@@ -179,7 +216,7 @@ def build(
                 (foot_w, foot_d, FOOT_HEIGHT + BODY_BEVEL),
                 (
                     body_cx + sx * (body_w / 2.0 - FOOT_INSET[0]),
-                    (shell_front_y + back_y) / 2.0 + sy * ((back_y - shell_front_y) / 2.0 - FOOT_INSET[1]),
+                    body_cy + sy * (body_d / 2.0 - FOOT_INSET[1]),
                     (FOOT_HEIGHT + BODY_BEVEL) / 2.0,
                 ),
                 dark,
@@ -189,56 +226,44 @@ def build(
             )
     objects = [case.to_object(f"{model_id}_body", scene)]
 
-    # Vidro lateral (-X), colado sobre a lateral sólida, com moldura em volta.
+    # Vidro e tampa sólida: mesmo contorno (abertura + GLASS_OVERLAP), apoiados na moldura.
+    panel_d = body_d - 2.0 * (RIM - GLASS_OVERLAP)
+    panel_h = body_h - 2.0 * (RIM - GLASS_OVERLAP)
     glass_part = sk.MeshBuilder()
     glass_part.box(
-        (GLASS_THICKNESS, back_y - shell_front_y - 2.0 * GLASS_MARGIN, body_h - 2.0 * GLASS_MARGIN),
-        (side_x - GLASS_THICKNESS / 2.0, (shell_front_y + back_y) / 2.0, body_mid_z),
+        (GLASS_THICKNESS, panel_d, panel_h),
+        (side_x - GLASS_THICKNESS / 2.0, body_cy, body_mid_z),
         glass,
         drop=("+x",),
     )
     objects.append(glass_part.to_object("part_glass_panel", scene))
 
-    fx, fy, fz = GPU_SOCKET_FRACTION
-    objects.append(sk.socket("socket_gpu", (fx * width, fy * height, fz * depth), scene))
+    side_part = sk.MeshBuilder()
+    side_part.box(
+        (SIDE_PANEL_THICKNESS, panel_d, panel_h),
+        (side_x - SIDE_PANEL_THICKNESS / 2.0, body_cy, body_mid_z),
+        paint,
+        bevel=SIDE_PANEL_BEVEL,
+        drop=("+x",),
+    )
+    objects.append(side_part.to_object("part_side_panel", scene))
+
+    objects.append(sk.socket("socket_gpu", gpu_socket_position(width, height, depth), scene))
     return objects
 
 
-def parse_args(argv: Sequence[str]) -> Namespace:
-    """Lê os parâmetros sem chamar sys.exit (seguro dentro do Blender aberto)."""
-    parser = sk.ArgumentParser(prog="pc_case_mid.py", description="Gabinete paramétrico do Setupscape")
-    parser.add_argument("--id", dest="model_id", default=MODEL_ID, help="id e nome do arquivo (snake_case)")
+def make_parser() -> sk.ArgumentParser:
+    """Parâmetros do gabinete (os nomes são os argumentos de build)."""
+    parser = sk.base_parser(MODEL, "Gabinete paramétrico do Setupscape", color=DEFAULT_COLOR)
     parser.add_argument("--width", type=float, default=DEFAULT_WIDTH, help="largura em metros (eixo x do site)")
     parser.add_argument("--height", type=float, default=DEFAULT_HEIGHT, help="altura em metros, com os pés")
     parser.add_argument("--depth", type=float, default=DEFAULT_DEPTH, help="profundidade em metros (eixo z do site)")
-    parser.add_argument("--color", default=DEFAULT_COLOR, help="cor padrão de paint_main (paleta ou hex)")
-    parser.add_argument("--no-preview", action="store_true", help="não renderiza a prévia")
-    args = parser.parse_args(list(argv))
-    sk.require_snake_case(args.model_id)
-    sk.finite_positive(width=args.width, height=args.height, depth=args.depth)
-    return args
+    return parser
 
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
     """Gera, confere e publica o gabinete. Devolve None quando só a ajuda (--help) foi pedida."""
-    try:
-        args = parse_args(sk.script_args() if argv is None else argv)
-    except sk.HelpShown:
-        return None
-    scene = sk.build_scene()
-    objects = build(
-        scene,
-        model_id=args.model_id,
-        width=args.width,
-        height=args.height,
-        depth=args.depth,
-        body_color=args.color,
-    )
-    result = sk.publish(args.model_id, CATEGORY, objects, scene, SCALE_AXES, preview=False)
-    if not args.no_preview:
-        # 3/4 pela frente-esquerda, para mostrar o vidro lateral.
-        result["preview"] = sk.render_preview(args.model_id, objects, scene, view=(-0.9, -1.5, 0.85))
-    return result
+    return sk.run(MODEL, make_parser(), build, argv)
 
 
 if __name__ == "__main__":
