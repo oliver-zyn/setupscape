@@ -91,4 +91,10 @@ describe("isValidSlug", () => {
       expect(isValidSlug(value), JSON.stringify(value)).toBe(false);
     }
   });
+
+  it("recusa o que não é texto, mesmo que vire um slug ao ser convertido", () => {
+    for (const value of [["aZ09bY18cX"], { toString: () => "aZ09bY18cX" }, 1234567890, null, undefined]) {
+      expect(isValidSlug(value), String(value)).toBe(false);
+    }
+  });
 });

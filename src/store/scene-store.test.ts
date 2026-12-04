@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { CategoryId } from "@/lib/catalog/categories";
 import { SceneEditError } from "@/lib/scene/edit";
-import { createEmptyScene, parseScene } from "@/lib/scene/schema";
+import { createEmptyScene, parseScene, type Scene } from "@/lib/scene/schema";
 import { createSceneStore } from "./scene-store";
 
 function product(id: string, categoria: CategoryId): PublicProduct {
@@ -178,6 +178,22 @@ describe("cache de produtos do store", () => {
     expect(first.get("a")?.nome).toBe("a");
     expect(products.get("a")).toBe(renamed);
     expect([...products.keys()]).toEqual(["a", "b"]);
+  });
+
+  it("nasce com as peças recebidas (lidas no servidor) no cache", () => {
+    const scene: Scene = {
+      ...createEmptyScene(),
+      itens: [{ slot: "extra", produto_id: "a" }],
+    };
+    const lamp = product("a", "lamp");
+    const store = createSceneStore(scene, [lamp, product("b", "plant")]);
+    expect(store.getState().scene).toBe(scene);
+    expect(store.getState().products.get("a")).toBe(lamp);
+    expect([...store.getState().products.keys()]).toEqual(["a", "b"]);
+
+    // Com a peça no cache, o extra da mesma superfície é trocado, não somado.
+    store.getState().addExtra(product("c", "lamp"));
+    expect(store.getState().scene.itens).toEqual([{ slot: "extra", produto_id: "c" }]);
   });
 
   it("guardar peças não mexe na cena", () => {

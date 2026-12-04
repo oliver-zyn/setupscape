@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { useSceneProducts } from "@/components/panel/useSceneProducts";
+import { SaveSetupBar } from "@/components/share/SaveSetupBar";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { Scene } from "@/lib/scene/schema";
 import { SceneStoreProvider, useSceneStore } from "@/store/SceneStoreProvider";
@@ -16,13 +17,15 @@ interface SceneWorkspaceProps {
   scene: Scene;
   /** Manifesto dos modelos lido no servidor; `null` deixa tudo em caixas. */
   manifest: ModelManifest | null;
+  /** Há sessão: o setup salvo fica na conta. */
+  signedIn: boolean;
 }
 
-/** Cena 3D e painel lateral, ligados ao store da cena. */
-export function SceneWorkspace({ scene, manifest }: SceneWorkspaceProps) {
+/** Cena 3D, botão de salvar e painel lateral, ligados ao store da cena. */
+export function SceneWorkspace({ scene, manifest, signedIn }: SceneWorkspaceProps) {
   return (
     <SceneStoreProvider scene={scene}>
-      <Workspace manifest={manifest} />
+      <Workspace manifest={manifest} signedIn={signedIn} />
     </SceneStoreProvider>
   );
 }
@@ -32,7 +35,7 @@ export function SceneWorkspace({ scene, manifest }: SceneWorkspaceProps) {
  * tela, fora da cena salva. Na montagem, as peças da cena vão para o cache
  * do store (o painel e a cena 3D leem de lá).
  */
-function Workspace({ manifest }: { manifest: ModelManifest | null }) {
+function Workspace({ manifest, signedIn }: Omit<SceneWorkspaceProps, "scene">) {
   const scene = useSceneStore((state) => state.scene);
   const selectedGroup = useSceneStore((state) => state.selectedGroup);
   const selectGroup = useSceneStore((state) => state.selectGroup);
@@ -42,19 +45,22 @@ function Workspace({ manifest }: { manifest: ModelManifest | null }) {
 
   return (
     <div className={styles.workspace}>
-      <section className={styles.stage} aria-label="Cena 3D do setup">
-        <SceneErrorBoundary>
-          <EditableSceneView
-            scene={scene}
-            view={view}
-            manifest={manifest}
-            selectedGroup={selectedGroup}
-            panelId={panelId}
-            onViewChange={setView}
-            onSlotSelect={selectGroup}
-          />
-        </SceneErrorBoundary>
-      </section>
+      <div className={styles.column}>
+        <section className={styles.stage} aria-label="Cena 3D do setup">
+          <SceneErrorBoundary>
+            <EditableSceneView
+              scene={scene}
+              view={view}
+              manifest={manifest}
+              selectedGroup={selectedGroup}
+              panelId={panelId}
+              onViewChange={setView}
+              onSlotSelect={selectGroup}
+            />
+          </SceneErrorBoundary>
+        </section>
+        <SaveSetupBar signedIn={signedIn} />
+      </div>
       <SlotPanel id={panelId} selectedGroup={selectedGroup} products={products} />
     </div>
   );

@@ -1,0 +1,437 @@
+// Expiração do link de 7 dias, ponta a ponta e com relógio controlado: salvar
+// pela action, abrir /s/<slug> pela página, copiar com ?base e assumir pelo
+// botão ou ao entrar. O "navegador" daqui guarda os cookies como um de
+// verdade: passa cada `set` pelo serializador do Next (Set-Cookie, com o
+// Expires em segundos) e esquece o cookie no instante em que ele vence.
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import path from "node:path";
+import { isValidElement } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+interface BrowserCookie {
+  value: string;
+  expires?: Date;
+}
+
+const browser = vi.hoisted(() => ({
+  cookies: new Map<string, BrowserCookie>(),
+  /** Cada cabeçalho Set-Cookie que as actions mandaram, na ordem. */
+  setCookie: [] as string[],
+}));
+
+vi.mock("next/headers", async () => {
+  const { parseSetCookie, stringifyCookie } = await import(
+    "next/dist/compiled/@edge-runtime/cookies"
+  );
+  function store(header: string) {
+    browser.setCookie.push(header);
+    const parsed = parseSetCookie(header);
+    if (!parsed) throw new Error(`Set-Cookie ilegível: ${header}`);
+    // parseSetCookie devolve o Expires como Date (o tipo também aceita número).
+    const expires = parsed.expires === undefined ? undefined : new Date(parsed.expires);
+    if (expires !== undefined && expires.getTime() <= Date.now()) {
+      browser.cookies.delete(parsed.name);
+    } else {
+      browser.cookies.set(parsed.name, { value: parsed.value, expires });
+    }
+  }
+  return {
+    cookies: async () => ({
+      get: (name: string) => {
+        const cookie = browser.cookies.get(name);
+        if (!cookie) return undefined;
+        if (cookie.expires !== undefined && cookie.expires.getTime() <= Date.now()) {
+          browser.cookies.delete(name);
+          return undefined;
+        }
+        return { name, value: cookie.value };
+      },
+      // Os que ainda valem, na ordem em que entraram (como o cabeçalho Cookie).
+      getAll: () =>
+        [...browser.cookies]
+          .filter(([, cookie]) => cookie.expires === undefined || cookie.expires.getTime() > Date.now())
+          .map(([name, cookie]) => ({ name, value: cookie.value })),
+      set: (name: string, value: string, options: Record<string, unknown> = {}) => {
+        store(stringifyCookie({ name, value, path: "/", ...options }));
+      },
+      // Como o ResponseCookies do Next: valor vazio, Expires em 1970 e Path=/.
+      delete: (name: string) => {
+        store(stringifyCookie({ name, value: "", path: "/", expires: new Date(0) }));
+      },
+    }),
+  };
+});
+
+class RedirectSignal extends Error {
+  constructor(readonly url: string) {
+    super(`redirect ${url}`);
+  }
+}
+
+class NotFoundSignal extends Error {
+  constructor() {
+    super("notFound");
+  }
+}
+
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new RedirectSignal(url);
+  },
+  notFound: () => {
+    throw new NotFoundSignal();
+  },
+}));
+
+const { claimSetupAction, saveSetupAction } = await import("./actions");
+const { default: SharedSetupPage } = await import("./[slug]/page");
+const { confirmLoginAction, requestLoginAction } = await import("../entrar/actions");
+const { ExpirationNotice } = await import("@/components/share/ExpirationNotice");
+const { getSessionRepository, getSetupRepository, getUserRepository } = await import(
+  "@/lib/server/repositories"
+);
+const { INITIAL_CONFIRM_LOGIN_STATE, INITIAL_LOGIN_REQUEST_STATE } = await import(
+  "@/lib/auth/login-form"
+);
+const { SESSION_COOKIE_NAME } = await import("@/lib/auth/session-cookie");
+const { MAIL_OUTBOX_FILE } = await import("@/lib/auth/dev-mail-sender");
+const { INITIAL_SAVE_SETUP_STATE, SCENE_FIELD } = await import("@/lib/setups/save-form");
+const { ANONYMOUS_SETUP_TTL_MS } = await import("@/lib/setups/expiration");
+const { loadBaseScene } = await import("@/lib/setups/shared-setup");
+const { createEmptyScene } = await import("@/lib/scene/schema");
+
+type ExpirationNoticeProps = Parameters<typeof ExpirationNotice>[0];
+
+const ADAPTERS_KEY = Symbol.for("setupscape.adapters");
+const LIMITER_KEY = Symbol.for("setupscape.loginRequestLimiter");
+const EDIT_PREFIX = "setupscape_edicao_";
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Milissegundos zerados: o Expires do cookie (em segundos) cai exatamente em expira_em. */
+const START = new Date("2026-12-04T12:00:00.000Z");
+const EXPIRES_AT = new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS);
+
+const SCENE = {
+  ...createEmptyScene(),
+  itens: [
+    { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },
+    { slot: "extra", produto_id: "planta-a" },
+  ],
+};
+
+let dir: string;
+
+function resetGlobals() {
+  delete (globalThis as Record<symbol, unknown>)[ADAPTERS_KEY];
+  delete (globalThis as Record<symbol, unknown>)[LIMITER_KEY];
+}
+
+function at(time: Date | number) {
+  vi.setSystemTime(time);
+}
+
+async function settle<T>(action: Promise<T>): Promise<{ redirect: string } | { state: T }> {
+  try {
+    return { state: await action };
+  } catch (error) {
+    if (error instanceof RedirectSignal) return { redirect: error.url };
+    throw error;
+  }
+}
+
+async function save(scene: unknown = SCENE): Promise<string> {
+  const data = new FormData();
+  data.set(SCENE_FIELD, JSON.stringify(scene));
+  const result = await settle(saveSetupAction(INITIAL_SAVE_SETUP_STATE, data));
+  const slug = "redirect" in result ? /^\/s\/([0-9A-Za-z]{10})$/.exec(result.redirect)?.[1] : null;
+  if (!slug) throw new Error(`esperava ir para /s/<slug>: ${JSON.stringify(result)}`);
+  return slug;
+}
+
+async function signIn(email = "dono@example.com"): Promise<string> {
+  const user = await getUserRepository().findOrCreateByEmail(email);
+  const session = await getSessionRepository().create(user.id);
+  browser.cookies.set(SESSION_COOKIE_NAME, { value: session.token });
+  return user.id;
+}
+
+/** Pede o link a partir de `returnTo` e confirma, como quem clica no e-mail. */
+async function signInByMagicLink(email: string, returnTo: string) {
+  const request = new FormData();
+  request.set("email", email);
+  request.set("returnTo", returnTo);
+  expect((await requestLoginAction(INITIAL_LOGIN_REQUEST_STATE, request)).status).toBe("accepted");
+  const outbox = await readFile(path.join(dir, MAIL_OUTBOX_FILE), "utf8");
+  const link = (JSON.parse(outbox.trim().split("\n").at(-1) ?? "{}") as { link: string }).link;
+  const confirm = new FormData();
+  confirm.set("token", new URL(link).searchParams.get("token") ?? "");
+  return settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, confirm));
+}
+
+/** O navegador ainda manda o cookie do segredo deste slug (existe e não venceu)? */
+function hasEditCookie(slug: string): boolean {
+  const cookie = browser.cookies.get(`${EDIT_PREFIX}${slug}`);
+  return cookie !== undefined && (cookie.expires?.getTime() ?? Infinity) > Date.now();
+}
+
+/** Abre /s/<slug> como o Next: null se a página chamou notFound(). */
+async function openSharedPage(slug: string): Promise<unknown> {
+  try {
+    return await SharedSetupPage({
+      params: Promise.resolve({ slug }),
+      searchParams: Promise.resolve({}),
+    });
+  } catch (error) {
+    if (error instanceof NotFoundSignal) return null;
+    throw error;
+  }
+}
+
+function findProps<P>(node: unknown, type: unknown): P | undefined {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findProps<P>(child, type);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (!isValidElement(node)) return undefined;
+  if (node.type === type) return node.props as P;
+  return findProps<P>((node.props as { children?: unknown }).children, type);
+}
+
+async function expirationNotice(slug: string): Promise<ExpirationNoticeProps | undefined> {
+  const page = await openSharedPage(slug);
+  expect(page, `/s/${slug} deveria abrir`).not.toBeNull();
+  return findProps<ExpirationNoticeProps>(page, ExpirationNotice);
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  at(START);
+  // DATA_DIR precisa ficar dentro do projeto (veja resolveDataDir).
+  await mkdir(path.join(process.cwd(), ".data"), { recursive: true });
+  dir = await mkdtemp(path.join(process.cwd(), ".data", "test-expiration-flow-"));
+  vi.stubEnv("DATA_DIR", path.relative(process.cwd(), dir));
+  vi.stubEnv("APP_URL", "https://setupscape.example");
+  resetGlobals();
+  browser.cookies.clear();
+  browser.setCookie.length = 0;
+  vi.spyOn(console, "info").mockImplementation(() => {});
+});
+
+afterEach(async () => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  resetGlobals();
+  browser.cookies.clear();
+  await rm(dir, { recursive: true, force: true });
+});
+
+describe("setup salvo sem conta", () => {
+  it("expira_em é a criação + 7 dias e o cookie do segredo vence no mesmo instante", async () => {
+    const slug = await save();
+    expect((await getSetupRepository().getBySlug(slug))?.expira_em).toBe(EXPIRES_AT.toISOString());
+    expect(browser.setCookie).toHaveLength(1);
+    expect(browser.setCookie[0]).toMatch(
+      new RegExp(
+        `^${EDIT_PREFIX}${slug}=[A-Za-z0-9_-]{43}; Path=/; ` +
+          `Expires=${EXPIRES_AT.toUTCString()}; HttpOnly; SameSite=lax$`,
+      ),
+    );
+  });
+
+  it("abre até 1 ms antes de expira_em, com o aviso e o caminho para guardar na conta", async () => {
+    const slug = await save();
+    at(EXPIRES_AT.getTime() - 1);
+    expect(await getSetupRepository().getBySlug(slug)).not.toBeNull();
+    expect(hasEditCookie(slug)).toBe(true);
+    expect(await expirationNotice(slug)).toMatchObject({
+      expiresLabel: "11 de dezembro de 2026 às 09:00",
+      claimMode: "login",
+      loginHref: `/entrar?voltar=%2Fs%2F${slug}`,
+    });
+    expect(await loadBaseScene(slug, getSetupRepository)).toMatchObject({ status: "copied" });
+  });
+
+  it("a partir de expira_em: 404 na página, ?base vazio e o cookie já sumiu", async () => {
+    const slug = await save();
+    at(EXPIRES_AT);
+    expect(await getSetupRepository().getBySlug(slug)).toBeNull();
+    expect(await openSharedPage(slug)).toBeNull();
+    expect(await loadBaseScene(slug, getSetupRepository)).toEqual({
+      status: "missing",
+      scene: createEmptyScene(),
+    });
+    expect(hasEditCookie(slug)).toBe(false);
+  });
+
+  it("depois de expirar, ninguém assume: sem o cookie, no_secret; com um cookie que sobrou, not_found", async () => {
+    const slug = await save();
+    const secret = browser.cookies.get(`${EDIT_PREFIX}${slug}`)?.value ?? "";
+    at(EXPIRES_AT);
+    const userId = await signIn();
+    expect(await claimSetupAction(slug)).toEqual({ status: "no_secret" });
+
+    // Relógio do navegador atrasado: o cookie ainda chega, mas o setup venceu.
+    browser.cookies.set(`${EDIT_PREFIX}${slug}`, { value: secret });
+    expect(await claimSetupAction(slug)).toEqual({ status: "not_found" });
+    expect(hasEditCookie(slug)).toBe(false);
+    expect((await getSetupRepository().listByOwner(userId)).total).toBe(0);
+    expect(await openSharedPage(slug)).toBeNull();
+  });
+
+  it("o cookie nunca dura mais que o setup: com milissegundos, vence no segundo anterior", async () => {
+    const start = new Date("2026-12-04T12:00:00.750Z");
+    const expiresAt = new Date(start.getTime() + ANONYMOUS_SETUP_TTL_MS);
+    at(start);
+    const slug = await save();
+    expect(browser.setCookie[0]).toContain("Expires=Fri, 11 Dec 2026 12:00:00 GMT;");
+
+    at(expiresAt.getTime() - 751);
+    expect(hasEditCookie(slug)).toBe(true);
+    at(expiresAt.getTime() - 750);
+    expect(hasEditCookie(slug)).toBe(false);
+    expect(await getSetupRepository().getBySlug(slug)).not.toBeNull();
+    expect((await expirationNotice(slug))?.claimMode).toBe("none");
+    at(expiresAt);
+    expect(await getSetupRepository().getBySlug(slug)).toBeNull();
+  });
+
+  it("dois salvamentos: cada um com o próprio prazo e o próprio cookie", async () => {
+    const first = await save();
+    at(START.getTime() + DAY_MS);
+    const second = await save();
+    expect(browser.setCookie.map((header) => header.split("=")[0])).toEqual([
+      `${EDIT_PREFIX}${first}`,
+      `${EDIT_PREFIX}${second}`,
+    ]);
+    at(EXPIRES_AT);
+    expect(await getSetupRepository().getBySlug(first)).toBeNull();
+    expect(hasEditCookie(first)).toBe(false);
+    expect(await getSetupRepository().getBySlug(second)).not.toBeNull();
+    expect(hasEditCookie(second)).toBe(true);
+    at(EXPIRES_AT.getTime() + DAY_MS);
+    expect(await getSetupRepository().getBySlug(second)).toBeNull();
+    expect(hasEditCookie(second)).toBe(false);
+  });
+});
+
+describe("setup com dono nunca expira", () => {
+  it("salvo com sessão: sem prazo, sem cookie e abre anos depois", async () => {
+    await signIn();
+    const slug = await save();
+    expect((await getSetupRepository().getBySlug(slug))?.expira_em).toBeNull();
+    expect(browser.setCookie).toEqual([]);
+
+    for (const later of [EXPIRES_AT.getTime(), START.getTime() + 10 * 365 * DAY_MS]) {
+      at(later);
+      expect(await expirationNotice(slug)).toMatchObject({ expiresLabel: null, claimMode: "none" });
+      expect(await loadBaseScene(slug, getSetupRepository)).toMatchObject({ status: "copied" });
+    }
+  });
+
+  it("guardado na conta pelo botão no último milissegundo: o cookie some e o setup fica", async () => {
+    const slug = await save();
+    at(EXPIRES_AT.getTime() - 1);
+    const userId = await signIn();
+    expect((await expirationNotice(slug))?.claimMode).toBe("button");
+    expect(await claimSetupAction(slug)).toEqual({ status: "claimed" });
+    expect(browser.setCookie.at(-1)).toBe(
+      `${EDIT_PREFIX}${slug}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT`,
+    );
+    expect(hasEditCookie(slug)).toBe(false);
+
+    for (const later of [EXPIRES_AT.getTime(), START.getTime() + 10 * 365 * DAY_MS]) {
+      at(later);
+      expect(await expirationNotice(slug)).toMatchObject({ expiresLabel: null, claimMode: "none" });
+      expect((await getSetupRepository().listByOwner(userId)).setups.map((s) => s.slug)).toEqual([
+        slug,
+      ]);
+    }
+  });
+
+  it("guardado na conta ao entrar a partir de /s/<slug>: não expira mais", async () => {
+    const slug = await save();
+    at(START.getTime() + 6 * DAY_MS);
+    expect(await signInByMagicLink("dono@example.com", `/s/${slug}`)).toEqual({
+      redirect: `/s/${slug}`,
+    });
+    expect(hasEditCookie(slug)).toBe(false);
+
+    at(EXPIRES_AT.getTime() + 365 * DAY_MS);
+    expect(await getSetupRepository().getBySlug(slug)).toMatchObject({ expira_em: null });
+    expect(await openSharedPage(slug)).not.toBeNull();
+  });
+});
+
+describe("a página pública não leva o segredo para o navegador", () => {
+  function strings(value: unknown, seen = new Set<unknown>()): string[] {
+    if (typeof value === "string") return [value];
+    if (value === null || typeof value !== "object" || seen.has(value)) return [];
+    seen.add(value);
+    if (isValidElement(value)) return strings(value.props, seen);
+    return Object.values(value).flatMap((item) => strings(item, seen));
+  }
+
+  it("nenhuma prop da árvore tem o segredo, mesmo com o cookie presente", async () => {
+    const slug = await save();
+    const secret = browser.cookies.get(`${EDIT_PREFIX}${slug}`)?.value ?? "";
+    expect(secret).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    await signIn();
+    const page = await openSharedPage(slug);
+    expect(findProps<ExpirationNoticeProps>(page, ExpirationNotice)?.claimMode).toBe("button");
+    const texts = strings(page);
+    expect(texts).toContain(slug);
+    expect(texts.filter((text) => text.includes(secret))).toEqual([]);
+  });
+
+  it("sem o cookie deste navegador (link recebido de outra pessoa): só o aviso, sem guardar", async () => {
+    const slug = await save();
+    browser.cookies.delete(`${EDIT_PREFIX}${slug}`);
+    expect(await expirationNotice(slug)).toMatchObject({ claimMode: "none" });
+    await signIn();
+    expect(await expirationNotice(slug)).toMatchObject({ claimMode: "none" });
+  });
+});
+
+describe("Montar o meu (?base) a partir de um setup sem conta", () => {
+  it("a cópia salva vira um setup novo, com prazo próprio, e o original não muda", async () => {
+    const original = await save();
+    at(START.getTime() + 6 * DAY_MS);
+    const base = await loadBaseScene(original, getSetupRepository);
+    if (base.status !== "copied") throw new Error(`esperava a cópia: ${base.status}`);
+
+    // Mexer na cena aberta no editor não toca no setup guardado.
+    base.scene.itens.pop();
+    base.scene.mesa.cor = "#000000";
+    const stored = await getSetupRepository().getBySlug(original);
+    expect(stored?.cena.itens).toHaveLength(2);
+    expect(stored?.cena.mesa.cor).toBe("#f1f1f1");
+
+    const copy = await save(base.scene);
+    expect(copy).not.toBe(original);
+    expect((await getSetupRepository().getBySlug(copy))?.expira_em).toBe(
+      new Date(START.getTime() + 13 * DAY_MS).toISOString(),
+    );
+    expect((await getSetupRepository().getBySlug(original))?.cena).toEqual(stored?.cena);
+
+    at(EXPIRES_AT);
+    expect(await getSetupRepository().getBySlug(original)).toBeNull();
+    expect((await getSetupRepository().getBySlug(copy))?.cena.itens).toEqual([
+      { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },
+    ]);
+  });
+
+  it("copiar o setup de outra pessoa, sem conta: a cópia é sem dono e expira em 7 dias", async () => {
+    await signIn("autor@example.com");
+    const original = await save();
+    browser.cookies.delete(SESSION_COOKIE_NAME);
+    const base = await loadBaseScene(original, getSetupRepository);
+    if (base.status !== "copied") throw new Error(`esperava a cópia: ${base.status}`);
+    const copy = await save(base.scene);
+    expect((await getSetupRepository().getBySlug(copy))?.expira_em).toBe(EXPIRES_AT.toISOString());
+    expect(hasEditCookie(copy)).toBe(true);
+    expect(hasEditCookie(original)).toBe(false);
+  });
+});

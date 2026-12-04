@@ -6,8 +6,17 @@
   padding: var(--space-3);
 }
 
+/* A cena ocupa a altura que sobra; o botão de salvar fica embaixo dela. */
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 .stage {
   position: relative;
+  flex: 1;
   container-type: inline-size;
   min-height: 28rem;
   overflow: hidden;
@@ -23,6 +32,7 @@
   }
 
   .stage {
+    flex: none;
     height: 62svh;
     min-height: 20rem;
   }

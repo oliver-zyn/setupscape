@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { parseScene, type ParseSceneResult, type Scene } from "../scene/schema";
 import { EDIT_SECRET_HASH_PATTERN } from "./edit-secret";
+import { MAX_SCENE_BYTES } from "./scene-size";
 import { SLUG_PATTERN } from "./slug";
 
 /**
@@ -52,8 +53,7 @@ export type SetupMutationResult<T = PublicSetup> =
       reason: "not_found" | "forbidden";
     };
 
-/** Limite da cena serializada em JSON: uma cena válida real fica bem abaixo. */
-export const MAX_SCENE_BYTES = 16 * 1024;
+export { MAX_SCENE_BYTES };
 
 /** Id do dono vindo do login (formato definido na T14): até 128 caracteres, sem espaços. */
 export const OwnerIdSchema = z.string().regex(/^\S{1,128}$/u, "dono_id inválido");

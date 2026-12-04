@@ -28,6 +28,11 @@ export function generateSlug(): string {
   return slug;
 }
 
-export function isValidSlug(value: string): boolean {
-  return SLUG_PATTERN.test(value);
+/**
+ * Só texto no formato do slug. Valores vindos de fora (argumento de action,
+ * parâmetro de rota) podem não ser texto: uma lista `["Ab3dE5gH9k"]` viraria
+ * "Ab3dE5gH9k" dentro do `test` e passaria.
+ */
+export function isValidSlug(value: unknown): value is string {
+  return typeof value === "string" && SLUG_PATTERN.test(value);
 }

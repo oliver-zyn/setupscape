@@ -48,8 +48,13 @@ type ProductCache = SceneStoreState["products"];
  * store global: no servidor ele seria dividido entre pedidos). As ações só
  * chamam as funções puras de `edit.ts`; argumento inválido lança
  * `SceneEditError` sem mudar o estado, e ação sem efeito não avisa ninguém.
+ * `initialProducts` já entram no cache (peças lidas no servidor, como na
+ * página pública).
  */
-export function createSceneStore(initialScene: Scene): SceneStoreApi {
+export function createSceneStore(
+  initialScene: Scene,
+  initialProducts: readonly PublicProduct[] = [],
+): SceneStoreApi {
   return createStore<SceneStore>()((set) => {
     const change = (apply: (scene: Scene) => Scene) =>
       set((state) => {
@@ -72,7 +77,7 @@ export function createSceneStore(initialScene: Scene): SceneStoreApi {
     return {
       scene: initialScene,
       selectedGroup: null,
-      products: new Map(),
+      products: new Map(initialProducts.map((product) => [product.id, product])),
 
       selectGroup: (group) =>
         set((state) => (state.selectedGroup === group ? state : { selectedGroup: group })),
