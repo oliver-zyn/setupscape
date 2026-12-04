@@ -38,6 +38,8 @@ Minimalista e estilizado, formas simples, cores sólidas, sem texturas e sem det
 | Gabinete, cadeira | 4.000 |
 | Mesa | 3.000 |
 | Quarto (paredes, chão, janela) | 3.000 |
+| Planta | 1.500 |
+| Pôster | 500 |
 
 Cena inteira abaixo de ~100 mil triângulos. Tamanho do GLB: idealmente abaixo de 150 KB cada, com compressão meshopt ou Draco quando disponível.
 
@@ -68,6 +70,10 @@ O site lê os modelos só pelo `public/models/manifest.json`. Só o `blender-mod
 - `dimensions_m`: caixa envolvente já no sistema do site (Y para cima), em metros.
 - `params.color`: `true` se o modelo tem material `paint_main`. `params.scale_axes`: eixos que o site pode esticar sem deformar feio. `params.parts`: nomes exatos dos objetos `part_*`.
 - `sockets`: nomes dos empties `socket_*` presentes no GLB.
+
+Ids de modelos planejados (o catálogo já aponta para eles; enquanto o GLB não existir, o site usa a caixa genérica): `desk_120`, `room_basic`, `pc_case_mid`, `monitor_27_flat`, `keyboard_full`, `mouse_basic`, `chair_gaming`, `gpu_2fan`, `gpu_3fan`, `headset_basic`, `lamp_desk`, `plant_small`, `poster_frame`.
+
+Medidas nominais dos modelos-base (o catálogo calcula `params_3d.escala` como razão sobre elas, então o modelo precisa sair nesse tamanho): `gpu_2fan` e `gpu_3fan` com 300 mm de comprimento em X; `monitor_27_flat` com tela de 27" 16:9 (~0,60 m de largura da tela); `keyboard_full` de tamanho completo (~0,44 m em X).
 
 Sistema de coordenadas do site (three.js, depois da exportação glTF): Y para cima, frente do objeto virada para +Z (no Blender, frente virada para -Y), origem no centro da base.
 

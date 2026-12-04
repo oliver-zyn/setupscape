@@ -1,4 +1,33 @@
 {
   "version": 1,
-  "models": []
+  "models": [
+    {
+      "id": "desk_120",
+      "file": "desk_120.glb",
+      "category": "desk",
+      "triangles": 156,
+      "size_kb": 3.6,
+      "dimensions_m": {
+        "x": 1.2,
+        "y": 0.75,
+        "z": 0.6
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x",
+          "z"
+        ],
+        "parts": []
+      },
+      "sockets": [
+        "socket_chair",
+        "socket_extra",
+        "socket_keyboard",
+        "socket_monitor",
+        "socket_mouse",
+        "socket_pc"
+      ]
+    }
+  ]
 }

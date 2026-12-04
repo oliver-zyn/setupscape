@@ -1,0 +1,792 @@
+"""Kit de estilo dos modelos 3D do Setupscape (Blender 5.x, bpy).
+
+Todo script de modelo em tools/blender/<id>.py importa este módulo, para que os
+modelos sejam da mesma família. Regras completas em STYLE_KIT.md, na raiz.
+
+PALETA FINAL (hex em sRGB; convertida para linear ao entrar no Principled BSDF)
+    body_light    #f1f1f1   corpo claro
+    body_dark     #1e1f24   corpo escuro (cor padrão de paint_main)
+    neutral_gray  #8a8d93   cinza neutro
+    wood          #c9a47c   madeira da mesa
+    screen_off    #0b0c0f   tela desligada
+    accent        #3d5afe   detalhe (acento)
+
+MATERIAIS
+    Principled BSDF sem texturas, rugosidade 0,6 a 0,9, metal 0 a 0,2,
+    face única (backface culling ligado, exporta doubleSided = false).
+    paint_main: corpo principal que o site recolore.
+    Demais materiais: <id do modelo>_<uso>, por exemplo desk_120_wood.
+
+COORDENADAS
+    Blender: Z para cima, frente do objeto virada para -Y.
+    Site (three.js, depois da exportação glTF): Y para cima, frente para +Z.
+    site (x, y, z)    -> Blender (x, -z, y)
+    Blender (x, y, z) -> site (x, z, -y)
+    Origem no centro da base do objeto, no chão (z = 0 no Blender).
+
+CENA DE TRABALHO
+    Os modelos são montados só na cena "setupscape_build", que o kit cria, torna
+    ativa na janela e limpa a cada modelo. Nenhum outro objeto do arquivo é tocado.
+"""
+
+from __future__ import annotations
+
+import argparse
+import itertools
+import json
+import math
+import os
+import re
+import struct
+import sys
+from collections.abc import Iterable, Sequence
+
+import bmesh
+import bpy
+from mathutils import Matrix, Quaternion, Vector
+
+KIT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(os.path.dirname(KIT_DIR))
+MODELS_DIR = os.path.join(REPO_ROOT, "public", "models")
+PREVIEWS_DIR = os.path.join(KIT_DIR, "previews")
+MANIFEST_PATH = os.path.join(MODELS_DIR, "manifest.json")
+
+BUILD_SCENE = "setupscape_build"
+TAG = "setupscape"  # propriedade que marca os dados criados pelo kit
+PAINT_MAIN = "paint_main"
+MAX_GLB_KB = 150.0
+
+PALETTE = {
+    "body_light": "#f1f1f1",
+    "body_dark": "#1e1f24",
+    "neutral_gray": "#8a8d93",
+    "wood": "#c9a47c",
+    "screen_off": "#0b0c0f",
+    "accent": "#3d5afe",
+}
+
+CATEGORIES = (
+    "desk",
+    "room",
+    "pc_case",
+    "monitor",
+    "keyboard",
+    "mouse",
+    "chair",
+    "gpu",
+    "headset",
+    "lamp",
+    "plant",
+    "poster",
+)
+
+# Orçamento de triângulos do STYLE_KIT. publish() recusa categoria sem limite aqui.
+TRIANGLE_BUDGET = {
+    "keyboard": 1500,
+    "mouse": 1500,
+    "headset": 1500,
+    "lamp": 1500,
+    "monitor": 2500,
+    "gpu": 2500,
+    "pc_case": 4000,
+    "chair": 4000,
+    "desk": 3000,
+    "room": 3000,
+    "plant": 1500,
+    "poster": 500,
+}
+
+SNAKE_CASE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
+
+# Direções locais usadas por MeshBuilder.box(drop=...), em coordenadas do Blender.
+FACE_DIRECTIONS = {
+    "+x": Vector((1, 0, 0)),
+    "-x": Vector((-1, 0, 0)),
+    "+y": Vector((0, 1, 0)),
+    "-y": Vector((0, -1, 0)),
+    "+z": Vector((0, 0, 1)),
+    "-z": Vector((0, 0, -1)),
+}
+
+
+# ---------------------------------------------------------------------------
+# Argumentos, coordenadas e cores
+# ---------------------------------------------------------------------------
+
+
+def script_args(argv: Sequence[str] | None = None) -> list[str]:
+    """Argumentos depois de "--" (blender --background --python x.py -- --width 1.4)."""
+    argv = list(sys.argv if argv is None else argv)
+    return argv[argv.index("--") + 1 :] if "--" in argv else []
+
+
+class HelpShown(Exception):
+    """O usuário pediu --help; a ajuda já foi impressa e nada deve ser gerado."""
+
+
+class ArgumentParser(argparse.ArgumentParser):
+    """ArgumentParser que nunca chama sys.exit, para não derrubar o Blender aberto.
+
+    --help imprime a ajuda e levanta HelpShown; argumento inválido levanta ValueError.
+    """
+
+    def exit(self, status: int = 0, message: str | None = None) -> None:  # type: ignore[override]
+        if status == 0:
+            raise HelpShown()
+        raise ValueError((message or "").strip() or f"{self.prog}: saída com código {status}")
+
+    def error(self, message: str) -> None:  # type: ignore[override]
+        raise ValueError(f"{self.prog}: {message}")
+
+
+def finite_positive(**measures: float) -> None:
+    """Recusa medidas NaN, infinitas, zero ou negativas."""
+    for name, value in measures.items():
+        if not math.isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} precisa ser um número finito maior que zero, recebi {value!r}")
+
+
+def site_to_blender(position: Sequence[float]) -> Vector:
+    x, y, z = position
+    return Vector((x, -z, y))
+
+
+def _srgb_to_linear(channel: float) -> float:
+    if channel <= 0.04045:
+        return channel / 12.92
+    return ((channel + 0.055) / 1.055) ** 2.4
+
+
+def color(value: str) -> tuple[float, float, float, float]:
+    """Nome da paleta ou hex sRGB (#rrggbb) -> RGBA linear para o Blender."""
+    hex_value = PALETTE.get(value, value).lstrip("#")
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", hex_value):
+        raise ValueError(f"cor inválida: {value!r}")
+    r, g, b = (int(hex_value[i : i + 2], 16) / 255.0 for i in (0, 2, 4))
+    return (_srgb_to_linear(r), _srgb_to_linear(g), _srgb_to_linear(b), 1.0)
+
+
+def require_snake_case(name: str) -> str:
+    if not SNAKE_CASE.match(name):
+        raise ValueError(f"nome fora de snake_case: {name!r}")
+    return name
+
+
+# ---------------------------------------------------------------------------
+# Cena de trabalho
+# ---------------------------------------------------------------------------
+
+
+def _tag(datablock: bpy.types.ID) -> bpy.types.ID:
+    datablock[TAG] = True
+    return datablock
+
+
+def _purge_tagged() -> None:
+    """Remove só os dados criados pelo kit que ficaram sem uso."""
+    for collection in (
+        bpy.data.meshes,
+        bpy.data.cameras,
+        bpy.data.lights,
+        bpy.data.materials,
+    ):
+        for datablock in list(collection):
+            if datablock.get(TAG) and datablock.users == 0:
+                collection.remove(datablock)
+
+
+def clear_scene(scene: bpy.types.Scene) -> None:
+    """Esvazia a cena de trabalho sem tocar em objetos que vivem em outras cenas."""
+    for obj in list(scene.collection.objects):
+        if all(user == scene for user in obj.users_scene):
+            bpy.data.objects.remove(obj, do_unlink=True)
+        else:
+            scene.collection.objects.unlink(obj)
+    _purge_tagged()
+
+
+def build_scene(name: str = BUILD_SCENE) -> bpy.types.Scene:
+    """Cria (ou reaproveita) a cena de trabalho, torna-a ativa na janela e a limpa."""
+    scene = bpy.data.scenes.get(name)
+    if scene is None:
+        scene = bpy.data.scenes.new(name)
+    _tag(scene)
+    window = bpy.context.window
+    if window is None and bpy.context.window_manager is not None:
+        windows = list(bpy.context.window_manager.windows)
+        window = windows[0] if windows else None
+    if window is not None and window.scene != scene:
+        window.scene = scene
+    clear_scene(scene)
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = 1.0
+    return scene
+
+
+def new_object(name: str, data: bpy.types.ID | None, scene: bpy.types.Scene) -> bpy.types.Object:
+    """Cria um objeto com o nome exato pedido (falha se o nome já estiver em uso)."""
+    if bpy.data.objects.get(name) is not None:
+        raise RuntimeError(f"já existe um objeto chamado {name!r} fora da cena de trabalho")
+    obj = bpy.data.objects.new(name, data)
+    scene.collection.objects.link(obj)
+    _tag(obj)
+    if obj.name != name:
+        raise RuntimeError(f"o Blender renomeou {name!r} para {obj.name!r}")
+    return obj
+
+
+# ---------------------------------------------------------------------------
+# Materiais
+# ---------------------------------------------------------------------------
+
+
+def material(name: str, color_value: str, roughness: float = 0.75, metallic: float = 0.0) -> bpy.types.Material:
+    """Principled BSDF simples, reaproveitado pelo nome e sempre reconfigurado."""
+    require_snake_case(name)
+    if not 0.6 <= roughness <= 0.9:
+        raise ValueError(f"{name}: rugosidade {roughness} fora de 0,6 a 0,9")
+    if not 0.0 <= metallic <= 0.2:
+        raise ValueError(f"{name}: metal {metallic} fora de 0 a 0,2")
+    mat = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    _tag(mat)
+    if mat.node_tree is None:
+        mat.use_nodes = True  # Blender 4.x; no 5.x a árvore já vem criada
+    tree = mat.node_tree
+    bsdf = next((n for n in tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None:
+        bsdf = tree.nodes.new("ShaderNodeBsdfPrincipled")
+        output = next((n for n in tree.nodes if n.type == "OUTPUT_MATERIAL"), None)
+        if output is None:
+            output = tree.nodes.new("ShaderNodeOutputMaterial")
+        tree.links.new(bsdf.outputs[0], output.inputs[0])
+    rgba = color(color_value)
+    bsdf.inputs["Base Color"].default_value = rgba
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+    mat.diffuse_color = rgba
+    mat.roughness = roughness
+    mat.metallic = metallic
+    mat.use_backface_culling = True
+    return mat
+
+
+def paint_main(color_value: str = "body_dark", roughness: float = 0.6, metallic: float = 0.1) -> bpy.types.Material:
+    """Material do corpo principal, que o site recolore."""
+    return material(PAINT_MAIN, color_value, roughness, metallic)
+
+
+# ---------------------------------------------------------------------------
+# Geometria
+# ---------------------------------------------------------------------------
+
+
+class MeshBuilder:
+    """Junta primitivas simples numa malha só, com um índice de material por peça.
+
+    Coordenadas em metros, no sistema do Blender (Z para cima, frente para -Y).
+    """
+
+    def __init__(self) -> None:
+        self.bm = bmesh.new()
+        self.materials: list[bpy.types.Material] = []
+
+    def _slot(self, mat: bpy.types.Material | None) -> int:
+        if mat is None:
+            return 0
+        if mat not in self.materials:
+            self.materials.append(mat)
+        return self.materials.index(mat)
+
+    def _merge(self, part: bmesh.types.BMesh, mat: bpy.types.Material | None) -> None:
+        index = self._slot(mat)
+        part.verts.index_update()
+        verts = [self.bm.verts.new(v.co) for v in part.verts]
+        for face in part.faces:
+            new_face = self.bm.faces.new([verts[v.index] for v in face.verts])
+            new_face.material_index = index
+            new_face.smooth = face.smooth
+        part.free()
+
+    def box(
+        self,
+        size: Sequence[float],
+        center: Sequence[float],
+        mat: bpy.types.Material | None = None,
+        bevel: float = 0.0,
+        bevel_edges: str = "all",
+        drop: Iterable[str] = (),
+    ) -> None:
+        """Caixa com chanfro leve opcional.
+
+        bevel_edges: "all" ou "vertical" (só arestas paralelas a Z).
+        drop: faces escondidas a remover, por direção ("+z", "-x", ...).
+        """
+        sx, sy, sz = size
+        part = bmesh.new()
+        matrix = Matrix.Translation(Vector(center)) @ Matrix.Diagonal((sx, sy, sz, 1.0))
+        bmesh.ops.create_cube(part, size=1.0, matrix=matrix)
+        if bevel > 0.0:
+            edges = list(part.edges)
+            if bevel_edges == "vertical":
+                edges = [e for e in edges if abs((e.verts[1].co - e.verts[0].co).normalized().z) > 0.999]
+            elif bevel_edges != "all":
+                raise ValueError(f"bevel_edges inválido: {bevel_edges!r}")
+            bmesh.ops.bevel(
+                part,
+                geom=edges,
+                offset=bevel,
+                segments=1,
+                profile=0.5,
+                affect="EDGES",
+                clamp_overlap=True,
+            )
+        part.normal_update()
+        directions = [FACE_DIRECTIONS[d] for d in drop]
+        if directions:
+            doomed = [f for f in part.faces if any(f.normal.dot(d) > 0.999 for d in directions)]
+            bmesh.ops.delete(part, geom=doomed, context="FACES")
+        for face in part.faces:
+            face.smooth = False
+        self._merge(part, mat)
+
+    def cylinder(
+        self,
+        radius: float,
+        depth: float,
+        center: Sequence[float],
+        mat: bpy.types.Material | None = None,
+        segments: int = 12,
+        axis: str = "z",
+        caps: bool = True,
+    ) -> None:
+        """Cilindro de poucos lados: laterais suaves, tampas planas."""
+        rotation = {
+            "x": Matrix.Rotation(math.radians(90), 4, "Y"),
+            "y": Matrix.Rotation(math.radians(90), 4, "X"),
+            "z": Matrix.Identity(4),
+        }[axis]
+        part = bmesh.new()
+        bmesh.ops.create_cone(
+            part,
+            cap_ends=caps,
+            cap_tris=False,
+            segments=segments,
+            radius1=radius,
+            radius2=radius,
+            depth=depth,
+            matrix=Matrix.Translation(Vector(center)) @ rotation,
+        )
+        part.normal_update()
+        axis_vector = (rotation @ Vector((0, 0, 1, 0))).to_3d()
+        for face in part.faces:
+            face.smooth = abs(face.normal.dot(axis_vector)) < 0.5
+        self._merge(part, mat)
+
+    def to_object(self, name: str, scene: bpy.types.Scene) -> bpy.types.Object:
+        require_snake_case(name)
+        mesh = _tag(bpy.data.meshes.new(name))
+        self.bm.to_mesh(mesh)
+        self.bm.free()
+        for mat in self.materials:
+            mesh.materials.append(mat)
+        mesh.validate()
+        mesh.update()
+        return new_object(name, mesh, scene)
+
+
+def socket(name: str, site_position: Sequence[float], scene: bpy.types.Scene, size: float = 0.05) -> bpy.types.Object:
+    """Empty de encaixe na posição dada no sistema do site (Y para cima, frente +Z)."""
+    if not name.startswith("socket_"):
+        raise ValueError(f"socket precisa começar com 'socket_': {name!r}")
+    require_snake_case(name)
+    empty = new_object(name, None, scene)
+    empty.empty_display_type = "PLAIN_AXES"
+    empty.empty_display_size = size
+    empty.location = site_to_blender(site_position)
+    return empty
+
+
+# ---------------------------------------------------------------------------
+# Exportação e conferência
+# ---------------------------------------------------------------------------
+
+
+def apply_transforms(objects: Iterable[bpy.types.Object]) -> None:
+    """Grava posição, rotação e escala na malha (empties guardam só a posição)."""
+    for obj in objects:
+        if obj.parent is not None:
+            raise RuntimeError(f"{obj.name}: o kit não usa hierarquia, deixe o objeto sem pai")
+        if obj.type == "MESH":
+            obj.data.transform(obj.matrix_basis)
+            obj.matrix_basis = Matrix.Identity(4)
+        else:
+            obj.rotation_euler = (0.0, 0.0, 0.0)
+            obj.scale = (1.0, 1.0, 1.0)
+
+
+def count_triangles(objects: Iterable[bpy.types.Object]) -> int:
+    total = 0
+    for obj in objects:
+        if obj.type == "MESH":
+            obj.data.calc_loop_triangles()
+            total += len(obj.data.loop_triangles)
+    return total
+
+
+def export_glb(objects: Sequence[bpy.types.Object], scene: bpy.types.Scene, path: str) -> str:
+    """Exporta só os objetos do modelo para path (.glb, Y para cima, Draco, sem texturas)."""
+    if not path.endswith(".glb"):
+        raise ValueError(f"o arquivo precisa terminar em .glb: {path}")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    apply_transforms(objects)
+    view_layer = scene.view_layers[0]
+    for obj in scene.objects:
+        obj.select_set(False, view_layer=view_layer)
+    for obj in objects:
+        obj.select_set(True, view_layer=view_layer)
+    view_layer.objects.active = objects[0]
+    with bpy.context.temp_override(scene=scene, view_layer=view_layer):
+        result = bpy.ops.export_scene.gltf(
+            filepath=path,
+            check_existing=False,
+            export_format="GLB",
+            use_selection=True,
+            use_visible=False,
+            use_active_scene=True,
+            export_yup=True,
+            export_apply=True,
+            export_cameras=False,
+            export_lights=False,
+            export_extras=False,
+            export_animations=False,
+            export_skins=False,
+            export_morph=False,
+            export_materials="EXPORT",
+            export_image_format="NONE",
+            export_texcoords=False,
+            export_normals=True,
+            export_tangents=False,
+            export_vertex_color="NONE",
+            export_attributes=False,
+            export_draco_mesh_compression_enable=True,
+            export_draco_mesh_compression_level=6,
+            export_draco_position_quantization=14,
+            export_draco_normal_quantization=10,
+            will_save_settings=False,
+        )
+    if "FINISHED" not in result:
+        raise RuntimeError(f"exportação falhou: {result}")
+    return path
+
+
+def read_glb_json(path: str) -> dict:
+    """Lê o bloco JSON de um .glb (sem decodificar a geometria)."""
+    with open(path, "rb") as handle:
+        data = handle.read()
+    magic, _version, _length = struct.unpack_from("<4sII", data, 0)
+    if magic != b"glTF":
+        raise ValueError(f"{path} não é GLB")
+    chunk_length, chunk_type = struct.unpack_from("<I4s", data, 12)
+    if chunk_type != b"JSON":
+        raise ValueError(f"{path}: primeiro bloco não é JSON")
+    return json.loads(data[20 : 20 + chunk_length].decode("utf-8"))
+
+
+def _node_matrix(node: dict) -> Matrix:
+    if "matrix" in node:
+        m = node["matrix"]  # coluna a coluna
+        return Matrix([m[0:4], m[4:8], m[8:12], m[12:16]]).transposed()
+    t = node.get("translation", [0.0, 0.0, 0.0])
+    r = node.get("rotation", [0.0, 0.0, 0.0, 1.0])
+    s = node.get("scale", [1.0, 1.0, 1.0])
+    return Matrix.LocRotScale(Vector(t), Quaternion((r[3], r[0], r[1], r[2])), Vector(s))
+
+
+def inspect_glb(path: str) -> dict:
+    """Confere o GLB como o site o verá (Y para cima): triângulos, caixa, nós e materiais."""
+    gltf = read_glb_json(path)
+    nodes = gltf.get("nodes", [])
+    meshes = gltf.get("meshes", [])
+    accessors = gltf.get("accessors", [])
+    world: dict[int, Matrix] = {}
+
+    def visit(index: int, parent: Matrix) -> None:
+        world[index] = parent @ _node_matrix(nodes[index])
+        for child in nodes[index].get("children", []):
+            visit(child, world[index])
+
+    for root in gltf["scenes"][gltf.get("scene", 0)]["nodes"]:
+        visit(root, Matrix.Identity(4))
+
+    triangles = 0
+    low = Vector((math.inf,) * 3)
+    high = Vector((-math.inf,) * 3)
+    for index, matrix in world.items():
+        node = nodes[index]
+        if "mesh" not in node:
+            continue
+        for primitive in meshes[node["mesh"]]["primitives"]:
+            if primitive.get("mode", 4) != 4:
+                continue
+            position = accessors[primitive["attributes"]["POSITION"]]
+            counted = accessors[primitive["indices"]] if "indices" in primitive else position
+            triangles += counted["count"] // 3
+            for corner in itertools.product(*zip(position["min"], position["max"])):
+                point = matrix @ Vector(corner)
+                low = Vector(map(min, low, point))
+                high = Vector(map(max, high, point))
+
+    names = {index: nodes[index].get("name", f"node_{index}") for index in world}
+    size = high - low
+    return {
+        "path": path,
+        "size_kb": round(os.path.getsize(path) / 1024.0, 1),
+        "triangles": triangles,
+        "dimensions_m": {"x": round(size.x, 3), "y": round(size.y, 3), "z": round(size.z, 3)},
+        "nodes": {names[i]: tuple(round(c, 4) for c in world[i].to_translation()) for i in world},
+        "sockets": sorted(n for n in names.values() if n.startswith("socket_")),
+        "parts": sorted(n for n in names.values() if n.startswith("part_")),
+        "materials": [m.get("name") for m in gltf.get("materials", [])],
+        "double_sided": [m.get("name") for m in gltf.get("materials", []) if m.get("doubleSided")],
+        "extensions": gltf.get("extensionsUsed", []),
+        "textures": len(gltf.get("textures", [])) + len(gltf.get("images", [])),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Manifesto
+# ---------------------------------------------------------------------------
+
+
+def manifest_entry(model_id: str, category: str, info: dict, scale_axes: Sequence[str]) -> dict:
+    return {
+        "id": model_id,
+        "file": f"{model_id}.glb",
+        "category": category,
+        "triangles": info["triangles"],
+        "size_kb": info["size_kb"],
+        "dimensions_m": info["dimensions_m"],
+        "params": {
+            "color": PAINT_MAIN in info["materials"],
+            "scale_axes": list(scale_axes),
+            "parts": info["parts"],
+        },
+        "sockets": info["sockets"],
+    }
+
+
+def _read_manifest_models(path: str) -> list[dict]:
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as handle:
+        return list(json.load(handle).get("models", []))
+
+
+def manifest_conflict(entry: dict, path: str = MANIFEST_PATH) -> str | None:
+    """Motivo para recusar a entrada (id já usado por outra categoria) ou None."""
+    for existing in _read_manifest_models(path):
+        if existing.get("id") == entry["id"] and existing.get("category") != entry["category"]:
+            return (
+                f"o id {entry['id']!r} já é um modelo da categoria {existing.get('category')!r}, "
+                f"não {entry['category']!r}"
+            )
+    return None
+
+
+def update_manifest(entry: dict, path: str = MANIFEST_PATH) -> None:
+    """Substitui (pelo id) ou acrescenta a entrada e grava com indentação de 2 espaços."""
+    conflict = manifest_conflict(entry, path)
+    if conflict:
+        raise ValueError(conflict)
+    models = _read_manifest_models(path)
+    for index, existing in enumerate(models):
+        if existing.get("id") == entry["id"]:
+            models[index] = entry
+            break
+    else:
+        models.append(entry)
+    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps({"version": 1, "models": models}, indent=2, ensure_ascii=False) + "\n")
+
+
+# ---------------------------------------------------------------------------
+# Prévia
+# ---------------------------------------------------------------------------
+
+
+def world_bounds(objects: Iterable[bpy.types.Object]) -> tuple[Vector, Vector]:
+    low = Vector((math.inf,) * 3)
+    high = Vector((-math.inf,) * 3)
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        for corner in obj.bound_box:
+            point = obj.matrix_world @ Vector(corner)
+            low = Vector(map(min, low, point))
+            high = Vector(map(max, high, point))
+    return low, high
+
+
+def _preview_world(scene: bpy.types.Scene, rgba: tuple[float, float, float, float], strength: float) -> None:
+    world = bpy.data.worlds.get("setupscape_preview_world") or bpy.data.worlds.new("setupscape_preview_world")
+    _tag(world)
+    if world.node_tree is None:
+        world.use_nodes = True
+    background = next((n for n in world.node_tree.nodes if n.type == "BACKGROUND"), None)
+    if background is None:
+        background = world.node_tree.nodes.new("ShaderNodeBackground")
+        output = next((n for n in world.node_tree.nodes if n.type == "OUTPUT_WORLD"), None)
+        if output is None:
+            output = world.node_tree.nodes.new("ShaderNodeOutputWorld")
+        world.node_tree.links.new(background.outputs[0], output.inputs[0])
+    background.inputs["Color"].default_value = rgba
+    background.inputs["Strength"].default_value = strength
+    world.color = rgba[:3]
+    scene.world = world
+
+
+def _look_at(obj: bpy.types.Object, direction: Vector) -> None:
+    obj.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+
+
+def render_preview(
+    model_id: str,
+    objects: Sequence[bpy.types.Object],
+    scene: bpy.types.Scene,
+    resolution: tuple[int, int] = (800, 600),
+    view: Sequence[float] = (0.9, -1.5, 0.85),
+) -> str:
+    """Render EEVEE pequeno em 3/4 (frente à direita, de cima), salvo em previews/<id>.png."""
+    os.makedirs(PREVIEWS_DIR, exist_ok=True)
+    path = os.path.join(PREVIEWS_DIR, f"{model_id}.png")
+    low, high = world_bounds(objects)
+    center = (low + high) / 2.0
+    helpers: list[bpy.types.Object] = []
+
+    cam_data = _tag(bpy.data.cameras.new("setupscape_preview_camera"))
+    cam_data.lens = 50.0
+    cam_data.sensor_fit = "AUTO"
+    camera = new_object("setupscape_preview_camera", cam_data, scene)
+    helpers.append(camera)
+    direction = Vector(view).normalized()
+    _look_at(camera, -direction)
+    to_camera = camera.rotation_euler.to_matrix().transposed()
+    width, height = resolution
+    tan_x = (cam_data.sensor_width / 2.0) / cam_data.lens * 0.88
+    tan_y = tan_x * height / width
+    distance = 0.0
+    for corner in itertools.product(*zip(low, high)):
+        p = to_camera @ (Vector(corner) - center)
+        distance = max(distance, p.z + abs(p.x) / tan_x, p.z + abs(p.y) / tan_y)
+    camera.location = center + direction * distance
+    cam_data.clip_start = 0.01
+    cam_data.clip_end = distance * 10.0
+    scene.camera = camera
+
+    sun_data = _tag(bpy.data.lights.new("setupscape_preview_sun", "SUN"))
+    sun_data.energy = 2.2
+    sun_data.angle = math.radians(18.0)
+    sun = new_object("setupscape_preview_sun", sun_data, scene)
+    helpers.append(sun)
+    _look_at(sun, -Vector((-0.55, -0.8, 1.3)).normalized())
+
+    backdrop = color("#d9dade")
+    ground_mat = material("setupscape_preview_ground", "#d9dade", roughness=0.9)
+    ground = MeshBuilder()
+    ground.box((40.0, 40.0, 0.01), (0.0, 0.0, -0.005), ground_mat, drop=("-z",))
+    helpers.append(ground.to_object("setupscape_preview_ground", scene))
+    _preview_world(scene, backdrop, 0.55)
+
+    render = scene.render
+    try:
+        render.engine = "BLENDER_EEVEE"
+    except TypeError as error:
+        print(f"aviso: motor EEVEE indisponível ({error}); usando {render.engine}")
+    render.resolution_x, render.resolution_y = resolution
+    render.resolution_percentage = 100
+    render.film_transparent = False
+    render.image_settings.file_format = "PNG"
+    render.image_settings.color_mode = "RGB"
+    render.image_settings.compression = 100
+    render.filepath = path
+    try:
+        scene.view_settings.view_transform = "Standard"
+        scene.view_settings.look = "None"
+    except TypeError:
+        pass
+    if hasattr(scene.eevee, "taa_render_samples"):
+        scene.eevee.taa_render_samples = 64
+
+    try:
+        with bpy.context.temp_override(scene=scene):
+            bpy.ops.render.render(write_still=True, scene=scene.name)
+    finally:
+        for helper in helpers:
+            bpy.data.objects.remove(helper, do_unlink=True)
+        _purge_tagged()
+    return path
+
+
+# ---------------------------------------------------------------------------
+# Publicação
+# ---------------------------------------------------------------------------
+
+
+def publish(
+    model_id: str,
+    category: str,
+    objects: Sequence[bpy.types.Object],
+    scene: bpy.types.Scene,
+    scale_axes: Sequence[str] = (),
+    preview: bool = True,
+) -> dict:
+    """Exporta, confere e só então publica: GLB, entrada no manifesto e prévia.
+
+    O GLB vai primeiro para public/models/<id>.tmp.glb. Se alguma conferência falhar
+    (orçamento, tamanho, texturas, duas faces, id de outra categoria), o <id>.glb e o
+    manifesto anteriores ficam intactos e o temporário é apagado.
+    """
+    require_snake_case(model_id)
+    if category not in CATEGORIES:
+        raise ValueError(f"categoria desconhecida: {category!r}")
+    budget = TRIANGLE_BUDGET.get(category)
+    if budget is None:
+        raise ValueError(f"categoria {category!r} sem orçamento de triângulos definido")
+    if any(axis not in ("x", "y", "z") for axis in scale_axes):
+        raise ValueError(f"scale_axes inválido: {scale_axes!r}")
+
+    path = os.path.join(MODELS_DIR, f"{model_id}.glb")
+    temporary = os.path.join(MODELS_DIR, f"{model_id}.tmp.glb")
+    blender_triangles = count_triangles(objects)
+    try:
+        export_glb(objects, scene, temporary)
+        info = inspect_glb(temporary)
+        entry = manifest_entry(model_id, category, info, scale_axes)
+
+        problems = []
+        if info["triangles"] > budget:
+            problems.append(f"{info['triangles']} triângulos, acima do limite de {budget}")
+        if info["triangles"] != blender_triangles:
+            problems.append(f"GLB tem {info['triangles']} triângulos e a cena tem {blender_triangles}")
+        if info["size_kb"] > MAX_GLB_KB:
+            problems.append(f"GLB com {info['size_kb']} KB, acima de {MAX_GLB_KB} KB")
+        if info["textures"]:
+            problems.append("GLB contém texturas")
+        if info["double_sided"]:
+            problems.append(f"materiais com doubleSided: {info['double_sided']}")
+        conflict = manifest_conflict(entry)
+        if conflict:
+            problems.append(conflict)
+        if problems:
+            raise RuntimeError(f"{model_id}: " + "; ".join(problems))
+
+        os.replace(temporary, path)
+    finally:
+        if os.path.exists(temporary):
+            os.remove(temporary)
+
+    info["path"] = path
+    update_manifest(entry)
+    preview_path = render_preview(model_id, objects, scene) if preview else None
+    print(json.dumps({"entry": entry, "nodes": info["nodes"], "extensions": info["extensions"]}, indent=2))
+    return {"glb": path, "preview": preview_path, "entry": entry, "info": info}

@@ -8,8 +8,8 @@ Contratos fixos: formato do `public/models/manifest.json` e posições dos slots
 | --- | --- | --- | --- | --- |
 | T00 | Testar a conexão com o Blender pelo MCP | blender-modeler | done | Blender 5.3, exportador glTF e Draco disponíveis, EEVEE e Cycles |
 | T01 | Criar o projeto Next.js + TypeScript estrito, R3F, drei, Zustand, Zod, Vitest, ESLint, `.env.example`, todas as dependências previstas e scripts `lint`, `typecheck`, `test` | frontend-dev | done | Base Next.js 16.5 (App Router, src/), TS estrito, R3F/drei/Zustand/Zod, Vitest, ESLint, `.env.example` e rodapé com atribuição |
-| T02 | Schema Zod da cena (versão, quarto, mesa, itens por slot) e testes | frontend-dev | todo | (T01) |
-| T08 | Importar a buildcores-open-db para JSON do catálogo (com itens manuais para cadeira, mesa e extras), atribuição e script de seed; testes de importação | frontend-dev | todo | (T01) Registrar cobertura (quantas CPUs e GPUs) no relatório |
+| T02 | Schema Zod da cena (versão, quarto, mesa, itens por slot) e testes | frontend-dev | doing | (T01) |
+| T08 | Importar a buildcores-open-db para JSON do catálogo (com itens manuais para cadeira, mesa e extras), atribuição e script de seed; testes de importação | frontend-dev | doing | (T01) Registrar cobertura (quantas CPUs e GPUs) no relatório |
 | T03 | Cena 3D: quarto, mesa, 5 slots clicáveis, caixas genéricas por categoria, luz suave | frontend-dev | todo | (T02) |
 | T09 | Interfaces `CatalogRepository`, `SetupRepository` e `MailSender` com adaptadores em arquivo | frontend-dev | todo | (T02, T08) |
 | T04 | Dois ângulos fixos de câmera (frontal e 3/4) com botão para alternar | frontend-dev | todo | (T03) |
@@ -22,8 +22,8 @@ Contratos fixos: formato do `public/models/manifest.json` e posições dos slots
 | T14 | Login por link mágico (adaptador de desenvolvimento) e dono do setup; com conta o link não expira | frontend-dev | todo | (T13) |
 | T15 | Card de imagem (captura do canvas) em formato story e feed, e imagem Open Graph | frontend-dev | todo | (T11, T13) |
 | T17 | Visual minimalista do site (tipografia, painéis, rodapé com atribuição ODC-By) | frontend-dev | todo | (T12) |
-| T05 | Kit de estilo (`style_kit.py`) e modelo da mesa `desk_120` | blender-modeler | doing | Em paralelo com o site |
-| T06 | Modelos do piloto: `monitor_27_flat`, `keyboard_full`, `pc_case_mid`, `chair_gaming` | blender-modeler | todo | (T05) |
+| T05 | Kit de estilo (`style_kit.py`) e modelo da mesa `desk_120` | blender-modeler | done | Kit com paleta, materiais, export Draco com conferência antes de publicar; mesa com 156 triângulos, 3,6 KB, 6 sockets |
+| T06 | Modelos do piloto: `monitor_27_flat`, `keyboard_full`, `pc_case_mid`, `chair_gaming` | blender-modeler | doing | (T05) |
 | T16 | Modelos extras: GPU (2 e 3 coolers), mouse, headset, luminária, quarto básico | blender-modeler | todo | (T06) |
 | T18 | Testes de ponta a ponta do fluxo principal (Playwright), se sobrar tempo | tester | todo | (T14) |
 | T19 | README, `RELATORIO.md` e revisão final do reviewer sobre o projeto inteiro | orquestrador | todo | Última tarefa |
