@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { SaveSetupBar } from "./SaveSetupBar";
 import styles from "./SaveSetupPopover.module.css";
-import shareStyles from "./share.module.css";
 
 interface SaveSetupPopoverProps {
   /** Com sessão o setup fica na conta; sem sessão, o link expira em 7 dias. */
@@ -52,10 +52,9 @@ export function SaveSetupPopover({ signedIn }: SaveSetupPopoverProps) {
 
   return (
     <div ref={rootRef} className={styles.root}>
-      <button
+      <Button
         ref={triggerRef}
-        type="button"
-        className={`${shareStyles.primaryButton} ${styles.trigger}`}
+        variant="primary"
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={popoverId}
@@ -65,7 +64,7 @@ export function SaveSetupPopover({ signedIn }: SaveSetupPopoverProps) {
         <span>
           Salvar<span className={styles.rest}> e compartilhar</span>
         </span>
-      </button>
+      </Button>
       <div
         ref={popoverRef}
         id={popoverId}

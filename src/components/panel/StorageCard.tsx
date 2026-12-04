@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { Button } from "@/components/ui/Button";
 import { CATEGORIES } from "@/lib/catalog/categories";
 import { categoryName } from "@/lib/panel/categories";
 import { storageDrives, storageStatus } from "@/lib/panel/pc-config";
@@ -69,17 +70,16 @@ export function StorageCard({ drives, productsLoading }: StorageCardProps) {
       ) : (
         <div className={panel.actions}>
           {/* `aria-disabled` em vez de `disabled`: o foco que volta da busca não se perde. */}
-          <button
+          <Button
             ref={triggerRef}
-            type="button"
-            className={panel.button}
+            variant="secondary"
             aria-disabled={!status.canAdd || undefined}
             aria-describedby={countId}
             onClick={status.canAdd ? openSearch : undefined}
           >
             Adicionar
             <span className={panel.visuallyHidden}> {NAME}</span>
-          </button>
+          </Button>
         </div>
       )}
     </section>

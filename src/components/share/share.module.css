@@ -21,7 +21,7 @@
 }
 
 .titleLabel {
-  font-size: var(--font-size-small);
+  font-size: var(--text-ui);
   font-weight: 600;
 }
 
@@ -47,7 +47,7 @@
   background: var(--color-glass);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  font-size: var(--font-size-body);
+  font-size: var(--text-ui);
 }
 
 /* Linhas vazias (mensagens que ainda não apareceram) não abrem espaço. */
@@ -57,8 +57,8 @@
 
 /* Título de um cartão da coluna lateral (o do card de imagem). */
 .cardTitle {
-  font-size: var(--font-size-heading);
-  line-height: 1.3;
+  font-size: var(--text-body);
+  line-height: var(--leading-ui);
 }
 
 .actions {
@@ -68,68 +68,20 @@
   gap: var(--space-2);
 }
 
-.primaryButton,
-.secondaryButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--control-height);
-  padding: var(--button-padding);
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-size: var(--font-size-body);
-  font-weight: 600;
-  line-height: 1.3;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.primaryButton {
-  border: 1px solid var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
-.primaryButton:hover:not(:disabled) {
-  border-color: var(--color-accent-hover);
-  background: var(--color-accent-hover);
-}
-
-.secondaryButton {
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-accent);
-}
-
-.secondaryButton:hover:not(:disabled, [aria-disabled="true"]) {
-  background: var(--color-bg);
-}
-
-.primaryButton:disabled,
-.secondaryButton:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/* Ocupado (gerando o card): continua focável, só não aceita outro clique. */
-.secondaryButton[aria-disabled="true"] {
-  cursor: progress;
-}
-
 .hint,
 .copyStatus {
   color: var(--color-text-muted);
-  font-size: var(--font-size-small);
+  font-size: var(--text-meta);
 }
 
 .error {
   color: var(--color-error);
-  font-size: var(--font-size-small);
+  font-size: var(--text-ui);
 }
 
 .success {
   color: var(--color-success);
-  font-size: var(--font-size-small);
+  font-size: var(--text-ui);
   font-weight: 500;
 }
 
@@ -175,11 +127,5 @@
   .stage {
     height: min(115vw, 62svh);
     min-height: 20rem;
-  }
-}
-
-@media (forced-colors: active) {
-  .primaryButton {
-    border-color: ButtonText;
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/Button";
 import { useCopyFeedback } from "@/components/ui/useCopyFeedback";
 import type { CopyStatus } from "@/lib/copy-feedback";
 import styles from "./share.module.css";
@@ -19,13 +20,9 @@ export function CopyLinkButton({ href }: { href: string }) {
 
   return (
     <div className={styles.copy}>
-      <button
-        type="button"
-        className={styles.secondaryButton}
-        onClick={() => copy(href)}
-      >
+      <Button variant="secondary" onClick={() => copy(href)}>
         Copiar link
-      </button>
+      </Button>
       <p className={styles.copyStatus} role="status">
         {announcement}
       </p>

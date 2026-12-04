@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/Button";
 import type { StorageDrive } from "@/lib/panel/pc-config";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ItemSummary } from "./ItemSummary";
@@ -20,14 +21,10 @@ export function StorageDriveItem({ drive, productsLoading, onRemove }: StorageDr
       <p className={panel.tag}>{drive.label}</p>
       <ItemSummary product={product} loading={productsLoading} />
       <div className={panel.actions}>
-        <button
-          type="button"
-          className={panel.secondaryButton}
-          onClick={() => onRemove(drive.index)}
-        >
+        <Button variant="ghost" onClick={() => onRemove(drive.index)}>
           Remover
           <span className={panel.visuallyHidden}> {drive.label.toLowerCase()}</span>
-        </button>
+        </Button>
       </div>
     </div>
   );

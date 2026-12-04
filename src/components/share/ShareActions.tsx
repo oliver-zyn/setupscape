@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { ButtonLink } from "@/components/ui/Button";
 import { copySetupPath } from "@/lib/setups/share-path";
 import { CopyLinkButton } from "./CopyLinkButton";
 import styles from "./share.module.css";
@@ -14,9 +14,9 @@ export function ShareActions({ slug, href }: ShareActionsProps) {
   return (
     <div className={styles.card}>
       <div className={styles.actions}>
-        <Link href={copySetupPath(slug)} className={styles.primaryButton}>
+        <ButtonLink href={copySetupPath(slug)} variant="primary">
           Montar o meu
-        </Link>
+        </ButtonLink>
         <CopyLinkButton href={href} />
       </div>
       <p className={styles.hint}>

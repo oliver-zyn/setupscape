@@ -1,0 +1,47 @@
+/* O link inteiro é o alvo; o foco desenha em volta dele, sem inclinar. */
+.wordmark {
+  display: inline-flex;
+  flex: none;
+  padding-block: var(--space-xs);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+/* Inclinado com `skewX`, e não itálico sintético: a forma das letras fica. */
+.name {
+  position: relative;
+  display: inline-block;
+  font-size: var(--wordmark-size);
+  font-stretch: var(--stretch-expanded);
+  font-style: normal;
+  font-weight: 900;
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  transform: skewX(-9deg);
+}
+
+/* Celular: o cabeçalho é mais baixo e divide a linha com mais botões. */
+@media (width < 900px) {
+  .name {
+    font-size: var(--text-body);
+  }
+}
+
+/* A fita de LED: 2 px por 40% da largura, à esquerda, acesa no acento. */
+.led {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 40%;
+  height: var(--space-2xs);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  box-shadow: 0 0 var(--space-s) var(--accent-glow);
+}
+
+@media (forced-colors: active) {
+  .led {
+    background: CanvasText;
+  }
+}

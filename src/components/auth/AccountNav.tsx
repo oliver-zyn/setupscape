@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { signOutAction } from "@/app/entrar/actions";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import styles from "./AccountNav.module.css";
 
@@ -16,15 +16,15 @@ export async function AccountNav() {
             {user.email}
           </span>
           <form action={signOutAction}>
-            <button type="submit" className={styles.button}>
+            <Button type="submit" variant="ghost">
               Sair
-            </button>
+            </Button>
           </form>
         </>
       ) : (
-        <Link href="/entrar" className={styles.button}>
+        <ButtonLink href="/entrar" variant="ghost">
           Entrar
-        </Link>
+        </ButtonLink>
       )}
     </nav>
   );

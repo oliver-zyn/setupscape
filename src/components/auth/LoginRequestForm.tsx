@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from "react";
 import { requestLoginAction } from "@/app/entrar/actions";
+import { Button } from "@/components/ui/Button";
 import { EMAIL_MAX_LENGTH } from "@/lib/auth/email";
 import { INITIAL_LOGIN_REQUEST_STATE, LOGIN_REQUEST_MESSAGES } from "@/lib/auth/login-form";
 import styles from "./AuthForm.module.css";
@@ -44,9 +45,9 @@ export function LoginRequestForm({ returnTo }: LoginRequestFormProps) {
         className={styles.input}
       />
       {returnTo ? <input type="hidden" name="returnTo" value={returnTo} /> : null}
-      <button type="submit" disabled={pending} className={styles.button}>
-        {pending ? "Enviando..." : "Enviar link"}
-      </button>
+      <Button type="submit" variant="primary" loading={pending} loadingText="Enviando...">
+        Enviar link
+      </Button>
       <p id="login-message" role="status" className={styles.message}>
         {message}
       </p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/Button";
 import { useCopyFeedback } from "@/components/ui/useCopyFeedback";
 import type { CopyStatus } from "@/lib/copy-feedback";
 import styles from "./PartsList.module.css";
@@ -15,9 +16,9 @@ export function CopyPartsButton({ text }: { text: string }) {
 
   return (
     <div className={styles.copy}>
-      <button type="button" className={styles.copyButton} onClick={() => copy(text)}>
+      <Button variant="ghost" onClick={() => copy(text)}>
         Copiar lista
-      </button>
+      </Button>
       <p className={styles.copyStatus} role="status">
         {announcement}
       </p>

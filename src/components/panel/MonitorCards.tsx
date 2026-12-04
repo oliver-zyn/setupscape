@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Button } from "@/components/ui/Button";
 import type { PublicProduct } from "@/lib/catalog/api";
 import * as edit from "@/lib/scene/edit";
 import { allowsPortrait, monitorItems, type MonitorIndex, type MonitorItem } from "@/lib/scene/monitors";
@@ -68,16 +69,15 @@ export function MonitorCards({ productsLoading }: MonitorCardsProps) {
       <MonitorCard index={0} item={first} paired={second !== undefined} productsLoading={productsLoading}>
         {first && !second && (
           <div className={panel.actions}>
-            <button
+            <Button
               ref={addRef}
-              type="button"
-              className={panel.button}
+              variant="secondary"
               aria-disabled={!secondFits || undefined}
               aria-describedby={secondKnown && !secondFits ? reasonId : undefined}
               onClick={secondFits ? add : undefined}
             >
               Adicionar segundo monitor
-            </button>
+            </Button>
             {secondKnown && !secondFits && (
               <p id={reasonId} className={panel.notice}>
                 {SECOND_REASON}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import { Button } from "@/components/ui/Button";
 import type { CategoryId } from "@/lib/catalog/categories";
 import { searchCategoriesForSlot } from "@/lib/panel/categories";
 import { extraReplacementNotice, firstFreeExtraCategory, sceneExtras } from "@/lib/panel/extras";
@@ -77,9 +78,9 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
         />
       ) : (
         <div className={panel.actions}>
-          <button ref={triggerRef} type="button" className={panel.button} onClick={openSearch}>
+          <Button ref={triggerRef} variant="secondary" onClick={openSearch}>
             Adicionar extra
-          </button>
+          </Button>
         </div>
       )}
     </section>

@@ -1,7 +1,6 @@
-import Link from "next/link";
 import type { ReactNode, Ref } from "react";
-import { SITE_NAME } from "@/lib/site";
 import styles from "./HeaderBar.module.css";
+import { Wordmark } from "./Wordmark";
 
 interface HeaderBarProps {
   /** Antes do nome do site: o botão de menu do editor. */
@@ -26,9 +25,7 @@ export function HeaderBar({ start, children, className, ref }: HeaderBarProps) {
     >
       <div className={styles.start}>
         {start}
-        <Link href="/" className={styles.brand}>
-          {SITE_NAME}
-        </Link>
+        <Wordmark />
       </div>
       <div className={styles.tools}>{children}</div>
     </header>

@@ -14,28 +14,6 @@
   white-space: nowrap;
 }
 
-/* Botão secundário compacto (os botões novos são da T62). */
-.button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--control-height-compact);
-  padding: var(--button-padding-compact);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-accent);
-  font: inherit;
-  font-weight: 600;
-  line-height: 1.3;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.button:hover {
-  background: var(--color-bg);
-}
-
 .visuallyHidden {
   position: absolute;
   width: 1px;

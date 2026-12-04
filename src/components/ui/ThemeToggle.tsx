@@ -8,6 +8,7 @@ import {
   themeAnnouncement,
   themeCookie,
 } from "@/lib/theme/theme";
+import { buttonClassName } from "./Button";
 import styles from "./ThemeToggle.module.css";
 
 /** Região que anuncia a troca para o leitor de tela; vazia na carga. */
@@ -35,14 +36,19 @@ function toggleTheme() {
 }
 
 /**
- * Botão de ícone do cabeçalho. O ícone e o nome acessível de cada tema vêm
- * do CSS (o mesmo que escolhe as cores), então o HTML do servidor já sai
- * certo mesmo quando o tema vem do sistema.
+ * Botão fantasma de ícone do cabeçalho. O ícone e o nome acessível de cada
+ * tema vêm do CSS (o mesmo que escolhe as cores), então o HTML do servidor já
+ * sai certo mesmo quando o tema vem do sistema. Por isso o nome está em texto
+ * escondido, e não no `aria-label` que o `Button` pede: daí só o visual dele.
  */
 export function ThemeToggle() {
   return (
     <>
-      <button type="button" className={styles.toggle} onClick={toggleTheme}>
+      <button
+        type="button"
+        className={buttonClassName({ variant: "ghost", iconOnly: true })}
+        onClick={toggleTheme}
+      >
         <svg className={styles.ifLight} {...ICON_PROPS}>
           <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
         </svg>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { Button } from "@/components/ui/Button";
 import {
   CLAIM_SETUP_MESSAGES,
   INITIAL_CLAIM_SETUP_STATE,
@@ -57,9 +58,9 @@ export function ExpirationNotice({
       )}
       {expiresLabel !== null && claimMode === "button" && (
         <form action={dispatch}>
-          <button type="submit" className={styles.secondaryButton} disabled={pending}>
-            {pending ? "Guardando…" : "Guardar na minha conta"}
-          </button>
+          <Button type="submit" variant="secondary" loading={pending} loadingText="Guardando…">
+            Guardar na minha conta
+          </Button>
         </form>
       )}
       <p className={styles.success} role="status">

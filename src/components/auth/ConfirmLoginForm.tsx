@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { confirmLoginAction } from "@/app/entrar/actions";
+import { Button } from "@/components/ui/Button";
 import {
   CLAIM_SETUP_FIELD,
   CLAIM_SETUP_VALUE,
@@ -73,9 +74,9 @@ export function ConfirmLoginForm({ token, maskedEmail, offerClaim }: ConfirmLogi
         {offerClaim ? (
           <ClaimChoice titleId={claimTitleId} maskedEmail={maskedEmail} pending={pending} />
         ) : (
-          <button type="submit" disabled={pending} className={styles.button}>
-            {pending ? "Entrando..." : "Entrar"}
-          </button>
+          <Button type="submit" variant="primary" loading={pending} loadingText="Entrando...">
+            Entrar
+          </Button>
         )}
         <p role="alert" className={styles.message}>
           {state.status === "refused" ? CONFIRM_LOGIN_REFUSED_MESSAGE : ""}
@@ -106,24 +107,28 @@ function ClaimChoice({ titleId, maskedEmail, pending }: ClaimChoiceProps) {
       <p className={styles.message}>
         Este navegador salvou o setup sem conta. Guardado na conta, o link não expira.
       </p>
-      <button
+      <Button
         type="submit"
+        variant="primary"
         name={CLAIM_SETUP_FIELD}
         value={CLAIM_SETUP_VALUE}
-        disabled={pending}
-        className={styles.button}
+        disabled={pending && !claiming}
+        loading={pending && claiming}
+        loadingText="Entrando..."
         onClick={() => setClaiming(true)}
       >
-        {pending && claiming ? "Entrando..." : "Entrar e guardar o setup"}
-      </button>
-      <button
+        Entrar e guardar o setup
+      </Button>
+      <Button
         type="submit"
-        disabled={pending}
-        className={styles.secondaryButton}
+        variant="secondary"
+        disabled={pending && claiming}
+        loading={pending && !claiming}
+        loadingText="Entrando..."
         onClick={() => setClaiming(false)}
       >
-        {pending && !claiming ? "Entrando..." : "Só entrar"}
-      </button>
+        Só entrar
+      </Button>
     </>
   );
 }

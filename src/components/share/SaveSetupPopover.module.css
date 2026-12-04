@@ -3,14 +3,6 @@
   flex: none;
 }
 
-/* Botão principal no cabeçalho, na altura de controle (os botões novos são da T62). */
-.trigger {
-  min-height: var(--control-height);
-  padding: 0 var(--space-l);
-  font-size: var(--text-ui);
-  white-space: nowrap;
-}
-
 /*
  * Popover preso à direita do botão, acima de tudo o que é palco e painel.
  * Entra descendo `--shift` em `--dur-base`; com menos movimento, direto.

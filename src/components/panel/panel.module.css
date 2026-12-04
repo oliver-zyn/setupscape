@@ -1,4 +1,4 @@
-/* Peças comuns do painel: cartões, botões, resumo da peça e mensagens. */
+/* Peças comuns do painel: cartões, resumo da peça e mensagens (os botões são o `Button`). */
 
 .cards {
   display: flex;
@@ -18,12 +18,12 @@
 }
 
 .cardTitle {
-  font-size: var(--font-size-base);
+  font-size: var(--text-body);
 }
 
 .muted {
   color: var(--color-text-muted);
-  font-size: var(--font-size-body);
+  font-size: var(--text-ui);
 }
 
 .summary {
@@ -34,7 +34,8 @@
 
 .itemName {
   font-weight: 500;
-  line-height: 1.35;
+  font-stretch: var(--stretch-condensed);
+  line-height: var(--leading-ui);
   overflow-wrap: anywhere;
 }
 
@@ -51,14 +52,24 @@
   border-radius: var(--radius-pill);
   background: var(--color-bg);
   color: var(--color-text);
-  font-size: var(--font-size-small);
+  font-size: var(--text-meta);
+}
+
+/*
+ * Medidas na mono, entre os chips de texto, um pouco condensada: na largura
+ * normal ela pesa mais que a Archivo do lado.
+ */
+.measure {
+  font-family: var(--font-mono);
+  font-stretch: var(--stretch-condensed);
 }
 
 .tag {
   color: var(--color-text-muted);
-  font-size: var(--font-size-small);
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: var(--text-label);
+  font-weight: 650;
+  font-stretch: var(--stretch-wide);
+  letter-spacing: var(--label-tracking);
   text-transform: uppercase;
 }
 
@@ -92,94 +103,18 @@
   }
 }
 
-/* Botões primário e secundário: o mesmo desenho do resto do site. */
-.button,
-.secondaryButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: var(--control-height);
-  padding: var(--button-padding);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-pill);
-  font: inherit;
-  font-size: var(--font-size-body);
-  font-weight: 600;
-  line-height: 1.3;
-  cursor: pointer;
-  transition:
-    background-color var(--motion-fast) var(--motion-ease),
-    border-color var(--motion-fast) var(--motion-ease),
-    color var(--motion-fast) var(--motion-ease);
-}
-
-.button {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
-}
-
-.button:hover {
-  border-color: var(--color-accent-hover);
-  background: var(--color-accent-hover);
-}
-
-.secondaryButton {
-  border-color: var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-accent);
-}
-
-.secondaryButton:hover {
-  background: var(--color-bg);
-}
-
-.secondaryButton[aria-disabled="true"] {
-  color: var(--color-text-muted);
-  cursor: progress;
-}
-
-/* Bloqueado (ex.: limite de armazenamento): continua focável, sem cara de ação. */
-.button[aria-disabled="true"] {
-  border-color: var(--color-border);
-  background: var(--color-bg);
-  color: var(--color-text-muted);
-  cursor: not-allowed;
-}
-
-/* Ação de texto, como "Cancelar" na busca. */
-.textButton {
-  min-height: var(--control-height-compact);
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-small);
-  background: transparent;
-  color: var(--color-accent);
-  font: inherit;
-  font-size: var(--font-size-body);
-  font-weight: 500;
-  line-height: 1.3;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-  transition: background-color var(--motion-fast) var(--motion-ease);
-}
-
-.textButton:hover {
-  background: var(--color-surface);
-}
-
 .notice {
   padding: var(--space-2);
   border-left: 3px solid var(--color-warning);
   border-radius: 4px;
   background: var(--color-warning-bg);
   color: var(--color-text);
-  font-size: var(--font-size-small);
+  font-size: var(--text-ui);
 }
 
 .error {
   color: var(--color-error);
-  font-size: var(--font-size-small);
+  font-size: var(--text-ui);
 }
 
 .errorBox {
@@ -188,7 +123,7 @@
   align-items: flex-start;
   gap: var(--space-2);
   color: var(--color-error);
-  font-size: var(--font-size-small);
+  font-size: var(--text-ui);
 }
 
 .visuallyHidden {

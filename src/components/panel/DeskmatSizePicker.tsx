@@ -43,7 +43,7 @@ export function DeskmatSizePicker({ current }: DeskmatSizePickerProps) {
               checked={size.key === currentKey}
               onChange={() => setDeskmatSize(productForSize(size, current))}
             />
-            {size.label}
+            <span className={styles.measure}>{size.label}</span>
           </label>
         ))}
       </div>

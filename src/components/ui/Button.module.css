@@ -1,0 +1,154 @@
+/*
+ * O botão do site (veja "Componentes" em `docs/UI_DIRECTION.md`). A sombra
+ * junta o anel de foco e o brilho do principal: cada estado troca só a sua
+ * parte (`--button-ring`, `--button-glow`), e o foco nunca some no hover.
+ */
+.button {
+  --button-ring: 0 0 transparent;
+  --button-glow: 0 0 transparent;
+
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-s);
+  min-height: var(--control-height);
+  padding: var(--button-padding);
+  /* Invisível na tela; no alto contraste do sistema, vira o contorno do botão. */
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  box-shadow: var(--button-ring), var(--button-glow);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-stretch: var(--stretch-normal);
+  font-weight: 550;
+  line-height: var(--leading-tight);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard),
+    translate var(--dur-fast) var(--ease-standard);
+}
+
+/* Área de toque de pelo menos `--hit-min` nos dois sentidos, sem aumentar o botão. */
+.button::before {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((100% - var(--hit-min)) / 2));
+}
+
+.button:focus-visible {
+  --button-ring: var(--focus-ring);
+
+  /* O anel é sombra; o contorno transparente aparece no alto contraste. */
+  outline: 2px solid transparent;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.icon > svg {
+  display: block;
+}
+
+/* Principal: o acento com brilho; o hover acende mais, o clique afunda 1 px e apaga. */
+.primary {
+  --button-glow: var(--glow-primary);
+
+  background-color: var(--accent);
+  color: var(--color-on-accent);
+  font-weight: 650;
+}
+
+.primary:hover:not(:disabled, [aria-disabled="true"]) {
+  --button-glow: var(--glow-primary), var(--glow-primary);
+}
+
+.primary:active:not(:disabled, [aria-disabled="true"]) {
+  --button-glow: var(--glow-primary-shape) var(--accent-tint-strong);
+
+  translate: 0 1px;
+}
+
+/* Secundário: tinta forte do acento, com o hover e o pressionado por cima. */
+.secondary {
+  background-color: var(--accent-tint-strong);
+}
+
+.secondary:hover:not(:disabled, [aria-disabled="true"]) {
+  background-image: linear-gradient(var(--color-hover), var(--color-hover));
+}
+
+.secondary:active:not(:disabled, [aria-disabled="true"]) {
+  background-image: linear-gradient(var(--color-press), var(--color-press));
+}
+
+/* Fantasma: sem fundo e com o texto secundário, que acende no hover. */
+.ghost {
+  color: var(--color-text-muted);
+}
+
+.ghost:hover:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--color-hover);
+  color: var(--color-text);
+}
+
+.ghost:active:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--color-press);
+  color: var(--color-text);
+}
+
+.compact {
+  min-height: var(--control-height-s);
+  padding: var(--button-padding-compact);
+}
+
+/* Só o ícone: um quadrado na altura do botão. */
+.iconOnly {
+  width: var(--control-height);
+  padding: 0;
+}
+
+.iconOnly.compact {
+  width: var(--control-height-s);
+}
+
+/*
+ * Desabilitado: apagado, sem brilho, e o motivo em texto perto (quem usa).
+ * Ocupado (`aria-busy`) também não aceita clique, mas fica aceso: o texto
+ * diz o que está acontecendo.
+ */
+.button:disabled,
+.button[aria-disabled="true"]:not([aria-busy="true"]) {
+  --button-glow: 0 0 transparent;
+
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+.button[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* Menos movimento: o clique não desloca o botão. */
+@media (prefers-reduced-motion: reduce) {
+  .primary:active:not(:disabled, [aria-disabled="true"]) {
+    translate: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .button:disabled,
+  .button[aria-disabled="true"]:not([aria-busy="true"]) {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

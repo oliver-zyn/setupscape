@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type KeyboardEvent, type RefObject } from "react";
+import { Button } from "@/components/ui/Button";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { CategoryId } from "@/lib/catalog/categories";
 import { MAX_SEARCH_TEXT_LENGTH } from "@/lib/catalog/repository";
@@ -89,9 +90,9 @@ export function ProductSearch({
         <h4 id={ids.title} className={styles.title}>
           {title}
         </h4>
-        <button type="button" className={panel.textButton} onClick={onClose}>
+        <Button variant="ghost" size="compact" onClick={onClose}>
           Cancelar
-        </button>
+        </Button>
       </div>
       {hasTabs && (
         <CategoryTabs

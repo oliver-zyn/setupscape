@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { SiteHeader } from "@/components/auth/SiteHeader";
-import shareStyles from "@/components/share/share.module.css";
+import { ButtonLink } from "@/components/ui/Button";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import styles from "./not-found.module.css";
 
@@ -22,9 +21,9 @@ export default function NotFound() {
           <p className={styles.lead}>
             O endereço pode estar errado ou a página saiu do ar. Que tal montar um setup?
           </p>
-          <Link href="/" className={shareStyles.primaryButton}>
+          <ButtonLink href="/" variant="primary">
             Ir para a página inicial
-          </Link>
+          </ButtonLink>
         </section>
       </main>
       <SiteFooter />

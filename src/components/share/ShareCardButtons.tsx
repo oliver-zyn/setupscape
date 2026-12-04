@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
 import {
   CARD_ERROR_MESSAGE,
   cardHint,
@@ -74,19 +75,18 @@ export function ShareCardButtons({ slug, title, link, parts }: ShareCardButtonsP
       </h2>
       <div className={styles.actions}>
         {SHARE_CARD_FORMAT_IDS.map((format) => (
-          <button
+          <Button
             key={format}
-            type="button"
-            className={styles.secondaryButton}
+            variant="secondary"
             disabled={snapshot === null}
+            loading={status.kind === "generating" && status.format === format}
+            loadingText="Gerando…"
             aria-disabled={status.kind === "generating" || undefined}
             aria-describedby={hintId}
             onClick={() => download(format)}
           >
-            {status.kind === "generating" && status.format === format
-              ? "Gerando…"
-              : `Baixar card (${format})`}
-          </button>
+            {`Baixar card (${format})`}
+          </Button>
         ))}
       </div>
       <p id={hintId} className={styles.hint}>

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Button } from "@/components/ui/Button";
 import type { PublicProduct } from "@/lib/catalog/api";
 import { describeResults } from "@/lib/panel/search";
 import panel from "./panel.module.css";
@@ -55,9 +56,9 @@ export function SearchResults({ search, chosenIds, describedBy, onChoose }: Sear
       {search.error && (
         <div className={panel.errorBox}>
           <p role="alert">{search.error}</p>
-          <button type="button" className={panel.secondaryButton} onClick={search.retry}>
+          <Button variant="secondary" onClick={search.retry}>
             Tentar de novo
-          </button>
+          </Button>
         </div>
       )}
       {count > 0 && (
@@ -75,14 +76,14 @@ export function SearchResults({ search, chosenIds, describedBy, onChoose }: Sear
         </ul>
       )}
       {search.hasMore && (
-        <button
-          type="button"
-          className={panel.secondaryButton}
-          aria-disabled={search.loadingMore}
-          onClick={search.loadingMore ? undefined : loadMore}
+        <Button
+          variant="secondary"
+          loading={search.loadingMore}
+          loadingText="Carregando…"
+          onClick={loadMore}
         >
-          {search.loadingMore ? "Carregando…" : "Carregar mais"}
-        </button>
+          Carregar mais
+        </Button>
       )}
       {search.moreError && (
         <p className={panel.error} role="alert">

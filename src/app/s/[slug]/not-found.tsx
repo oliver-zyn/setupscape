@@ -1,5 +1,4 @@
-import Link from "next/link";
-import shareStyles from "@/components/share/share.module.css";
+import { ButtonLink } from "@/components/ui/Button";
 import styles from "./page.module.css";
 
 /** Slug que não existe, inválido ou de setup sem conta que passou dos 7 dias. */
@@ -13,9 +12,9 @@ export default function SharedSetupNotFound() {
         <p className={styles.lead}>
           Links de setups salvos sem conta valem por 7 dias. Com conta, o link fica salvo.
         </p>
-        <Link href="/" className={shareStyles.primaryButton}>
+        <ButtonLink href="/" variant="primary">
           Montar um setup
-        </Link>
+        </ButtonLink>
       </section>
     </main>
   );

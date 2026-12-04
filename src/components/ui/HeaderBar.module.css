@@ -25,17 +25,6 @@
   min-width: 0;
 }
 
-/* O wordmark novo é da T62; por ora, o nome do site em texto. */
-.brand {
-  border-radius: var(--radius-control);
-  color: var(--color-text);
-  font-size: var(--text-body);
-  font-weight: 700;
-  line-height: var(--leading-tight);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
 .tools {
   display: flex;
   align-items: center;
@@ -43,13 +32,19 @@
   min-width: 0;
 }
 
-/* Celular: menu, nome, tema, conta e salvar cabem em 360 px com respiros menores. */
+/*
+ * Celular: menu, nome, tema, conta e salvar cabem em 360 px com respiros
+ * menores, e os botões de texto do cabeçalho com menos recheio dos lados.
+ */
 @media (width < 900px) {
   .header {
+    gap: var(--space-s);
     padding-right: var(--space-s);
   }
 
   .tools {
+    --button-padding: var(--space-s) var(--space-m);
+
     gap: var(--space-xs);
   }
 }

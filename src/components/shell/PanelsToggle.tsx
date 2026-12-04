@@ -1,6 +1,6 @@
 import type { Ref } from "react";
+import { Button } from "@/components/ui/Button";
 import { PANELS_SHORTCUT, panelsToggleLabel } from "@/lib/ui/panels";
-import styles from "./PanelsToggle.module.css";
 
 interface PanelsToggleProps {
   /** Painéis (ou a gaveta, no celular) à mostra. */
@@ -19,32 +19,34 @@ interface PanelsToggleProps {
 export function PanelsToggle({ expanded, controls, onToggle, ref }: PanelsToggleProps) {
   const label = panelsToggleLabel(expanded);
   return (
-    <button
+    <Button
       ref={ref}
-      type="button"
-      className={styles.toggle}
+      variant="ghost"
+      icon={<MenuIcon />}
       aria-label={label}
       aria-expanded={expanded}
       aria-controls={controls}
       aria-keyshortcuts={PANELS_SHORTCUT}
       title={`${label} (${PANELS_SHORTCUT})`}
       onClick={onToggle}
-    >
-      <svg {...ICON_PROPS}>
-        <path d="M4 7h16M4 12h16M4 17h16" />
-      </svg>
-    </button>
+    />
   );
 }
 
-const ICON_PROPS = {
-  width: 20,
-  height: 20,
-  viewBox: "0 0 24 24",
-  fill: "none",
-  stroke: "currentColor",
-  strokeWidth: 1.75,
-  strokeLinecap: "round",
-  "aria-hidden": true,
-  focusable: false,
-} as const;
+function MenuIcon() {
+  return (
+    <svg
+      width={20}
+      height={20}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </svg>
+  );
+}

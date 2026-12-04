@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, type ReactNode, type Ref } from "react";
+import { Button } from "@/components/ui/Button";
 import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { categoryName } from "@/lib/panel/categories";
@@ -107,14 +108,13 @@ export function ChoiceCard({
       ) : (
         <>
           <div className={panel.actions}>
-            <button ref={triggerRef} type="button" className={panel.button} onClick={openSearch}>
+            <Button ref={triggerRef} variant="secondary" onClick={openSearch}>
               {action}
               <span className={panel.visuallyHidden}> {name}</span>
-            </button>
+            </Button>
             {produtoId !== undefined && (
-              <button
-                type="button"
-                className={panel.secondaryButton}
+              <Button
+                variant="ghost"
                 aria-describedby={removeNotice ? noticeId : undefined}
                 onClick={remove}
               >
@@ -124,7 +124,7 @@ export function ChoiceCard({
                     <span className={panel.visuallyHidden}> {name}</span>
                   </>
                 )}
-              </button>
+              </Button>
             )}
           </div>
           {produtoId !== undefined && removeNotice && (

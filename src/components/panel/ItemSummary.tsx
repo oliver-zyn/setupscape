@@ -1,5 +1,6 @@
 import type { PublicProduct } from "@/lib/catalog/api";
 import { displayName, productLine } from "@/lib/catalog/display";
+import { isMeasure } from "@/lib/ui/measure";
 import panel from "./panel.module.css";
 
 interface ItemSummaryProps {
@@ -25,7 +26,9 @@ export function ItemSummary({ product, loading }: ItemSummaryProps) {
       {specs.length > 0 && (
         <ul className={panel.specs} aria-label="Especificações">
           {specs.map((spec) => (
-            <li key={spec}>{spec}</li>
+            <li key={spec} className={isMeasure(spec) ? panel.measure : undefined}>
+              {spec}
+            </li>
           ))}
         </ul>
       )}

@@ -12,6 +12,7 @@ import {
   type SaveSetupState,
   type SaveSetupStatus,
 } from "@/lib/setups/save-form";
+import { Button } from "@/components/ui/Button";
 import { SETUP_TITLE_MAX_LENGTH } from "@/lib/setups/title";
 import { useSceneStore, useSceneStoreApi } from "@/store/SceneStoreProvider";
 import styles from "./share.module.css";
@@ -99,14 +100,16 @@ export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
       <p id={hintId} className={styles.hint}>
         {saveHint(empty, signedIn)}
       </p>
-      <button
+      <Button
         type="submit"
-        className={styles.primaryButton}
-        disabled={empty || pending}
+        variant="primary"
+        disabled={empty}
+        loading={pending}
+        loadingText="Criando link…"
         aria-describedby={hintId}
       >
-        {pending ? "Criando link…" : "Criar link"}
-      </button>
+        Criar link
+      </Button>
       <p id={errorId} className={styles.error} role="alert">
         {status === "idle" ? "" : SAVE_SETUP_MESSAGES[status]}
       </p>

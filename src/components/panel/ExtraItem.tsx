@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/Button";
 import { CATEGORIES } from "@/lib/catalog/categories";
 import { displayName } from "@/lib/catalog/display";
 import { ITEM_SWATCHES, originalItemColor } from "@/lib/panel/colors";
@@ -42,10 +43,10 @@ export function ExtraItem({ produtoId, productsLoading, onRemove }: ExtraItemPro
         onReset={() => setExtraColor(produtoId, null)}
       />
       <div className={panel.actions}>
-        <button type="button" className={panel.secondaryButton} onClick={() => onRemove(produtoId)}>
+        <Button variant="ghost" onClick={() => onRemove(produtoId)}>
           Remover
           <span className={panel.visuallyHidden}> {name}</span>
-        </button>
+        </Button>
       </div>
     </div>
   );
