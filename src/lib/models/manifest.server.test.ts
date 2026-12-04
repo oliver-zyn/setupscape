@@ -2,8 +2,6 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadModelManifest } from "./manifest.server";
 
-vi.mock("server-only", () => ({}));
-
 const readFile = vi.hoisted(() => vi.fn<(file: string) => Promise<string>>());
 vi.mock("node:fs/promises", () => ({ readFile }));
 
