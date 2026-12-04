@@ -25,10 +25,23 @@ import {
 import { prefersReducedMotion } from "./motion";
 import { ProceduralEnvironment } from "./ProceduralEnvironment";
 
-/** Sol pela frente, à direita e acima: ilumina as duas paredes e a mesa. */
-const KEY_POSITION: Vec3 = [0.8, 3.6, 2.4];
-/** Preenchimento do lado da janela (esquerda), sem sombra. */
-const FILL_POSITION: Vec3 = [-3, 2.2, 2.6];
+/**
+ * Sol pela frente, à direita e acima. Menos alto que antes (cerca de 43° em
+ * vez de 55°): bate quase igual no chão e na parede de fundo, e o chão perto
+ * da câmera não estoura ao lado da parede escura.
+ */
+const KEY_POSITION: Vec3 = [1, 2.9, 3];
+/**
+ * Preenchimento quase horizontal pela frente e pela direita, sem sombra:
+ * clareia as duas paredes e o lado das peças virado para a câmera (o encosto
+ * da cadeira) quase sem somar luz no chão.
+ */
+const FILL_POSITION: Vec3 = [1.2, 0.15, 3];
+/**
+ * Recorte pela esquerda e por trás, baixo, sem sombra: desenha a quina e o
+ * topo da cadeira contra a parede. Não alcança as paredes, viradas para +X e +Z.
+ */
+const RIM_POSITION: Vec3 = [-3, 0.8, -1.5];
 /** Metade do lado da área com sombra: mesa, cadeira e extras do chão. */
 const SHADOW_EXTENT = 1.8;
 
@@ -83,6 +96,7 @@ export function SceneLighting({ mode, shadowMapSize, onApply }: SceneLightingPro
   const ambient = useRef<HemisphereLight>(null);
   const key = useRef<DirectionalLight>(null);
   const fill = useRef<DirectionalLight>(null);
+  const rim = useRef<DirectionalLight>(null);
   const glowScreen = useRef<PointLight>(null);
   const glowRgb = useRef<PointLight>(null);
   const glowLed = useRef<PointLight>(null);
@@ -120,6 +134,7 @@ export function SceneLighting({ mode, shadowMapSize, onApply }: SceneLightingPro
     }
     applyLight(key.current, preset.key);
     applyLight(fill.current, preset.fill);
+    applyLight(rim.current, preset.rim);
     scene.environmentIntensity = preset.environmentIntensity;
     onApply?.(preset);
     glowSync.current ??= createGlowSyncState();
@@ -151,6 +166,7 @@ export function SceneLighting({ mode, shadowMapSize, onApply }: SceneLightingPro
         shadow-radius={5}
       />
       <directionalLight ref={fill} position={FILL_POSITION} />
+      <directionalLight ref={rim} position={RIM_POSITION} />
       <pointLight ref={glowScreen} intensity={0} distance={GLOW_DISTANCE} />
       <pointLight ref={glowRgb} intensity={0} distance={GLOW_DISTANCE} />
       <pointLight ref={glowLed} intensity={0} distance={GLOW_DISTANCE} />

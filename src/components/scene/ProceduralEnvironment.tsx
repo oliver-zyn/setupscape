@@ -6,20 +6,27 @@ import { memo } from "react";
 const QUARTER_TURN = Math.PI / 2;
 /** Mapa pequeno: só dá reflexos suaves, sem detalhe. */
 const RESOLUTION = 64;
+/**
+ * Fundo cinza do mapa: todo material ganha um pouco de reflexo e de luz
+ * difusa de todos os lados. O tom neutro do canvas tira do preto um degrau
+ * pensado para esse reflexo; sem ele, parede e cadeira escuras viravam preto.
+ */
+const BASE_ARGS: [string] = ["#c8ccd4"];
 
 /**
  * Reflexos da cena feitos na hora, sem HDRI nem preset (que baixariam da
- * internet): um teto claro, a janela fria à esquerda e um painel morno pela
- * frente, desenhados uma vez num mapa pequeno. A força vem do estado da luz
- * (`scene.environmentIntensity`). Memorizado: o Environment redesenha o mapa
- * sempre que os filhos mudam.
+ * internet): um fundo cinza, um teto suave, a janela fria à esquerda e um
+ * painel morno pela frente, desenhados uma vez num mapa pequeno. A força vem
+ * do estado da luz (`scene.environmentIntensity`). Memorizado: o Environment
+ * redesenha o mapa sempre que os filhos mudam.
  */
 export const ProceduralEnvironment = memo(function ProceduralEnvironment() {
   return (
     <Environment frames={1} resolution={RESOLUTION}>
+      <color attach="background" args={BASE_ARGS} />
       <Lightformer
         form="rect"
-        intensity={1.2}
+        intensity={0.5}
         color="#ffffff"
         position={[0, 5, 0]}
         rotation-x={QUARTER_TURN}

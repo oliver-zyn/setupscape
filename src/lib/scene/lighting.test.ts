@@ -70,6 +70,7 @@ function presetColors(): string[] {
     preset.ambient.ground,
     preset.key.color,
     preset.fill.color,
+    preset.rim.color,
     ...Object.values(preset.emissive).map((setting) => setting.color),
     ...Object.values(preset.glow).map((setting) => setting.color),
   ]);
@@ -86,10 +87,18 @@ describe("modos de luz", () => {
 });
 
 describe("presets", () => {
-  it("a noite tem menos luz de ambiente, principal e reflexo que o dia", () => {
-    expect(night.ambient.intensity).toBeLessThan(day.ambient.intensity / 2);
+  it("a noite tem menos luz de ambiente, principal, reflexo e recorte que o dia", () => {
+    // De dia, o ambiente vem sobretudo dos reflexos (fundo cinza do mapa).
+    expect(night.ambient.intensity).toBeLessThanOrEqual(day.ambient.intensity);
+    expect(night.environmentIntensity).toBeLessThan(day.environmentIntensity / 4);
     expect(night.key.intensity).toBeLessThan(day.key.intensity / 4);
-    expect(night.environmentIntensity).toBeLessThan(day.environmentIntensity);
+    expect(night.rim.intensity).toBeLessThan(day.rim.intensity / 4);
+  });
+
+  it("de dia o sol não domina: preenchimento e recorte somam perto dele, para a cadeira e a parede não sumirem", () => {
+    expect(day.fill.intensity).toBeGreaterThan(day.key.intensity);
+    expect(day.rim.intensity).toBeGreaterThan(day.key.intensity);
+    expect(day.key.intensity).toBeLessThan(2.5);
   });
 
   it("à noite telas, RGB e luminária brilham mais e acendem a luz de brilho", () => {
@@ -107,6 +116,10 @@ describe("presets", () => {
       expect(preset.emissive.rgb.color).toBe("#3d5afe");
       expect(preset.emissive.led.color).toBe("#fff1d6");
     }
+  });
+
+  it("o fundo de dia é o hex que a regressão visual (e2e) procura nas bordas", () => {
+    expect(day.background).toBe("#f4f4f2");
   });
 
   it("a janela é clara de dia e escura à noite", () => {
@@ -156,6 +169,8 @@ describe("transição", () => {
   it("no meio, mistura intensidades e cores de todas as luzes", () => {
     const half = mixPresets(day, night, 0.5);
     expect(half.key.intensity).toBeCloseTo((day.key.intensity + night.key.intensity) / 2);
+    expect(half.rim.intensity).toBeCloseTo((day.rim.intensity + night.rim.intensity) / 2);
+    expect(half.rim.color).toBe(mixColor(day.rim.color, night.rim.color, 0.5));
     expect(half.ambient.intensity).toBeCloseTo((day.ambient.intensity + night.ambient.intensity) / 2);
     expect(half.environmentIntensity).toBeCloseTo(
       (day.environmentIntensity + night.environmentIntensity) / 2,

@@ -25,12 +25,20 @@ async function useDayAndLowQuality(page: Page) {
 }
 
 /**
- * O fundo da cena de dia (`LIGHTING_PRESETS.day.background`) sai na tela como
- * um cinza-claro neutro. Nada do quarto tem essa cor: o chão e o rodapé são
- * quentes, a parede é escura e o vidro da janela, azulado.
+ * O fundo da cena de dia como sai na tela (`LIGHTING_PRESETS.day.background`,
+ * #f4f4f2; um teste de unidade da luz confere o hex): na qualidade Baixa, sem
+ * compositor, o three.js limpa o canvas com essa cor em sRGB, sem tone
+ * mapping. Um pixel só conta como fundo a poucos níveis dela em cada canal: o
+ * rodapé e o chão claros, mesmo quase neutros sob a luz do dia, ficam longe.
+ * Importar o preset aqui traria o three.js para o Node dos testes.
  */
-function looksLikeDayBackground([red = 0, green = 0, blue = 0]: number[]): boolean {
-  return Math.min(red, green, blue) >= 200 && Math.max(red, green, blue) - Math.min(red, green, blue) <= 6;
+const DAY_BACKGROUND = [0xf4, 0xf4, 0xf2];
+const BACKGROUND_TOLERANCE = 3;
+
+function looksLikeDayBackground(pixel: number[]): boolean {
+  return DAY_BACKGROUND.every(
+    (channel, index) => Math.abs((pixel[index] ?? 0) - channel) <= BACKGROUND_TOLERANCE,
+  );
 }
 
 /** Pixels das bordas abertas do quarto (em cima, à direita e embaixo) com a cor do fundo. */

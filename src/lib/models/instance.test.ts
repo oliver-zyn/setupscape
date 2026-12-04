@@ -14,6 +14,8 @@ import {
   applyPartVisibility,
   createModelInstance,
   disposeModelInstance,
+  FIXED_LUMINANCE_FLOOR,
+  liftToLuminance,
 } from "./instance";
 
 const GLB_PAINT = "#101114";
@@ -145,6 +147,105 @@ describe("createModelInstance", () => {
   });
 });
 
+/** Luminância linear (Rec. 709), a mesma do piso. */
+function luminance({ r, g, b }: Color): number {
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Cena parecida com a da `chair_gaming`: estofado, miolo e rodas escuros, base cinza. */
+function chairScene() {
+  const geometry = new BoxGeometry();
+  const paint = new MeshStandardMaterial({ name: "paint_main", color: "#1e1f24" });
+  const insert = new MeshStandardMaterial({ name: "chair_gaming_insert", color: "#0b0c0f" });
+  const base = new MeshStandardMaterial({ name: "chair_gaming_base", color: "#8a8d93" });
+  const led = new MeshStandardMaterial({ name: "emissive_led", color: "#0b0c0f" });
+  const scene = new Group();
+  scene.add(
+    new Mesh(geometry, paint),
+    new Mesh(geometry, insert),
+    new Mesh(geometry, [insert, base]),
+    new Mesh(geometry, base),
+    new Mesh(geometry, led),
+  );
+  return { scene, paint, insert, base, led };
+}
+
+describe("liftToLuminance", () => {
+  it("clareia a cor escura até o piso, no mesmo tom", () => {
+    const color = new Color("#0b0c0f");
+    const ratio = color.b / color.r;
+    liftToLuminance(color, 0.025);
+    expect(luminance(color)).toBeCloseTo(0.025, 6);
+    expect(color.b / color.r).toBeCloseTo(ratio, 6);
+  });
+
+  it("não mexe na cor que já passa do piso e põe cinza no preto", () => {
+    const light = new Color("#8a8d93");
+    liftToLuminance(light, 0.025);
+    expect(hex(light)).toBe("#8a8d93");
+    const black = new Color(0, 0, 0);
+    liftToLuminance(black, 0.025);
+    expect([black.r, black.g, black.b]).toEqual([0.025, 0.025, 0.025]);
+  });
+
+  it("nenhum canal passa de 1, nem num azul puro bem escuro", () => {
+    const blue = new Color(0, 0, 0.001);
+    liftToLuminance(blue, 0.0722);
+    expect(blue.b).toBeCloseTo(1, 6);
+    expect(blue.r).toBe(0);
+  });
+});
+
+describe("createModelInstance com piso de luminância", () => {
+  it("só a cadeira tem piso", () => {
+    expect(Object.keys(FIXED_LUMINANCE_FLOOR)).toEqual(["chair"]);
+  });
+
+  it("clareia os fixos escuros numa cópia da instância e deixa o GLB, a pintura, o claro e o emissivo", () => {
+    const { scene, insert, base, led } = chairScene();
+    const instance = createModelInstance(scene, { castShadow: true, fixedLuminanceFloor: 0.025 });
+
+    const [liftedInsert] = materialNamed(instance.root, "chair_gaming_insert");
+    expect(liftedInsert).not.toBe(insert);
+    expect(luminance((liftedInsert as MeshStandardMaterial).color)).toBeCloseTo(0.025, 6);
+    expect(hex(insert.color)).toBe("#0b0c0f");
+    // A mesma cópia nas malhas que dividem o material, também dentro de listas.
+    expect(new Set(materialNamed(instance.root, "chair_gaming_insert")).size).toBe(1);
+    expect(instance.lifted).toEqual([liftedInsert]);
+    expect(materialNamed(instance.root, "chair_gaming_base").every((material) => material === base)).toBe(true);
+    expect(materialNamed(instance.root, "emissive_led")).toEqual([led]);
+    expect(hex(paintOf(instance.root).color)).toBe("#1e1f24");
+  });
+
+  it("vidro escuro (transparente) não é clareado", () => {
+    const glass = new MeshStandardMaterial({
+      name: "chair_glass",
+      color: "#050505",
+      transparent: true,
+      opacity: 0.4,
+    });
+    const scene = new Group().add(new Mesh(new BoxGeometry(), glass));
+    const instance = createModelInstance(scene, { castShadow: true, fixedLuminanceFloor: 0.025 });
+    expect(instance.lifted).toEqual([]);
+    expect(materialNamed(instance.root, "chair_glass")[0]).toBe(glass);
+    expect(hex(glass.color)).toBe("#050505");
+  });
+
+  it("sem piso, nenhum fixo é copiado", () => {
+    const { scene, insert } = chairScene();
+    const instance = createModelInstance(scene, { castShadow: true });
+    expect(instance.lifted).toEqual([]);
+    expect(materialNamed(instance.root, "chair_gaming_insert")[0]).toBe(insert);
+  });
+
+  it("a pintura escolhida escura não é clareada", () => {
+    const { scene } = chairScene();
+    const instance = createModelInstance(scene, { castShadow: true, fixedLuminanceFloor: 0.025 });
+    applyPaintColor(instance, "#0b0c0f");
+    expect(hex(paintOf(instance.root).color)).toBe("#0b0c0f");
+  });
+});
+
 describe("applyPaintColor", () => {
   it("pinta uma instância sem mudar a outra nem o GLB", () => {
     const { scene, paint } = caseScene();
@@ -255,6 +356,20 @@ describe("disposeModelInstance", () => {
     disposeModelInstance(instance);
 
     expect(disposed).toHaveBeenCalledTimes(1);
+  });
+
+  it("libera as cópias clareadas e não o material do GLB", () => {
+    const { scene, insert } = chairScene();
+    const instance = createModelInstance(scene, { castShadow: true, fixedLuminanceFloor: 0.025 });
+    const liftedDisposed = vi.fn();
+    const sourceDisposed = vi.fn();
+    instance.lifted[0]?.addEventListener("dispose", liftedDisposed);
+    insert.addEventListener("dispose", sourceDisposed);
+
+    disposeModelInstance(instance);
+
+    expect(liftedDisposed).toHaveBeenCalledTimes(1);
+    expect(sourceDisposed).not.toHaveBeenCalled();
   });
 
   it("não libera a geometria compartilhada nem a pintura de outra instância", () => {

@@ -14,6 +14,7 @@ import {
   applyPartVisibility,
   createModelInstance,
   disposeModelInstance,
+  FIXED_LUMINANCE_FLOOR,
 } from "@/lib/models/instance";
 import type { ModelEntry } from "@/lib/models/manifest";
 import { acceptsColor, modelUrl } from "@/lib/models/params";
@@ -109,9 +110,10 @@ function LoadedModel({
 }: LoadedModelProps) {
   const { scene } = useModelGltf(modelUrl(model));
   const invalidate = useThree((state) => state.invalidate);
+  const fixedLuminanceFloor = FIXED_LUMINANCE_FLOOR[model.category];
   const instance = useMemo(
-    () => createModelInstance(scene, { castShadow }),
-    [scene, castShadow],
+    () => createModelInstance(scene, { castShadow, fixedLuminanceFloor }),
+    [scene, castShadow, fixedLuminanceFloor],
   );
   const paint = acceptsColor(model) ? color : undefined;
 

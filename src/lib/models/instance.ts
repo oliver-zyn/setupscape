@@ -1,5 +1,6 @@
 import { Box3, Matrix4, type Color, type Material, type Mesh, type Object3D, type Quaternion, type Vector3 } from "three";
-import { PAINT_MATERIAL_NAME } from "./contract";
+import { EMISSIVE_PREFIX } from "@/lib/scene/lighting";
+import { PAINT_MATERIAL_NAME, type ModelCategory } from "./contract";
 
 type ColoredMaterial = Material & { color: Color };
 
@@ -13,38 +14,71 @@ interface PaintMaterial {
 export interface ModelInstance {
   root: Object3D;
   paints: readonly PaintMaterial[];
+  /** Cópias clareadas dos materiais fixos escuros (`fixedLuminanceFloor`). */
+  lifted: readonly Material[];
 }
 
 export interface CreateModelInstanceOptions {
   /** Falso para peças que só recebem sombra, como o quarto. */
   castShadow: boolean;
+  /**
+   * Luminância linear mínima dos materiais fixos opacos (nem `paint_main`,
+   * que é a cor escolhida, nem `emissive_*`). Sem ela, ficam como no GLB.
+   */
+  fixedLuminanceFloor?: number;
 }
+
+/**
+ * Piso de luminância dos materiais fixos, por categoria (`FIXED_LUMINANCE_FLOOR`).
+ * Só a cadeira: o miolo do assento e do encosto, a malha, o estofado e as
+ * rodas saem do GLB quase pretos (#0b0c0f e #1e1f24) e, de dia, viravam uma
+ * silhueta. Com o piso, ficam num grafite (~#2a2c32), no mesmo tom.
+ */
+export const FIXED_LUMINANCE_FLOOR: Readonly<Partial<Record<ModelCategory, number>>> = {
+  chair: 0.025,
+};
 
 /**
  * Clona a cena do GLB para uma instância. Geometrias e materiais fixos são
  * compartilhados com o original; `paint_main` ganha uma cópia por instância,
- * para duas instâncias não dividirem a cor. Malha transparente (vidro) não
- * projeta nem recebe sombra; as opacas recebem e projetam, se pedido.
+ * para duas instâncias não dividirem a cor, e o material fixo mais escuro que
+ * `fixedLuminanceFloor` ganha uma cópia clareada. Malha transparente (vidro)
+ * não projeta nem recebe sombra; as opacas recebem e projetam, se pedido.
  */
 export function createModelInstance(
   source: Object3D,
-  { castShadow }: CreateModelInstanceOptions,
+  { castShadow, fixedLuminanceFloor = 0 }: CreateModelInstanceOptions,
 ): ModelInstance {
   const root = source.clone(true);
-  const copies = new Map<Material, ColoredMaterial>();
+  const copies = new Map<Material, Material>();
   const paints: PaintMaterial[] = [];
+  const lifted: Material[] = [];
 
-  function paintCopy(material: Material): Material {
-    if (material.name !== PAINT_MATERIAL_NAME || !hasColor(material)) {
-      return material;
-    }
+  function instanceMaterial(material: Material): Material {
     let copy = copies.get(material);
     if (!copy) {
-      copy = material.clone();
+      copy = copyFor(material);
       copies.set(material, copy);
-      paints.push({ material: copy, original: copy.color.clone() });
     }
     return copy;
+  }
+
+  function copyFor(material: Material): Material {
+    if (!hasColor(material)) {
+      return material;
+    }
+    if (material.name === PAINT_MATERIAL_NAME) {
+      const paint = material.clone();
+      paints.push({ material: paint, original: paint.color.clone() });
+      return paint;
+    }
+    if (isLiftable(material, fixedLuminanceFloor)) {
+      const fixed = material.clone();
+      liftToLuminance(fixed.color, fixedLuminanceFloor);
+      lifted.push(fixed);
+      return fixed;
+    }
+    return material;
   }
 
   root.traverse((object) => {
@@ -52,14 +86,48 @@ export function createModelInstance(
       return;
     }
     object.material = Array.isArray(object.material)
-      ? object.material.map(paintCopy)
-      : paintCopy(object.material);
+      ? object.material.map(instanceMaterial)
+      : instanceMaterial(object.material);
     const opaque = !materialsOf(object).some((material) => material.transparent);
     object.castShadow = castShadow && opaque;
     object.receiveShadow = opaque;
   });
 
-  return { root, paints };
+  return { root, paints, lifted };
+}
+
+/** Material fixo, opaco, sem brilho próprio e mais escuro que o piso. */
+function isLiftable(material: ColoredMaterial, floor: number): boolean {
+  return (
+    floor > 0 &&
+    !material.transparent &&
+    !material.name.startsWith(EMISSIVE_PREFIX) &&
+    luminanceOf(material.color) < floor
+  );
+}
+
+/** Luminância de uma cor linear (Rec. 709). */
+function luminanceOf({ r, g, b }: Color): number {
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Clareia a cor (linear) até a luminância `floor`, multiplicando os três
+ * canais juntos para manter o tom; preto vira cinza. Cor já acima fica igual.
+ * Com piso até 0,0722, nenhum canal passa de 1.
+ */
+export function liftToLuminance(color: Color, floor: number): void {
+  const luminance = luminanceOf(color);
+  if (luminance >= floor) {
+    return;
+  }
+  if (luminance <= 0) {
+    color.r = floor;
+    color.g = floor;
+    color.b = floor;
+    return;
+  }
+  color.multiplyScalar(floor / luminance);
 }
 
 /** Pinta o `paint_main` da instância; sem cor, volta à cor do GLB. */
@@ -177,9 +245,12 @@ function localBox(node: Object3D): Box3 {
   return box;
 }
 
-/** Libera só as cópias de `paint_main`: o resto é do cache do GLB. */
+/** Libera só as cópias da instância (pintura e clareadas): o resto é do cache do GLB. */
 export function disposeModelInstance(instance: ModelInstance): void {
   for (const { material } of instance.paints) {
+    material.dispose();
+  }
+  for (const material of instance.lifted) {
     material.dispose();
   }
 }

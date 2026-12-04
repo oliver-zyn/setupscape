@@ -76,8 +76,13 @@ export interface LightingPreset {
   ambient: { sky: string; ground: string; intensity: number };
   /** Luz principal, com sombra. */
   key: LightSetting;
-  /** Preenchimento do lado da janela, sem sombra. */
+  /** Preenchimento quase horizontal pela frente, sem sombra: clareia as paredes. */
   fill: LightSetting;
+  /**
+   * Recorte (rim), sem sombra: vem da esquerda e de trás, baixo, e desenha o
+   * contorno das peças escuras (a cadeira) contra a parede, sem bater nela.
+   */
+  rim: LightSetting;
   /** Reflexos dos painéis de luz procedurais (`scene.environmentIntensity`). */
   environmentIntensity: number;
   /**
@@ -102,17 +107,19 @@ const RGB_COLOR = "#3d5afe";
 const LED_COLOR = "#fff1d6";
 
 /**
- * Dia: sol morno pela frente, preenchimento frio da janela e janela clara;
- * ambiente um pouco abaixo do sol, para as sombras darem volume.
+ * Dia: sol morno pela frente, preenchimento frio nas paredes, recorte na
+ * cadeira, reflexos com fundo cinza e janela clara; o sol fica acima do
+ * resto, para as sombras darem volume, mas sem estourar o chão.
  * Noite: ambiente azul e baixo, telas, RGB e luminária em destaque.
  */
 export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = {
   day: {
     background: "#f4f4f2",
-    ambient: { sky: "#eef1ff", ground: "#c9a98a", intensity: 0.92 },
-    key: { color: "#ffd6a8", intensity: 3 },
-    fill: { color: "#c6d6ff", intensity: 0.55 },
-    environmentIntensity: 0.5,
+    ambient: { sky: "#eef1ff", ground: "#c9a98a", intensity: 0.45 },
+    key: { color: "#ffd6a8", intensity: 1.9 },
+    fill: { color: "#d8e0f0", intensity: 2.5 },
+    rim: { color: "#e6ecff", intensity: 2.8 },
+    environmentIntensity: 0.7,
     bloom: { intensity: 0.15, threshold: 1.6 },
     emissive: {
       screen: { color: SCREEN_COLOR, intensity: 0.35 },
@@ -131,6 +138,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
     ambient: { sky: "#4a5a92", ground: "#1c1826", intensity: 0.45 },
     key: { color: "#8b9fe0", intensity: 0.4 },
     fill: { color: "#6b58b8", intensity: 0.25 },
+    rim: { color: "#8b9fe0", intensity: 0.4 },
     environmentIntensity: 0.12,
     bloom: { intensity: 1.3, threshold: 0.6 },
     emissive: {
@@ -201,6 +209,7 @@ export function mixPresets(
     },
     key: mixSetting(from.key, to.key, progress),
     fill: mixSetting(from.fill, to.fill, progress),
+    rim: mixSetting(from.rim, to.rim, progress),
     environmentIntensity: MathUtils.lerp(
       from.environmentIntensity,
       to.environmentIntensity,
