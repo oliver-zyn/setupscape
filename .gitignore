@@ -33,3 +33,9 @@ npm-debug.log*
 
 BACKLOG*.md
 RELATORIO*.md
+RELATORIO*/
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/

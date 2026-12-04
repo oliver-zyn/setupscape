@@ -129,6 +129,20 @@ Os testes nunca tocam a pasta `.data` real.
 | `public/models` | Modelos GLB e o manifesto |
 | `tools/blender` | Scripts Python que geram os modelos |
 
+## Bibliotecas de terceiros
+
+As bibliotecas da cena e dos testes de ponta a ponta, com a licença de cada uma (conferida no `package.json` de cada pacote):
+
+| Biblioteca | Uso | Licença |
+| --- | --- | --- |
+| `three`, `@react-three/fiber`, `@react-three/drei` | Cena 3D | MIT |
+| `@react-three/postprocessing` | Efeitos (bloom, oclusão ambiente) | MIT |
+| `postprocessing` | Base dos efeitos, exigida pelo pacote acima | Zlib |
+| `n8ao` | Oclusão ambiente, dependência do pacote acima | ISC |
+| `@playwright/test` | Testes de ponta a ponta | Apache-2.0 |
+
+Zlib e ISC são licenças permissivas, como a MIT: permitem uso comercial e só pedem que o aviso de licença não seja removido do código.
+
 ## Dados de peças
 
 Os dados de peças vêm da [buildcores-open-db](https://github.com/buildcores/buildcores-open-db), licença [ODC-By 1.0](https://opendatacommons.org/licenses/by/1-0/). A atribuição fica visível no rodapé do site. A base mudou de licença para conteúdo novo (CC BY-NC-SA 4.0) em outubro de 2026, por isso a importação está fixada no commit `2ec94628fa91bcd175742da900b89d56ddcb810d`, publicado sob ODC-By. Não atualize para commits mais novos sem rever a licença (detalhes no `RELATORIO.md`).
