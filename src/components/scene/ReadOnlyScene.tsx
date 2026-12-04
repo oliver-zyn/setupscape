@@ -4,8 +4,10 @@ import { useMemo, useState } from "react";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { assembleScene } from "@/lib/scene/assembly";
 import { useSceneStore } from "@/store/SceneStoreProvider";
+import { useViewStore } from "@/store/view-store";
 import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "./camera";
 import { CameraViewToggle } from "./CameraViewToggle";
+import { LightingToggle } from "./LightingToggle";
 import { SceneCapture, type SceneSnapshot } from "./SceneCapture";
 import { SceneCanvas } from "./SceneCanvas";
 
@@ -20,13 +22,16 @@ export interface ReadOnlySceneProps {
 
 /**
  * A cena do store sem a camada de edição (sem marcadores nem rótulos), só
- * com a troca de vista da câmera. As peças vêm do cache do store; peça que o
- * catálogo não tem não aparece.
+ * com a troca de vista da câmera e de luz (dia ou noite, guardada no
+ * navegador). As peças vêm do cache do store; peça que o catálogo não tem
+ * não aparece.
  */
 export function ReadOnlyScene({ manifest, onSnapshotReady }: ReadOnlySceneProps) {
   const scene = useSceneStore((state) => state.scene);
   const products = useSceneStore((state) => state.products);
   const [view, setView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
+  const lighting = useViewStore((state) => state.lighting);
+  const setLighting = useViewStore((state) => state.setLighting);
   const assembled = useMemo(
     () => assembleScene(scene, (id) => products.get(id), manifest),
     [scene, products, manifest],
@@ -34,10 +39,17 @@ export function ReadOnlyScene({ manifest, onSnapshotReady }: ReadOnlySceneProps)
 
   return (
     <>
-      <SceneCanvas scene={scene} view={view} manifest={manifest} items={assembled.items}>
+      <SceneCanvas
+        scene={scene}
+        view={view}
+        lighting={lighting}
+        manifest={manifest}
+        items={assembled.items}
+      >
         {onSnapshotReady && <SceneCapture view={view} onReady={onSnapshotReady} />}
       </SceneCanvas>
       <CameraViewToggle value={view} onChange={setView} />
+      <LightingToggle value={lighting} onChange={setLighting} />
     </>
   );
 }

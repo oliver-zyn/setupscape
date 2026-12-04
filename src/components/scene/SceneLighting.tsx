@@ -1,0 +1,187 @@
+"use client";
+
+import { useFrame, useThree } from "@react-three/fiber";
+import { useLayoutEffect, useRef } from "react";
+import type {
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  PointLight,
+  Scene as ThreeScene,
+} from "three";
+import type { Vec3 } from "@/lib/scene/anchors";
+import {
+  createGlowSyncState,
+  DEFAULT_LIGHTING_MODE,
+  LIGHTING_PRESETS,
+  lightingTransitionProgress,
+  mixPresets,
+  syncGlowMaterials,
+  type GlowSyncState,
+  type LightingMode,
+  type LightingPreset,
+  type LightSetting,
+} from "@/lib/scene/lighting";
+import { prefersReducedMotion } from "./motion";
+import { ProceduralEnvironment } from "./ProceduralEnvironment";
+
+/** Sol pela frente, à direita e acima: ilumina as duas paredes e a mesa. */
+const KEY_POSITION: Vec3 = [0.8, 3.6, 2.4];
+/** Preenchimento do lado da janela (esquerda), sem sombra. */
+const FILL_POSITION: Vec3 = [-3, 2.2, 2.6];
+const SHADOW_MAP_SIZE = 1024;
+/** Metade do lado da área com sombra: mesa, cadeira e extras do chão. */
+const SHADOW_EXTENT = 1.8;
+
+type GlowLightKind = keyof LightingPreset["glow"];
+const GLOW_LIGHT_KINDS = ["screen", "rgb", "led"] as const satisfies readonly GlowLightKind[];
+/**
+ * De onde sai a luz de brilho, a partir do centro das malhas que acendem: na
+ * frente da tela, na frente do gabinete e logo abaixo da lâmpada.
+ */
+const GLOW_OFFSETS: Readonly<Record<GlowLightKind, Vec3>> = {
+  screen: [0, 0, 0.22],
+  rgb: [0, 0.05, 0.2],
+  led: [0, -0.08, 0.03],
+};
+/** Alcance das luzes de brilho: só a mesa e a parede perto delas. */
+const GLOW_DISTANCE = 2.5;
+/** Antes dos outros quadros, junto da câmera: a luz já está certa no desenho. */
+const LIGHTING_FRAME_PRIORITY = -1;
+/** Cor inicial do fundo; o quadro põe a do estado de luz antes de desenhar. */
+const BACKGROUND_ARGS: [string] = [LIGHTING_PRESETS[DEFAULT_LIGHTING_MODE].background];
+
+interface Transition {
+  from: LightingPreset;
+  /** Hora do primeiro quadro da troca; nula até ele ser desenhado. */
+  startedAt: number | null;
+}
+
+interface SceneLightingProps {
+  mode: LightingMode;
+  /** Falso desliga a sombra da luz principal (qualidade baixa). */
+  shadowMap: boolean;
+}
+
+/**
+ * Luz da cena: ambiente (céu e chão), principal com sombra, preenchimento,
+ * reflexos procedurais e uma luz de brilho perto da tela, do RGB e da
+ * luminária. Na troca entre dia e noite, mistura os dois estados em uma
+ * animação curta, pedindo um quadro por vez; com menos movimento pedido pelo
+ * sistema, troca direto. Os materiais `emissive_*` seguem a mesma mistura.
+ */
+export function SceneLighting({ mode, shadowMap }: SceneLightingProps) {
+  const invalidate = useThree((state) => state.invalidate);
+  const background = useRef<Color>(null);
+  const ambient = useRef<HemisphereLight>(null);
+  const key = useRef<DirectionalLight>(null);
+  const fill = useRef<DirectionalLight>(null);
+  const glowScreen = useRef<PointLight>(null);
+  const glowRgb = useRef<PointLight>(null);
+  const glowLed = useRef<PointLight>(null);
+  const applied = useRef<LightingPreset | null>(null);
+  const transition = useRef<Transition | null>(null);
+  const glowSync = useRef<GlowSyncState>(null);
+
+  useLayoutEffect(() => {
+    const from = applied.current;
+    transition.current = from && !prefersReducedMotion() ? { from, startedAt: null } : null;
+    invalidate();
+  }, [mode, invalidate]);
+
+  useFrame(({ scene }) => {
+    let preset = LIGHTING_PRESETS[mode];
+    const running = transition.current;
+    if (running) {
+      const now = performance.now();
+      running.startedAt ??= now;
+      const progress = lightingTransitionProgress(now - running.startedAt);
+      preset = mixPresets(running.from, preset, progress);
+      if (progress < 1) {
+        invalidate();
+      } else {
+        transition.current = null;
+      }
+    }
+    applied.current = preset;
+
+    background.current?.set(preset.background);
+    if (ambient.current) {
+      ambient.current.color.set(preset.ambient.sky);
+      ambient.current.groundColor.set(preset.ambient.ground);
+      ambient.current.intensity = preset.ambient.intensity;
+    }
+    applyLight(key.current, preset.key);
+    applyLight(fill.current, preset.fill);
+    scene.environmentIntensity = preset.environmentIntensity;
+    glowSync.current ??= createGlowSyncState();
+    applyGlowLights(scene, preset, glowSync.current, {
+      screen: glowScreen.current,
+      rgb: glowRgb.current,
+      led: glowLed.current,
+    });
+  }, LIGHTING_FRAME_PRIORITY);
+
+  return (
+    <>
+      <color ref={background} attach="background" args={BACKGROUND_ARGS} />
+      <hemisphereLight ref={ambient} />
+      <directionalLight
+        ref={key}
+        position={KEY_POSITION}
+        castShadow={shadowMap}
+        shadow-mapSize={[SHADOW_MAP_SIZE, SHADOW_MAP_SIZE]}
+        shadow-camera-left={-SHADOW_EXTENT}
+        shadow-camera-right={SHADOW_EXTENT}
+        shadow-camera-top={SHADOW_EXTENT}
+        shadow-camera-bottom={-SHADOW_EXTENT}
+        shadow-camera-near={0.5}
+        shadow-camera-far={9}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.02}
+        shadow-radius={5}
+      />
+      <directionalLight ref={fill} position={FILL_POSITION} />
+      <pointLight ref={glowScreen} intensity={0} distance={GLOW_DISTANCE} />
+      <pointLight ref={glowRgb} intensity={0} distance={GLOW_DISTANCE} />
+      <pointLight ref={glowLed} intensity={0} distance={GLOW_DISTANCE} />
+      <ProceduralEnvironment />
+    </>
+  );
+}
+
+function applyLight(light: DirectionalLight | null, setting: LightSetting) {
+  if (light) {
+    light.color.set(setting.color);
+    light.intensity = setting.intensity;
+  }
+}
+
+/**
+ * Ajusta os materiais que acendem e põe cada luz de brilho perto deles. As
+ * três luzes existem sempre (trocar o número de luzes recompila os
+ * materiais); sem a peça que acende, a luz dela fica apagada.
+ */
+function applyGlowLights(
+  scene: ThreeScene,
+  preset: LightingPreset,
+  state: GlowSyncState,
+  lights: Readonly<Record<GlowLightKind, PointLight | null>>,
+) {
+  const centers = syncGlowMaterials(scene, preset, state);
+  for (const kind of GLOW_LIGHT_KINDS) {
+    const light = lights[kind];
+    if (!light) {
+      continue;
+    }
+    const center = centers[kind];
+    if (!center) {
+      light.intensity = 0;
+      continue;
+    }
+    const [dx, dy, dz] = GLOW_OFFSETS[kind];
+    light.position.set(center.x + dx, center.y + dy, center.z + dz);
+    light.color.set(preset.glow[kind].color);
+    light.intensity = preset.glow[kind].intensity;
+  }
+}

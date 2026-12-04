@@ -1,7 +1,7 @@
 import { OrthographicCamera, PerspectiveCamera, Scene } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CAMERA_VIEWS, fitVerticalFov } from "./camera";
-import { drawSnapshot, type SnapshotRenderer } from "./snapshot";
+import { drawSnapshot, type SnapshotComposer, type SnapshotRenderer } from "./snapshot";
 
 /** Renderer falso: guarda tamanho e densidade e anota cada desenho. */
 function fakeRenderer(renderImpl: (call: number) => void = () => {}) {
@@ -323,5 +323,31 @@ describe("drawSnapshot: câmera", () => {
     expect(renders).toHaveLength(0);
     expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
     expect({ position: camera.position.toArray(), zoom: camera.zoom, left: camera.left }).toEqual(before);
+  });
+
+  it("com pós-processamento, desenha pelo compositor no tamanho do card e volta o tamanho dele", () => {
+    const { gl, state, renders } = fakeRenderer();
+    const camera = cameraOnScreen();
+    const composerSizes: [number, number, boolean | undefined][] = [];
+    const composerDraws: { width: number; height: number; pixelRatio: number }[] = [];
+    const composer: SnapshotComposer = {
+      setSize: (width, height, updateStyle) => composerSizes.push([width, height, updateStyle]),
+      render: () => composerDraws.push({ ...state }),
+    };
+    const read = vi.fn(() => "lido");
+
+    expect(drawSnapshot({ gl, scene: new Scene(), camera, composer }, "frontal", 1080, 1920, read)).toBe(
+      "lido",
+    );
+
+    expect(renders).toHaveLength(0);
+    expect(composerDraws).toEqual([
+      { width: 1080, height: 1920, pixelRatio: 1 },
+      { width: 800, height: 600, pixelRatio: 2 },
+    ]);
+    expect(composerSizes).toEqual([
+      [1080, 1920, false],
+      [800, 600, false],
+    ]);
   });
 });

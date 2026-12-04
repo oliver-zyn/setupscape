@@ -1,0 +1,358 @@
+import { Color, MathUtils, Vector3, type Material, type Mesh, type Object3D } from "three";
+
+/**
+ * Luz da cena: "dia" ou "noite". É preferência de quem olha (fica no
+ * navegador), fora do JSON da cena e separada do tema do site.
+ */
+export type LightingMode = "day" | "night";
+
+export const LIGHTING_MODES = ["day", "night"] as const satisfies readonly LightingMode[];
+
+export const DEFAULT_LIGHTING_MODE: LightingMode = "day";
+
+/** Rótulo do botão de cada estado. */
+export const LIGHTING_LABELS: Readonly<Record<LightingMode, string>> = {
+  day: "Dia",
+  night: "Noite",
+};
+
+export function isLightingMode(value: unknown): value is LightingMode {
+  return value === "day" || value === "night";
+}
+
+/**
+ * Materiais que acendem, pelo contrato do STYLE_KIT: `emissive_screen`,
+ * `emissive_rgb` e `emissive_led`. A janela do quarto também é controlada.
+ */
+export type GlowKind = "screen" | "rgb" | "led" | "window";
+
+export const EMISSIVE_PREFIX = "emissive_";
+
+/**
+ * O vidro da janela do `room_basic` ainda não segue o prefixo; aceita os
+ * dois nomes para quando ele virar `emissive_window`.
+ */
+const WINDOW_MATERIAL_NAMES: ReadonlySet<string> = new Set([
+  "room_basic_glass",
+  `${EMISSIVE_PREFIX}window`,
+]);
+
+/** Um `Map`, não um objeto: sufixo como `constructor` não acha nada do protótipo. */
+const EMISSIVE_SUFFIXES: ReadonlyMap<string, GlowKind> = new Map([
+  ["screen", "screen"],
+  ["rgb", "rgb"],
+  ["led", "led"],
+]);
+
+/**
+ * O tipo de brilho de um material pelo nome. Sufixo desconhecido depois de
+ * `emissive_` fica de fora: o material mantém o brilho do GLB.
+ */
+export function glowKindOf(materialName: string): GlowKind | null {
+  if (WINDOW_MATERIAL_NAMES.has(materialName)) {
+    return "window";
+  }
+  if (!materialName.startsWith(EMISSIVE_PREFIX)) {
+    return null;
+  }
+  return EMISSIVE_SUFFIXES.get(materialName.slice(EMISSIVE_PREFIX.length)) ?? null;
+}
+
+/** Cor em hex (sRGB) e intensidade. */
+export interface LightSetting {
+  color: string;
+  intensity: number;
+}
+
+export interface LightingPreset {
+  /** Fundo além das paredes. */
+  background: string;
+  /** Luz de ambiente: céu e chão difusos. */
+  ambient: { sky: string; ground: string; intensity: number };
+  /** Luz principal, com sombra. */
+  key: LightSetting;
+  /** Preenchimento do lado da janela, sem sombra. */
+  fill: LightSetting;
+  /** Reflexos dos painéis de luz procedurais (`scene.environmentIntensity`). */
+  environmentIntensity: number;
+  /** Cor e `emissiveIntensity` de cada material que acende. */
+  emissive: Readonly<Record<GlowKind, LightSetting>>;
+  /**
+   * Luz pontual perto de cada parte que acende (tela, RGB, luminária), para
+   * o brilho tingir a mesa e a parede. A janela não tem.
+   */
+  glow: Readonly<Record<Exclude<GlowKind, "window">, LightSetting>>;
+}
+
+/** Cores padrão de emissão do STYLE_KIT. */
+const SCREEN_COLOR = "#b8c4ff";
+const RGB_COLOR = "#3d5afe";
+const LED_COLOR = "#fff1d6";
+
+/**
+ * Dia: sol morno pela frente, preenchimento frio da janela e janela clara.
+ * Noite: ambiente azul e baixo, telas, RGB e luminária em destaque.
+ */
+export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = {
+  day: {
+    background: "#f4f4f2",
+    ambient: { sky: "#eef1ff", ground: "#c9a98a", intensity: 1 },
+    key: { color: "#ffdcb3", intensity: 2.8 },
+    fill: { color: "#c6d6ff", intensity: 0.7 },
+    environmentIntensity: 0.5,
+    emissive: {
+      screen: { color: SCREEN_COLOR, intensity: 0.35 },
+      rgb: { color: RGB_COLOR, intensity: 0.6 },
+      led: { color: LED_COLOR, intensity: 0.5 },
+      window: { color: "#eaf4ff", intensity: 0.85 },
+    },
+    glow: {
+      screen: { color: SCREEN_COLOR, intensity: 0 },
+      rgb: { color: RGB_COLOR, intensity: 0 },
+      led: { color: "#ffd59c", intensity: 0.05 },
+    },
+  },
+  night: {
+    background: "#11131b",
+    ambient: { sky: "#4a5a92", ground: "#1c1826", intensity: 0.45 },
+    key: { color: "#8b9fe0", intensity: 0.4 },
+    fill: { color: "#6b58b8", intensity: 0.25 },
+    environmentIntensity: 0.12,
+    emissive: {
+      screen: { color: SCREEN_COLOR, intensity: 0.9 },
+      rgb: { color: RGB_COLOR, intensity: 2 },
+      led: { color: LED_COLOR, intensity: 1.8 },
+      window: { color: "#22356b", intensity: 0.6 },
+    },
+    glow: {
+      screen: { color: "#a9b6ff", intensity: 0.35 },
+      rgb: { color: "#4a5cff", intensity: 0.45 },
+      led: { color: "#ffc982", intensity: 0.6 },
+    },
+  },
+};
+
+/** Duração da troca entre dia e noite. */
+export const LIGHTING_TRANSITION_MS = 700;
+
+/** Quanto da troca de luz já passou, de 0 a 1, com início e fim suaves. */
+export function lightingTransitionProgress(elapsedMs: number): number {
+  return MathUtils.smoothstep(elapsedMs, 0, LIGHTING_TRANSITION_MS);
+}
+
+const mixA = new Color();
+const mixB = new Color();
+
+/** Cor entre duas outras, misturada no espaço linear; volta em hex sRGB. */
+export function mixColor(from: string, to: string, progress: number): string {
+  mixA.set(from);
+  mixB.set(to);
+  return `#${mixA.lerp(mixB, progress).getHexString()}`;
+}
+
+function mixSetting(from: LightSetting, to: LightSetting, progress: number): LightSetting {
+  return {
+    color: mixColor(from.color, to.color, progress),
+    intensity: MathUtils.lerp(from.intensity, to.intensity, progress),
+  };
+}
+
+function mixRecord<K extends string>(
+  from: Readonly<Record<K, LightSetting>>,
+  to: Readonly<Record<K, LightSetting>>,
+  progress: number,
+): Record<K, LightSetting> {
+  const mixed = {} as Record<K, LightSetting>;
+  for (const key of Object.keys(to) as K[]) {
+    mixed[key] = mixSetting(from[key], to[key], progress);
+  }
+  return mixed;
+}
+
+/** Estado da luz entre dois outros; `progress` vai de 0 a 1. */
+export function mixPresets(
+  from: LightingPreset,
+  to: LightingPreset,
+  progress: number,
+): LightingPreset {
+  if (progress <= 0) return from;
+  if (progress >= 1) return to;
+  return {
+    background: mixColor(from.background, to.background, progress),
+    ambient: {
+      sky: mixColor(from.ambient.sky, to.ambient.sky, progress),
+      ground: mixColor(from.ambient.ground, to.ambient.ground, progress),
+      intensity: MathUtils.lerp(from.ambient.intensity, to.ambient.intensity, progress),
+    },
+    key: mixSetting(from.key, to.key, progress),
+    fill: mixSetting(from.fill, to.fill, progress),
+    environmentIntensity: MathUtils.lerp(
+      from.environmentIntensity,
+      to.environmentIntensity,
+      progress,
+    ),
+    emissive: mixRecord(from.emissive, to.emissive, progress),
+    glow: mixRecord(from.glow, to.glow, progress),
+  };
+}
+
+/** O que o site ajusta num material que acende. */
+export interface EmissiveMaterial {
+  name: string;
+  emissive: Color;
+  emissiveIntensity: number;
+}
+
+export function isEmissiveMaterial(material: Material): material is Material & EmissiveMaterial {
+  const candidate = material as Partial<EmissiveMaterial>;
+  return candidate.emissive?.isColor === true && typeof candidate.emissiveIntensity === "number";
+}
+
+const settingColor = new Color();
+
+/** Põe a cor e a intensidade de emissão; diz se algo mudou. */
+export function applyEmissive(material: EmissiveMaterial, setting: LightSetting): boolean {
+  settingColor.set(setting.color);
+  if (
+    material.emissive.equals(settingColor) &&
+    material.emissiveIntensity === setting.intensity
+  ) {
+    return false;
+  }
+  material.emissive.copy(settingColor);
+  material.emissiveIntensity = setting.intensity;
+  return true;
+}
+
+/**
+ * Centro, no mundo, das malhas de cada tipo que acende; ausente se não há
+ * nenhuma. Os vetores são reaproveitados de um quadro para o outro.
+ */
+export type GlowCenters = Partial<Record<GlowKind, Vector3>>;
+
+const ALL_GLOW_KINDS = ["screen", "rgb", "led", "window"] as const satisfies readonly GlowKind[];
+
+/**
+ * Estado reaproveitado entre quadros, para a sincronização não alocar nada:
+ * somas e contagens por tipo, um vetor de rascunho, a função de visita e o
+ * último estado de luz posto em cada material.
+ */
+export interface GlowSyncState {
+  readonly centers: GlowCenters;
+  readonly totals: Readonly<Record<GlowKind, Vector3>>;
+  readonly counts: Record<GlowKind, number>;
+  readonly scratch: Vector3;
+  /** Material que já recebeu este estado de luz não é ajustado de novo. */
+  readonly applied: WeakMap<Material, LightingPreset>;
+  preset: LightingPreset | null;
+  readonly visit: (object: Object3D) => void;
+}
+
+export function createGlowSyncState(): GlowSyncState {
+  const state: GlowSyncState = {
+    centers: {},
+    totals: {
+      screen: new Vector3(),
+      rgb: new Vector3(),
+      led: new Vector3(),
+      window: new Vector3(),
+    },
+    counts: { screen: 0, rgb: 0, led: 0, window: 0 },
+    scratch: new Vector3(),
+    applied: new WeakMap(),
+    preset: null,
+    visit: (object) => {
+      if (!isMesh(object)) {
+        return;
+      }
+      if (Array.isArray(object.material)) {
+        for (const material of object.material) {
+          visitMaterial(state, object, material);
+        }
+      } else {
+        visitMaterial(state, object, object.material);
+      }
+    },
+  };
+  return state;
+}
+
+/**
+ * Percorre a parte visível da cena (um `part_*` escondido esconde as malhas
+ * filhas), aplica o estado da luz aos materiais que acendem (achados pelo
+ * nome) e devolve o centro das malhas de cada tipo, para as luzes de brilho.
+ * Material compartilhado entre malhas é ajustado uma vez só, e só quando o
+ * estado de luz muda (a cada quadro de uma troca). Sem nenhum material desses
+ * (GLBs antigos ou caixas), não faz nada. Quem chama a cada quadro passa o
+ * mesmo `state`, para não alocar.
+ */
+export function syncGlowMaterials(
+  root: Object3D,
+  preset: LightingPreset,
+  state: GlowSyncState = createGlowSyncState(),
+): GlowCenters {
+  for (const kind of ALL_GLOW_KINDS) {
+    state.totals[kind].set(0, 0, 0);
+    state.counts[kind] = 0;
+  }
+  state.preset = preset;
+  root.traverseVisible(state.visit);
+  state.preset = null;
+
+  for (const kind of ALL_GLOW_KINDS) {
+    const count = state.counts[kind];
+    if (count > 0) {
+      state.centers[kind] = state.totals[kind].divideScalar(count);
+    } else {
+      delete state.centers[kind];
+    }
+  }
+  return state.centers;
+}
+
+function visitMaterial(state: GlowSyncState, mesh: Mesh, material: Material) {
+  const preset = state.preset;
+  const kind = glowKindOf(material.name);
+  if (!preset || !kind || !isEmissiveMaterial(material)) {
+    return;
+  }
+  if (state.applied.get(material) !== preset) {
+    applyEmissive(material, preset.emissive[kind]);
+    state.applied.set(material, preset);
+  }
+  state.totals[kind].add(worldCenterOf(mesh, state.scratch));
+  state.counts[kind] += 1;
+}
+
+function worldCenterOf(mesh: Mesh, target: Vector3): Vector3 {
+  mesh.updateWorldMatrix(true, false);
+  const geometry = mesh.geometry;
+  if (!geometry.boundingSphere) {
+    geometry.computeBoundingSphere();
+  }
+  const center = geometry.boundingSphere?.center;
+  return center ? target.copy(center).applyMatrix4(mesh.matrixWorld) : target.setFromMatrixPosition(mesh.matrixWorld);
+}
+
+function isMesh(object: Object3D): object is Mesh {
+  return (object as Partial<Mesh>).isMesh === true;
+}
+
+/**
+ * Efeitos caros que a qualidade pode desligar. A T42 escolhe por dispositivo;
+ * sem eles a cena fica igual, só mais chapada.
+ */
+export interface LightingEffects {
+  /** Oclusão ambiente (N8AO), com pós-processamento. */
+  ambientOcclusion: boolean;
+  /** Sombra da luz principal (mapa de sombra). */
+  shadowMap: boolean;
+  /** Sombras de contato suaves no chão e no tampo da mesa. */
+  contactShadows: boolean;
+}
+
+export const FULL_LIGHTING_EFFECTS: LightingEffects = {
+  ambientOcclusion: true,
+  shadowMap: true,
+  contactShadows: true,
+};

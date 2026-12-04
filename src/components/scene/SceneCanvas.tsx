@@ -1,25 +1,32 @@
 "use client";
 
 import { Canvas } from "@react-three/fiber";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { NeutralToneMapping } from "three";
+import type { EffectComposer as EffectComposerImpl } from "postprocessing";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { findModel } from "@/lib/models/params";
+import { DESK } from "@/lib/scene/anchors";
 import type { AssembledItem } from "@/lib/scene/assembly";
+import {
+  FULL_LIGHTING_EFFECTS,
+  type LightingEffects,
+  type LightingMode,
+} from "@/lib/scene/lighting";
 import type { Scene } from "@/lib/scene/schema";
 import { CAMERA_VIEWS, type CameraViewId } from "./camera";
+import { ContactShadowLayer } from "./ContactShadowLayer";
 import { Desk } from "./Desk";
 import { FixedCamera } from "./FixedCamera";
 import { SceneItems } from "./items/SceneItems";
 import { preloadModels } from "./models/gltf";
 import { Room } from "./Room";
-import { SceneLights } from "./SceneLights";
+import { SceneComposerContext, SceneEffects } from "./SceneEffects";
+import { SceneLighting } from "./SceneLighting";
 
-/** Fundo além das paredes: o mesmo neutro da página. */
-const BACKGROUND_COLOR = "#f4f4f2";
 /** Limita a densidade de pixels em telas de celular. */
 const DPR: [number, number] = [1, 2];
-/** Tom neutro: preserva as cores escolhidas na cena. */
+/** Tom neutro: preserva as cores escolhidas na cena. Com o pós-processamento, o mesmo tom vai no fim dele. */
 const GL_OPTIONS = { toneMapping: NeutralToneMapping };
 const CANVAS_STYLE = { position: "absolute", inset: 0 } as const;
 /** Mede só no redimensionamento: rolar a página não pede quadro com sombra. */
@@ -29,6 +36,10 @@ export interface SceneCanvasProps {
   scene: Scene;
   /** Vista fixa da câmera; trocar desliza a câmera até a nova. */
   view: CameraViewId;
+  /** Luz de dia ou de noite; trocar mistura uma na outra. */
+  lighting: LightingMode;
+  /** Efeitos caros que a qualidade pode desligar; por padrão, todos. */
+  effects?: LightingEffects;
   /** Manifesto dos GLBs lido no servidor; `null` deixa tudo em caixas. */
   manifest: ModelManifest | null;
   /** Peças escolhidas, montadas por `assembleScene` com o mesmo manifesto. */
@@ -39,18 +50,22 @@ export interface SceneCanvasProps {
 
 /**
  * A cena 3D somente leitura: quarto, mesa e peças lidos do objeto Scene, com
- * os modelos do manifesto. Os marcadores da edição e a captura do card
- * entram por `children`.
+ * os modelos do manifesto, a luz de dia ou de noite, sombras e oclusão
+ * ambiente. Os marcadores da edição e a captura do card entram por
+ * `children`.
  */
 export function SceneCanvas({
   scene,
   view,
+  lighting,
+  effects = FULL_LIGHTING_EFFECTS,
   manifest,
   items,
   children,
 }: SceneCanvasProps) {
   const roomModel = findModel(manifest, scene.quarto.modelo);
   const deskModel = findModel(manifest, scene.mesa.modelo);
+  const composerRef = useRef<EffectComposerImpl>(null);
 
   useEffect(() => {
     preloadModels([roomModel, deskModel]);
@@ -65,13 +80,22 @@ export function SceneCanvas({
       resize={RESIZE_OPTIONS}
       style={CANVAS_STYLE}
     >
-      <color attach="background" args={[BACKGROUND_COLOR]} />
       <FixedCamera view={CAMERA_VIEWS[view]} />
-      <SceneLights />
+      <SceneLighting mode={lighting} shadowMap={effects.shadowMap} />
+      {effects.contactShadows && (
+        <ContactShadowLayer
+          deskWidth={deskModel?.dimensions_m.x ?? DESK.width}
+          deskDepth={deskModel?.dimensions_m.z ?? DESK.depth}
+        />
+      )}
       <Room model={roomModel} wallColor={scene.quarto.cor_parede} />
       <Desk model={deskModel} frameColor={scene.mesa.cor} />
       <SceneItems items={items} />
-      {children}
+      <SceneEffects
+        ambientOcclusion={effects.ambientOcclusion}
+        composerRef={composerRef}
+      />
+      <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>
     </Canvas>
   );
 }

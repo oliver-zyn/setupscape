@@ -11,10 +11,21 @@ export interface SnapshotRenderer {
   render(scene: Object3D, camera: Camera): void;
 }
 
+/** O que a captura usa do compositor de pós-processamento, quando há. */
+export interface SnapshotComposer {
+  setSize(width: number, height: number, updateStyle?: boolean): void;
+  render(): void;
+}
+
 export interface SnapshotTarget {
   gl: SnapshotRenderer;
   scene: Object3D;
   camera: Camera;
+  /**
+   * Com pós-processamento, a cena é desenhada por ele, para o card sair com
+   * a mesma luz, oclusão e tom da tela; sem ele, direto pelo renderer.
+   */
+  composer?: SnapshotComposer | null;
 }
 
 /**
@@ -26,7 +37,7 @@ export interface SnapshotTarget {
  * erro original sobe mesmo que o redesenho de volta também falhe.
  */
 export function drawSnapshot<T>(
-  { gl, scene, camera }: SnapshotTarget,
+  { gl, scene, camera, composer = null }: SnapshotTarget,
   view: CameraViewId,
   width: number,
   height: number,
@@ -35,6 +46,13 @@ export function drawSnapshot<T>(
   if (!isPerspective(camera)) throw new Error("A cena ainda não tem a câmera fixa.");
   const pixelRatio = gl.getPixelRatio();
   const size = gl.getSize(new Vector2());
+  const draw = () => {
+    if (composer) {
+      composer.render();
+    } else {
+      gl.render(scene, camera);
+    }
+  };
   const saved = {
     position: camera.position.clone(),
     quaternion: camera.quaternion.clone(),
@@ -44,13 +62,15 @@ export function drawSnapshot<T>(
   try {
     gl.setPixelRatio(1);
     gl.setSize(width, height, false);
+    composer?.setSize(width, height, false);
     camera.aspect = width / height;
     applyPose(camera, poseForView(CAMERA_VIEWS[view], camera.aspect));
-    gl.render(scene, camera);
+    draw();
     return read(gl.domElement);
   } finally {
     gl.setSize(size.x, size.y, false);
     gl.setPixelRatio(pixelRatio);
+    composer?.setSize(size.x, size.y, false);
     camera.position.copy(saved.position);
     camera.quaternion.copy(saved.quaternion);
     camera.fov = saved.fov;
@@ -58,7 +78,7 @@ export function drawSnapshot<T>(
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     try {
-      gl.render(scene, camera);
+      draw();
     } catch (error) {
       // O próximo quadro pedido pela cena redesenha; o erro que importa é o de cima.
       console.error("Captura da cena: não deu para redesenhar a tela", error);

@@ -12,6 +12,7 @@ import {
   type CameraPose,
   type CameraView,
 } from "./camera";
+import { prefersReducedMotion } from "./motion";
 
 const NEAR = 0.1;
 const FAR = 30;
@@ -72,8 +73,4 @@ export function FixedCamera({ view }: FixedCameraProps) {
   }, CAMERA_FRAME_PRIORITY);
 
   return <PerspectiveCamera ref={cameraRef} makeDefault near={NEAR} far={FAR} />;
-}
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }

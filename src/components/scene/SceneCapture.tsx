@@ -3,6 +3,7 @@
 import { useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import type { CameraViewId } from "./camera";
+import { useSceneComposer } from "./SceneEffects";
 import { drawSnapshot } from "./snapshot";
 
 /**
@@ -18,14 +19,27 @@ interface SceneCaptureProps {
   onReady: (snapshot: SceneSnapshot | null) => void;
 }
 
-/** Fica dentro do canvas 3D só para oferecer a captura (o card de imagem usa). */
+/**
+ * Fica dentro do canvas 3D só para oferecer a captura (o card de imagem usa).
+ * A captura desenha com a luz de agora (dia ou noite) e, se houver, pelo
+ * compositor de pós-processamento.
+ */
 export function SceneCapture({ view, onReady }: SceneCaptureProps) {
   const get = useThree((state) => state.get);
+  const composerRef = useSceneComposer();
 
   useEffect(() => {
-    onReady((width, height) => drawSnapshot(get(), view, width, height, copyOf));
+    onReady((width, height) =>
+      drawSnapshot(
+        { ...get(), composer: composerRef?.current ?? null },
+        view,
+        width,
+        height,
+        copyOf,
+      ),
+    );
     return () => onReady(null);
-  }, [get, view, onReady]);
+  }, [get, view, onReady, composerRef]);
 
   return null;
 }

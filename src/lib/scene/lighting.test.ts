@@ -1,0 +1,540 @@
+import {
+  BoxGeometry,
+  Color,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  MeshDepthMaterial,
+  MeshLambertMaterial,
+  MeshNormalMaterial,
+  MeshPhongMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+} from "three";
+import { describe, expect, it, vi } from "vitest";
+import {
+  applyEmissive,
+  createGlowSyncState,
+  DEFAULT_LIGHTING_MODE,
+  glowKindOf,
+  isEmissiveMaterial,
+  isLightingMode,
+  LIGHTING_PRESETS,
+  LIGHTING_TRANSITION_MS,
+  lightingTransitionProgress,
+  mixColor,
+  mixPresets,
+  syncGlowMaterials,
+} from "./lighting";
+
+const { day, night } = LIGHTING_PRESETS;
+
+function namedMaterial(name: string): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({ emissive: "#ffffff" });
+  material.name = name;
+  return material;
+}
+
+function meshAt(material: MeshStandardMaterial | MeshStandardMaterial[], x: number, y: number, z: number) {
+  const mesh = new Mesh(new BoxGeometry(0.1, 0.1, 0.1), material);
+  mesh.position.set(x, y, z);
+  return mesh;
+}
+
+/** Anota cada escrita em `emissiveIntensity`, para ver quantas vezes o material foi ajustado. */
+function recordIntensityWrites(material: MeshStandardMaterial): number[] {
+  let value = material.emissiveIntensity;
+  const writes: number[] = [];
+  Object.defineProperty(material, "emissiveIntensity", {
+    configurable: true,
+    get: () => value,
+    set: (next: number) => {
+      writes.push(next);
+      value = next;
+    },
+  });
+  return writes;
+}
+
+/** Todas as cores em hex dos presets, para conferir ida e volta sem desvio. */
+function presetColors(): string[] {
+  return [day, night].flatMap((preset) => [
+    preset.background,
+    preset.ambient.sky,
+    preset.ambient.ground,
+    preset.key.color,
+    preset.fill.color,
+    ...Object.values(preset.emissive).map((setting) => setting.color),
+    ...Object.values(preset.glow).map((setting) => setting.color),
+  ]);
+}
+
+describe("modos de luz", () => {
+  it("o padrão é dia e só dia e noite valem", () => {
+    expect(DEFAULT_LIGHTING_MODE).toBe("day");
+    expect(isLightingMode("day")).toBe(true);
+    expect(isLightingMode("night")).toBe(true);
+    expect(isLightingMode("dusk")).toBe(false);
+    expect(isLightingMode(null)).toBe(false);
+  });
+});
+
+describe("presets", () => {
+  it("a noite tem menos luz de ambiente, principal e reflexo que o dia", () => {
+    expect(night.ambient.intensity).toBeLessThan(day.ambient.intensity / 2);
+    expect(night.key.intensity).toBeLessThan(day.key.intensity / 4);
+    expect(night.environmentIntensity).toBeLessThan(day.environmentIntensity);
+  });
+
+  it("à noite telas, RGB e luminária brilham mais e acendem a luz de brilho", () => {
+    for (const kind of ["screen", "rgb", "led"] as const) {
+      expect(night.emissive[kind].intensity).toBeGreaterThan(day.emissive[kind].intensity * 2);
+      expect(night.glow[kind].intensity).toBeGreaterThan(day.glow[kind].intensity);
+    }
+    expect(day.glow.screen.intensity).toBe(0);
+    expect(day.glow.rgb.intensity).toBe(0);
+  });
+
+  it("usa as cores de emissão padrão do STYLE_KIT", () => {
+    for (const preset of [day, night]) {
+      expect(preset.emissive.screen.color).toBe("#b8c4ff");
+      expect(preset.emissive.rgb.color).toBe("#3d5afe");
+      expect(preset.emissive.led.color).toBe("#fff1d6");
+    }
+  });
+
+  it("a janela é clara de dia e escura à noite", () => {
+    const luminance = (hex: string) => {
+      const { r, g, b } = new Color(hex);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    expect(luminance(day.emissive.window.color)).toBeGreaterThan(0.8);
+    expect(luminance(night.emissive.window.color)).toBeLessThan(0.1);
+  });
+});
+
+describe("transição", () => {
+  it("começa em 0, termina em 1 e é suave no meio", () => {
+    expect(lightingTransitionProgress(0)).toBe(0);
+    expect(lightingTransitionProgress(-10)).toBe(0);
+    expect(lightingTransitionProgress(LIGHTING_TRANSITION_MS / 2)).toBeCloseTo(0.5);
+    expect(lightingTransitionProgress(LIGHTING_TRANSITION_MS)).toBe(1);
+    expect(lightingTransitionProgress(LIGHTING_TRANSITION_MS * 3)).toBe(1);
+    expect(lightingTransitionProgress(LIGHTING_TRANSITION_MS * 0.1)).toBeLessThan(0.1);
+  });
+
+  it("nos extremos devolve o próprio preset", () => {
+    expect(mixPresets(day, night, 0)).toBe(day);
+    expect(mixPresets(day, night, 1)).toBe(night);
+  });
+
+  it("no meio, mistura intensidades e cores de todas as luzes", () => {
+    const half = mixPresets(day, night, 0.5);
+    expect(half.key.intensity).toBeCloseTo((day.key.intensity + night.key.intensity) / 2);
+    expect(half.ambient.intensity).toBeCloseTo((day.ambient.intensity + night.ambient.intensity) / 2);
+    expect(half.environmentIntensity).toBeCloseTo(
+      (day.environmentIntensity + night.environmentIntensity) / 2,
+    );
+    expect(half.emissive.screen.intensity).toBeCloseTo(
+      (day.emissive.screen.intensity + night.emissive.screen.intensity) / 2,
+    );
+    expect(half.glow.led.intensity).toBeCloseTo((day.glow.led.intensity + night.glow.led.intensity) / 2);
+    expect(half.background).toBe(mixColor(day.background, night.background, 0.5));
+    expect(half.background).not.toBe(day.background);
+    expect(half.background).not.toBe(night.background);
+  });
+
+  it("mistura cores no espaço linear e volta em hex", () => {
+    expect(mixColor("#000000", "#ffffff", 0)).toBe("#000000");
+    expect(mixColor("#000000", "#ffffff", 1)).toBe("#ffffff");
+    // Metade da luz em linear é mais clara que a metade do hex (#808080).
+    expect(mixColor("#000000", "#ffffff", 0.5)).toBe("#bcbcbc");
+  });
+});
+
+describe("materiais que acendem", () => {
+  it("acha o tipo pelo prefixo emissive_ e reconhece o vidro da janela", () => {
+    expect(glowKindOf("emissive_screen")).toBe("screen");
+    expect(glowKindOf("emissive_rgb")).toBe("rgb");
+    expect(glowKindOf("emissive_led")).toBe("led");
+    expect(glowKindOf("emissive_window")).toBe("window");
+    expect(glowKindOf("room_basic_glass")).toBe("window");
+    expect(glowKindOf("emissive_neon")).toBeNull();
+    expect(glowKindOf("paint_main")).toBeNull();
+    expect(glowKindOf("monitor_27_flat_screen")).toBeNull();
+  });
+
+  it("só ajusta materiais com emissão", () => {
+    expect(isEmissiveMaterial(new MeshStandardMaterial())).toBe(true);
+    expect(isEmissiveMaterial(new MeshBasicMaterial())).toBe(false);
+  });
+
+  it("põe cor e intensidade e diz quando nada muda", () => {
+    const material = namedMaterial("emissive_rgb");
+    expect(applyEmissive(material, { color: "#3d5afe", intensity: 2 })).toBe(true);
+    expect(`#${material.emissive.getHexString()}`).toBe("#3d5afe");
+    expect(material.emissiveIntensity).toBe(2);
+    expect(applyEmissive(material, { color: "#3d5afe", intensity: 2 })).toBe(false);
+  });
+
+  it("aplica o preset aos materiais da cena e acha o centro de cada tipo", () => {
+    const screen = namedMaterial("emissive_screen");
+    const led = namedMaterial("emissive_led");
+    const body = namedMaterial("paint_main");
+    body.emissiveIntensity = 0.3;
+    const root = new Group();
+    const desk = new Group();
+    desk.position.set(0, 0.75, 0);
+    root.add(desk);
+    // Dois monitores dividem o material: o centro fica entre eles.
+    desk.add(meshAt([body, screen], -0.3, 0.3, 0));
+    desk.add(meshAt(screen, 0.3, 0.3, 0));
+    desk.add(meshAt(led, -0.5, 0.4, -0.1));
+
+    const centers = syncGlowMaterials(root, night);
+
+    expect(screen.emissiveIntensity).toBe(night.emissive.screen.intensity);
+    expect(`#${screen.emissive.getHexString()}`).toBe(night.emissive.screen.color);
+    expect(led.emissiveIntensity).toBe(night.emissive.led.intensity);
+    expect(body.emissiveIntensity).toBe(0.3);
+    expect(centers.screen?.toArray()).toEqual([0, 1.05, 0]);
+    expect(centers.led?.x).toBeCloseTo(-0.5);
+    expect(centers.led?.y).toBeCloseTo(1.15);
+    expect(centers.rgb).toBeUndefined();
+  });
+
+  it("ignora malhas escondidas e cena sem nada que acenda", () => {
+    const rgb = namedMaterial("emissive_rgb");
+    rgb.emissiveIntensity = 1;
+    const hidden = meshAt(rgb, 0, 0, 0);
+    hidden.visible = false;
+    const root = new Group();
+    root.add(hidden, meshAt(namedMaterial("paint_main"), 0, 0, 0));
+
+    expect(syncGlowMaterials(root, night)).toEqual({});
+    expect(rgb.emissiveIntensity).toBe(1);
+  });
+});
+
+describe("transição: pontas e fora do intervalo", () => {
+  it("progresso abaixo de 0 ou acima de 1 fica preso no preset da ponta", () => {
+    for (const progress of [-0.5, -1, Number.NEGATIVE_INFINITY]) {
+      expect(mixPresets(day, night, progress)).toBe(day);
+    }
+    for (const progress of [1.5, 2, Number.POSITIVE_INFINITY]) {
+      expect(mixPresets(day, night, progress)).toBe(night);
+    }
+    expect(lightingTransitionProgress(Number.NEGATIVE_INFINITY)).toBe(0);
+    expect(lightingTransitionProgress(Number.POSITIVE_INFINITY)).toBe(1);
+  });
+
+  it("sem salto nas pontas: logo depois de 0 e logo antes de 1 já é quase o preset", () => {
+    const start = mixPresets(day, night, 1e-6);
+    const end = mixPresets(day, night, 1 - 1e-6);
+
+    expect(start).not.toBe(day);
+    expect(start.key.intensity).toBeCloseTo(day.key.intensity, 4);
+    expect(start.background).toBe(day.background);
+    expect(start.emissive.window.color).toBe(day.emissive.window.color);
+
+    expect(end).not.toBe(night);
+    expect(end.key.intensity).toBeCloseTo(night.key.intensity, 4);
+    expect(end.glow.led.intensity).toBeCloseTo(night.glow.led.intensity, 4);
+    expect(end.background).toBe(night.background);
+    expect(end.ambient.ground).toBe(night.ambient.ground);
+  });
+
+  it("a curva só sobe entre 0 e 700 ms", () => {
+    let previous = lightingTransitionProgress(0);
+    for (let ms = 35; ms <= LIGHTING_TRANSITION_MS; ms += 35) {
+      const progress = lightingTransitionProgress(ms);
+      expect(progress).toBeGreaterThan(previous);
+      previous = progress;
+    }
+    expect(previous).toBe(1);
+  });
+
+  it("cor misturada com ela mesma volta idêntica: as cores dos presets não desviam no hex", () => {
+    for (const color of presetColors()) {
+      expect(mixColor(color, color, 0.37)).toBe(color);
+    }
+  });
+
+  it("trocar de novo no meio da animação parte do estado misturado e termina no destino exato", () => {
+    const midway = mixPresets(day, night, 0.4);
+
+    expect(mixPresets(midway, day, 0)).toBe(midway);
+    expect(mixPresets(midway, day, 1)).toBe(day);
+    const back = mixPresets(midway, day, 0.5);
+    expect(back.key.intensity).toBeCloseTo((midway.key.intensity + day.key.intensity) / 2);
+    expect(back.emissive.rgb.intensity).toBeCloseTo(
+      (midway.emissive.rgb.intensity + day.emissive.rgb.intensity) / 2,
+    );
+  });
+
+  it("misturar não altera os presets", () => {
+    const before = structuredClone(LIGHTING_PRESETS);
+    mixPresets(day, night, 0.3);
+    mixPresets(night, day, 0.7);
+    mixPresets(mixPresets(day, night, 0.5), day, 0.2);
+    expect(LIGHTING_PRESETS).toEqual(before);
+  });
+});
+
+describe("materiais que acendem: casos de borda", () => {
+  it("nome parecido, mas sem o prefixo exato, não acende", () => {
+    for (const name of [
+      "emissivescreen",
+      "Emissive_screen",
+      "EMISSIVE_RGB",
+      "emissive-led",
+      "screen_emissive",
+      "monitor_emissive_screen",
+      " emissive_screen",
+      "emissive_screen ",
+      "emissive_Screen",
+      "emissive_",
+      "pc_case_mid_glass",
+      "room_basic_glass_frame",
+      "",
+    ]) {
+      expect(glowKindOf(name), name).toBeNull();
+    }
+  });
+
+  it("sufixo que é nome de propriedade de objeto não vira tipo de brilho", () => {
+    for (const name of [
+      "emissive_constructor",
+      "emissive_toString",
+      "emissive_valueOf",
+      "emissive_hasOwnProperty",
+      "emissive___proto__",
+    ]) {
+      expect(glowKindOf(name), name).toBeNull();
+    }
+  });
+
+  it("material emissive_ com sufixo desses não derruba a sincronização do quadro", () => {
+    const odd = namedMaterial("emissive_constructor");
+    const screen = namedMaterial("emissive_screen");
+    const root = new Group();
+    root.add(meshAt(odd, 0, 0, 0), meshAt(screen, 0, 1, 0));
+
+    expect(() => syncGlowMaterials(root, night)).not.toThrow();
+    expect(screen.emissiveIntensity).toBe(night.emissive.screen.intensity);
+  });
+
+  it("reconhece emissão em Lambert, Phong e Physical e recusa o que não tem cor de emissão", () => {
+    expect(isEmissiveMaterial(new MeshLambertMaterial())).toBe(true);
+    expect(isEmissiveMaterial(new MeshPhongMaterial())).toBe(true);
+    expect(isEmissiveMaterial(new MeshPhysicalMaterial())).toBe(true);
+    expect(isEmissiveMaterial(new MeshNormalMaterial())).toBe(false);
+    expect(isEmissiveMaterial(new MeshDepthMaterial())).toBe(false);
+
+    const plainObject = Object.assign(new MeshBasicMaterial(), {
+      emissive: { r: 1, g: 1, b: 1 },
+      emissiveIntensity: 1,
+    });
+    expect(isEmissiveMaterial(plainObject)).toBe(false);
+    const textIntensity = Object.assign(new MeshBasicMaterial(), {
+      emissive: new Color("#ffffff"),
+      emissiveIntensity: "2",
+    });
+    expect(isEmissiveMaterial(textIntensity)).toBe(false);
+  });
+
+  it("material com o nome certo mas sem emissão fica como está e não puxa luz de brilho", () => {
+    const flat = new MeshBasicMaterial({ color: "#123456" });
+    flat.name = "emissive_screen";
+    const root = new Group();
+    root.add(new Mesh(new BoxGeometry(0.1, 0.1, 0.1), flat));
+
+    expect(syncGlowMaterials(root, night)).toEqual({});
+    expect("emissive" in flat).toBe(false);
+    expect(`#${flat.color.getHexString()}`).toBe("#123456");
+  });
+
+  it("GLB antigo, sem materiais emissive_, mantém o brilho próprio de dia e de noite", () => {
+    const oldScreen = new MeshStandardMaterial({ emissive: "#8899ff", emissiveIntensity: 1.2 });
+    oldScreen.name = "monitor_27_flat_screen";
+    const root = new Group();
+    root.add(meshAt(oldScreen, 0, 1, 0), meshAt(namedMaterial("paint_main"), 0, 0, 0));
+
+    expect(syncGlowMaterials(root, night)).toEqual({});
+    expect(syncGlowMaterials(root, day)).toEqual({});
+    expect(`#${oldScreen.emissive.getHexString()}`).toBe("#8899ff");
+    expect(oldScreen.emissiveIntensity).toBe(1.2);
+  });
+
+  it("só a janela do quarto: ajusta o vidro e não cria centro de tela, RGB nem luminária", () => {
+    const glass = namedMaterial("room_basic_glass");
+    const root = new Group();
+    root.add(meshAt(glass, -1.5, 1.4, 0));
+
+    const centers = syncGlowMaterials(root, night);
+
+    expect(Object.keys(centers)).toEqual(["window"]);
+    expect(glass.emissiveIntensity).toBe(night.emissive.window.intensity);
+    expect(`#${glass.emissive.getHexString()}`).toBe(night.emissive.window.color);
+  });
+
+  it("material compartilhado por várias malhas é ajustado uma vez por quadro e não acumula", () => {
+    const rgb = namedMaterial("emissive_rgb");
+    const writes = recordIntensityWrites(rgb);
+    const copies = vi.spyOn(rgb.emissive, "copy");
+    const root = new Group();
+    // Gabinete e duas placas de vídeo: três malhas com o mesmo material do GLB em cache.
+    root.add(meshAt(rgb, -0.4, 0.3, 0), meshAt(rgb, 0, 0.3, 0), meshAt([namedMaterial("paint_main"), rgb], 0.4, 0.3, 0));
+
+    const centers = syncGlowMaterials(root, night);
+    expect(writes).toEqual([night.emissive.rgb.intensity]);
+    expect(copies).toHaveBeenCalledTimes(1);
+    expect(centers.rgb?.x).toBeCloseTo(0);
+
+    // Os quadros seguintes com a mesma luz não mexem nem somam.
+    syncGlowMaterials(root, night);
+    syncGlowMaterials(root, night);
+    expect(writes).toHaveLength(1);
+    expect(copies).toHaveBeenCalledTimes(1);
+    expect(rgb.emissiveIntensity).toBe(night.emissive.rgb.intensity);
+    expect(`#${rgb.emissive.getHexString()}`).toBe(night.emissive.rgb.color);
+  });
+
+  it("uma troca inteira, ida e volta, termina exatamente no preset de destino", () => {
+    const rgb = namedMaterial("emissive_rgb");
+    const led = namedMaterial("emissive_led");
+    const root = new Group();
+    root.add(meshAt(rgb, 0, 0, 0), meshAt(rgb, 1, 0, 0), meshAt(led, 0, 1, 0));
+    const run = (from: typeof day, to: typeof day) => {
+      for (let ms = 0; ms <= LIGHTING_TRANSITION_MS + 16; ms += 16) {
+        syncGlowMaterials(root, mixPresets(from, to, lightingTransitionProgress(ms)));
+      }
+    };
+
+    syncGlowMaterials(root, day);
+    run(day, night);
+    expect(rgb.emissiveIntensity).toBe(night.emissive.rgb.intensity);
+    expect(`#${rgb.emissive.getHexString()}`).toBe(night.emissive.rgb.color);
+    expect(led.emissiveIntensity).toBe(night.emissive.led.intensity);
+
+    run(night, day);
+    expect(rgb.emissiveIntensity).toBe(day.emissive.rgb.intensity);
+    expect(`#${rgb.emissive.getHexString()}`).toBe(day.emissive.rgb.color);
+    expect(led.emissiveIntensity).toBe(day.emissive.led.intensity);
+  });
+
+  it("parte escondida pelo grupo pai (part_* multimaterial do GLB) não puxa luz de brilho", () => {
+    // O GLTFLoader faz de uma malha com vários materiais um Group com uma malha
+    // por material; applyPartVisibility esconde o Group, não as malhas filhas.
+    const rgb = namedMaterial("emissive_rgb");
+    const part = new Group();
+    part.name = "part_rgb";
+    part.visible = false;
+    part.add(meshAt([namedMaterial("paint_main"), rgb], 0, 0, 0));
+    const root = new Group();
+    root.add(part);
+
+    expect(syncGlowMaterials(root, night)).toEqual({});
+  });
+});
+
+describe("sincronização com o estado reaproveitado entre quadros (como a cena chama)", () => {
+  it("com o mesmo preset em vários quadros, ajusta cada material uma vez só", () => {
+    const rgb = namedMaterial("emissive_rgb");
+    const writes = recordIntensityWrites(rgb);
+    const root = new Group();
+    root.add(meshAt(rgb, 0, 0, 0), meshAt(rgb, 1, 0, 0));
+    const state = createGlowSyncState();
+
+    for (let frame = 0; frame < 5; frame++) {
+      syncGlowMaterials(root, night, state);
+    }
+
+    expect(writes).toEqual([night.emissive.rgb.intensity]);
+  });
+
+  it("o centro não acumula de um quadro para o outro", () => {
+    const screen = namedMaterial("emissive_screen");
+    const root = new Group();
+    root.add(meshAt(screen, -0.3, 1, 0), meshAt(screen, 0.3, 1, 0));
+    const state = createGlowSyncState();
+
+    for (let frame = 0; frame < 4; frame++) {
+      expect(syncGlowMaterials(root, frame % 2 ? day : night, state).screen?.toArray()).toEqual([0, 1, 0]);
+    }
+  });
+
+  it("tipo que some (malha escondida ou retirada) sai dos centros no quadro seguinte", () => {
+    const lamp = meshAt(namedMaterial("emissive_led"), -0.5, 1.1, 0);
+    const root = new Group();
+    root.add(lamp, meshAt(namedMaterial("emissive_screen"), 0, 1, 0));
+    const state = createGlowSyncState();
+
+    expect(Object.keys(syncGlowMaterials(root, night, state)).sort()).toEqual(["led", "screen"]);
+    lamp.visible = false;
+    expect(Object.keys(syncGlowMaterials(root, night, state))).toEqual(["screen"]);
+    lamp.visible = true;
+    expect(syncGlowMaterials(root, night, state).led?.x).toBeCloseTo(-0.5);
+    root.remove(lamp);
+    expect(Object.keys(syncGlowMaterials(root, night, state))).toEqual(["screen"]);
+  });
+
+  it("parte que reaparece, com o mesmo preset de antes, recebe a luz de agora", () => {
+    const rgb = namedMaterial("emissive_rgb");
+    rgb.emissiveIntensity = 7;
+    const part = new Group();
+    part.visible = false;
+    part.add(meshAt(rgb, 0, 0.3, 0));
+    const root = new Group();
+    root.add(part, meshAt(namedMaterial("emissive_screen"), 0, 1, 0));
+    const state = createGlowSyncState();
+
+    syncGlowMaterials(root, night, state);
+    expect(rgb.emissiveIntensity).toBe(7);
+
+    part.visible = true;
+    const centers = syncGlowMaterials(root, night, state);
+    expect(rgb.emissiveIntensity).toBe(night.emissive.rgb.intensity);
+    expect(centers.rgb).toBeDefined();
+  });
+
+  it("modelo carregado depois (outro material com o mesmo nome) entra já com a luz de agora", () => {
+    const root = new Group();
+    root.add(meshAt(namedMaterial("emissive_screen"), 0, 1, 0));
+    const state = createGlowSyncState();
+    syncGlowMaterials(root, night, state);
+
+    const late = namedMaterial("emissive_screen");
+    root.add(meshAt(late, 1, 1, 0));
+    syncGlowMaterials(root, night, state);
+
+    expect(late.emissiveIntensity).toBe(night.emissive.screen.intensity);
+    expect(`#${late.emissive.getHexString()}`).toBe(night.emissive.screen.color);
+  });
+
+  it("troca no meio e ida e volta com o mesmo estado sempre terminam no preset pedido", () => {
+    const rgb = namedMaterial("emissive_rgb");
+    const root = new Group();
+    root.add(meshAt(rgb, 0, 0, 0), meshAt(rgb, 1, 0, 0));
+    const state = createGlowSyncState();
+
+    syncGlowMaterials(root, day, state);
+    // Vai para a noite e volta no meio da animação.
+    for (let ms = 0; ms <= LIGHTING_TRANSITION_MS / 2; ms += 16) {
+      syncGlowMaterials(root, mixPresets(day, night, lightingTransitionProgress(ms)), state);
+    }
+    const midway = mixPresets(day, night, lightingTransitionProgress(LIGHTING_TRANSITION_MS / 2));
+    for (let ms = 0; ms <= LIGHTING_TRANSITION_MS + 16; ms += 16) {
+      syncGlowMaterials(root, mixPresets(midway, day, lightingTransitionProgress(ms)), state);
+    }
+    syncGlowMaterials(root, day, state);
+    expect(rgb.emissiveIntensity).toBe(day.emissive.rgb.intensity);
+    expect(`#${rgb.emissive.getHexString()}`).toBe(day.emissive.rgb.color);
+
+    syncGlowMaterials(root, night, state);
+    syncGlowMaterials(root, day, state);
+    syncGlowMaterials(root, night, state);
+    expect(rgb.emissiveIntensity).toBe(night.emissive.rgb.intensity);
+    expect(`#${rgb.emissive.getHexString()}`).toBe(night.emissive.rgb.color);
+  });
+});
