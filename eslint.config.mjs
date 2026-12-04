@@ -14,6 +14,9 @@ const eslintConfig = defineConfig([
     "public/**",
     "tools/blender/**",
     ".data/**",
+    "test-results/**",
+    "playwright-report/**",
+    "blob-report/**",
     "next-env.d.ts",
   ]),
 ]);

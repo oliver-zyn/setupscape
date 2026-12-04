@@ -1,0 +1,58 @@
+import { defineConfig } from "@playwright/test";
+
+/** Porta do servidor de desenvolvimento dos testes (E2E_PORT, padrão 3210). */
+const PORT = Number(process.env.E2E_PORT ?? 3210);
+const BASE_URL = `http://localhost:${PORT}`;
+
+/**
+ * Testes de ponta a ponta (pasta `e2e/`), só no Chromium: um projeto de
+ * computador e um de celular com toque. Se o servidor da porta já estiver de
+ * pé, ele é reaproveitado e nunca é encerrado pelos testes. Antes dos testes,
+ * o global-setup grava as vitrines que faltam (npm run seed:vitrines).
+ */
+export default defineConfig({
+  testDir: "e2e",
+  globalSetup: "./e2e/global-setup.ts",
+  // O WebGL roda no processador (SwiftShader): poucos navegadores ao mesmo tempo.
+  workers: process.env.CI ? 1 : 2,
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 1 : 0,
+  timeout: 90_000,
+  expect: {
+    timeout: 15_000,
+    // O SwiftShader varia alguns pixels entre execuções: até 2% de diferença.
+    toHaveScreenshot: { maxDiffPixelRatio: 0.02 },
+  },
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  use: {
+    baseURL: BASE_URL,
+    browserName: "chromium",
+    locale: "pt-BR",
+    timezoneId: "America/Sao_Paulo",
+    colorScheme: "light",
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
+  projects: [
+    {
+      name: "desktop",
+      use: { viewport: { width: 1280, height: 800 } },
+    },
+    {
+      name: "celular",
+      use: {
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+        deviceScaleFactor: 2,
+      },
+    },
+  ],
+  webServer: {
+    command: `npx next dev -p ${PORT}`,
+    url: BASE_URL,
+    reuseExistingServer: true,
+    timeout: 180_000,
+  },
+});

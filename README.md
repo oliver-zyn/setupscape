@@ -155,7 +155,24 @@ O que o navegador não informa não pesa na escolha. `prefers-reduced-motion` n�
 - o painel e a lista de peças;
 - o card de imagem.
 
-Os testes nunca tocam a pasta `.data` real.
+Os testes de unidade nunca tocam a pasta `.data` real.
+
+### Testes de ponta a ponta (Playwright)
+
+Ficam em `e2e/` e rodam só no Chromium, em dois projetos: `desktop` (1280 × 800) e `celular` (390 × 844, com toque).
+
+```bash
+npx playwright install chromium   # uma vez, baixa o navegador
+npm run seed:vitrines             # grava /s/Vitrine001 e /s/Vitrine002 no DATA_DIR, se faltarem
+npm run test:e2e                  # a suíte inteira
+npx playwright test --project=desktop   # um projeto só
+```
+
+- O servidor é o `next dev` da porta 3210. Se ele já estiver de pé, é reaproveitado (e não é encerrado no fim); senão, o Playwright sobe um. Para outra porta: `E2E_PORT=3230 npm run test:e2e`.
+- Antes dos testes, o `e2e/global-setup.ts` roda o `seed:vitrines` (as cenas ficam em `e2e/vitrines.json`) e confere que o servidor abre as duas vitrines. Se não abrir, o servidor usa outro `DATA_DIR`: rode `npm run seed:vitrines` e reinicie o servidor.
+- A checagem visual da cena (`e2e/regressao-visual.spec.ts`) compara o canvas da Vitrine002 com uma imagem de referência gerada no Windows, então só roda no `win32`. Depois de uma mudança visual intencional, ou numa plataforma nova: `npx playwright test e2e/regressao-visual.spec.ts --update-snapshots`.
+- Em caso de falha, o trace e o print ficam em `test-results/` (abra o trace com `npx playwright show-trace <arquivo>`); com `CI`, o relatório HTML vai para `playwright-report/`.
+- Ao contrário dos testes de unidade, o e2e grava na `.data` do `DATA_DIR`: setups sem conta (expiram em 7 dias, como qualquer outro), contas e sessões de teste com e-mails `e2e-…@example.test` e as linhas desses logins na `mail-outbox.jsonl`. Nenhum e-mail é enviado.
 
 ## Estrutura de pastas
 

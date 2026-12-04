@@ -1,0 +1,201 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import type { Locator, Page } from "@playwright/test";
+import { expect } from "./fixtures";
+
+/** Chaves do navegador e cookie usados pelos controles de vista (src/store/view-store.ts, src/lib/theme). */
+export const LIGHTING_KEY = "setupscape:luz-da-cena";
+export const QUALITY_KEY = "setupscape:qualidade-da-cena";
+export const THEME_COOKIE = "setupscape_tema";
+
+export function sceneRegion(page: Page): Locator {
+  return page.getByRole("region", { name: "Cena 3D do setup" });
+}
+
+export function setupPanel(page: Page): Locator {
+  return page.getByRole("complementary", { name: "Painel do setup" });
+}
+
+export function sceneCanvas(page: Page): Locator {
+  return sceneRegion(page).locator("canvas");
+}
+
+/** Controles HTML sobre o canvas (vista, luz, qualidade e marcadores), mascarados nas capturas. */
+export function sceneOverlays(page: Page): Locator[] {
+  const region = sceneRegion(page);
+  return [region.getByRole("button"), region.getByRole("group")];
+}
+
+export interface CanvasStats {
+  /** Cores diferentes, com 4 bits por canal. */
+  distinct: number;
+  /** Fração dos pixels na cor mais comum. */
+  dominantShare: number;
+  /** Luminância média de 0 a 255. */
+  meanLuma: number;
+  /** Fração dos pixels em cada uma das 8 faixas de luminância. */
+  lumaHistogram: number[];
+}
+
+/**
+ * Lê os pixels do canvas por uma captura do elemento (o WebGL da cena não
+ * guarda o quadro, então `toDataURL` sairia em branco) e resume as cores.
+ * A decodificação do PNG é feita pelo próprio navegador.
+ */
+export async function canvasStats(page: Page): Promise<CanvasStats> {
+  const png = await sceneCanvas(page).screenshot({ mask: sceneOverlays(page) });
+  return page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("sem contexto 2D");
+    context.drawImage(bitmap, 0, 0);
+    const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    const counts = new Map<number, number>();
+    const histogram = new Array<number>(8).fill(0);
+    let lumaSum = 0;
+    const total = data.length / 4;
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i]!;
+      const g = data[i + 1]!;
+      const b = data[i + 2]!;
+      const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      lumaSum += luma;
+      histogram[Math.min(7, Math.floor(luma / 32))]! += 1;
+    }
+    return {
+      distinct: counts.size,
+      dominantShare: Math.max(...counts.values()) / total,
+      meanLuma: lumaSum / total,
+      lumaHistogram: histogram.map((count) => count / total),
+    };
+  }, png.toString("base64"));
+}
+
+/** Espera o canvas existir e mostrar uma cena desenhada (muitas cores, nenhuma dominando). */
+export async function waitForSceneDrawn(page: Page): Promise<CanvasStats> {
+  await expect(sceneCanvas(page)).toBeVisible({ timeout: 45_000 });
+  let last: CanvasStats | undefined;
+  await expect
+    .poll(
+      async () => {
+        last = await canvasStats(page);
+        return last.distinct >= 40 && last.dominantShare < 0.9;
+      },
+      { message: "o canvas da cena não desenhou nada", timeout: 45_000 },
+    )
+    .toBe(true);
+  return last!;
+}
+
+/** Primeiro resultado da busca (peça ou grupo de variantes). */
+function firstResult(search: Locator): Locator {
+  return search.getByRole("list").first().getByRole("button").first();
+}
+
+/** Escolhe o primeiro resultado da busca; se for um grupo de variantes, a primeira opção. */
+async function chooseFirstResult(search: Locator): Promise<void> {
+  const first = firstResult(search);
+  if ((await first.getAttribute("aria-expanded")) === null) {
+    await first.click();
+    return;
+  }
+  if ((await first.getAttribute("aria-expanded")) === "false") await first.click();
+  await search.getByRole("list", { name: /^Opções de / }).getByRole("button").first().click();
+}
+
+interface PickOptions {
+  /** Marcador da cena a clicar antes, como "Adicionar monitor". */
+  marker?: string;
+  /** Cartão do painel, como "Monitor" ou "Placa de vídeo". */
+  card: string;
+  /** Texto do botão que abre a busca, como "Escolher monitor". */
+  chooser: string;
+  /** Texto a buscar; o primeiro resultado precisa contê-lo. */
+  query?: string;
+}
+
+/**
+ * Escolhe uma peça pelo painel, como uma pessoa faria: marcador, "Escolher",
+ * busca e primeiro resultado. Devolve o nome da peça mostrado no cartão.
+ */
+export async function pickProduct(page: Page, options: PickOptions): Promise<string> {
+  if (options.marker) {
+    await sceneRegion(page).getByRole("button", { name: options.marker, exact: true }).click();
+  }
+  const card = setupPanel(page).getByRole("region", { name: options.card, exact: true });
+  await card.getByRole("button", { name: options.chooser, exact: true }).click();
+  const search = card.getByRole("region", { name: options.chooser, exact: true });
+  if (options.query) {
+    await search.getByRole("searchbox").fill(options.query);
+    await expect(firstResult(search)).toContainText(options.query, { ignoreCase: true });
+  } else {
+    await expect(firstResult(search)).toBeVisible();
+  }
+  await chooseFirstResult(search);
+  await expect(search).toBeHidden();
+  const name = card.getByRole("paragraph").first();
+  await expect(name).not.toHaveText("Nenhuma peça escolhida.");
+  return (await name.innerText()).trim();
+}
+
+/** Nomes dos marcadores de slot cheio ("Monitor: LG ..."), na ordem da cena. */
+export async function filledMarkerNames(page: Page): Promise<string[]> {
+  const names = await sceneRegion(page).getByRole("button").evaluateAll((buttons) =>
+    buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent ?? ""),
+  );
+  return names.filter((name) => /^[^:(]+: /.test(name) && !name.startsWith("Qualidade da cena"));
+}
+
+/** Pares termo e descrição da lista "Peças do setup" em /s/[slug]. */
+export async function partsList(page: Page): Promise<string[]> {
+  await expect(page.getByRole("heading", { name: "Peças do setup", level: 2 })).toBeVisible();
+  const main = page.getByRole("main");
+  return main
+    .getByRole("term")
+    .or(main.getByRole("definition"))
+    .evaluateAll((items) => items.map((item) => `${item.tagName}:${item.textContent?.trim()}`));
+}
+
+/** Largura e altura de um PNG lidas do cabeçalho IHDR. */
+export async function pngSize(file: string): Promise<{ width: number; height: number }> {
+  const bytes = await readFile(file);
+  const signature = bytes.subarray(0, 8).toString("hex");
+  const firstChunk = bytes.subarray(12, 16).toString("ascii");
+  if (signature !== "89504e470d0a1a0a" || firstChunk !== "IHDR") throw new Error(`não é PNG: ${file}`);
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+/** Caixa de saída do e-mail de desenvolvimento (src/lib/auth/dev-mail-sender.ts, em DATA_DIR). */
+export function mailOutboxFile(): string {
+  return path.resolve(process.env.DATA_DIR ?? ".data", "mail-outbox.jsonl");
+}
+
+/** Linha da caixa de saída; uma linha gravada pela metade vira `null` e é lida na próxima tentativa. */
+function parseOutboxLine(line: string): { para?: string; link?: string } | null {
+  try {
+    return JSON.parse(line) as { para?: string; link?: string };
+  } catch {
+    return null;
+  }
+}
+
+/** Último link mandado para `email` pela caixa de saída, ou `null`. */
+export async function readMagicLink(email: string): Promise<string | null> {
+  let content: string;
+  try {
+    content = await readFile(mailOutboxFile(), "utf8");
+  } catch {
+    return null;
+  }
+  const links = content
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map(parseOutboxLine)
+    .filter((entry) => entry?.para === email && typeof entry.link === "string")
+    .map((entry) => entry!.link!);
+  return links.at(-1) ?? null;
+}

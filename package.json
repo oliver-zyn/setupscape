@@ -12,9 +12,11 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "fetch:opendb": "tsx scripts/fetch-opendb.ts",
     "seed:catalog": "tsx scripts/import-catalog.ts",
-    "limpar:expirados": "tsx --tsconfig scripts/tsconfig.server.json scripts/cleanup-expired.ts"
+    "limpar:expirados": "tsx --tsconfig scripts/tsconfig.server.json scripts/cleanup-expired.ts",
+    "seed:vitrines": "tsx --tsconfig scripts/tsconfig.server.json scripts/seed-vitrines.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

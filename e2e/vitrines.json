@@ -1,0 +1,126 @@
+{
+  "setups": [
+    {
+      "id": "104f8709-6a27-4d54-b92f-c962d25723ae",
+      "slug": "Vitrine001",
+      "dono_id": "setupscape-vitrines",
+      "segredo_hash": null,
+      "titulo": null,
+      "cena": {
+        "versao": 1,
+        "quarto": {
+          "modelo": "room_basic",
+          "cor_parede": "#2b2d42"
+        },
+        "mesa": {
+          "modelo": "desk_120",
+          "cor": "#f1f1f1"
+        },
+        "itens": [
+          {
+            "slot": "pc",
+            "produto_id": "c367e788-8d65-4083-870a-18d7ad974525",
+            "config": {
+              "cpu": "4dcfffec-423b-4052-8aca-db6c0f84bb43",
+              "gpu": "f7443045-388b-4989-87b9-37e6894a2b47",
+              "ram": "54bd8722-e29e-41c7-b2d7-c7aadb95ee44"
+            }
+          },
+          {
+            "slot": "monitor",
+            "produto_id": "16ac2cfd-114f-47ae-93a5-234f1bd9a5fb",
+            "quantidade": 1
+          },
+          {
+            "slot": "teclado",
+            "produto_id": "9bc6ce5e-0c9c-4351-bb08-772739394415"
+          },
+          {
+            "slot": "mouse",
+            "produto_id": "c58492fe-a3cd-4a85-96dc-00c069b3b286"
+          },
+          {
+            "slot": "cadeira",
+            "produto_id": "25defeb2-b8a0-4170-a71e-0958b90187a1"
+          },
+          {
+            "slot": "extra",
+            "produto_id": "luminaria-articulada-preta"
+          },
+          {
+            "slot": "extra",
+            "produto_id": "planta-media-vaso-cinza"
+          },
+          {
+            "slot": "extra",
+            "produto_id": "poster-moldura-branca"
+          }
+        ]
+      },
+      "expira_em": null,
+      "criado_em": "2026-12-04T13:00:00.000Z",
+      "atualizado_em": "2026-12-04T13:00:00.000Z"
+    },
+    {
+      "id": "93d79af4-bcef-469a-94dc-a10db6c8110b",
+      "slug": "Vitrine002",
+      "dono_id": "setupscape-vitrines",
+      "segredo_hash": null,
+      "titulo": null,
+      "cena": {
+        "versao": 1,
+        "quarto": {
+          "modelo": "room_basic",
+          "cor_parede": "#2b2d42"
+        },
+        "mesa": {
+          "modelo": "desk_120",
+          "cor": "#f1f1f1"
+        },
+        "itens": [
+          {
+            "slot": "pc",
+            "produto_id": "c367e788-8d65-4083-870a-18d7ad974525",
+            "config": {
+              "cpu": "4dcfffec-423b-4052-8aca-db6c0f84bb43",
+              "gpu": "f7443045-388b-4989-87b9-37e6894a2b47",
+              "ram": "54bd8722-e29e-41c7-b2d7-c7aadb95ee44"
+            }
+          },
+          {
+            "slot": "monitor",
+            "produto_id": "16ac2cfd-114f-47ae-93a5-234f1bd9a5fb",
+            "quantidade": 2
+          },
+          {
+            "slot": "teclado",
+            "produto_id": "9bc6ce5e-0c9c-4351-bb08-772739394415"
+          },
+          {
+            "slot": "mouse",
+            "produto_id": "c58492fe-a3cd-4a85-96dc-00c069b3b286"
+          },
+          {
+            "slot": "cadeira",
+            "produto_id": "25defeb2-b8a0-4170-a71e-0958b90187a1"
+          },
+          {
+            "slot": "extra",
+            "produto_id": "luminaria-articulada-preta"
+          },
+          {
+            "slot": "extra",
+            "produto_id": "planta-media-vaso-cinza"
+          },
+          {
+            "slot": "extra",
+            "produto_id": "poster-moldura-branca"
+          }
+        ]
+      },
+      "expira_em": null,
+      "criado_em": "2026-12-04T13:00:00.000Z",
+      "atualizado_em": "2026-12-04T13:00:00.000Z"
+    }
+  ]
+}
