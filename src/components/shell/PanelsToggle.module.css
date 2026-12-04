@@ -1,0 +1,30 @@
+/* Botão fantasma de ícone, na altura de controle; área de toque de `--hit-min`. */
+.toggle {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.toggle::before {
+  content: "";
+  position: absolute;
+  inset: calc((var(--control-height) - var(--hit-min)) / 2);
+}
+
+.toggle:hover {
+  background: var(--color-hover);
+}
+
+.toggle:active {
+  background: var(--color-press);
+}

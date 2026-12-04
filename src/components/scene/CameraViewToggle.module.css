@@ -1,8 +1,12 @@
-/* No canto de cima à direita, onde as vistas não põem rótulos de slot. */
+/*
+ * No canto de cima à direita, onde as vistas não põem rótulos de slot. No
+ * editor, abaixo do cabeçalho e ao lado do painel direito (`--stage-inset-*`,
+ * da casca), acompanhando o painel quando ele entra e sai.
+ */
 .toggle {
   position: absolute;
-  top: var(--space-3);
-  right: var(--space-3);
+  top: calc(var(--stage-inset-top, 0px) + var(--space-3));
+  right: calc(var(--stage-inset-right, 0px) + var(--space-3));
   z-index: 1;
   display: inline-flex;
   gap: 2px;
@@ -13,6 +17,7 @@
   box-shadow: var(--shadow-overlay);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
+  transition: right var(--dur-panel) var(--panel-ease, var(--ease-standard));
 }
 
 .option {

@@ -5,6 +5,7 @@ import type { ModelManifest } from "@/lib/models/manifest";
 import { assembleScene } from "@/lib/scene/assembly";
 import type { Scene } from "@/lib/scene/schema";
 import type { SlotGroupId } from "@/lib/scene/slots";
+import { FULL_STAGE, type StageFrame } from "@/lib/ui/stage-insets";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { useViewStore } from "@/store/view-store";
 import type { CameraViewId } from "./camera";
@@ -26,6 +27,8 @@ import { SlotMarkers } from "./SlotMarkers";
 export interface EditableSceneProps {
   scene: Scene;
   view: CameraViewId;
+  /** A interface por cima do palco: a câmera e os marcadores ficam no espaço livre. */
+  frame?: StageFrame;
   manifest: ModelManifest | null;
   selectedGroup: SlotGroupId | null;
   /** Id do painel que mostra o grupo escolhido, para o `aria-controls`. */
@@ -38,11 +41,13 @@ export interface EditableSceneProps {
  * A cena com a camada de edição por cima: discos, hastes e rótulos dos slots,
  * e a troca de vista da câmera e de luz (dia ou noite, guardada no
  * navegador). As peças vêm do cache do store (o painel
- * carrega as da cena); peça ainda não carregada não aparece.
+ * carrega as da cena); peça ainda não carregada não aparece. Na qualidade
+ * Baixa, a câmera recentraliza direto quando um painel abre ou fecha.
  */
 export function EditableScene({
   scene,
   view,
+  frame = FULL_STAGE,
   manifest,
   selectedGroup,
   panelId,
@@ -60,6 +65,11 @@ export function EditableScene({
     [scene, products, manifest],
   );
   const markers = useMemo(() => buildSlotMarkers(assembled), [assembled]);
+  const direct = quality.level === "low";
+  const cameraFrame = useMemo(
+    () => (direct && frame.motion ? { insets: frame.insets, motion: null } : frame),
+    [direct, frame],
+  );
   const [hoveredGroup, setHoveredGroup] = useState<SlotGroupId | null>(null);
   const [focusedGroup, setFocusedGroup] = useState<SlotGroupId | null>(null);
   const [labelPoints, setLabelPoints] = useState<LabelPoints>({});
@@ -86,6 +96,7 @@ export function EditableScene({
       <SceneCanvas
         scene={scene}
         view={view}
+        frame={cameraFrame}
         lighting={lighting}
         quality={quality.settings}
         onEffectsUnsupported={markEffectsFailed}
@@ -113,6 +124,7 @@ export function EditableScene({
       <SlotLabels
         markers={markers}
         points={labelPoints}
+        insets={frame.insets}
         panelId={panelId}
         selectedGroup={selectedGroup}
         isActive={isActive}

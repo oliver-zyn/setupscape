@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { pickProduct, sceneRegion, setupPanel, waitForSceneDrawn } from "./helpers";
+import { pickProduct, saveSetup, sceneRegion, setupPanel, waitForSceneDrawn } from "./helpers";
 
 /** Um teclado que o catálogo infere como completo. */
 const KEYBOARD = {
@@ -37,7 +37,7 @@ test.describe("formato do teclado", () => {
     await expect(auto).not.toBeChecked();
     await waitForSceneDrawn(page);
 
-    await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+    await saveSetup(page);
     await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
     await waitForSceneDrawn(page);
     await page.getByRole("link", { name: "Montar o meu" }).click();

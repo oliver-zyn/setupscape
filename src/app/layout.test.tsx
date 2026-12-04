@@ -39,10 +39,6 @@ vi.mock("next/font/local", () => ({
 /** As classes das fontes no <html>, que definem `--font-archivo` e `--font-martian`. */
 const FONTS = 'class="fonte--font-archivo fonte--font-martian"';
 
-// Cabeçalho e rodapé têm testes próprios; aqui só importa o <html>.
-vi.mock("@/components/auth/SiteHeader", () => ({ SiteHeader: () => null }));
-vi.mock("@/components/ui/SiteFooter", () => ({ SiteFooter: () => null }));
-
 /** A tag de abertura do <html> que o servidor manda. */
 async function htmlTag(): Promise<string> {
   const tree = await RootLayout({

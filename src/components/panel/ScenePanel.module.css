@@ -1,0 +1,4 @@
+/* O mesmo título do painel esquerdo ("Monte seu setup"). */
+.title {
+  font-size: var(--font-size-heading);
+}

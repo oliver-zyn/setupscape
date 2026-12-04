@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import "./globals.css";
-import { SiteHeader } from "@/components/auth/SiteHeader";
-import { SiteFooter } from "@/components/ui/SiteFooter";
 import { appUrlForMetadata } from "@/lib/auth/app-url";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 import { THEME_COOKIE_NAME, parseTheme } from "@/lib/theme/theme";
@@ -58,11 +56,8 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${archivo.variable} ${martianMono.variable}`}
       data-theme={theme ?? undefined}
     >
-      <body>
-        <SiteHeader />
-        {children}
-        <SiteFooter />
-      </body>
+      {/* Cabeçalho e rodapé ficam em cada tela: no editor, por cima do palco. */}
+      <body>{children}</body>
     </html>
   );
 }

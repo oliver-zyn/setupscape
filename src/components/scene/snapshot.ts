@@ -30,11 +30,13 @@ export interface SnapshotTarget {
 
 /**
  * Desenha a cena na vista dada em `width × height` pixels, já enquadrada para
- * esse formato, e entrega o canvas a `read` na mesma tarefa: com
+ * esse formato e centrada (sem o deslocamento que a tela usa para fugir dos
+ * painéis), e entrega o canvas a `read` na mesma tarefa: com
  * `frameloop="demand"` e sem `preserveDrawingBuffer`, o quadro só pode ser
  * lido antes de o navegador mostrá-lo. Depois volta tamanho, densidade e
- * câmera como estavam e redesenha, para a tela não piscar. Se algo lança, o
- * erro original sobe mesmo que o redesenho de volta também falhe.
+ * câmera (inclusive o deslocamento) como estavam e redesenha, para a tela não
+ * piscar. Se algo lança, o erro original sobe mesmo que o redesenho de volta
+ * também falhe.
  */
 export function drawSnapshot<T>(
   { gl, scene, camera, composer = null }: SnapshotTarget,
@@ -58,6 +60,7 @@ export function drawSnapshot<T>(
     quaternion: camera.quaternion.clone(),
     fov: camera.fov,
     aspect: camera.aspect,
+    view: camera.view?.enabled ? { ...camera.view } : null,
   };
   try {
     gl.setPixelRatio(1);
@@ -74,6 +77,10 @@ export function drawSnapshot<T>(
     camera.position.copy(saved.position);
     camera.quaternion.copy(saved.quaternion);
     camera.fov = saved.fov;
+    if (saved.view) {
+      const { fullWidth, fullHeight, offsetX, offsetY, width: viewWidth, height: viewHeight } = saved.view;
+      camera.setViewOffset(fullWidth, fullHeight, offsetX, offsetY, viewWidth, viewHeight);
+    }
     camera.aspect = saved.aspect;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();

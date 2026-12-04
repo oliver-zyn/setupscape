@@ -47,18 +47,25 @@ export function useSceneQuality(): SceneQuality {
 
 type InlineStyle = Pick<CSSStyleDeclaration, "setProperty" | "removeProperty">;
 
+/** Os dois vidros do site: o dos painéis e o mais denso, do seletor e da gaveta. */
+const GLASS_COLORS = ["--color-glass", "--color-glass-strong"] as const;
+
 /**
  * Tira o vidro fosco do site como o `globals.css` faz sem `backdrop-filter`:
- * sem desfoque e com o fundo sólido da superfície (translúcido sem desfoque,
+ * sem desfoque e os dois vidros na superfície lisa (translúcido sem desfoque,
  * o texto dos painéis perderia contraste sobre a cena). Devolve a função que
  * desfaz.
  */
 export function disableGlass(style: InlineStyle): () => void {
   style.setProperty("--glass-filter", "none");
-  style.setProperty("--color-glass", "var(--color-surface)");
+  for (const name of GLASS_COLORS) {
+    style.setProperty(name, "var(--color-raised)");
+  }
   return () => {
     style.removeProperty("--glass-filter");
-    style.removeProperty("--color-glass");
+    for (const name of GLASS_COLORS) {
+      style.removeProperty(name);
+    }
   };
 }
 

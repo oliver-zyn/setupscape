@@ -2,11 +2,14 @@
 
 import { useMemo, useRef, type CSSProperties, type FocusEvent } from "react";
 import type { SlotGroupId } from "@/lib/scene/slots";
+import { NO_INSETS, type StageInsets } from "@/lib/ui/stage-insets";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import type { ScreenPoint } from "./camera";
 import { useLayerBox, useMediaQuery } from "./marker-hooks";
 import {
   COMPACT_SCENE_WIDTH,
+  coveredRects,
+  freeSceneWidth,
   LABEL_ICON,
   LABEL_ICON_GAP,
   MARKER_METRICS,
@@ -61,6 +64,8 @@ function markerStyleOf(spot: MarkerSpot, shift: ScreenPoint): CSSProperties {
 interface SlotLabelsProps {
   markers: readonly SlotMarkerModel[];
   points: LabelPoints;
+  /** Faixas do canvas cobertas pela interface: os marcadores ficam fora delas. */
+  insets?: StageInsets;
   /** Painel que mostra o grupo escolhido. */
   panelId: string;
   selectedGroup: SlotGroupId | null;
@@ -71,7 +76,8 @@ interface SlotLabelsProps {
 }
 
 /**
- * Marcadores clicáveis sobre o canvas, fora da silhueta das peças. O grupo
+ * Marcadores clicáveis sobre o canvas, fora da silhueta das peças e da
+ * interface por cima do palco (cabeçalho, painéis, gaveta). O grupo
  * preenchido recolhe num indicador pequeno, que abre o nome no hover, no foco
  * e quando está escolhido; o vazio convida a adicionar, ligado ao encaixe por
  * uma linha. O nome acessível é sempre o completo.
@@ -79,6 +85,7 @@ interface SlotLabelsProps {
 export function SlotLabels({
   markers,
   points,
+  insets = NO_INSETS,
   panelId,
   selectedGroup,
   isActive,
@@ -92,7 +99,7 @@ export function SlotLabels({
   const scene = useSceneStore((state) => state.scene);
   const products = useSceneStore((state) => state.products);
   const metrics = MARKER_METRICS[coarse ? "coarse" : "fine"];
-  const compact = layer.width < COMPACT_SCENE_WIDTH;
+  const compact = freeSceneWidth(insets, layer) < COMPACT_SCENE_WIDTH;
 
   // Lugar calculado com o marcador em repouso: abrir no hover não empurra os outros.
   const spots = useMemo<MarkerSpots>(() => {
@@ -117,8 +124,8 @@ export function SlotLabels({
         },
       ];
     });
-    return placeMarkers(requests, layer, layer.blocked);
-  }, [markers, points, selectedGroup, compact, metrics, layer]);
+    return placeMarkers(requests, layer, [...layer.blocked, ...coveredRects(insets, layer)]);
+  }, [markers, points, selectedGroup, compact, metrics, layer, insets]);
 
   const layerStyle = useMemo(() => layerStyleOf(metrics), [metrics]);
 
@@ -149,7 +156,7 @@ export function SlotLabels({
       compact,
     });
     const openSize = markerSize("label", metrics, layer.textWidths.get(marker.label) ?? 0);
-    const shift = display === "label" ? openShift(spot, openSize, layer) : NO_SHIFT;
+    const shift = display === "label" ? openShift(spot, openSize, layer, insets) : NO_SHIFT;
     return [{ marker, spot, active, display, shift }];
   });
 

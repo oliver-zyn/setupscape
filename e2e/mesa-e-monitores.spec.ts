@@ -1,8 +1,10 @@
 import { expect, test } from "./fixtures";
 import {
   filledMarkerNames,
+  openPanel,
   partsList,
   pickProduct,
+  saveSetup,
   sceneRegion,
   setupPanel,
   waitForSceneDrawn,
@@ -37,8 +39,8 @@ test.describe("mesa e monitores", () => {
     const markers = await filledMarkerNames(page);
     expect(markers.some((name) => name.startsWith("Monitor: "))).toBe(true);
 
-    await setupPanel(page).getByRole("button", { name: "Quarto e mesa" }).click();
-    const desk = setupPanel(page).getByRole("region", { name: "Mesa", exact: true });
+    // A mesa fica no painel da cena (a aba "Cena" da gaveta, no celular).
+    const desk = (await openPanel(page, "Cena")).getByRole("region", { name: "Mesa", exact: true });
     const model = desk.getByRole("group", { name: "Modelo da mesa" });
     for (const label of DESKS) {
       await model.getByRole("radio", { name: label, exact: true }).check();
@@ -47,13 +49,13 @@ test.describe("mesa e monitores", () => {
       await waitForSceneDrawn(page);
     }
 
-    await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+    await saveSetup(page);
     await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
     await waitForSceneDrawn(page);
     await page.getByRole("link", { name: "Montar o meu" }).click();
     await page.waitForURL(/\/\?base=/);
     await waitForSceneDrawn(page);
-    const reopened = setupPanel(page).getByRole("group", { name: "Modelo da mesa" });
+    const reopened = (await openPanel(page, "Cena")).getByRole("group", { name: "Modelo da mesa" });
     await expect(reopened.getByRole("radio", { name: DESKS.at(-1), exact: true })).toBeChecked();
     await expect.poll(() => filledMarkerNames(page)).toEqual(markers);
   });
@@ -82,7 +84,7 @@ test.describe("mesa e monitores", () => {
       .toContain(name.split(" ").slice(0, 2).join(" "));
     await waitForSceneDrawn(page);
 
-    await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+    await saveSetup(page);
     await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
     const parts = (await partsList(page)).join("\n");
     expect(parts).toContain("(retrato)");
@@ -108,8 +110,7 @@ test.describe("mesa e monitores", () => {
     await page.goto("/");
     await waitForSceneDrawn(page);
     const panel = setupPanel(page);
-    // Sem grupo aberto, o painel já mostra a mesa.
-    const desk = panel.getByRole("region", { name: "Mesa", exact: true });
+    const desk = (await openPanel(page, "Cena")).getByRole("region", { name: "Mesa", exact: true });
     const deskModel = (label: string) =>
       desk.getByRole("group", { name: "Modelo da mesa" }).getByRole("radio", { name: label, exact: true });
 
@@ -123,7 +124,7 @@ test.describe("mesa e monitores", () => {
     await expect(panel.getByRole("region", { name: "Monitor 2", exact: true })).toBeVisible();
     await expect.poll(monitorMarker).toMatch(/^Monitor: 2× .*Predator X45/);
 
-    await panel.getByRole("button", { name: "Quarto e mesa" }).click();
+    await openPanel(page, "Cena");
     await deskModel("140 × 70 cm").check();
     await expect(deskModel("140 × 70 cm")).toBeChecked();
     await expect(desk.getByRole("status")).toHaveText(SECOND_HIDDEN_DESK);
@@ -133,7 +134,7 @@ test.describe("mesa e monitores", () => {
     await sceneRegion(page).getByRole("button", { name: /^Monitor: / }).click();
     await expect(panel.getByRole("region", { name: "Monitor 2", exact: true })).toContainText(SECOND_HIDDEN_CARD);
 
-    await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+    await saveSetup(page);
     await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
     const parts = (await partsList(page)).join("\n");
     expect(parts).toMatch(/Predator X45.* \(não coube na mesa\)/);

@@ -24,10 +24,11 @@ interface SaveSetupBarProps {
 const TITLE_ERRORS: readonly SaveSetupStatus[] = ["title_too_long", "title_invalid"];
 
 /**
- * "Salvar e compartilhar": manda a cena do store em JSON e o título opcional
- * e, se der certo, a action leva para o link público. Sem peças, o botão fica
- * desativado e o texto ao lado diz por quê. Cena grande demais ou título fora
- * da regra nem saem do navegador (a action confere de novo).
+ * O formulário do "Salvar e compartilhar" (no popover do cabeçalho): manda a
+ * cena do store em JSON e o título opcional e, se der certo, a action leva
+ * para o link público. Sem peças, o botão fica desativado e o texto acima diz
+ * por quê. Cena grande demais ou título fora da regra nem saem do navegador
+ * (a action confere de novo).
  */
 export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
   const store = useSceneStoreApi();
@@ -95,22 +96,20 @@ export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
           Até {SETUP_TITLE_MAX_LENGTH} caracteres.
         </p>
       </div>
+      <p id={hintId} className={styles.hint}>
+        {saveHint(empty, signedIn)}
+      </p>
       <button
         type="submit"
         className={styles.primaryButton}
         disabled={empty || pending}
         aria-describedby={hintId}
       >
-        {pending ? "Salvando…" : "Salvar e compartilhar"}
+        {pending ? "Criando link…" : "Criar link"}
       </button>
-      <div className={styles.saveText}>
-        <p id={hintId} className={styles.hint}>
-          {saveHint(empty, signedIn)}
-        </p>
-        <p id={errorId} className={styles.error} role="alert">
-          {status === "idle" ? "" : SAVE_SETUP_MESSAGES[status]}
-        </p>
-      </div>
+      <p id={errorId} className={styles.error} role="alert">
+        {status === "idle" ? "" : SAVE_SETUP_MESSAGES[status]}
+      </p>
     </form>
   );
 }

@@ -1,0 +1,217 @@
+/*
+ * O palco é a janela inteira; cabeçalho, aviso, painéis (ou a gaveta) e
+ * rodapé ficam por cima, nas bordas. O canvas nunca muda de tamanho. O
+ * estado vem nos atributos (postos pelo servidor a partir do cookie), então a
+ * primeira pintura já sai certa, sem JavaScript.
+ *
+ * As faixas cobertas também ficam em variáveis, para os controles da cena se
+ * afastarem dos painéis: `--stage-inset-*` (a de cima soma o aviso, medido).
+ * Entrada com `--ease-out`, saída com `--ease-in`, em `--dur-panel`.
+ */
+.shell {
+  --panel-ease: var(--ease-out);
+  --stage-inset-top: calc(var(--header-height) + var(--notice-height, 0px));
+  --stage-inset-right: 0px;
+  --stage-inset-bottom: 0px;
+  --stage-inset-left: 0px;
+
+  position: relative;
+  flex: 1;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.shell[data-panels="escondidos"] {
+  --panel-ease: var(--ease-in);
+}
+
+.header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: var(--z-header);
+}
+
+.main {
+  position: absolute;
+  inset: 0;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-stage);
+  container-type: inline-size;
+  overflow: hidden;
+}
+
+/*
+ * Aviso de cópia: uma linha no topo do palco, entre os painéis. Começa sob o
+ * fim transparente da faixa do cabeçalho, para as duas faixas se emendarem.
+ */
+.notice {
+  position: absolute;
+  top: calc(var(--header-height) - var(--space-s));
+  right: var(--stage-inset-right);
+  left: var(--stage-inset-left);
+  z-index: var(--z-panels);
+  padding-top: var(--space-s);
+  transition:
+    left var(--dur-panel) var(--panel-ease),
+    right var(--dur-panel) var(--panel-ease);
+}
+
+.notice:empty {
+  display: none;
+}
+
+/* Coluna de vidro: sem borda, raio nem sombra; cada uma rola sozinha. */
+.panel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+.footer {
+  position: absolute;
+  bottom: 0;
+  z-index: var(--z-panels);
+  background: linear-gradient(transparent, var(--color-stage-fade) var(--space-s));
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * Computador: os dois painéis presos às laterais, do cabeçalho à base, e o
+ * rodapé entre eles. Escondidos, saem pela borda e, no fim da saída, deixam a
+ * ordem de tabulação (`visibility` atrasada).
+ */
+@media (width >= 900px) {
+  .shell[data-panels="abertos"] {
+    --stage-inset-left: var(--panel-left-width);
+    --stage-inset-right: var(--panel-right-width);
+  }
+
+  .drawer {
+    display: contents;
+  }
+
+  .drawer > :first-child {
+    display: none;
+  }
+
+  .panel {
+    position: absolute;
+    top: calc(var(--header-height) - var(--space-s));
+    bottom: 0;
+    z-index: var(--z-panels);
+    padding: calc(var(--space-s) + var(--space-l)) var(--space-l) var(--space-l);
+    transition:
+      transform var(--dur-panel) var(--panel-ease),
+      visibility 0s linear;
+  }
+
+  .left {
+    left: 0;
+    width: var(--panel-left-width);
+  }
+
+  .right {
+    right: 0;
+    width: var(--panel-right-width);
+  }
+
+  .shell[data-panels="escondidos"] .panel {
+    visibility: hidden;
+    transition:
+      transform var(--dur-panel) var(--panel-ease),
+      visibility 0s linear var(--dur-panel);
+  }
+
+  .shell[data-panels="escondidos"] .left {
+    transform: translateX(-100%);
+  }
+
+  .shell[data-panels="escondidos"] .right {
+    transform: translateX(100%);
+  }
+
+  .footer {
+    right: var(--stage-inset-right);
+    left: var(--stage-inset-left);
+    transition:
+      left var(--dur-panel) var(--panel-ease),
+      right var(--dur-panel) var(--panel-ease);
+  }
+}
+
+/*
+ * Celular e tablet em pé: uma gaveta inferior com alça e abas. Recolhida,
+ * mostra só `--drawer-peek`; aberta, `--drawer-open`. O rodapé vai junto,
+ * logo acima dela. Uma aba à mostra por vez.
+ */
+@media (width < 900px) {
+  .shell {
+    --panel-ease: var(--ease-in);
+    --drawer-shift: calc(var(--drawer-open) - var(--drawer-peek));
+    --stage-inset-bottom: calc(var(--drawer-open) - var(--drawer-shift));
+  }
+
+  .shell[data-drawer="aberta"] {
+    --panel-ease: var(--ease-out);
+    --drawer-shift: 0px;
+  }
+
+  .drawer {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-drawer);
+    display: flex;
+    flex-direction: column;
+    height: var(--drawer-open);
+    border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+    background: var(--color-glass-strong);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    transform: translateY(var(--drawer-shift));
+    transition: transform var(--dur-panel) var(--panel-ease);
+  }
+
+  .panel {
+    flex: 1;
+    min-height: 0;
+    padding: var(--space-m) var(--space-l) var(--space-l);
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transition: visibility 0s linear;
+  }
+
+  .shell[data-drawer="recolhida"] .panel {
+    visibility: hidden;
+    transition: visibility 0s linear var(--dur-panel);
+  }
+
+  .shell[data-tab="pecas"] .right,
+  .shell[data-tab="cena"] .left {
+    display: none;
+  }
+
+  .footer {
+    right: 0;
+    bottom: var(--drawer-open);
+    left: 0;
+    transform: translateY(var(--drawer-shift));
+    transition: transform var(--dur-panel) var(--panel-ease);
+  }
+}

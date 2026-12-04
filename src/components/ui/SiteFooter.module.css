@@ -1,13 +1,14 @@
-/* Atribuição da base de peças (ODC-By): discreta, mas legível (AA). */
+/* Atribuição da base de peças (ODC-By): uma linha discreta, mas legível (AA). */
 .footer {
-  padding: var(--space-3) var(--gutter);
-  border-top: 1px solid var(--color-border);
+  flex: none;
+  padding: var(--space-xs) var(--space-l);
   color: var(--color-text-muted);
-  font-size: var(--font-size-small);
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
   text-align: center;
 }
 
-/* Cada link inteiro numa linha: no celular, quebra entre eles. */
+/* Cada link inteiro numa linha: na janela estreita, quebra entre eles. */
 .footer a {
   color: var(--color-text);
   white-space: nowrap;

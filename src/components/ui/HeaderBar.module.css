@@ -1,0 +1,55 @@
+/*
+ * Fino e sem fundo próprio: a faixa do palco (opaca até perto da base, depois
+ * transparente) garante a leitura sobre a cena, com o texto na parte opaca.
+ */
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  height: var(--header-height);
+  padding: 0 var(--space-l);
+  background: linear-gradient(var(--color-stage-fade) calc(100% - var(--space-s)), transparent);
+}
+
+/* Com o botão de menu na frente, o ícone (e não a borda dele) alinha com o texto dos painéis. */
+.withStart {
+  padding-left: var(--space-s);
+}
+
+.start {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+/* O wordmark novo é da T62; por ora, o nome do site em texto. */
+.brand {
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+}
+
+/* Celular: menu, nome, tema, conta e salvar cabem em 360 px com respiros menores. */
+@media (width < 900px) {
+  .header {
+    padding-right: var(--space-s);
+  }
+
+  .tools {
+    gap: var(--space-xs);
+  }
+}

@@ -1,0 +1,106 @@
+import type { MotionTiming } from "./motion-tokens";
+
+/**
+ * O palco do editor é a janela inteira e a interface fica por cima, nas
+ * bordas: cabeçalho e aviso em cima, painéis nos lados (ou a gaveta embaixo,
+ * no celular) e o rodapé na base. As faixas cobertas, em px do canvas, dizem
+ * à câmera onde fica o espaço livre para centrar o setup.
+ */
+export interface StageInsets {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export const NO_INSETS: StageInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/** Medidas da interface tiradas do DOM, em px (larguras dos painéis, alturas do resto). */
+export interface ChromeSizes {
+  header: number;
+  /** Aviso de cópia sob o cabeçalho; 0 sem aviso. */
+  notice: number;
+  footer: number;
+  leftPanel: number;
+  rightPanel: number;
+  /** Gaveta recolhida: só a alça e as abas. */
+  drawerPeek: number;
+  /** Gaveta aberta. */
+  drawerOpen: number;
+}
+
+export const NO_CHROME: ChromeSizes = {
+  header: 0,
+  notice: 0,
+  footer: 0,
+  leftPanel: 0,
+  rightPanel: 0,
+  drawerPeek: 0,
+  drawerOpen: 0,
+};
+
+/** Como a interface está agora. */
+export interface ShellLayout {
+  /** Janela estreita: os painéis viram a gaveta inferior. */
+  drawerMode: boolean;
+  /** Painéis laterais à mostra (só fora da gaveta). */
+  panelsOpen: boolean;
+  /** Gaveta aberta (só no modo gaveta). */
+  drawerOpen: boolean;
+}
+
+/** As faixas do canvas cobertas pela interface no estado dado. */
+export function stageInsets(sizes: ChromeSizes, layout: ShellLayout): StageInsets {
+  const top = sizes.header + sizes.notice;
+  if (layout.drawerMode) {
+    const drawer = layout.drawerOpen ? sizes.drawerOpen : sizes.drawerPeek;
+    return { top, right: 0, bottom: drawer + sizes.footer, left: 0 };
+  }
+  const sides = layout.panelsOpen;
+  return {
+    top,
+    right: sides ? sizes.rightPanel : 0,
+    bottom: sizes.footer,
+    left: sides ? sizes.leftPanel : 0,
+  };
+}
+
+export function sameInsets(a: StageInsets, b: StageInsets): boolean {
+  return a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.left === b.left;
+}
+
+/** Menor fração do canvas que o espaço livre ocupa, mesmo numa janela apertada. */
+const MIN_FREE_SHARE = 0.25;
+
+/** Tamanho do canvas, em px. */
+export interface StageSize {
+  width: number;
+  height: number;
+}
+
+/** O retângulo livre do canvas, em px; nunca menor que um quarto de cada lado. */
+export function freeArea(size: StageSize, insets: StageInsets) {
+  const width = Math.max(size.width - insets.left - insets.right, size.width * MIN_FREE_SHARE);
+  const height = Math.max(size.height - insets.top - insets.bottom, size.height * MIN_FREE_SHARE);
+  return {
+    width,
+    height,
+    centerX: insets.left + (size.width - insets.left - insets.right) / 2,
+    centerY: insets.top + (size.height - insets.top - insets.bottom) / 2,
+  };
+}
+
+/**
+ * O que a câmera do editor precisa saber da interface: as faixas cobertas e,
+ * quando elas mudam porque um painel abriu ou fechou, como andar até o novo
+ * enquadramento. Sem `motion`, a câmera vai direto (redimensionar a janela,
+ * menos movimento, qualidade Baixa).
+ */
+export interface StageFrame {
+  insets: StageInsets;
+  /** Um objeto novo a cada abrir ou fechar: é a troca que pede a transição. */
+  motion: MotionTiming | null;
+}
+
+/** Palco sem interface por cima (link público, card): a cena no centro do canvas. */
+export const FULL_STAGE: StageFrame = { insets: NO_INSETS, motion: null };

@@ -7,9 +7,13 @@ import {
   Raycaster,
   Vector2,
 } from "three";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { DESK_MODEL_IDS, type DeskModelId } from "@/lib/scene/desks";
 import { ROOM_PATCHES, SURROUND_PATCHES, type RoomPatch } from "@/lib/scene/room-surfaces";
+import { BREAKPOINTS, MEDIA } from "@/lib/ui/breakpoints";
+import { NO_INSETS, stageInsets, type StageInsets, type StageSize } from "@/lib/ui/stage-insets";
 import {
   applyPose,
   CAMERA_FAR,
@@ -17,26 +21,117 @@ import {
   CAMERA_VIEW_IDS,
   cameraViewFor,
   interpolatePose,
-  poseForView,
+  poseInStage,
   type CameraPose,
   type CameraViewId,
 } from "./camera";
 
 /**
- * Formatos do canvas: celular em pé (a cena na janela inteira), os cards
- * (story 9:16 e feed 4:5), quadrado, a cena de hoje no computador e telas
- * largas até 2560 × 1080.
+ * Formatos do canvas sem interface por cima: celular em pé, os cards (story
+ * 9:16 e feed 4:5, que nunca levam o deslocamento), quadrado, a cena do link
+ * público e telas largas até 2560 × 1080.
  */
 const ASPECTS = [390 / 844, 9 / 16, 4 / 5, 1, 4 / 3, 912 / 480, 16 / 9, 2560 / 1080];
-/**
- * Deslocamento horizontal da vista (`setViewOffset`), em fração da largura:
- * centraliza o setup no espaço entre os painéis laterais.
- */
-const OFFSETS = [-0.25, 0, 0.25];
+/** Tamanho virtual do canvas dos formatos acima. */
+const CANVAS_HEIGHT = 1000;
 /** Pontos de amostra por lado da grade, das bordas ao centro do quadro. */
 const GRID = 17;
-/** Tamanho virtual do canvas, só para o deslocamento em pixels. */
-const CANVAS_HEIGHT = 1000;
+
+const GLOBALS = readFileSync(fileURLToPath(new URL("../../app/globals.css", import.meta.url)), "utf8");
+
+/** Valor de um token em px, no `:root` ou dentro da media query dada; rem a 16 px e dvh da altura. */
+function tokenPx(name: string, height: number, media?: string): number {
+  const block = media ? GLOBALS.slice(GLOBALS.indexOf(`@media ${media} {`)) : GLOBALS;
+  const value = new RegExp(`${name}:\\s*([\\d.]+)(px|rem|dvh);`).exec(block);
+  if (!value) throw new Error(`token ${name} não achado`);
+  const amount = Number(value[1]);
+  return value[2] === "rem" ? amount * 16 : value[2] === "dvh" ? (amount / 100) * height : amount;
+}
+
+/**
+ * Rodapé (a atribuição numa linha, ou duas na janela estreita) e o aviso de
+ * cópia sob o cabeçalho (até três linhas no celular): alturas folgadas.
+ */
+const FOOTER = { desk: 44, drawer: 30 };
+const NOTICE = 54;
+
+interface StageLayout {
+  name: string;
+  size: StageSize;
+  insets: StageInsets;
+}
+
+/**
+ * O editor com a interface por cima, com os tamanhos do `globals.css`:
+ * janelas da mesa (900 a 2560 px de largura) com os painéis abertos e
+ * escondidos; celular, tablet em pé e celular deitado com a gaveta recolhida
+ * e aberta; com e sem o aviso de cópia.
+ */
+function stageLayouts(): StageLayout[] {
+  const desk = [
+    { width: 900, height: 600 },
+    { width: 1280, height: 800 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+    { width: 2560, height: 1080 },
+  ];
+  const drawer = [
+    { width: 390, height: 844 },
+    { width: 360, height: 640 },
+    { width: 768, height: 1024 },
+    { width: 844, height: 390 },
+  ];
+  const layouts: StageLayout[] = [];
+  for (const notice of [0, NOTICE]) {
+    for (const size of desk) {
+      const wide = size.width >= BREAKPOINTS.wide ? MEDIA.wide : undefined;
+      const sizes = {
+        header: tokenPx("--header-height", size.height),
+        notice,
+        footer: FOOTER.desk,
+        leftPanel: tokenPx("--panel-left-width", size.height, wide),
+        rightPanel: tokenPx("--panel-right-width", size.height, wide),
+        drawerPeek: 0,
+        drawerOpen: 0,
+      };
+      for (const panelsOpen of [true, false]) {
+        layouts.push({
+          name: `${size.width}×${size.height} ${panelsOpen ? "com painéis" : "sem painéis"}${notice ? " e aviso" : ""}`,
+          size,
+          insets: stageInsets(sizes, { drawerMode: false, panelsOpen, drawerOpen: false }),
+        });
+      }
+    }
+    for (const size of drawer) {
+      const sizes = {
+        header: tokenPx("--header-height", size.height, MEDIA.drawer),
+        notice,
+        footer: FOOTER.drawer,
+        leftPanel: 0,
+        rightPanel: 0,
+        drawerPeek: tokenPx("--drawer-peek", size.height),
+        drawerOpen: tokenPx("--drawer-open", size.height),
+      };
+      for (const drawerOpen of [false, true]) {
+        layouts.push({
+          name: `${size.width}×${size.height} gaveta ${drawerOpen ? "aberta" : "recolhida"}${notice ? " e aviso" : ""}`,
+          size,
+          insets: stageInsets(sizes, { drawerMode: true, panelsOpen: true, drawerOpen }),
+        });
+      }
+    }
+  }
+  return layouts;
+}
+
+const LAYOUTS: StageLayout[] = [
+  ...ASPECTS.map((aspect) => ({
+    name: `${aspect.toFixed(2)} sem interface`,
+    size: { width: CANVAS_HEIGHT * aspect, height: CANVAS_HEIGHT },
+    insets: NO_INSETS,
+  })),
+  ...stageLayouts(),
+];
 
 function patchMesh({ position, rotation, size: [width, height] }: RoomPatch): Mesh {
   // Só a face da frente, como na cena: um plano virado ao contrário não cobre nada.
@@ -47,16 +142,19 @@ function patchMesh({ position, rotation, size: [width, height] }: RoomPatch): Me
   return mesh;
 }
 
-function cameraAt(pose: CameraPose, aspect: number, offset: number) {
-  const width = CANVAS_HEIGHT * aspect;
-  const camera = new PerspectiveCamera(50, aspect, CAMERA_NEAR, CAMERA_FAR);
-  camera.setViewOffset(width, CANVAS_HEIGHT, offset * width, 0, width, CANVAS_HEIGHT);
+/** Câmera como a `FixedCamera` monta: a pose com o deslocamento, no formato do canvas. */
+function cameraAt(pose: CameraPose, size: StageSize) {
+  const camera = new PerspectiveCamera(50, size.width / size.height, CAMERA_NEAR, CAMERA_FAR);
   applyPose(camera, pose);
   return camera;
 }
 
-function cameraFor(view: CameraViewId, desk: DeskModelId, aspect: number, offset: number) {
-  return cameraAt(poseForView(cameraViewFor(view, desk), aspect), aspect, offset);
+function cameraFor(view: CameraViewId, desk: DeskModelId, { size, insets }: StageLayout) {
+  return cameraAt(poseInStage(cameraViewFor(view, desk), size, insets), size);
+}
+
+function plainLayout(aspect: number): StageLayout {
+  return { name: "", size: { width: CANVAS_HEIGHT * aspect, height: CANVAS_HEIGHT }, insets: NO_INSETS };
 }
 
 /** Pontos do quadro (em coordenadas normalizadas) cujo raio não acerta superfície nenhuma antes do plano de corte. */
@@ -81,17 +179,32 @@ const ROOM_ONLY = ROOM_PATCHES.map(patchMesh);
 const ROOM_AND_SURROUND = [...ROOM_PATCHES, ...SURROUND_PATCHES].map(patchMesh);
 
 const CASES = DESK_MODEL_IDS.flatMap((desk) =>
-  CAMERA_VIEW_IDS.flatMap((view) =>
-    ASPECTS.flatMap((aspect) => OFFSETS.map((offset) => ({ desk, view, aspect, offset }))),
-  ),
+  CAMERA_VIEW_IDS.flatMap((view) => LAYOUTS.map((layout) => ({ desk, view, layout }))),
 );
 
+/** Painéis abrindo e fechando, e a gaveta subindo e descendo: o mesmo canvas, outra faixa. */
+const TOGGLES = stageLayouts().flatMap((layout, _, all) => {
+  const closed = all.find(
+    (other) =>
+      other !== layout &&
+      other.size === layout.size &&
+      other.insets.top === layout.insets.top &&
+      (other.insets.left < layout.insets.left || other.insets.bottom < layout.insets.bottom),
+  );
+  return closed ? [{ name: layout.name, size: layout.size, from: closed.insets, to: layout.insets }] : [];
+});
+
 describe("o quarto cobre o quadro inteiro da câmera", () => {
-  it.each(DESK_MODEL_IDS)("%s: em toda vista, formato e deslocamento, só se vê chão e parede", (desk) => {
-    const gaps = CASES.filter((entry) => entry.desk === desk).flatMap(({ view, aspect, offset }) => {
-      const missed = uncoveredPoints(cameraFor(view, desk, aspect, offset), ROOM_AND_SURROUND);
+  it("há casos com e sem interface, nos dois modos", () => {
+    expect(LAYOUTS.length).toBeGreaterThan(40);
+    expect(TOGGLES.length).toBeGreaterThan(10);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: em toda vista, formato e interface por cima, só se vê chão e parede", (desk) => {
+    const gaps = CASES.filter((entry) => entry.desk === desk).flatMap(({ view, layout }) => {
+      const missed = uncoveredPoints(cameraFor(view, desk, layout), ROOM_AND_SURROUND);
       return missed.length > 0
-        ? [`${view} ${aspect.toFixed(2)} ${offset}: ${missed.length} pontos, ex. ${missed[0]?.toArray().join(", ")}`]
+        ? [`${view} ${layout.name}: ${missed.length} pontos, ex. ${missed[0]?.toArray().join(", ")}`]
         : [];
     });
     expect(gaps).toEqual([]);
@@ -99,12 +212,24 @@ describe("o quarto cobre o quadro inteiro da câmera", () => {
 
   it.each(DESK_MODEL_IDS)("%s: no meio da troca entre a frontal e a 3/4, também", (desk) => {
     const [from, to] = CAMERA_VIEW_IDS.map((view) => cameraViewFor(view, desk));
-    const gaps = ASPECTS.flatMap((aspect) =>
-      [0.25, 0.5, 0.75].flatMap((progress) =>
-        OFFSETS.flatMap((offset) => {
-          const pose = interpolatePose(poseForView(from!, aspect), poseForView(to!, aspect), progress);
-          const missed = uncoveredPoints(cameraAt(pose, aspect, offset), ROOM_AND_SURROUND);
-          return missed.length > 0 ? [`${aspect.toFixed(2)} ${progress} ${offset}: ${missed.length} pontos`] : [];
+    const gaps = LAYOUTS.flatMap(({ name, size, insets }) =>
+      [0.25, 0.5, 0.75].flatMap((progress) => {
+        const pose = interpolatePose(poseInStage(from!, size, insets), poseInStage(to!, size, insets), progress);
+        const missed = uncoveredPoints(cameraAt(pose, size), ROOM_AND_SURROUND);
+        return missed.length > 0 ? [`${name} ${progress}: ${missed.length} pontos`] : [];
+      }),
+    );
+    expect(gaps).toEqual([]);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: no meio da recentralização, ao abrir ou fechar painel ou gaveta, também", (desk) => {
+    const gaps = CAMERA_VIEW_IDS.flatMap((view) =>
+      TOGGLES.flatMap(({ name, size, from, to }) =>
+        [0.25, 0.5, 0.75].flatMap((progress) => {
+          const cameraView = cameraViewFor(view, desk);
+          const pose = interpolatePose(poseInStage(cameraView, size, from), poseInStage(cameraView, size, to), progress);
+          const missed = uncoveredPoints(cameraAt(pose, size), ROOM_AND_SURROUND);
+          return missed.length > 0 ? [`${view} ${name} ${progress}: ${missed.length} pontos`] : [];
         }),
       ),
     );
@@ -112,13 +237,13 @@ describe("o quarto cobre o quadro inteiro da câmera", () => {
   });
 
   it("sem a continuação, a frontal da cena larga do editor via o fundo embaixo à direita (a quina clara)", () => {
-    const missed = uncoveredPoints(cameraFor("frontal", "desk_120", 912 / 480, 0), ROOM_ONLY);
+    const missed = uncoveredPoints(cameraFor("frontal", "desk_120", plainLayout(912 / 480)), ROOM_ONLY);
     expect(missed.length).toBeGreaterThan(0);
     expect(missed.every((point) => point.x > 0.5 && point.y < 0)).toBe(true);
   });
 
   it("sem a continuação, o card em story da mesa de 160 cm via o fundo acima das paredes", () => {
-    const missed = uncoveredPoints(cameraFor("frontal", "desk_160", 9 / 16, 0), ROOM_ONLY);
+    const missed = uncoveredPoints(cameraFor("frontal", "desk_160", plainLayout(9 / 16)), ROOM_ONLY);
     expect(missed.length).toBeGreaterThan(0);
     expect(missed.every((point) => point.y > 0.5)).toBe(true);
   });

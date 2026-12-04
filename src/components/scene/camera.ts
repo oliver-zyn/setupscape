@@ -6,6 +6,8 @@ import {
 } from "three";
 import type { Vec3 } from "@/lib/scene/anchors";
 import type { DeskModelId } from "@/lib/scene/desks";
+import type { MotionTiming } from "@/lib/ui/motion-tokens";
+import { freeArea, NO_INSETS, type StageInsets, type StageSize } from "@/lib/ui/stage-insets";
 
 export type CameraViewId = "frontal" | "tres_quartos";
 
@@ -111,12 +113,23 @@ export function fitVerticalFov(view: CameraView, aspect: number): number {
   return Math.max(view.fov, needed);
 }
 
+/**
+ * Quanto o centro da imagem anda (`setViewOffset`), em fração da largura e da
+ * altura do canvas: x para a direita, y para baixo.
+ */
+export interface ViewShift {
+  x: number;
+  y: number;
+}
+
 /** Onde a câmera está num quadro: a vista já ajustada ao formato do canvas. */
 export interface CameraPose {
   position: Vec3;
   target: Vec3;
-  /** Campo de visão vertical, em graus. */
+  /** Campo de visão vertical do canvas inteiro, em graus. */
   fov: number;
+  /** Sem ele, a imagem fica centrada no canvas. */
+  shift?: ViewShift;
 }
 
 export function poseForView(view: CameraView, aspect: number): CameraPose {
@@ -124,6 +137,37 @@ export function poseForView(view: CameraView, aspect: number): CameraPose {
     position: view.position,
     target: view.target,
     fov: fitVerticalFov(view, aspect),
+  };
+}
+
+/**
+ * A vista centrada no espaço livre do palco, entre o cabeçalho, os painéis e
+ * o rodapé (ou a gaveta): o campo de visão cabe no retângulo livre, não no
+ * canvas inteiro, e a imagem anda até o centro dele. O canvas mostra o resto
+ * do quarto por baixo da interface. Sem faixas, é a `poseForView`.
+ */
+export function poseInStage(
+  view: CameraView,
+  size: StageSize,
+  insets: StageInsets = NO_INSETS,
+): CameraPose {
+  const free = freeArea(size, insets);
+  const freeFov = fitVerticalFov(view, free.width / free.height);
+  const fov =
+    free.height === size.height
+      ? freeFov
+      : MathUtils.radToDeg(
+          2 * Math.atan(Math.tan(MathUtils.degToRad(freeFov) / 2) * (size.height / free.height)),
+        );
+  const shift = {
+    x: (free.centerX - size.width / 2) / size.width,
+    y: (free.centerY - size.height / 2) / size.height,
+  };
+  return {
+    position: view.position,
+    target: view.target,
+    fov,
+    ...(shift.x === 0 && shift.y === 0 ? {} : { shift }),
   };
 }
 
@@ -135,16 +179,40 @@ export function transitionProgress(elapsedMs: number): number {
   return MathUtils.smoothstep(elapsedMs, 0, VIEW_TRANSITION_MS);
 }
 
+/** A troca de vista como transição: a mesma duração e curva de `transitionProgress`. */
+export const VIEW_TRANSITION: MotionTiming = {
+  durationMs: VIEW_TRANSITION_MS,
+  ease: (progress) => transitionProgress(progress * VIEW_TRANSITION_MS),
+};
+
+/** Quanto de uma transição já passou, de 0 a 1, na curva dela. */
+export function timedProgress(timing: MotionTiming, elapsedMs: number): number {
+  return elapsedMs >= timing.durationMs ? 1 : timing.ease(Math.max(0, elapsedMs) / timing.durationMs);
+}
+
+const NO_SHIFT: ViewShift = { x: 0, y: 0 };
+
 /** Pose em linha reta entre duas outras; `progress` vai de 0 a 1. */
 export function interpolatePose(
   from: CameraPose,
   to: CameraPose,
   progress: number,
 ): CameraPose {
-  return {
+  const pose: CameraPose = {
     position: lerpVec3(from.position, to.position, progress),
     target: lerpVec3(from.target, to.target, progress),
     fov: MathUtils.lerp(from.fov, to.fov, progress),
+  };
+  if (!from.shift && !to.shift) {
+    return pose;
+  }
+  const [start, end] = [from.shift ?? NO_SHIFT, to.shift ?? NO_SHIFT];
+  return {
+    ...pose,
+    shift: {
+      x: MathUtils.lerp(start.x, end.x, progress),
+      y: MathUtils.lerp(start.y, end.y, progress),
+    },
   };
 }
 
@@ -156,11 +224,24 @@ function lerpVec3(from: Vec3, to: Vec3, progress: number): Vec3 {
   ];
 }
 
-/** Põe a câmera na pose: posição, direção e campo de visão. */
+/**
+ * Põe a câmera na pose: posição, direção, campo de visão e o deslocamento da
+ * imagem (sem deslocamento, tira o que houver). O deslocamento vai na matriz
+ * de projeção: quem projeta pela câmera (os marcadores) já sai no lugar certo.
+ */
 export function applyPose(camera: PerspectiveCamera, pose: CameraPose): void {
   camera.position.set(...pose.position);
   camera.lookAt(...pose.target);
   camera.fov = pose.fov;
+  const shift = pose.shift ?? NO_SHIFT;
+  if (shift.x === 0 && shift.y === 0) {
+    camera.clearViewOffset();
+  } else {
+    // Em fração do canvas: a largura cheia é o próprio formato, que o three
+    // copia para `aspect` (e assim ele não muda).
+    const { aspect } = camera;
+    camera.setViewOffset(aspect, 1, -shift.x * aspect, -shift.y, aspect, 1);
+  }
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
 }

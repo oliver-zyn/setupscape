@@ -1,21 +1,12 @@
 /*
- * Na tela larga o painel tem a altura da coluna da cena e rola por dentro:
- * `contain: size` impede que o conteúdo estique a linha da grade (e a cena
- * ao lado) quando a busca abre.
+ * Conteúdo do painel esquerdo. A coluna de vidro, a rolagem e as margens
+ * vêm do `EditorShell` (`aside`).
  */
 .panel {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  contain: size;
-  overflow-y: auto;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-glass);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
 }
 
 .header {
@@ -94,13 +85,4 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-/* Celular: o painel vem depois da cena, com a altura do conteúdo. */
-@media (max-width: 52rem) {
-  .panel {
-    contain: none;
-    overflow-y: visible;
-    padding: var(--space-3);
-  }
 }

@@ -1,6 +1,7 @@
 import type { Camera } from "three";
 import type { Vec3 } from "@/lib/scene/anchors";
 import type { SlotGroupId } from "@/lib/scene/slots";
+import type { StageInsets } from "@/lib/ui/stage-insets";
 import { projectToScreen, type ScreenPoint } from "./camera";
 import type {
   Box3D,
@@ -54,6 +55,26 @@ export function shownDisplay(state: DisplayState): MarkerDisplay {
 
 /** Cena mais estreita que isto (em px) recolhe os vazios no "+". */
 export const COMPACT_SCENE_WIDTH = 576;
+
+/**
+ * As faixas do canvas cobertas pela interface (cabeçalho, painéis, gaveta,
+ * rodapé), como obstáculos: um marcador ali ficaria por baixo dela.
+ */
+export function coveredRects(insets: StageInsets, viewport: BoxSize): ScreenRect[] {
+  const { width, height } = viewport;
+  const rects: ScreenRect[] = [
+    { left: 0, top: 0, right: width, bottom: insets.top },
+    { left: 0, top: height - insets.bottom, right: width, bottom: height },
+    { left: 0, top: 0, right: insets.left, bottom: height },
+    { left: width - insets.right, top: 0, right: width, bottom: height },
+  ];
+  return rects.filter((rect) => rect.right > rect.left && rect.bottom > rect.top);
+}
+
+/** Largura que sobra para a cena entre os painéis: é ela que decide a cena estreita. */
+export function freeSceneWidth(insets: StageInsets, viewport: BoxSize): number {
+  return Math.max(0, viewport.width - insets.left - insets.right);
+}
 
 /** Medidas em pixels; o CSS recebe as mesmas pelo style da camada de rótulos. */
 export interface MarkerMetrics {
@@ -310,18 +331,24 @@ export const FOCUS_RING = 6;
 /**
  * Quanto a etiqueta aberta (no hover, no foco) anda para caber no canvas,
  * com o anel de foco: ela cresce a partir do lugar calculado em repouso e,
- * perto da borda, a camada a cortaria. Fora da borda, não anda.
+ * perto da borda, a camada a cortaria (ou a interface por cima a cobriria:
+ * `insets`). Fora da borda, não anda.
  */
-export function openShift(spot: MarkerSpot, openSize: BoxSize, viewport: BoxSize): ScreenPoint {
+export function openShift(
+  spot: MarkerSpot,
+  openSize: BoxSize,
+  viewport: BoxSize,
+  insets: StageInsets = { top: 0, right: 0, bottom: 0, left: 0 },
+): ScreenPoint {
   const rect = rectAt(spot.x, spot.y, spot.side, openSize);
-  const shiftInto = (start: number, end: number, limit: number) => {
-    const intoStart = Math.max(0, FOCUS_RING - start);
-    // Mais larga que o canvas: fica presa à borda do começo.
-    return intoStart > 0 ? intoStart : Math.min(0, limit - FOCUS_RING - end);
+  const shiftInto = (start: number, end: number, low: number, high: number) => {
+    const intoStart = Math.max(0, low + FOCUS_RING - start);
+    // Mais larga que o espaço: fica presa à borda do começo.
+    return intoStart > 0 ? intoStart : Math.min(0, high - FOCUS_RING - end);
   };
   return {
-    x: shiftInto(rect.left, rect.right, viewport.width),
-    y: shiftInto(rect.top, rect.bottom, viewport.height),
+    x: shiftInto(rect.left, rect.right, insets.left, viewport.width - insets.right),
+    y: shiftInto(rect.top, rect.bottom, insets.top, viewport.height - insets.bottom),
   };
 }
 

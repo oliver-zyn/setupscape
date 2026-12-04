@@ -7,10 +7,11 @@
   --toggle-row: calc(var(--control-height-compact) + 6px + var(--space-2));
 
   position: absolute;
-  top: calc(var(--space-3) + 2 * var(--toggle-row));
-  right: var(--space-3);
+  top: calc(var(--stage-inset-top, 0px) + var(--space-3) + 2 * var(--toggle-row));
+  right: calc(var(--stage-inset-right, 0px) + var(--space-3));
   z-index: 2;
   display: flex;
+  transition: right var(--dur-panel) var(--panel-ease, var(--ease-standard));
 }
 
 .trigger {

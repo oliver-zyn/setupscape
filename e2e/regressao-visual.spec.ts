@@ -2,11 +2,13 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   canvasEdges,
+  hideEditorChrome,
   LIGHTING_KEY,
   QUALITY_KEY,
   sceneCanvas,
   sceneOverlays,
   sceneRegion,
+  setupPanel,
   waitForSceneDrawn,
 } from "./helpers";
 
@@ -73,15 +75,26 @@ test.describe("regressão visual da cena", () => {
     await page.goto("/");
     await waitForSceneDrawn(page);
     // Antes, a frontal desta cena larga via o fundo na borda da direita, além da parede de fundo e do chão.
-    for (const view of ["Frente", "3/4 (três quartos)"]) {
-      await sceneRegion(page).getByRole("button", { name: view, exact: true }).click();
-      await expect(sceneRegion(page).getByRole("button", { name: view, exact: true })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
-      await expect
-        .poll(() => backgroundOnEdges(page), { message: `o fundo da cena aparece na borda (${view})` })
-        .toBe(0);
+    // O canvas é a janela inteira: com os painéis à mostra (câmera deslocada) e escondidos.
+    for (const panels of ["à mostra", "escondidos"]) {
+      if (panels === "escondidos") {
+        await page.getByRole("button", { name: "Esconder painéis" }).click();
+        await expect(setupPanel(page)).toBeHidden();
+      }
+      for (const view of ["Frente", "3/4 (três quartos)"]) {
+        await sceneRegion(page).getByRole("button", { name: view, exact: true }).click();
+        await expect(sceneRegion(page).getByRole("button", { name: view, exact: true })).toHaveAttribute(
+          "aria-pressed",
+          "true",
+        );
+        const showChrome = await hideEditorChrome(page);
+        await expect
+          .poll(() => backgroundOnEdges(page), {
+            message: `o fundo da cena aparece na borda (${view}, painéis ${panels})`,
+          })
+          .toBe(0);
+        await showChrome();
+      }
     }
   });
 });

@@ -3,6 +3,7 @@ import {
   filledMarkerNames,
   partsList,
   pickProduct,
+  saveSetup,
   sceneRegion,
   setupPanel,
   waitForSceneDrawn,
@@ -34,8 +35,15 @@ test.describe("montar um setup do zero", () => {
     await page.goto("/");
     await waitForSceneDrawn(page);
     const panel = setupPanel(page);
-    const save = page.getByRole("button", { name: "Salvar e compartilhar" });
+    // O botão do cabeçalho abre o popover; quem fica desabilitado sem peça é o "Criar link".
+    const dialog = page.getByRole("dialog", { name: "Salvar e compartilhar" });
+    const save = dialog.getByRole("button", { name: "Criar link" });
+    await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+    await expect(dialog.getByLabel("Título (opcional)")).toBeFocused();
     await expect(save).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("button", { name: "Salvar e compartilhar" })).toBeFocused();
 
     const monitor = await pickProduct(page, MONITOR);
     const keyboard = await pickProduct(page, KEYBOARD);
@@ -97,6 +105,7 @@ test.describe("montar um setup do zero", () => {
     expect(mat).toMatch(/^Desk mat/);
     expect(gpu).toMatch(/4070/);
 
+    await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
     await expect(save).toBeEnabled();
     await waitForSceneDrawn(page);
   });
@@ -111,8 +120,7 @@ test.describe("salvar e abrir o link", () => {
     const markersBefore = await filledMarkerNames(page);
 
     const title = `Teste e2e ${Date.now().toString(36)}`;
-    await page.getByLabel("Título (opcional)").fill(title);
-    await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+    await saveSetup(page, { title });
     await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
     const firstUrl = page.url();
 
@@ -129,7 +137,7 @@ test.describe("salvar e abrir o link", () => {
     await expect.poll(() => filledMarkerNames(page)).toEqual(markersBefore);
 
     // Salvar a cópia sem mudar nada gera outro link com a mesma lista de peças.
-    await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+    await saveSetup(page);
     await page.waitForURL((url) => /\/s\/[A-Za-z0-9]+$/.test(url.pathname) && url.href !== firstUrl);
     expect(await partsList(page)).toEqual(parts);
   });

@@ -4,13 +4,16 @@ import { PerspectiveCamera } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useRef } from "react";
 import type { PerspectiveCamera as PerspectiveCameraImpl } from "three";
+import type { MotionTiming } from "@/lib/ui/motion-tokens";
+import { FULL_STAGE, type StageFrame } from "@/lib/ui/stage-insets";
 import {
   applyPose,
   CAMERA_FAR,
   CAMERA_NEAR,
   interpolatePose,
-  poseForView,
-  transitionProgress,
+  poseInStage,
+  timedProgress,
+  VIEW_TRANSITION,
   type CameraPose,
   type CameraView,
 } from "./camera";
@@ -24,43 +27,59 @@ const CAMERA_FRAME_PRIORITY = -1;
 
 interface Transition {
   from: CameraPose;
+  timing: MotionTiming;
   /** Hora do primeiro quadro da troca; nula até ele ser desenhado. */
   startedAt: number | null;
 }
 
 interface FixedCameraProps {
   view: CameraView;
+  /**
+   * A interface por cima do palco: a vista se centra no espaço livre. Sem
+   * ele, no centro do canvas (link público).
+   */
+  frame?: StageFrame;
 }
 
 /**
  * Câmera parada na vista dada, sem controles de órbita. Na troca de vista,
- * desliza até a nova em uma animação curta, pedindo um quadro por vez
+ * desliza até a nova em uma animação curta; quando um painel abre ou fecha,
+ * recentraliza no tempo dele (`frame.motion`). Pede um quadro por vez
  * (`frameloop="demand"`); com menos movimento pedido pelo sistema, corta direto.
  */
-export function FixedCamera({ view }: FixedCameraProps) {
+export function FixedCamera({ view, frame = FULL_STAGE }: FixedCameraProps) {
   const cameraRef = useRef<PerspectiveCameraImpl>(null);
   const invalidate = useThree((state) => state.invalidate);
   const lastPose = useRef<CameraPose | null>(null);
   const transition = useRef<Transition | null>(null);
 
   useLayoutEffect(() => {
-    const from = lastPose.current;
-    transition.current =
-      from && !prefersReducedMotion() ? { from, startedAt: null } : null;
+    transition.current = transitionFrom(lastPose.current, VIEW_TRANSITION);
     invalidate();
   }, [view, invalidate]);
+
+  // Só abrir ou fechar um painel traz `motion` novo; redimensionar mantém o mesmo e vai direto.
+  useLayoutEffect(() => {
+    if (frame.motion) {
+      transition.current = transitionFrom(lastPose.current, frame.motion);
+    }
+  }, [frame.motion]);
+
+  useLayoutEffect(() => {
+    invalidate();
+  }, [frame.insets, invalidate]);
 
   useFrame(({ size }) => {
     const camera = cameraRef.current;
     if (!camera) {
       return;
     }
-    let pose = poseForView(view, size.width / size.height);
+    let pose = poseInStage(view, size, frame.insets);
     const running = transition.current;
     if (running) {
       const now = performance.now();
       running.startedAt ??= now;
-      const progress = transitionProgress(now - running.startedAt);
+      const progress = timedProgress(running.timing, now - running.startedAt);
       pose = interpolatePose(running.from, pose, progress);
       if (progress < 1) {
         invalidate();
@@ -73,4 +92,9 @@ export function FixedCamera({ view }: FixedCameraProps) {
   }, CAMERA_FRAME_PRIORITY);
 
   return <PerspectiveCamera ref={cameraRef} makeDefault near={CAMERA_NEAR} far={CAMERA_FAR} />;
+}
+
+/** Transição a partir da pose do último quadro; nenhuma antes do primeiro ou com menos movimento. */
+function transitionFrom(from: CameraPose | null, timing: MotionTiming): Transition | null {
+  return from && !prefersReducedMotion() ? { from, timing, startedAt: null } : null;
 }

@@ -1,36 +1,9 @@
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--gutter);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-glass);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-}
-
-.brand {
-  border-radius: var(--radius-small);
-  color: var(--color-text);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  text-decoration: none;
-}
-
-.tools {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
 .account {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-s);
   min-width: 0;
-  font-size: var(--font-size-small);
+  font-size: var(--text-ui);
 }
 
 .email {
@@ -41,7 +14,7 @@
   white-space: nowrap;
 }
 
-/* Botão secundário compacto, o mesmo de "Cores do quarto". */
+/* Botão secundário compacto (os botões novos são da T62). */
 .button {
   display: inline-flex;
   align-items: center;
@@ -70,4 +43,15 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* Celular: o e-mail fica só para o leitor de tela; a linha não cabe nele. */
+@media (width < 900px) {
+  .email {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }

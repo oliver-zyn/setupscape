@@ -29,8 +29,11 @@ import {
   fitVerticalFov,
   interpolatePose,
   poseForView,
+  poseInStage,
   projectToScreen,
+  timedProgress,
   transitionProgress,
+  VIEW_TRANSITION,
   VIEW_TRANSITION_MS,
   type CameraPose,
   type CameraView,
@@ -110,6 +113,18 @@ const CANVAS_SIZES = [
   { width: 768, height: 1024 },
   { width: 390, height: 523 },
   { width: 360, height: 760 },
+];
+/**
+ * O editor com a interface por cima do palco (tokens do `globals.css`):
+ * painéis abertos no computador e na tela larga, gaveta recolhida e aberta no
+ * celular. Cabeçalho, rodapé e gaveta com a altura de verdade.
+ */
+const STAGE_LAYOUTS = [
+  { name: "1280 com painéis", size: { width: 1280, height: 800 }, insets: { top: 52, right: 268, bottom: 26, left: 300 } },
+  { name: "900 com painéis", size: { width: 900, height: 700 }, insets: { top: 52, right: 268, bottom: 44, left: 300 } },
+  { name: "1920 com painéis", size: { width: 1920, height: 1080 }, insets: { top: 52, right: 300, bottom: 26, left: 340 } },
+  { name: "celular com a gaveta recolhida", size: { width: 390, height: 844 }, insets: { top: 44, right: 0, bottom: 88 + 26, left: 0 } },
+  { name: "celular com a gaveta aberta", size: { width: 390, height: 844 }, insets: { top: 44, right: 0, bottom: 464 + 26, left: 0 } },
 ];
 /** Folga mínima até a borda do canvas, em fração do lado. */
 const MARGIN = 0.05;
@@ -254,6 +269,85 @@ describe("applyPose", () => {
   });
 });
 
+describe("poseInStage: a vista centrada no espaço livre entre os painéis", () => {
+  const size = { width: 1280, height: 800 };
+  /** Cabeçalho, painel esquerdo e direito, rodapé. */
+  const PANELS = { top: 52, right: 268, bottom: 26, left: 300 };
+  const free = { width: 1280 - 300 - 268, height: 800 - 52 - 26 };
+  const freeCenter = { x: 300 + free.width / 2, y: 52 + free.height / 2 };
+
+  function stageCamera(cameraView: CameraView, insets = PANELS) {
+    const camera = new PerspectiveCamera(50, size.width / size.height, 0.1, 30);
+    applyPose(camera, poseInStage(cameraView, size, insets));
+    return camera;
+  }
+
+  it.each(ALL_VIEWS)("sem faixas, é a mesma pose da vista $id ($label)", (cameraView) => {
+    expect(poseInStage(cameraView, size)).toEqual(poseForView(cameraView, size.width / size.height));
+    expect(poseInStage(cameraView, { width: 390, height: 844 })).toEqual(poseForView(cameraView, 390 / 844));
+  });
+
+  it.each(ALL_VIEWS)("na vista $id, o alvo vai para o centro do espaço livre", (cameraView) => {
+    const point = projectToScreen(cameraView.target, stageCamera(cameraView), size);
+    expect(point.x).toBeCloseTo(freeCenter.x, -0.5);
+    expect(point.y).toBeCloseTo(freeCenter.y, -0.5);
+  });
+
+  it.each(ALL_VIEWS)("na vista $id, o campo vertical da vista cabe na altura livre", (cameraView) => {
+    const pose = poseInStage(cameraView, size, PANELS);
+    const freeFov = fitVerticalFov(cameraView, free.width / free.height);
+    const halfTan = Math.tan((pose.fov * Math.PI) / 360) * (free.height / size.height);
+    expect((2 * Math.atan(halfTan) * 180) / Math.PI).toBeCloseTo(freeFov, 9);
+    expect(pose.fov).toBeGreaterThan(freeFov);
+    // E o horizontal mínimo cabe na largura livre.
+    expect(horizontalFov(freeFov, free.width / free.height)).toBeGreaterThanOrEqual(cameraView.minHorizontalFov - 1e-6);
+  });
+
+  it("o deslocamento é a distância do centro livre ao centro do canvas, em fração", () => {
+    expect(poseInStage(FRONTAL, size, PANELS).shift).toEqual({
+      x: (freeCenter.x - 640) / 1280,
+      y: (freeCenter.y - 400) / 800,
+    });
+    // Painel só à esquerda: a cena anda para a direita.
+    expect(poseInStage(FRONTAL, size, { top: 0, right: 0, bottom: 0, left: 400 }).shift).toEqual({ x: 200 / 1280, y: 0 });
+    // Gaveta embaixo: a cena sobe.
+    expect(poseInStage(FRONTAL, { width: 390, height: 844 }, { top: 44, right: 0, bottom: 490, left: 0 }).shift?.y).toBeLessThan(0);
+  });
+
+  it("applyPose sem deslocamento tira o que a pose anterior pôs", () => {
+    const camera = stageCamera(FRONTAL);
+    expect(camera.view?.enabled).toBe(true);
+    applyPose(camera, poseForView(FRONTAL, size.width / size.height));
+    expect(camera.view?.enabled).toBe(false);
+    expect(projectToScreen(FRONTAL.target, camera, size)).toEqual({ x: 640, y: 400 });
+  });
+
+  it("o deslocamento não muda o formato da câmera", () => {
+    expect(stageCamera(FRONTAL).aspect).toBe(size.width / size.height);
+  });
+
+  it("a transição dos painéis anda o deslocamento junto com o campo", () => {
+    const closed = poseInStage(FRONTAL, size, { ...PANELS, left: 0, right: 0 });
+    const open = poseInStage(FRONTAL, size, PANELS);
+    const middle = interpolatePose(closed, open, 0.5);
+    expect(middle.shift?.x).toBeCloseTo(((closed.shift?.x ?? 0) + (open.shift?.x ?? 0)) / 2, 12);
+    expect(middle.fov).toBeCloseTo((closed.fov + open.fov) / 2, 12);
+    expect(interpolatePose(closed, open, 1)).toEqual(open);
+    // Sem deslocamento de nenhum lado, a pose não ganha um.
+    expect(interpolatePose(poseForView(FRONTAL, 1.6), poseForView(THREE_QUARTER, 1.6), 0.5).shift).toBeUndefined();
+  });
+
+  it("timedProgress segue a duração e a curva, e para em 1", () => {
+    const timing = { durationMs: 320, ease: (t: number) => t * t };
+    expect(timedProgress(timing, 0)).toBe(0);
+    expect(timedProgress(timing, -5)).toBe(0);
+    expect(timedProgress(timing, 160)).toBeCloseTo(0.25, 12);
+    expect(timedProgress(timing, 320)).toBe(1);
+    expect(timedProgress(timing, 999)).toBe(1);
+    expect(timedProgress(VIEW_TRANSITION, VIEW_TRANSITION_MS / 2)).toBeCloseTo(transitionProgress(VIEW_TRANSITION_MS / 2), 12);
+  });
+});
+
 describe("CAMERA_VIEWS", () => {
   it("tem a frontal e a 3/4, com id igual à chave, nesta ordem de botões", () => {
     expect(CAMERA_VIEW_IDS).toEqual(["frontal", "tres_quartos"]);
@@ -313,6 +407,28 @@ describe("CAMERA_VIEWS", () => {
       "enquadra o tampo, todos os encaixes e os rótulos em $width x $height",
       (size) => {
         expectFramed([...deskCorners, ...anchorPoints, ...labelPoints], cameraView, size);
+      },
+    );
+
+    it.each(STAGE_LAYOUTS)(
+      "com a interface por cima ($name), o tampo, os encaixes e os rótulos caem no espaço livre",
+      ({ size, insets }) => {
+        const camera = new PerspectiveCamera(50, size.width / size.height, 0.1, 30);
+        applyPose(camera, poseInStage(cameraView, size, insets));
+        const free = {
+          left: insets.left,
+          right: size.width - insets.right,
+          top: insets.top,
+          bottom: size.height - insets.bottom,
+        };
+        const margin = MARGIN / 2;
+        for (const point of [...deskCorners, ...anchorPoints, ...labelPoints]) {
+          const { x, y } = projectToScreen(point, camera, size);
+          expect(x).toBeGreaterThanOrEqual(free.left + (free.right - free.left) * margin);
+          expect(x).toBeLessThanOrEqual(free.right - (free.right - free.left) * margin);
+          expect(y).toBeGreaterThanOrEqual(free.top + (free.bottom - free.top) * margin);
+          expect(y).toBeLessThanOrEqual(free.bottom - (free.bottom - free.top) * margin);
+        }
       },
     );
   });

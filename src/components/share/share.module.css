@@ -1,29 +1,22 @@
 /* Salvar, link público e "Montar o meu". */
 
+/* Formulário do popover de salvar: título, aviso de expiração, botão e erro. */
 .saveBar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-glass);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-m);
 }
 
-.saveText {
-  flex: 1 1 16rem;
-  min-width: 0;
+/* Sem erro, a linha vazia (a região de alerta continua lá) não abre espaço. */
+.saveBar > .error:empty {
+  margin-top: calc(-1 * var(--space-m));
 }
 
-/* Título opcional: a linha toda, acima do botão. */
 .titleField {
   display: flex;
-  flex: 1 1 100%;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-xs);
   min-width: 0;
 }
 
@@ -149,16 +142,18 @@
   display: contents;
 }
 
+/*
+ * Aviso de cópia no editor: uma linha discreta no topo do palco, sobre a
+ * faixa do palco (opaca onde está o texto, transparente na base), sem cartão.
+ */
 .baseNotice {
-  margin: var(--space-3) var(--gutter) 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-glass);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
+  padding: var(--space-xs) var(--space-l) var(--space-s);
+  background: linear-gradient(var(--color-stage-fade) calc(100% - var(--space-s)), transparent);
   color: var(--color-text-muted);
-  font-size: var(--font-size-small);
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+  text-align: center;
+  text-wrap: balance;
 }
 
 /*

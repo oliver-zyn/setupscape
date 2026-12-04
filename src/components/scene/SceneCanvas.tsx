@@ -12,6 +12,7 @@ import { DESK_LAYOUTS, resolveDeskModel } from "@/lib/scene/desks";
 import type { LightingMode, LightingPreset } from "@/lib/scene/lighting";
 import type { QualitySettings } from "@/lib/scene/quality";
 import type { Scene } from "@/lib/scene/schema";
+import type { StageFrame } from "@/lib/ui/stage-insets";
 import { cameraViewFor, type CameraViewId } from "./camera";
 import { ContactShadowLayer } from "./ContactShadowLayer";
 import { Desk } from "./Desk";
@@ -37,6 +38,8 @@ export interface SceneCanvasProps {
   scene: Scene;
   /** Vista fixa da câmera; trocar desliza a câmera até a nova. */
   view: CameraViewId;
+  /** Interface por cima do palco (editor): a vista se centra no espaço livre. */
+  frame?: StageFrame;
   /** Luz de dia ou de noite; trocar mistura uma na outra. */
   lighting: LightingMode;
   /** O que o nível de qualidade liga (`QUALITY_SETTINGS`). */
@@ -61,6 +64,7 @@ export interface SceneCanvasProps {
 export function SceneCanvas({
   scene,
   view,
+  frame,
   lighting,
   quality,
   onEffectsUnsupported,
@@ -103,7 +107,7 @@ export function SceneCanvas({
           : undefined
       }
     >
-      <FixedCamera view={cameraViewFor(view, deskId)} />
+      <FixedCamera view={cameraViewFor(view, deskId)} frame={frame} />
       <SceneLighting
         mode={lighting}
         shadowMapSize={quality.shadowMapSize}

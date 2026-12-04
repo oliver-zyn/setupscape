@@ -1,6 +1,8 @@
+/* No editor, no espaço livre entre a interface (`--stage-inset-*`, da casca). */
 .message {
   position: absolute;
-  inset: 0;
+  inset: var(--stage-inset-top, 0px) var(--stage-inset-right, 0px) var(--stage-inset-bottom, 0px)
+    var(--stage-inset-left, 0px);
   display: grid;
   place-items: center;
   padding: var(--space-3);

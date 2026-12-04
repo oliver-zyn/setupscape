@@ -12,18 +12,74 @@ export function sceneRegion(page: Page): Locator {
   return page.getByRole("region", { name: "Cena 3D do setup" });
 }
 
+/** Painel esquerdo do editor (aba "Peças" da gaveta no celular): os grupos e as peças. */
 export function setupPanel(page: Page): Locator {
   return page.getByRole("complementary", { name: "Painel do setup" });
+}
+
+/** Painel direito do editor (aba "Cena" da gaveta no celular): quarto e mesa. */
+export function scenePanel(page: Page): Locator {
+  return page.getByRole("complementary", { name: "Cena", exact: true });
 }
 
 export function sceneCanvas(page: Page): Locator {
   return sceneRegion(page).locator("canvas");
 }
 
-/** Controles HTML sobre o canvas (vista, luz, qualidade e marcadores), mascarados nas capturas. */
-export function sceneOverlays(page: Page): Locator[] {
+/** Controles HTML da cena por cima do canvas: vista, luz, qualidade e marcadores. */
+export function sceneControls(page: Page): Locator[] {
   const region = sceneRegion(page);
   return [region.getByRole("button"), region.getByRole("group")];
+}
+
+/**
+ * Tudo o que fica por cima do canvas, mascarado nas capturas: os controles
+ * da cena, a casca do editor (cabeçalho, painéis, rodapé, alça e abas da
+ * gaveta), que cobre as bordas do palco da janela inteira, e o botão do Next
+ * em desenvolvimento, preso ao canto de baixo da janela.
+ */
+export function sceneOverlays(page: Page): Locator[] {
+  return [
+    ...sceneControls(page),
+    page.getByRole("banner"),
+    page.getByRole("complementary"),
+    page.getByRole("contentinfo"),
+    page.getByRole("tablist", { name: "Painéis" }),
+    drawerHandle(page),
+    page.getByRole("button", { name: "Open Next.js Dev Tools" }),
+  ];
+}
+
+/** Alça da gaveta do celular ("Abrir painel" ou "Recolher painel"). */
+export function drawerHandle(page: Page): Locator {
+  return page.getByRole("button", { name: /^(Abrir|Recolher) painel$/ });
+}
+
+/**
+ * Põe à mostra o painel de peças ou o da cena: no celular, toca a aba da
+ * gaveta (que abre junto); no computador, mostra os painéis se estiverem
+ * escondidos.
+ */
+export async function openPanel(page: Page, tab: "Peças" | "Cena"): Promise<Locator> {
+  const panel = tab === "Peças" ? setupPanel(page) : scenePanel(page);
+  const tabButton = page.getByRole("tab", { name: tab, exact: true });
+  if (await tabButton.isVisible()) {
+    await tabButton.click();
+  } else {
+    const show = page.getByRole("button", { name: "Mostrar painéis" });
+    if (await show.isVisible()) await show.click();
+  }
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+/** "Salvar e compartilhar" do cabeçalho: abre o popover, põe o título (se houver) e cria o link. */
+export async function saveSetup(page: Page, options: { title?: string } = {}): Promise<void> {
+  await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Salvar e compartilhar" });
+  await expect(dialog).toBeVisible();
+  if (options.title !== undefined) await dialog.getByLabel("Título (opcional)").fill(options.title);
+  await dialog.getByRole("button", { name: "Criar link" }).click();
 }
 
 export interface CanvasStats {
@@ -83,12 +139,41 @@ export interface CanvasEdges {
   left: number[][];
 }
 
+/** Atributo que `hideEditorChrome` põe no que escondeu, para mostrar de volta. */
+const HIDDEN_BY_TEST = "data-e2e-escondido";
+
 /**
- * Lê as bordas do canvas como em `canvasStats` (os controles por cima saem
- * em magenta), `inset` pixels para dentro e sem os cantos arredondados do palco.
+ * Esconde a casca do editor (cabeçalho, painéis e rodapé) sem mudar o estado
+ * dela: a câmera continua deslocada como se ela estivesse lá, e o canvas
+ * aparece inteiro, inclusive sob o vidro. Devolve quem mostra de volta.
+ */
+export async function hideEditorChrome(page: Page): Promise<() => Promise<void>> {
+  await page
+    .getByRole("banner")
+    .or(page.getByRole("complementary"))
+    .or(page.getByRole("contentinfo"))
+    .evaluateAll((elements, attribute) => {
+      for (const element of elements as HTMLElement[]) {
+        element.setAttribute(attribute, "");
+        element.style.visibility = "hidden";
+      }
+    }, HIDDEN_BY_TEST);
+  return () =>
+    page.locator(`[${HIDDEN_BY_TEST}]`).evaluateAll((elements, attribute) => {
+      for (const element of elements as HTMLElement[]) {
+        element.removeAttribute(attribute);
+        element.style.visibility = "";
+      }
+    }, HIDDEN_BY_TEST);
+}
+
+/**
+ * Lê as bordas do canvas como em `canvasStats` (os controles da cena saem em
+ * magenta), `inset` pixels para dentro e sem os cantos. A casca do editor não
+ * é mascarada: esconda-a antes (`hideEditorChrome`).
  */
 export async function canvasEdges(page: Page, inset = 2, corner = 16): Promise<CanvasEdges> {
-  const png = await sceneCanvas(page).screenshot({ mask: sceneOverlays(page) });
+  const png = await sceneCanvas(page).screenshot({ mask: sceneControls(page) });
   return page.evaluate(
     async ([base64, inset, corner]) => {
       const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));

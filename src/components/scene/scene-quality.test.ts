@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { disableGlass } from "./scene-quality";
+
+const GLOBALS = readFileSync(fileURLToPath(new URL("../../app/globals.css", import.meta.url)), "utf8");
 
 /** Estilo inline falso: guarda as propriedades num mapa. */
 function inlineStyle() {
@@ -18,11 +22,24 @@ function inlineStyle() {
 }
 
 describe("vidro fosco no nível baixo", () => {
-  it("tira o desfoque e põe o fundo sólido da superfície, como sem backdrop-filter", () => {
+  it("tira o desfoque e põe os dois vidros na superfície lisa, como sem backdrop-filter", () => {
     const style = inlineStyle();
     disableGlass(style);
-    expect(style.properties.get("--glass-filter")).toBe("none");
-    expect(style.properties.get("--color-glass")).toBe("var(--color-surface)");
+    expect(Object.fromEntries(style.properties)).toEqual({
+      "--glass-filter": "none",
+      "--color-glass": "var(--color-raised)",
+      "--color-glass-strong": "var(--color-raised)",
+    });
+  });
+
+  it("troca os mesmos tokens que o globals.css troca sem backdrop-filter", () => {
+    const style = inlineStyle();
+    disableGlass(style);
+    const fallback = GLOBALS.slice(GLOBALS.indexOf("@supports not ((backdrop-filter"));
+    const block = fallback.slice(0, fallback.search(/\}\s*\}/));
+    for (const name of ["--color-glass", "--color-glass-strong"]) {
+      expect(block, name).toContain(`${name}: ${style.properties.get(name)};`);
+    }
   });
 
   it("desfazer devolve o vidro do tema", () => {

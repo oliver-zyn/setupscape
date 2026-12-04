@@ -30,7 +30,8 @@ async function requestMagicLink(page: Page, email: string): Promise<string> {
 /** Abre a vitrine no editor ("Montar o meu"), salva sem conta e devolve o slug do link novo. */
 async function saveWithoutAccount(page: Page, base: string): Promise<string> {
   await page.goto(`/?base=${base}`);
-  const save = page.getByRole("button", { name: "Salvar e compartilhar" });
+  await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+  const save = page.getByRole("dialog", { name: "Salvar e compartilhar" }).getByRole("button", { name: "Criar link" });
   await expect(save).toBeEnabled({ timeout: 45_000 });
   await save.click();
   await page.waitForURL((url) => /^\/s\/[A-Za-z0-9]{10}$/.test(url.pathname));

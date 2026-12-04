@@ -180,6 +180,8 @@
   --handle-width: 36px;
   --handle-height: 4px;
   --dialog-width: 400px;
+  /* Popover e menu presos a um botão (o de salvar, no cabeçalho). */
+  --popover-width: 320px;
   /* Controle desabilitado, sem brilho e com o motivo em texto perto. */
   --disabled-opacity: 0.45;
 

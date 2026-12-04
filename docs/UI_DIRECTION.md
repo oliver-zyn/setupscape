@@ -160,6 +160,7 @@ Com `prefers-reduced-motion: reduce` (e na qualidade Baixa, onde fizer sentido),
 | `--drawer-open` | 55dvh (gaveta aberta) |
 | `--handle-width`, `--handle-height` | 36 px × 4 px (alça da gaveta) |
 | `--dialog-width` | 400 px (largura máxima do diálogo) |
+| `--popover-width` | 320 px (largura do popover e do menu presos a um botão; no celular, a janela menos `--space-s` de cada lado) |
 | `--wordmark-size` | 19 px |
 | `--disabled-opacity` | 0.45 |
 
@@ -197,7 +198,7 @@ Variáveis CSS não funcionam em media queries, então os valores ficam aqui e e
 ```
 
 - O palco ocupa a janela inteira (o canvas não muda de tamanho ao abrir ou esconder painéis). Com os painéis abertos, a câmera ganha um deslocamento de visão para o setup ficar centrado no espaço livre entre eles; ao esconder, volta ao centro em `--dur-panel`.
-- **Cabeçalho**: 52 px, sem fundo próprio; uma faixa de gradiente (`--color-bg` para transparente) garante a leitura sobre o palco. À esquerda, o botão de menu (mostra e esconde os dois painéis; atalho `\`, também no tooltip) e o wordmark. À direita: controles mínimos de vista e luz (só quando os painéis estão escondidos), tema, Entrar ou a conta, e o botão principal "Salvar e compartilhar", que abre um popover com o título opcional e a confirmação.
+- **Cabeçalho**: 52 px, sem fundo próprio; uma faixa de gradiente (`--color-stage-fade` para transparente) garante a leitura sobre o palco. À esquerda, o botão de menu (mostra e esconde os dois painéis; atalho `\`, também no tooltip) e o wordmark. À direita: controles mínimos de vista e luz (só quando os painéis estão escondidos), tema, Entrar ou a conta, e o botão principal "Salvar e compartilhar", que abre um popover com o título opcional e a confirmação.
 - **Painel esquerdo, PEÇAS**: lista dos grupos (PC, Monitor, Teclado e mouse, Cadeira, Extras). Cada linha: ponto de estado na cor da zona (vazio = anel; escolhido = cheio; aviso = triângulo âmbar), rótulo, e embaixo o nome curto da peça em largura condensada; medidas e contagens em mono, alinhadas à direita. A linha escolhida ganha a tinta do acento. Abaixo da lista, depois da única divisória, o detalhe da peça: cor, formato do teclado, orientação do monitor, trocar, remover e avisos.
 - **Seletor de peça**: coluna de vidro forte que abre ao lado do painel esquerdo (não é modal), com busca no topo, grupos de variantes, e navegação por setas. Esc fecha e devolve o foco à linha.
 - **Painel direito, CENA**: seções VISTA, LUZ, QUALIDADE, MESA e QUARTO, cada uma com rótulo e o controle logo abaixo. Ao mexer em MESA ou QUARTO, a zona vira `ambiente`.

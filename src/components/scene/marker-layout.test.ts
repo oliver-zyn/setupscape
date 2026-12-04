@@ -7,9 +7,13 @@ import type { CategoryId } from "@/lib/catalog/categories";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { assembleScene } from "@/lib/scene/assembly";
 import { createEmptyScene, type SceneItem } from "@/lib/scene/schema";
-import { applyPose, CAMERA_VIEW_IDS, CAMERA_VIEWS, poseForView, type CameraViewId } from "./camera";
+import type { StageInsets } from "@/lib/ui/stage-insets";
+import { applyPose, CAMERA_VIEW_IDS, CAMERA_VIEWS, poseForView, poseInStage, type CameraViewId } from "./camera";
 import {
+  COMPACT_SCENE_WIDTH,
   FOCUS_RING,
+  coveredRects,
+  freeSceneWidth,
   MARKER_GAP,
   MARKER_METRICS,
   candidateSpots,
@@ -167,6 +171,17 @@ describe("openShift", () => {
       expect(center.x).toBeLessThanOrEqual(moved.right);
       expect(center.y).toBeGreaterThanOrEqual(moved.top);
       expect(center.y).toBeLessThanOrEqual(moved.bottom);
+    }
+  });
+
+  it("perto de um painel, anda até sair de baixo dele", () => {
+    const insets = { top: 20, right: 60, bottom: 0, left: 40 };
+    for (const [x, side] of [[225, "above"], [70, "above"], [200, "right"]] as const) {
+      const spot = { x, y: 100, side, rect: rectAt(x, 100, side, { width: 18, height: 18 }) };
+      const shift = openShift(spot, open, viewport, insets);
+      const moved = rectAt(x + shift.x, 100 + shift.y, side, open);
+      expect(moved.left, `${x}`).toBeGreaterThanOrEqual(insets.left + FOCUS_RING);
+      expect(moved.right, `${x}`).toBeLessThanOrEqual(viewport.width - insets.right - FOCUS_RING);
     }
   });
 
@@ -387,6 +402,72 @@ describe("placeMarkers na cena montada, por vista e por tela", () => {
   });
 });
 
+describe("coveredRects e freeSceneWidth: a interface por cima do palco", () => {
+  const viewport = { width: 1280, height: 800 };
+
+  it("cada faixa vira um obstáculo do lado dela; faixa zerada não entra", () => {
+    expect(coveredRects({ top: 52, right: 268, bottom: 26, left: 300 }, viewport)).toEqual([
+      { left: 0, top: 0, right: 1280, bottom: 52 },
+      { left: 0, top: 774, right: 1280, bottom: 800 },
+      { left: 0, top: 0, right: 300, bottom: 800 },
+      { left: 1012, top: 0, right: 1280, bottom: 800 },
+    ]);
+    expect(coveredRects({ top: 44, right: 0, bottom: 0, left: 0 }, viewport)).toEqual([
+      { left: 0, top: 0, right: 1280, bottom: 44 },
+    ]);
+  });
+
+  it("a cena estreita conta só o espaço entre os painéis", () => {
+    expect(freeSceneWidth({ top: 52, right: 268, bottom: 26, left: 300 }, { width: 900, height: 700 })).toBe(332);
+    expect(freeSceneWidth({ top: 52, right: 268, bottom: 26, left: 300 }, { width: 900, height: 700 })).toBeLessThan(COMPACT_SCENE_WIDTH);
+    expect(freeSceneWidth({ top: 52, right: 0, bottom: 26, left: 0 }, { width: 900, height: 700 })).toBe(900);
+  });
+
+  it("um marcador que cairia sob o cabeçalho desce para fora dele", () => {
+    const own = { left: 100, top: 60, right: 200, bottom: 200 };
+    const projection = { base: { x: 150, y: 200 }, label: { x: 150, y: 40 }, own, items: [own] };
+    const size = { width: 18, height: 18 };
+    const free = placeMarkers([request("pc", projection, size)], { width: 400, height: 400 }).pc;
+    expect(free?.side).toBe("above");
+    const header = coveredRects({ top: 52, right: 0, bottom: 0, left: 0 }, { width: 400, height: 400 });
+    const spot = placeMarkers([request("pc", projection, size)], { width: 400, height: 400 }, header).pc;
+    expect(spot && overlapArea(spot.rect, header[0]!)).toBe(0);
+  });
+
+  /** O editor com a interface por cima: painéis no computador, gaveta no celular. */
+  const STAGES: Record<string, { viewport: BoxSize; insets: StageInsets; pointer: Pointer }> = {
+    "1280 com painéis": { viewport, insets: { top: 52, right: 268, bottom: 26, left: 300 }, pointer: "fine" },
+    "1920 com painéis": { viewport: { width: 1920, height: 1080 }, insets: { top: 52, right: 300, bottom: 26, left: 340 }, pointer: "fine" },
+    "celular com a gaveta aberta": { viewport: { width: 390, height: 844 }, insets: { top: 44, right: 0, bottom: 494, left: 0 }, pointer: "coarse" },
+  };
+
+  for (const [name, { viewport: stage, insets, pointer }] of Object.entries(STAGES)) {
+    for (const view of CAMERA_VIEW_IDS) {
+      it(`${name}, vista ${view}: com a câmera centrada no espaço livre, os marcadores ficam nele, fora da interface`, () => {
+        const markers = markersOf(FULL);
+        const camera = new PerspectiveCamera(40, stage.width / stage.height, 0.05, 50);
+        applyPose(camera, poseInStage(CAMERA_VIEWS[view], stage, insets));
+        const points = projectMarkers(markers, camera, stage);
+        const requests = requestsFor(markers, points, { ...stage, width: freeSceneWidth(insets, stage) }, pointer);
+        const covered = coveredRects(insets, stage);
+        const spots = placeMarkers(requests, stage, covered);
+        for (const marker of markers) {
+          const rect = spots[marker.groupId]?.rect;
+          expect(rect, marker.groupId).toBeDefined();
+          for (const band of covered) {
+            expect(overlapArea(rect!, band), `${marker.groupId} sob a interface`).toBe(0);
+          }
+          // A peça segue embaixo do marcador: a projeção já leva o deslocamento.
+          const own = points[marker.groupId]?.own;
+          if (own) {
+            expect(own.left, marker.groupId).toBeGreaterThanOrEqual(insets.left);
+            expect(own.right, marker.groupId).toBeLessThanOrEqual(stage.width - insets.right);
+          }
+        }
+      });
+    }
+  }
+});
 
 /* Bordas: tamanho do canvas, cena toda cheia ou vazia, peça ainda sem caixa, repetição. */
 

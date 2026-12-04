@@ -7,8 +7,10 @@
   --view-toggle-height: calc(var(--control-height-compact) + 6px);
 
   position: absolute;
-  top: calc(var(--space-3) + var(--view-toggle-height) + var(--space-2));
-  right: var(--space-3);
+  top: calc(
+    var(--stage-inset-top, 0px) + var(--space-3) + var(--view-toggle-height) + var(--space-2)
+  );
+  right: calc(var(--stage-inset-right, 0px) + var(--space-3));
   z-index: 1;
   display: inline-flex;
   gap: 2px;
@@ -19,6 +21,7 @@
   box-shadow: var(--shadow-overlay);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
+  transition: right var(--dur-panel) var(--panel-ease, var(--ease-standard));
 }
 
 .option {
