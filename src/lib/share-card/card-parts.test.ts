@@ -1,0 +1,191 @@
+import { describe, expect, it } from "vitest";
+import type { PublicProduct } from "@/lib/catalog/api";
+import type { CategoryId } from "@/lib/catalog/categories";
+import { createEmptyScene, parseScene, type Scene } from "@/lib/scene/schema";
+import { cardParts, MAX_CARD_PARTS } from "./card-parts";
+
+function product(id: string, categoria: CategoryId, nome = `Peça ${id}`): PublicProduct {
+  return { id, categoria, nome, marca: "Marca", specs: {}, modelo_3d_id: null, params_3d: {} };
+}
+
+const CATALOG = [
+  product("gabinete", "pc_case"),
+  product("cpu", "cpu", "AMD Ryzen 7 7800X3D"),
+  product("gpu", "gpu", "  ASUS TUF Gaming GeForce RTX 4070  "),
+  product("ram", "ram"),
+  product("ssd", "storage"),
+  product("hd", "storage"),
+  product("fonte", "psu"),
+  product("monitor", "monitor", "LG UltraGear 27GP850-B"),
+  product("teclado", "keyboard"),
+  product("mouse", "mouse"),
+  product("cadeira", "chair"),
+  product("planta", "plant"),
+  product("headset", "headset"),
+];
+const BY_ID = new Map(CATALOG.map((item) => [item.id, item]));
+const lookup = (id: string) => BY_ID.get(id);
+
+function sceneWith(itens: unknown[]): Scene {
+  const result = parseScene({ ...createEmptyScene(), itens });
+  if (!result.ok) throw new Error(result.error);
+  return result.scene;
+}
+
+const FULL = sceneWith([
+  { slot: "extra", produto_id: "planta" },
+  { slot: "cadeira", produto_id: "cadeira" },
+  { slot: "mouse", produto_id: "mouse" },
+  { slot: "teclado", produto_id: "teclado" },
+  { slot: "monitor", produto_id: "monitor", quantidade: 2 },
+  {
+    slot: "pc",
+    produto_id: "gabinete",
+    config: {
+      cpu: "cpu",
+      gpu: "gpu",
+      ram: "ram",
+      armazenamento: ["ssd", "hd", "ssd"],
+      fonte: "fonte",
+    },
+  },
+  { slot: "extra", produto_id: "headset" },
+]);
+
+const labels = (parts: { label: string }[]) => parts.map((part) => part.label);
+
+describe("cardParts", () => {
+  it("destaca placa de vídeo, processador, monitor, teclado e mouse, nessa ordem", () => {
+    expect(cardParts(FULL, lookup)).toEqual([
+      { label: "Placa de vídeo", name: "ASUS TUF Gaming GeForce RTX 4070" },
+      { label: "Processador", name: "AMD Ryzen 7 7800X3D" },
+      { label: "Monitor", name: "2× LG UltraGear 27GP850-B" },
+      { label: "Teclado", name: "Peça teclado" },
+      { label: "Mouse", name: "Peça mouse" },
+    ]);
+    expect(MAX_CARD_PARTS).toBe(5);
+  });
+
+  it("segue a ordem de destaque até o fim quando o limite deixa", () => {
+    expect(labels(cardParts(FULL, lookup, 20))).toEqual([
+      "Placa de vídeo",
+      "Processador",
+      "Monitor",
+      "Teclado",
+      "Mouse",
+      "Cadeira",
+      "Gabinete",
+      "Memória RAM",
+      "Armazenamento",
+      "Armazenamento",
+      "Fonte",
+      "Planta",
+      "Headset",
+    ]);
+  });
+
+  it("junta o mesmo armazenamento repetido com a quantidade", () => {
+    const names = cardParts(FULL, lookup, 20).map((part) => part.name);
+    expect(names).toContain("2× Peça ssd");
+    expect(names).toContain("Peça hd");
+  });
+
+  it("completa com as próximas peças quando faltam as principais", () => {
+    const scene = sceneWith([
+      { slot: "cadeira", produto_id: "cadeira" },
+      { slot: "pc", produto_id: "gabinete", config: { ram: "ram" } },
+      { slot: "extra", produto_id: "planta" },
+    ]);
+    expect(labels(cardParts(scene, lookup))).toEqual(["Cadeira", "Gabinete", "Memória RAM", "Planta"]);
+  });
+
+  it("pula peça que o catálogo não tem e põe a próxima no lugar", () => {
+    const scene = sceneWith([
+      { slot: "pc", produto_id: "gabinete", config: { gpu: "gpu-que-saiu", cpu: "cpu" } },
+      { slot: "teclado", produto_id: "teclado" },
+    ]);
+    expect(labels(cardParts(scene, lookup))).toEqual(["Processador", "Teclado", "Gabinete"]);
+  });
+
+  it("devolve lista vazia para cena vazia ou limite zero", () => {
+    expect(cardParts(createEmptyScene(), lookup)).toEqual([]);
+    expect(cardParts(FULL, lookup, 0)).toEqual([]);
+    expect(cardParts(FULL, lookup, -1)).toEqual([]);
+  });
+
+  it("usa o rótulo da categoria da peça, mesmo fora do lugar esperado", () => {
+    const scene = sceneWith([{ slot: "pc", produto_id: "gabinete", config: { gpu: "cpu" } }]);
+    expect(cardParts(scene, lookup)[0]).toEqual({ label: "Processador", name: "AMD Ryzen 7 7800X3D" });
+  });
+});
+
+describe("cardParts: casos de borda", () => {
+  it("cena só com extras: os extras na ordem da cena, cada um com sua categoria", () => {
+    const scene = sceneWith([
+      { slot: "extra", produto_id: "headset" },
+      { slot: "extra", produto_id: "planta" },
+    ]);
+    expect(cardParts(scene, lookup)).toEqual([
+      { label: "Headset", name: "Peça headset" },
+      { label: "Planta", name: "Peça planta" },
+    ]);
+  });
+
+  it("extras que o catálogo não tem não deixam linha vazia", () => {
+    const scene = sceneWith([
+      { slot: "extra", produto_id: "poster-que-saiu" },
+      { slot: "extra", produto_id: "planta" },
+    ]);
+    expect(cardParts(scene, lookup)).toEqual([{ label: "Planta", name: "Peça planta" }]);
+  });
+
+  it("um monitor sai sem prefixo; dois saem com 2×", () => {
+    const one = sceneWith([{ slot: "monitor", produto_id: "monitor", quantidade: 1 }]);
+    const two = sceneWith([{ slot: "monitor", produto_id: "monitor", quantidade: 2 }]);
+    expect(cardParts(one, lookup)).toEqual([{ label: "Monitor", name: "LG UltraGear 27GP850-B" }]);
+    expect(cardParts(two, lookup)).toEqual([{ label: "Monitor", name: "2× LG UltraGear 27GP850-B" }]);
+  });
+
+  it("dois monitores fora do catálogo saem da lista e o 2× não vai para outra peça", () => {
+    const scene = sceneWith([
+      { slot: "monitor", produto_id: "monitor-que-saiu", quantidade: 2 },
+      { slot: "teclado", produto_id: "teclado" },
+    ]);
+    expect(cardParts(scene, lookup)).toEqual([{ label: "Teclado", name: "Peça teclado" }]);
+  });
+
+  it("todas as peças fora do catálogo: lista vazia", () => {
+    const scene = sceneWith([
+      { slot: "pc", produto_id: "x1", config: { gpu: "x2", cpu: "x3", armazenamento: ["x4", "x4"] } },
+      { slot: "monitor", produto_id: "x5", quantidade: 2 },
+      { slot: "extra", produto_id: "x6" },
+    ]);
+    expect(cardParts(scene, lookup)).toEqual([]);
+  });
+
+  it("PC sem configuração mostra só o gabinete", () => {
+    const scene = sceneWith([{ slot: "pc", produto_id: "gabinete" }]);
+    expect(cardParts(scene, lookup)).toEqual([{ label: "Gabinete", name: "Peça gabinete" }]);
+  });
+
+  it("com mais de 5 candidatas, para nas 5 primeiras da ordem de destaque", () => {
+    const parts = cardParts(FULL, lookup);
+    expect(parts).toHaveLength(5);
+    expect(parts).toEqual(cardParts(FULL, lookup, 20).slice(0, 5));
+  });
+
+  it("um limite menor corta a mesma ordem", () => {
+    expect(labels(cardParts(FULL, lookup, 2))).toEqual(["Placa de vídeo", "Processador"]);
+  });
+
+  it("a ordem não depende da ordem dos itens na cena", () => {
+    const reversed = sceneWith([...FULL.itens].reverse());
+    expect(cardParts(reversed, lookup, 20).slice(0, 11)).toEqual(cardParts(FULL, lookup, 20).slice(0, 11));
+  });
+
+  it("não altera a cena recebida", () => {
+    const before = structuredClone(FULL);
+    cardParts(FULL, lookup, 20);
+    expect(FULL).toEqual(before);
+  });
+});

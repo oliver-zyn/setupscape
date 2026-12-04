@@ -6,6 +6,7 @@ import type { Scene } from "@/lib/scene/schema";
 import { SceneErrorBoundary } from "@/components/scene/SceneErrorBoundary";
 import { ReadOnlySceneView } from "@/components/scene/SceneView";
 import { SceneStoreProvider } from "@/store/SceneStoreProvider";
+import { useShareCard } from "./ShareCardProvider";
 import styles from "./share.module.css";
 
 interface SharedSetupSceneProps {
@@ -19,14 +20,15 @@ interface SharedSetupSceneProps {
 /**
  * A cena 3D do link público, só leitura. O store nasce com as peças vindas
  * do servidor (nada de buscar o catálogo no navegador) e é refeito para cada
- * slug.
+ * slug. A captura da cena vai para os botões do card de imagem.
  */
 export function SharedSetupScene({ slug, scene, products, manifest }: SharedSetupSceneProps) {
+  const { setSnapshot } = useShareCard();
   return (
     <SceneStoreProvider key={slug} scene={scene} products={products}>
       <section className={styles.stage} aria-label="Cena 3D do setup">
         <SceneErrorBoundary>
-          <ReadOnlySceneView manifest={manifest} />
+          <ReadOnlySceneView manifest={manifest} onSnapshotReady={setSnapshot} />
         </SceneErrorBoundary>
       </section>
     </SceneStoreProvider>

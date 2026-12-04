@@ -1,0 +1,181 @@
+import { describe, expect, it } from "vitest";
+import { collapseSpaces, ELLIPSIS, fitText, wrapText, type MeasureText } from "./text";
+
+/** 10 px por caractere, qualquer fonte. */
+const measure: MeasureText = (text) => Array.from(text).length * 10;
+const FONT = "600 40px sans-serif";
+
+describe("collapseSpaces", () => {
+  it("junta espaços, tabs e quebras e apara as pontas", () => {
+    expect(collapseSpaces("  Placa \t de\n vídeo  ")).toBe("Placa de vídeo");
+  });
+});
+
+describe("fitText", () => {
+  it("devolve o texto inteiro quando cabe", () => {
+    expect(fitText("Monitor", 70, FONT, measure)).toBe("Monitor");
+  });
+
+  it("corta com reticências o texto que não cabe, sem espaço antes delas", () => {
+    expect(fitText("ASUS TUF Gaming", 100, FONT, measure)).toBe(`ASUS TUF${ELLIPSIS}`);
+    expect(fitText("ASUS TUF Gaming", 60, FONT, measure)).toBe(`ASUS${ELLIPSIS}`);
+  });
+
+  it("o resultado sempre cabe na largura", () => {
+    const text = "Corsair Vengeance RGB DDR5-6000 CL30 32GB (2x16GB)";
+    for (let width = 10; width <= 600; width += 7) {
+      expect(measure(fitText(text, width, FONT, measure), FONT)).toBeLessThanOrEqual(width);
+    }
+  });
+
+  it("conta caracteres fora do BMP como um só", () => {
+    expect(fitText("😀😀😀😀", 30, FONT, measure)).toBe(`😀😀${ELLIPSIS}`);
+  });
+
+  it("devolve vazio quando nem as reticências cabem", () => {
+    expect(fitText("Mouse", 5, FONT, measure)).toBe("");
+  });
+});
+
+describe("wrapText", () => {
+  it("quebra nos espaços", () => {
+    expect(wrapText("Logitech G Pro X Superlight", 100, 3, FONT, measure)).toEqual([
+      "Logitech G",
+      "Pro X",
+      "Superlight",
+    ]);
+  });
+
+  it("termina a última linha com reticências quando passa do limite", () => {
+    expect(wrapText("Logitech G Pro X Superlight 2", 100, 2, FONT, measure)).toEqual([
+      "Logitech G",
+      `Pro X Sup${ELLIPSIS}`,
+    ]);
+  });
+
+  it("com uma linha só, é o mesmo que fitText", () => {
+    const text = "Logitech G Pro X Superlight";
+    expect(wrapText(text, 100, 1, FONT, measure)).toEqual([fitText(text, 100, FONT, measure)]);
+  });
+
+  it("corta palavra mais larga que a linha", () => {
+    expect(wrapText("ABCDEFGHIJKLMNO xy", 50, 5, FONT, measure)).toEqual(["ABCDE", "FGHIJ", "KLMNO", "xy"]);
+  });
+
+  it("não põe espaço no meio da palavra cortada ao encurtar o resto", () => {
+    expect(wrapText("ABCDEFGHIJKL", 50, 2, FONT, measure)).toEqual(["ABCDE", `FGHI${ELLIPSIS}`]);
+  });
+
+  it("toda linha cabe na largura e nunca passa do limite de linhas", () => {
+    const text = "MSI MAG B650 TOMAHAWK WIFI ATX AM5 Motherboard com nome bem comprido";
+    for (let width = 20; width <= 400; width += 13) {
+      for (const maxLines of [1, 2, 3]) {
+        const lines = wrapText(text, width, maxLines, FONT, measure);
+        expect(lines.length).toBeLessThanOrEqual(maxLines);
+        for (const line of lines) expect(measure(line, FONT)).toBeLessThanOrEqual(width);
+      }
+    }
+  });
+
+  it("texto vazio ou limite zero não dá linhas", () => {
+    expect(wrapText("   ", 100, 2, FONT, measure)).toEqual([]);
+    expect(wrapText("Mouse", 100, 0, FONT, measure)).toEqual([]);
+  });
+
+  it("termina mesmo com largura menor que um caractere", () => {
+    expect(wrapText("abc", 5, 2, FONT, measure)).toHaveLength(2);
+  });
+});
+
+/** Nenhum surrogate solto: o texto não corta um emoji ao meio. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+describe("fitText: casos de borda", () => {
+  it("texto vazio ou só com espaços vira vazio", () => {
+    expect(fitText("", 100, FONT, measure)).toBe("");
+    expect(fitText(" \t\n ", 100, FONT, measure)).toBe("");
+  });
+
+  it("largura zero ou negativa devolve vazio, sem travar", () => {
+    expect(fitText("Mouse", 0, FONT, measure)).toBe("");
+    expect(fitText("Mouse", -50, FONT, measure)).toBe("");
+  });
+
+  it("texto exatamente da largura sai inteiro", () => {
+    expect(fitText("Mouse", 50, FONT, measure)).toBe("Mouse");
+  });
+
+  it("cabe só a reticência: devolve só ela", () => {
+    expect(fitText("Mouse", 10, FONT, measure)).toBe(ELLIPSIS);
+  });
+
+  it("mantém acentos e ç e conta cada letra acentuada como uma", () => {
+    expect(fitText("Ação Memória", 120, FONT, measure)).toBe("Ação Memória");
+    expect(fitText("Ação Memória", 60, FONT, measure)).toBe(`Ação${ELLIPSIS}`);
+  });
+
+  it("nunca corta um emoji ao meio", () => {
+    for (let width = 0; width <= 80; width += 5) {
+      expect(fitText("🎮🎧🖱️⌨️ setup", width, FONT, measure)).not.toMatch(LONE_SURROGATE);
+    }
+  });
+});
+
+describe("wrapText: casos de borda", () => {
+  it("texto vazio não dá linhas", () => {
+    expect(wrapText("", 100, 2, FONT, measure)).toEqual([]);
+    expect(wrapText("\n\t", 100, 2, FONT, measure)).toEqual([]);
+  });
+
+  it("máximo de uma linha: uma linha só, com reticências, para palavra maior que a largura", () => {
+    expect(wrapText("ABCDEFGHIJ", 50, 1, FONT, measure)).toEqual([`ABCD${ELLIPSIS}`]);
+  });
+
+  it("com uma linha só, é o mesmo que fitText em qualquer largura", () => {
+    const text = "Corsair Vengeance RGB DDR5-6000 CL30 32GB";
+    for (let width = 0; width <= 500; width += 11) {
+      expect(wrapText(text, width, 1, FONT, measure)).toEqual([fitText(text, width, FONT, measure)]);
+    }
+  });
+
+  it("largura zero ou negativa termina e respeita o máximo de linhas", () => {
+    for (const width of [0, -1, -100]) {
+      for (const maxLines of [1, 2, 3]) {
+        expect(wrapText("Logitech G Pro", width, maxLines, FONT, measure).length).toBeLessThanOrEqual(
+          maxLines,
+        );
+      }
+    }
+  });
+
+  it("não devolve linha vazia quando a largura comporta a reticência", () => {
+    const text = "Placa  de   vídeo ASUS-TUF-GAMING-RTX-4070 OC";
+    for (let width = 10; width <= 300; width += 9) {
+      for (const maxLines of [1, 2, 3, 4]) {
+        for (const line of wrapText(text, width, maxLines, FONT, measure)) {
+          expect(line.trim()).not.toBe("");
+          expect(line).toBe(line.trim());
+        }
+      }
+    }
+  });
+
+  it("mantém acentos, ç e emoji ao quebrar, sem cortar emoji ao meio", () => {
+    expect(wrapText("Teclado mecânico ação", 80, 3, FONT, measure)).toEqual([
+      "Teclado",
+      "mecânico",
+      "ação",
+    ]);
+    for (let width = 10; width <= 60; width += 10) {
+      for (const line of wrapText("🎮🎮🎮🎮🎮🎮🎮 👍🏽", width, 2, FONT, measure)) {
+        expect(line).not.toMatch(LONE_SURROGATE);
+      }
+    }
+  });
+
+  it("todo o texto aparece, na ordem, quando cabe no máximo de linhas", () => {
+    const text = "Logitech G Pro X Superlight 2 Dex";
+    const lines = wrapText(text, 100, 10, FONT, measure);
+    expect(lines.join(" ")).toBe(text);
+  });
+});

@@ -33,14 +33,14 @@ export interface SceneCanvasProps {
   manifest: ModelManifest | null;
   /** Peças escolhidas, montadas por `assembleScene` com o mesmo manifesto. */
   items: readonly AssembledItem[];
-  /** Camadas extras dentro do canvas, como os marcadores da edição. */
+  /** Camadas extras dentro do canvas, como os marcadores da edição ou a captura do card. */
   children?: ReactNode;
 }
 
 /**
  * A cena 3D somente leitura: quarto, mesa e peças lidos do objeto Scene, com
- * os modelos do manifesto. Sem `children`, serve ao link público e à captura
- * do card.
+ * os modelos do manifesto. Os marcadores da edição e a captura do card
+ * entram por `children`.
  */
 export function SceneCanvas({
   scene,
