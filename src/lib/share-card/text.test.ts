@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { collapseSpaces, ELLIPSIS, fitText, wrapText, type MeasureText } from "./text";
+import {
+  collapseSpaces,
+  ELLIPSIS,
+  fitsInLines,
+  fitText,
+  wrapText,
+  type MeasureText,
+} from "./text";
 
 /** 10 px por caractere, qualquer fonte. */
 const measure: MeasureText = (text) => Array.from(text).length * 10;
@@ -34,6 +41,16 @@ describe("fitText", () => {
 
   it("devolve vazio quando nem as reticências cabem", () => {
     expect(fitText("Mouse", 5, FONT, measure)).toBe("");
+  });
+});
+
+describe("fitsInLines", () => {
+  it("diz se o texto cabe inteiro nas linhas, sem reticências", () => {
+    expect(fitsInLines("abc def", 70, 1, FONT, measure)).toBe(true);
+    expect(fitsInLines("abc def", 60, 1, FONT, measure)).toBe(false);
+    expect(fitsInLines("abc def", 60, 2, FONT, measure)).toBe(true);
+    expect(fitsInLines("abcdefgh", 30, 2, FONT, measure)).toBe(false);
+    expect(fitsInLines("   ", 10, 1, FONT, measure)).toBe(true);
   });
 });
 

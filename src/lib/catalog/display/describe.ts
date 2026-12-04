@@ -40,8 +40,12 @@ export interface ProductDisplay {
   variant: (string | undefined)[];
 }
 
-/** Itens feitos à mão (tapete, luminária, planta, pôster): o nome já é curto e descritivo. */
 const MANUAL_CATEGORIES: ReadonlySet<CategoryId> = new Set(["deskmat", "lamp", "plant", "poster"]);
+
+/** Itens feitos à mão (tapete, luminária, planta, pôster): o nome já é curto e descritivo. */
+export function isHandmade(categoria: CategoryId): boolean {
+  return MANUAL_CATEGORIES.has(categoria);
+}
 
 const cache = new WeakMap<DisplayableProduct, ProductDisplay>();
 
@@ -74,7 +78,7 @@ export function describeProduct(product: DisplayableProduct): ProductDisplay {
 function ownDisplay(product: DisplayableProduct): ProductDisplay {
   const cached = cache.get(product);
   if (cached) return cached;
-  const display = MANUAL_CATEGORIES.has(product.categoria)
+  const display = isHandmade(product.categoria)
     ? describeManual(product)
     : describeImported(product);
   cache.set(product, display);

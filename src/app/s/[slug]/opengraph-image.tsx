@@ -4,11 +4,15 @@ import { getCatalogRepository, getSetupRepository } from "@/lib/server/repositor
 import type { CardPart } from "@/lib/share-card/card-parts";
 import { CARD_BRAND, CARD_COLORS } from "@/lib/share-card/layout";
 import { sharedSetupHeading } from "@/lib/share-card/metadata";
-import { loadOgCardContent, OG_GENERIC_HEADLINE } from "@/lib/share-card/og-card";
+import {
+  loadOgCardContent,
+  OG_GENERIC_HEADLINE,
+  OG_PARTS_LAYOUT,
+} from "@/lib/share-card/og-card";
 import { SITE_DESCRIPTION } from "@/lib/site";
 
 export const alt = "Setup compartilhado no Setupscape, com as peças principais";
-export const size = { width: 1200, height: 630 };
+export const size = { width: OG_PARTS_LAYOUT.width, height: 630 };
 export const contentType = "image/png";
 /** Lê o setup a cada pedido: ele pode expirar ou mudar de cena. */
 export const dynamic = "force-dynamic";
@@ -45,7 +49,7 @@ function Frame({ children }: { children: ReactNode }) {
         flexDirection: "column",
         width: "100%",
         height: "100%",
-        padding: "56px 72px",
+        padding: `56px ${OG_PARTS_LAYOUT.paddingX}px`,
         background: CARD_COLORS.background,
         color: CARD_COLORS.text,
       }}
@@ -66,6 +70,7 @@ function SetupCard({ title, parts }: { title: string | null; parts: readonly Car
       <div
         style={{
           marginTop: 28,
+          flexShrink: 0,
           fontSize: 68,
           letterSpacing: -1.5,
           overflow: "hidden",
@@ -85,24 +90,36 @@ function SetupCard({ title, parts }: { title: string | null; parts: readonly Car
             display: "flex",
             flexDirection: "column",
             marginTop: 32,
-            padding: "18px 36px",
+            padding: `18px ${OG_PARTS_LAYOUT.panelPaddingX}px`,
             borderRadius: 24,
-            border: `1px solid ${CARD_COLORS.border}`,
+            border: `${OG_PARTS_LAYOUT.panelBorder}px solid ${CARD_COLORS.border}`,
             background: CARD_COLORS.surface,
           }}
         >
           {parts.map((part, index) => (
-            <div key={index} style={{ display: "flex", alignItems: "center", height: 58 }}>
-              <div style={{ width: 250, flexShrink: 0, fontSize: 26, color: CARD_COLORS.muted }}>
-                {part.label}
-              </div>
+            <div
+              key={index}
+              style={{ display: "flex", alignItems: "center", minHeight: 58, padding: "2px 0" }}
+            >
               <div
                 style={{
+                  width: OG_PARTS_LAYOUT.labelWidth,
+                  marginRight: OG_PARTS_LAYOUT.labelGap,
+                  flexShrink: 0,
+                  fontSize: OG_PARTS_LAYOUT.labelSize,
+                  color: CARD_COLORS.muted,
+                }}
+              >
+                {part.label}
+              </div>
+              {/* Nome longo quebra em duas linhas; só o que nem assim cabe termina em "…". */}
+              <div
+                style={{
+                  display: "block",
                   flex: 1,
-                  fontSize: 32,
-                  overflow: "hidden",
-                  whiteSpace: "nowrap",
-                  textOverflow: "ellipsis",
+                  fontSize: OG_PARTS_LAYOUT.nameSize,
+                  lineHeight: OG_PARTS_LAYOUT.nameLineHeight,
+                  lineClamp: OG_PARTS_LAYOUT.nameMaxLines,
                 }}
               >
                 {part.name}

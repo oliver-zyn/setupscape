@@ -1,6 +1,6 @@
 import { MAX_CARD_PARTS, type CardPart } from "./card-parts";
 import type { ShareCardFormat, ShareCardFormatId } from "./formats";
-import { fitText, wrapText, type MeasureText } from "./text";
+import { fitText, fitsInLines, wrapText, type MeasureText } from "./text";
 
 /** As cores do site (variáveis de `:root` em globals.css). */
 export const CARD_COLORS = {
@@ -67,9 +67,15 @@ interface Metrics {
   titleMaxLines: number;
   panelPadding: number;
   labelSize: number;
+  /**
+   * Tamanho dos nomes numa linha. Se algum não cabe, a lista toda diminui até
+   * `minNameSize`; se nem assim cabe, os nomes quebram em até `nameMaxLines`
+   * linhas no `minNameSize`.
+   */
   nameSize: number;
+  minNameSize: number;
+  /** Altura da linha no `nameSize`; diminui na mesma proporção da fonte. */
   nameLineHeight: number;
-  /** O story tem altura para nomes em duas linhas; o feed, uma. */
   nameMaxLines: number;
   rowGap: number;
   /** Entre a coluna de categorias e a de nomes. */
@@ -89,6 +95,7 @@ const METRICS: Readonly<Record<ShareCardFormatId, Metrics>> = {
     panelPadding: 44,
     labelSize: 30,
     nameSize: 40,
+    minNameSize: 28,
     nameLineHeight: 52,
     nameMaxLines: 2,
     rowGap: 24,
@@ -106,8 +113,9 @@ const METRICS: Readonly<Record<ShareCardFormatId, Metrics>> = {
     panelPadding: 32,
     labelSize: 26,
     nameSize: 34,
+    minNameSize: 28,
     nameLineHeight: 44,
-    nameMaxLines: 1,
+    nameMaxLines: 2,
     rowGap: 14,
     columnGap: 28,
     linkSize: 28,
@@ -126,8 +134,9 @@ export function cardFont(weight: number, size: number): string {
 /**
  * Posições de tudo no card: a marca e o título do setup (se houver) no alto,
  * a cena no meio, a lista das peças num painel branco e o link no rodapé. A
- * cena fica com a altura que sobra; títulos e nomes longos quebram de linha
- * (story) ou terminam em "…".
+ * cena fica com a altura que sobra. Nome longo diminui a fonte da lista (até
+ * `minNameSize`) e, se nem assim cabe numa linha, quebra em duas; títulos
+ * longos quebram de linha (story). Só o que nem assim cabe termina em "…".
  */
 export function layoutShareCard(
   format: ShareCardFormat,
@@ -241,7 +250,6 @@ function layoutParts(
 ): { height: number; texts: CardText[] } | null {
   if (parts.length === 0) return null;
   const labelFont = cardFont(500, m.labelSize);
-  const nameFont = cardFont(600, m.nameSize);
   const contentWidth = panelWidth - 2 * m.panelPadding;
   const labelColumn = Math.min(
     Math.max(...parts.map((part) => measure(part.label, labelFont))),
@@ -249,12 +257,15 @@ function layoutParts(
   );
   const nameX = m.panelPadding + labelColumn + m.columnGap;
   const nameWidth = panelWidth - m.panelPadding - nameX;
+  const { size: nameSize, lines: maxLines } = fittingNames(parts, m, nameWidth, measure);
+  const nameFont = cardFont(600, nameSize);
+  const nameLineHeight = Math.round((m.nameLineHeight * nameSize) / m.nameSize);
 
   const texts: CardText[] = [];
   let y = m.panelPadding;
   parts.forEach((part, index) => {
     if (index > 0) y += m.rowGap;
-    const firstLine = y + m.nameLineHeight / 2;
+    const firstLine = y + nameLineHeight / 2;
     texts.push({
       text: fitText(part.label, labelColumn, labelFont, measure),
       x: m.panelPadding,
@@ -262,17 +273,38 @@ function layoutParts(
       font: labelFont,
       color: CARD_COLORS.muted,
     });
-    const lines = wrapText(part.name, nameWidth, m.nameMaxLines, nameFont, measure);
+    const lines = wrapText(part.name, nameWidth, maxLines, nameFont, measure);
     lines.forEach((line, lineIndex) => {
       texts.push({
         text: line,
         x: nameX,
-        y: firstLine + lineIndex * m.nameLineHeight,
+        y: firstLine + lineIndex * nameLineHeight,
         font: nameFont,
         color: CARD_COLORS.text,
       });
     });
-    y += Math.max(1, lines.length) * m.nameLineHeight;
+    y += Math.max(1, lines.length) * nameLineHeight;
   });
   return { height: y + m.panelPadding, texts };
+}
+
+/**
+ * Fonte e linhas dos nomes, iguais na lista toda: o maior tamanho, de
+ * `nameSize` até `minNameSize`, em que todos cabem inteiros numa linha; se
+ * nem no menor cabem, o menor com até `nameMaxLines` linhas (o que nem assim
+ * cabe termina em "…").
+ */
+function fittingNames(
+  parts: readonly CardPart[],
+  m: Metrics,
+  nameWidth: number,
+  measure: MeasureText,
+): { size: number; lines: number } {
+  for (let size = m.nameSize; size >= m.minNameSize; size -= 1) {
+    const font = cardFont(600, size);
+    if (parts.every((part) => fitsInLines(part.name, nameWidth, 1, font, measure))) {
+      return { size, lines: 1 };
+    }
+  }
+  return { size: m.minNameSize, lines: m.nameMaxLines };
 }

@@ -150,22 +150,63 @@ describe.each(SHARE_CARD_FORMAT_IDS)("layoutShareCard (%s)", (format) => {
 });
 
 describe("nomes longos", () => {
-  it("quebram em até duas linhas no story, a última com reticências", () => {
-    const names = nameTexts(layoutFor("story", [LONG_PARTS[0] as CardPart]));
-    expect(names).toHaveLength(2);
-    expect(names[0]?.text.endsWith(ELLIPSIS)).toBe(false);
-    expect(names[1]?.text.endsWith(ELLIPSIS)).toBe(true);
-  });
-
-  it("ficam numa linha só no feed, com reticências", () => {
-    const names = nameTexts(layoutFor("feed", [LONG_PARTS[0] as CardPart]));
-    expect(names).toHaveLength(1);
-    expect(names[0]?.text.endsWith(ELLIPSIS)).toBe(true);
-  });
+  it.each(SHARE_CARD_FORMAT_IDS)(
+    "no %s, quebram em duas linhas na fonte mínima, a última com reticências",
+    (format) => {
+      const names = nameTexts(layoutFor(format, [LONG_PARTS[0] as CardPart]));
+      expect(names).toHaveLength(2);
+      expect(names.map(fontSize)).toEqual([28, 28]);
+      expect(names[0]?.text.endsWith(ELLIPSIS)).toBe(false);
+      expect(names[1]?.text.endsWith(ELLIPSIS)).toBe(true);
+    },
+  );
 
   it("nomes curtos saem inteiros", () => {
     const names = nameTexts(layoutFor("feed", SHORT_PARTS)).map((text) => text.text);
     expect(names).toEqual(SHORT_PARTS.map((part) => part.name));
+  });
+
+  it("nome um pouco longo diminui a fonte da lista toda e sai inteiro no feed", () => {
+    // 0,55 × 34 px por caractere: os 41 caracteres passam da linha do feed no 34 e cabem no 29.
+    const long = "Gigabyte AORUS XTREME WATERFORCE RTX 4090";
+    const parts: CardPart[] = [SHORT_PARTS[0] as CardPart, { label: "Cadeira", name: long }];
+    const names = nameTexts(layoutFor("feed", parts));
+    expect(names.map((text) => text.text)).toEqual([SHORT_PARTS[0]?.name, long]);
+    const sizes = new Set(names.map(fontSize));
+    expect(sizes.size).toBe(1);
+    const [size = 0] = [...sizes];
+    expect(size).toBeLessThan(34);
+    expect(size).toBeGreaterThanOrEqual(28);
+  });
+
+  it("no story, nome um pouco longo diminui a fonte de 40 e fica numa linha", () => {
+    // 0,55 × 40 px por caractere: os 30 caracteres passam da linha do story no 40 e cabem no 36.
+    const long = "Gigabyte AORUS XTREME RTX 4090";
+    const parts: CardPart[] = [SHORT_PARTS[0] as CardPart, { label: "Cadeira", name: long }];
+    const names = nameTexts(layoutFor("story", parts));
+    expect(names.map((text) => text.text)).toEqual([SHORT_PARTS[0]?.name, long]);
+    const sizes = new Set(names.map(fontSize));
+    expect(sizes.size).toBe(1);
+    const [size = 0] = [...sizes];
+    expect(size).toBeLessThan(40);
+    expect(size).toBeGreaterThanOrEqual(34);
+  });
+
+  it("nome que não cabe numa linha nem na fonte mínima quebra em duas, inteiro", () => {
+    const long = "Keychron Lemokey P1 Mini QMK/VIA Knob Pro Wired/Bluetooth/Wireless";
+    const parts: CardPart[] = [SHORT_PARTS[0] as CardPart, { label: "Teclado", name: long }];
+    const names = nameTexts(layoutFor("feed", parts));
+    expect(names.map((text) => text.text)).toEqual([
+      SHORT_PARTS[0]?.name,
+      "Keychron Lemokey P1 Mini QMK/VIA Knob Pro",
+      "Wired/Bluetooth/Wireless",
+    ]);
+    expect(names.map(fontSize)).toEqual([28, 28, 28]);
+  });
+
+  it("com nomes curtos a fonte fica no tamanho cheio", () => {
+    expect(nameTexts(layoutFor("feed", SHORT_PARTS)).map(fontSize)).toEqual([34, 34, 34]);
+    expect(nameTexts(layoutFor("story", SHORT_PARTS)).map(fontSize)).toEqual([40, 40, 40]);
   });
 });
 

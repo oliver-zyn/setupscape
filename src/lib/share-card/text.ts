@@ -17,6 +17,17 @@ export function fitText(text: string, maxWidth: number, font: string, measure: M
   return measure(clean, font) <= maxWidth ? clean : ellipsize(clean, maxWidth, font, measure);
 }
 
+/** O texto cabe inteiro, sem "…", em até `maxLines` linhas de `maxWidth`. */
+export function fitsInLines(
+  text: string,
+  maxWidth: number,
+  maxLines: number,
+  font: string,
+  measure: MeasureText,
+): boolean {
+  return wrapText(text, maxWidth, Number.POSITIVE_INFINITY, font, measure).length <= maxLines;
+}
+
 /**
  * Quebra o texto em linhas de até `maxWidth`, nos espaços. Palavra mais larga
  * que a linha é cortada onde couber. Passando de `maxLines`, a última linha
