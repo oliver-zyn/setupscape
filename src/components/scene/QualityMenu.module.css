@@ -28,7 +28,7 @@
   cursor: pointer;
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
-  transition: background-color 120ms ease;
+  transition: background-color var(--motion-fast) var(--motion-ease);
 }
 
 /* Área de toque de 44 px sem aumentar o botão. */

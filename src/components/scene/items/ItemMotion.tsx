@@ -15,6 +15,7 @@ import {
   samplePose,
   startRunning,
   type ItemEntry,
+  type ItemMotionKind,
   type ItemPose,
   type PoseTween,
   type Running,
@@ -56,10 +57,17 @@ export function ItemMotion({ entry, animateMoves, onExited }: ItemMotionProps) {
   const tween = useRef<Running<PoseTween> | null>(null);
   const glide = useRef<Running<Vec3> | null>(null);
   const placedAt = useRef<Vec3>([x, y, z]);
+  /**
+   * A última animação já tocada. A entrada fica no `entry` depois de tocar; se
+   * os efeitos rodarem de novo (algo acima suspendeu e voltou, StrictMode), a
+   * peça não repete a entrada.
+   */
+  const played = useRef<ItemMotionKind | null>(null);
 
   // Antes do primeiro quadro: a peça já aparece na pose de partida.
   useLayoutEffect(() => {
-    if (!motion) return;
+    if (!motion || played.current === motion) return;
+    played.current = motion;
     const next = poseTween(motion, slot, pose.current);
     tween.current = startRunning(next, next.durationMs);
     pose.current = next.from;

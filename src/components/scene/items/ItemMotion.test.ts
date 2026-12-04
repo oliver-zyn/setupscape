@@ -1,5 +1,5 @@
 import { act, createRoot, extend, type ReconcilerRoot } from "@react-three/fiber";
-import { createElement, type ReactElement } from "react";
+import { createElement, Suspense, use, type ReactElement } from "react";
 import { Group as ThreeGroup, Scene as ThreeScene } from "three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AssembledItem, BoxBody } from "@/lib/scene/assembly";
@@ -332,6 +332,57 @@ describe("ItemMotion no reconciliador do R3F", () => {
     await render(root, motion(entryOf({ ...keyboard, position: [0.3, 0.75, 0.2] }, null), false));
     expectAtRest(group);
     expect(await frame()).toBe(false);
+  });
+
+  /** Suspende enquanto tiver uma promessa: algo acima da peça que ainda carrega. */
+  function Gate({ wait }: { wait: Promise<void> | null }) {
+    if (wait) use(wait);
+    return null;
+  }
+
+  function behindGate(entry: ItemEntry, wait: Promise<void> | null) {
+    return createElement(
+      Suspense,
+      { fallback: null },
+      createElement(Gate, { wait }),
+      motion(entry),
+    );
+  }
+
+  it("a peça remontada depois de algo acima suspender não repete a entrada", async () => {
+    const entry = entryOf(keyboard, "enter");
+    await render(root, behindGate(entry, null));
+    const group = onlyMotionGroup(scene);
+    await runUntilIdle();
+    expectAtRest(group);
+
+    let release = () => undefined as void;
+    const wait = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await render(root, behindGate(entry, wait));
+    await act(async () => {
+      release();
+      await wait;
+    });
+    await render(root, behindGate(entry, null));
+    harness.invalidate.mockClear();
+
+    // Os efeitos rodaram de novo com o mesmo `entry.motion`: a peça fica no lugar.
+    expect(onlyMotionGroup(scene)).toBe(group);
+    expectAtRest(group);
+    expect(await frame()).toBe(false);
+    expect(harness.invalidate).not.toHaveBeenCalled();
+  });
+
+  it("a saída depois da entrada ainda toca: só a mesma animação não repete", async () => {
+    await render(root, motion(entryOf(keyboard, "enter")));
+    const group = onlyMotionGroup(scene);
+    await runUntilIdle();
+    await render(root, motion(entryOf(keyboard, "exit")));
+    expect(await runUntilIdle()).toBeGreaterThan(1);
+    expect(group.visible).toBe(false);
+    expect(onExited).toHaveBeenCalledTimes(1);
   });
 });
 

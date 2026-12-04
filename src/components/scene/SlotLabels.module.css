@@ -82,7 +82,16 @@
     scale var(--motion-fast) var(--motion-ease);
 }
 
-/* Aperto: o marcador cede um pouco sob o dedo ou o clique. */
+/*
+ * Aperto: o marcador cede um pouco sob o dedo ou o clique, em volta da
+ * ponta. A ponta é o canto (0, 0) do quadro de `left`/`top`: o `transform`
+ * de cada lado leva o ponto encostado na peça para lá, então a origem no
+ * canto mantém a ponta parada em qualquer lado.
+ */
+.marker {
+  transform-origin: 0 0;
+}
+
 .marker:active {
   scale: 0.94;
 }

@@ -19,7 +19,11 @@ export interface ItemEntry {
   item: AssembledItem;
   /** A peça da cena desenhada ali: outra peça do mesmo modelo também é troca. */
   productId: string | undefined;
-  /** A animação dada à peça; nula, a peça aparece no lugar. */
+  /**
+   * A animação dada à peça; nula, a peça aparece no lugar. Continua aqui
+   * depois de tocada (a montagem seguinte só copia a entrada): quem desenha
+   * (`ItemMotion`) toca cada uma uma vez só.
+   */
   motion: ItemMotionKind | null;
 }
 
