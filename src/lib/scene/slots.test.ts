@@ -1,0 +1,71 @@
+import { describe, expect, expectTypeOf, it } from "vitest";
+import {
+  MAX_SCENE_ITEMS,
+  MONITOR_QUANTITIES,
+  PC_MAX_STORAGE_DRIVES,
+  SLOT_GROUPS,
+  SLOT_IDS,
+  SLOTS,
+  type SlotGroupId,
+} from "@/lib/scene/slots";
+
+describe("slots", () => {
+  it("tem os 6 slots da cena", () => {
+    expect(SLOT_IDS).toEqual([
+      "pc",
+      "monitor",
+      "teclado",
+      "mouse",
+      "cadeira",
+      "extra",
+    ]);
+  });
+
+  it("aceita um item por slot, exceto extra, que aceita 3", () => {
+    for (const slot of SLOT_IDS) {
+      expect(SLOTS[slot].maxItems).toBe(slot === "extra" ? 3 : 1);
+    }
+  });
+
+  it("limita a cena a 8 itens: 5 slots de 1 mais 3 extras", () => {
+    expect(MAX_SCENE_ITEMS).toBe(8);
+  });
+
+  it("limita monitor a 1 ou 2 unidades e armazenamento a 4 ids", () => {
+    expect(MONITOR_QUANTITIES).toEqual([1, 2]);
+    expect(PC_MAX_STORAGE_DRIVES).toBe(4);
+  });
+
+  it("agrupa os slots nos 5 grupos da interface", () => {
+    expect(SLOT_GROUPS.map((group) => group.label)).toEqual([
+      "PC",
+      "Monitor",
+      "Teclado e mouse",
+      "Cadeira",
+      "Extras",
+    ]);
+    expect(SLOT_GROUPS.find((g) => g.id === "perifericos")?.slots).toEqual([
+      "teclado",
+      "mouse",
+    ]);
+  });
+
+  it("coloca cada slot em exatamente um grupo", () => {
+    const grouped = SLOT_GROUPS.flatMap((group) => group.slots);
+    expect([...grouped].sort()).toEqual([...SLOT_IDS].sort());
+  });
+
+  it("tem ids de grupo únicos e rótulos de slot preenchidos", () => {
+    const ids = SLOT_GROUPS.map((group) => group.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const slot of SLOT_IDS) {
+      expect(SLOTS[slot].label).not.toBe("");
+    }
+  });
+
+  it("tipa os ids de grupo como união literal", () => {
+    expectTypeOf<SlotGroupId>().toEqualTypeOf<
+      "pc" | "monitor" | "perifericos" | "cadeira" | "extras"
+    >();
+  });
+});

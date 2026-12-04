@@ -8,7 +8,7 @@ Contratos fixos: formato do `public/models/manifest.json` e posições dos slots
 | --- | --- | --- | --- | --- |
 | T00 | Testar a conexão com o Blender pelo MCP | blender-modeler | done | Blender 5.3, exportador glTF e Draco disponíveis, EEVEE e Cycles |
 | T01 | Criar o projeto Next.js + TypeScript estrito, R3F, drei, Zustand, Zod, Vitest, ESLint, `.env.example`, todas as dependências previstas e scripts `lint`, `typecheck`, `test` | frontend-dev | done | Base Next.js 16.5 (App Router, src/), TS estrito, R3F/drei/Zustand/Zod, Vitest, ESLint, `.env.example` e rodapé com atribuição |
-| T02 | Schema Zod da cena (versão, quarto, mesa, itens por slot) e testes | frontend-dev | doing | (T01) |
+| T02 | Schema Zod da cena (versão, quarto, mesa, itens por slot) e testes | frontend-dev | done | `parseScene` com erros curtos em pt-BR, objetos estritos, um item por slot (extra até 3, máx. 8 itens); 114 testes |
 | T08 | Importar a buildcores-open-db para JSON do catálogo (com itens manuais para cadeira, mesa e extras), atribuição e script de seed; testes de importação | frontend-dev | doing | (T01) Registrar cobertura (quantas CPUs e GPUs) no relatório |
 | T03 | Cena 3D: quarto, mesa, 5 slots clicáveis, caixas genéricas por categoria, luz suave | frontend-dev | todo | (T02) |
 | T09 | Interfaces `CatalogRepository`, `SetupRepository` e `MailSender` com adaptadores em arquivo | frontend-dev | todo | (T02, T08) |
@@ -18,7 +18,7 @@ Contratos fixos: formato do `public/models/manifest.json` e posições dos slots
 | T20 | Painel de configuração do PC: CPU, GPU, RAM, armazenamento, fonte e cor do gabinete | frontend-dev | todo | (T10) |
 | T11 | Montar a cena a partir das peças escolhidas e dos modelos (com fallback para caixa), com testes da montagem | frontend-dev | todo | (T07, T10) |
 | T12 | Lista das peças escolhidas, sem preços nem links | frontend-dev | todo | (T20) |
-| T13 | Salvar setup, link público `/s/[slug]` somente leitura, botão "montar o meu" que copia, expiração de 7 dias sem conta | frontend-dev | todo | (T09, T11) |
+| T13 | Salvar setup, link público `/s/[slug]` somente leitura, botão "montar o meu" que copia, expiração de 7 dias sem conta | frontend-dev | todo | (T09, T11) Limitar o tamanho do corpo e do arquivo (~16 KB) antes do `JSON.parse` |
 | T14 | Login por link mágico (adaptador de desenvolvimento) e dono do setup; com conta o link não expira | frontend-dev | todo | (T13) |
 | T15 | Card de imagem (captura do canvas) em formato story e feed, e imagem Open Graph | frontend-dev | todo | (T11, T13) |
 | T17 | Visual minimalista do site (tipografia, painéis, rodapé com atribuição ODC-By) | frontend-dev | todo | (T12) |
