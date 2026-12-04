@@ -36,6 +36,10 @@
   stroke-opacity: 0.8;
   stroke-width: 1;
   stroke-linecap: round;
+  transition:
+    stroke var(--motion-fast) var(--motion-ease),
+    stroke-opacity var(--motion-fast) var(--motion-ease),
+    stroke-width var(--motion-fast) var(--motion-ease);
 }
 
 .leaders [data-active="true"] .leader {
@@ -65,10 +69,22 @@
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
+  /*
+   * Hover e foco: cor, contorno e anel entram juntos, curtos. Sem transição
+   * no lugar (left, top, translate): o marcador segue a câmera quadro a quadro.
+   */
   transition:
-    background-color 120ms ease,
-    color 120ms ease,
-    opacity 160ms ease;
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-base) var(--motion-ease),
+    scale var(--motion-fast) var(--motion-ease);
+}
+
+/* Aperto: o marcador cede um pouco sob o dedo ou o clique. */
+.marker:active {
+  scale: 0.94;
 }
 
 /*
@@ -123,10 +139,11 @@
   height: var(--marker-pip);
   border-radius: 50%;
   background: var(--marker-accent);
+  transition: background-color var(--motion-fast) var(--motion-ease);
 }
 
 .text {
-  transition: opacity 160ms ease;
+  transition: opacity var(--motion-base) var(--motion-ease);
 }
 
 /* Recolhido: um círculo só com o ícone; o texto sai da tela, mas fica no nome acessível. */
@@ -186,10 +203,16 @@
     0 0 0 6px var(--color-surface);
 }
 
-/* Menos movimento: abrir e fechar viram troca direta. */
+/* Menos movimento: abrir, fechar e apertar viram troca direta. */
 @media (prefers-reduced-motion: reduce) {
+  .leader,
   .marker,
+  .pip,
   .text {
     transition: none;
+  }
+
+  .marker:active {
+    scale: none;
   }
 }

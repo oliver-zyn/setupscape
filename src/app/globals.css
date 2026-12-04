@@ -95,6 +95,17 @@
   --focus-ring:
     0 0 0 2px var(--color-surface),
     0 0 0 4px var(--color-accent);
+
+  /*
+   * Movimento do site: hover e foco (rápido), o painel que troca ou abre
+   * (base) e o deslocamento de quem entra. Curvas: a padrão (hover, cor) e a
+   * de chegada, que desacelera no fim. Com menos movimento, tudo vai a zero.
+   */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-shift: 4px;
+  --motion-ease: cubic-bezier(0.2, 0, 0, 1);
+  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /*
@@ -177,6 +188,15 @@
   :root {
     --color-glass: var(--color-surface);
     --glass-filter: none;
+  }
+}
+
+/* Menos movimento: transições e entradas viram troca direta, sem deslocar. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-shift: 0px;
   }
 }
 

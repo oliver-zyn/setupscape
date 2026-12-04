@@ -49,20 +49,19 @@ export function SlotPanel({ id, selectedGroup, products }: SlotPanelProps) {
           </button>
         </div>
       )}
-      {group ? (
-        <GroupPanel
-          key={group.id}
-          group={group}
-          productsLoading={products.status === "loading"}
-        />
-      ) : (
-        <>
-          <p className={styles.hint}>
-            Clique em um marcador da cena para escolher o que vai em cada lugar.
-          </p>
-          <RoomColors />
-        </>
-      )}
+      {/* Outra chave a cada grupo: o conteúdo novo entra com a transição curta do CSS. */}
+      <div key={group?.id ?? "quarto"} className={styles.content}>
+        {group ? (
+          <GroupPanel group={group} productsLoading={products.status === "loading"} />
+        ) : (
+          <>
+            <p className={styles.hint}>
+              Clique em um marcador da cena para escolher o que vai em cada lugar.
+            </p>
+            <RoomColors />
+          </>
+        )}
+      </div>
     </aside>
   );
 }

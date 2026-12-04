@@ -1,3 +1,7 @@
+/*
+ * A busca abre no lugar dos botões do cartão, subindo poucos pixels e
+ * acendendo. O campo recebe o foco na hora: a animação é só de pintura.
+ */
 .search {
   display: flex;
   flex-direction: column;
@@ -6,6 +10,14 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-small);
   background: var(--color-bg);
+  animation: rise-in var(--motion-base) var(--motion-ease-out);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--motion-shift);
+  }
 }
 
 .header {
@@ -41,6 +53,9 @@
   font-size: var(--font-size-small);
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease);
 }
 
 .tab:hover {
@@ -102,6 +117,10 @@
 }
 
 /* A lista anterior fica visível, mais apagada, enquanto a busca nova chega. */
+.list {
+  transition: opacity var(--motion-fast) var(--motion-ease);
+}
+
 .list[data-stale="true"] {
   opacity: 0.75;
 }
@@ -119,6 +138,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: border-color var(--motion-fast) var(--motion-ease);
 }
 
 .result:hover {
@@ -177,8 +197,33 @@
   list-style: none;
 }
 
+/*
+ * Abrir: as opções entram descendo poucos pixels. Fechar: somem do mesmo
+ * jeito e só então saem do fluxo (`display` discreto, onde o navegador
+ * suporta; nos outros, somem na hora).
+ */
+.options:not([hidden]) {
+  animation: drop-in var(--motion-base) var(--motion-ease-out);
+}
+
+.options {
+  transition:
+    opacity var(--motion-fast) var(--motion-ease),
+    translate var(--motion-fast) var(--motion-ease),
+    display var(--motion-fast) allow-discrete;
+}
+
 .options[hidden] {
   display: none;
+  opacity: 0;
+  translate: 0 calc(-1 * var(--motion-shift));
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--motion-shift));
+  }
 }
 
 .option {

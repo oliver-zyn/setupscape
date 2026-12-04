@@ -78,10 +78,18 @@
   border-radius: var(--radius-small);
 }
 
+/* Os botões voltam acendendo quando a busca fecha. */
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+  animation: fade-in var(--motion-base) var(--motion-ease-out);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Botões primário e secundário: o mesmo desenho do resto do site. */
@@ -99,6 +107,10 @@
   font-weight: 600;
   line-height: 1.3;
   cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease);
 }
 
 .button {
@@ -149,6 +161,7 @@
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
+  transition: background-color var(--motion-fast) var(--motion-ease);
 }
 
 .textButton:hover {
