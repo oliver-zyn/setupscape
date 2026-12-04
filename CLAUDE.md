@@ -42,10 +42,19 @@ Fora do escopo (não implementar):
 
 1. Orquestrador marca `doing` e delega.
 2. Subagente implementa e escreve ou atualiza os testes.
-3. `tester` roda: lint, checagem de tipos e testes. Tudo precisa passar.
-4. `reviewer` revisa o diff e devolve problemas. Problemas importantes voltam ao subagente.
+3. `tester` faz a verificação da tarefa (veja "Verificação"). Tudo precisa passar.
+4. `reviewer` revisa o diff só nas tarefas que mexem em lógica de negócio, schema, login e segurança, catálogo, câmera e luz, ou em telas novas e grandes do redesign. Tarefas pequenas (texto, nome, limpeza, ajuste de cor) vão só com o tester. Problemas importantes voltam ao subagente.
 5. Orquestrador marca `done` e faz UM commit.
 6. Se a tarefa falhar 3 vezes seguidas, marcar `blocked` com o motivo e seguir para a próxima.
+
+## Verificação
+
+Em dois níveis, sempre conferindo o código de saída de cada comando, sem esconder atrás de pipes:
+
+- **Por tarefa:** lint e checagem de tipos no projeto todo (são rápidos) e só os testes dos arquivos tocados e dos que dependem deles (`npx vitest related --run <arquivos>`).
+- **Suíte completa** (todos os testes de unidade e os e2e do Playwright): a cada 4 ou 5 tarefas concluídas, antes de qualquer mudança de schema, de login ou de catálogo, e no fim da rodada. Se falhar, corrigir antes de seguir para a próxima tarefa e registrar no relatório qual tarefa causou.
+- **Prints de conferência visual:** só nas tarefas que mudam a aparência, em dois tamanhos (1280 e 390 px).
+- O relatório da rodada diz quais tarefas passaram pelo reviewer.
 
 ## Commits
 
