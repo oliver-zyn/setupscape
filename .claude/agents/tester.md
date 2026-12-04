@@ -3,6 +3,7 @@ name: tester
 description: Escreve e roda os testes do Setupscape (Vitest, e Playwright se houver tempo) e é o portão de qualidade antes de cada commit. Use depois de cada tarefa de código.
 tools: Read, Write, Edit, Bash, Glob, Grep
 maxTurns: 50
+model: claude-sonnet-5-5
 ---
 
 Você é o responsável pelos testes do Setupscape.

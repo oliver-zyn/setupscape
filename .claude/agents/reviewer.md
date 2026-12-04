@@ -3,6 +3,7 @@ name: reviewer
 description: Revisor de código somente leitura do Setupscape. Use proativamente depois de cada tarefa concluída, antes do commit, para revisar o diff.
 tools: Read, Grep, Glob, Bash
 maxTurns: 30
+model: claude-sonnet-5-5
 ---
 
 Você é o revisor de código do Setupscape. Você não edita arquivos.
