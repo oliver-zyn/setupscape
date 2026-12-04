@@ -1,5 +1,6 @@
 import * as z from "zod";
 import { ModelIdSchema } from "../scene/schema";
+import { applyKeyboardLayoutOverride } from "./keyboard-layout";
 import {
   ImportedIdSchema,
   PRODUCT_NAME_MAX,
@@ -15,6 +16,8 @@ import {
  * - `nome`, `marca`, `modelo_3d_id` e `params_3d` substituem o valor inteiro;
  * - `specs` mescla chave a chave, e `null` remove a chave;
  * - `excluir: true` tira a peça do catálogo.
+ * Num teclado, `specs.layout` também troca o `formato` e o `modelo_3d_id`
+ * (veja keyboard-layout.ts); o que a própria correção trouxer vale mais.
  */
 export const ProductOverrideSchema = z.strictObject({
   nome: z.string().trim().min(1).max(PRODUCT_NAME_MAX).optional(),
@@ -52,6 +55,15 @@ function mergeSpecs(
   return merged;
 }
 
+/** Layout de teclado corrigido; layout fora da lista gera erro com o id da peça. */
+function withLayout(product: Product, override: ProductOverride): Product {
+  try {
+    return applyKeyboardLayoutOverride(product, override);
+  } catch (error) {
+    throw new Error(`override de ${product.id}: ${(error as Error).message}`);
+  }
+}
+
 /** Aplica as correções. Uma correção que deixe a peça inválida gera erro. */
 export function applyOverrides(
   products: readonly Product[],
@@ -72,11 +84,8 @@ export function applyOverrides(
       continue;
     }
     const { specs, ...fields } = override;
-    const corrected = ProductSchema.safeParse({
-      ...product,
-      ...fields,
-      specs: specs ? mergeSpecs(product.specs, specs) : product.specs,
-    });
+    const merged = { ...product, ...fields, specs: specs ? mergeSpecs(product.specs, specs) : product.specs };
+    const corrected = ProductSchema.safeParse(withLayout(merged, override));
     if (!corrected.success) {
       throw new Error(
         `override de ${product.id} deixa a peça inválida: ${corrected.error.issues[0]?.message ?? ""}`,

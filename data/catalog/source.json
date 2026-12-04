@@ -17,6 +17,7 @@
     "GPUs e monitores com o mesmo nome e cores diferentes ganham a cor entre parênteses.",
     "Registros com o mesmo nome e as mesmas variantes aparecem uma vez (fica o de mais especificações).",
     "Parâmetros 3D (modelo-base, cor, escala, painel de vidro) derivados dos dados da peça.",
+    "Formato do teclado (layout 60, 65, 75, TKL ou completo) pelo campo de tamanho da base ou, sem ele, por regras sobre o nome, depois pela linha de produto (Keychron, Ducky One SF, HyperX Alloy Origins Core, Razer Huntsman Tournament Edition, Corsair K63 e K65 PLUS) e por fim por Mini no nome (60%); sem pista, o teclado fica sem layout e cai no completo.",
     "Correções manuais de data/catalog/overrides.json aplicadas por cima."
   ],
   "filtros": {
@@ -167,7 +168,7 @@
       "importados": 1845,
       "filtrados": 2333,
       "invalidos": 1,
-      "corrigidos": 0,
+      "corrigidos": 40,
       "excluidos": 0,
       "motivos_filtro": {
         "nome de anúncio (longo demais)": 655,

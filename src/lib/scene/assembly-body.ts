@@ -4,11 +4,11 @@ import { SCALE_MAX, SCALE_MIN } from "@/lib/models/contract";
 import type { ModelEntry, ModelManifest } from "@/lib/models/manifest";
 import {
   acceptsColor,
-  findModel,
   resolvePartVisibility,
   resolveScale,
   type ModelParams,
 } from "@/lib/models/params";
+import { resolveModel, scaleOnBase } from "@/lib/models/substitute";
 import type { SlotAnchor, Vec3 } from "./anchors";
 import type { Scene, SceneItem } from "./schema";
 import type { SlotId } from "./slots";
@@ -121,8 +121,12 @@ export function productOf(
 }
 
 /**
- * Modelo do manifesto, se existir e for da mesma categoria da peça; senão a
- * caixa da categoria. A cor da cena já vem em `params.cor`.
+ * Modelo do manifesto, se existir e for da mesma categoria da peça; sem ele,
+ * o modelo-base que o substitui (um `keyboard_60` vira o `keyboard_full`
+ * estreitado); senão a caixa da categoria. A caixa do teclado tem as medidas
+ * do `keyboard_full`, então leva a escala do substituto; nas outras
+ * categorias o substituto (que é de teclado) não vale. A cor da cena já vem
+ * em `params.cor`.
  */
 export function resolveBody(
   categoria: DrawnCategory,
@@ -130,16 +134,18 @@ export function resolveBody(
   params: ModelParams,
   manifest: ModelManifest | null,
 ): ItemBody {
-  const box = genericBox(categoria, params.escala);
-  const model = findModel(manifest, modelId);
-  if (!model || model.category !== categoria) {
+  const boxScale = categoria === "keyboard" ? scaleOnBase(modelId, params.escala) : params.escala;
+  const box = genericBox(categoria, boxScale);
+  const resolved = resolveModel(manifest, modelId, params.escala);
+  if (!resolved || resolved.model.category !== categoria) {
     return box;
   }
+  const { model, escala } = resolved;
   return {
     kind: "model",
     model,
     color: acceptsColor(model) ? params.cor : undefined,
-    scale: resolveScale(model, params.escala),
+    scale: resolveScale(model, escala),
     parts: resolvePartVisibility(model, params.partes),
     fallback: box,
     attachments: [],

@@ -140,11 +140,11 @@ describe("mapRecord", () => {
     );
   });
 
-  it("keyboard: escala pelo formato e filtro de linha gamer", () => {
+  it("keyboard: modelo pelo layout e filtro de linha gamer", () => {
     const tkl = expectProduct(mapRecord("keyboard", record("keyboard", 0)));
-    expect(tkl.modelo_3d_id).toBe("keyboard_full");
-    expect(tkl.specs.formato).toBe("TKL");
-    expect(tkl.params_3d).toEqual({ escala: { x: 0.82 } });
+    expect(tkl.modelo_3d_id).toBe("keyboard_tkl");
+    expect(tkl.specs).toMatchObject({ formato: "TKL", layout: "tkl" });
+    expect(tkl.params_3d).toEqual({});
 
     expect(expectReason(mapRecord("keyboard", record("keyboard", 1)), "filtered")).toMatch(
       /sem linha gamer/,
@@ -550,17 +550,36 @@ describe("mapRecord: monitor", () => {
 
 describe("mapRecord: keyboard", () => {
   it.each([
-    ["Full Size", "Completo", undefined],
-    ["96%", "96%", { x: 0.88 }],
-    ["TKL (80%)", "TKL", { x: 0.82 }],
-    ["75%", "75%", { x: 0.73 }],
-    ["65%", "65%", { x: 0.71 }],
-    ["60%", "60%", { x: 0.66 }],
-  ])("campo size %s vence o nome (que diz TKL): formato %s", (size, label, escala) => {
+    ["Full Size", "Completo", "full", undefined],
+    // O 96% usa o keyboard_full estreitado; os outros têm modelo na largura certa.
+    ["96%", "96%", "full", { x: 0.88 }],
+    ["TKL (80%)", "TKL", "tkl", undefined],
+    ["75%", "75%", "75", undefined],
+    ["65%", "65%", "65", undefined],
+    ["60%", "60%", "60", undefined],
+  ])("campo size %s vence o nome (que diz TKL): formato %s, layout %s", (size, label, layout, escala) => {
     const product = expectProduct(mapRecord("keyboard", withFields("keyboard", 0, { size })));
-    expect(product.modelo_3d_id).toBe("keyboard_full");
-    expect(product.specs.formato).toBe(label);
+    expect(product.modelo_3d_id).toBe(`keyboard_${layout}`);
+    expect(product.specs).toMatchObject({ formato: label, layout });
     expect(product.params_3d.escala).toEqual(escala);
+  });
+
+  it("Wooting 60HE+ é 60% pelo campo e também só pelo nome", () => {
+    const byField = expectProduct(
+      mapRecord("keyboard", withName("keyboard", 1, "Wooting 60HE+", { size: "60%" })),
+    );
+    expect(byField).toMatchObject({ modelo_3d_id: "keyboard_60", specs: { layout: "60" } });
+    const byName = expectProduct(mapRecord("keyboard", withName("keyboard", 0, "Wooting 60HE+ Gaming Keyboard")));
+    expect(byName).toMatchObject({ modelo_3d_id: "keyboard_60", specs: { formato: "60%", layout: "60" } });
+  });
+
+  it("sem pista de formato fica sem layout e cai no completo (rótulo e modelo)", () => {
+    const product = expectProduct(
+      mapRecord("keyboard", withName("keyboard", 0, "Wooting Two HE Lekker Linear60 RGB Gaming Keyboard")),
+    );
+    expect(product.modelo_3d_id).toBe("keyboard_full");
+    expect(product.specs.layout).toBeUndefined();
+    expect(product.specs.formato).toBe("Completo");
   });
 
   it("size 'Other' usa size_other", () => {

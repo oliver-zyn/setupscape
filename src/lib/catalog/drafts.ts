@@ -17,11 +17,10 @@ import {
   RAM_MODULES,
   STORAGE_CAPACITY_TB,
 } from "./filters";
+import { inferKeyboardFormat, keyboardFormatFields } from "./keyboard-layout";
 import {
   GPU_BASE_LENGTH_MM,
-  KEYBOARD_FORMAT_INFO,
   gpuModelId,
-  keyboardFormat,
   monitorScale,
   ratio,
   scaleOrUndefined,
@@ -305,13 +304,15 @@ export function mapKeyboard(raw: RawKeyboard, name: string): Draft | Filtered {
   if (!GAMING_KEYBOARD.test(name) && !text(raw.size) && !hasValues(details)) {
     return filtered(NOT_GAMING_REASON);
   }
-  const format = keyboardFormat(raw.size, raw.size_other, name);
-  const { label, widthRatio } = KEYBOARD_FORMAT_INFO[format];
-  const color = keyboardColorFromText(name);
+  // Sem escala: o modelo do layout já tem a largura certa. Só o 96% traz a
+  // dele, porque usa o keyboard_full estreitado.
+  const { specs, modelo_3d_id, escala } = keyboardFormatFields(
+    inferKeyboardFormat(raw.size, raw.size_other, name),
+  );
   return {
-    specs: { formato: label, ...details },
-    modelo_3d_id: "keyboard_full",
-    params_3d: params3d(color, { escala: scaleOrUndefined({ x: widthRatio }) }),
+    specs: { ...specs, ...details },
+    modelo_3d_id,
+    params_3d: params3d(keyboardColorFromText(name), { escala }),
   };
 }
 

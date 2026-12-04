@@ -12,6 +12,7 @@ import {
   importedFileName,
 } from "../src/lib/catalog/files";
 import { FILTER_DESCRIPTION } from "../src/lib/catalog/filters";
+import { formatSurvey, surveyKeyboardLayouts } from "../src/lib/catalog/keyboard-layout";
 import {
   type CatalogSource,
   GENERATED_FILE_NOTE,
@@ -55,6 +56,7 @@ export const CHANGES: readonly string[] = [
   "GPUs e monitores com o mesmo nome e cores diferentes ganham a cor entre parênteses.",
   "Registros com o mesmo nome e as mesmas variantes aparecem uma vez (fica o de mais especificações).",
   "Parâmetros 3D (modelo-base, cor, escala, painel de vidro) derivados dos dados da peça.",
+  "Formato do teclado (layout 60, 65, 75, TKL ou completo) pelo campo de tamanho da base ou, sem ele, por regras sobre o nome, depois pela linha de produto (Keychron, Ducky One SF, HyperX Alloy Origins Core, Razer Huntsman Tournament Edition, Corsair K63 e K65 PLUS) e por fim por Mini no nome (60%); sem pista, o teclado fica sem layout e cai no completo.",
   "Correções manuais de data/catalog/overrides.json aplicadas por cima.",
 ];
 
@@ -204,6 +206,9 @@ export function runSeed({
     );
     if (bytes > MAX_FILE_BYTES) logger.warn(`Aviso: ${category}.json passou de ${formatKb(MAX_FILE_BYTES)}.`);
   }
+
+  const survey = surveyKeyboardLayouts(corrected.products);
+  logger.info(`Teclados por layout: ${formatSurvey(survey)} (lista: npx tsx scripts/keyboard-layouts.ts).`);
 
   const source = sourceFile(counts);
   writeFileSync(path.join(catalogPath, SOURCE_FILE), source);
