@@ -4,7 +4,7 @@ import { getCatalogRepository, getSetupRepository } from "@/lib/server/repositor
 import type { CardPart } from "@/lib/share-card/card-parts";
 import { CARD_BRAND, CARD_COLORS } from "@/lib/share-card/layout";
 import { SHARED_SETUP_TITLE } from "@/lib/share-card/metadata";
-import { loadOgCardContent } from "@/lib/share-card/og-card";
+import { loadOgCardContent, OG_GENERIC_HEADLINE } from "@/lib/share-card/og-card";
 import { SITE_DESCRIPTION } from "@/lib/site";
 
 export const alt = "Setup compartilhado no Setupscape, com as peças principais";
@@ -23,10 +23,10 @@ const CACHE_CONTROL = "public, max-age=3600";
  */
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const content = await loadOgCardContent(slug, {
+  const content = await loadOgCardContent(slug, () => ({
     setups: getSetupRepository(),
     catalog: getCatalogRepository(),
-  });
+  }));
   return new ImageResponse(
     content.kind === "setup" ? <SetupCard parts={content.parts} /> : <GenericCard />,
     { ...size, headers: { "cache-control": CACHE_CONTROL } },
@@ -103,7 +103,7 @@ function GenericCard() {
   return (
     <Frame>
       <div style={{ marginTop: 120, fontSize: 60, letterSpacing: -1.5 }}>
-        Monte o setup dos sonhos em 3D
+        {OG_GENERIC_HEADLINE}
       </div>
       <div style={{ marginTop: 24, fontSize: 34, color: CARD_COLORS.muted, maxWidth: 920 }}>
         {SITE_DESCRIPTION}

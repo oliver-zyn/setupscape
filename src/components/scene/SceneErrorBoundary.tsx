@@ -5,6 +5,8 @@ import { SceneMessage } from "./SceneMessage";
 
 interface SceneErrorBoundaryProps {
   children: ReactNode;
+  /** Avisa quem depende da cena (como os botões do card de imagem) que ela não abriu. */
+  onError?: () => void;
 }
 
 interface SceneErrorBoundaryState {
@@ -24,6 +26,10 @@ export class SceneErrorBoundary extends Component<
 
   static getDerivedStateFromError(): SceneErrorBoundaryState {
     return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onError?.();
   }
 
   render() {

@@ -1,6 +1,12 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import {
+  CARD_ERROR_MESSAGE,
+  cardHint,
+  cardStatusMessage,
+  type CardStatus,
+} from "@/lib/share-card/card-messages";
 import type { CardPart } from "@/lib/share-card/card-parts";
 import {
   SHARE_CARD_FORMAT_IDS,
@@ -13,12 +19,6 @@ import { renderShareCard } from "./renderShareCard";
 import { useShareCard } from "./ShareCardProvider";
 import styles from "./share.module.css";
 
-type CardStatus =
-  | { kind: "idle" }
-  | { kind: "generating"; format: ShareCardFormatId }
-  | { kind: "done"; format: ShareCardFormatId }
-  | { kind: "error" };
-
 /** O PNG baixado fica disponível por este tempo antes de o endereço ser liberado. */
 const DOWNLOAD_URL_TTL_MS = 10_000;
 
@@ -30,11 +30,11 @@ interface ShareCardButtonsProps {
 
 /**
  * "Baixar card (story)" e "Baixar card (feed)": PNG gerado no navegador com a
- * cena na vista escolhida, as peças principais e o link curto. Enquanto a
- * cena 3D não existe, os botões ficam desativados e o texto diz por quê.
+ * cena na vista escolhida, as peças principais e o link curto. Sem a cena 3D
+ * (carregando ou com falha), os botões ficam desativados e o texto diz por quê.
  */
 export function ShareCardButtons({ slug, parts }: ShareCardButtonsProps) {
-  const { snapshot } = useShareCard();
+  const { snapshot, sceneFailed } = useShareCard();
   const [status, setStatus] = useState<CardStatus>({ kind: "idle" });
   const running = useRef(false);
   const titleId = useId();
@@ -85,24 +85,16 @@ export function ShareCardButtons({ slug, parts }: ShareCardButtonsProps) {
         ))}
       </div>
       <p id={hintId} className={styles.hint}>
-        {snapshot === null
-          ? "O card usa a cena 3D: espere ela carregar."
-          : "PNG com a cena na vista escolhida, as peças principais e o link."}
+        {cardHint({ snapshotReady: snapshot !== null, sceneFailed })}
       </p>
       <p className={styles.copyStatus} role="status">
-        {statusMessage(status, slug)}
+        {cardStatusMessage(status, slug)}
       </p>
       <p className={styles.error} role="alert">
-        {status.kind === "error" ? "Não deu para gerar o card. Tente de novo." : ""}
+        {status.kind === "error" ? CARD_ERROR_MESSAGE : ""}
       </p>
     </section>
   );
-}
-
-function statusMessage(status: CardStatus, slug: string): string {
-  if (status.kind === "generating") return `Gerando o card (${status.format})…`;
-  if (status.kind === "done") return `Card baixado: ${shareCardFileName(slug, status.format)}.`;
-  return "";
 }
 
 /** Espera o "Gerando…" aparecer antes do trabalho pesado (a captura é síncrona). */

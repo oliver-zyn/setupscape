@@ -13,7 +13,7 @@ const SUPPORTED_CHAR =
 const COMBINING_MARK = /\p{M}/u;
 
 /** Maior texto que vai para a imagem Open Graph (o resto já sairia cortado). */
-export const MAX_OG_TEXT_LENGTH = 90;
+export const MAX_OG_TEXT_LENGTH = 120;
 
 /**
  * Texto pronto para a imagem Open Graph: o que a fonte não desenha vira a

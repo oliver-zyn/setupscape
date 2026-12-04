@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AppUrlError, DEV_APP_URL, resolveAppUrl } from "./app-url";
+import { AppUrlError, appUrlForMetadata, DEV_APP_URL, resolveAppUrl } from "./app-url";
 import { SESSION_TTL_MS } from "./repository";
 import { SESSION_COOKIE_NAME, sessionCookieOptions } from "./session-cookie";
 
@@ -90,4 +90,82 @@ describe("sessionCookieOptions: vencimento", () => {
       expect(sessionCookieOptions("2027-01-03T12:00:00.000Z", nodeEnv).secure).toBe(false);
     },
   );
+});
+
+describe("appUrlForMetadata", () => {
+  it("lê APP_URL e, sem ela em desenvolvimento, usa localhost:3000", () => {
+    expect(appUrlForMetadata({ APP_URL: "https://setupscape.app/qualquer" })).toBe(
+      "https://setupscape.app",
+    );
+    expect(appUrlForMetadata({ NODE_ENV: "development" })).toBe(DEV_APP_URL);
+  });
+
+  it("em produção sem APP_URL, ou com APP_URL inválida, devolve null em vez de quebrar a página", () => {
+    expect(appUrlForMetadata({ NODE_ENV: "production" })).toBeNull();
+    expect(appUrlForMetadata({ APP_URL: "ftp://setupscape.app" })).toBeNull();
+    expect(appUrlForMetadata({ APP_URL: "não é url" })).toBeNull();
+  });
+});
+
+describe("appUrlForMetadata: casos de borda", () => {
+  it.each([
+    ["sem NODE_ENV", {}],
+    ["em desenvolvimento", { NODE_ENV: "development" }],
+    ["em teste", { NODE_ENV: "test" }],
+    ["com APP_URL vazia", { APP_URL: "", NODE_ENV: "development" }],
+    ["com APP_URL só de espaços", { APP_URL: " \t\n ", NODE_ENV: "development" }],
+  ])("fora de produção, sem APP_URL (%s), usa localhost:3000", (_, env) => {
+    expect(appUrlForMetadata(env)).toBe(DEV_APP_URL);
+  });
+
+  it.each([
+    ["sem APP_URL", { NODE_ENV: "production" }],
+    ["com APP_URL vazia", { APP_URL: "", NODE_ENV: "production" }],
+    ["com APP_URL só de espaços", { APP_URL: "   ", NODE_ENV: "production" }],
+  ])("em produção %s devolve null", (_, env) => {
+    expect(appUrlForMetadata(env)).toBeNull();
+  });
+
+  it.each([
+    ["caminho", "https://setupscape.example/app/s/", "https://setupscape.example"],
+    ["busca e âncora", "https://setupscape.example/?utm=1#topo", "https://setupscape.example"],
+    ["porta", "http://localhost:3210/entrar", "http://localhost:3210"],
+    ["espaços nas pontas", "  https://setupscape.example/  ", "https://setupscape.example"],
+    ["tab e quebra nas pontas", "\thttps://setupscape.example\n", "https://setupscape.example"],
+  ])("com %s, em produção, vira só a origem", (_, value, expected) => {
+    expect(appUrlForMetadata({ APP_URL: value, NODE_ENV: "production" })).toBe(expected);
+  });
+
+  it("a origem devolvida serve de metadataBase: new URL aceita e resolve caminhos relativos", () => {
+    const base = appUrlForMetadata({ APP_URL: " https://setupscape.example/app/ ", NODE_ENV: "production" });
+    expect(base).not.toBeNull();
+    expect(new URL("/s/Ab3dE9xYz1/opengraph-image", base ?? undefined).href).toBe(
+      "https://setupscape.example/s/Ab3dE9xYz1/opengraph-image",
+    );
+  });
+
+  it.each([
+    "não é url",
+    "javascript:alert(1)",
+    "ftp://setupscape.example",
+    "mailto:dono@setupscape.example",
+    "data:text/html,oi",
+    "setupscape.example",
+    "localhost:3000",
+    "/s/Ab3dE9xYz1",
+    "https://",
+    "https://exemplo com espaço.com",
+  ])("APP_URL inválida (%s) devolve null, em produção e fora dela", (value) => {
+    expect(appUrlForMetadata({ APP_URL: value, NODE_ENV: "production" })).toBeNull();
+    expect(appUrlForMetadata({ APP_URL: value, NODE_ENV: "development" })).toBeNull();
+  });
+
+  it("só engole o erro de APP_URL: outro erro sobe", () => {
+    const env = {
+      get APP_URL(): string {
+        throw new TypeError("ambiente quebrado");
+      },
+    };
+    expect(() => appUrlForMetadata(env)).toThrow(TypeError);
+  });
 });

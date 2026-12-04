@@ -23,11 +23,11 @@ interface SharedSetupSceneProps {
  * slug. A captura da cena vai para os botões do card de imagem.
  */
 export function SharedSetupScene({ slug, scene, products, manifest }: SharedSetupSceneProps) {
-  const { setSnapshot } = useShareCard();
+  const { setSnapshot, markSceneFailed } = useShareCard();
   return (
     <SceneStoreProvider key={slug} scene={scene} products={products}>
       <section className={styles.stage} aria-label="Cena 3D do setup">
-        <SceneErrorBoundary>
+        <SceneErrorBoundary onError={markSceneFailed}>
           <ReadOnlySceneView manifest={manifest} onSnapshotReady={setSnapshot} />
         </SceneErrorBoundary>
       </section>

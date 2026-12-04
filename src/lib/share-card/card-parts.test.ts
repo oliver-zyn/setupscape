@@ -188,4 +188,14 @@ describe("cardParts: casos de borda", () => {
     cardParts(FULL, lookup, 20);
     expect(FULL).toEqual(before);
   });
+
+  it("limpa o nome antes do \"2×\" e pula a peça cujo nome some", () => {
+    const sumir = (name: string) => (name.startsWith("LG") ? "" : name.toUpperCase());
+    expect(labels(cardParts(FULL, lookup, 3, sumir))).toEqual(["Placa de vídeo", "Processador", "Teclado"]);
+    const scene = sceneWith([{ slot: "monitor", produto_id: "monitor", quantidade: 2 }]);
+    expect(cardParts(scene, lookup, 5, (name) => name.toUpperCase())).toEqual([
+      { label: "Monitor", name: "2× LG ULTRAGEAR 27GP850-B" },
+    ]);
+    expect(cardParts(scene, lookup, 5, () => "")).toEqual([]);
+  });
 });

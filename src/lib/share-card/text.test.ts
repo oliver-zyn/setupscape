@@ -82,8 +82,15 @@ describe("wrapText", () => {
     expect(wrapText("Mouse", 100, 0, FONT, measure)).toEqual([]);
   });
 
-  it("termina mesmo com largura menor que um caractere", () => {
-    expect(wrapText("abc", 5, 2, FONT, measure)).toHaveLength(2);
+  it("nunca devolve linha vazia, nem com largura menor que um caractere", () => {
+    expect(wrapText("abc", 5, 2, FONT, measure)).toEqual(["a"]);
+    for (let width = -10; width <= 40; width += 3) {
+      for (const maxLines of [1, 2, 3]) {
+        const lines = wrapText("Mouse sem fio", width, maxLines, FONT, measure);
+        expect(lines.length).toBeLessThanOrEqual(maxLines);
+        expect(lines).not.toContain("");
+      }
+    }
   });
 });
 
@@ -131,10 +138,11 @@ describe("wrapText: casos de borda", () => {
     expect(wrapText("ABCDEFGHIJ", 50, 1, FONT, measure)).toEqual([`ABCD${ELLIPSIS}`]);
   });
 
-  it("com uma linha só, é o mesmo que fitText em qualquer largura", () => {
+  it("com uma linha só, é o mesmo que fitText em qualquer largura (sem linha vazia)", () => {
     const text = "Corsair Vengeance RGB DDR5-6000 CL30 32GB";
     for (let width = 0; width <= 500; width += 11) {
-      expect(wrapText(text, width, 1, FONT, measure)).toEqual([fitText(text, width, FONT, measure)]);
+      const fitted = fitText(text, width, FONT, measure);
+      expect(wrapText(text, width, 1, FONT, measure)).toEqual(fitted === "" ? [] : [fitted]);
     }
   });
 
@@ -148,7 +156,7 @@ describe("wrapText: casos de borda", () => {
     }
   });
 
-  it("não devolve linha vazia quando a largura comporta a reticência", () => {
+  it("não devolve linha vazia nem com espaço nas pontas", () => {
     const text = "Placa  de   vídeo ASUS-TUF-GAMING-RTX-4070 OC";
     for (let width = 10; width <= 300; width += 9) {
       for (const maxLines of [1, 2, 3, 4]) {
@@ -177,5 +185,94 @@ describe("wrapText: casos de borda", () => {
     const text = "Logitech G Pro X Superlight 2 Dex";
     const lines = wrapText(text, 100, 10, FONT, measure);
     expect(lines.join(" ")).toBe(text);
+  });
+});
+
+describe("wrapText: nunca linha vazia, em qualquer largura", () => {
+  /** Letras de 10 px e reticências de 25 px: há larguras em que a letra cabe e a "…" não. */
+  const wideEllipsis: MeasureText = (text) =>
+    Array.from(text).reduce((sum, char) => sum + (char === ELLIPSIS ? 25 : 10), 0);
+  /** Larguras variadas por letra, reticências de 6 px (mais estreitas que a maioria das letras). */
+  const variable: MeasureText = (text) =>
+    Array.from(text).reduce((sum, char) => {
+      if (char === ELLIPSIS) return sum + 6;
+      if (char === " ") return sum + 4;
+      if (/[MW@]/.test(char)) return sum + 16;
+      if (/[il.,]/.test(char)) return sum + 4;
+      return sum + 9;
+    }, 0);
+  const MEASURES: [string, MeasureText][] = [
+    ["uniforme", measure],
+    ["reticências largas", wideEllipsis],
+    ["larguras variadas", variable],
+  ];
+  const TEXTS = [
+    "Mouse",
+    "Mouse sem fio",
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    "a b c d e f g h",
+    "  Placa \t de \n vídeo  ",
+    "MSI MAG B650 TOMAHAWK WIFI ATX AM5",
+    "WWWW iiii MMMM llll",
+    "Teclado mecânico ação ç",
+    "🎮🎮🎮 👍🏽 setup",
+    "x",
+  ];
+
+  it.each(MEASURES)("com medida %s: sem linha vazia ou só de espaço, sem passar do máximo", (_, measureFn) => {
+    for (const text of TEXTS) {
+      for (let width = -5; width <= 260; width += 1) {
+        for (const maxLines of [0, 1, 2, 3, 5]) {
+          const lines = wrapText(text, width, maxLines, FONT, measureFn);
+          expect(lines.length).toBeLessThanOrEqual(maxLines);
+          for (const line of lines) {
+            expect(line.trim(), `${JSON.stringify(text)} largura ${width} linhas ${maxLines}`).not.toBe("");
+            expect(line).toBe(line.trim());
+            expect(line).not.toMatch(LONE_SURROGATE);
+          }
+        }
+      }
+    }
+  });
+
+  it("largura que cabe a letra mas não a \"…\": corta sem reticências e sem linha vazia", () => {
+    expect(wrapText("abcdef", 15, 2, FONT, wideEllipsis)).toEqual(["a"]);
+    expect(wrapText("abcdef", 15, 1, FONT, wideEllipsis)).toEqual([]);
+    expect(wrapText("ab", 15, 2, FONT, wideEllipsis)).toEqual(["a", "b"]);
+    expect(wrapText("Mouse sem fio", 24, 3, FONT, wideEllipsis)).toEqual(["Mo", "us"]);
+  });
+
+  it("largura menor que qualquer letra: no máximo uma letra por linha, nunca vazia", () => {
+    for (const width of [-5, 0, 1, 5, 9]) {
+      for (const maxLines of [1, 2, 3]) {
+        const lines = wrapText("Mouse sem fio", width, maxLines, FONT, wideEllipsis);
+        expect(lines.length).toBeLessThanOrEqual(maxLines);
+        for (const line of lines) expect(Array.from(line)).toHaveLength(1);
+      }
+    }
+  });
+
+  it("com largura para a \"…\" e para a maior letra, toda linha cabe", () => {
+    for (const [, measureFn] of MEASURES) {
+      for (const text of TEXTS) {
+        for (let width = 25; width <= 260; width += 1) {
+          for (const maxLines of [1, 2, 3]) {
+            for (const line of wrapText(text, width, maxLines, FONT, measureFn)) {
+              expect(measureFn(line, FONT)).toBeLessThanOrEqual(width);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it("quando corta, a última linha termina em \"…\" se ela couber", () => {
+    for (const [, measureFn] of MEASURES) {
+      for (let width = 25; width <= 120; width += 1) {
+        const lines = wrapText("Logitech G Pro X Superlight 2 Wireless", width, 2, FONT, measureFn);
+        expect(lines).toHaveLength(2);
+        expect(lines[1]?.endsWith(ELLIPSIS)).toBe(true);
+      }
+    }
   });
 });

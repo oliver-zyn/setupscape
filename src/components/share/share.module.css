@@ -21,7 +21,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
-  font-size: 0.9375rem;
+  font-size: var(--font-size-body);
 }
 
 /* Linhas vazias (mensagens que ainda não apareceram) não abrem espaço. */
@@ -47,11 +47,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.5rem;
-  padding: var(--space-2) var(--space-4);
-  border-radius: 999px;
+  min-height: var(--control-height);
+  padding: var(--button-padding);
+  border-radius: var(--radius-pill);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: var(--font-size-body);
   font-weight: 600;
   line-height: 1.3;
   text-decoration: none;
@@ -61,7 +61,12 @@
 .primaryButton {
   border: 1px solid var(--color-accent);
   background: var(--color-accent);
-  color: #ffffff;
+  color: var(--color-on-accent);
+}
+
+.primaryButton:hover:not(:disabled) {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
 }
 
 .secondaryButton {
@@ -70,7 +75,7 @@
   color: var(--color-accent);
 }
 
-.secondaryButton:hover {
+.secondaryButton:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--color-bg);
 }
 
@@ -85,14 +90,6 @@
   cursor: progress;
 }
 
-.primaryButton:focus-visible,
-.secondaryButton:focus-visible {
-  outline: 2px solid transparent;
-  box-shadow:
-    0 0 0 2px #ffffff,
-    0 0 0 4px var(--color-accent);
-}
-
 .hint,
 .copyStatus {
   color: var(--color-text-muted);
@@ -100,12 +97,12 @@
 }
 
 .error {
-  color: #b3261e;
+  color: var(--color-error);
   font-size: var(--font-size-small);
 }
 
 .success {
-  color: #1e6b34;
+  color: var(--color-success);
   font-size: var(--font-size-small);
   font-weight: 500;
 }
@@ -120,7 +117,7 @@
 }
 
 .baseNotice {
-  margin: var(--space-3) var(--space-3) 0;
+  margin: var(--space-3) var(--gutter) 0;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -129,26 +126,24 @@
   font-size: var(--font-size-small);
 }
 
-/* Cena do link público: acompanha a rolagem ao lado da lista de peças. */
+/*
+ * Cena do link público. Na tela larga, estica até a altura da linha da grade
+ * (a que sobra entre cabeçalho e rodapé), como no editor.
+ */
 .stage {
-  position: sticky;
-  top: var(--space-3);
-  align-self: start;
+  position: relative;
   container-type: inline-size;
-  height: calc(100svh - 8rem);
-  min-height: 24rem;
-  max-height: 48rem;
+  min-height: 28rem;
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-bg);
 }
 
+/* Celular: quase quadrada, com a lista de peças logo abaixo. */
 @media (max-width: 52rem) {
   .stage {
-    position: relative;
-    top: auto;
-    height: 62svh;
+    height: min(115vw, 62svh);
     min-height: 20rem;
   }
 }

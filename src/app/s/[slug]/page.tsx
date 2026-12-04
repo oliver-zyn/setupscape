@@ -17,11 +17,7 @@ import { expirationLabel } from "@/lib/setups/expiration-label";
 import { setupPath } from "@/lib/setups/share-path";
 import { loadSharedSetup, withoutUnavailableParts } from "@/lib/setups/shared-setup";
 import { cardParts } from "@/lib/share-card/card-parts";
-import {
-  SHARED_SETUP_TITLE,
-  appUrlForMetadata,
-  sharedSetupMetadata,
-} from "@/lib/share-card/metadata";
+import { SHARED_SETUP_TITLE, sharedSetupMetadata } from "@/lib/share-card/metadata";
 import { claimSetupAction } from "../actions";
 import styles from "./page.module.css";
 
@@ -31,7 +27,7 @@ import styles from "./page.module.css";
  */
 export async function generateMetadata({ params }: PageProps<"/s/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  return sharedSetupMetadata(slug, appUrlForMetadata(process.env));
+  return sharedSetupMetadata(slug);
 }
 
 /**
@@ -72,7 +68,8 @@ export default async function SharedSetupPage({ params }: PageProps<"/s/[slug]">
             products={products}
             manifest={manifest}
           />
-          <div className={styles.side}>
+          {/* Na tela larga a coluna rola por dentro: focável para rolar pelo teclado. */}
+          <div className={styles.side} role="region" aria-label="Detalhes do setup" tabIndex={0}>
             <ExpirationNotice
               expiresLabel={expiresLabel}
               claimMode={claimMode}

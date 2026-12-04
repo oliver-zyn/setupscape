@@ -33,3 +33,17 @@ export function resolveAppUrl(env: Readonly<Record<string, string | undefined>>)
   }
   return url.origin;
 }
+
+/**
+ * APP_URL para a `metadataBase` do site, ou null quando ela falta em produção
+ * ou é inválida: a prévia dos links perde o endereço certo, mas as páginas
+ * continuam abrindo.
+ */
+export function appUrlForMetadata(env: Readonly<Record<string, string | undefined>>): string | null {
+  try {
+    return resolveAppUrl(env);
+  } catch (error) {
+    if (error instanceof AppUrlError) return null;
+    throw error;
+  }
+}

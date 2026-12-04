@@ -1,0 +1,327 @@
+import { OrthographicCamera, PerspectiveCamera, Scene } from "three";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CAMERA_VIEWS, fitVerticalFov } from "./camera";
+import { drawSnapshot, type SnapshotRenderer } from "./snapshot";
+
+/** Renderer falso: guarda tamanho e densidade e anota cada desenho. */
+function fakeRenderer(renderImpl: (call: number) => void = () => {}) {
+  const state = { width: 800, height: 600, pixelRatio: 2 };
+  const renders: { width: number; height: number; pixelRatio: number; aspect: number }[] = [];
+  const canvas = { id: "canvas-da-cena" } as unknown as HTMLCanvasElement;
+  const gl: SnapshotRenderer = {
+    domElement: canvas,
+    getPixelRatio: () => state.pixelRatio,
+    getSize: (target) => target.set(state.width, state.height),
+    setPixelRatio: (value) => {
+      state.pixelRatio = value;
+    },
+    setSize: (width, height) => {
+      state.width = width;
+      state.height = height;
+    },
+    render: (_scene, camera) => {
+      renders.push({ ...state, aspect: (camera as PerspectiveCamera).aspect });
+      renderImpl(renders.length);
+    },
+  };
+  return { gl, state, renders, canvas };
+}
+
+function cameraOnScreen(): PerspectiveCamera {
+  const camera = new PerspectiveCamera(40, 800 / 600, 0.1, 30);
+  camera.position.set(1, 2, 3);
+  camera.lookAt(0, 0, 0);
+  camera.updateMatrixWorld();
+  return camera;
+}
+
+function cameraState(camera: PerspectiveCamera) {
+  return {
+    position: camera.position.toArray(),
+    quaternion: camera.quaternion.toArray(),
+    fov: camera.fov,
+    aspect: camera.aspect,
+    projection: camera.projectionMatrix.toArray(),
+  };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("drawSnapshot", () => {
+  it("desenha no tamanho pedido, com a vista ajustada ao formato, e lê na hora", () => {
+    const { gl, renders, canvas } = fakeRenderer();
+    const camera = cameraOnScreen();
+    let fovAtRead = 0;
+    const read = vi.fn((source: HTMLCanvasElement) => {
+      fovAtRead = camera.fov;
+      expect(camera.position.toArray()).toEqual(CAMERA_VIEWS.frontal.position);
+      return source;
+    });
+    const result = drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, read);
+
+    expect(result).toBe(canvas);
+    expect(read).toHaveBeenCalledOnce();
+    expect(renders[0]).toEqual({ width: 984, height: 1100, pixelRatio: 1, aspect: 984 / 1100 });
+    expect(fovAtRead).toBeCloseTo(fitVerticalFov(CAMERA_VIEWS.frontal, 984 / 1100));
+  });
+
+  it("volta tamanho, densidade e câmera como estavam e redesenha a tela", () => {
+    const { gl, state, renders } = fakeRenderer();
+    const camera = cameraOnScreen();
+    const before = cameraState(camera);
+    drawSnapshot({ gl, scene: new Scene(), camera }, "tres_quartos", 984, 700, () => null);
+
+    expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
+    expect(cameraState(camera)).toEqual(before);
+    expect(renders).toHaveLength(2);
+    expect(renders[1]).toEqual({ width: 800, height: 600, pixelRatio: 2, aspect: 800 / 600 });
+  });
+
+  it("quando o desenho lança, sobe o erro original e tudo volta, mesmo se o redesenho também falhar", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { gl, state } = fakeRenderer((call) => {
+      throw new Error(call === 1 ? "contexto WebGL perdido" : "redesenho falhou");
+    });
+    const camera = cameraOnScreen();
+    const before = cameraState(camera);
+    const read = vi.fn();
+
+    expect(() =>
+      drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, read),
+    ).toThrow("contexto WebGL perdido");
+    expect(read).not.toHaveBeenCalled();
+    expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
+    expect(cameraState(camera)).toEqual(before);
+    expect(logged).toHaveBeenCalledOnce();
+  });
+
+  it("quando só a leitura lança, o erro dela sobe e a tela é redesenhada", () => {
+    const { gl, state, renders } = fakeRenderer();
+    const camera = cameraOnScreen();
+    expect(() =>
+      drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, () => {
+        throw new Error("sem canvas 2D");
+      }),
+    ).toThrow("sem canvas 2D");
+    expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
+    expect(renders).toHaveLength(2);
+  });
+
+  it("recusa câmera sem perspectiva sem mexer no renderer", () => {
+    const { gl, state, renders } = fakeRenderer();
+    const camera = new OrthographicCamera();
+    expect(() =>
+      drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 10, 10, () => null),
+    ).toThrow("câmera fixa");
+    expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
+    expect(renders).toHaveLength(0);
+  });
+});
+
+/** Renderer falso que também anota cada setSize (com updateStyle) e pode falhar no setSize. */
+function recordingRenderer(
+  start: { width: number; height: number; pixelRatio: number },
+  failures: { render?: (call: number) => void; setSize?: (width: number, height: number) => void } = {},
+) {
+  const state = { ...start };
+  const renders: { width: number; height: number; pixelRatio: number }[] = [];
+  const setSizeCalls: { width: number; height: number; updateStyle: boolean | undefined }[] = [];
+  const canvas = { id: "canvas-da-cena" } as unknown as HTMLCanvasElement;
+  const gl: SnapshotRenderer = {
+    domElement: canvas,
+    getPixelRatio: () => state.pixelRatio,
+    getSize: (target) => target.set(state.width, state.height),
+    setPixelRatio: (value) => {
+      state.pixelRatio = value;
+    },
+    setSize: (width, height, updateStyle) => {
+      setSizeCalls.push({ width, height, updateStyle });
+      failures.setSize?.(width, height);
+      state.width = width;
+      state.height = height;
+    },
+    render: () => {
+      renders.push({ ...state });
+      failures.render?.(renders.length);
+    },
+  };
+  return { gl, state, renders, setSizeCalls, canvas };
+}
+
+describe("drawSnapshot: densidade de pixels", () => {
+  it.each([1, 1.5, 2, 3])(
+    "com a tela em dpr %s, desenha em dpr 1 no tamanho exato e volta ao dpr da tela",
+    (dpr) => {
+      const { gl, state, renders } = recordingRenderer({ width: 640, height: 480, pixelRatio: dpr });
+      const camera = cameraOnScreen();
+      let atRead: typeof state | null = null;
+      drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 1080, 1920, () => {
+        atRead = { ...state };
+      });
+
+      expect(atRead).toEqual({ width: 1080, height: 1920, pixelRatio: 1 });
+      expect(renders[0]).toEqual({ width: 1080, height: 1920, pixelRatio: 1 });
+      expect(state).toEqual({ width: 640, height: 480, pixelRatio: dpr });
+      expect(renders.at(-1)).toEqual({ width: 640, height: 480, pixelRatio: dpr });
+    },
+  );
+
+  it("nunca mexe no tamanho em CSS do canvas (updateStyle false nas duas trocas)", () => {
+    const { gl, setSizeCalls } = recordingRenderer({ width: 640, height: 480, pixelRatio: 2 });
+    drawSnapshot({ gl, scene: new Scene(), camera: cameraOnScreen() }, "tres_quartos", 1200, 630, () => null);
+    expect(setSizeCalls).toEqual([
+      { width: 1200, height: 630, updateStyle: false },
+      { width: 640, height: 480, updateStyle: false },
+    ]);
+  });
+});
+
+describe("drawSnapshot: falhas", () => {
+  it("se só o redesenho de volta falha, a captura vale, o erro vai para o console e tudo volta", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { gl, state, renders } = recordingRenderer(
+      { width: 800, height: 600, pixelRatio: 2 },
+      {
+        render: (call) => {
+          if (call === 2) throw new Error("contexto perdido no redesenho");
+        },
+      },
+    );
+    const camera = cameraOnScreen();
+    const before = cameraState(camera);
+    const result = drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, () => "png");
+
+    expect(result).toBe("png");
+    expect(renders).toHaveLength(2);
+    expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
+    expect(cameraState(camera)).toEqual(before);
+    expect(logged).toHaveBeenCalledOnce();
+    expect(String(logged.mock.calls[0]?.[1])).toContain("contexto perdido no redesenho");
+  });
+
+  it("se a cópia do canvas lança, o erro dela sobe e câmera e renderer voltam como estavam", () => {
+    const { gl, state, renders } = recordingRenderer({ width: 800, height: 600, pixelRatio: 1.25 });
+    const camera = cameraOnScreen();
+    const before = cameraState(camera);
+    expect(() =>
+      drawSnapshot({ gl, scene: new Scene(), camera }, "tres_quartos", 1080, 1920, () => {
+        throw new DOMException("canvas contaminado", "SecurityError");
+      }),
+    ).toThrow("canvas contaminado");
+    expect(state).toEqual({ width: 800, height: 600, pixelRatio: 1.25 });
+    expect(cameraState(camera)).toEqual(before);
+    expect(renders.at(-1)).toEqual({ width: 800, height: 600, pixelRatio: 1.25 });
+  });
+
+  it("se a cópia e o redesenho lançam, sobe o erro da cópia", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { gl, state } = recordingRenderer(
+      { width: 800, height: 600, pixelRatio: 2 },
+      {
+        render: (call) => {
+          if (call === 2) throw new Error("redesenho falhou");
+        },
+      },
+    );
+    const camera = cameraOnScreen();
+    const before = cameraState(camera);
+    expect(() =>
+      drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, () => {
+        throw new Error("toBlob falhou");
+      }),
+    ).toThrow("toBlob falhou");
+    expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
+    expect(cameraState(camera)).toEqual(before);
+    expect(logged).toHaveBeenCalledOnce();
+  });
+
+  it("se o renderer recusa o tamanho do card, o erro sobe sem desenhar nem ler e tudo volta", () => {
+    const { gl, state, renders } = recordingRenderer(
+      { width: 800, height: 600, pixelRatio: 2 },
+      {
+        setSize: (width) => {
+          if (width === 99999) throw new RangeError("tamanho maior que o máximo do WebGL");
+        },
+      },
+    );
+    const camera = cameraOnScreen();
+    const before = cameraState(camera);
+    const read = vi.fn();
+    expect(() =>
+      drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 99999, 99999, read),
+    ).toThrow(RangeError);
+    expect(read).not.toHaveBeenCalled();
+    expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
+    expect(cameraState(camera)).toEqual(before);
+    expect(renders).toEqual([{ width: 800, height: 600, pixelRatio: 2 }]);
+  });
+
+  it("depois de uma captura que falhou, a próxima funciona igual", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let failNext = true;
+    const { gl, state, renders } = recordingRenderer(
+      { width: 800, height: 600, pixelRatio: 2 },
+      {
+        render: () => {
+          if (failNext) {
+            failNext = false;
+            throw new Error("primeira falha");
+          }
+        },
+      },
+    );
+    const camera = cameraOnScreen();
+    const before = cameraState(camera);
+    expect(() => drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, () => null)).toThrow();
+    renders.length = 0;
+    expect(drawSnapshot({ gl, scene: new Scene(), camera }, "frontal", 984, 1100, () => "ok")).toBe("ok");
+    expect(renders).toEqual([
+      { width: 984, height: 1100, pixelRatio: 1 },
+      { width: 800, height: 600, pixelRatio: 2 },
+    ]);
+    expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
+    expect(cameraState(camera)).toEqual(before);
+  });
+});
+
+describe("drawSnapshot: câmera", () => {
+  it("capturas seguidas nas duas vistas não deixam a câmera da tela andar", () => {
+    const { gl } = recordingRenderer({ width: 800, height: 600, pixelRatio: 2 });
+    const camera = cameraOnScreen();
+    const before = cameraState(camera);
+    for (const view of ["frontal", "tres_quartos", "frontal"] as const) {
+      for (const [width, height] of [[1080, 1920], [1080, 1350], [1200, 630]] as const) {
+        drawSnapshot({ gl, scene: new Scene(), camera }, view, width, height, () => null);
+      }
+    }
+    expect(cameraState(camera)).toEqual(before);
+  });
+
+  it("cada vista usa a própria posição na captura", () => {
+    const { gl } = recordingRenderer({ width: 800, height: 600, pixelRatio: 1 });
+    const camera = cameraOnScreen();
+    const seen = (view: "frontal" | "tres_quartos") =>
+      drawSnapshot({ gl, scene: new Scene(), camera }, view, 1200, 630, () => camera.position.toArray());
+    expect(seen("frontal")).toEqual(CAMERA_VIEWS.frontal.position);
+    expect(seen("tres_quartos")).toEqual(CAMERA_VIEWS.tres_quartos.position);
+  });
+
+  it("câmera ortográfica não é suportada: lança antes de ler o renderer e não muda a câmera", () => {
+    const { gl, state, renders, setSizeCalls } = recordingRenderer({ width: 800, height: 600, pixelRatio: 2 });
+    const camera = new OrthographicCamera(-2, 2, 1.5, -1.5, 0.1, 30);
+    camera.position.set(1, 2, 3);
+    camera.updateMatrixWorld();
+    const before = { position: camera.position.toArray(), zoom: camera.zoom, left: camera.left };
+    const read = vi.fn();
+    expect(() => drawSnapshot({ gl, scene: new Scene(), camera }, "tres_quartos", 1080, 1920, read)).toThrow(
+      "câmera fixa",
+    );
+    expect(read).not.toHaveBeenCalled();
+    expect(setSizeCalls).toHaveLength(0);
+    expect(renders).toHaveLength(0);
+    expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
+    expect({ position: camera.position.toArray(), zoom: camera.zoom, left: camera.left }).toEqual(before);
+  });
+});

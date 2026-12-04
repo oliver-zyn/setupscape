@@ -6,7 +6,7 @@ import {
   type CardRect,
   type ShareCardLayout,
 } from "@/lib/share-card/layout";
-import type { SceneSnapshot } from "./SceneCapture";
+import type { SceneSnapshot } from "@/components/scene/SceneCapture";
 
 interface RenderShareCardInput {
   format: ShareCardFormat;

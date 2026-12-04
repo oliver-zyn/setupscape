@@ -20,7 +20,7 @@ export function fitText(text: string, maxWidth: number, font: string, measure: M
 /**
  * Quebra o texto em linhas de até `maxWidth`, nos espaços. Palavra mais larga
  * que a linha é cortada onde couber. Passando de `maxLines`, a última linha
- * termina em "…".
+ * termina em "…" (ou sai, se nem as reticências cabem): nunca há linha vazia.
  */
 export function wrapText(
   text: string,
@@ -54,7 +54,8 @@ export function wrapText(
   // A última linha recebe todo o resto do texto, a partir de onde ela começa.
   let position = 0;
   for (const line of kept) position = clean.indexOf(line, position) + line.length;
-  return [...kept, ellipsize(clean.slice(position).trimStart(), maxWidth, font, measure)];
+  const last = ellipsize(clean.slice(position).trimStart(), maxWidth, font, measure);
+  return last === "" ? kept : [...kept, last];
 }
 
 /** Sempre termina em "…": o maior começo do texto que cabe junto dela. */

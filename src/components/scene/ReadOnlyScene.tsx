@@ -3,10 +3,10 @@
 import { useMemo, useState } from "react";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { assembleScene } from "@/lib/scene/assembly";
-import { SceneCapture, type SceneSnapshot } from "@/components/share/SceneCapture";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "./camera";
 import { CameraViewToggle } from "./CameraViewToggle";
+import { SceneCapture, type SceneSnapshot } from "./SceneCapture";
 import { SceneCanvas } from "./SceneCanvas";
 
 export interface ReadOnlySceneProps {

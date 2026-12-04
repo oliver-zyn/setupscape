@@ -25,11 +25,14 @@ type ItemOf<S extends SceneItem["slot"]> = Extract<SceneItem, { slot: S }>;
  * placa de vídeo, processador, monitor, teclado, mouse e, para completar
  * quando faltar alguma, cadeira, gabinete, memória, armazenamento, fonte e
  * extras. Peça que o catálogo não tem fica de fora e a próxima entra no lugar.
+ * `cleanName` limpa o nome antes do "2×" (a imagem Open Graph passa
+ * `toOgText`); peça cujo nome fica vazio também dá lugar à próxima.
  */
 export function cardParts(
   scene: Scene,
   lookup: ProductLookup,
   max: number = MAX_CARD_PARTS,
+  cleanName: (name: string) => string = (name) => name.trim(),
 ): CardPart[] {
   const pc = findItem(scene, "pc");
   const monitor = findItem(scene, "monitor");
@@ -54,9 +57,10 @@ export function cardParts(
   return candidates
     .flatMap(({ produtoId, quantity }) => {
       const product = produtoId === undefined ? undefined : lookup(produtoId);
-      if (!product) return [];
+      const name = product ? cleanName(product.nome) : "";
+      if (!product || name === "") return [];
       const prefix = quantity > 1 ? `${quantity}× ` : "";
-      return [{ label: CATEGORIES[product.categoria].label, name: `${prefix}${product.nome.trim()}` }];
+      return [{ label: CATEGORIES[product.categoria].label, name: `${prefix}${name}` }];
     })
     .slice(0, Math.max(0, max));
 }
