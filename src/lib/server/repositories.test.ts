@@ -3,8 +3,11 @@ import { DataDirError } from "./data-dir";
 import {
   MailConfigError,
   getCatalogRepository,
+  getLoginTokenRepository,
   getMailSender,
+  getSessionRepository,
   getSetupRepository,
+  getUserRepository,
 } from "./repositories";
 
 const ADAPTERS_KEY = Symbol.for("setupscape.adapters");
@@ -25,6 +28,9 @@ describe("fábrica de adaptadores", () => {
     expect(getCatalogRepository()).toBe(getCatalogRepository());
     expect(getSetupRepository()).toBe(getSetupRepository());
     expect(getMailSender()).toBe(getMailSender());
+    expect(getUserRepository()).toBe(getUserRepository());
+    expect(getLoginTokenRepository()).toBe(getLoginTokenRepository());
+    expect(getSessionRepository()).toBe(getSessionRepository());
   });
 
   it("o catálogo responde a partir de data/catalog", async () => {
@@ -51,6 +57,9 @@ describe("fábrica de adaptadores", () => {
     vi.stubEnv("DATA_DIR", "public/dados");
     expect(() => getSetupRepository()).toThrow(DataDirError);
     expect(() => getMailSender()).toThrow(DataDirError);
+    expect(() => getUserRepository()).toThrow(DataDirError);
+    expect(() => getLoginTokenRepository()).toThrow(DataDirError);
+    expect(() => getSessionRepository()).toThrow(DataDirError);
     vi.stubEnv("DATA_DIR", "../fora-do-projeto");
     expect(() => getSetupRepository()).toThrow(DataDirError);
     expect(() => getMailSender()).toThrow(DataDirError);

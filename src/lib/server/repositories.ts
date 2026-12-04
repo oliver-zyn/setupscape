@@ -3,7 +3,11 @@
 import "server-only";
 import path from "node:path";
 import { createDevMailSender } from "../auth/dev-mail-sender";
+import { createFileLoginTokenRepository } from "../auth/file-login-token-repository";
+import { createFileSessionRepository } from "../auth/file-session-repository";
+import { createFileUserRepository } from "../auth/file-user-repository";
 import type { MailSender } from "../auth/mail";
+import type { LoginTokenRepository, SessionRepository, UserRepository } from "../auth/repository";
 import { createFileCatalogRepository } from "../catalog/file-repository";
 import { CATALOG_DIR } from "../catalog/files";
 import type { CatalogRepository } from "../catalog/repository";
@@ -15,6 +19,9 @@ interface Adapters {
   catalog?: CatalogRepository;
   setups?: SetupRepository;
   mail?: MailSender;
+  users?: UserRepository;
+  loginTokens?: LoginTokenRepository;
+  sessions?: SessionRepository;
 }
 
 /** No globalThis para o `next dev` não criar outro cache a cada recarga. */
@@ -74,4 +81,28 @@ export function getMailSender(): MailSender {
   }
   cache.mail = createDevMailSender({ dir: dataDir() });
   return cache.mail;
+}
+
+/**
+ * Contas em DATA_DIR/users.json. Como nos setups, o adaptador de Postgres
+ * (mesma interface) entra aqui quando houver credenciais.
+ */
+export function getUserRepository(): UserRepository {
+  const cache = adapters();
+  cache.users ??= createFileUserRepository({ dir: dataDir() });
+  return cache.users;
+}
+
+/** Tokens de login (só o hash) em DATA_DIR/login-tokens.json. */
+export function getLoginTokenRepository(): LoginTokenRepository {
+  const cache = adapters();
+  cache.loginTokens ??= createFileLoginTokenRepository({ dir: dataDir() });
+  return cache.loginTokens;
+}
+
+/** Sessões (só o hash do token) em DATA_DIR/sessions.json. */
+export function getSessionRepository(): SessionRepository {
+  const cache = adapters();
+  cache.sessions ??= createFileSessionRepository({ dir: dataDir() });
+  return cache.sessions;
 }
