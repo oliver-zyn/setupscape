@@ -59,7 +59,9 @@ describe("createFileLoginTokenRepository", () => {
     const { token } = await repository().create({ email: "a@example.com", retorno: null });
     const results = await Promise.all(
       Array.from({ length: 10 }, (_, i) =>
-        (i % 2 ? repository() : createFileLoginTokenRepository({ dir })).consume(token),
+        // Todas as instâncias no mesmo relógio falso: com o relógio real, o
+        // token criado em START já estaria vencido depois das 12h15 de 4/12/2026.
+        (i % 2 ? repository() : createFileLoginTokenRepository({ dir, now: () => new Date(now) })).consume(token),
       ),
     );
     expect(results.filter((result) => result !== null)).toHaveLength(1);
