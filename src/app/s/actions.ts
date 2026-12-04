@@ -1,8 +1,9 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { isSameOriginRequest } from "@/lib/auth/request-origin";
 import { getSetupRepository } from "@/lib/server/repositories";
 import {
   claimWithEditCookie,
@@ -78,8 +79,13 @@ export async function saveSetupAction(
  * Botão "Guardar na minha conta" de `/s/[slug]`: assume o setup sem dono com
  * o segredo do cookie deste navegador e apaga o cookie (apagar um cookie numa
  * action já faz o Next renderizar a página de novo, sem o aviso de expiração).
+ * Pedido que não vem de uma página do site é recusado sem mexer em nada.
  */
 export async function claimSetupAction(slug: string): Promise<ClaimSetupState> {
+  if (!isSameOriginRequest(await headers(), process.env)) {
+    console.warn("[setups] guardar na conta recusado: o pedido não veio de uma página do site");
+    return { status: "refused" };
+  }
   // A action é chamável de fora com qualquer argumento: só texto segue.
   if (typeof slug !== "string") return { status: "no_secret" };
   const user = await getCurrentUser();

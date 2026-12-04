@@ -9,7 +9,11 @@ interface CookieRecord {
 
 const jar = vi.hoisted(() => new Map<string, CookieRecord>());
 
+/** Cabeçalhos do POST da action: por padrão, um clique na própria página do site. */
+const request = vi.hoisted(() => ({ headers: {} as Record<string, string> }));
+
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers(request.headers),
   cookies: async () => ({
     get: (name: string) => {
       const cookie = jar.get(name);
@@ -44,14 +48,20 @@ const { INITIAL_CONFIRM_LOGIN_STATE, INITIAL_LOGIN_REQUEST_STATE } = await impor
   "@/lib/auth/login-form"
 );
 const { SESSION_COOKIE_NAME } = await import("@/lib/auth/session-cookie");
-const { SESSION_TTL_MS } = await import("@/lib/auth/repository");
-const { TOKEN_PATTERN } = await import("@/lib/auth/token");
+const { LOGIN_TOKEN_TTL_MS, SESSION_TTL_MS } = await import("@/lib/auth/repository");
+const { TOKEN_PATTERN, hashToken } = await import("@/lib/auth/token");
 const { MAIL_OUTBOX_FILE } = await import("@/lib/auth/dev-mail-sender");
 const { AppUrlError } = await import("@/lib/auth/app-url");
+const { CLAIM_SETUP_FIELD, CLAIM_SETUP_VALUE } = await import("@/lib/auth/login-form");
+const { LOGIN_BROWSER_COOKIE } = await import("@/lib/auth/login-browser");
 
 const ADAPTERS_KEY = Symbol.for("setupscape.adapters");
 const LIMITER_KEY = Symbol.for("setupscape.loginRequestLimiter");
 const APP_URL = "https://setupscape.example";
+/** Clique na própria página: o Next roda atrás de um proxy e o Origin é o de APP_URL. */
+const SAME_ORIGIN_POST = { host: "localhost:3000", origin: APP_URL, "sec-fetch-site": "same-origin" };
+/** "Entrar e guardar o setup": o botão manda este campo junto do token. */
+const CLAIM = { [CLAIM_SETUP_FIELD]: CLAIM_SETUP_VALUE };
 let dir: string;
 
 function resetGlobals() {
@@ -100,6 +110,7 @@ beforeEach(async () => {
   vi.stubEnv("APP_URL", APP_URL);
   resetGlobals();
   jar.clear();
+  request.headers = { ...SAME_ORIGIN_POST };
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
 
@@ -261,7 +272,7 @@ describe("confirmLoginAction", () => {
   });
 });
 
-describe("confirmLoginAction assume o setup salvo sem conta (T13)", () => {
+describe("confirmLoginAction com \"Entrar e guardar o setup\" assume o setup salvo sem conta (T13, T57)", () => {
   const SCENE = {
     ...createEmptyScene(),
     itens: [{ slot: "monitor" as const, produto_id: "monitor-a", orientacao: "paisagem" as const }],
@@ -283,7 +294,9 @@ describe("confirmLoginAction assume o setup salvo sem conta (T13)", () => {
   it("login pedido em /s/<slug> com o cookie do segredo: o setup passa para a conta", async () => {
     const { slug, cookie } = await savedHere();
     const token = await requestToken("dono@example.com", `/s/${slug}`);
-    const result = await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
+    const result = await settle(
+      confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token, ...CLAIM })),
+    );
     expect(result).toEqual({ redirect: `/s/${slug}` });
     expect(jar.has(cookie)).toBe(false);
     expect((await getSetupRepository().getBySlug(slug))?.expira_em).toBeNull();
@@ -295,7 +308,9 @@ describe("confirmLoginAction assume o setup salvo sem conta (T13)", () => {
     const { slug, cookie } = await savedHere();
     jar.delete(cookie);
     const token = await requestToken("dono@example.com", `/s/${slug}`);
-    const result = await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
+    const result = await settle(
+      confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token, ...CLAIM })),
+    );
     expect(result).toEqual({ redirect: `/s/${slug}` });
     expect(jar.has(SESSION_COOKIE_NAME)).toBe(true);
     expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
@@ -306,7 +321,7 @@ describe("confirmLoginAction assume o setup salvo sem conta (T13)", () => {
     const second = await savedHere();
     jar.set(first.cookie, { value: second.secret });
     const token = await requestToken("dono@example.com", `/s/${first.slug}`);
-    await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
+    await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token, ...CLAIM })));
     expect(jar.has(SESSION_COOKIE_NAME)).toBe(true);
     expect(jar.has(first.cookie)).toBe(false);
     expect((await getSetupRepository().getBySlug(first.slug))?.expira_em).not.toBeNull();
@@ -319,7 +334,9 @@ describe("confirmLoginAction assume o setup salvo sem conta (T13)", () => {
     const { slug, secret } = await savedHere();
     await getSetupRepository().claim({ slug, dono_id: "usuario-antigo", segredo: secret });
     const token = await requestToken("dono@example.com", `/s/${slug}`);
-    const result = await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
+    const result = await settle(
+      confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token, ...CLAIM })),
+    );
     expect(result).toEqual({ redirect: `/s/${slug}` });
     expect((await getSetupRepository().listByOwner("usuario-antigo")).total).toBe(1);
     expect((await getSetupRepository().listByOwner(await ownerOf("dono@example.com"))).total).toBe(0);
@@ -328,7 +345,7 @@ describe("confirmLoginAction assume o setup salvo sem conta (T13)", () => {
   it("retorno para outra página: nenhum setup é assumido, mesmo com cookie", async () => {
     const { slug, cookie } = await savedHere();
     const token = await requestToken("dono@example.com", "/");
-    await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
+    await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token, ...CLAIM })));
     expect(jar.has(cookie)).toBe(true);
     expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
   });
@@ -338,7 +355,9 @@ describe("confirmLoginAction assume o setup salvo sem conta (T13)", () => {
     const token = await requestToken("dono@example.com", `/s/${slug}`);
     vi.spyOn(getSetupRepository(), "claim").mockRejectedValue(new Error("disco cheio"));
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    const result = await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
+    const result = await settle(
+      confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token, ...CLAIM })),
+    );
     expect(result).toEqual({ redirect: `/s/${slug}` });
     expect(jar.has(SESSION_COOKIE_NAME)).toBe(true);
     expect(jar.has(cookie)).toBe(true);
@@ -376,9 +395,10 @@ describe("confirmLoginAction: retorno que não é o link de um setup salvo aqui 
     return { slug: setup.slug, cookie, secret: segredo };
   }
 
+  /** Pede o link a partir de `returnTo` e confirma com "Entrar e guardar o setup". */
   async function confirmFrom(returnTo: string, email = "dono@example.com") {
     const token = await requestToken(email, returnTo);
-    return settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
+    return settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token, ...CLAIM })));
   }
 
   async function expectUntouched(slug: string, cookie: string, secret: string) {
@@ -457,5 +477,264 @@ describe("confirmLoginAction: retorno que não é o link de um setup salvo aqui 
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("confirmLoginAction: o login sozinho nunca move o setup (T57)", () => {
+  const SCENE = {
+    ...createEmptyScene(),
+    itens: [{ slot: "cadeira" as const, produto_id: "cadeira-a" }],
+  };
+
+  /** Setup sem dono, com o segredo no cookie deste navegador (como faz o salvar). */
+  async function savedHere(): Promise<{ slug: string; cookie: string; secret: string }> {
+    const { setup, segredo } = await getSetupRepository().create({ cena: SCENE, dono_id: null });
+    if (segredo === null) throw new Error("setup sem dono precisa vir com segredo");
+    const cookie = `setupscape_edicao_${setup.slug}`;
+    jar.set(cookie, { value: segredo });
+    return { slug: setup.slug, cookie, secret: segredo };
+  }
+
+  async function setupsOf(email: string): Promise<number> {
+    const userId = (await getUserRepository().findOrCreateByEmail(email)).id;
+    return (await getSetupRepository().listByOwner(userId)).total;
+  }
+
+  async function expectStillAnonymous(saved: { slug: string; cookie: string; secret: string }) {
+    expect((await getSetupRepository().getBySlug(saved.slug))?.expira_em).not.toBeNull();
+    // O cookie fica: a dona do setup ainda pode guardá-lo na própria conta depois.
+    expect(jar.get(saved.cookie)?.value).toBe(saved.secret);
+  }
+
+  it("\"Só entrar\" (sem o campo de guardar): entra e volta ao setup, que segue sem dono", async () => {
+    const saved = await savedHere();
+    const claim = vi.spyOn(getSetupRepository(), "claim");
+    const token = await requestToken("dono@example.com", `/s/${saved.slug}`);
+    const result = await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
+    expect(result).toEqual({ redirect: `/s/${saved.slug}` });
+    expect(jar.has(SESSION_COOKIE_NAME)).toBe(true);
+    expect(claim).not.toHaveBeenCalled();
+    await expectStillAnonymous(saved);
+    expect(await setupsOf("dono@example.com")).toBe(0);
+  });
+
+  it.each([
+    ["vazio", ""],
+    ["outro valor", "nao"],
+    ["em maiúsculas", CLAIM_SETUP_VALUE.toUpperCase()],
+    ["com espaço", ` ${CLAIM_SETUP_VALUE}`],
+  ])("campo de guardar %s não conta como escolha: o setup segue sem dono", async (_, value) => {
+    const saved = await savedHere();
+    const token = await requestToken("dono@example.com", `/s/${saved.slug}`);
+    const fields = { token, [CLAIM_SETUP_FIELD]: value };
+    expect(await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form(fields)))).toEqual({
+      redirect: `/s/${saved.slug}`,
+    });
+    await expectStillAnonymous(saved);
+  });
+
+  it("\"Entrar e guardar o setup\": o setup passa para a conta do link e o cookie some", async () => {
+    const saved = await savedHere();
+    const token = await requestToken("dono@example.com", `/s/${saved.slug}`);
+    await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token, ...CLAIM })));
+    expect((await getSetupRepository().getBySlug(saved.slug))?.expira_em).toBeNull();
+    expect(jar.has(saved.cookie)).toBe(false);
+    expect(await setupsOf("dono@example.com")).toBe(1);
+  });
+
+  it("slug ou retorno mandados no formulário são ignorados: só o retorno guardado no pedido do link conta", async () => {
+    const fromLink = await savedHere();
+    const fromForm = await savedHere();
+    const claim = vi.spyOn(getSetupRepository(), "claim");
+    const token = await requestToken("dono@example.com", `/s/${fromLink.slug}`);
+    const fields = {
+      token,
+      ...CLAIM,
+      slug: fromForm.slug,
+      returnTo: `/s/${fromForm.slug}`,
+      retorno: `/s/${fromForm.slug}`,
+      voltar: `/s/${fromForm.slug}`,
+    };
+    const result = await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form(fields)));
+    expect(result).toEqual({ redirect: `/s/${fromLink.slug}` });
+    expect(claim).toHaveBeenCalledOnce();
+    expect(claim.mock.calls[0]?.[0]).toMatchObject({ slug: fromLink.slug });
+    expect((await getSetupRepository().getBySlug(fromLink.slug))?.expira_em).toBeNull();
+    await expectStillAnonymous(fromForm);
+    expect(await setupsOf("dono@example.com")).toBe(1);
+  });
+
+  it("pedido sem retorno para um setup: \"guardar\" com o slug no formulário não move nada", async () => {
+    const saved = await savedHere();
+    const claim = vi.spyOn(getSetupRepository(), "claim");
+    const token = await requestToken("dono@example.com");
+    const fields = { token, ...CLAIM, slug: saved.slug, returnTo: `/s/${saved.slug}` };
+    const result = await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form(fields)));
+    expect(result).toEqual({ redirect: "/" });
+    expect(jar.has(SESSION_COOKIE_NAME)).toBe(true);
+    expect(claim).not.toHaveBeenCalled();
+    await expectStillAnonymous(saved);
+    expect(await setupsOf("dono@example.com")).toBe(0);
+  });
+
+  it("campo de guardar repetido: vale o primeiro valor, então \"nao\" antes de \"sim\" não move", async () => {
+    const saved = await savedHere();
+    const token = await requestToken("dono@example.com", `/s/${saved.slug}`);
+    const data = form({ token });
+    data.append(CLAIM_SETUP_FIELD, "nao");
+    data.append(CLAIM_SETUP_FIELD, CLAIM_SETUP_VALUE);
+    expect(await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, data))).toEqual({
+      redirect: `/s/${saved.slug}`,
+    });
+    await expectStillAnonymous(saved);
+  });
+
+  it.each([
+    ["sem a chave do pedido (nunca pediu link aqui)", null],
+    ["com a chave de um pedido próprio, de outro link", "propria"],
+  ] as const)(
+    "ataque: outra conta pede o link em outro navegador com o retorno do setup daqui; mesmo mandando o campo de guardar, %s, o setup fica",
+    async (_, victimKey) => {
+      const saved = await savedHere();
+      // O pedido sai do navegador de quem ataca: a chave dele fica lá, não aqui.
+      const token = await requestToken("atacante@example.com", `/s/${saved.slug}`);
+      jar.delete(LOGIN_BROWSER_COOKIE);
+      if (victimKey === "propria") await requestToken("vitima@example.com");
+      const claim = vi.spyOn(getSetupRepository(), "claim");
+      const result = await settle(
+        confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token, ...CLAIM })),
+      );
+      expect(result).toEqual({ redirect: `/s/${saved.slug}` });
+      expect(claim).not.toHaveBeenCalled();
+      await expectStillAnonymous(saved);
+      expect(await setupsOf("atacante@example.com")).toBe(0);
+    },
+  );
+
+  it("a chave do pedido sai do navegador quando o token é gasto, com ou sem guardar", async () => {
+    const first = await savedHere();
+    const token = await requestToken("dono@example.com", `/s/${first.slug}`);
+    expect(jar.has(LOGIN_BROWSER_COOKIE)).toBe(true);
+    await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
+    expect(jar.has(LOGIN_BROWSER_COOKIE)).toBe(false);
+
+    const second = await savedHere();
+    const again = await requestToken("outro@example.com", `/s/${second.slug}`);
+    await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token: again, ...CLAIM })));
+    expect(jar.has(LOGIN_BROWSER_COOKIE)).toBe(false);
+    expect((await getSetupRepository().getBySlug(second.slug))?.expira_em).toBeNull();
+  });
+
+  it("link inválido não gasta a chave do pedido", async () => {
+    await requestToken("dono@example.com");
+    const key = jar.get(LOGIN_BROWSER_COOKIE)?.value;
+    await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token: "c".repeat(43) })));
+    expect(jar.get(LOGIN_BROWSER_COOKIE)?.value).toBe(key);
+  });
+});
+
+describe("requestLoginAction grava a chave do pedido neste navegador (T57)", () => {
+  async function storedHashes(): Promise<(string | null)[]> {
+    const text = await readFile(path.join(dir, "login-tokens.json"), "utf8");
+    return (JSON.parse(text) as { login_tokens: { navegador_hash: string | null }[] }).login_tokens.map(
+      (record) => record.navegador_hash,
+    );
+  }
+
+  it("cookie httpOnly, SameSite=Lax, com a vida do link; o token guarda só o hash da chave", async () => {
+    const before = Date.now();
+    await requestToken("dono@example.com", "/s/abc");
+    const cookie = jar.get(LOGIN_BROWSER_COOKIE);
+    expect(cookie?.value).toMatch(TOKEN_PATTERN);
+    expect(cookie?.options).toMatchObject({ httpOnly: true, sameSite: "lax", secure: false, path: "/" });
+    const expires = (cookie?.options?.expires as Date).getTime();
+    expect(expires - before).toBeGreaterThanOrEqual(LOGIN_TOKEN_TTL_MS - 5_000);
+    expect(expires - before).toBeLessThanOrEqual(LOGIN_TOKEN_TTL_MS + 5_000);
+    expect(await storedHashes()).toEqual([hashToken(cookie?.value ?? "")]);
+    const file = await readFile(path.join(dir, "login-tokens.json"), "utf8");
+    expect(file).not.toContain(cookie?.value);
+  });
+
+  it("em produção, o cookie sai com Secure", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    // Em produção só o e-mail de desenvolvimento explícito grava a caixa de saída.
+    vi.stubEnv("DEV_MAIL_IN_PRODUCTION", "1");
+    await requestToken("dono@example.com");
+    expect(jar.get(LOGIN_BROWSER_COOKIE)?.options).toMatchObject({ secure: true, httpOnly: true });
+  });
+
+  it("um segundo pedido deste navegador reaproveita a chave: os dois links valem aqui", async () => {
+    await requestToken("a@example.com");
+    const key = jar.get(LOGIN_BROWSER_COOKIE)?.value ?? "";
+    await requestToken("b@example.com");
+    expect(jar.get(LOGIN_BROWSER_COOKIE)?.value).toBe(key);
+    expect(await storedHashes()).toEqual([hashToken(key), hashToken(key)]);
+  });
+
+  it("chave fora do formato no cookie é trocada por uma nova", async () => {
+    jar.set(LOGIN_BROWSER_COOKIE, { value: "curto" });
+    await requestToken("a@example.com");
+    const key = jar.get(LOGIN_BROWSER_COOKIE)?.value ?? "";
+    expect(key).toMatch(TOKEN_PATTERN);
+    expect(await storedHashes()).toEqual([hashToken(key)]);
+  });
+
+  it("e-mail inválido: nenhum cookie", async () => {
+    await requestLoginAction(INITIAL_LOGIN_REQUEST_STATE, form({ email: "nada" }));
+    expect(jar.has(LOGIN_BROWSER_COOKIE)).toBe(false);
+  });
+});
+
+describe("confirmLoginAction: pedido que não vem de uma página do site (T57)", () => {
+  const SCENE = {
+    ...createEmptyScene(),
+    itens: [{ slot: "mouse" as const, produto_id: "mouse-a" }],
+  };
+
+  it.each([
+    ["Origin de outro site", { host: "setupscape.example", origin: "https://evil.example" }],
+    ["sem Origin", { host: "setupscape.example" }],
+    ["Origin null", { host: "setupscape.example", origin: "null" }],
+    [
+      "Sec-Fetch-Site cross-site, mesmo com o Origin de APP_URL",
+      { host: "setupscape.example", origin: APP_URL, "sec-fetch-site": "cross-site" },
+    ],
+    [
+      "outro subdomínio (same-site)",
+      { host: "setupscape.example", origin: "https://app.setupscape.example", "sec-fetch-site": "same-site" },
+    ],
+  ])("%s: recusa sem abrir sessão, sem gastar o token e sem mover o setup", async (_, headers) => {
+    const { setup, segredo } = await getSetupRepository().create({ cena: SCENE, dono_id: null });
+    const cookie = `setupscape_edicao_${setup.slug}`;
+    jar.set(cookie, { value: segredo ?? "" });
+    const token = await requestToken("dono@example.com", `/s/${setup.slug}`);
+    const claim = vi.spyOn(getSetupRepository(), "claim");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    request.headers = headers;
+    const refused = await settle(
+      confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token, ...CLAIM })),
+    );
+    expect(refused).toEqual({ state: { status: "refused" } });
+    expect(warn).toHaveBeenCalledOnce();
+    expect(jar.has(SESSION_COOKIE_NAME)).toBe(false);
+    expect(jar.get(cookie)?.value).toBe(segredo);
+    expect(claim).not.toHaveBeenCalled();
+    expect((await getSetupRepository().getBySlug(setup.slug))?.expira_em).not.toBeNull();
+
+    // O link continua valendo: clicado na página do site, entra.
+    request.headers = { ...SAME_ORIGIN_POST };
+    expect(await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })))).toEqual({
+      redirect: `/s/${setup.slug}`,
+    });
+  });
+
+  it("sem APP_URL no desenvolvimento: Origin com o host do pedido entra", async () => {
+    vi.stubEnv("APP_URL", "");
+    const token = await requestToken("a@example.com");
+    request.headers = { host: "localhost:3210", origin: "http://localhost:3210" };
+    expect(await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })))).toEqual({
+      redirect: "/",
+    });
   });
 });

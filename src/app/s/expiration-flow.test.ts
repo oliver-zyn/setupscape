@@ -17,7 +17,7 @@ const browser = vi.hoisted(() => ({
   cookies: new Map<string, BrowserCookie>(),
   /** Cada cabeçalho Set-Cookie que as actions mandaram, na ordem. */
   setCookie: [] as string[],
-  /** Cabeçalhos do pedido da página (host, x-forwarded-*). */
+  /** Cabeçalhos do pedido (host, x-forwarded-*; nas actions, o Origin da página). */
   requestHeaders: { host: "localhost:3210" } as Record<string, string>,
 }));
 
@@ -98,9 +98,12 @@ const { ExpirationNotice } = await import("@/components/share/ExpirationNotice")
 const { getSessionRepository, getSetupRepository, getUserRepository } = await import(
   "@/lib/server/repositories"
 );
-const { INITIAL_CONFIRM_LOGIN_STATE, INITIAL_LOGIN_REQUEST_STATE } = await import(
-  "@/lib/auth/login-form"
-);
+const {
+  CLAIM_SETUP_FIELD,
+  CLAIM_SETUP_VALUE,
+  INITIAL_CONFIRM_LOGIN_STATE,
+  INITIAL_LOGIN_REQUEST_STATE,
+} = await import("@/lib/auth/login-form");
 const { SESSION_COOKIE_NAME } = await import("@/lib/auth/session-cookie");
 const { MAIL_OUTBOX_FILE } = await import("@/lib/auth/dev-mail-sender");
 const { INITIAL_SAVE_SETUP_STATE, SCENE_FIELD, TITLE_FIELD } = await import(
@@ -164,7 +167,7 @@ async function signIn(email = "dono@example.com"): Promise<string> {
   return user.id;
 }
 
-/** Pede o link a partir de `returnTo` e confirma, como quem clica no e-mail. */
+/** Pede o link a partir de `returnTo` e confirma com "Entrar e guardar o setup". */
 async function signInByMagicLink(email: string, returnTo: string) {
   const request = new FormData();
   request.set("email", email);
@@ -174,6 +177,7 @@ async function signInByMagicLink(email: string, returnTo: string) {
   const link = (JSON.parse(outbox.trim().split("\n").at(-1) ?? "{}") as { link: string }).link;
   const confirm = new FormData();
   confirm.set("token", new URL(link).searchParams.get("token") ?? "");
+  confirm.set(CLAIM_SETUP_FIELD, CLAIM_SETUP_VALUE);
   return settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, confirm));
 }
 
@@ -226,7 +230,7 @@ beforeEach(async () => {
   resetGlobals();
   browser.cookies.clear();
   browser.setCookie.length = 0;
-  browser.requestHeaders = { host: "localhost:3210" };
+  browser.requestHeaders = { host: "localhost:3210", origin: "http://localhost:3210" };
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
 

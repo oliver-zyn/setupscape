@@ -9,6 +9,7 @@ import {
   LOGIN_TOKEN_TTL_MS,
   isPastExpiry,
   type LoginTokenRepository,
+  type LoginTokenRequest,
 } from "./repository";
 import { sanitizeReturnTo } from "./return-to";
 import { TOKEN_HASH_PATTERN, generateToken, hashToken, isTokenFormat } from "./token";
@@ -29,11 +30,17 @@ const LoginTokenSchema = z.object({
     .string()
     .refine((retorno) => sanitizeReturnTo(retorno) === retorno, "retorno inválido")
     .nullable(),
+  // Tokens gravados antes deste campo continuam valendo, só sem a chave do navegador.
+  navegador_hash: z.string().regex(TOKEN_HASH_PATTERN).nullable().default(null),
   criado_em: z.iso.datetime(),
   expira_em: z.iso.datetime(),
 });
 
 type LoginTokenRecord = z.infer<typeof LoginTokenSchema>;
+
+function toRequest(record: LoginTokenRecord): LoginTokenRequest {
+  return { email: record.email, retorno: record.retorno, navegador_hash: record.navegador_hash };
+}
 
 /**
  * Tokens de login em `{ "login_tokens": [...] }`, só com o hash. Toda
@@ -64,6 +71,10 @@ export function createFileLoginTokenRepository(
       if (input.retorno !== null && retorno === null) {
         throw new AuthValidationError("retorno precisa ser um caminho relativo do site");
       }
+      const navegador_hash = input.navegador_hash ?? null;
+      if (navegador_hash !== null && !TOKEN_HASH_PATTERN.test(navegador_hash)) {
+        throw new AuthValidationError("hash do navegador precisa ser um SHA-256 em hexadecimal");
+      }
       const token = generateToken();
       return store.run(async (state) => {
         const at = now();
@@ -73,6 +84,7 @@ export function createFileLoginTokenRepository(
           token_hash: hashToken(token),
           email,
           retorno,
+          navegador_hash,
           criado_em: at.toISOString(),
           expira_em,
         });
@@ -93,17 +105,16 @@ export function createFileLoginTokenRepository(
           at,
         );
         await store.save(state);
-        if (isPastExpiry(record.expira_em, at)) return null;
-        return { email: record.email, retorno: record.retorno };
+        return isPastExpiry(record.expira_em, at) ? null : toRequest(record);
       });
     },
 
-    async peekEmail(token) {
+    async peek(token) {
       if (!isTokenFormat(token)) return null;
       const hash = hashToken(token);
       return store.run(async (state) => {
         const record = state.items.find((item) => item.token_hash === hash);
-        return record && !isPastExpiry(record.expira_em, now()) ? record.email : null;
+        return record && !isPastExpiry(record.expira_em, now()) ? toRequest(record) : null;
       });
     },
 

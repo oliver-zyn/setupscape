@@ -18,8 +18,24 @@ export const LOGIN_REQUEST_MESSAGES: Record<Exclude<LoginRequestStatus, "idle">,
   send_failed: "Não deu para enviar o link agora. Tente de novo em instantes.",
 };
 
+/**
+ * - `invalid_token`: link vencido, usado ou quebrado (a tela troca pelo aviso).
+ * - `refused`: o pedido não veio de uma página do site (veja
+ *   `isSameOriginRequest`); nada muda e o link continua valendo.
+ */
 export interface ConfirmLoginState {
-  status: "idle" | "invalid_token";
+  status: "idle" | "invalid_token" | "refused";
 }
 
 export const INITIAL_CONFIRM_LOGIN_STATE: ConfirmLoginState = { status: "idle" };
+
+export const CONFIRM_LOGIN_REFUSED_MESSAGE =
+  "Não deu para confirmar o acesso por aqui. Abra de novo o link do e-mail neste navegador.";
+
+/**
+ * Botão "Entrar e guardar o setup" de /entrar/confirmar: só com este campo e
+ * este valor o setup do retorno passa para a conta. Sem ele ("Só entrar" ou
+ * qualquer outro envio), o login não mexe em setup nenhum.
+ */
+export const CLAIM_SETUP_FIELD = "guardar";
+export const CLAIM_SETUP_VALUE = "sim";

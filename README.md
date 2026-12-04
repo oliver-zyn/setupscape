@@ -143,6 +143,7 @@ Para criar uma versão 3:
 2. `npm ci && npm run build && npm start`. O build e o `limpar:expirados` usam dependências de desenvolvimento (`typescript`, `tsx`): não defina `NODE_ENV=production` antes do `npm ci`, ou use `npm ci --include=dev`. O build inclui o manifesto dos modelos e o catálogo (`outputFileTracingIncludes` em `next.config.ts`).
 3. Agende `npm run limpar:expirados` uma vez por dia, por exemplo com cron: `0 4 * * * cd /caminho/do/setupscape && npm run limpar:expirados`.
 4. Atrás de um proxy que muda o cabeçalho Host, configure `experimental.serverActions.allowedOrigins` no `next.config.ts`, ou o Next recusa os formulários (salvar, entrar, sair).
+5. Entrar (o botão da confirmação do link) e "Guardar na minha conta" têm uma checagem a mais, em `src/lib/auth/request-origin.ts`. O `Origin` do pedido precisa ser igual ao host encaminhado (`x-forwarded-host`, ou `host` sem ele) ou à origem do `APP_URL`, e um pedido sem `Origin` é recusado. Por isso, um segundo domínio que só está no `allowedOrigins` passa pelo Next, mas essas duas ações o recusam: sirva o site pelo domínio do `APP_URL` ou faça o proxy encaminhar o host público em `x-forwarded-host`.
 
 Limites desta versão, que dependem de credenciais que ainda não existem:
 

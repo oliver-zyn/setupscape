@@ -9,7 +9,11 @@ interface CookieRecord {
 
 const jar = vi.hoisted(() => new Map<string, CookieRecord>());
 
+/** Cabeçalhos do POST da action: por padrão, um clique na própria página do site. */
+const request = vi.hoisted(() => ({ headers: {} as Record<string, string> }));
+
 vi.mock("next/headers", () => ({
+  headers: async () => new Headers(request.headers),
   cookies: async () => ({
     get: (name: string) => {
       const cookie = jar.get(name);
@@ -53,6 +57,11 @@ const { createEmptyScene } = await import("@/lib/scene/schema");
 
 const ADAPTERS_KEY = Symbol.for("setupscape.adapters");
 const EDIT_PREFIX = "setupscape_edicao_";
+const SAME_ORIGIN_POST = {
+  host: "localhost:3000",
+  origin: "http://localhost:3000",
+  "sec-fetch-site": "same-origin",
+};
 let dir: string;
 
 const SCENE = {
@@ -110,6 +119,7 @@ beforeEach(async () => {
   vi.stubEnv("DATA_DIR", path.relative(process.cwd(), dir));
   resetAdapters();
   jar.clear();
+  request.headers = { ...SAME_ORIGIN_POST };
 });
 
 afterEach(async () => {
@@ -403,6 +413,29 @@ describe("claimSetupAction", () => {
     expect(await claimSetupAction(slug)).toEqual({ status: "failed" });
     expect(error).toHaveBeenCalledOnce();
     expect(jar.has(cookie)).toBe(true);
+  });
+
+  it.each([
+    ["Origin de outro site", { host: "localhost:3000", origin: "https://evil.example" }],
+    ["sem Origin", { host: "localhost:3000" }],
+    ["Origin null", { host: "localhost:3000", origin: "null" }],
+    [
+      "Sec-Fetch-Site cross-site",
+      { host: "localhost:3000", origin: "http://localhost:3000", "sec-fetch-site": "cross-site" },
+    ],
+  ])("pedido de fora do site (%s): refused, sem mexer no cookie nem no setup (T57)", async (_, headers) => {
+    const { slug, cookie } = await saveAnonymously();
+    const secret = jar.get(cookie)?.value;
+    const userId = await signIn();
+    const claim = vi.spyOn(getSetupRepository(), "claim");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    request.headers = headers;
+    expect(await claimSetupAction(slug)).toEqual({ status: "refused" });
+    expect(warn).toHaveBeenCalledOnce();
+    expect(claim).not.toHaveBeenCalled();
+    expect(jar.get(cookie)?.value).toBe(secret);
+    expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
+    expect((await getSetupRepository().listByOwner(userId)).total).toBe(0);
   });
 });
 

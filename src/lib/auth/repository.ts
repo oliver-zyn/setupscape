@@ -36,22 +36,32 @@ export interface LoginTokenRequest {
   email: string;
   /** Caminho relativo para onde voltar depois do login (veja sanitizeReturnTo). */
   retorno: string | null;
+  /**
+   * SHA-256 da chave do navegador que pediu o link (veja login-browser.ts),
+   * ou null: sem ela, a confirmação só entra, sem oferecer guardar setup.
+   */
+  navegador_hash: string | null;
 }
 
+/** O pedido a gravar: sem `navegador_hash`, ele fica null. */
+export type NewLoginTokenRequest = Omit<LoginTokenRequest, "navegador_hash"> & {
+  navegador_hash?: string | null;
+};
+
 export interface LoginTokenRepository {
-  /** Lança AuthValidationError se o e-mail ou o retorno forem inválidos. */
-  create(input: LoginTokenRequest): Promise<IssuedToken>;
+  /** Lança AuthValidationError se o e-mail, o retorno ou o hash do navegador forem inválidos. */
+  create(input: NewLoginTokenRequest): Promise<IssuedToken>;
   /**
    * Uso único e atômico: apaga o token e devolve o pedido. null se o token
    * não existe, já foi usado ou venceu.
    */
   consume(token: string): Promise<LoginTokenRequest | null>;
   /**
-   * E-mail do pedido, sem gastar o token nem gravar nada: para a tela de
-   * confirmação mostrar a conta antes do clique. null nos mesmos casos de
-   * `consume`.
+   * O pedido, sem gastar o token nem gravar nada: para a tela de confirmação
+   * mostrar a conta e a escolha de guardar o setup antes do clique. null nos
+   * mesmos casos de `consume`.
    */
-  peekEmail(token: string): Promise<string | null>;
+  peek(token: string): Promise<LoginTokenRequest | null>;
   /** Apaga os vencidos e devolve quantos saíram. */
   deleteExpired(agora: Date): Promise<number>;
 }

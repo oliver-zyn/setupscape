@@ -38,6 +38,8 @@ export function buildLoginEmail(email: string, link: string): MailMessage {
 export interface RequestMagicLinkInput {
   email: unknown;
   returnTo?: unknown;
+  /** SHA-256 da chave do navegador que pediu (veja login-browser.ts), guardado junto do token. */
+  browserKeyHash?: string | null;
 }
 
 export interface RequestMagicLinkDeps {
@@ -76,7 +78,7 @@ export async function requestMagicLink(
 
   let issued: IssuedToken | null = null;
   try {
-    issued = await deps.tokens.create({ email, retorno });
+    issued = await deps.tokens.create({ email, retorno, navegador_hash: input.browserKeyHash ?? null });
     await deps.sendMail(buildLoginEmail(email, buildMagicLink(deps.appUrl, issued.token)));
     return { status: "accepted" };
   } catch (error) {
@@ -95,7 +97,14 @@ export interface ConfirmMagicLinkDeps {
 }
 
 export type ConfirmMagicLinkResult =
-  | { ok: true; user: User; session: IssuedToken; returnTo: string | null }
+  | {
+      ok: true;
+      user: User;
+      session: IssuedToken;
+      returnTo: string | null;
+      /** Hash da chave do navegador que pediu o link, ou null (veja login-browser.ts). */
+      browserKeyHash: string | null;
+    }
   | { ok: false; reason: "invalid_token" };
 
 /**
@@ -115,7 +124,13 @@ export async function confirmMagicLink(
   // a pessoa pede outro.
   const user = await deps.users.findOrCreateByEmail(request.email);
   const session = await deps.sessions.create(user.id);
-  return { ok: true, user, session, returnTo: sanitizeReturnTo(request.retorno) };
+  return {
+    ok: true,
+    user,
+    session,
+    returnTo: sanitizeReturnTo(request.retorno),
+    browserKeyHash: request.navegador_hash,
+  };
 }
 
 export interface SessionLookupDeps {

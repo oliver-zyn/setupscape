@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LOGIN_TOKENS_FILE, createFileLoginTokenRepository } from "./file-login-token-repository";
-import { AuthValidationError, LOGIN_TOKEN_TTL_MS } from "./repository";
+import { AuthValidationError, LOGIN_TOKEN_TTL_MS, type LoginTokenRequest } from "./repository";
 import { TOKEN_PATTERN, generateToken, hashToken } from "./token";
 
 const START = new Date("2026-12-04T12:00:00.000Z").getTime();
@@ -41,6 +41,7 @@ describe("createFileLoginTokenRepository", () => {
           token_hash: hashToken(issued.token),
           email: "dono@example.com",
           retorno: "/s/abc",
+          navegador_hash: null,
           criado_em: new Date(START).toISOString(),
           expira_em: issued.expira_em,
         },
@@ -50,7 +51,7 @@ describe("createFileLoginTokenRepository", () => {
 
   it("uso único: a segunda tentativa devolve null", async () => {
     const { token } = await repository().create({ email: "a@example.com", retorno: null });
-    expect(await repository().consume(token)).toEqual({ email: "a@example.com", retorno: null });
+    expect(await repository().consume(token)).toEqual({ email: "a@example.com", retorno: null, navegador_hash: null });
     expect(await repository().consume(token)).toBeNull();
     expect(JSON.parse(await fileText())).toEqual({ login_tokens: [] });
   });
@@ -138,7 +139,7 @@ describe("createFileLoginTokenRepository: uso único e concorrência", () => {
       createFileLoginTokenRepository({ dir, now: () => new Date(now) }).consume(token),
     ]);
     const winners = [first, second].filter((result) => result !== null);
-    expect(winners).toEqual([{ email: "a@example.com", retorno: "/s/abc" }]);
+    expect(winners).toEqual([{ email: "a@example.com", retorno: "/s/abc", navegador_hash: null }]);
     expect(JSON.parse(await fileText())).toEqual({ login_tokens: [] });
   });
 
@@ -163,7 +164,7 @@ describe("createFileLoginTokenRepository: uso único e concorrência", () => {
     expect(await repository().consume(tamper(token))).toBeNull();
     expect(await repository().consume(`${token} `)).toBeNull();
     expect(await repository().consume("")).toBeNull();
-    expect(await repository().consume(token)).toEqual({ email: "a@example.com", retorno: null });
+    expect(await repository().consume(token)).toEqual({ email: "a@example.com", retorno: null, navegador_hash: null });
   });
 
   it("um token vencido consumido depois não volta a valer nem com o relógio para trás", async () => {
@@ -175,54 +176,58 @@ describe("createFileLoginTokenRepository: uso único e concorrência", () => {
   });
 });
 
-describe("createFileLoginTokenRepository: peekEmail", () => {
-  it("lê o e-mail sem gastar o token nem mexer no arquivo", async () => {
+describe("createFileLoginTokenRepository: peek", () => {
+  it("lê o e-mail e o retorno sem gastar o token nem mexer no arquivo", async () => {
     const { token } = await repository().create({ email: "Dono@Example.com", retorno: "/s/abc" });
     const before = await fileText();
-    expect(await repository().peekEmail(token)).toBe("dono@example.com");
-    expect(await repository().peekEmail(token)).toBe("dono@example.com");
+    const request = { email: "dono@example.com", retorno: "/s/abc", navegador_hash: null };
+    expect(await repository().peek(token)).toEqual(request);
+    expect(await repository().peek(token)).toEqual(request);
     expect(await fileText()).toBe(before);
-    expect(await repository().consume(token)).toEqual({ email: "dono@example.com", retorno: "/s/abc" });
+    expect(await repository().consume(token)).toEqual({ email: "dono@example.com", retorno: "/s/abc", navegador_hash: null });
   });
 
   it("depois do consumo devolve null", async () => {
     const { token } = await repository().create({ email: "a@example.com", retorno: null });
     await repository().consume(token);
-    expect(await repository().peekEmail(token)).toBeNull();
+    expect(await repository().peek(token)).toBeNull();
   });
 
   it("vale até um milissegundo antes de vencer; no instante do vencimento, null", async () => {
     const { token } = await repository().create({ email: "a@example.com", retorno: null });
     now = START + LOGIN_TOKEN_TTL_MS - 1;
-    expect(await repository().peekEmail(token)).toBe("a@example.com");
+    expect((await repository().peek(token))?.email).toBe("a@example.com");
     now = START + LOGIN_TOKEN_TTL_MS;
-    expect(await repository().peekEmail(token)).toBeNull();
+    expect(await repository().peek(token)).toBeNull();
   });
 
   it("token vencido continua no arquivo depois da leitura (quem limpa é a gravação)", async () => {
     const { token } = await repository().create({ email: "a@example.com", retorno: null });
     const before = await fileText();
     now = START + LOGIN_TOKEN_TTL_MS;
-    expect(await repository().peekEmail(token)).toBeNull();
+    expect(await repository().peek(token)).toBeNull();
     expect(await fileText()).toBe(before);
   });
 
   it("token desconhecido, adulterado ou fora do formato devolve null", async () => {
     const { token } = await repository().create({ email: "a@example.com", retorno: null });
-    expect(await repository().peekEmail(generateToken())).toBeNull();
-    expect(await repository().peekEmail(tamper(token))).toBeNull();
-    expect(await repository().peekEmail("curto")).toBeNull();
-    expect(await repository().peekEmail(hashToken(token))).toBeNull();
+    expect(await repository().peek(generateToken())).toBeNull();
+    expect(await repository().peek(tamper(token))).toBeNull();
+    expect(await repository().peek("curto")).toBeNull();
+    expect(await repository().peek(hashToken(token))).toBeNull();
     expect(await repository().consume(token)).not.toBeNull();
   });
 
   it("sem arquivo, devolve null e não cria o arquivo", async () => {
-    expect(await repository().peekEmail(generateToken())).toBeNull();
+    expect(await repository().peek(generateToken())).toBeNull();
     expect(await readdir(dir)).toEqual([]);
   });
 });
 
-describe("createFileLoginTokenRepository: peekEmail junto com consume", () => {
+describe("createFileLoginTokenRepository: peek junto com consume", () => {
+  /** Só o e-mail do pedido lido, para comparar a ordem das leituras. */
+  const emailOf = (request: LoginTokenRequest | null) => request?.email ?? null;
+
   /** Instâncias diferentes no mesmo arquivo e no mesmo relógio falso. */
   function instance(i: number) {
     return i % 3 === 0 ? repository() : createFileLoginTokenRepository({ dir, now: () => new Date(now) });
@@ -236,11 +241,11 @@ describe("createFileLoginTokenRepository: peekEmail junto com consume", () => {
         order.push(label);
         return value;
       });
-    const before = Array.from({ length: 25 }, (_, i) => track(`peek${i}`, instance(i).peekEmail(token)));
+    const before = Array.from({ length: 25 }, (_, i) => track(`peek${i}`, instance(i).peek(token).then(emailOf)));
     const consumed = track("consume", instance(1).consume(token));
-    const after = Array.from({ length: 25 }, (_, i) => track(`late${i}`, instance(i).peekEmail(token)));
+    const after = Array.from({ length: 25 }, (_, i) => track(`late${i}`, instance(i).peek(token).then(emailOf)));
 
-    expect(await consumed).toEqual({ email: "dono@example.com", retorno: "/s/abc" });
+    expect(await consumed).toEqual({ email: "dono@example.com", retorno: "/s/abc", navegador_hash: null });
     // A fila do arquivo atende na ordem dos pedidos: quem leu antes vê o
     // e-mail, quem leu depois do consumo vê null.
     expect(await Promise.all(before)).toEqual(Array(25).fill("dono@example.com"));
@@ -262,7 +267,7 @@ describe("createFileLoginTokenRepository: peekEmail junto com consume", () => {
       issued.forEach(({ token }, t) => {
         const kind = (round + t) % 3 === 2 ? "consume" : "peek";
         const repo = instance(round * 8 + t);
-        const call = kind === "consume" ? repo.consume(token) : repo.peekEmail(token);
+        const call = kind === "consume" ? repo.consume(token) : repo.peek(token).then(emailOf);
         calls.push(call.then((result) => void events.push({ kind, token: t, result })));
       });
     }
@@ -271,7 +276,7 @@ describe("createFileLoginTokenRepository: peekEmail junto com consume", () => {
     issued.forEach((_, t) => {
       const mine = events.filter((event) => event.token === t);
       const winners = mine.filter((event) => event.kind === "consume" && event.result !== null);
-      expect(winners).toEqual([{ kind: "consume", token: t, result: { email: `p${t}@example.com`, retorno: null } }]);
+      expect(winners).toEqual([{ kind: "consume", token: t, result: { email: `p${t}@example.com`, retorno: null, navegador_hash: null } }]);
       const consumedAt = mine.indexOf(winners[0] as Event);
       mine.forEach((event, i) => {
         if (event.kind !== "peek") return;
@@ -283,22 +288,22 @@ describe("createFileLoginTokenRepository: peekEmail junto com consume", () => {
 
   it("uma leitura em andamento não segura o consumo de outra instância", async () => {
     const { token } = await repository().create({ email: "a@example.com", retorno: null });
-    const peeks = Array.from({ length: 50 }, (_, i) => instance(i).peekEmail(token));
+    const peeks = Array.from({ length: 50 }, (_, i) => instance(i).peek(token).then(emailOf));
     const result = await createFileLoginTokenRepository({ dir, now: () => new Date(now) }).consume(token);
-    expect(result).toEqual({ email: "a@example.com", retorno: null });
+    expect(result).toEqual({ email: "a@example.com", retorno: null, navegador_hash: null });
     await Promise.all(peeks);
-    expect(await repository().peekEmail(token)).toBeNull();
+    expect(await repository().peek(token)).toBeNull();
     expect(await repository().consume(token)).toBeNull();
   });
 
   it("lido 1 ms antes de vencer e consumido no vencimento: não entra", async () => {
     const { token } = await repository().create({ email: "a@example.com", retorno: null });
     now = START + LOGIN_TOKEN_TTL_MS - 1;
-    expect(await repository().peekEmail(token)).toBe("a@example.com");
+    expect((await repository().peek(token))?.email).toBe("a@example.com");
     now = START + LOGIN_TOKEN_TTL_MS;
     expect(await repository().consume(token)).toBeNull();
     now = START;
-    expect(await repository().peekEmail(token)).toBeNull();
+    expect(await repository().peek(token)).toBeNull();
   });
 });
 
@@ -317,7 +322,7 @@ describe("createFileLoginTokenRepository: deleteExpired", () => {
     now = START + 10 * 60 * 1000;
     const fresh = await repository().create({ email: "novo@example.com", retorno: null });
     expect(await repository().deleteExpired(new Date(START + LOGIN_TOKEN_TTL_MS))).toBe(1);
-    expect(await repository().consume(fresh.token)).toEqual({ email: "novo@example.com", retorno: null });
+    expect(await repository().consume(fresh.token)).toEqual({ email: "novo@example.com", retorno: null, navegador_hash: null });
   });
 
   it("sem arquivo, devolve 0 e não cria o arquivo (consume também não)", async () => {
@@ -334,7 +339,7 @@ describe("createFileLoginTokenRepository: arquivo em disco", () => {
       retorno: "/s/abc",
     });
     const later = createFileLoginTokenRepository({ dir, now: () => new Date(now) });
-    expect(await later.consume(token)).toEqual({ email: "a@example.com", retorno: "/s/abc" });
+    expect(await later.consume(token)).toEqual({ email: "a@example.com", retorno: "/s/abc", navegador_hash: null });
   });
 
   it("nenhum token em texto puro em nenhum arquivo da pasta, e sem temporários sobrando", async () => {
@@ -381,6 +386,7 @@ describe("createFileLoginTokenRepository: arquivo em disco", () => {
     ["e-mail fora do normal", { email: "A@Example.com" }],
     ["vencimento ilegível", { expira_em: "amanhã" }],
     ["hash fora do formato", { token_hash: "abc" }],
+    ["hash do navegador fora do formato", { navegador_hash: "abc" }],
   ])("registro adulterado no arquivo (%s) é ignorado e não entra", async (_, change) => {
     const token = generateToken();
     const warn = vi.fn<(message: string) => void>();
@@ -401,5 +407,41 @@ describe("createFileLoginTokenRepository: arquivo em disco", () => {
     await repository().create({ email: "b@example.com", retorno: null });
     await repository().deleteExpired(new Date(START + LOGIN_TOKEN_TTL_MS));
     expect(JSON.parse(await fileText()).login_tokens).toEqual([bad]);
+  });
+});
+
+describe("createFileLoginTokenRepository: hash da chave do navegador (T57)", () => {
+  const BROWSER_HASH = hashToken(generateToken());
+
+  it("guarda o hash junto do token e devolve no peek e no consume", async () => {
+    const { token } = await repository().create({
+      email: "a@example.com",
+      retorno: "/s/abc",
+      navegador_hash: BROWSER_HASH,
+    });
+    const request = { email: "a@example.com", retorno: "/s/abc", navegador_hash: BROWSER_HASH };
+    expect(await repository().peek(token)).toEqual(request);
+    expect(await repository().consume(token)).toEqual(request);
+  });
+
+  it.each([
+    ["curto", "abc"],
+    ["em maiúsculas", BROWSER_HASH.toUpperCase()],
+    ["a chave em vez do hash", generateToken()],
+  ])("hash %s: AuthValidationError, sem gravar nada", async (_, navegador_hash) => {
+    await expect(
+      repository().create({ email: "a@example.com", retorno: null, navegador_hash }),
+    ).rejects.toThrow(AuthValidationError);
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it("token gravado antes do campo existir continua valendo, sem hash do navegador", async () => {
+    const token = generateToken();
+    await writeFile(path.join(dir, LOGIN_TOKENS_FILE), JSON.stringify({ login_tokens: [record(token)] }));
+    expect(await repository().consume(token)).toEqual({
+      email: "a@example.com",
+      retorno: null,
+      navegador_hash: null,
+    });
   });
 });

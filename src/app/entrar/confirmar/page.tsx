@@ -1,19 +1,27 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { ConfirmLoginForm } from "@/components/auth/ConfirmLoginForm";
 import { ExpiredLinkNotice } from "@/components/auth/ExpiredLinkNotice";
-import { getLoginTokenRepository } from "@/lib/server/repositories";
+import { getLoginTokenRepository, getSetupRepository } from "@/lib/server/repositories";
 import styles from "../page.module.css";
 import { loadConfirmPageData } from "./confirm-page-data";
 
 export const metadata: Metadata = {
   title: "Confirmar acesso",
-  // O token está na URL: não vazar no Referer nem indexar.
-  referrer: "no-referrer",
+  // O token está na URL: o Referer leva só a origem, nunca o caminho e a
+  // busca. Com "no-referrer", o POST do formulário sem JavaScript sairia com
+  // `Origin: null` e seria recusado (veja isSameOriginRequest).
+  referrer: "strict-origin",
   robots: { index: false, follow: false },
 };
 
 export default async function ConfirmLoginPage({ searchParams }: PageProps<"/entrar/confirmar">) {
-  const data = await loadConfirmPageData((await searchParams).token, getLoginTokenRepository());
+  const [query, jar] = await Promise.all([searchParams, cookies()]);
+  const data = await loadConfirmPageData(query.token, {
+    tokens: getLoginTokenRepository(),
+    jar,
+    setups: getSetupRepository(),
+  });
 
   return (
     <main className={styles.main}>
@@ -22,7 +30,11 @@ export default async function ConfirmLoginPage({ searchParams }: PageProps<"/ent
           Confirmar acesso
         </h1>
         {data.status === "ready" ? (
-          <ConfirmLoginForm token={data.token} maskedEmail={data.maskedEmail} />
+          <ConfirmLoginForm
+            token={data.token}
+            maskedEmail={data.maskedEmail}
+            offerClaim={data.offerClaim}
+          />
         ) : (
           <ExpiredLinkNotice />
         )}

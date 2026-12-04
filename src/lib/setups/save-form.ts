@@ -64,6 +64,7 @@ export type ClaimSetupStatus =
   | "no_secret"
   | "not_found"
   | "forbidden"
+  | "refused"
   | "failed";
 
 export interface ClaimSetupState {
@@ -79,5 +80,6 @@ export const CLAIM_SETUP_MESSAGES: Record<Exclude<ClaimSetupStatus, "idle">, str
     "Este navegador não tem mais a chave deste setup. Se você já o guardou em outra aba, recarregue a página.",
   not_found: "Este setup não existe mais ou o link expirou.",
   forbidden: "Não deu para guardar: este setup já tem dono ou a chave deste navegador não confere.",
+  refused: "Não deu para guardar por aqui. Recarregue a página do setup e tente de novo.",
   failed: "Não deu para guardar agora. Tente de novo em instantes.",
 };

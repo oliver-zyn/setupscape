@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import {
+  LOGIN_BROWSER_COOKIE,
+  isSameLoginBrowser,
+  loginBrowserCookieOptions,
+  loginBrowserKeyFor,
+  readLoginBrowserKey,
+} from "./login-browser";
+import { LOGIN_TOKEN_TTL_MS } from "./repository";
+import { TOKEN_PATTERN, generateToken, hashToken } from "./token";
+
+function jarWith(value?: string) {
+  return {
+    get: (name: string) => (name === LOGIN_BROWSER_COOKIE && value !== undefined ? { value } : undefined),
+  };
+}
+
+describe("loginBrowserCookieOptions", () => {
+  it("httpOnly, SameSite=Lax, caminho / e a vida do link (15 min a partir do pedido)", () => {
+    const at = new Date("2026-12-04T12:00:00.000Z");
+    expect(loginBrowserCookieOptions(at, "development")).toEqual({
+      httpOnly: true,
+      sameSite: "lax",
+      secure: false,
+      path: "/",
+      expires: new Date(at.getTime() + LOGIN_TOKEN_TTL_MS),
+    });
+    expect(loginBrowserCookieOptions(at, "production").secure).toBe(true);
+  });
+});
+
+describe("readLoginBrowserKey e loginBrowserKeyFor", () => {
+  it("chave no formato: lida e reaproveitada (os links pedidos antes continuam valendo)", () => {
+    const key = generateToken();
+    expect(readLoginBrowserKey(jarWith(key))).toBe(key);
+    expect(loginBrowserKeyFor(jarWith(key))).toBe(key);
+  });
+
+  it.each([
+    ["ausente", undefined],
+    ["vazia", ""],
+    ["curta", "abc"],
+    ["com caractere fora do base64url", `${"A".repeat(42)}=`],
+  ])("chave %s: null na leitura e uma nova, aleatória, no pedido", (_, value) => {
+    expect(readLoginBrowserKey(jarWith(value))).toBeNull();
+    const first = loginBrowserKeyFor(jarWith(value));
+    expect(first).toMatch(TOKEN_PATTERN);
+    expect(loginBrowserKeyFor(jarWith(value))).not.toBe(first);
+  });
+});
+
+describe("isSameLoginBrowser", () => {
+  const key = generateToken();
+
+  it("a chave do pedido confere com o hash guardado no token", () => {
+    expect(isSameLoginBrowser(key, hashToken(key))).toBe(true);
+  });
+
+  it.each([
+    ["chave de outro navegador", generateToken(), hashToken(key)],
+    ["sem chave (link aberto em outro navegador)", null, hashToken(key)],
+    ["token sem hash do navegador", key, null],
+    ["hash ilegível", key, "abc"],
+    ["hash em maiúsculas", key, hashToken(key).toUpperCase()],
+    ["a própria chave no lugar do hash", key, key],
+    ["chave fora do formato", "abc", hashToken("abc")],
+  ])("%s: false, sem lançar", (_, browserKey, storedHash) => {
+    expect(isSameLoginBrowser(browserKey, storedHash)).toBe(false);
+  });
+});
