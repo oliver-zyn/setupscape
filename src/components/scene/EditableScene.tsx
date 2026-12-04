@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { ModelManifest } from "@/lib/models/manifest";
 import type { Scene } from "@/lib/scene/schema";
 import type { SlotGroupId } from "@/lib/scene/slots";
 import type { CameraViewId } from "./camera";
@@ -19,6 +20,7 @@ import { SlotMarkers } from "./SlotMarkers";
 export interface EditableSceneProps {
   scene: Scene;
   view: CameraViewId;
+  manifest: ModelManifest | null;
   selectedGroup: SlotGroupId | null;
   /** Id do painel que mostra o grupo escolhido, para o `aria-controls`. */
   panelId: string;
@@ -33,6 +35,7 @@ export interface EditableSceneProps {
 export function EditableScene({
   scene,
   view,
+  manifest,
   selectedGroup,
   panelId,
   onViewChange,
@@ -62,7 +65,7 @@ export function EditableScene({
 
   return (
     <>
-      <SceneCanvas scene={scene} view={view}>
+      <SceneCanvas scene={scene} view={view} manifest={manifest}>
         <SlotMarkers
           markers={markers}
           isActive={isActive}

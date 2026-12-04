@@ -1,12 +1,15 @@
 "use client";
 
 import { Canvas } from "@react-three/fiber";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { NeutralToneMapping } from "three";
+import type { ModelManifest } from "@/lib/models/manifest";
+import { findModel } from "@/lib/models/params";
 import type { Scene } from "@/lib/scene/schema";
 import { CAMERA_VIEWS, type CameraViewId } from "./camera";
 import { Desk } from "./Desk";
 import { FixedCamera } from "./FixedCamera";
+import { preloadModels } from "./models/gltf";
 import { Room } from "./Room";
 import { SceneLights } from "./SceneLights";
 
@@ -24,15 +27,30 @@ export interface SceneCanvasProps {
   scene: Scene;
   /** Vista fixa da câmera; trocar desliza a câmera até a nova. */
   view: CameraViewId;
+  /** Manifesto dos GLBs lido no servidor; `null` deixa tudo em caixas. */
+  manifest: ModelManifest | null;
   /** Camadas extras dentro do canvas, como os marcadores da edição. */
   children?: ReactNode;
 }
 
 /**
- * A cena 3D somente leitura: quarto e mesa lidos do objeto Scene. Sem
- * `children`, serve ao link público e à captura do card.
+ * A cena 3D somente leitura: quarto e mesa lidos do objeto Scene, com os
+ * modelos do manifesto. Sem `children`, serve ao link público e à captura do
+ * card.
  */
-export function SceneCanvas({ scene, view, children }: SceneCanvasProps) {
+export function SceneCanvas({
+  scene,
+  view,
+  manifest,
+  children,
+}: SceneCanvasProps) {
+  const roomModel = findModel(manifest, scene.quarto.modelo);
+  const deskModel = findModel(manifest, scene.mesa.modelo);
+
+  useEffect(() => {
+    preloadModels([roomModel, deskModel]);
+  }, [roomModel, deskModel]);
+
   return (
     <Canvas
       frameloop="demand"
@@ -45,8 +63,8 @@ export function SceneCanvas({ scene, view, children }: SceneCanvasProps) {
       <color attach="background" args={[BACKGROUND_COLOR]} />
       <FixedCamera view={CAMERA_VIEWS[view]} />
       <SceneLights />
-      <Room wallColor={scene.quarto.cor_parede} />
-      <Desk frameColor={scene.mesa.cor} />
+      <Room model={roomModel} wallColor={scene.quarto.cor_parede} />
+      <Desk model={deskModel} frameColor={scene.mesa.cor} />
       {children}
     </Canvas>
   );

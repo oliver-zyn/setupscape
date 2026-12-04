@@ -1,0 +1,33 @@
+/**
+ * Constantes do "Contrato com o site" do STYLE_KIT.md, sem Zod: este módulo
+ * entra no navegador junto com os componentes da cena.
+ */
+
+/** Categorias de modelo aceitas no `public/models/manifest.json`. */
+export const MODEL_CATEGORIES = [
+  "desk",
+  "room",
+  "pc_case",
+  "monitor",
+  "keyboard",
+  "mouse",
+  "chair",
+  "gpu",
+  "headset",
+  "lamp",
+  "plant",
+  "poster",
+] as const;
+
+export type ModelCategory = (typeof MODEL_CATEGORIES)[number];
+
+/** Eixos no sistema do site: Y para cima, frente para +Z. */
+export const MODEL_AXES = ["x", "y", "z"] as const;
+
+export type ModelAxis = (typeof MODEL_AXES)[number];
+
+/** Pasta pública dos GLBs e do manifesto. */
+export const MODELS_BASE_URL = "/models/";
+
+/** Material que o site recolore em cada modelo. */
+export const PAINT_MATERIAL_NAME = "paint_main";

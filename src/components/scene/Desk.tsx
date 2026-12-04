@@ -1,6 +1,8 @@
 "use client";
 
+import type { ModelEntry } from "@/lib/models/manifest";
 import { DESK } from "@/lib/scene/anchors";
+import { ModelInstance } from "./models/ModelInstance";
 
 /** Tampo em madeira; a cor da cena vai na estrutura, como no `desk_120`. */
 const TOP_COLOR = "#c9a47c";
@@ -19,11 +21,28 @@ const LEG_POSITIONS = [
 ] as const;
 
 interface DeskProps {
+  /** Modelo da mesa no manifesto (`desk_120`); `null` usa as caixas. */
+  model: ModelEntry | null;
   frameColor: string;
 }
 
-/** Mesa provisória em caixas até o GLB `desk_120` entrar (T07). */
-export function Desk({ frameColor }: DeskProps) {
+/** Mesa do GLB com a cor da cena na estrutura (`paint_main`). */
+export function Desk({ model, frameColor }: DeskProps) {
+  return (
+    <ModelInstance
+      model={model}
+      params={{ cor: frameColor }}
+      fallback={<BoxDesk frameColor={frameColor} />}
+    />
+  );
+}
+
+interface BoxDeskProps {
+  frameColor: string;
+}
+
+/** Mesa em caixas, nas medidas do `desk_120`: sem modelo ou enquanto ele carrega. */
+function BoxDesk({ frameColor }: BoxDeskProps) {
   return (
     <group>
       <mesh
