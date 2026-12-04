@@ -382,6 +382,122 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "desk_140",
+      "file": "desk_140.glb",
+      "category": "desk",
+      "triangles": 156,
+      "size_kb": 3.7,
+      "dimensions_m": {
+        "x": 1.4,
+        "y": 0.75,
+        "z": 0.7
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x",
+          "z"
+        ],
+        "parts": []
+      },
+      "sockets": [
+        "socket_chair",
+        "socket_deskmat",
+        "socket_extra",
+        "socket_keyboard",
+        "socket_monitor",
+        "socket_mouse",
+        "socket_pc"
+      ]
+    },
+    {
+      "id": "desk_160",
+      "file": "desk_160.glb",
+      "category": "desk",
+      "triangles": 156,
+      "size_kb": 3.6,
+      "dimensions_m": {
+        "x": 1.6,
+        "y": 0.75,
+        "z": 0.7
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x",
+          "z"
+        ],
+        "parts": []
+      },
+      "sockets": [
+        "socket_chair",
+        "socket_deskmat",
+        "socket_extra",
+        "socket_keyboard",
+        "socket_monitor",
+        "socket_mouse",
+        "socket_pc"
+      ]
+    },
+    {
+      "id": "desk_120_drawers",
+      "file": "desk_120_drawers.glb",
+      "category": "desk",
+      "triangles": 280,
+      "size_kb": 6.8,
+      "dimensions_m": {
+        "x": 1.2,
+        "y": 0.75,
+        "z": 0.6
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x",
+          "z"
+        ],
+        "parts": []
+      },
+      "sockets": [
+        "socket_chair",
+        "socket_deskmat",
+        "socket_extra",
+        "socket_keyboard",
+        "socket_monitor",
+        "socket_mouse",
+        "socket_pc"
+      ]
+    },
+    {
+      "id": "desk_l",
+      "file": "desk_l.glb",
+      "category": "desk",
+      "triangles": 216,
+      "size_kb": 3.9,
+      "dimensions_m": {
+        "x": 1.6,
+        "y": 0.75,
+        "z": 1.0
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x",
+          "z"
+        ],
+        "parts": []
+      },
+      "sockets": [
+        "socket_chair",
+        "socket_deskmat",
+        "socket_extra",
+        "socket_keyboard",
+        "socket_monitor",
+        "socket_mouse",
+        "socket_pc"
+      ]
     }
   ]
 }

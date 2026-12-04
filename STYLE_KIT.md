@@ -196,7 +196,7 @@ E no sistema do site (absoluto):
 Regras para o modelador:
 
 - Embaixo do lado direito de cada mesa, o espaço do gabinete no chão fica livre: de x = (gabinete no chão - 0,125) até a face interna das pernas, de z na borda de trás até (gabinete no chão + 0,25), do chão até 0,47 m. Nenhuma travessa ou gaveta ali.
-- O vão das pernas da cadeira (x de -0,35 a 0,35 em volta do `socket_chair`, z a partir de 0) fica livre até 0,70 m de altura.
+- O vão das pernas da cadeira (x de -0,35 a 0,35 em volta do `socket_chair`, z a partir de 0) fica livre até 0,65 m de altura. Acima disso pode passar a travessa da frente, que fica entre 0,66 e 0,72 m. Na `desk_120_drawers`, o vão começa em z 0,23, à frente do gaveteiro.
 - Pernas e travessas seguem o estilo da `desk_120` (pernas quadradas chanfradas, tampo em madeira da paleta, estrutura em `paint_main`). O `desk_120` ganha o `socket_deskmat` quando for regerado.
 
 ## Rodada 2: escala conferida

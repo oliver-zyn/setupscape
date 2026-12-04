@@ -80,6 +80,7 @@ from dataclasses import dataclass
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Euler, Matrix, Quaternion, Vector
 
 KIT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -185,6 +186,13 @@ TRIANGLE_BUDGET = {
     "plant": 1500,
     "poster": 500,
     "deskmat": 300,
+}
+# Modelos-base com limite próprio, acima do da categoria (STYLE_KIT); vale também para
+# as variantes deles.
+MODEL_BUDGET = {
+    "desk_120_drawers": 4500,
+    "desk_l": 4500,
+    "chair_ergonomic": 5500,
 }
 
 # Ids planejados no STYLE_KIT ("Contrato com o site" e "Rodada 2: modelos novos"): cada um
@@ -1477,6 +1485,44 @@ def render_preview(
     return path
 
 
+def take_pixels(path: str) -> np.ndarray:
+    """Lê um PNG de prévia (RGBA, de baixo para cima, como o Blender) e apaga o arquivo:
+    para as prévias intermediárias que só entram num mosaico (save_mosaic)."""
+    image = bpy.data.images.load(path, check_existing=False)
+    try:
+        width, height = image.size
+        pixels = np.array(image.pixels[:], dtype=np.float32).reshape(height, width, 4)
+    finally:
+        bpy.data.images.remove(image)
+        os.remove(path)
+    return pixels
+
+
+def save_mosaic(tiles: Sequence[np.ndarray], name: str, columns: int = 2) -> str:
+    """Junta imagens do mesmo tamanho numa grade (a primeira no canto de cima à esquerda) e
+    grava em previews/<name>.png. Devolve o caminho."""
+    require_snake_case(name)
+    height, width = tiles[0].shape[:2]
+    if any(tile.shape != tiles[0].shape for tile in tiles):
+        raise ValueError("mosaico: as imagens precisam ter o mesmo tamanho")
+    rows = -(-len(tiles) // columns)
+    mosaic = np.ones((height * rows, width * columns, 4), dtype=np.float32)
+    for index, tile in enumerate(tiles):
+        row, column = divmod(index, columns)
+        bottom = (rows - 1 - row) * height  # os pixels do Blender começam embaixo
+        mosaic[bottom : bottom + height, column * width : (column + 1) * width] = tile
+    path = os.path.join(PREVIEWS_DIR, f"{name}.png")
+    image = _tag(bpy.data.images.new(name, width * columns, height * rows))
+    try:
+        image.pixels[:] = mosaic.ravel()
+        image.filepath_raw = path
+        image.file_format = "PNG"
+        image.save()
+    finally:
+        bpy.data.images.remove(image)
+    return path
+
+
 # ---------------------------------------------------------------------------
 # Publicação
 # ---------------------------------------------------------------------------
@@ -1505,7 +1551,7 @@ def publish(
     modelo-base de uma variante, registrado em variants.json junto com a entrada do manifesto.
     """
     require_snake_case(model_id)
-    budget = require_category(category)
+    budget = MODEL_BUDGET.get(base_id or model_id, require_category(category))
     require_scale_axes(scale_axes)
     if preview:
         check_preview_names()

@@ -105,33 +105,7 @@ def render_size(scale_x: float, scale_z: float, socket_name: str) -> np.ndarray:
     path = sk.render_preview(
         TILE_ID, objects, scene, TILE, camera_at=(eye, ZOOM_TARGET, ZOOM_FOV), sun_from=PILOT["SUN_FROM"]
     )
-    image = bpy.data.images.load(path, check_existing=False)
-    try:
-        width, height = image.size
-        pixels = np.array(image.pixels[:], dtype=np.float32).reshape(height, width, 4)
-    finally:
-        bpy.data.images.remove(image)
-        os.remove(path)
-    return pixels
-
-
-def save_mosaic(tiles: Sequence[np.ndarray], path: str) -> None:
-    """Junta as imagens numa grade de COLUMNS colunas (a primeira no canto de cima à esquerda)."""
-    height, width = tiles[0].shape[:2]
-    rows = -(-len(tiles) // COLUMNS)
-    mosaic = np.ones((height * rows, width * COLUMNS, 4), dtype=np.float32)
-    for index, tile in enumerate(tiles):
-        row, column = divmod(index, COLUMNS)
-        bottom = (rows - 1 - row) * height  # pixels do Blender começam embaixo
-        mosaic[bottom : bottom + height, column * width : (column + 1) * width] = tile
-    image = bpy.data.images.new(SET_ID, width * COLUMNS, height * rows)
-    try:
-        image.pixels[:] = mosaic.ravel()
-        image.filepath_raw = path
-        image.file_format = "PNG"
-        image.save()
-    finally:
-        bpy.data.images.remove(image)
+    return sk.take_pixels(path)
 
 
 def main(argv: Sequence[str] | None = None) -> str | None:
@@ -141,8 +115,7 @@ def main(argv: Sequence[str] | None = None) -> str | None:
         return None
     sk.check_preview_names()  # antes de limpar a cena de trabalho
     tiles = [render_size(scale_x, scale_z, socket_name) for _name, scale_x, scale_z, socket_name in SIZES]
-    path = os.path.join(sk.PREVIEWS_DIR, f"{SET_ID}.png")
-    save_mosaic(tiles, path)
+    path = sk.save_mosaic(tiles, SET_ID, COLUMNS)
     print(path)
     return path
 

@@ -12,8 +12,10 @@ elipse; com 1,5 cm de raio eles ficam entre 4 x 8 mm (mousepad) e 20 x 22 mm
 (120 x 60), sem parecer tortos (conferido em tools/blender/previews/deskmat_set.png).
 
 Origem no centro da face de baixo (y = 0, apoiada no tampo). A face de baixo não
-existe: o tapete fica sempre sobre a mesa. Sem encaixes: o site põe a origem no
-socket_deskmat da mesa e sobe 3 mm o que fica em cima.
+existe: o tapete fica sempre sobre a mesa. Sem encaixes. No site, o mousepad vai no
+socket_mouse e os tapetes no socket_deskmat da mesa, com o centro puxado para dentro
+do tampo o bastante para não passar da borda; todo item que encosta no tapete sobe a
+espessura dele (3 mm).
 
 Executar: veja tools/blender/README.md. Exemplo de variante:
     blender --background --factory-startup --python tools/blender/deskmat.py -- \
