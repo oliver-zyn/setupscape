@@ -1,6 +1,7 @@
 "use client";
 
 import { CATEGORIES } from "@/lib/catalog/categories";
+import { displayName } from "@/lib/catalog/display";
 import { ITEM_SWATCHES, originalItemColor } from "@/lib/panel/colors";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ColorPicker } from "./ColorPicker";
@@ -21,7 +22,7 @@ export function ExtraItem({ produtoId, productsLoading, onRemove }: ExtraItemPro
   const product = useSceneStore((state) => state.products.get(produtoId));
   const setExtraColor = useSceneStore((state) => state.setExtraColor);
   if (item?.slot !== "extra") return null;
-  const name = product?.nome ?? "extra";
+  const name = product ? displayName(product) : "extra";
 
   return (
     <div className={panel.itemBox}>
@@ -31,7 +32,7 @@ export function ExtraItem({ produtoId, productsLoading, onRemove }: ExtraItemPro
         legend={
           <>
             Cor
-            {product && <span className={panel.visuallyHidden}> de {product.nome}</span>}
+            {product && <span className={panel.visuallyHidden}> de {name}</span>}
           </>
         }
         value={item.cor ?? null}

@@ -5,6 +5,7 @@ import {
   CatalogSearchResponseSchema,
 } from "@/lib/catalog/api";
 import type { CategoryId } from "@/lib/catalog/categories";
+import { describeProduct, groupProducts } from "@/lib/catalog/display";
 import { createMemoryCatalogRepository } from "@/lib/catalog/memory-repository";
 import type { Product } from "@/lib/catalog/product";
 import type { CatalogRepository } from "@/lib/catalog/repository";
@@ -238,5 +239,99 @@ describe("GET /api/catalog/products, casos de borda", () => {
       await get(createProductsHandler(brokenRepository), "/api/catalog/products?ids=a"),
     );
     error.mockRestore();
+  });
+});
+
+describe("GET /api/catalog/search: páginas de grupos de variantes", () => {
+  // 22 placas, cada uma com a versão comum e a OC: 22 grupos, 44 peças.
+  const VARIANTS = Array.from({ length: 22 }, (_, i) => {
+    const chip = `GeForce RTX ${4000 + i * 10}`;
+    const base = (id: string, nome: string): Product => ({
+      ...product(id, "gpu", nome),
+      marca: "ASUS",
+      specs: { chipset: chip, memoria_gb: 12 },
+    });
+    const n = String(i).padStart(2, "0");
+    return [
+      base(`tuf-${n}`, `ASUS TUF Gaming ${chip} 12GB`),
+      base(`tuf-${n}-oc`, `ASUS TUF Gaming ${chip} OC 12GB`),
+    ];
+  }).flat();
+  const grouped = createSearchHandler(() => createMemoryCatalogRepository(VARIANTS));
+  const page = async (query: string) => {
+    const response = await get(grouped, `/api/catalog/search?categoria=gpu${query}`);
+    expect(response.status).toBe(200);
+    return CatalogSearchResponseSchema.parse(await response.json());
+  };
+  /** Chaves de grupo na ordem da resposta, sem repetir seguidas. */
+  const runs = (produtos: readonly { id: string }[]) =>
+    produtos
+      .map((item) => VARIANTS.find((candidate) => candidate.id === item.id))
+      .map((item) => (item ? describeProduct(item).groupKey : "?"))
+      .filter((key, index, keys) => key !== keys[index - 1]);
+
+  it("o fixture tem mesmo 22 grupos de 2 opções", () => {
+    const groups = groupProducts(VARIANTS);
+    expect(groups).toHaveLength(22);
+    expect(groups.every((group) => group.options.length === 2)).toBe(true);
+  });
+
+  it("a página traz 20 grupos (40 peças) e o total conta grupos", async () => {
+    const first = await page("");
+    expect(first).toMatchObject({ total: 22, limite: CATALOG_PAGE_SIZE, offset: 0 });
+    expect(first.produtos).toHaveLength(40);
+    expect(groupProducts(first.produtos)).toHaveLength(CATALOG_PAGE_SIZE);
+    // Cada grupo vem inteiro e em sequência, nunca intercalado com outro.
+    const keys = runs(first.produtos);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("o offset pula grupos: offset=20 traz os 2 últimos grupos inteiros", async () => {
+    const second = await page("&offset=20");
+    expect(second).toMatchObject({ total: 22, offset: 20 });
+    expect(second.produtos).toHaveLength(4);
+    const first = await page("");
+    const ids = [...first.produtos, ...second.produtos].map((item) => item.id);
+    expect(new Set(ids).size).toBe(VARIANTS.length);
+  });
+
+  it.each([22, 30, 43, 44, 999999])(
+    "offset=%i, além do total de grupos, devolve página vazia com o total de grupos",
+    async (offset) => {
+      expect(await page(`&offset=${offset}`)).toEqual({
+        produtos: [],
+        total: 22,
+        limite: CATALOG_PAGE_SIZE,
+        offset,
+      });
+    },
+  );
+
+  it.each(["abc", "-5", "0", "1.5", "9999", "", "20&limite=1"])(
+    "limite=%s vindo da query é ignorado: sempre 20 grupos",
+    async (limite) => {
+      const result = await page(`&limite=${limite}`);
+      expect(result.limite).toBe(CATALOG_PAGE_SIZE);
+      expect(groupProducts(result.produtos)).toHaveLength(CATALOG_PAGE_SIZE);
+      expect(result.total).toBe(22);
+    },
+  );
+
+  it.each([
+    ["ausente", ""],
+    ["vazio", "&texto="],
+    ["só espaços", "&texto=%20%20%20"],
+    ["só pontuação", "&texto=-%20%2F%20%2B"],
+  ])("texto %s lista todos os grupos da categoria", async (_name, query) => {
+    const result = await page(query);
+    expect(result.total).toBe(22);
+    expect(result.produtos).toHaveLength(40);
+  });
+
+  it("texto que casa só com a variante OC conta um grupo por placa, com só a OC", async () => {
+    const result = await page("&texto=oc");
+    expect(result.total).toBe(22);
+    expect(result.produtos).toHaveLength(CATALOG_PAGE_SIZE);
+    expect(result.produtos.every((item) => item.id.endsWith("-oc"))).toBe(true);
   });
 });

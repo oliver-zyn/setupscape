@@ -121,11 +121,10 @@ const ramCapacity: ShortSpec = (specs) => {
   return modules === null ? total : `${total} (${modules.replace(/\s+x\s+/i, " × ")})`;
 };
 
-/** "DDR5 6.000 MT/s", só o tipo ou só a velocidade. */
-const ramSpeed: ShortSpec = (specs) => {
-  const parts = [textOf(specs, "tipo"), withUnit("velocidade_mts", "MT/s")(specs)];
-  const text = parts.filter((part) => part !== null).join(" ");
-  return text.length > 0 ? text : null;
+/** "4 slots" ou "2,5 slots". */
+const gpuSlots: ShortSpec = (specs) => {
+  const slots = numberOf(specs, "slots");
+  return slots === null ? null : `${decimal.format(slots)} ${slots === 1 ? "slot" : "slots"}`;
 };
 
 const ramLatency: ShortSpec = (specs) => {
@@ -173,8 +172,9 @@ const microphone: ShortSpec = (specs) => {
 const SHORT_SPECS: Readonly<Record<CategoryId, readonly ShortSpec[]>> = {
   pc_case: [plain("formato"), translated("painel_lateral", SIDE_PANELS, "lateral")],
   cpu: [cpuCores, cpuClock, plain("socket")],
-  gpu: [plain("chipset"), amountWithType("memoria_gb", "GB", "tipo_memoria")],
-  ram: [ramCapacity, ramSpeed, ramLatency],
+  // O chip e o tipo de memória já estão no nome curto (veja catalog/display).
+  gpu: [amountWithType("memoria_gb", "GB", "tipo_memoria"), withUnit("comprimento_mm", "mm"), gpuSlots],
+  ram: [ramCapacity, withUnit("velocidade_mts", "MT/s"), ramLatency],
   storage: [storageCapacity, plain("tipo"), plain("interface")],
   psu: [withUnit("potencia_w", "W"), plain("eficiencia"), translated("modular", PSU_MODULAR, "modular:")],
   monitor: [screenSize, resolution, withUnit("taxa_hz", "Hz")],

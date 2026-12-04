@@ -131,8 +131,8 @@ describe("buildPartsList", () => {
     const pc = group(buildPartsList(FULL_SCENE, lookupAll), "pc");
     const storage = pc.lines.filter((line) => line.categoryLabel === "Armazenamento").map(ready);
     expect(storage.map((line) => [line.name, line.quantity])).toEqual([
-      ["Peça ssd", 2],
-      ["Peça ssd-pequeno", 1],
+      ["Marca ssd Peça", 2],
+      ["Marca ssd-pequeno Peça ssd-pequeno", 1],
     ]);
   });
 
@@ -142,14 +142,14 @@ describe("buildPartsList", () => {
     expect(monitor.specs).toEqual(['27"', "2560 × 1440", "165 Hz"]);
   });
 
-  it("preenche nome, marca, rótulo e specs curtos da peça", () => {
+  it("preenche nome curto (com a marca), rótulo e specs curtos da peça", () => {
     const pc = group(buildPartsList(FULL_SCENE, lookupAll), "pc");
+    // O nome curto segue catalog/display: "cpu" no fim do nome é descrição e sai.
     expect(ready(pc.lines[1])).toEqual({
       status: "ready",
       key: "pc:cpu",
       categoryLabel: "Processador",
-      name: "Peça cpu",
-      brand: "Marca cpu",
+      name: "Marca cpu Peça",
       quantity: 1,
       specs: ["8 núcleos/16 threads", "até 5,1 GHz", "AM5"],
       color: null,
@@ -215,28 +215,28 @@ describe("partsListAsText", () => {
     expect(partsListAsText(buildPartsList(FULL_SCENE, lookup))).toBe(
       [
         "PC",
-        "- Gabinete: Peça gabinete · Marca gabinete · ATX Mid Tower · lateral de vidro temperado · cor #1e1f24",
-        "- Processador: Peça cpu · Marca cpu · 8 núcleos/16 threads · até 5,1 GHz · AM5",
-        "- Placa de vídeo: Peça gpu · Marca gpu · GeForce RTX 4070 · 12 GB GDDR6X",
-        "- Memória RAM: Peça ram · Marca ram · 32 GB (2 × 16 GB) · DDR5 6.000 MT/s · CL30",
-        "- Armazenamento: 2× Peça ssd · Marca ssd · 1 TB · SSD NVMe · M.2 PCIe 4.0 x4",
-        "- Armazenamento: Peça ssd-pequeno · Marca ssd-pequeno · 512 GB",
+        "- Gabinete: Marca gabinete Peça gabinete · ATX Mid Tower · lateral de vidro temperado · cor #1e1f24",
+        "- Processador: Marca cpu Peça · 8 núcleos/16 threads · até 5,1 GHz · AM5",
+        "- Placa de vídeo: Marca gpu Peça RTX 4070 · 12 GB GDDR6X",
+        "- Memória RAM: Marca ram Peça DDR5 · 32 GB (2 × 16 GB) · 6.000 MT/s · CL30",
+        "- Armazenamento: 2× Marca ssd Peça · 1 TB · SSD NVMe · M.2 PCIe 4.0 x4",
+        "- Armazenamento: Marca ssd-pequeno Peça ssd-pequeno · 512 GB",
         "- Fonte: carregando…",
         "",
         "Monitor",
-        '- Monitor: 2× Peça monitor · Marca monitor · 27" · 2560 × 1440 · 165 Hz',
+        '- Monitor: 2× Marca monitor Peça · 27" · 2560 × 1440 · 165 Hz',
         "",
         "Periféricos",
-        "- Teclado: Peça teclado · Marca teclado · formato TKL · switch tátil · com fio",
-        "- Mouse: Peça mouse · Marca mouse · com e sem fio · 26.000 DPI · 63 g",
+        "- Teclado: Marca teclado Peça teclado · formato TKL · switch tátil · com fio",
+        "- Mouse: Marca mouse Peça · com e sem fio · 26.000 DPI · 63 g",
         "",
         "Cadeira",
-        "- Cadeira: Peça cadeira · Marca cadeira · cor #e76f51",
+        "- Cadeira: Marca cadeira Peça cadeira · cor #e76f51",
         "",
         "Extras",
-        "- Planta: Peça planta · Marca planta · porte pequeno · 25 cm",
-        "- Headset: Peça headset · Marca headset · sem fio · com microfone · cor #2f5fd0",
-        "- Pôster: Peça poster · Marca poster · A3 · moldura preta",
+        "- Planta: Peça planta · porte pequeno · 25 cm",
+        "- Headset: Marca headset Peça · sem fio · com microfone · cor #2f5fd0",
+        "- Pôster: Peça poster · A3 · moldura preta",
       ].join("\n"),
     );
   });
@@ -285,8 +285,8 @@ describe("buildPartsList: ordem e quantidades", () => {
     ]);
     const storage = group(buildPartsList(scene, lookupAll), "pc").lines.slice(1).map(ready);
     expect(storage.map((line) => [line.key, line.name, line.quantity])).toEqual([
-      ["pc:armazenamento:ssd-pequeno", "Peça ssd-pequeno", 2],
-      ["pc:armazenamento:ssd", "Peça ssd", 2],
+      ["pc:armazenamento:ssd-pequeno", "Marca ssd-pequeno Peça ssd-pequeno", 2],
+      ["pc:armazenamento:ssd", "Marca ssd Peça", 2],
     ]);
   });
 
@@ -297,7 +297,7 @@ describe("buildPartsList: ordem e quantidades", () => {
     const groups = buildPartsList(scene, lookupAll);
     expect(group(groups, "pc").lines).toHaveLength(2);
     expect(partsListAsText(groups)).toContain(
-      "- Armazenamento: 4× Peça ssd · Marca ssd · 1 TB · SSD NVMe · M.2 PCIe 4.0 x4",
+      "- Armazenamento: 4× Marca ssd Peça · 1 TB · SSD NVMe · M.2 PCIe 4.0 x4",
     );
   });
 
@@ -305,7 +305,7 @@ describe("buildPartsList: ordem e quantidades", () => {
     const groups = buildPartsList(sceneWith([{ slot: "monitor", produto_id: "monitor" }]), lookupAll);
     expect(ready(group(groups, "monitor").lines[0]).quantity).toBe(1);
     expect(partsListAsText(groups)).toBe(
-      'Monitor\n- Monitor: Peça monitor · Marca monitor · 27" · 2560 × 1440 · 165 Hz',
+      'Monitor\n- Monitor: Marca monitor Peça · 27" · 2560 × 1440 · 165 Hz',
     );
   });
 
@@ -416,12 +416,12 @@ describe("partsListAsText: casos de borda", () => {
 
   it("só extras: começa no grupo, sem linha em branco nas pontas", () => {
     const text = partsListAsText(buildPartsList(sceneWith([{ slot: "extra", produto_id: "poster" }]), lookupAll));
-    expect(text).toBe("Extras\n- Pôster: Peça poster · Marca poster · A3 · moldura preta");
+    expect(text).toBe("Extras\n- Pôster: Peça poster · A3 · moldura preta");
   });
 
-  it("peça sem specs nem cor sai só com nome e marca", () => {
+  it("peça sem specs nem cor sai só com o nome curto", () => {
     const text = partsListAsText(buildPartsList(sceneWith([{ slot: "cadeira", produto_id: "cadeira" }]), lookupAll));
-    expect(text).toBe("Cadeira\n- Cadeira: Peça cadeira · Marca cadeira");
+    expect(text).toBe("Cadeira\n- Cadeira: Marca cadeira Peça cadeira");
   });
 
   it("não tem preço, moeda nem link", () => {

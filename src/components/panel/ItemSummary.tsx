@@ -1,5 +1,5 @@
 import type { PublicProduct } from "@/lib/catalog/api";
-import { shortSpecs } from "@/lib/parts/specs";
+import { displayName, productLine } from "@/lib/catalog/display";
 import panel from "./panel.module.css";
 
 interface ItemSummaryProps {
@@ -8,18 +8,20 @@ interface ItemSummaryProps {
   loading: boolean;
 }
 
-/** Nome, marca e até 3 specs curtos da peça escolhida (os mesmos da lista de peças). */
+/**
+ * Nome curto (marca + série + chip) e a segunda linha da peça escolhida:
+ * variante (OC, cor) e specs curtos, os mesmos da lista de peças.
+ */
 export function ItemSummary({ product, loading }: ItemSummaryProps) {
   if (!product) {
     return (
       <p className={panel.muted}>{loading ? "Carregando a peça…" : "Peça fora do catálogo."}</p>
     );
   }
-  const specs = shortSpecs(product);
+  const specs = productLine(product);
   return (
     <div className={panel.summary}>
-      <p className={panel.itemName}>{product.nome}</p>
-      <p className={panel.itemBrand}>{product.marca}</p>
+      <p className={panel.itemName}>{displayName(product)}</p>
       {specs.length > 0 && (
         <ul className={panel.specs} aria-label="Especificações">
           {specs.map((spec) => (

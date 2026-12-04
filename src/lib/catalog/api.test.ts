@@ -95,6 +95,7 @@ describe("peça pública", () => {
       specs: { watts: 9 },
       modelo_3d_id: "lamp_desk",
       params_3d: { cor: "#ffffff" },
+      nome_grupo: "Luminária",
     });
     expect(PublicProductSchema.parse(result)).toEqual(result);
   });

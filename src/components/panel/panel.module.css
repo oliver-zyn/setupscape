@@ -38,11 +38,6 @@
   overflow-wrap: anywhere;
 }
 
-.itemBrand {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
-}
-
 .specs {
   display: flex;
   flex-wrap: wrap;

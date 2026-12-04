@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { ModelIdSchema, ProductIdSchema } from "../scene/schema";
 import { CATEGORY_IDS, type CategoryId } from "./categories";
+import { displayName } from "./display";
 import { Params3dSchema, SpecsSchema, type Product } from "./product";
 import { MAX_SEARCH_TEXT_LENGTH } from "./repository";
 
@@ -14,7 +15,10 @@ export const CATALOG_API = {
   products: "/api/catalog/products",
 } as const;
 
-/** Peças por página da busca (fixo: o navegador não escolhe). */
+/**
+ * Grupos de variantes por página da busca (fixo: o navegador não escolhe).
+ * A página traz todas as peças que casam desses grupos.
+ */
 export const CATALOG_PAGE_SIZE = 20;
 /** O mesmo limite do repositório (um valor só para o site inteiro). */
 export const MAX_SEARCH_QUERY_LENGTH = MAX_SEARCH_TEXT_LENGTH;
@@ -30,15 +34,25 @@ export const PublicProductSchema = z.object({
   specs: SpecsSchema,
   modelo_3d_id: ModelIdSchema.nullable(),
   params_3d: Params3dSchema,
+  /**
+   * Nome do grupo de variantes, o mesmo em todas as opções e com qualquer
+   * filtro da busca: o navegador não tem o catálogo inteiro para escolher.
+   */
+  nome_grupo: z.string().optional(),
 });
 
 export type PublicProduct = z.infer<typeof PublicProductSchema>;
 
 export function toPublicProduct(product: Product): PublicProduct {
   const { id, categoria, nome, marca, specs, modelo_3d_id, params_3d } = product;
-  return { id, categoria, nome, marca, specs, modelo_3d_id, params_3d };
+  return { id, categoria, nome, marca, specs, modelo_3d_id, params_3d, nome_grupo: displayName(product) };
 }
 
+/**
+ * Uma página da busca: as peças dos grupos da página, cada grupo em
+ * sequência (o navegador reagrupa com `groupProducts`). `total`, `limite` e
+ * `offset` contam grupos, não peças.
+ */
 export const CatalogSearchResponseSchema = z.object({
   produtos: z.array(PublicProductSchema),
   total: z.number().int().nonnegative(),

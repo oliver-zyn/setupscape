@@ -1,4 +1,5 @@
 import { CATEGORIES } from "@/lib/catalog/categories";
+import { displayName } from "@/lib/catalog/display";
 import type { ProductLookup } from "@/lib/parts/parts-list";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
 
@@ -6,7 +7,7 @@ import type { Scene, SceneItem } from "@/lib/scene/schema";
 export interface CardPart {
   /** Rótulo da categoria, de `CATEGORIES` ("Placa de vídeo"). */
   label: string;
-  /** Nome da peça no catálogo, com "2× " na frente quando há mais de uma. */
+  /** Nome curto da peça (marca + série + chip), com "2× " na frente quando há mais de uma. */
   name: string;
 }
 
@@ -57,7 +58,7 @@ export function cardParts(
   return candidates
     .flatMap(({ produtoId, quantity }) => {
       const product = produtoId === undefined ? undefined : lookup(produtoId);
-      const name = product ? cleanName(product.nome) : "";
+      const name = product ? cleanName(displayName(product)) : "";
       if (!product || name === "") return [];
       const prefix = quantity > 1 ? `${quantity}× ` : "";
       return [{ label: CATEGORIES[product.categoria].label, name: `${prefix}${name}` }];

@@ -16,12 +16,17 @@ import { SHARED_SETUP_TITLE } from "./metadata";
 import { loadOgCardContent, MAX_OG_PARTS, OG_GENERIC_HEADLINE } from "./og-card";
 import { toOgText } from "./og-text";
 
+/**
+ * A marca é a primeira palavra do nome, como na base ("Lian Li O11..."): o
+ * card mostra o nome curto (marca + série + chip) e assim ele fica igual ao
+ * nome dado aqui.
+ */
 function product(id: string, categoria: CategoryId, nome: string): Product {
   return {
     id,
     categoria,
     nome,
-    marca: "Marca",
+    marca: nome.trim().split(/\s+/u)[0] || "Marca",
     specs: {},
     modelo_3d_id: null,
     params_3d: {},
@@ -87,7 +92,7 @@ describe("loadOgCardContent", () => {
       kind: "setup",
       parts: [
         { label: "Gabinete", name: "Lian Li O11 Dynamic" },
-        { label: "Memória RAM", name: "TEAMGROUP T-Force DELTA RGB 32GB" },
+        { label: "Memória RAM", name: "TEAMGROUP T-Force DELTA RGB" },
       ],
     });
   });

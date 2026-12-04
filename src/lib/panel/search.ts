@@ -30,11 +30,16 @@ export function appendPage(
   return [...current, ...page.filter((product) => !seen.has(product.id))];
 }
 
-/** "Mostrando 20 de 1.523 peças", "1 peça encontrada" etc. */
+/**
+ * "Mostrando 20 de 1.523 resultados", "1 resultado encontrado" etc. Conta
+ * resultados, não peças: um resultado junta as variantes de um mesmo modelo.
+ */
 export function describeResults(shown: number, total: number): string {
-  if (total === 0) return "Nenhuma peça encontrada.";
+  if (total === 0) return "Nenhum resultado encontrado.";
   if (shown >= total) {
-    return total === 1 ? "1 peça encontrada." : `${countFormat.format(total)} peças encontradas.`;
+    return total === 1
+      ? "1 resultado encontrado."
+      : `${countFormat.format(total)} resultados encontrados.`;
   }
-  return `Mostrando ${countFormat.format(shown)} de ${countFormat.format(total)} peças.`;
+  return `Mostrando ${countFormat.format(shown)} de ${countFormat.format(total)} resultados.`;
 }

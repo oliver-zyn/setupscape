@@ -9,6 +9,7 @@ import {
   createFileCatalogRepository,
 } from "./file-repository";
 import { CATALOG_DIR, MANUAL_FILE } from "./files";
+import { groupProducts } from "./display";
 
 const GPU_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -106,7 +107,8 @@ describe("catálogo real em data/catalog", () => {
   it("busca GPUs por texto sem diferenciar maiúsculas", async () => {
     const result = await repo.search({ categoria: "gpu", texto: "RTX 4070", limite: 50 });
     expect(result.total).toBeGreaterThan(0);
-    expect(result.produtos.length).toBeLessThanOrEqual(50);
+    // A página tem até 50 grupos de variantes, com todas as peças de cada um.
+    expect(groupProducts(result.produtos).length).toBeLessThanOrEqual(50);
     for (const product of result.produtos) {
       expect(product.categoria).toBe("gpu");
       const text = `${product.nome} ${product.marca}`.toLowerCase();

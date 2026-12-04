@@ -4,19 +4,28 @@ import type { CategoryId } from "@/lib/catalog/categories";
 import { createEmptyScene, parseScene, type Scene } from "@/lib/scene/schema";
 import { cardParts, MAX_CARD_PARTS } from "./card-parts";
 
-function product(id: string, categoria: CategoryId, nome = `Peça ${id}`): PublicProduct {
-  return { id, categoria, nome, marca: "Marca", specs: {}, modelo_3d_id: null, params_3d: {} };
+/** Sem marca nem nome dados, a peça se chama "Marca <id>-1" (o nome curto é igual). */
+function product(
+  id: string,
+  categoria: CategoryId,
+  nome = `Marca ${id}-1`,
+  marca = "Marca",
+  specs: PublicProduct["specs"] = {},
+): PublicProduct {
+  return { id, categoria, nome, marca, specs, modelo_3d_id: null, params_3d: {} };
 }
 
 const CATALOG = [
   product("gabinete", "pc_case"),
-  product("cpu", "cpu", "AMD Ryzen 7 7800X3D"),
-  product("gpu", "gpu", "  ASUS TUF Gaming GeForce RTX 4070  "),
+  product("cpu", "cpu", "AMD Ryzen 7 7800X3D", "AMD"),
+  product("gpu", "gpu", "  ASUS TUF Gaming GeForce RTX 4070 12GB GDDR6X OC Edition  ", "ASUS", {
+    chipset: "GeForce RTX 4070",
+  }),
   product("ram", "ram"),
   product("ssd", "storage"),
   product("hd", "storage"),
   product("fonte", "psu"),
-  product("monitor", "monitor", "LG UltraGear 27GP850-B"),
+  product("monitor", "monitor", "LG UltraGear 27GP850-B", "LG"),
   product("teclado", "keyboard"),
   product("mouse", "mouse"),
   product("cadeira", "chair"),
@@ -57,11 +66,12 @@ const labels = (parts: { label: string }[]) => parts.map((part) => part.label);
 describe("cardParts", () => {
   it("destaca placa de vídeo, processador, monitor, teclado e mouse, nessa ordem", () => {
     expect(cardParts(FULL, lookup)).toEqual([
-      { label: "Placa de vídeo", name: "ASUS TUF Gaming GeForce RTX 4070" },
+      // Só o nome curto: marca + série + chip, sem memória nem "OC Edition".
+      { label: "Placa de vídeo", name: "ASUS TUF Gaming RTX 4070" },
       { label: "Processador", name: "AMD Ryzen 7 7800X3D" },
       { label: "Monitor", name: "2× LG UltraGear 27GP850-B" },
-      { label: "Teclado", name: "Peça teclado" },
-      { label: "Mouse", name: "Peça mouse" },
+      { label: "Teclado", name: "Marca teclado-1" },
+      { label: "Mouse", name: "Marca mouse-1" },
     ]);
     expect(MAX_CARD_PARTS).toBe(5);
   });
@@ -86,8 +96,8 @@ describe("cardParts", () => {
 
   it("junta o mesmo armazenamento repetido com a quantidade", () => {
     const names = cardParts(FULL, lookup, 20).map((part) => part.name);
-    expect(names).toContain("2× Peça ssd");
-    expect(names).toContain("Peça hd");
+    expect(names).toContain("2× Marca ssd-1");
+    expect(names).toContain("Marca hd-1");
   });
 
   it("completa com as próximas peças quando faltam as principais", () => {
@@ -126,8 +136,8 @@ describe("cardParts: casos de borda", () => {
       { slot: "extra", produto_id: "planta" },
     ]);
     expect(cardParts(scene, lookup)).toEqual([
-      { label: "Headset", name: "Peça headset" },
-      { label: "Planta", name: "Peça planta" },
+      { label: "Headset", name: "Marca headset-1" },
+      { label: "Planta", name: "Marca planta-1" },
     ]);
   });
 
@@ -136,7 +146,7 @@ describe("cardParts: casos de borda", () => {
       { slot: "extra", produto_id: "poster-que-saiu" },
       { slot: "extra", produto_id: "planta" },
     ]);
-    expect(cardParts(scene, lookup)).toEqual([{ label: "Planta", name: "Peça planta" }]);
+    expect(cardParts(scene, lookup)).toEqual([{ label: "Planta", name: "Marca planta-1" }]);
   });
 
   it("um monitor sai sem prefixo; dois saem com 2×", () => {
@@ -151,7 +161,7 @@ describe("cardParts: casos de borda", () => {
       { slot: "monitor", produto_id: "monitor-que-saiu", quantidade: 2 },
       { slot: "teclado", produto_id: "teclado" },
     ]);
-    expect(cardParts(scene, lookup)).toEqual([{ label: "Teclado", name: "Peça teclado" }]);
+    expect(cardParts(scene, lookup)).toEqual([{ label: "Teclado", name: "Marca teclado-1" }]);
   });
 
   it("todas as peças fora do catálogo: lista vazia", () => {
@@ -165,7 +175,7 @@ describe("cardParts: casos de borda", () => {
 
   it("PC sem configuração mostra só o gabinete", () => {
     const scene = sceneWith([{ slot: "pc", produto_id: "gabinete" }]);
-    expect(cardParts(scene, lookup)).toEqual([{ label: "Gabinete", name: "Peça gabinete" }]);
+    expect(cardParts(scene, lookup)).toEqual([{ label: "Gabinete", name: "Marca gabinete-1" }]);
   });
 
   it("com mais de 5 candidatas, para nas 5 primeiras da ordem de destaque", () => {

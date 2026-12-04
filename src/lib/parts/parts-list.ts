@@ -1,8 +1,8 @@
 import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
+import { displayName, productLine } from "@/lib/catalog/display";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
 import { SLOTS } from "@/lib/scene/slots";
-import { shortSpecs } from "./specs";
 
 export type PartsGroupId = "pc" | "monitor" | "perifericos" | "cadeira" | "extras";
 
@@ -17,9 +17,9 @@ interface PartsLineBase {
 
 export interface ReadyPartsLine extends PartsLineBase {
   status: "ready";
+  /** Nome curto: marca + série + chip (veja `catalog/display`). */
   name: string;
-  brand: string;
-  /** De 0 a 3 specs curtos, já formatados em pt-BR. */
+  /** Segunda linha: variante (OC, cor) e até 3 specs curtos, já em pt-BR. */
   specs: readonly string[];
   /** Cor escolhida na cena (`#rrggbb`), ou `null` se ficou a do produto. */
   color: string | null;
@@ -87,7 +87,7 @@ export function buildPartsList(scene: Scene, lookup: ProductLookup): PartsGroup[
 
 /**
  * A lista em texto simples, um grupo por bloco e uma peça por linha:
- * "- Monitor: 2× Nome · Marca · 27\" · 2560 × 1440 · 165 Hz". Cena vazia
+ * "- Monitor: 2× Marca Série · 27\" · 2560 × 1440 · 165 Hz". Cena vazia
  * devolve "".
  */
 export function partsListAsText(groups: readonly PartsGroup[]): string {
@@ -102,7 +102,7 @@ function lineAsText(line: PartsLine): string {
   }
   const quantity = line.quantity > 1 ? `${line.quantity}× ` : "";
   const color = line.color ? [`cor ${line.color}`] : [];
-  const details = [line.brand, ...line.specs, ...color];
+  const details = [...line.specs, ...color];
   return `${line.categoryLabel}: ${quantity}${[line.name, ...details].join(" · ")}`;
 }
 
@@ -118,9 +118,8 @@ function toLine(entry: PartEntry, lookup: ProductLookup): PartsLine {
     key,
     quantity,
     categoryLabel: CATEGORIES[product.categoria].label,
-    name: product.nome,
-    brand: product.marca,
-    specs: shortSpecs(product),
+    name: displayName(product),
+    specs: productLine(product),
     color: entry.color ?? null,
   };
 }

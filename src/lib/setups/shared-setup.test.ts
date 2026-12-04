@@ -77,7 +77,7 @@ describe("loadSharedSetup", () => {
     ]);
     for (const item of data?.products ?? []) {
       expect(Object.keys(item).sort()).toEqual(
-        ["categoria", "id", "marca", "modelo_3d_id", "nome", "params_3d", "specs"].sort(),
+        ["categoria", "id", "marca", "modelo_3d_id", "nome", "nome_grupo", "params_3d", "specs"].sort(),
       );
     }
   });

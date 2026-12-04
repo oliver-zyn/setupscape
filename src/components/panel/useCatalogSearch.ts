@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { CategoryId } from "@/lib/catalog/categories";
+import { groupProducts, type ProductGroup } from "@/lib/catalog/display";
 import { catalogErrorMessage } from "@/lib/panel/errors";
 import {
   appendPage,
@@ -27,7 +28,9 @@ interface SearchResult {
 
 export interface CatalogSearch {
   status: "loading" | "error" | "empty" | "ready";
-  produtos: readonly PublicProduct[];
+  /** Variantes da mesma peça juntas: a API pagina por grupo e nunca parte um. */
+  grupos: readonly ProductGroup<PublicProduct>[];
+  /** Total de grupos que casam. */
   total: number;
   /** Erro da primeira página. */
   error: string | null;
@@ -80,7 +83,8 @@ export function useCatalogSearch(categoria: CategoryId, texto: string): CatalogS
   const current = result?.key === key && result.attempt === attempt ? result : null;
   // Enquanto o texto muda, a lista anterior da mesma categoria fica visível.
   const shown = current ?? (result?.categoria === categoria ? result : null);
-  const produtos = shown?.produtos ?? [];
+  const produtos = shown?.produtos;
+  const grupos = useMemo(() => groupProducts(produtos ?? []), [produtos]);
 
   function loadMore() {
     const controller = controllerRef.current;
@@ -90,7 +94,7 @@ export function useCatalogSearch(categoria: CategoryId, texto: string): CatalogS
     update({ loadingMore: true, moreError: null });
     searchCatalog(
       store,
-      { categoria, texto: query || undefined, offset: current.produtos.length },
+      { categoria, texto: query || undefined, offset: grupos.length },
       { signal: controller.signal },
     )
       .then((page) => {
@@ -101,7 +105,10 @@ export function useCatalogSearch(categoria: CategoryId, texto: string): CatalogS
                 ...previous,
                 produtos: appendPage(previous.produtos, page.produtos),
                 // Página vazia: o catálogo mudou; para de oferecer mais.
-                total: page.produtos.length === 0 ? previous.produtos.length : page.total,
+                total:
+                  page.produtos.length === 0
+                    ? groupProducts(previous.produtos).length
+                    : page.total,
                 loadingMore: false,
               }
             : previous,
@@ -115,13 +122,13 @@ export function useCatalogSearch(categoria: CategoryId, texto: string): CatalogS
   }
 
   return {
-    status: !current ? "loading" : current.error ? "error" : produtos.length === 0 ? "empty" : "ready",
-    produtos,
+    status: !current ? "loading" : current.error ? "error" : grupos.length === 0 ? "empty" : "ready",
+    grupos,
     total: shown?.total ?? 0,
     error: current?.error ?? null,
     loadingMore: current?.loadingMore ?? false,
     moreError: current?.moreError ?? null,
-    hasMore: current !== null && current.error === null && produtos.length < current.total,
+    hasMore: current !== null && current.error === null && grupos.length < current.total,
     loadMore,
     retry: () => setAttempt((value) => value + 1),
   };

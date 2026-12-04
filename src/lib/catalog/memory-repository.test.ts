@@ -38,13 +38,13 @@ async function ids(texto: string, categoria: CategoryId = "gpu") {
 
 describe("busca por texto", () => {
   it("exige todas as palavras, em qualquer ordem", async () => {
-    expect(await ids("rtx 4070")).toEqual(["rtx-4070", "strix-4070-ti"]);
-    expect(await ids("4070 RTX")).toEqual(["rtx-4070", "strix-4070-ti"]);
+    expect(await ids("rtx 4070")).toEqual(["strix-4070-ti", "rtx-4070"]);
+    expect(await ids("4070 RTX")).toEqual(["strix-4070-ti", "rtx-4070"]);
     expect(await ids("4070 radeon")).toEqual([]);
   });
 
   it("ignora espaços e pontuação dentro da palavra", async () => {
-    expect(await ids("rtx4070")).toEqual(["rtx-4070", "strix-4070-ti"]);
+    expect(await ids("rtx4070")).toEqual(["strix-4070-ti", "rtx-4070"]);
     expect(await ids("4070-ti")).toEqual(["strix-4070-ti"]);
     expect(await ids("7800xt")).toEqual(["rx-7800"]);
   });
@@ -100,13 +100,15 @@ describe("busca por texto", () => {
 });
 
 describe("ordem e paginação", () => {
+  // 120 peças com 60 nomes: cada nome é um grupo de 2 variantes.
   const many = Array.from({ length: 120 }, (_, i) =>
     product(`item-${String(i).padStart(3, "0")}`, "mouse", `Mouse ${i % 60}`),
   );
   const big = createMemoryCatalogRepository(many);
 
-  it("ordena por nome com números em ordem numérica e desempata pelo id", async () => {
-    const { produtos } = await big.search({ categoria: "mouse", limite: 6 });
+  it("ordena os grupos pelo nome curto com números em ordem numérica; no grupo, pelo id", async () => {
+    const { produtos, total } = await big.search({ categoria: "mouse", limite: 3 });
+    expect(total).toBe(60);
     expect(produtos.map((p) => [p.nome, p.id])).toEqual([
       ["Mouse 0", "item-000"],
       ["Mouse 0", "item-060"],
@@ -115,60 +117,64 @@ describe("ordem e paginação", () => {
       ["Mouse 2", "item-002"],
       ["Mouse 2", "item-062"],
     ]);
-    const tenth = await big.search({ categoria: "mouse", limite: 1, offset: 20 });
-    expect(tenth.produtos[0]?.nome).toBe("Mouse 10");
+    const tenth = await big.search({ categoria: "mouse", limite: 1, offset: 10 });
+    expect(tenth.produtos.map((p) => p.nome)).toEqual(["Mouse 10", "Mouse 10"]);
   });
 
-  it("devolve 20 por padrão e no máximo 50, com o total", async () => {
+  it("devolve 20 grupos por padrão e no máximo 50, com o total de grupos", async () => {
     const standard = await big.search({ categoria: "mouse" });
-    expect(standard.produtos).toHaveLength(DEFAULT_SEARCH_LIMIT);
-    expect(standard).toMatchObject({ total: 120, limite: DEFAULT_SEARCH_LIMIT, offset: 0 });
+    expect(standard.produtos).toHaveLength(DEFAULT_SEARCH_LIMIT * 2);
+    expect(standard).toMatchObject({ total: 60, limite: DEFAULT_SEARCH_LIMIT, offset: 0 });
 
     const capped = await big.search({ categoria: "mouse", limite: 500 });
-    expect(capped.produtos).toHaveLength(MAX_SEARCH_LIMIT);
+    expect(capped.produtos).toHaveLength(MAX_SEARCH_LIMIT * 2);
     expect(capped.limite).toBe(MAX_SEARCH_LIMIT);
   });
 
-  it("pagina sem repetir nem pular peças, na mesma ordem a cada chamada", async () => {
+  it("pagina sem repetir, pular nem partir grupos, na mesma ordem a cada chamada", async () => {
     const seen: string[] = [];
-    for (let offset = 0; offset < 120; offset += 50) {
-      const page = await big.search({ categoria: "mouse", limite: 50, offset });
-      expect(page.total).toBe(120);
+    for (let offset = 0; offset < 60; offset += 25) {
+      const page = await big.search({ categoria: "mouse", limite: 25, offset });
+      expect(page.total).toBe(60);
+      const names = page.produtos.map((p) => p.nome);
+      for (const name of new Set(names)) {
+        expect(names.filter((other) => other === name)).toHaveLength(2);
+      }
       seen.push(...page.produtos.map((p) => p.id));
     }
     expect(seen).toHaveLength(120);
     expect(new Set(seen).size).toBe(120);
-    const again = await big.search({ categoria: "mouse", limite: 50 });
+    const again = await big.search({ categoria: "mouse", limite: 25 });
     expect(again.produtos.map((p) => p.id)).toEqual(seen.slice(0, 50));
   });
 
   it("offset além do fim devolve página vazia com o total", async () => {
     const page = await big.search({ categoria: "mouse", texto: "mouse 1", offset: 1000 });
     expect(page.produtos).toEqual([]);
-    expect(page.total).toBe(22);
+    expect(page.total).toBe(11);
   });
 
   it("offset negativo vira 0 e limite fora da faixa é ajustado, sem mudar o total", async () => {
     const first = await big.search({ categoria: "mouse", limite: 5 });
     const negative = await big.search({ categoria: "mouse", limite: 5, offset: -10 });
     expect(negative.produtos).toEqual(first.produtos);
-    expect(negative).toMatchObject({ offset: 0, total: 120 });
+    expect(negative).toMatchObject({ offset: 0, total: 60 });
 
     const zero = await big.search({ categoria: "mouse", limite: 0 });
-    expect(zero.produtos).toHaveLength(1);
-    expect(zero).toMatchObject({ limite: 1, total: 120 });
+    expect(zero.produtos).toHaveLength(2);
+    expect(zero).toMatchObject({ limite: 1, total: 60 });
 
     const fraction = await big.search({ categoria: "mouse", limite: 2.9, offset: 1.7 });
     expect(fraction.produtos.map((p) => p.id)).toEqual(
-      first.produtos.slice(1, 3).map((p) => p.id),
+      first.produtos.slice(2, 6).map((p) => p.id),
     );
-    expect(fraction).toMatchObject({ limite: 2, offset: 1, total: 120 });
+    expect(fraction).toMatchObject({ limite: 2, offset: 1, total: 60 });
   });
 
-  it("o total conta todas as peças que casam, não só a página", async () => {
+  it("o total conta todos os grupos que casam, não só a página", async () => {
     const page = await big.search({ categoria: "mouse", texto: "mouse 1", limite: 3, offset: 5 });
-    expect(page.produtos).toHaveLength(3);
-    expect(page.total).toBe(22);
+    expect(page.produtos).toHaveLength(6);
+    expect(page.total).toBe(11);
   });
 
   it("ordena números pelo valor, não pelo texto", async () => {
@@ -189,7 +195,29 @@ describe("ordem e paginação", () => {
     const b = await reversed.search({ categoria: "mouse", limite: 50 });
     expect(b.produtos.map((p) => p.id)).toEqual(a.produtos.map((p) => p.id));
   });
+
+  it("variantes da mesma peça vêm juntas e só as que casam com o texto", async () => {
+    const gpus = createMemoryCatalogRepository([
+      gpu("astral-btf", "Asus ROG Astral BTF GeForce RTX 5090 32GB GDDR7 Black / Silver"),
+      gpu("astral-btf-oc", "Asus ROG Astral BTF OC GeForce RTX 5090 32GB GDDR7 Black Silver"),
+      gpu("astral", "ASUS ROG Astral GeForce RTX 5090 32GB GDDR7"),
+    ]);
+    const all = await gpus.search({ categoria: "gpu" });
+    expect(all.total).toBe(2);
+    // "ROG Astral BTF" vem antes de "ROG Astral RTX 5090" pelo nome curto.
+    expect(all.produtos.map((p) => p.id)).toEqual(["astral-btf", "astral-btf-oc", "astral"]);
+    const oc = await gpus.search({ categoria: "gpu", texto: "btf oc" });
+    expect(oc).toMatchObject({ total: 1 });
+    expect(oc.produtos.map((p) => p.id)).toEqual(["astral-btf-oc"]);
+  });
 });
+
+function gpu(id: string, nome: string): Product {
+  return {
+    ...product(id, "gpu", nome, "ASUS"),
+    specs: { chipset: "GeForce RTX 5090", memoria_gb: 32, tipo_memoria: "GDDR7" },
+  };
+}
 
 describe("busca por id", () => {
   it("devolve a peça ou null", async () => {

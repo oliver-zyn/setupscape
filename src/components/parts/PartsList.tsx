@@ -50,7 +50,7 @@ function PartsLineItem({ line }: { line: PartsLine }) {
       </div>
     );
   }
-  const details = [line.brand, ...line.specs].join(" · ");
+  const details = line.specs.join(" · ");
   return (
     <div className={styles.line}>
       <dt className={styles.category}>{line.categoryLabel}</dt>
@@ -58,15 +58,17 @@ function PartsLineItem({ line }: { line: PartsLine }) {
         {line.quantity > 1 && <span className={styles.quantity}>{line.quantity}× </span>}
         {line.name}
       </dd>
-      <dd className={styles.details}>
-        {details}
-        {line.color && (
-          <span className={styles.color}>
-            <span className={styles.swatch} style={{ backgroundColor: line.color }} aria-hidden="true" />
-            cor {line.color}
-          </span>
-        )}
-      </dd>
+      {(details !== "" || line.color) && (
+        <dd className={styles.details}>
+          {details}
+          {line.color && (
+            <span className={styles.color}>
+              <span className={styles.swatch} style={{ backgroundColor: line.color }} aria-hidden="true" />
+              cor {line.color}
+            </span>
+          )}
+        </dd>
+      )}
     </div>
   );
 }

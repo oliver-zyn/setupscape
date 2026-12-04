@@ -76,24 +76,30 @@ describe("shortSpecs por categoria: completo e parcial", () => {
     expect(specsOf("cpu", { nucleos: 1, threads: 2 })).toEqual(["1 núcleo/2 threads"]);
   });
 
-  it("placa de vídeo: chipset e memória com o tipo quando houver", () => {
-    expect(specsOf("gpu", { chipset: "Radeon RX 7800 XT", memoria_gb: 16, tipo_memoria: "GDDR6" })).toEqual([
-      "Radeon RX 7800 XT",
-      "16 GB GDDR6",
-    ]);
+  it("placa de vídeo: memória com o tipo, comprimento e slots (o chip vai no nome curto)", () => {
+    expect(
+      specsOf("gpu", {
+        chipset: "Radeon RX 7800 XT",
+        memoria_gb: 16,
+        tipo_memoria: "GDDR6",
+        comprimento_mm: 267,
+        slots: 2.5,
+      }),
+    ).toEqual(["16 GB GDDR6", "267 mm", "2,5 slots"]);
     expect(specsOf("gpu", { memoria_gb: 8 })).toEqual(["8 GB"]);
+    expect(specsOf("gpu", { slots: 1 })).toEqual(["1 slot"]);
     // Tipo sem quantidade não aparece sozinho.
-    expect(specsOf("gpu", { chipset: "GeForce RTX 4060", tipo_memoria: "GDDR6" })).toEqual(["GeForce RTX 4060"]);
+    expect(specsOf("gpu", { chipset: "GeForce RTX 4060", tipo_memoria: "GDDR6" })).toEqual([]);
   });
 
-  it("memória: capacidade com módulos, tipo com velocidade, latência", () => {
+  it("memória: capacidade com módulos, velocidade e latência (o tipo vai no nome curto)", () => {
     expect(specsOf("ram", { capacidade_gb: 16, modulos: "2 x 8 GB" })).toEqual(["16 GB (2 × 8 GB)"]);
     expect(specsOf("ram", { capacidade_gb: 16 })).toEqual(["16 GB"]);
-    expect(specsOf("ram", { tipo: "DDR4" })).toEqual(["DDR4"]);
+    expect(specsOf("ram", { tipo: "DDR4" })).toEqual([]);
     expect(specsOf("ram", { velocidade_mts: 3200 })).toEqual(["3.200 MT/s"]);
     expect(specsOf("ram", { latencia_cas: 16 })).toEqual(["CL16"]);
     // Módulos sem a capacidade total ficam de fora.
-    expect(specsOf("ram", { modulos: "2 x 8 GB", tipo: "DDR4" })).toEqual(["DDR4"]);
+    expect(specsOf("ram", { modulos: "2 x 8 GB", velocidade_mts: 3200 })).toEqual(["3.200 MT/s"]);
   });
 
   it("armazenamento: capacidade, tipo e interface", () => {
@@ -198,7 +204,6 @@ describe("shortSpecs com valores estranhos", () => {
   it("texto vazio ou só espaços conta como ausente; espaços nas pontas saem", () => {
     expect(specsOf("pc_case", { formato: "", painel_lateral: "   " })).toEqual([]);
     expect(specsOf("gpu", { chipset: "  RTX 4090  ", memoria_gb: 24, tipo_memoria: " " })).toEqual([
-      "RTX 4090",
       "24 GB",
     ]);
     expect(specsOf("psu", { modular: "  total  " })).toEqual(["modular"]);
@@ -356,19 +361,19 @@ const REAL_PRODUCTS: readonly [string, CategoryId, Specs, string[]][] = [
       tdp_w: 225,
       ventoinhas: 2,
     },
-    ["Arc A770", "16 GB GDDR6"],
+    ["16 GB GDDR6", "267 mm", "2 slots"],
   ],
   [
     "KINGBANK Dark Soarblade (sem CAS)",
     "ram",
     { tipo: "DDR5", capacidade_gb: 32, modulos: "2 x 16 GB", velocidade_mts: 6000, rgb: true },
-    ["32 GB (2 × 16 GB)", "DDR5 6.000 MT/s"],
+    ["32 GB (2 × 16 GB)", "6.000 MT/s"],
   ],
   [
     "Acer Predator Hera 64 GB",
     "ram",
     { tipo: "DDR5", capacidade_gb: 64, modulos: "2 x 32 GB", velocidade_mts: 6400, latencia_cas: 32, rgb: true },
-    ["64 GB (2 × 32 GB)", "DDR5 6.400 MT/s", "CL32"],
+    ["64 GB (2 × 32 GB)", "6.400 MT/s", "CL32"],
   ],
   [
     "Acer FA100 2TB",

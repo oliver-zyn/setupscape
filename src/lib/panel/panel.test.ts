@@ -167,10 +167,10 @@ describe("busca", () => {
   });
 
   it("descreve os resultados", () => {
-    expect(describeResults(0, 0)).toBe("Nenhuma peça encontrada.");
-    expect(describeResults(1, 1)).toBe("1 peça encontrada.");
-    expect(describeResults(12, 12)).toBe("12 peças encontradas.");
-    expect(describeResults(20, 1523)).toBe("Mostrando 20 de 1.523 peças.");
+    expect(describeResults(0, 0)).toBe("Nenhum resultado encontrado.");
+    expect(describeResults(1, 1)).toBe("1 resultado encontrado.");
+    expect(describeResults(12, 12)).toBe("12 resultados encontrados.");
+    expect(describeResults(20, 1523)).toBe("Mostrando 20 de 1.523 resultados.");
   });
 });
 
@@ -488,17 +488,17 @@ describe("busca: casos de borda", () => {
   });
 
   it("descreve 0, 1, parte e todas, com plural certo", () => {
-    expect(describeResults(0, 0)).toBe("Nenhuma peça encontrada.");
-    expect(describeResults(1, 1)).toBe("1 peça encontrada.");
-    expect(describeResults(2, 2)).toBe("2 peças encontradas.");
-    expect(describeResults(20, 34)).toBe("Mostrando 20 de 34 peças.");
-    expect(describeResults(1, 34)).toBe("Mostrando 1 de 34 peças.");
-    expect(describeResults(34, 34)).toBe("34 peças encontradas.");
-    expect(describeResults(1523, 1523)).toBe("1.523 peças encontradas.");
+    expect(describeResults(0, 0)).toBe("Nenhum resultado encontrado.");
+    expect(describeResults(1, 1)).toBe("1 resultado encontrado.");
+    expect(describeResults(2, 2)).toBe("2 resultados encontrados.");
+    expect(describeResults(20, 34)).toBe("Mostrando 20 de 34 resultados.");
+    expect(describeResults(1, 34)).toBe("Mostrando 1 de 34 resultados.");
+    expect(describeResults(34, 34)).toBe("34 resultados encontrados.");
+    expect(describeResults(1523, 1523)).toBe("1.523 resultados encontrados.");
   });
 
   it("lista maior que o total (catálogo encolheu) conta como todas", () => {
-    expect(describeResults(40, 34)).toBe("34 peças encontradas.");
+    expect(describeResults(40, 34)).toBe("34 resultados encontrados.");
   });
 });
 

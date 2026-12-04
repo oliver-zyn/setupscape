@@ -7,6 +7,12 @@ import { clampInteger } from "@/lib/pagination";
  * `file-repository.ts`); depois um adaptador de Postgres implementa a mesma
  * interface. O catálogo inteiro tem megabytes: só o servidor o carrega, e o
  * navegador recebe apenas páginas de busca e as peças pedidas por id.
+ *
+ * Todo adaptador (o de arquivo, o futuro de Postgres) precisa chamar
+ * `registerGroupNames` (de `catalog/display`) com o catálogo inteiro de cada
+ * categoria antes de servir peças, como faz `createMemoryCatalogRepository`.
+ * Sem isso, as opções de um grupo voltam a mostrar grafias diferentes da
+ * série ("DARK BASE" e "Dark Base") e nenhum teste do adaptador percebe.
  */
 export interface CatalogRepository {
   /** A peça com este id, ou null se não existe. */
@@ -16,7 +22,11 @@ export interface CatalogRepository {
    * ids repetidos aparecem uma vez só, na posição da primeira ocorrência.
    */
   getByIds(ids: readonly string[]): Promise<Product[]>;
-  /** Uma página das peças da categoria que casam com o texto. */
+  /**
+   * Uma página dos grupos de variantes da categoria (veja `catalog/display`)
+   * que têm alguma peça casando com o texto. Paginar por grupo garante que
+   * um grupo nunca se parte entre páginas.
+   */
   search(query: CatalogSearchQuery): Promise<CatalogSearchResult>;
 }
 
@@ -30,21 +40,23 @@ export interface CatalogSearchQuery {
    * "RTX4070", mas "rtx" não casa com "Displayport XFX". Vazio lista tudo.
    */
   texto?: string;
-  /** Padrão 20, máximo 50. */
+  /** Grupos por página. Padrão 20, máximo 50. */
   limite?: number;
-  /** Quantas peças pular, para paginar. Padrão 0. */
+  /** Quantos grupos pular, para paginar. Padrão 0. */
   offset?: number;
 }
 
 export interface CatalogSearchResult {
   /**
-   * Ordenadas por nome (pt-BR, números em ordem numérica: "RTX 4060" antes de
-   * "RTX 4070"), depois marca e id, para a ordem ser estável entre páginas.
+   * As peças que casam dos grupos da página, cada grupo em sequência. Os
+   * grupos seguem o nome curto (pt-BR, números em ordem numérica: "RTX 4060"
+   * antes de "RTX 4070") e a chave; as peças do grupo, o nome, a marca e o
+   * id. A ordem é estável entre páginas.
    */
   produtos: Product[];
-  /** Total de peças que casam, para a paginação. */
+  /** Total de grupos que casam, para a paginação. */
   total: number;
-  /** Limite e offset efetivamente aplicados. */
+  /** Limite e offset efetivamente aplicados, em grupos. */
   limite: number;
   offset: number;
 }

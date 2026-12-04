@@ -1,9 +1,9 @@
 import { useEffect, useRef } from "react";
 import type { PublicProduct } from "@/lib/catalog/api";
 import { describeResults } from "@/lib/panel/search";
-import { shortSpecs } from "@/lib/parts/specs";
 import panel from "./panel.module.css";
 import styles from "./ProductSearch.module.css";
+import { ResultGroup } from "./ResultGroup";
 import type { CatalogSearch } from "./useCatalogSearch";
 
 interface SearchResultsProps {
@@ -24,22 +24,22 @@ function statusText(search: CatalogSearch): string {
     case "empty":
       return describeResults(0, 0);
     case "ready":
-      return describeResults(search.produtos.length, search.total);
+      return describeResults(search.grupos.length, search.total);
   }
 }
 
-/** Status, lista de peças e "carregar mais" da busca. */
+/** Status, lista de peças (variantes juntas num item) e "carregar mais" da busca. */
 export function SearchResults({ search, chosenIds, describedBy, onChoose }: SearchResultsProps) {
   const listRef = useRef<HTMLUListElement>(null);
   /** Depois de "carregar mais", o foco vai para a primeira peça nova. */
   const focusIndex = useRef<number | null>(null);
-  const count = search.produtos.length;
+  const count = search.grupos.length;
 
   useEffect(() => {
     const index = focusIndex.current;
     if (index === null || count <= index) return;
     focusIndex.current = null;
-    listRef.current?.querySelectorAll<HTMLButtonElement>("button")[index]?.focus();
+    listRef.current?.querySelectorAll<HTMLButtonElement>("[data-result]")[index]?.focus();
   }, [count]);
 
   function loadMore() {
@@ -62,11 +62,11 @@ export function SearchResults({ search, chosenIds, describedBy, onChoose }: Sear
       )}
       {count > 0 && (
         <ul ref={listRef} className={styles.list} data-stale={search.status === "loading"}>
-          {search.produtos.map((product) => (
-            <li key={product.id}>
-              <ResultButton
-                product={product}
-                chosen={chosenIds.has(product.id)}
+          {search.grupos.map((group) => (
+            <li key={group.key}>
+              <ResultGroup
+                group={group}
+                chosenIds={chosenIds}
                 describedBy={describedBy}
                 onChoose={onChoose}
               />
@@ -90,30 +90,5 @@ export function SearchResults({ search, chosenIds, describedBy, onChoose }: Sear
         </p>
       )}
     </div>
-  );
-}
-
-interface ResultButtonProps {
-  product: PublicProduct;
-  chosen: boolean;
-  describedBy: string | undefined;
-  onChoose: (product: PublicProduct) => void;
-}
-
-/** A linha inteira é o botão: o nome lido pelo leitor de tela é o da peça. */
-function ResultButton({ product, chosen, describedBy, onChoose }: ResultButtonProps) {
-  const details = [product.marca, ...shortSpecs(product)].join(" · ");
-  return (
-    <button
-      type="button"
-      className={styles.result}
-      aria-disabled={chosen || undefined}
-      aria-describedby={chosen ? undefined : describedBy}
-      onClick={chosen ? undefined : () => onChoose(product)}
-    >
-      <span className={styles.resultName}>{product.nome}</span>
-      <span className={styles.resultDetails}>{details}</span>
-      {chosen && <span className={styles.badge}>Atual</span>}
-    </button>
   );
 }

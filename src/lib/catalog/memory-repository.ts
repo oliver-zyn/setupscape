@@ -1,4 +1,5 @@
 import type { CategoryId } from "./categories";
+import { describeProduct, registerGroupNames } from "./display";
 import type { Product } from "./product";
 import {
   foldSearchText,
@@ -20,6 +21,13 @@ interface SearchableText {
 interface IndexedProduct {
   product: Product;
   text: SearchableText;
+}
+
+/** Variantes da mesma peça (veja `catalog/display`): a busca pagina por grupo. */
+interface IndexedGroup {
+  name: string;
+  key: string;
+  members: IndexedProduct[];
 }
 
 function toSearchableText(text: string): SearchableText {
@@ -48,12 +56,33 @@ function compareProducts(a: Product, b: Product): number {
   );
 }
 
+function compareGroups(a: IndexedGroup, b: IndexedGroup): number {
+  return nameCollator.compare(a.name, b.name) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+}
+
+/**
+ * Grupos da categoria pelo nome do grupo (o mesmo que o navegador mostra);
+ * dentro do grupo, as peças seguem ordenadas por nome.
+ */
+function groupCategory(products: readonly IndexedProduct[]): IndexedGroup[] {
+  const groups = new Map<string, IndexedGroup>();
+  for (const indexed of products) {
+    const { groupKey, name } = describeProduct(indexed.product);
+    const group = groups.get(groupKey);
+    if (group) group.members.push(indexed);
+    else groups.set(groupKey, { key: groupKey, name, members: [indexed] });
+  }
+  return [...groups.values()].sort(compareGroups);
+}
+
 /**
  * Catálogo em memória, já indexado por id e por categoria (cada categoria
- * ordenada uma vez). Base do adaptador em arquivo e útil em testes. As peças
- * são congeladas: quem recebe uma peça não altera o cache dos outros.
+ * agrupada e ordenada uma vez) e com o nome de cada grupo registrado (veja
+ * `catalog/display`). Base do adaptador em arquivo e útil em testes. As
+ * peças são congeladas: quem recebe uma peça não altera o cache dos outros.
  */
 export function createMemoryCatalogRepository(products: readonly Product[]): CatalogRepository {
+  registerGroupNames(products);
   const byId = new Map<string, Product>();
   const byCategory = new Map<CategoryId, IndexedProduct[]>();
 
@@ -67,6 +96,10 @@ export function createMemoryCatalogRepository(products: readonly Product[]): Cat
     list.push({ product, text: toSearchableText(`${product.nome} ${product.marca}`) });
     byCategory.set(product.categoria, list);
   }
+
+  const groupsByCategory = new Map<CategoryId, IndexedGroup[]>(
+    [...byCategory].map(([categoria, list]) => [categoria, groupCategory(list)]),
+  );
 
   return {
     async getById(id) {
@@ -84,13 +117,16 @@ export function createMemoryCatalogRepository(products: readonly Product[]): Cat
 
     async search(query: CatalogSearchQuery): Promise<CatalogSearchResult> {
       const { categoria, tokens, limite, offset } = normalizeSearchQuery(query);
-      const candidates = byCategory.get(categoria) ?? [];
-      const matches =
-        tokens.length === 0
-          ? candidates
-          : candidates.filter(({ text }) => tokens.every((token) => matchesToken(text, token)));
+      const matches: IndexedProduct[][] = [];
+      for (const { members } of groupsByCategory.get(categoria) ?? []) {
+        const found =
+          tokens.length === 0
+            ? members
+            : members.filter(({ text }) => tokens.every((token) => matchesToken(text, token)));
+        if (found.length > 0) matches.push(found);
+      }
       return {
-        produtos: matches.slice(offset, offset + limite).map(({ product }) => product),
+        produtos: matches.slice(offset, offset + limite).flat().map(({ product }) => product),
         total: matches.length,
         limite,
         offset,
