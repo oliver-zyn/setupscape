@@ -24,3 +24,11 @@ export function preloadModels(models: readonly (ModelEntry | null)[]): void {
     }
   }
 }
+
+/**
+ * Tira o GLB do cache, com o erro junto: a próxima montagem baixa de novo.
+ * Sem isso, uma falha de rede passageira ficaria guardada para sempre.
+ */
+export function clearModelGltf(url: string): void {
+  useGLTF.clear(url);
+}

@@ -1,0 +1,191 @@
+import type { PublicProduct } from "@/lib/catalog/api";
+import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
+import { SCALE_MAX, SCALE_MIN } from "@/lib/models/contract";
+import type { ModelEntry, ModelManifest } from "@/lib/models/manifest";
+import {
+  acceptsColor,
+  findModel,
+  resolvePartVisibility,
+  resolveScale,
+  type ModelParams,
+} from "@/lib/models/params";
+import type { SlotAnchor, Vec3 } from "./anchors";
+import type { Scene, SceneItem } from "./schema";
+import type { SlotId } from "./slots";
+
+/** Peça já carregada pelo id; `undefined` enquanto não chega do catálogo. */
+export type ProductLookup = (produtoId: string) => PublicProduct | undefined;
+
+/** Caixa genérica no lugar de uma peça sem modelo. */
+export interface BoxBody {
+  kind: "box";
+  /** Largura (X), altura (Y) e profundidade (Z), em metros. */
+  size: Vec3;
+  /** Centro da caixa em relação à origem da peça (o ponto de apoio). */
+  center: Vec3;
+  /** Sempre a cor da categoria (`CATEGORIES[...].boxColor`). */
+  color: string;
+}
+
+/** Modelo do manifesto com os parâmetros já resolvidos. */
+export interface ModelBody {
+  kind: "model";
+  model: ModelEntry;
+  /** Cor do `paint_main`; `undefined` mantém a do GLB. */
+  color: string | undefined;
+  /** Escala por eixo, só nos `scale_axes` e dentro da faixa do contrato. */
+  scale: Vec3;
+  /** Visibilidade de cada parte `part_*` do modelo. */
+  parts: Readonly<Record<string, boolean>>;
+  /** Aparece enquanto o GLB carrega e se ele falhar. */
+  fallback: BoxBody;
+  /** Peças presas a encaixes deste modelo, sem herdar a escala dele. */
+  attachments: readonly SocketAttachment[];
+}
+
+export type ItemBody = ModelBody | BoxBody;
+
+/** Peça posta num empty `socket_*` do modelo que a segura (a GPU no gabinete). */
+export interface SocketAttachment {
+  key: string;
+  socket: string;
+  rotationY: number;
+  body: ItemBody;
+}
+
+/** Uma instância a desenhar, com a origem (ponto de apoio) em `position`. */
+export interface AssembledItem {
+  /** Estável entre montagens: serve de `key` no React. */
+  key: string;
+  /** Slot da cena de onde a peça veio. */
+  slot: SlotId;
+  position: Vec3;
+  /** Giro em torno de Y, em radianos (0 = frente para +Z). */
+  rotationY: number;
+  /** Espelha o grupo em X (`scale.x = -1`), como o gabinete com a GPU. */
+  mirrorX: boolean;
+  body: ItemBody;
+}
+
+/** Categorias com algo a desenhar; as outras peças do PC só ficam na lista. */
+export type DrawnCategory = Exclude<CategoryId, "cpu" | "ram" | "storage" | "psu">;
+
+export type ItemOf<S extends SceneItem["slot"]> = Extract<SceneItem, { slot: S }>;
+
+/**
+ * Caixa genérica de cada categoria, nas medidas aproximadas do modelo-base
+ * (a escala do catálogo vale sobre elas, como nos modelos).
+ */
+const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
+  pc_case: [0.21, 0.45, 0.45],
+  gpu: [0.3, 0.041, 0.12],
+  monitor: [0.615, 0.466, 0.06],
+  keyboard: [0.44, 0.03, 0.13],
+  mouse: [0.065, 0.04, 0.125],
+  chair: [0.62, 1.2, 0.62],
+  headset: [0.19, 0.2, 0.16],
+  lamp: [0.197, 0.45, 0.155],
+  plant: [0.24, 0.24, 0.24],
+  poster: [0.3, 0.42, 0.02],
+};
+
+/** Medidas da caixa da categoria sem escala, para a peça que ainda não existe. */
+export function boxSizeOf(categoria: DrawnCategory): Vec3 {
+  return BOX_SIZES[categoria];
+}
+
+/** Largura, altura e profundidade já escaladas. */
+export function sizeOf(body: ItemBody): Vec3 {
+  if (body.kind === "box") {
+    return body.size;
+  }
+  const { x, y, z } = body.model.dimensions_m;
+  return [x * body.scale[0], y * body.scale[1], z * body.scale[2]];
+}
+
+export function findItem<S extends SceneItem["slot"]>(
+  scene: Scene,
+  slot: S,
+): ItemOf<S> | undefined {
+  return scene.itens.find((item): item is ItemOf<S> => item.slot === slot);
+}
+
+/** A peça, se carregada e da categoria esperada. */
+export function productOf(
+  lookup: ProductLookup,
+  produtoId: string,
+  categoria: DrawnCategory,
+): PublicProduct | undefined {
+  const product = lookup(produtoId);
+  return product?.categoria === categoria ? product : undefined;
+}
+
+/**
+ * Modelo do manifesto, se existir e for da mesma categoria da peça; senão a
+ * caixa da categoria. A cor da cena já vem em `params.cor`.
+ */
+export function resolveBody(
+  categoria: DrawnCategory,
+  modelId: string | null,
+  params: ModelParams,
+  manifest: ModelManifest | null,
+): ItemBody {
+  const box = genericBox(categoria, params.escala);
+  const model = findModel(manifest, modelId);
+  if (!model || model.category !== categoria) {
+    return box;
+  }
+  return {
+    kind: "model",
+    model,
+    color: acceptsColor(model) ? params.cor : undefined,
+    scale: resolveScale(model, params.escala),
+    parts: resolvePartVisibility(model, params.partes),
+    fallback: box,
+    attachments: [],
+  };
+}
+
+/**
+ * Caixa da categoria, na cor da categoria, com a escala do catálogo em todos
+ * os eixos (sem `scale_axes`, não há eixo proibido).
+ */
+function genericBox(categoria: DrawnCategory, escala: ModelParams["escala"]): BoxBody {
+  const [width, height, depth] = BOX_SIZES[categoria];
+  const size: Vec3 = [
+    width * clampScale(escala?.x),
+    height * clampScale(escala?.y),
+    depth * clampScale(escala?.z),
+  ];
+  // A GPU tem a origem no suporte traseiro, na face das ventoinhas: a placa
+  // corre para +X e a espessura para +Y.
+  const centerX = categoria === "gpu" ? size[0] / 2 : 0;
+  return {
+    kind: "box",
+    size,
+    center: [centerX, size[1] / 2, 0],
+    color: CATEGORIES[categoria].boxColor,
+  };
+}
+
+function clampScale(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) {
+    return 1;
+  }
+  return Math.min(SCALE_MAX, Math.max(SCALE_MIN, value));
+}
+
+/** A cor escolhida na cena manda sobre a do catálogo. */
+export function withColor(params: ModelParams, cor: string | undefined): ModelParams {
+  return cor === undefined ? params : { ...params, cor };
+}
+
+export function placed(
+  key: string,
+  slot: SlotId,
+  anchor: SlotAnchor,
+  body: ItemBody,
+  { mirrorX = false }: { mirrorX?: boolean } = {},
+): AssembledItem {
+  return { key, slot, position: anchor.position, rotationY: anchor.rotationY, mirrorX, body };
+}

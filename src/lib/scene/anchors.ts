@@ -1,4 +1,3 @@
-import type { Scene } from "./schema";
 import { SLOT_GROUPS, type SlotId } from "./slots";
 
 /** Ponto no sistema do site: Y para cima, frente para +Z, em metros. */
@@ -18,7 +17,7 @@ export interface SlotAnchor {
   surface: AnchorSurface;
 }
 
-/** Uma ou mais posições por slot, na ordem em que os itens ocupam. */
+/** Uma ou mais posições por slot (nos extras, uma por superfície). */
 type SlotAnchorList = readonly [SlotAnchor, ...SlotAnchor[]];
 
 /** Mesa de referência `desk_120`, com a origem no centro da base, no chão. */
@@ -53,10 +52,39 @@ const onDesk = (x: number, z: number): SlotAnchor => ({
   surface: "desk",
 });
 
+/** Ordem em que o marcador dos extras visita as superfícies livres. */
+export const EXTRA_SURFACE_ORDER = ["desk", "floor", "wall"] as const satisfies readonly AnchorSurface[];
+
+/**
+ * Encaixe dos extras por superfície (`EXTRA_SURFACES` de `edit.ts`): o
+ * encaixe livre da mesa, o chão à direita da mesa (planta) e a parede de
+ * fundo (pôster, com a borda de baixo a 1,30 m).
+ */
+export const EXTRA_ANCHORS: Readonly<Record<AnchorSurface, SlotAnchor>> = {
+  desk: onDesk(-0.48, -0.12),
+  // À direita da mesa: à esquerda, a cadeira esconde a planta na vista 3/4.
+  floor: { position: [0.85, 0, -0.1], rotationY: 0, surface: "floor" },
+  wall: { position: [-0.5, 1.3, ROOM.backWallZ], rotationY: 0, surface: "wall" },
+};
+
+/** Extra da mesa que não cabe à esquerda do(s) monitor(es): frente à esquerda do tampo. */
+export const EXTRA_DESK_FRONT_ANCHOR: SlotAnchor = onDesk(-0.48, 0.12);
+
+/**
+ * Gabinete que não cabe à direita do(s) monitor(es): no chão, embaixo do lado
+ * direito da mesa, entre os pés (face interna em x = 0,525) e a parede de
+ * fundo. A GPU vai junto, no mesmo encaixe do gabinete.
+ */
+export const PC_FLOOR_ANCHOR: SlotAnchor = {
+  position: [0.4, 0, -0.05],
+  rotationY: 0,
+  surface: "floor",
+};
+
 /**
  * Posição de cada slot com a origem da mesa em (0, 0, 0). Os encaixes da mesa
- * seguem a tabela "Contrato com o site" do STYLE_KIT; os extras são o encaixe
- * livre da mesa, o chão à esquerda (planta) e a parede de fundo (pôster).
+ * seguem a tabela "Contrato com o site" do STYLE_KIT; os extras vêm de
+ * `EXTRA_ANCHORS`, na ordem de `EXTRA_SURFACE_ORDER`.
  */
 export const SLOT_ANCHORS: Readonly<Record<SlotId, SlotAnchorList>> = {
   pc: [onDesk(0.45, -0.05)],
@@ -64,11 +92,7 @@ export const SLOT_ANCHORS: Readonly<Record<SlotId, SlotAnchorList>> = {
   teclado: [onDesk(-0.08, 0.15)],
   mouse: [onDesk(0.28, 0.15)],
   cadeira: [{ position: [0, 0, 0.55], rotationY: Math.PI, surface: "floor" }],
-  extra: [
-    onDesk(-0.48, -0.12),
-    { position: [-0.85, 0, -0.1], rotationY: 0, surface: "floor" },
-    { position: [-0.5, 1.3, ROOM.backWallZ], rotationY: 0, surface: "wall" },
-  ],
+  extra: [EXTRA_ANCHORS.desk, EXTRA_ANCHORS.floor, EXTRA_ANCHORS.wall],
 };
 
 export interface MarkerPlacement {
@@ -79,27 +103,18 @@ export interface MarkerPlacement {
 type SlotGroup = (typeof SLOT_GROUPS)[number];
 
 /**
- * Onde fica o marcador de um grupo: na média das próximas posições livres dos
- * seus slots (teclado e mouse ficam entre os dois encaixes). Slot cheio marca
- * a última posição, onde a pessoa troca o item.
+ * Onde fica o marcador de um grupo: na média dos encaixes dos seus slots
+ * (teclado e mouse ficam entre os dois). Os encaixes vêm da cena montada,
+ * com o lugar onde cada peça está ou entraria.
  */
 export function getSlotGroupMarker(
   group: SlotGroup,
-  scene: Scene,
+  slotAnchors: Readonly<Record<SlotId, SlotAnchor>>,
 ): MarkerPlacement {
-  const positions = group.slots.map(
-    (slot) => nextFreeAnchor(slot, scene).position,
-  );
   return {
-    position: averagePosition(positions),
-    surface: nextFreeAnchor(group.slots[0], scene).surface,
+    position: averagePosition(group.slots.map((slot) => slotAnchors[slot].position)),
+    surface: slotAnchors[group.slots[0]].surface,
   };
-}
-
-function nextFreeAnchor(slot: SlotId, scene: Scene): SlotAnchor {
-  const anchors = SLOT_ANCHORS[slot];
-  const used = scene.itens.filter((item) => item.slot === slot).length;
-  return anchors[Math.min(used, anchors.length - 1)] ?? anchors[0];
 }
 
 function averagePosition(positions: readonly Vec3[]): Vec3 {

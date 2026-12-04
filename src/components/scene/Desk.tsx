@@ -31,7 +31,7 @@ export function Desk({ model, frameColor }: DeskProps) {
   return (
     <ModelInstance
       model={model}
-      params={{ cor: frameColor }}
+      color={frameColor}
       fallback={<BoxDesk frameColor={frameColor} />}
     />
   );

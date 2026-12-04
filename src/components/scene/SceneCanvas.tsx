@@ -5,10 +5,12 @@ import { useEffect, type ReactNode } from "react";
 import { NeutralToneMapping } from "three";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { findModel } from "@/lib/models/params";
+import type { AssembledItem } from "@/lib/scene/assembly";
 import type { Scene } from "@/lib/scene/schema";
 import { CAMERA_VIEWS, type CameraViewId } from "./camera";
 import { Desk } from "./Desk";
 import { FixedCamera } from "./FixedCamera";
+import { SceneItems } from "./items/SceneItems";
 import { preloadModels } from "./models/gltf";
 import { Room } from "./Room";
 import { SceneLights } from "./SceneLights";
@@ -29,19 +31,22 @@ export interface SceneCanvasProps {
   view: CameraViewId;
   /** Manifesto dos GLBs lido no servidor; `null` deixa tudo em caixas. */
   manifest: ModelManifest | null;
+  /** Peças escolhidas, montadas por `assembleScene` com o mesmo manifesto. */
+  items: readonly AssembledItem[];
   /** Camadas extras dentro do canvas, como os marcadores da edição. */
   children?: ReactNode;
 }
 
 /**
- * A cena 3D somente leitura: quarto e mesa lidos do objeto Scene, com os
- * modelos do manifesto. Sem `children`, serve ao link público e à captura do
- * card.
+ * A cena 3D somente leitura: quarto, mesa e peças lidos do objeto Scene, com
+ * os modelos do manifesto. Sem `children`, serve ao link público e à captura
+ * do card.
  */
 export function SceneCanvas({
   scene,
   view,
   manifest,
+  items,
   children,
 }: SceneCanvasProps) {
   const roomModel = findModel(manifest, scene.quarto.modelo);
@@ -65,6 +70,7 @@ export function SceneCanvas({
       <SceneLights />
       <Room model={roomModel} wallColor={scene.quarto.cor_parede} />
       <Desk model={deskModel} frameColor={scene.mesa.cor} />
+      <SceneItems items={items} />
       {children}
     </Canvas>
   );

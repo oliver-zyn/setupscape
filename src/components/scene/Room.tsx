@@ -23,7 +23,7 @@ export function Room({ model, wallColor }: RoomProps) {
   return (
     <ModelInstance
       model={model}
-      params={{ cor: wallColor }}
+      color={wallColor}
       castShadow={false}
       fallback={<PlaneRoom wallColor={wallColor} />}
     />

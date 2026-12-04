@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModelEntry } from "@/lib/models/manifest";
-import { DRACO_DECODER_PATH, preloadModels } from "./gltf";
+import { clearModelGltf, DRACO_DECODER_PATH, preloadModels } from "./gltf";
 
 const preload = vi.hoisted(() => vi.fn());
+const clear = vi.hoisted(() => vi.fn());
 vi.mock("@react-three/drei", () => ({
-  useGLTF: Object.assign(vi.fn(), { preload }),
+  useGLTF: Object.assign(vi.fn(), { preload, clear }),
 }));
 
 const THREE_DRACO_DIR = path.join(
@@ -35,6 +36,14 @@ function model(id: string): ModelEntry {
 
 afterEach(() => {
   preload.mockReset();
+  clear.mockReset();
+});
+
+describe("clearModelGltf", () => {
+  it("tira do cache do useGLTF só o GLB dado", () => {
+    clearModelGltf("/models/pc_case_mid.glb");
+    expect(clear.mock.calls).toEqual([["/models/pc_case_mid.glb"]]);
+  });
 });
 
 describe("preloadModels", () => {

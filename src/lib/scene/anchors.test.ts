@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   DESK,
+  EXTRA_ANCHORS,
+  EXTRA_DESK_FRONT_ANCHOR,
+  EXTRA_SURFACE_ORDER,
   getSlotGroupMarker,
+  PC_FLOOR_ANCHOR,
   ROOM,
   SLOT_ANCHORS,
   type SlotAnchor,
   type Vec3,
 } from "@/lib/scene/anchors";
-import { createEmptyScene, type Scene, type SceneItem } from "@/lib/scene/schema";
-import { SLOT_GROUPS, SLOT_IDS, SLOTS, type SlotGroupId } from "@/lib/scene/slots";
+import { SLOT_GROUPS, SLOT_IDS, SLOTS, type SlotGroupId, type SlotId } from "@/lib/scene/slots";
 
 /** Tabela "Contrato com o site" do STYLE_KIT. */
 const STYLE_KIT_SOCKETS = {
@@ -40,10 +43,6 @@ function extraAnchor(index: number): SlotAnchor {
     throw new Error(`extra ${index} não tem posição`);
   }
   return anchor;
-}
-
-function sceneWith(itens: SceneItem[]): Scene {
-  return { ...createEmptyScene(), itens };
 }
 
 function group(id: SlotGroupId) {
@@ -104,13 +103,14 @@ describe("âncoras dos slots", () => {
     expect(Math.abs(x)).toBeLessThan(DESK.width / 2);
   });
 
-  it("põe o segundo extra no chão, à esquerda da mesa e dentro do quarto", () => {
+  it("põe o segundo extra no chão, à direita da mesa e dentro do quarto", () => {
     const plant = extraAnchor(1);
-    const [x, y] = plant.position;
+    const [x, y, z] = plant.position;
     expect(plant.surface).toBe("floor");
     expect(y).toBe(0);
-    expect(x).toBeLessThan(-DESK.width / 2);
-    expect(x).toBeGreaterThan(ROOM.leftWallX);
+    expect(x).toBeGreaterThan(DESK.width / 2);
+    expect(x).toBeLessThan(ROOM.leftWallX + ROOM.width);
+    expect(z).toBeGreaterThan(ROOM.backWallZ);
   });
 
   it("encosta o pôster na parede de fundo, acima e à esquerda do monitor", () => {
@@ -159,50 +159,89 @@ describe("quarto", () => {
   });
 });
 
+describe("encaixes dos extras por superfície", () => {
+  it("põe cada superfície no seu encaixe, na ordem mesa, chão e parede", () => {
+    expect(EXTRA_SURFACE_ORDER).toEqual(["desk", "floor", "wall"]);
+    for (const surface of EXTRA_SURFACE_ORDER) {
+      expect(EXTRA_ANCHORS[surface].surface).toBe(surface);
+    }
+    expect(SLOT_ANCHORS.extra).toEqual(EXTRA_SURFACE_ORDER.map((surface) => EXTRA_ANCHORS[surface]));
+  });
+
+  it("deixa o chão à direita da mesa, em (0,85, 0, -0,10)", () => {
+    expectPosition(EXTRA_ANCHORS.floor.position, [0.85, 0, -0.1]);
+  });
+
+  it("tem a frente à esquerda da mesa para o extra que não cabe ao lado do monitor", () => {
+    expect(EXTRA_DESK_FRONT_ANCHOR.surface).toBe("desk");
+    expect(EXTRA_DESK_FRONT_ANCHOR.rotationY).toBe(0);
+    expectPosition(EXTRA_DESK_FRONT_ANCHOR.position, [-0.48, 0.75, 0.12]);
+  });
+});
+
+describe("gabinete no chão", () => {
+  /** Face interna dos pés da desk_120 (LEG_INSET 0,03 + LEG_SIZE 0,045). */
+  const LEG_INNER_X = DESK.width / 2 - 0.03 - 0.045;
+
+  it("fica em (0,40, 0, -0,05), no chão e sem giro", () => {
+    expectPosition(PC_FLOOR_ANCHOR.position, [0.4, 0, -0.05]);
+    expect(PC_FLOOR_ANCHOR.surface).toBe("floor");
+    expect(PC_FLOOR_ANCHOR.rotationY).toBe(0);
+  });
+
+  it("fica embaixo do lado direito da mesa, com o gabinete de 0,21 m entre os pés", () => {
+    const [x, , z] = PC_FLOOR_ANCHOR.position;
+    expect(x).toBeGreaterThan(0);
+    expect(x + 0.21 / 2).toBeLessThanOrEqual(LEG_INNER_X - 0.02 + 1e-9);
+    expect(z).toBe(SLOT_ANCHORS.pc[0].position[2]);
+    expect(z - 0.45 / 2).toBeGreaterThan(ROOM.backWallZ);
+  });
+});
+
 describe("getSlotGroupMarker", () => {
+  const FIXED: Record<SlotId, SlotAnchor> = {
+    pc: firstAnchor("pc"),
+    monitor: firstAnchor("monitor"),
+    teclado: firstAnchor("teclado"),
+    mouse: firstAnchor("mouse"),
+    cadeira: firstAnchor("cadeira"),
+    extra: EXTRA_ANCHORS.desk,
+  };
+
   it("marca os grupos de um slot na posição do slot", () => {
-    const scene = createEmptyScene();
     for (const id of ["pc", "monitor", "cadeira"] as const) {
-      const marker = getSlotGroupMarker(group(id), scene);
+      const marker = getSlotGroupMarker(group(id), FIXED);
       expectPosition(marker.position, STYLE_KIT_SOCKETS[id]);
       expect(marker.surface).toBe(firstAnchor(id).surface);
     }
   });
 
   it("marca teclado e mouse entre os dois encaixes", () => {
-    const marker = getSlotGroupMarker(group("perifericos"), createEmptyScene());
+    const marker = getSlotGroupMarker(group("perifericos"), FIXED);
     expectPosition(marker.position, [0.1, 0.75, 0.15]);
     expect(marker.surface).toBe("desk");
   });
 
-  it("marca a primeira posição livre dos extras", () => {
-    const extra = (produto_id: string): SceneItem => ({ slot: "extra", produto_id });
-    const markerWith = (count: number) =>
-      getSlotGroupMarker(
-        group("extras"),
-        sceneWith(Array.from({ length: count }, (_, index) => extra(`extra-${index}`))),
-      );
-
-    expectPosition(markerWith(0).position, SOCKET_EXTRA);
-    expect(markerWith(1)).toEqual({ position: extraAnchor(1).position, surface: "floor" });
-    expect(markerWith(2)).toEqual({ position: extraAnchor(2).position, surface: "wall" });
-    expect(markerWith(3)).toEqual(markerWith(2));
+  it("segue os encaixes que a cena montada passa, com a superfície deles", () => {
+    const moved = { ...FIXED, pc: PC_FLOOR_ANCHOR, extra: EXTRA_DESK_FRONT_ANCHOR };
+    expect(getSlotGroupMarker(group("pc"), moved)).toEqual({
+      position: PC_FLOOR_ANCHOR.position,
+      surface: "floor",
+    });
+    expect(getSlotGroupMarker(group("extras"), moved)).toEqual({
+      position: EXTRA_DESK_FRONT_ANCHOR.position,
+      surface: "desk",
+    });
+    expect(getSlotGroupMarker(group("extras"), { ...FIXED, extra: EXTRA_ANCHORS.wall })).toEqual({
+      position: EXTRA_ANCHORS.wall.position,
+      surface: "wall",
+    });
   });
 
-  it("mantém teclado e mouse entre os encaixes com um ou os dois já ocupados", () => {
-    const between: Vec3 = [0.1, 0.75, 0.15];
-    const keyboardOnly = sceneWith([{ slot: "teclado", produto_id: "teclado-a" }]);
-    const both = sceneWith([
-      { slot: "teclado", produto_id: "teclado-a" },
-      { slot: "mouse", produto_id: "mouse-a" },
-    ]);
-    expectPosition(getSlotGroupMarker(group("perifericos"), keyboardOnly).position, between);
-    expectPosition(getSlotGroupMarker(group("perifericos"), both).position, between);
-  });
-
-  it("não muda o marcador por itens de outros slots", () => {
-    const scene = sceneWith([{ slot: "pc", produto_id: "gabinete", config: {} }]);
-    expectPosition(getSlotGroupMarker(group("extras"), scene).position, SOCKET_EXTRA);
-    expectPosition(getSlotGroupMarker(group("pc"), scene).position, STYLE_KIT_SOCKETS.pc);
+  it("não muda os outros marcadores quando o PC e os extras mudam de lugar", () => {
+    const moved = { ...FIXED, pc: PC_FLOOR_ANCHOR, extra: EXTRA_ANCHORS.floor };
+    for (const id of ["monitor", "perifericos", "cadeira"] as const) {
+      expect(getSlotGroupMarker(group(id), moved)).toEqual(getSlotGroupMarker(group(id), FIXED));
+    }
   });
 });

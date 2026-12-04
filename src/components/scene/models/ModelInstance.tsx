@@ -15,25 +15,29 @@ import {
   disposeModelInstance,
 } from "@/lib/models/instance";
 import type { ModelEntry } from "@/lib/models/manifest";
-import {
-  acceptsColor,
-  modelUrl,
-  resolvePartVisibility,
-  resolveScale,
-  type ModelParams,
-} from "@/lib/models/params";
+import { acceptsColor, modelUrl } from "@/lib/models/params";
+import type { Vec3 } from "@/lib/scene/anchors";
 import { useModelGltf } from "./gltf";
 import { ModelErrorBoundary } from "./ModelErrorBoundary";
 
 export interface ModelInstanceProps {
   /** Entrada do manifesto (`findModel`); `null` mostra o substituto. */
   model: ModelEntry | null;
-  /** Cor do `paint_main`, escala por eixo e partes visíveis. */
-  params?: ModelParams;
+  /** Cor do `paint_main`; sem ela, a do GLB. Ignorada se o modelo não aceita cor. */
+  color?: string;
+  /** Escala por eixo já resolvida (`resolveScale`). */
+  scale?: Vec3;
+  /** Visibilidade das partes `part_*` já resolvida (`resolvePartVisibility`). */
+  parts?: Readonly<Record<string, boolean>>;
   /** Aparece sem modelo, enquanto o GLB carrega e se ele falhar. */
   fallback: ReactNode;
   /** Falso para peças que só recebem sombra, como o quarto. */
   castShadow?: boolean;
+  /**
+   * Peças presas a encaixes do modelo (`SocketMount`): aparecem só com o GLB
+   * carregado, fora da escala dele, e a falha do GLB fica com este boundary.
+   */
+  children?: ReactNode;
 }
 
 /**
@@ -44,50 +48,71 @@ export interface ModelInstanceProps {
  */
 export function ModelInstance({
   model,
-  params,
+  color,
+  scale = UNIT_SCALE,
+  parts = NO_PARTS,
   fallback,
   castShadow = true,
+  children,
 }: ModelInstanceProps) {
   if (!model) {
     return fallback;
   }
   return (
-    <ModelErrorBoundary key={model.id} modelId={model.id} fallback={fallback}>
+    <ModelErrorBoundary
+      key={model.id}
+      modelId={model.id}
+      url={modelUrl(model)}
+      fallback={fallback}
+    >
       <Suspense fallback={fallback}>
-        <LoadedModel model={model} params={params} castShadow={castShadow} />
+        <LoadedModel
+          model={model}
+          color={color}
+          scale={scale}
+          parts={parts}
+          castShadow={castShadow}
+        >
+          {children}
+        </LoadedModel>
       </Suspense>
     </ModelErrorBoundary>
   );
 }
 
+const UNIT_SCALE: Vec3 = [1, 1, 1];
+const NO_PARTS: Readonly<Record<string, boolean>> = {};
+
 interface LoadedModelProps {
   model: ModelEntry;
-  params: ModelParams | undefined;
+  color: string | undefined;
+  scale: Vec3;
+  parts: Readonly<Record<string, boolean>>;
   castShadow: boolean;
+  children: ReactNode;
 }
 
-function LoadedModel({ model, params, castShadow }: LoadedModelProps) {
+function LoadedModel({ model, color, scale, parts, castShadow, children }: LoadedModelProps) {
   const { scene } = useModelGltf(modelUrl(model));
   const invalidate = useThree((state) => state.invalidate);
   const instance = useMemo(
     () => createModelInstance(scene, { castShadow }),
     [scene, castShadow],
   );
-  const color = acceptsColor(model) ? params?.cor : undefined;
-  const partes = params?.partes;
+  const paint = acceptsColor(model) ? color : undefined;
 
   useEffect(() => () => disposeModelInstance(instance), [instance]);
 
   useLayoutEffect(() => {
-    applyPaintColor(instance, color);
-    applyPartVisibility(instance.root, resolvePartVisibility(model, partes));
+    applyPaintColor(instance, paint);
+    applyPartVisibility(instance.root, parts);
     invalidate();
-  }, [instance, model, color, partes, invalidate]);
+  }, [instance, paint, parts, invalidate]);
 
   return (
-    <primitive
-      object={instance.root}
-      scale={resolveScale(model, params?.escala)}
-    />
+    <>
+      <primitive object={instance.root} scale={scale} />
+      {children}
+    </>
   );
 }

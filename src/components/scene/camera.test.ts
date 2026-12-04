@@ -1,7 +1,16 @@
 import { PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
-import { DESK, ROOM, SLOT_ANCHORS, type Vec3 } from "@/lib/scene/anchors";
-import { createEmptyScene, type Scene } from "@/lib/scene/schema";
+import type { PublicProduct } from "@/lib/catalog/api";
+import {
+  DESK,
+  EXTRA_DESK_FRONT_ANCHOR,
+  PC_FLOOR_ANCHOR,
+  ROOM,
+  SLOT_ANCHORS,
+  type Vec3,
+} from "@/lib/scene/anchors";
+import { assembleScene } from "@/lib/scene/assembly";
+import { createEmptyScene, type SceneItem } from "@/lib/scene/schema";
 import { SLOT_IDS } from "@/lib/scene/slots";
 import {
   applyPose,
@@ -17,7 +26,7 @@ import {
   type CameraPose,
   type CameraView,
 } from "./camera";
-import { buildSlotMarkers } from "./markers";
+import { buildSlotMarkers, type MarkerLayout } from "./markers";
 
 const view: CameraView = {
   id: "frontal",
@@ -27,6 +36,46 @@ const view: CameraView = {
   fov: 40,
   minHorizontalFov: 60,
 };
+
+/** Peças em caixa (sem manifesto), só para mover os marcadores. */
+const MARKER_PRODUCTS = new Map(
+  (
+    [
+      ["gabinete", "pc_case", {}],
+      ["monitor-27", "monitor", {}],
+      ["monitor-32", "monitor", { escala: { x: 1.19, y: 1.19 } }],
+      ["luminaria", "lamp", {}],
+      ["planta", "plant", {}],
+    ] as const
+  ).map(([id, categoria, params_3d]): [string, PublicProduct] => [
+    id,
+    { id, categoria, nome: id, marca: "Marca", specs: {}, modelo_3d_id: null, params_3d },
+  ]),
+);
+
+/**
+ * O marcador dos extras passa por mesa (atrás e na frente), chão e parede; o
+ * do monitor sobe com um de 32"; o do PC sobe acima do gabinete na mesa e
+ * desce para o chão.
+ */
+const MARKER_SCENES: SceneItem[][] = [
+  [],
+  [
+    { slot: "pc", produto_id: "gabinete", config: {} },
+    { slot: "monitor", produto_id: "monitor-27", quantidade: 1 },
+    { slot: "extra", produto_id: "luminaria" },
+  ],
+  [
+    { slot: "pc", produto_id: "gabinete", config: {} },
+    { slot: "monitor", produto_id: "monitor-32", quantidade: 1 },
+    { slot: "extra", produto_id: "luminaria" },
+    { slot: "extra", produto_id: "planta" },
+  ],
+  [
+    { slot: "pc", produto_id: "gabinete", config: {} },
+    { slot: "monitor", produto_id: "monitor-27", quantidade: 2 },
+  ],
+];
 
 const FRONTAL = CAMERA_VIEWS.frontal;
 const THREE_QUARTER = CAMERA_VIEWS.tres_quartos;
@@ -225,19 +274,16 @@ describe("CAMERA_VIEWS", () => {
         (sz * DESK.depth) / 2,
       ]),
     );
-    const anchorPoints: Vec3[] = SLOT_IDS.flatMap((slot) =>
-      SLOT_ANCHORS[slot].map((anchor) => anchor.position),
+    const anchorPoints: Vec3[] = [
+      ...SLOT_IDS.flatMap((slot) => SLOT_ANCHORS[slot].map((anchor) => anchor.position)),
+      PC_FLOOR_ANCHOR.position,
+      EXTRA_DESK_FRONT_ANCHOR.position,
+    ];
+    const layouts: MarkerLayout[] = MARKER_SCENES.map((itens) =>
+      assembleScene({ ...createEmptyScene(), itens }, (id) => MARKER_PRODUCTS.get(id), null),
     );
-    /** Cenas com 0, 1 e 2 extras: o marcador dos extras passa por mesa, chão e parede. */
-    const scenes: Scene[] = [0, 1, 2].map((count) => ({
-      ...createEmptyScene(),
-      itens: Array.from({ length: count }, (_, index) => ({
-        slot: "extra" as const,
-        produto_id: `extra-${index}`,
-      })),
-    }));
-    const labelPoints: Vec3[] = scenes.flatMap((scene) =>
-      buildSlotMarkers(scene).map((marker) => marker.labelPosition),
+    const labelPoints: Vec3[] = layouts.flatMap((layout) =>
+      buildSlotMarkers(layout).map((marker) => marker.labelPosition),
     );
 
     it.each(CANVAS_SIZES)(

@@ -48,6 +48,11 @@
   font-weight: 600;
 }
 
+/* Grupo preenchido: só o nome; a marca de pronto fica para a cena estreita. */
+.label[data-filled="true"] .icon {
+  display: none;
+}
+
 .label[data-active="true"] {
   border-color: transparent;
   background: var(--marker-accent);
@@ -67,10 +72,17 @@
     0 0 0 6px #ffffff;
 }
 
-/* Cena estreita (celular): só o "+", e o texto aparece no marcador ativo. */
+/*
+ * Cena estreita (celular): só o "+" (ou a marca de pronto do grupo
+ * preenchido), e o texto aparece no marcador ativo.
+ */
 @container (max-width: 36rem) {
   .label:not([data-active="true"]) {
     padding: 0;
+  }
+
+  .label[data-filled="true"]:not([data-active="true"]) .icon {
+    display: inline;
   }
 
   .label:not([data-active="true"]) .text {

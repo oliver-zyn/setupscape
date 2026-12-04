@@ -35,7 +35,7 @@ export function SlotLabels({
 }: SlotLabelsProps) {
   return (
     <div className={styles.layer} style={LAYER_STYLE}>
-      {markers.map(({ groupId, label }) => {
+      {markers.map(({ groupId, label, actionLabel, filled }) => {
         const point = points[groupId];
         if (!point) {
           return null;
@@ -53,6 +53,8 @@ export function SlotLabels({
             className={styles.label}
             style={{ left: point.x, top: point.y }}
             data-active={isActive(groupId)}
+            data-filled={filled}
+            aria-label={actionLabel}
             aria-current={groupId === selectedGroup ? "true" : undefined}
             aria-controls={panelId}
             onClick={() => onSelect(groupId)}
@@ -62,7 +64,7 @@ export function SlotLabels({
             onBlur={() => onFocusChange(groupId, false)}
           >
             <span className={styles.icon} aria-hidden="true">
-              +
+              {filled ? "✓" : "+"}
             </span>
             <span className={styles.text}>{label}</span>
           </button>
