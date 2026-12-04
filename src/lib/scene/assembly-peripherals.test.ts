@@ -7,7 +7,10 @@ import { CATALOG_DIR, MANUAL_FILE } from "@/lib/catalog/files";
 import { CatalogFileSchema } from "@/lib/catalog/product";
 import { KEYBOARD_LAYOUTS, keyboardModelId } from "@/lib/models/keyboard-layouts";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
-import { DESK, DESK_ANCHORS, SLOT_ANCHORS, type Vec3 } from "./anchors";
+import {
+  DESK_ANCHORS,
+  type Vec3,
+} from "./anchors";
 import { assembleScene, sizeOf, type AssembledItem, type AssembledScene } from "./assembly";
 import { placed, resolveBody } from "./assembly-body";
 import {
@@ -18,7 +21,13 @@ import {
   overlaps,
   raiseOverDeskmat,
 } from "./assembly-peripherals";
-import { DESK_LAYOUTS, DESK_MODEL_IDS, mainTopRect, type TopRect } from "./desks";
+import {
+  DESK_LAYOUTS,
+  DESK_MODEL_IDS,
+  DESK_TOP_Y,
+  mainTopRect,
+  type TopRect,
+} from "./desks";
 import { createEmptyScene, parseScene, type Scene, type SceneItem } from "./schema";
 
 const EPS = 1e-6;
@@ -149,18 +158,18 @@ describe("assembleScene: onde fica o tapete", () => {
     const assembled = assemble(FULL_KEYBOARD, mouse);
     expect(assembled.items.map((item) => item.key)).toEqual(["teclado", "mouse"]);
     for (const item of assembled.items) {
-      expect(item.position[1]).toBe(DESK.topHeight);
+      expect(item.position[1]).toBe(DESK_TOP_Y);
     }
-    expect(assembled.slotAnchors.tapete).toEqual(SLOT_ANCHORS.tapete[0]);
+    expect(assembled.slotAnchors.tapete).toEqual(DESK_ANCHORS.desk_120.deskmat);
   });
 
   it("o mousepad fica sob o mouse, no socket_mouse com o teclado completo", () => {
     const assembled = assemble(FULL_KEYBOARD, mouse, mat("mousepad-25x21-preto"));
     const pad = drawn(assembled, "tapete");
-    expect(pad.position).toEqual(SLOT_ANCHORS.mouse[0].position);
+    expect(pad.position).toEqual(DESK_ANCHORS.desk_120.mouse.position);
     expect(assembled.slotAnchors.tapete.position).toEqual(pad.position);
-    expect(drawn(assembled, "mouse").position[1]).toBe(DESK.topHeight + THICKNESS);
-    expect(drawn(assembled, "teclado").position[1]).toBe(DESK.topHeight);
+    expect(drawn(assembled, "mouse").position[1]).toBe(DESK_TOP_Y + THICKNESS);
+    expect(drawn(assembled, "teclado").position[1]).toBe(DESK_TOP_Y);
   });
 
   it("sem mouse, o mousepad fica onde o mouse entraria", () => {
@@ -170,13 +179,13 @@ describe("assembleScene: onde fica o tapete", () => {
 
   it("o desk mat fica no socket_deskmat", () => {
     const assembled = assemble(mat("desk-mat-90x40-preto"));
-    expect(drawn(assembled, "tapete").position).toEqual(SLOT_ANCHORS.tapete[0].position);
+    expect(drawn(assembled, "tapete").position).toEqual(DESK_ANCHORS.desk_120.deskmat.position);
   });
 
   it("o 120 × 60 fica centrado no tampo da desk_120", () => {
     const [x, y, z] = drawn(assemble(mat("desk-mat-120x60-preto")), "tapete").position;
     expect(x).toBeCloseTo(0, 3);
-    expect(y).toBe(DESK.topHeight);
+    expect(y).toBe(DESK_TOP_Y);
     expect(z).toBeCloseTo(0, 9);
   });
 
@@ -192,7 +201,7 @@ describe("assembleScene: onde fica o tapete", () => {
       lookup,
       thick,
     );
-    expect(drawn(assembled, "teclado").position[1]).toBeCloseTo(DESK.topHeight + 0.008, 9);
+    expect(drawn(assembled, "teclado").position[1]).toBeCloseTo(DESK_TOP_Y + 0.008, 9);
   });
 
   it("sem o modelo, a caixa do tapete tem o tamanho escalado e também levanta o teclado", () => {
@@ -206,7 +215,7 @@ describe("assembleScene: onde fica o tapete", () => {
     const [width, height, depth] = sizeOf(body);
     expect(width).toBeCloseTo(0.8, 3);
     expect(depth).toBeCloseTo(0.3, 3);
-    expect(drawn(assembled, "teclado").position[1]).toBeCloseTo(DESK.topHeight + height, 9);
+    expect(drawn(assembled, "teclado").position[1]).toBeCloseTo(DESK_TOP_Y + height, 9);
   });
 
   it("pinta o tapete com a cor escolhida na cena", () => {
@@ -229,7 +238,7 @@ describe("assembleScene: o mouse perto do teclado", () => {
       const keyboardBox = footprint(drawn(assembled, "teclado"));
       const mouseBox = footprint(drawn(assembled, "mouse"));
       expect(mouseBox.minX - keyboardBox.maxX).toBeCloseTo(KEYBOARD_MOUSE_GAP, 9);
-      expect(drawn(assembled, "mouse").position[2]).toBe(SLOT_ANCHORS.mouse[0].position[2]);
+      expect(drawn(assembled, "mouse").position[2]).toBe(DESK_ANCHORS.desk_120.mouse.position[2]);
     },
   );
 
@@ -299,8 +308,8 @@ describe("tapete em cada mesa do contrato", () => {
 describe("assembleScene: nada atravessa nada, nada flutua", () => {
   const monitorOptions = [
     { label: "sem monitor", itens: [] },
-    { label: "um monitor", itens: [{ slot: "monitor", produto_id: "monitor", quantidade: 1 }] },
-    { label: "dois monitores", itens: [{ slot: "monitor", produto_id: "monitor", quantidade: 2 }] },
+    { label: "um monitor", itens: [{ slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }] },
+    { label: "dois monitores", itens: [{ slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }] },
   ] as const satisfies readonly { label: string; itens: readonly SceneItem[] }[];
   const pcOptions = [
     { label: "sem gabinete", itens: [] },
@@ -362,18 +371,18 @@ describe("assembleScene: nada atravessa nada, nada flutua", () => {
     const matItem = assembled.items.find((item) => item.slot === "tapete");
     // Nas opções deste teste, tudo o que não está no tampo está no chão.
     const onTop = assembled.items.filter(
-      (item) => item !== matItem && item.position[1] >= DESK.topHeight - EPS,
+      (item) => item !== matItem && item.position[1] >= DESK_TOP_Y - EPS,
     );
-    const onFloor = assembled.items.filter((item) => item.position[1] < DESK.topHeight - EPS);
+    const onFloor = assembled.items.filter((item) => item.position[1] < DESK_TOP_Y - EPS);
 
     if (matItem) {
       expect(inside(footprint(matItem), top)).toBe(true);
-      expect(matItem.position[1]).toBe(DESK.topHeight);
+      expect(matItem.position[1]).toBe(DESK_TOP_Y);
     }
     // Cada peça do tampo se apoia no tampo ou no tapete, conforme encosta nele.
     for (const item of onTop) {
       const onMat = matItem !== undefined && overlaps(footprint(item), footprint(matItem));
-      const expected = onMat ? DESK.topHeight + THICKNESS : DESK.topHeight;
+      const expected = onMat ? DESK_TOP_Y + THICKNESS : DESK_TOP_Y;
       expect(item.position[1], item.key).toBeCloseTo(expected, 9);
     }
     // Nada do tampo, nem o tapete, atravessa outra peça do tampo.
@@ -390,7 +399,7 @@ describe("assembleScene: nada atravessa nada, nada flutua", () => {
 });
 
 describe("raiseOverDeskmat: o que conta como estar sobre o tapete", () => {
-  const TOP_Y = DESK.topHeight;
+  const TOP_Y = DESK_TOP_Y;
   /** Desk mat de caixa (0,90 × 0,40), centrado na origem do tampo. */
   const matItem = placed(
     "tapete",
@@ -460,11 +469,11 @@ describe("tapete em cada mesa, com e sem teclado e mouse", () => {
         if (!matItem) throw new Error(`${label}: sem tapete`);
         const area = footprint(matItem);
         expect(inside(area, top), `${deskId} ${matId} ${label}`).toBe(true);
-        expect(matItem.position[1]).toBe(DESK.topHeight);
+        expect(matItem.position[1]).toBe(DESK_TOP_Y);
         const matTop = matItem.position[1] + sizeOf(matItem.body)[1];
-        for (const item of raiseOverDeskmat(items, DESK.topHeight)) {
+        for (const item of raiseOverDeskmat(items, DESK_TOP_Y)) {
           if (item.slot === "tapete") continue;
-          const expected = overlaps(footprint(item), area) ? matTop : DESK.topHeight;
+          const expected = overlaps(footprint(item), area) ? matTop : DESK_TOP_Y;
           expect(item.position[1], `${deskId} ${matId} ${label} ${item.key}`).toBe(expected);
         }
       }

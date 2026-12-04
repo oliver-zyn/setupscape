@@ -6,18 +6,20 @@ import type { CategoryId } from "@/lib/catalog/categories";
 import { SCALE_MAX } from "@/lib/models/contract";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import {
-  DESK,
-  EXTRA_ANCHORS,
-  EXTRA_DESK_FRONT_ANCHOR,
-  PC_FLOOR_ANCHOR,
-  ROOM,
   DESK_ANCHORS,
-  SLOT_ANCHORS,
+  ROOM,
   type AnchorSurface,
   type Vec3,
 } from "@/lib/scene/anchors";
 import { assembleScene, type AssembledScene, type ProductLookup } from "@/lib/scene/assembly";
-import { DESK_LAYOUTS, DESK_MODEL_IDS, mainTopRect, type DeskModelId, type TopRect } from "@/lib/scene/desks";
+import {
+  DESK_LAYOUTS,
+  DESK_MODEL_IDS,
+  DESK_TOP_Y,
+  mainTopRect,
+  type DeskModelId,
+  type TopRect,
+} from "@/lib/scene/desks";
 import { createEmptyScene, type SceneItem } from "@/lib/scene/schema";
 import { SLOT_GROUPS, type SlotGroupId } from "@/lib/scene/slots";
 import {
@@ -33,7 +35,7 @@ import {
 } from "./markers";
 
 /** Topo do `monitor_27_flat` (0,466 m) sobre a mesa. */
-const MONITOR_27_TOP = DESK.topHeight + 0.466;
+const MONITOR_27_TOP = DESK_TOP_Y + 0.466;
 
 function loadRealManifest(): ModelManifest {
   const file = path.join(process.cwd(), "public", "models", "manifest.json");
@@ -94,20 +96,18 @@ function markerOf(groupId: SlotGroupId, layout: MarkerLayout = EMPTY): SlotMarke
 
 const extras = (...ids: string[]): SceneItem[] =>
   ids.map((produto_id) => ({ slot: "extra", produto_id }));
-const monitor = (produto_id: string, quantidade: 1 | 2 = 1): SceneItem => ({
-  slot: "monitor",
-  produto_id,
-  quantidade,
-});
+/** Um monitor em paisagem, ou dois iguais lado a lado. */
+const monitor = (produto_id: string, quantidade: 1 | 2 = 1): SceneItem[] =>
+  Array.from({ length: quantidade }, () => ({ slot: "monitor", produto_id, orientacao: "paisagem" }));
 const pc: SceneItem = { slot: "pc", produto_id: "gabinete", config: {} };
 
 /** Cenas que passam o marcador dos extras por mesa, chão e parede e mudam o PC de lugar. */
 const LAYOUTS: readonly MarkerLayout[] = [
   EMPTY,
-  layoutOf([...extras("luminaria"), monitor("monitor-27")]),
-  layoutOf([...extras("luminaria", "planta"), monitor("monitor-32"), pc]),
-  layoutOf([...extras("luminaria", "planta", "poster"), monitor("monitor-maximo")]),
-  layoutOf([monitor("monitor-27", 2), pc]),
+  layoutOf([...extras("luminaria"), ...monitor("monitor-27")]),
+  layoutOf([...extras("luminaria", "planta"), ...monitor("monitor-32"), pc]),
+  layoutOf([...extras("luminaria", "planta", "poster"), ...monitor("monitor-maximo")]),
+  layoutOf([...monitor("monitor-27", 2), pc]),
 ];
 
 describe("buildSlotMarkers", () => {
@@ -129,7 +129,7 @@ describe("buildSlotMarkers", () => {
   it("dá um rótulo diferente a cada grupo, vazio ou preenchido", () => {
     const full = layoutOf([
       pc,
-      monitor("monitor-27"),
+      ...monitor("monitor-27"),
       { slot: "teclado", produto_id: "teclado" },
       { slot: "cadeira", produto_id: "cadeira" },
       ...extras("luminaria", "planta", "poster"),
@@ -165,7 +165,7 @@ describe("buildSlotMarkers", () => {
   });
 
   it("sobe o rótulo do monitor acima de um monitor maior", () => {
-    const layout = layoutOf([monitor("monitor-32")]);
+    const layout = layoutOf([...monitor("monitor-32")]);
     const top = layout.monitorTop ?? Number.POSITIVE_INFINITY;
     const { labelPosition } = markerOf("monitor", layout);
     expect(labelPosition[1]).toBeGreaterThan(top);
@@ -174,13 +174,13 @@ describe("buildSlotMarkers", () => {
   });
 
   it("não baixa o rótulo do monitor com um monitor pequeno", () => {
-    const low = markerOf("monitor", layoutOf([monitor("monitor-pequeno")]));
+    const low = markerOf("monitor", layoutOf([...monitor("monitor-pequeno")]));
     expect(low.filled).toBe(true);
     expect(low.labelPosition).toEqual(markerOf("monitor").labelPosition);
   });
 
   it("não mexe nos outros rótulos por causa do monitor", () => {
-    const withMonitor = buildSlotMarkers(layoutOf([monitor("monitor-27")]));
+    const withMonitor = buildSlotMarkers(layoutOf([...monitor("monitor-27")]));
     buildSlotMarkers(EMPTY).forEach((marker, index) => {
       if (marker.groupId !== "monitor") {
         expect(withMonitor[index]).toEqual(marker);
@@ -192,7 +192,7 @@ describe("buildSlotMarkers", () => {
 describe("buildSlotMarkers: rótulo do grupo preenchido", () => {
   it.each([
     ["pc", [pc], "PC"],
-    ["monitor", [monitor("monitor-27", 2)], "Monitor"],
+    ["monitor", monitor("monitor-27", 2), "Monitor"],
     ["perifericos", [{ slot: "teclado", produto_id: "teclado" }], "Teclado e mouse"],
     ["perifericos", [{ slot: "mouse", produto_id: "mouse" }], "Teclado e mouse"],
     ["cadeira", [{ slot: "cadeira", produto_id: "cadeira" }], "Cadeira"],
@@ -223,7 +223,7 @@ describe("buildSlotMarkers: rótulo do grupo preenchido", () => {
 
   it("peça que ainda não carregou não conta como preenchida", () => {
     const markers = buildSlotMarkers(
-      layoutOf([pc, monitor("monitor-27"), ...extras("luminaria", "planta", "poster")], () => undefined),
+      layoutOf([pc, ...monitor("monitor-27"), ...extras("luminaria", "planta", "poster")], () => undefined),
     );
     expect(markers).toEqual(buildSlotMarkers(EMPTY));
   });
@@ -231,7 +231,7 @@ describe("buildSlotMarkers: rótulo do grupo preenchido", () => {
   it("o nome acessível sempre começa pelo texto visível", () => {
     const itens: SceneItem[] = [
       pc,
-      monitor("monitor-27"),
+      ...monitor("monitor-27"),
       { slot: "mouse", produto_id: "mouse" },
       { slot: "cadeira", produto_id: "cadeira" },
       ...extras("luminaria", "planta", "poster"),
@@ -266,21 +266,21 @@ describe("buildSlotMarkers segue a cena montada (manifesto real)", () => {
   });
 
   it("aponta os encaixes fixos do chão e da parede", () => {
-    expect(extrasPlacement("luminaria")).toEqual({ position: EXTRA_ANCHORS.floor.position, surface: "floor" });
+    expect(extrasPlacement("luminaria")).toEqual({ position: DESK_ANCHORS.desk_120.extras.floor.position, surface: "floor" });
     expect(extrasPlacement("luminaria", "planta")).toEqual({
-      position: EXTRA_ANCHORS.wall.position,
+      position: DESK_ANCHORS.desk_120.extras.wall.position,
       surface: "wall",
     });
   });
 
   it("aponta o encaixe que o extra da mesa vai usar: socket_extra ou a frente à esquerda", () => {
     const deskMarker = (...itens: SceneItem[]) => markerOf("extras", layoutOf(itens)).placement;
-    expect(deskMarker()).toEqual({ position: EXTRA_ANCHORS.desk.position, surface: "desk" });
-    expect(deskMarker(monitor("monitor-27"))).toEqual({ position: EXTRA_ANCHORS.desk.position, surface: "desk" });
-    expect(deskMarker(monitor("monitor-32"))).toEqual({ position: EXTRA_ANCHORS.desk.position, surface: "desk" });
+    expect(deskMarker()).toEqual({ position: DESK_ANCHORS.desk_120.extras.desk.position, surface: "desk" });
+    expect(deskMarker(...monitor("monitor-27"))).toEqual({ position: DESK_ANCHORS.desk_120.extras.desk.position, surface: "desk" });
+    expect(deskMarker(...monitor("monitor-32"))).toEqual({ position: DESK_ANCHORS.desk_120.extras.desk.position, surface: "desk" });
     for (const wide of [monitor("monitor-34"), monitor("monitor-27", 2)]) {
-      expect(deskMarker(wide, ...extras("planta"))).toEqual({
-        position: EXTRA_DESK_FRONT_ANCHOR.position,
+      expect(deskMarker(...wide, ...extras("planta"))).toEqual({
+        position: DESK_ANCHORS.desk_120.extraFront.position,
         surface: "desk",
       });
     }
@@ -288,9 +288,9 @@ describe("buildSlotMarkers segue a cena montada (manifesto real)", () => {
 
   it("aponta o marcador dos extras para onde a luminária acaba de ir", () => {
     for (const wide of [monitor("monitor-27"), monitor("monitor-34"), monitor("monitor-27", 2)]) {
-      const before = markerOf("extras", layoutOf([wide])).placement.position;
+      const before = markerOf("extras", layoutOf(wide)).placement.position;
       const after = assembleScene(
-        { ...createEmptyScene(), itens: [wide, ...extras("luminaria")] },
+        { ...createEmptyScene(), itens: [...wide, ...extras("luminaria")] },
         lookupAll,
         REAL_MANIFEST,
       );
@@ -300,29 +300,29 @@ describe("buildSlotMarkers segue a cena montada (manifesto real)", () => {
   });
 
   it("aponta o PC onde o gabinete está: na mesa ou no chão, embaixo dela", () => {
-    expect(markerOf("pc", layoutOf([pc, monitor("monitor-27")])).placement).toEqual({
-      position: SLOT_ANCHORS.pc[0].position,
+    expect(markerOf("pc", layoutOf([pc, ...monitor("monitor-27")])).placement).toEqual({
+      position: DESK_ANCHORS.desk_120.pc.position,
       surface: "desk",
     });
     for (const wide of [monitor("monitor-32"), monitor("monitor-34"), monitor("monitor-27", 2)]) {
-      const layout = layoutOf([pc, wide]);
+      const layout = layoutOf([pc, ...wide]);
       const drawn = layout.items.find((item) => item.key === "pc");
-      expect(markerOf("pc", layout).placement).toEqual({ position: PC_FLOOR_ANCHOR.position, surface: "floor" });
-      expect(drawn?.position).toEqual(PC_FLOOR_ANCHOR.position);
+      expect(markerOf("pc", layout).placement).toEqual({ position: DESK_ANCHORS.desk_120.pcFloor.position, surface: "floor" });
+      expect(drawn?.position).toEqual(DESK_ANCHORS.desk_120.pcFloor.position);
     }
   });
 
   it("sem PC escolhido, aponta onde o gabinete entraria", () => {
-    expect(markerOf("pc", layoutOf([monitor("monitor-27")])).placement.surface).toBe("desk");
-    expect(markerOf("pc", layoutOf([monitor("monitor-27", 2)])).placement).toEqual({
-      position: PC_FLOOR_ANCHOR.position,
+    expect(markerOf("pc", layoutOf([...monitor("monitor-27")])).placement.surface).toBe("desk");
+    expect(markerOf("pc", layoutOf([...monitor("monitor-27", 2)])).placement).toEqual({
+      position: DESK_ANCHORS.desk_120.pcFloor.position,
       surface: "floor",
     });
   });
 
   it("deixa o rótulo do PC no chão abaixo do tampo da mesa", () => {
-    const marker = markerOf("pc", layoutOf([pc, monitor("monitor-27", 2)]));
-    expect(marker.labelPosition[1]).toBeLessThan(DESK.topHeight);
+    const marker = markerOf("pc", layoutOf([pc, ...monitor("monitor-27", 2)]));
+    expect(marker.labelPosition[1]).toBeLessThan(DESK_TOP_Y);
   });
 
   it("não conta como ocupada a superfície de um extra que não carregou", () => {
@@ -335,7 +335,7 @@ describe("buildSlotMarkers segue a cena montada (manifesto real)", () => {
     "deixa o rótulo do monitor acima do topo desenhado (%s, um e dois)",
     (produto_id) => {
       for (const quantidade of [1, 2] as const) {
-        const layout = layoutOf([monitor(produto_id, quantidade)]);
+        const layout = layoutOf([...monitor(produto_id, quantidade)]);
         const top = layout.monitorTop;
         if (top === null) {
           throw new Error(`monitor ${produto_id} não foi desenhado`);
@@ -348,7 +348,7 @@ describe("buildSlotMarkers segue a cena montada (manifesto real)", () => {
   );
 
   it("com a maior escala do contrato, o rótulo do monitor sobe e ainda fica abaixo do teto", () => {
-    const layout = layoutOf([monitor("monitor-maximo")]);
+    const layout = layoutOf([...monitor("monitor-maximo")]);
     const label = markerOf("monitor", layout);
     expect(label.labelPosition[1]).toBeGreaterThan(layout.monitorTop ?? Number.POSITIVE_INFINITY);
     expect(label.labelPosition[1]).toBeLessThan(ROOM.wallHeight);
@@ -356,9 +356,9 @@ describe("buildSlotMarkers segue a cena montada (manifesto real)", () => {
 
   it("com o gabinete na mesa, sobe o rótulo do PC acima do topo dele, para não cobrir o vidro", () => {
     const empty = markerOf("pc");
-    const layout = layoutOf([pc, monitor("monitor-27")]);
+    const layout = layoutOf([pc, ...monitor("monitor-27")]);
     const marker = markerOf("pc", layout);
-    expect(layout.pcTop).toBeCloseTo(DESK.topHeight + 0.45, 6);
+    expect(layout.pcTop).toBeCloseTo(DESK_TOP_Y + 0.45, 6);
     expect(marker.placement.surface).toBe("desk");
     expect(marker.labelPosition[1]).toBeGreaterThan(layout.pcTop ?? Number.POSITIVE_INFINITY);
     expect(marker.labelPosition[1]).toBeLessThan((layout.pcTop ?? 0) + 0.1);
@@ -366,21 +366,21 @@ describe("buildSlotMarkers segue a cena montada (manifesto real)", () => {
   });
 
   it("com o gabinete no chão, deixa o rótulo do PC acima do topo dele e abaixo do tampo", () => {
-    const layout = layoutOf([pc, monitor("monitor-27", 2)]);
+    const layout = layoutOf([pc, ...monitor("monitor-27", 2)]);
     const marker = markerOf("pc", layout);
     expect(marker.placement.surface).toBe("floor");
     expect(layout.pcTop).toBeCloseTo(0.45, 6);
     expect(marker.labelPosition[1]).toBeGreaterThan(0.45);
     expect(marker.labelPosition[1]).toBeLessThan(0.55);
-    expect(marker.labelPosition[1]).toBeLessThan(DESK.topHeight);
+    expect(marker.labelPosition[1]).toBeLessThan(DESK_TOP_Y);
   });
 
   it("usa a altura desenhada do gabinete: escalado ou em caixa", () => {
     const tall = layoutOf([{ slot: "pc", produto_id: "gabinete-alto", config: {} }]);
-    expect(tall.pcTop).toBeCloseTo(DESK.topHeight + 0.45 * 1.3, 6);
+    expect(tall.pcTop).toBeCloseTo(DESK_TOP_Y + 0.45 * 1.3, 6);
     expect(markerOf("pc", tall).labelPosition[1]).toBeGreaterThan(tall.pcTop ?? Number.POSITIVE_INFINITY);
     const boxed = layoutOf([{ slot: "pc", produto_id: "gabinete-caixa", config: {} }]);
-    expect(boxed.pcTop).toBeCloseTo(DESK.topHeight + 0.45, 6);
+    expect(boxed.pcTop).toBeCloseTo(DESK_TOP_Y + 0.45, 6);
     expect(markerOf("pc", boxed).labelPosition[1]).toBeGreaterThan(boxed.pcTop ?? Number.POSITIVE_INFINITY);
   });
 
@@ -400,7 +400,7 @@ describe("buildSlotMarkers segue a cena montada (manifesto real)", () => {
   });
 
   it("usa a altura padrão do rótulo enquanto o monitor não carregou", () => {
-    const layout = layoutOf([monitor("monitor-34")], () => undefined);
+    const layout = layoutOf([...monitor("monitor-34")], () => undefined);
     expect(buildSlotMarkers(layout)).toEqual(buildSlotMarkers(EMPTY));
   });
 });
@@ -444,7 +444,7 @@ describe("nextHighlight", () => {
 describe("buildSlotMarkers: peças que o marcador não pode cobrir", () => {
   const full = layoutOf([
     pc,
-    monitor("monitor-27", 2),
+    ...monitor("monitor-27", 2),
     { slot: "teclado", produto_id: "teclado" },
     { slot: "mouse", produto_id: "mouse" },
     { slot: "cadeira", produto_id: "cadeira" },
@@ -504,7 +504,7 @@ describe("itemBoxes", () => {
   it("parte do centro da base, com as medidas escaladas", () => {
     const [box, ...rest] = boxes("pc", layoutOf([{ slot: "pc", produto_id: "gabinete-alto", config: {} }]));
     expect(rest).toEqual([]);
-    const [x, y, z] = SLOT_ANCHORS.pc[0].position;
+    const [x, y, z] = DESK_ANCHORS.desk_120.pc.position;
     expect(box?.min[1]).toBeCloseTo(y, 6);
     expect(box?.max[1]).toBeCloseTo(y + 0.45 * 1.3, 6);
     expect(((box?.min[0] ?? 0) + (box?.max[0] ?? 0)) / 2).toBeCloseTo(x, 6);
@@ -518,7 +518,7 @@ describe("itemBoxes", () => {
     if (!seat || !backrest) {
       throw new Error("a cadeira precisa de duas caixas");
     }
-    const [, , z] = SLOT_ANCHORS.cadeira[0].position;
+    const [, , z] = DESK_ANCHORS.desk_120.cadeira.position;
     expect(seat.min[1]).toBeCloseTo(0, 6);
     expect(backrest.min[1]).toBeCloseTo(seat.max[1], 6);
     expect(backrest.max[1]).toBeGreaterThan(1.2);
@@ -566,15 +566,15 @@ describe("nome acessível do marcador", () => {
   });
 
   it("conta os dois monitores e deixa de fora a peça que não carregou", () => {
-    expect(groupProductNames("monitor", sceneOf(monitor("lg", 2)), lookupNamed)).toEqual([
+    expect(groupProductNames("monitor", sceneOf(...monitor("lg", 2)), lookupNamed)).toEqual([
       "2× LG UltraGear 27GR75Q",
     ]);
-    expect(groupProductNames("monitor", sceneOf(monitor("sumiu")), lookupNamed)).toEqual([]);
-    expect(groupProductNames("cadeira", sceneOf(monitor("lg")), lookupNamed)).toEqual([]);
+    expect(groupProductNames("monitor", sceneOf(...monitor("sumiu")), lookupNamed)).toEqual([]);
+    expect(groupProductNames("cadeira", sceneOf(...monitor("lg")), lookupNamed)).toEqual([]);
   });
 
   it("preenchido: o grupo e as peças; vazio: o convite a adicionar", () => {
-    const scene = sceneOf(monitor("lg"));
+    const scene = sceneOf(...monitor("lg"));
     const markers = buildSlotMarkers(
       assembleScene(scene, lookupNamed, REAL_MANIFEST),
     );
@@ -645,7 +645,7 @@ describe("nome acessível de cada grupo", () => {
     expect(
       namesOf([
         { slot: "pc", produto_id: "h5", config: {} },
-        monitor("lg", 2),
+        ...monitor("lg", 2),
         { slot: "teclado", produto_id: "k2" },
         { slot: "mouse", produto_id: "g305" },
         { slot: "cadeira", produto_id: "gx" },
@@ -685,7 +685,7 @@ describe("nome acessível de cada grupo", () => {
 
   it("catálogo ainda carregando: nenhum nome fica vazio ou pela metade", () => {
     const names = namesOf(
-      [{ slot: "pc", produto_id: "h5", config: {} }, monitor("lg"), ...extras("luz")],
+      [{ slot: "pc", produto_id: "h5", config: {} }, ...monitor("lg"), ...extras("luz")],
       () => undefined,
     );
     expect(names).toEqual(namesOf([]));
@@ -694,7 +694,7 @@ describe("nome acessível de cada grupo", () => {
   it("todo nome é único entre os marcadores da mesma cena, e nunca termina em \": \"", () => {
     const scenes: SceneItem[][] = [
       [],
-      [{ slot: "pc", produto_id: "h5", config: { cpu: "ryzen" } }, monitor("lg"), ...extras("luz")],
+      [{ slot: "pc", produto_id: "h5", config: { cpu: "ryzen" } }, ...monitor("lg"), ...extras("luz")],
       [{ slot: "mouse", produto_id: "g305" }, { slot: "cadeira", produto_id: "gx" }, ...extras("luz", "vaso", "quadro")],
     ];
     for (const itens of scenes) {
@@ -710,7 +710,7 @@ describe("nome acessível de cada grupo", () => {
 describe("buildSlotMarkers em cada mesa", () => {
   const full: SceneItem[] = [
     pc,
-    monitor("monitor-27", 2),
+    ...monitor("monitor-27", 2),
     { slot: "teclado", produto_id: "teclado" },
     { slot: "mouse", produto_id: "mouse" },
     { slot: "cadeira", produto_id: "cadeira" },
@@ -737,7 +737,7 @@ describe("buildSlotMarkers em cada mesa", () => {
           // O braço da L é relativo à origem dela, que fica em (0, 0, 0).
           const rect = marker.groupId === "extras" && layout.arm ? layout.arm : mainTopRect(layout);
           expect(within(position, rect), `${marker.groupId} com ${itens.length} itens`).toBe(true);
-          expect(position[1]).toBe(DESK.topHeight);
+          expect(position[1]).toBe(DESK_TOP_Y);
         }
         expect(marker.labelPosition[1]).toBeGreaterThan(position[1]);
         expect(marker.labelPosition[1]).toBeLessThan(ROOM.wallHeight);
@@ -757,6 +757,6 @@ describe("buildSlotMarkers em cada mesa", () => {
   it.each(DESK_MODEL_IDS)("%s: com dois 27\", o marcador do PC segue o gabinete até o chão da mesa", (desk) => {
     const marker = markersOn(desk, full).find((candidate) => candidate.groupId === "pc");
     expect(marker?.placement).toEqual({ position: DESK_ANCHORS[desk].pcFloor.position, surface: "floor" });
-    expect(marker?.labelPosition[1]).toBeLessThan(DESK.topHeight);
+    expect(marker?.labelPosition[1]).toBeLessThan(DESK_TOP_Y);
   });
 });

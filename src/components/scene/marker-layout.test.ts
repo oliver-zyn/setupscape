@@ -277,16 +277,18 @@ const KEYBOARD: SceneItem = { slot: "teclado", produto_id: "teclado" };
 const MOUSE: SceneItem = { slot: "mouse", produto_id: "mouse" };
 const CHAIR: SceneItem = { slot: "cadeira", produto_id: "cadeira" };
 const extra = (produto_id: string): SceneItem => ({ slot: "extra", produto_id });
-const monitor = (quantidade: 1 | 2): SceneItem => ({ slot: "monitor", produto_id: "monitor", quantidade });
+/** Um monitor em paisagem, ou dois iguais lado a lado. */
+const monitor = (quantidade: 1 | 2): SceneItem[] =>
+  Array.from({ length: quantidade }, () => ({ slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }));
 
-const FULL: SceneItem[] = [PC, monitor(1), KEYBOARD, MOUSE, CHAIR, extra("luminaria"), extra("planta"), extra("poster")];
+const FULL: SceneItem[] = [PC, ...monitor(1), KEYBOARD, MOUSE, CHAIR, extra("luminaria"), extra("planta"), extra("poster")];
 
 const SCENES: Record<string, SceneItem[]> = {
   vazia: [],
   "só o PC": [PC],
-  "monitor sem periféricos": [PC, monitor(1), extra("luminaria")],
+  "monitor sem periféricos": [PC, ...monitor(1), extra("luminaria")],
   cheia: FULL,
-  "cheia com dois monitores": [PC, monitor(2), KEYBOARD, MOUSE, CHAIR, extra("luminaria"), extra("planta"), extra("poster")],
+  "cheia com dois monitores": [PC, ...monitor(2), KEYBOARD, MOUSE, CHAIR, extra("luminaria"), extra("planta"), extra("poster")],
 };
 
 /** Área da cena no editor: 1280 px de largura e 390 px (celular). */

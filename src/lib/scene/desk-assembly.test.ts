@@ -103,11 +103,9 @@ const BY_ID = new Map(ALL.map((item) => [item.id, item]));
 const lookup: ProductLookup = (id) => BY_ID.get(id);
 
 const pcItem: SceneItem = { slot: "pc", produto_id: CASE.id, config: { gpu: GPU.id } };
-const monitorItem = (size: MonitorSize, quantidade: 1 | 2): SceneItem => ({
-  slot: "monitor",
-  produto_id: MONITORS[size].id,
-  quantidade,
-});
+/** Um monitor em paisagem, ou dois iguais lado a lado. */
+const monitorItem = (size: MonitorSize, quantidade: 1 | 2): SceneItem[] =>
+  Array.from({ length: quantidade }, () => ({ slot: "monitor", produto_id: MONITORS[size].id, orientacao: "paisagem" }));
 const slotItem = (slot: "teclado" | "mouse" | "tapete" | "cadeira" | "extra", item: PublicProduct): SceneItem => ({
   slot,
   produto_id: item.id,
@@ -254,7 +252,7 @@ function combinations(): { label: string; itens: SceneItem[] }[] {
     ...MONITOR_SIZES.flatMap((size) =>
       ([1, 2] as const).map((quantidade) => ({
         label: `${quantidade}× ${size}`,
-        itens: [monitorItem(size, quantidade)],
+        itens: monitorItem(size, quantidade),
       })),
     ),
   ];
@@ -338,7 +336,7 @@ describe("assembleScene: encaixes da mesa escolhida", () => {
     );
     expect(drawn(assembled, "cadeira").position).toEqual(DESK_ANCHORS[id].cadeira.position);
     expect(drawn(assembled, "cadeira").rotationY).toBe(Math.PI);
-    expect(drawn(assembled, "extra-planta").position).toEqual(DESK_LAYOUTS[id].extraFloor);
+    expect(drawn(assembled, "extra-planta").position).toEqual(DESK_ANCHORS[id].extras.floor.position);
     expect(drawn(assembled, "extra-poster").position[2]).toBeCloseTo(ROOM.backWallZ + 0.01, 9);
   });
 
@@ -359,7 +357,7 @@ describe("assembleScene: encaixes da mesa escolhida", () => {
 describe("assembleScene: monitores em cada mesa", () => {
   it.each(DESK_MODEL_IDS)("%s: dois ultrawide são mais largos que o tampo: centrados nele, pés no tampo", (id) => {
     const top = mainTopRect(DESK_LAYOUTS[id]);
-    const assembled = assemble(id, monitorItem("ultrawide", 2), pcItem);
+    const assembled = assemble(id, ...monitorItem("ultrawide", 2), pcItem);
     const [left, right] = [drawn(assembled, "monitor-0"), drawn(assembled, "monitor-1")];
     const width = sizeOf(left.body)[0];
     expect(2 * width + MONITOR_GAP).toBeGreaterThan(top.maxX - top.minX);
@@ -372,27 +370,27 @@ describe("assembleScene: monitores em cada mesa", () => {
   });
 
   it("na L, um monitor fica no socket_monitor, 0,10 m à direita, em frente à cadeira", () => {
-    const assembled = assemble("desk_l", monitorItem('27"', 1));
+    const assembled = assemble("desk_l", ...monitorItem('27"', 1));
     expect(drawn(assembled, "monitor-0").position).toEqual([0.1, 0.75, -0.12]);
   });
 
   it("na L, dois 32\" passariam da borda direita: o par anda para a esquerda até caber", () => {
-    const assembled = assemble("desk_l", monitorItem('32"', 2));
+    const assembled = assemble("desk_l", ...monitorItem('32"', 2));
     const right = drawn(assembled, "monitor-1");
     expect(footprint(right).maxX).toBeCloseTo(0.8, 9);
     expect(drawn(assembled, "monitor-0").position[0]).toBeLessThan(0.1);
   });
 
   it("dois 27\" na 160 ficam centrados no socket_monitor e o gabinete cai para o chão", () => {
-    const assembled = assemble("desk_160", monitorItem('27"', 2), pcItem);
+    const assembled = assemble("desk_160", ...monitorItem('27"', 2), pcItem);
     expect(drawn(assembled, "monitor-0").position[0]).toBeCloseTo(-0.3175, 9);
     expect(drawn(assembled, "monitor-1").position[0]).toBeCloseTo(0.3175, 9);
     expect(drawn(assembled, "pc").position).toEqual(DESK_ANCHORS.desk_160.pcFloor.position);
   });
 
   it("um ultrawide cabe ao lado do gabinete na 160, e não na 120", () => {
-    expect(drawn(assemble("desk_160", monitorItem("ultrawide", 1), pcItem), "pc").position[1]).toBe(0.75);
-    expect(drawn(assemble("desk_120", monitorItem("ultrawide", 1), pcItem), "pc").position[1]).toBe(0);
+    expect(drawn(assemble("desk_160", ...monitorItem("ultrawide", 1), pcItem), "pc").position[1]).toBe(0.75);
+    expect(drawn(assemble("desk_120", ...monitorItem("ultrawide", 1), pcItem), "pc").position[1]).toBe(0);
   });
 });
 
@@ -401,10 +399,10 @@ describe("assembleScene: extra da mesa em cada mesa", () => {
     "%s: a luminária vai para a frente com dois 27\" e fica no socket_extra com um",
     (id) => {
       const anchors = DESK_ANCHORS[id];
-      expect(drawn(assemble(id, monitorItem('27"', 1), slotItem("extra", LAMP)), "extra-luminaria").position).toEqual(
+      expect(drawn(assemble(id, ...monitorItem('27"', 1), slotItem("extra", LAMP)), "extra-luminaria").position).toEqual(
         anchors.extras.desk.position,
       );
-      expect(drawn(assemble(id, monitorItem('27"', 2), slotItem("extra", LAMP)), "extra-luminaria").position).toEqual(
+      expect(drawn(assemble(id, ...monitorItem('27"', 2), slotItem("extra", LAMP)), "extra-luminaria").position).toEqual(
         anchors.extraFront.position,
       );
     },
@@ -419,7 +417,7 @@ describe("assembleScene: extra da mesa em cada mesa", () => {
         const assembled = assemble(
           "desk_120",
           pcItem,
-          monitorItem("ultrawide", 2),
+          ...monitorItem("ultrawide", 2),
           slotItem("teclado", KEYBOARDS[4] ?? MOUSE),
           slotItem("mouse", MOUSE),
           ...(mat ? [slotItem("tapete", mat)] : []),
@@ -443,7 +441,7 @@ describe("assembleScene: extra da mesa em cada mesa", () => {
   it("na L, a luminária e o headset ficam no braço com qualquer monitor", () => {
     for (const extra of [LAMP, HEADSET]) {
       for (const size of MONITOR_SIZES) {
-        const assembled = assemble("desk_l", monitorItem(size, 2), slotItem("extra", extra));
+        const assembled = assemble("desk_l", ...monitorItem(size, 2), slotItem("extra", extra));
         expect(drawn(assembled, `extra-${extra.id}`).position).toEqual([-0.55, 0.75, 0.35]);
       }
     }
@@ -480,7 +478,7 @@ describe("assembleScene: mousepad e gabinete na mesa", () => {
   it("sem gabinete na mesa, o mousepad continua centrado sob o mouse", () => {
     const assembled = assemble("desk_120", slotItem("mouse", MOUSE), slotItem("tapete", mousepad));
     expect(drawn(assembled, "tapete").position[0]).toBeCloseTo(drawn(assembled, "mouse").position[0], 9);
-    const onFloor = assemble("desk_120", pcItem, monitorItem('27"', 2), slotItem("mouse", MOUSE), slotItem("tapete", mousepad));
+    const onFloor = assemble("desk_120", pcItem, ...monitorItem('27"', 2), slotItem("mouse", MOUSE), slotItem("tapete", mousepad));
     expect(drawn(onFloor, "tapete").position[0]).toBeCloseTo(drawn(onFloor, "mouse").position[0], 9);
   });
 
@@ -505,7 +503,7 @@ describe("assembleScene: mousepad e gabinete na mesa", () => {
             const assembled = assemble(
               id,
               pcItem,
-              monitorItem(size, quantidade),
+              ...monitorItem(size, quantidade),
               slotItem("teclado", keyboard),
               slotItem("mouse", MOUSE),
               slotItem("tapete", mousepad),
@@ -527,7 +525,7 @@ describe("assembleScene: mousepad e gabinete na mesa", () => {
 });
 
 describe("footprint com giro", () => {
-  const monitor = drawn(assemble("desk_120", monitorItem('27"', 1)), "monitor-0");
+  const monitor = drawn(assemble("desk_120", ...monitorItem('27"', 1)), "monitor-0");
   const [width, , depth] = sizeOf(monitor.body);
 
   it.each([Math.PI / 2, -Math.PI / 2])("em %f rad, troca largura e profundidade (o monitor em retrato)", (rotationY) => {
@@ -564,7 +562,7 @@ describe("footprint com giro", () => {
 
 describe("gabinete no chão e cadeira, com as medidas do contrato", () => {
   it.each(DESK_MODEL_IDS)("%s: o espaço livre do chão cabe o gabinete real de 0,21 × 0,45 × 0,45", (id) => {
-    const assembled = assemble(id, pcItem, monitorItem("ultrawide", 2));
+    const assembled = assemble(id, pcItem, ...monitorItem("ultrawide", 2));
     const [box] = itemBoxes(drawn(assembled, "pc"));
     expect(box && boxInside(box, pcFloorSpace(id))).toBe(true);
     expect((box?.min[2] ?? 0) - ROOM.backWallZ).toBeGreaterThan(0.02);
@@ -587,7 +585,7 @@ describe("gabinete no chão e cadeira, com as medidas do contrato", () => {
 describe("posições absolutas usadas no relatório", () => {
   it("a planta fica à direita da mesa, longe da borda dela, em todas as mesas", () => {
     for (const id of DESK_MODEL_IDS) {
-      const [x]: Vec3 = DESK_LAYOUTS[id].extraFloor;
+      const [x]: Vec3 = DESK_ANCHORS[id].extras.floor.position;
       expect(x - mainTopRect(DESK_LAYOUTS[id]).maxX, id).toBeGreaterThanOrEqual(0.25);
     }
   });
@@ -596,19 +594,19 @@ describe("posições absolutas usadas no relatório", () => {
 describe("assembleScene: o que os marcadores recebem", () => {
   it("na L, o marcador do monitor fica no centro do par puxado para dentro do tampo", () => {
     for (const size of MONITOR_SIZES) {
-      const assembled = assemble("desk_l", monitorItem(size, 2));
+      const assembled = assemble("desk_l", ...monitorItem(size, 2));
       const [left, right] = [drawn(assembled, "monitor-0"), drawn(assembled, "monitor-1")];
       const center = (left.position[0] + right.position[0]) / 2;
       expect(assembled.slotAnchors.monitor.position[0], size).toBeCloseTo(center, 9);
       expect(assembled.slotAnchors.monitor.position[2]).toBe(DESK_ANCHORS.desk_l.monitor.position[2]);
     }
-    const pulled = assemble("desk_l", monitorItem('32"', 2)).slotAnchors.monitor;
+    const pulled = assemble("desk_l", ...monitorItem('32"', 2)).slotAnchors.monitor;
     expect(pulled.position[0]).toBeLessThan(DESK_ANCHORS.desk_l.monitor.position[0] - 0.04);
   });
 
   it.each(DESK_MODEL_IDS)("%s: sem monitor ou com um que cabe no encaixe, o marcador é o socket_monitor", (id) => {
     expect(assemble(id).slotAnchors.monitor).toBe(DESK_ANCHORS[id].monitor);
-    expect(assemble(id, monitorItem('27"', 1)).slotAnchors.monitor).toBe(DESK_ANCHORS[id].monitor);
+    expect(assemble(id, ...monitorItem('27"', 1)).slotAnchors.monitor).toBe(DESK_ANCHORS[id].monitor);
   });
 
   it.each(DESK_MODEL_IDS)("%s: teclado, mouse e tapete apontam os mesmos objetos entre montagens", (id) => {

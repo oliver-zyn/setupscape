@@ -21,6 +21,7 @@ export function ItemBodyView({ body }: ItemBodyViewProps) {
       color={body.color}
       scale={body.scale}
       parts={body.parts}
+      portrait={body.portrait}
       fallback={
         <GenericBox size={fallback.size} center={fallback.center} color={fallback.color} />
       }

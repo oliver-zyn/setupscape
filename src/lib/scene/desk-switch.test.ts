@@ -53,7 +53,8 @@ function fullScene(modelo: string): Scene {
     mesa: { modelo, cor: "#2b2b2b" },
     itens: [
       { slot: "pc", produto_id: "gabinete", config: { gpu: "gpu" } },
-      { slot: "monitor", produto_id: "monitor-27", quantidade: 2 },
+      { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" },
+      { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" },
       { slot: "teclado", produto_id: "teclado-tkl" },
       { slot: "mouse", produto_id: "mouse" },
       { slot: "tapete", produto_id: "desk-mat", cor: "#334455" },

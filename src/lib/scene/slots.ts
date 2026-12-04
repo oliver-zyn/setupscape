@@ -17,7 +17,7 @@ interface SlotInfo {
 
 export const SLOTS: Readonly<Record<SlotId, Readonly<SlotInfo>>> = {
   pc: { label: "PC", maxItems: 1 },
-  monitor: { label: "Monitor", maxItems: 1 },
+  monitor: { label: "Monitor", maxItems: 2 },
   teclado: { label: "Teclado", maxItems: 1 },
   mouse: { label: "Mouse", maxItems: 1 },
   tapete: { label: "Mousepad ou desk mat", maxItems: 1 },
@@ -31,8 +31,13 @@ export const MAX_SCENE_ITEMS = SLOT_IDS.reduce(
   0,
 );
 
-/** Unidades do mesmo monitor lado a lado (campo `quantidade`). */
-export const MONITOR_QUANTITIES = [1, 2] as const;
+/**
+ * Orientação de cada monitor: em retrato, o painel fica de pé (girado 90° em
+ * volta do eixo da tela) sobre o mesmo pé.
+ */
+export const MONITOR_ORIENTATIONS = ["paisagem", "retrato"] as const;
+
+export type MonitorOrientation = (typeof MONITOR_ORIENTATIONS)[number];
 
 /** Ids de armazenamento no `config` do PC. */
 export const PC_MAX_STORAGE_DRIVES = 4;

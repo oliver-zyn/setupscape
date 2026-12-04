@@ -5,18 +5,21 @@ import { describe, expect, it } from "vitest";
 import type { PublicProduct } from "@/lib/catalog/api";
 import { parseModelManifest } from "@/lib/models/manifest";
 import {
-  DESK,
   DESK_ANCHORS,
-  EXTRA_DESK_FRONT_ANCHOR,
-  PC_FLOOR_ANCHOR,
   ROOM,
-  SLOT_ANCHORS,
+  type SlotAnchor,
   type Vec3,
 } from "@/lib/scene/anchors";
 import { assembleScene, sizeOf } from "@/lib/scene/assembly";
-import { DESK_LAYOUTS, DESK_MODEL_IDS, mainTopRect, type DeskModelId } from "@/lib/scene/desks";
+import {
+  DESK_LAYOUTS,
+  DESK_MODEL_IDS,
+  DESK_TOP_Y,
+  mainTopRect,
+  type DeskModelId,
+} from "@/lib/scene/desks";
 import { createEmptyScene, type SceneItem } from "@/lib/scene/schema";
-import { SLOT_IDS } from "@/lib/scene/slots";
+import { SLOT_IDS, type SlotId } from "@/lib/scene/slots";
 import {
   applyPose,
   CAMERA_VIEW_IDS,
@@ -33,6 +36,19 @@ import {
   type CameraView,
 } from "./camera";
 import { buildSlotMarkers, itemBoxes, type Box3D, type MarkerLayout } from "./markers";
+
+const D120 = DESK_ANCHORS.desk_120;
+
+/** Os encaixes de cada slot na `desk_120`; os extras, na ordem de `EXTRA_SURFACE_ORDER`. */
+const ANCHORS_120: Readonly<Record<SlotId, readonly [SlotAnchor, ...SlotAnchor[]]>> = {
+  pc: [D120.pc],
+  monitor: [D120.monitor],
+  teclado: [D120.keyboard],
+  mouse: [D120.mouse],
+  tapete: [D120.deskmat],
+  cadeira: [D120.cadeira],
+  extra: [D120.extras.desk, D120.extras.floor, D120.extras.wall],
+};
 
 const view: CameraView = {
   id: "frontal",
@@ -68,18 +84,18 @@ const MARKER_SCENES: SceneItem[][] = [
   [],
   [
     { slot: "pc", produto_id: "gabinete", config: {} },
-    { slot: "monitor", produto_id: "monitor-27", quantidade: 1 },
+    { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" },
     { slot: "extra", produto_id: "luminaria" },
   ],
   [
     { slot: "pc", produto_id: "gabinete", config: {} },
-    { slot: "monitor", produto_id: "monitor-32", quantidade: 1 },
+    { slot: "monitor", produto_id: "monitor-32", orientacao: "paisagem" },
     { slot: "extra", produto_id: "luminaria" },
     { slot: "extra", produto_id: "planta" },
   ],
   [
     { slot: "pc", produto_id: "gabinete", config: {} },
-    { slot: "monitor", produto_id: "monitor-27", quantidade: 2 },
+    { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" },
   ],
 ];
 
@@ -132,7 +148,7 @@ function expectInsideRoom(position: Vec3) {
   const [x, y, z] = position;
   expect(x).toBeGreaterThan(ROOM.leftWallX);
   expect(z).toBeGreaterThan(ROOM.backWallZ);
-  expect(y).toBeGreaterThan(DESK.topHeight);
+  expect(y).toBeGreaterThan(DESK_TOP_Y);
   expect(y).toBeLessThan(ROOM.wallHeight);
 }
 
@@ -259,14 +275,14 @@ describe("CAMERA_VIEWS", () => {
 
   it("vista 3/4: fica à frente e à direita da mesa", () => {
     const [x, , z] = THREE_QUARTER.position;
-    expect(x).toBeGreaterThan(DESK.width / 2);
-    expect(z).toBeGreaterThan(DESK.depth / 2);
+    expect(x).toBeGreaterThan(DESK_LAYOUTS.desk_120.top.width / 2);
+    expect(z).toBeGreaterThan(DESK_LAYOUTS.desk_120.top.depth / 2);
   });
 
   it("vista frontal: olha reto para a parede de fundo, com a mesa no meio e a cadeira entre a câmera e a mesa", () => {
     const [x, , z] = FRONTAL.position;
     const [targetX] = FRONTAL.target;
-    const [chairX, , chairZ] = SLOT_ANCHORS.cadeira[0].position;
+    const [chairX, , chairZ] = DESK_ANCHORS.desk_120.cadeira.position;
     expect(targetX).toBe(x);
     expect(Math.abs(x)).toBeLessThan(0.1);
     expect(Math.abs(chairX - x)).toBeLessThan(0.1);
@@ -276,15 +292,15 @@ describe("CAMERA_VIEWS", () => {
   describe.each(ALL_VIEWS)("vista $id", (cameraView) => {
     const deskCorners: Vec3[] = [-1, 1].flatMap((sx) =>
       [-1, 1].map((sz): Vec3 => [
-        (sx * DESK.width) / 2,
-        DESK.topHeight,
-        (sz * DESK.depth) / 2,
+        (sx * DESK_LAYOUTS.desk_120.top.width) / 2,
+        DESK_TOP_Y,
+        (sz * DESK_LAYOUTS.desk_120.top.depth) / 2,
       ]),
     );
     const anchorPoints: Vec3[] = [
-      ...SLOT_IDS.flatMap((slot) => SLOT_ANCHORS[slot].map((anchor) => anchor.position)),
-      PC_FLOOR_ANCHOR.position,
-      EXTRA_DESK_FRONT_ANCHOR.position,
+      ...SLOT_IDS.flatMap((slot) => ANCHORS_120[slot].map((anchor) => anchor.position)),
+      DESK_ANCHORS.desk_120.pcFloor.position,
+      DESK_ANCHORS.desk_120.extraFront.position,
     ];
     const layouts: MarkerLayout[] = MARKER_SCENES.map((itens) =>
       assembleScene({ ...createEmptyScene(), itens }, (id) => MARKER_PRODUCTS.get(id), null),
@@ -302,7 +318,7 @@ describe("CAMERA_VIEWS", () => {
   });
 
   describe("vista frontal com cadeira e pôster", () => {
-    const wallAnchor = SLOT_ANCHORS.extra.find((anchor) => anchor.surface === "wall");
+    const wallAnchor = ANCHORS_120.extra.find((anchor) => anchor.surface === "wall");
     if (!wallAnchor) {
       throw new Error("falta o encaixe de parede dos extras");
     }
@@ -314,7 +330,7 @@ describe("CAMERA_VIEWS", () => {
     /** Topo do encosto da `chair_gaming` (1,25 m, reclinado para trás) no encaixe. */
     const chairBackTop: Vec3 = [0, 1.25, 0.93];
     /** Borda de baixo do painel do `monitor_27_flat`, 0,105 m acima do tampo. */
-    const screenBottom: Vec3 = [0, DESK.topHeight + 0.105, -0.12];
+    const screenBottom: Vec3 = [0, DESK_TOP_Y + 0.105, -0.12];
 
     it.each(CANVAS_SIZES)(
       "mostra o pôster inteiro e o encosto da cadeira em $width x $height",
@@ -390,7 +406,7 @@ describe("troca de vista", () => {
 
 describe("troca entre as vistas fixas", () => {
   const deskCorners: Vec3[] = [-1, 1].flatMap((sx) =>
-    [-1, 1].map((sz): Vec3 => [(sx * DESK.width) / 2, DESK.topHeight, (sz * DESK.depth) / 2]),
+    [-1, 1].map((sz): Vec3 => [(sx * DESK_LAYOUTS.desk_120.top.width) / 2, DESK_TOP_Y, (sz * DESK_LAYOUTS.desk_120.top.depth) / 2]),
   );
 
   describe.each([
@@ -488,7 +504,7 @@ describe("vista por mesa (cameraViewFor)", () => {
     const top = mainTopRect(layout);
     const rects = layout.arm ? [top, layout.arm] : [top];
     const corners = rects.flatMap((rect) =>
-      [rect.minX, rect.maxX].flatMap((x) => [rect.minZ, rect.maxZ].map((z): Vec3 => [x, DESK.topHeight, z])),
+      [rect.minX, rect.maxX].flatMap((x) => [rect.minZ, rect.maxZ].map((z): Vec3 => [x, DESK_TOP_Y, z])),
     );
     const anchors = DESK_ANCHORS[desk];
     const anchorPoints = [

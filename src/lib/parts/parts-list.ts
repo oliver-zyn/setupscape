@@ -1,6 +1,8 @@
 import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { displayName, productLine } from "@/lib/catalog/display";
+import { shownMonitors } from "@/lib/scene/assembly";
+import { monitorLines } from "@/lib/scene/monitors";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
 import { SLOTS } from "@/lib/scene/slots";
 
@@ -51,6 +53,8 @@ interface PartEntry {
   expected: CategoryId | null;
   quantity: number;
   color?: string;
+  /** Depois do nome, como " (retrato)". */
+  note?: string;
 }
 
 type ItemOf<S extends SceneItem["slot"]> = Extract<SceneItem, { slot: S }>;
@@ -64,7 +68,7 @@ type ItemOf<S extends SceneItem["slot"]> = Extract<SceneItem, { slot: S }>;
 export function buildPartsList(scene: Scene, lookup: ProductLookup): PartsGroup[] {
   const groups: { id: PartsGroupId; label: string; entries: PartEntry[] }[] = [
     { id: "pc", label: "PC", entries: pcEntries(findItem(scene, "pc")) },
-    { id: "monitor", label: "Monitor", entries: monitorEntries(findItem(scene, "monitor")) },
+    { id: "monitor", label: "Monitor", entries: monitorEntries(scene, lookup) },
     {
       id: "perifericos",
       label: "Periféricos",
@@ -119,7 +123,7 @@ function toLine(entry: PartEntry, lookup: ProductLookup): PartsLine {
     key,
     quantity,
     categoryLabel: CATEGORIES[product.categoria].label,
-    name: displayName(product),
+    name: `${displayName(product)}${entry.note ?? ""}`,
     specs: productLine(product),
     color: entry.color ?? null,
   };
@@ -153,17 +157,25 @@ function pcPartEntry(categoria: CategoryId, produtoId: string | undefined): Part
     : [];
 }
 
-function monitorEntries(monitor: ItemOf<"monitor"> | undefined): PartEntry[] {
-  return monitor
-    ? [
-        {
-          key: "monitor",
-          produtoId: monitor.produto_id,
-          expected: "monitor",
-          quantity: monitor.quantidade,
-        },
-      ]
-    : [];
+/**
+ * Os monitores como aparecem na cena: dois iguais desenhados numa linha com
+ * "2×"; diferentes (peça ou orientação), um por linha. O que não coube na
+ * mesa fica numa linha própria, avisando.
+ */
+function monitorEntries(scene: Scene, lookup: ProductLookup): PartEntry[] {
+  const lines = monitorLines(shownMonitors(scene, lookup), { byOrientation: true });
+  return lines.map(({ produtoId, portrait, quantity, shown }, index) => ({
+    key: index === 0 ? "monitor" : `monitor:${index}`,
+    produtoId,
+    expected: "monitor",
+    quantity,
+    ...monitorNote(portrait, shown),
+  }));
+}
+
+function monitorNote(portrait: boolean, shown: boolean): Pick<PartEntry, "note"> {
+  if (!shown) return { note: " (não coube na mesa)" };
+  return portrait ? { note: " (retrato)" } : {};
 }
 
 function colorableEntry(

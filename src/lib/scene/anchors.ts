@@ -6,6 +6,7 @@ import {
   deskSocket,
   mainTopRect,
   onDesk,
+  onDeskRounded,
   type DeskLayout,
   type DeskModelId,
   type TopRect,
@@ -29,16 +30,6 @@ export interface SlotAnchor {
   surface: AnchorSurface;
 }
 
-/** Uma ou mais posições por slot (nos extras, uma por superfície). */
-type SlotAnchorList = readonly [SlotAnchor, ...SlotAnchor[]];
-
-/** Mesa de referência `desk_120`, com a origem no centro da base, no chão. */
-export const DESK = {
-  width: DESK_LAYOUTS[DEFAULT_DESK_MODEL].top.width,
-  depth: DESK_LAYOUTS[DEFAULT_DESK_MODEL].top.depth,
-  topHeight: DESK_TOP_Y,
-} as const;
-
 /** Folga entre o fundo do tampo e a parede de fundo (igual em todas as mesas). */
 export const WALL_GAP = 0.02;
 
@@ -47,8 +38,8 @@ export const WALL_GAP = 0.02;
  * abertas para a frente e para a direita, de onde a câmera olha.
  */
 export const ROOM = {
-  /** Plano da parede de fundo, com a face para +Z. */
-  backWallZ: -DESK.depth / 2 - WALL_GAP,
+  /** Plano da parede de fundo, com a face para +Z (a borda de trás da `desk_120`, a de todas). */
+  backWallZ: -DESK_LAYOUTS[DEFAULT_DESK_MODEL].top.depth / 2 - WALL_GAP,
   /** Plano da parede da esquerda, com a face para +X. */
   leftWallX: -1.2,
   /** Do plano da parede da esquerda para +X. */
@@ -115,7 +106,7 @@ function anchorsOf(desk: DeskLayout): DeskAnchors {
     cadeira: { position: deskSocket(desk, "chair"), rotationY: Math.PI, surface: "floor" },
     extras: {
       desk: onTop(deskSocket(desk, "extra")),
-      floor: { position: desk.extraFloor, rotationY: 0, surface: "floor" },
+      floor: { position: onDeskRounded(desk, desk.extraFloor), rotationY: 0, surface: "floor" },
       wall: WALL_EXTRA,
     },
     extraFront: onTop(onDesk(desk, desk.extraFront)),
@@ -126,33 +117,6 @@ function anchorsOf(desk: DeskLayout): DeskAnchors {
 export const DESK_ANCHORS: Readonly<Record<DeskModelId, DeskAnchors>> = Object.fromEntries(
   DESK_MODEL_IDS.map((id) => [id, anchorsOf(DESK_LAYOUTS[id])]),
 ) as Record<DeskModelId, DeskAnchors>;
-
-const DEFAULT_ANCHORS = DESK_ANCHORS[DEFAULT_DESK_MODEL];
-
-/** Encaixe dos extras por superfície na `desk_120`. */
-export const EXTRA_ANCHORS = DEFAULT_ANCHORS.extras;
-
-/** Extra da mesa que não cabe à esquerda do(s) monitor(es) na `desk_120`: frente à esquerda. */
-export const EXTRA_DESK_FRONT_ANCHOR = DEFAULT_ANCHORS.extraFront;
-
-/** Gabinete no chão da `desk_120`: entre os pés (face interna em x = 0,525) e a parede. */
-export const PC_FLOOR_ANCHOR = DEFAULT_ANCHORS.pcFloor;
-
-/**
- * Posição de cada slot na `desk_120` (a mesa de toda cena da rodada 1), com
- * a origem da mesa em (0, 0, 0): os mesmos objetos de `DESK_ANCHORS`; os
- * extras, na ordem de `EXTRA_SURFACE_ORDER`. A montagem usa os encaixes da
- * mesa escolhida (`DESK_ANCHORS`).
- */
-export const SLOT_ANCHORS: Readonly<Record<SlotId, SlotAnchorList>> = {
-  pc: [DEFAULT_ANCHORS.pc],
-  monitor: [DEFAULT_ANCHORS.monitor],
-  teclado: [DEFAULT_ANCHORS.keyboard],
-  mouse: [DEFAULT_ANCHORS.mouse],
-  tapete: [DEFAULT_ANCHORS.deskmat],
-  cadeira: [DEFAULT_ANCHORS.cadeira],
-  extra: [EXTRA_ANCHORS.desk, EXTRA_ANCHORS.floor, EXTRA_ANCHORS.wall],
-};
 
 export interface MarkerPlacement {
   position: Vec3;

@@ -1,6 +1,8 @@
 import { CATEGORIES } from "@/lib/catalog/categories";
 import { displayName } from "@/lib/catalog/display";
 import type { ProductLookup } from "@/lib/parts/parts-list";
+import { shownMonitors } from "@/lib/scene/assembly";
+import { monitorLines } from "@/lib/scene/monitors";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
 
 /** Uma linha curta do card: a categoria e o nome da peça. */
@@ -55,7 +57,6 @@ export function cardParts(
   cleanName: (name: string) => string = (name) => name.trim(),
 ): CardPart[] {
   const pc = findItem(scene, "pc");
-  const monitor = findItem(scene, "monitor");
   // Na ordem da lista de peças.
   const candidates: Candidate[] = [
     { produtoId: pc?.produto_id, quantity: 1, priority: PRIORITY.gabinete },
@@ -68,11 +69,10 @@ export function cardParts(
       priority: PRIORITY.armazenamento,
     })),
     { produtoId: pc?.config.fonte, quantity: 1, priority: PRIORITY.fonte },
-    {
-      produtoId: monitor?.produto_id,
-      quantity: monitor?.quantidade ?? 1,
-      priority: PRIORITY.monitor,
-    },
+    // Os monitores da cena: dois da mesma peça com "2×"; o que não coube na mesa fica de fora.
+    ...monitorLines(shownMonitors(scene, lookup), { byOrientation: false })
+      .filter((line) => line.shown)
+      .map(({ produtoId, quantity }) => ({ produtoId, quantity, priority: PRIORITY.monitor })),
     { produtoId: findItem(scene, "teclado")?.produto_id, quantity: 1, priority: PRIORITY.teclado },
     { produtoId: findItem(scene, "mouse")?.produto_id, quantity: 1, priority: PRIORITY.mouse },
     { produtoId: findItem(scene, "cadeira")?.produto_id, quantity: 1, priority: PRIORITY.cadeira },

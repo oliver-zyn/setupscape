@@ -2,7 +2,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   GROUP_OPTIONAL_SLOTS,
   MAX_SCENE_ITEMS,
-  MONITOR_QUANTITIES,
+  MONITOR_ORIENTATIONS,
   PC_MAX_STORAGE_DRIVES,
   SLOT_GROUPS,
   SLOT_IDS,
@@ -23,18 +23,18 @@ describe("slots", () => {
     ]);
   });
 
-  it("aceita um item por slot, exceto extra, que aceita 3", () => {
+  it("aceita um item por slot, exceto monitor (2) e extra (3)", () => {
     for (const slot of SLOT_IDS) {
-      expect(SLOTS[slot].maxItems).toBe(slot === "extra" ? 3 : 1);
+      expect(SLOTS[slot].maxItems).toBe(slot === "extra" ? 3 : slot === "monitor" ? 2 : 1);
     }
   });
 
-  it("limita a cena a 9 itens: 6 slots de 1 mais 3 extras", () => {
-    expect(MAX_SCENE_ITEMS).toBe(9);
+  it("limita a cena a 10 itens: 5 slots de 1, 2 monitores e 3 extras", () => {
+    expect(MAX_SCENE_ITEMS).toBe(10);
   });
 
   it("limita monitor a 1 ou 2 unidades e armazenamento a 4 ids", () => {
-    expect(MONITOR_QUANTITIES).toEqual([1, 2]);
+    expect(MONITOR_ORIENTATIONS).toEqual(["paisagem", "retrato"]);
     expect(PC_MAX_STORAGE_DRIVES).toBe(4);
   });
 

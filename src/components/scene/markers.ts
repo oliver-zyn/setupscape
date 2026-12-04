@@ -6,11 +6,13 @@ import {
   type Vec3,
 } from "@/lib/scene/anchors";
 import {
+  shownMonitors,
   sizeOf,
   type AssembledItem,
   type AssembledScene,
   type ProductLookup,
 } from "@/lib/scene/assembly";
+import { monitorLines } from "@/lib/scene/monitors";
 import type { Scene } from "@/lib/scene/schema";
 import { SLOT_GROUPS, type SlotGroupId, type SlotId } from "@/lib/scene/slots";
 import type { ScreenPoint } from "./camera";
@@ -233,8 +235,10 @@ function productName({ nome, marca }: { nome: string; marca: string }): string {
 }
 
 /**
- * Nomes das peças do grupo na cena, na ordem da cena; "2× ..." nos dois
- * monitores. Peça que ainda não carregou fica de fora.
+ * Nomes das peças do grupo na cena, na ordem da cena; "2× ..." em dois
+ * monitores da mesma peça (em qualquer orientação), um nome por monitor nos
+ * diferentes, e o que não coube na mesa fica de fora, como na cena. Peça
+ * que ainda não carregou fica de fora.
  */
 export function groupProductNames(
   groupId: SlotGroupId,
@@ -243,13 +247,31 @@ export function groupProductNames(
 ): string[] {
   const group = SLOT_GROUPS.find((candidate) => candidate.id === groupId);
   const slots: readonly SlotId[] = group?.slots ?? [];
+  const firstMonitor = scene.itens.find((item) => item.slot === "monitor");
   return scene.itens.flatMap((item) => {
-    const product = slots.includes(item.slot) ? lookup(item.produto_id) : undefined;
+    if (!slots.includes(item.slot)) {
+      return [];
+    }
+    if (item.slot === "monitor") {
+      return item === firstMonitor ? monitorNames(scene, lookup) : [];
+    }
+    const product = lookup(item.produto_id);
+    return product ? [productName(product)] : [];
+  });
+}
+
+function monitorNames(scene: Scene, lookup: ProductLookup): string[] {
+  const lines = monitorLines(shownMonitors(scene, lookup), { byOrientation: false });
+  return lines.flatMap(({ produtoId, quantity, shown }) => {
+    if (!shown) {
+      return [];
+    }
+    const product = lookup(produtoId);
     if (!product) {
       return [];
     }
     const name = productName(product);
-    return [item.slot === "monitor" && item.quantidade === 2 ? `2× ${name}` : name];
+    return [quantity > 1 ? `${quantity}× ${name}` : name];
   });
 }
 

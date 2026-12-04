@@ -33,7 +33,7 @@ const TOWER_300_BUMBLEBEE = "5ad972c0-3f07-434f-8b44-07d8a6117ac0";
 /** A cena como a rodada 1 gravava (versão 1, só ids), lida pela porta de entrada. */
 function savedScene(): Scene {
   const result = parseScene({
-    versao: 1,
+    versao: 2,
     quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
     mesa: { modelo: "desk_120", cor: "#f1f1f1" },
     itens: [

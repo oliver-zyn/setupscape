@@ -7,7 +7,10 @@ import { CATALOG_DIR, MANUAL_FILE, importedFileName } from "@/lib/catalog/files"
 import { CatalogFileSchema } from "@/lib/catalog/product";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { buildPartsList } from "@/lib/parts/parts-list";
-import { DESK, SLOT_ANCHORS } from "./anchors";
+import { DESK_TOP_Y } from "./desks";
+import {
+  DESK_ANCHORS,
+} from "./anchors";
 import { assembleScene, sizeOf, type AssembledScene } from "./assembly";
 import { footprint, KEYBOARD_MOUSE_GAP, overlaps } from "./assembly-peripherals";
 import { removeSlotItem, setSlotItem } from "./edit";
@@ -92,8 +95,17 @@ describe("compatibilidade: cena da rodada 1, sem tapete", () => {
     expect(ids.filter((id) => !BY_ID.has(id))).toEqual([]);
   });
 
-  it("abre com os mesmos dados, na versão 1, sem tapete e sem campo novo", () => {
-    expect(JSON.stringify(scene)).toBe(JSON.stringify(ROUND_1_SCENE));
+  it("abre com os mesmos dados, migrada para a versão 2, sem tapete e sem campo novo", () => {
+    const migrated = {
+      ...ROUND_1_SCENE,
+      versao: 2,
+      itens: ROUND_1_SCENE.itens.map((item) =>
+        item.slot === "monitor"
+          ? { slot: "monitor", produto_id: item.produto_id, orientacao: "paisagem" }
+          : item,
+      ),
+    };
+    expect(JSON.stringify(scene)).toBe(JSON.stringify(migrated));
     expect(scene.itens).toHaveLength(8);
   });
 
@@ -110,12 +122,12 @@ describe("compatibilidade: cena da rodada 1, sem tapete", () => {
     ]);
     const items = byKey(assembled);
     for (const key of ["teclado", "mouse", "monitor-0"]) {
-      expect(items.get(key)?.position[1], key).toBe(DESK.topHeight);
+      expect(items.get(key)?.position[1], key).toBe(DESK_TOP_Y);
     }
-    expect(items.get("teclado")?.position).toEqual(SLOT_ANCHORS.teclado[0].position);
-    expect(items.get("monitor-0")?.position).toEqual(SLOT_ANCHORS.monitor[0].position);
-    expect(items.get("cadeira")?.position).toEqual(SLOT_ANCHORS.cadeira[0].position);
-    expect(assembled.slotAnchors.tapete).toEqual(SLOT_ANCHORS.tapete[0]);
+    expect(items.get("teclado")?.position).toEqual(DESK_ANCHORS.desk_120.keyboard.position);
+    expect(items.get("monitor-0")?.position).toEqual(DESK_ANCHORS.desk_120.monitor.position);
+    expect(items.get("cadeira")?.position).toEqual(DESK_ANCHORS.desk_120.cadeira.position);
+    expect(assembled.slotAnchors.tapete).toEqual(DESK_ANCHORS.desk_120.deskmat);
   });
 
   it("com o teclado TKL, o mouse chega mais perto dele, na mesma profundidade e altura", () => {
@@ -124,9 +136,9 @@ describe("compatibilidade: cena da rodada 1, sem tapete", () => {
     const mouse = items.get("mouse");
     if (!keyboard || !mouse) throw new Error("faltou teclado ou mouse");
     expect(footprint(mouse).minX - footprint(keyboard).maxX).toBeCloseTo(KEYBOARD_MOUSE_GAP, 9);
-    expect(mouse.position[0]).toBeLessThan(SLOT_ANCHORS.mouse[0].position[0]);
-    expect(mouse.position[1]).toBe(SLOT_ANCHORS.mouse[0].position[1]);
-    expect(mouse.position[2]).toBe(SLOT_ANCHORS.mouse[0].position[2]);
+    expect(mouse.position[0]).toBeLessThan(DESK_ANCHORS.desk_120.mouse.position[0]);
+    expect(mouse.position[1]).toBe(DESK_ANCHORS.desk_120.mouse.position[1]);
+    expect(mouse.position[2]).toBe(DESK_ANCHORS.desk_120.mouse.position[2]);
   });
 
   it("pôr e tirar o tapete devolve exatamente a mesma montagem", () => {
@@ -156,7 +168,7 @@ describe("compatibilidade: cena da rodada 1, sem tapete", () => {
         const [x, y, z] = item.position;
         expect([x, z], `${matId} ${item.key}`).toEqual([old.position[0], old.position[2]]);
         expect(item.body, `${matId} ${item.key}`).toEqual(old.body);
-        const raised = old.position[1] === DESK.topHeight && overlaps(footprint(old), footprint(mat));
+        const raised = old.position[1] === DESK_TOP_Y && overlaps(footprint(old), footprint(mat));
         expect(y, `${matId} ${item.key}`).toBe(raised ? old.position[1] + thickness : old.position[1]);
       }
     }
@@ -179,9 +191,9 @@ describe("compatibilidade: tapete com produto que o catálogo não tem", () => {
     const assembled = assembleScene(scene, lookup, MANIFEST);
     expect(assembled.items.some((item) => item.slot === "tapete")).toBe(false);
     for (const item of assembled.items) {
-      expect(item.position[1] === 0 || item.position[1] === DESK.topHeight, item.key).toBe(true);
+      expect(item.position[1] === 0 || item.position[1] === DESK_TOP_Y, item.key).toBe(true);
     }
-    expect(assembled.slotAnchors.tapete).toEqual(SLOT_ANCHORS.tapete[0]);
+    expect(assembled.slotAnchors.tapete).toEqual(DESK_ANCHORS.desk_120.deskmat);
   });
 
   it("o resto da cena monta igual à mesma cena sem o tapete", () => {
@@ -227,7 +239,7 @@ describe("compatibilidade: tapete sem modelo 3D", () => {
     expect(width).toBeCloseTo(0.9, 3);
     expect(depth).toBeCloseTo(0.4, 3);
     expect(height).toBeGreaterThan(0);
-    expect(drawn.position[1]).toBe(DESK.topHeight);
+    expect(drawn.position[1]).toBe(DESK_TOP_Y);
     expect(keyboard.position[1]).toBe(drawn.position[1] + height);
   });
 });
@@ -242,10 +254,10 @@ describe("limite de itens com o tapete", () => {
     ],
   });
 
-  it("a cena cheia tem 9 itens: os 6 slots de um item e 3 extras", () => {
-    expect(MAX_SCENE_ITEMS).toBe(9);
+  it("a cena cheia da versão 1 tem 9 itens: os 6 slots de um item e 3 extras", () => {
+    expect(MAX_SCENE_ITEMS).toBe(10);
     const scene = parsed(full(true, 3));
-    expect(scene.itens).toHaveLength(MAX_SCENE_ITEMS);
+    expect(scene.itens).toHaveLength(9);
   });
 
   it("sem tapete, a cena cheia tem 8 e não chega a 9 só com extras", () => {
@@ -254,9 +266,9 @@ describe("limite de itens com o tapete", () => {
     expect(result).toEqual({ ok: false, error: 'itens[8].slot: o slot "extra" aceita no máximo 3 itens' });
   });
 
-  it("com tapete, o 10º item é recusado pelo limite da cena", () => {
+  it("com tapete, o 10º item (um 4º extra) é recusado pelo limite do slot", () => {
     const result = parseScene(full(true, 4));
-    expect(result).toEqual({ ok: false, error: "itens: a cena aceita no máximo 9 itens" });
+    expect(result).toEqual({ ok: false, error: 'itens[9].slot: o slot "extra" aceita no máximo 3 itens' });
   });
 
   it("escolher outro tapete troca o que está na cena, nunca soma um segundo", () => {
@@ -286,7 +298,7 @@ describe("compatibilidade: a mesa da cena da rodada 1", () => {
   it("com um modelo que o site não conhece, a cena continua válida e monta na desk_120", () => {
     const scene = withDesk("desk_l_160");
     expect(scene.mesa.modelo).toBe("desk_l_160");
-    expect(scene.versao).toBe(1);
+    expect(scene.versao).toBe(2);
     expect(assembleScene(scene, lookup, MANIFEST)).toEqual(reference);
   });
 
@@ -298,6 +310,6 @@ describe("compatibilidade: a mesa da cena da rodada 1", () => {
     expect(at.get("cadeira")).toEqual([0, 0, 0.55]);
     expect(at.get("extra-luminaria-articulada-preta")).toEqual([-0.48, 0.75, -0.12]);
     expect(at.get("extra-planta-media-vaso-cinza")).toEqual([0.85, 0, -0.1]);
-    expect(reference.slotAnchors.pc).toBe(SLOT_ANCHORS.pc[0]);
+    expect(reference.slotAnchors.pc).toBe(DESK_ANCHORS.desk_120.pc);
   });
 });

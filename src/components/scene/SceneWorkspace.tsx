@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { ModelManifestContext } from "@/components/panel/manifest-context";
 import { useSceneProducts } from "@/components/panel/useSceneProducts";
 import { SaveSetupBar } from "@/components/share/SaveSetupBar";
 import type { ModelManifest } from "@/lib/models/manifest";
@@ -61,7 +62,9 @@ function Workspace({ manifest, signedIn }: Omit<SceneWorkspaceProps, "scene">) {
         </section>
         <SaveSetupBar signedIn={signedIn} />
       </div>
-      <SlotPanel id={panelId} selectedGroup={selectedGroup} products={products} />
+      <ModelManifestContext value={manifest}>
+        <SlotPanel id={panelId} selectedGroup={selectedGroup} products={products} />
+      </ModelManifestContext>
     </div>
   );
 }

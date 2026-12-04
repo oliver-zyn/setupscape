@@ -66,7 +66,7 @@ const FULL_SCENE = sceneWith([
   { slot: "extra", produto_id: "planta" },
   { slot: "cadeira", produto_id: "cadeira", cor: "#E76F51" },
   { slot: "mouse", produto_id: "mouse" },
-  { slot: "monitor", produto_id: "monitor", quantidade: 2 },
+  { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" },
   { slot: "teclado", produto_id: "teclado" },
   {
     slot: "pc",
@@ -427,7 +427,7 @@ describe("buildPartsList: peça não carregada", () => {
 
   it("no texto, cada peça não carregada sai como carregando…", () => {
     const scene = sceneWith([
-      { slot: "monitor", produto_id: "monitor", quantidade: 2 },
+      { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" },
       { slot: "extra", produto_id: "planta" },
     ]);
     expect(partsListAsText(buildPartsList(scene, noLookup))).toBe(
@@ -497,7 +497,7 @@ describe("buildPartsList com peças reais de data/catalog", () => {
           cor: "#101010",
         },
       },
-      { slot: "monitor", produto_id: first("monitor"), quantidade: 2 },
+      { slot: "monitor", produto_id: first("monitor"), orientacao: "paisagem" }, { slot: "monitor", produto_id: first("monitor"), orientacao: "paisagem" },
       { slot: "teclado", produto_id: first("keyboard") },
       { slot: "mouse", produto_id: first("mouse"), cor: "#fafafa" },
       { slot: "tapete", produto_id: first("deskmat"), cor: "#c0392b" },
@@ -544,7 +544,7 @@ describe("buildPartsList: o tapete vem depois do mouse", () => {
       { slot: "cadeira", produto_id: "cadeira" },
       { slot: "mouse", produto_id: "mouse" },
       { slot: "teclado", produto_id: "teclado" },
-      { slot: "monitor", produto_id: "monitor", quantidade: 1 },
+      { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" },
       { slot: "pc", produto_id: "gabinete", config: {} },
     ]);
     const groups = buildPartsList(scene, lookup);

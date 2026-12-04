@@ -11,7 +11,7 @@ import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ChoiceCard } from "./ChoiceCard";
 import { ColorPicker } from "./ColorPicker";
 import { DeskmatSizePicker } from "./DeskmatSizePicker";
-import { MonitorQuantityPicker } from "./MonitorQuantityPicker";
+import { MonitorCards } from "./MonitorCards";
 
 interface SlotCardProps {
   slot: MainSlotId;
@@ -26,10 +26,28 @@ const DESKMAT_EMPTY_TEXT = "Opcional: mousepad sob o mouse ou desk mat sob o tec
 
 /**
  * Um slot de item único: a peça atual com trocar, remover e ajustes, ou
- * escolher. No PC, o "Remover" avisa que as peças de dentro saem junto.
+ * escolher. No PC, o "Remover" avisa que as peças de dentro saem junto. O
+ * monitor tem um cartão por monitor e o botão do segundo (`MonitorCards`).
  */
 export function SlotCard({ slot, groupLabel, productsLoading }: SlotCardProps) {
-  const item = useSceneStore((state) => state.scene.itens.find((entry) => entry.slot === slot));
+  return slot === "monitor" ? (
+    <MonitorCards productsLoading={productsLoading} />
+  ) : (
+    <SingleSlotCard slot={slot} groupLabel={groupLabel} productsLoading={productsLoading} />
+  );
+}
+
+type SingleSlotId = Exclude<MainSlotId, "monitor">;
+type SingleSlotItem = Exclude<SceneItem, { slot: "monitor" }>;
+
+function SingleSlotCard({
+  slot,
+  groupLabel,
+  productsLoading,
+}: Omit<SlotCardProps, "slot"> & { slot: SingleSlotId }) {
+  const item = useSceneStore((state) =>
+    state.scene.itens.find((entry): entry is SingleSlotItem => entry.slot === slot),
+  );
   const product = useSceneStore((state) => (item ? state.products.get(item.produto_id) : undefined));
   const removeSlotItem = useSceneStore((state) => state.removeSlotItem);
   // A categoria ("Gabinete" no slot do PC) diz o que se escolhe aqui.
@@ -51,24 +69,20 @@ export function SlotCard({ slot, groupLabel, productsLoading }: SlotCardProps) {
 }
 
 interface SlotOptionsProps {
-  item: SceneItem;
+  item: SingleSlotItem;
   product: PublicProduct | undefined;
   /** Nome do item em minúsculas, para a legenda da cor. */
   name: string;
 }
 
 /**
- * Ajustes do item: quantidade no monitor, tamanho no tapete e cor nos que
- * aceitam (no PC, a do gabinete). As peças de dentro do PC têm cartões
- * próprios (`PcConfig`).
+ * Ajustes do item: tamanho no tapete e cor nos que aceitam (no PC, a do
+ * gabinete). As peças de dentro do PC têm cartões próprios (`PcConfig`).
  */
 function SlotOptions({ item, product, name }: SlotOptionsProps) {
-  const setMonitorQuantity = useSceneStore((state) => state.setMonitorQuantity);
   const setSlotColor = useSceneStore((state) => state.setSlotColor);
 
   switch (item.slot) {
-    case "monitor":
-      return <MonitorQuantityPicker value={item.quantidade} onChange={setMonitorQuantity} />;
     case "pc":
     case "teclado":
     case "mouse":

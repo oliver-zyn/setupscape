@@ -31,14 +31,19 @@ export interface ItemEntry {
 export type ProductOfItem = (item: AssembledItem) => string | undefined;
 
 /**
- * A peça de cada item pela cena. Os extras ficam de fora: a chave deles já
- * leva a peça (`extra-<id>`), e outra peça é outro item.
+ * A peça de cada item pela cena; nos monitores, pela posição (`monitor-1` é
+ * o segundo). Os extras ficam de fora: a chave deles já leva a peça
+ * (`extra-<id>`), e outra peça é outro item.
  */
 export function productOfScene(scene: Scene): ProductOfItem {
-  return (item) =>
-    item.slot === "extra"
-      ? undefined
-      : scene.itens.find((sceneItem) => sceneItem.slot === item.slot)?.produto_id;
+  return (item) => {
+    if (item.slot === "extra") {
+      return undefined;
+    }
+    const sameSlot = scene.itens.filter((sceneItem) => sceneItem.slot === item.slot);
+    const index = item.slot === "monitor" ? Number(item.key.slice("monitor-".length)) : 0;
+    return sameSlot[index]?.produto_id;
+  };
 }
 
 /** As peças desenhadas e a revisão, que só cresce, das chaves novas. */
@@ -138,7 +143,7 @@ export function sameBodyInPlace(before: AssembledItem, after: AssembledItem): bo
 /**
  * O que identifica o corpo desenhado, sem a cor. As peças presas (a GPU no
  * gabinete) ficam de fora: trocar a placa de vídeo não faz o gabinete
- * inteiro sair e voltar.
+ * inteiro sair e voltar. O monitor que vira retrato (ou paisagem) é troca.
  */
 export function bodySignature(body: ItemBody): string {
   if (body.kind === "box") {
@@ -148,6 +153,7 @@ export function bodySignature(body: ItemBody): string {
     body.model.id,
     body.scale,
     Object.entries(body.parts).sort(([a], [b]) => a.localeCompare(b)),
+    body.portrait,
   ]);
 }
 

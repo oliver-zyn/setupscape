@@ -12,7 +12,10 @@ import {
   setDeskColor,
   setDeskModel,
   setExtraColor,
-  setMonitorQuantity,
+  addSecondMonitor,
+  removeMonitor,
+  setMonitorOrientation,
+  setMonitorProduct,
   setDeskmatSize,
   setPcPart,
   setSlotColor,
@@ -87,7 +90,7 @@ describe("item de um slot", () => {
     scene = setSlotItem(scene, "teclado", "teclado-a");
     expect(expectValid(scene).itens).toEqual([
       { slot: "pc", produto_id: "gabinete-a", config: {} },
-      { slot: "monitor", produto_id: "monitor-a", quantidade: 1 },
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
       { slot: "teclado", produto_id: "teclado-a" },
     ]);
   });
@@ -116,10 +119,11 @@ describe("item de um slot", () => {
     ]);
   });
 
-  it("no monitor mantém a quantidade", () => {
-    const scene = sceneWith([{ slot: "monitor", produto_id: "monitor-a", quantidade: 2 }]);
+  it("no monitor mantém a orientação", () => {
+    const scene = sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }]);
     expect(setSlotItem(scene, "monitor", "monitor-b").itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-b", quantidade: 2 },
+      { slot: "monitor", produto_id: "monitor-b", orientacao: "paisagem" },
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
     ]);
   });
 
@@ -344,18 +348,65 @@ describe("cores", () => {
   });
 });
 
-describe("quantidade do monitor", () => {
-  const scene = sceneWith([{ slot: "monitor", produto_id: "monitor-a", quantidade: 1 }]);
+describe("monitores", () => {
+  const one = sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" }]);
+  const paisagem = (produto_id: string) => ({ slot: "monitor", produto_id, orientacao: "paisagem" }) as const;
 
-  it("aceita 1 ou 2", () => {
-    const next = expectValid(setMonitorQuantity(scene, 2));
-    expect(next.itens[0]).toEqual({ slot: "monitor", produto_id: "monitor-a", quantidade: 2 });
-    expect(setMonitorQuantity(scene, 1)).toBe(scene);
+  it("adiciona o segundo logo depois do principal, como cópia em paisagem", () => {
+    const scene = sceneWith([
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" },
+      { slot: "mouse", produto_id: "mouse-a" },
+    ]);
+    const two = expectValid(addSecondMonitor(scene));
+    expect(two.itens).toEqual([
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" },
+      paisagem("monitor-a"),
+      { slot: "mouse", produto_id: "mouse-a" },
+    ]);
+    expect(addSecondMonitor(two)).toBe(two);
+    expect(() => addSecondMonitor(frozen(createEmptyScene()))).toThrow(SceneEditError);
   });
 
-  it("recusa outra quantidade ou cena sem monitor", () => {
-    expect(() => setMonitorQuantity(scene, 3 as never)).toThrow(SceneEditError);
-    expect(() => setMonitorQuantity(frozen(createEmptyScene()), 2)).toThrow(SceneEditError);
+  it("troca a peça de cada monitor e mantém a orientação, salvo se pedir outra", () => {
+    const two = expectValid(addSecondMonitor(one));
+    const second = expectValid(setMonitorProduct(two, 1, "monitor-b"));
+    expect(second.itens).toEqual([one.itens[0], paisagem("monitor-b")]);
+    const first = expectValid(setMonitorProduct(second, 0, "monitor-c", "paisagem"));
+    expect(first.itens).toEqual([paisagem("monitor-c"), paisagem("monitor-b")]);
+    expect(setMonitorProduct(second, 1, "monitor-b")).toBe(second);
+  });
+
+  it("o principal entra numa cena sem monitor; o segundo precisa existir", () => {
+    const empty = frozen(createEmptyScene());
+    expect(expectValid(setMonitorProduct(empty, 0, "monitor-a")).itens).toEqual([paisagem("monitor-a")]);
+    expect(() => setMonitorProduct(empty, 1, "monitor-a")).toThrow(SceneEditError);
+    expect(() => setMonitorProduct(one, 0, "Monitor A")).toThrow(SceneEditError);
+    expect(() => setMonitorProduct(one, 2 as never, "monitor-a")).toThrow(SceneEditError);
+  });
+
+  it("muda a orientação de um monitor só", () => {
+    const two = expectValid(addSecondMonitor(one));
+    const next = expectValid(setMonitorOrientation(two, 1, "retrato"));
+    expect(next.itens).toEqual([one.itens[0], { ...paisagem("monitor-a"), orientacao: "retrato" }]);
+    expect(setMonitorOrientation(next, 1, "retrato")).toBe(next);
+    expect(() => setMonitorOrientation(next, 0, "deitado" as never)).toThrow(SceneEditError);
+    expect(() => setMonitorOrientation(one, 1, "retrato")).toThrow(SceneEditError);
+  });
+
+  it("remove um monitor; sem o principal, o segundo passa a ser o principal", () => {
+    const two = expectValid(setMonitorProduct(expectValid(addSecondMonitor(one)), 1, "monitor-b"));
+    expect(expectValid(removeMonitor(two, 1)).itens).toEqual(one.itens);
+    expect(expectValid(removeMonitor(two, 0)).itens).toEqual([paisagem("monitor-b")]);
+    expect(removeMonitor(one, 1)).toBe(one);
+    expect(removeSlotItem(two, "monitor").itens).toEqual([]);
+  });
+
+  it("setSlotItem troca só o principal e mantém a orientação dele", () => {
+    const two = expectValid(addSecondMonitor(one));
+    expect(expectValid(setSlotItem(two, "monitor", "monitor-b")).itens).toEqual([
+      { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato" },
+      paisagem("monitor-a"),
+    ]);
   });
 });
 
@@ -419,7 +470,7 @@ describe("config do PC", () => {
   });
 });
 
-/** Cena cheia: os 6 slots e 3 extras, uma em cada superfície (= MAX_SCENE_ITEMS). */
+/** Cena cheia: os slots, dois monitores e 3 extras, uma em cada superfície (= MAX_SCENE_ITEMS). */
 const FULL_SCENE: Scene = {
   ...createEmptyScene(),
   itens: [
@@ -435,7 +486,8 @@ const FULL_SCENE: Scene = {
         cor: "#ffffff",
       },
     },
-    { slot: "monitor", produto_id: "monitor-a", quantidade: 1 },
+    { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
+    { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato" },
     { slot: "teclado", produto_id: "teclado-a", cor: "#111111" },
     { slot: "mouse", produto_id: "mouse-a", cor: "#222222" },
     { slot: "tapete", produto_id: "desk-mat-90x40-preto", cor: "#555555" },
@@ -474,7 +526,7 @@ describe("nenhuma edição muta a entrada e o resultado sempre é válido", () =
     ["setExtraColor null", (s) => setExtraColor(s, "headset", null)],
     ["setWallColor", (s) => setWallColor(s, "#ABCDEF")],
     ["setDeskColor", (s) => setDeskColor(s, "#abcdef")],
-    ["setMonitorQuantity 2", (s) => setMonitorQuantity(s, 2)],
+    ["setMonitorOrientation", (s) => setMonitorOrientation(s, 0, "retrato")],
     ["setPcPart troca", (s) => setPcPart(s, "cpu", "intel-i5")],
     ["setPcPart remove", (s) => setPcPart(s, "gpu", null)],
     ["addPcStorage", (s) => addPcStorage(s, "ssd")],
@@ -491,12 +543,12 @@ describe("nenhuma edição muta a entrada e o resultado sempre é válido", () =
 });
 
 describe("limite de itens da cena", () => {
-  it("6 slots e 3 extras somam MAX_SCENE_ITEMS e a cena cheia é válida", () => {
-    expect(MAX_SCENE_ITEMS).toBe(9);
+  it("os slots, 2 monitores e 3 extras somam MAX_SCENE_ITEMS e a cena cheia é válida", () => {
+    expect(MAX_SCENE_ITEMS).toBe(10);
     expect(expectValid(frozenCopy(FULL_SCENE)).itens).toHaveLength(MAX_SCENE_ITEMS);
   });
 
-  it("na cena cheia, trocar item ou extra mantém 9 itens", () => {
+  it("na cena cheia, trocar item ou extra mantém 10 itens", () => {
     let scene = frozenCopy(FULL_SCENE);
     scene = setSlotItem(scene, "cadeira", "cadeira-b");
     scene = addExtra(scene, { id: "luminaria", categoria: "lamp" }, lookup);
@@ -542,7 +594,7 @@ describe("item de um slot, casos de borda", () => {
   it("monitor novo começa com 1 unidade", () => {
     const next = setSlotItem(frozen(createEmptyScene()), "monitor", "monitor-a");
     expect(expectValid(next).itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", quantidade: 1 },
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
     ]);
   });
 
@@ -603,20 +655,6 @@ describe("extras por superfície, casos de borda", () => {
     for (const id of ["", "Luminaria", "a,b", "a".repeat(65)]) {
       expect(() => addExtra(scene, { id, categoria: "lamp" }, lookup)).toThrow(SceneEditError);
     }
-  });
-});
-
-describe("quantidade do monitor, casos de borda", () => {
-  it("vai de 1 para 2 e volta para 1", () => {
-    const scene = sceneWith([{ slot: "monitor", produto_id: "monitor-a", quantidade: 1 }]);
-    const two = expectValid(setMonitorQuantity(scene, 2));
-    const one = expectValid(setMonitorQuantity(two, 1));
-    expect(one).toEqual(scene);
-  });
-
-  it.each([0, 3, 1.5, Number.NaN, "2"])("recusa quantidade %s", (quantidade) => {
-    const scene = sceneWith([{ slot: "monitor", produto_id: "monitor-a", quantidade: 1 }]);
-    expect(() => setMonitorQuantity(scene, quantidade as never)).toThrow(SceneEditError);
   });
 });
 
@@ -705,7 +743,7 @@ describe("ids inválidos", () => {
 
   it("aceita o id no limite de 64 caracteres", () => {
     const id = "a".repeat(64);
-    expect(expectValid(setSlotItem(scene, "mouse", id)).itens[3]).toEqual({
+    expect(expectValid(setSlotItem(scene, "mouse", id)).itens.find((item) => item.slot === "mouse")).toEqual({
       slot: "mouse",
       produto_id: id,
     });
@@ -715,7 +753,7 @@ describe("ids inválidos", () => {
 describe("chamadas vindas de JS sem tipos", () => {
   const scene = sceneWith([
     { slot: "pc", produto_id: "gabinete-a", config: {} },
-    { slot: "monitor", produto_id: "monitor-a", quantidade: 1 },
+    { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
   ]);
   const loose = <T>(value: unknown) => value as T;
 

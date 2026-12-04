@@ -1,4 +1,4 @@
-/* Grupos de opções do painel: cores e quantidade de monitores. */
+/* Grupos de opções do painel: cores, mesa e orientação dos monitores. */
 
 .picker {
   min-width: 0;
@@ -124,6 +124,19 @@
 
 .choice input {
   accent-color: var(--color-accent);
+}
+
+/* Opção bloqueada (retrato num ultrawide): o motivo vem logo abaixo, em texto. */
+.choice[data-disabled] {
+  color: var(--color-text-muted);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.reason {
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-small);
 }
 
 @media (forced-colors: active) {

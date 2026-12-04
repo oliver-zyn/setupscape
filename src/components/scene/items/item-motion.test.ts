@@ -60,6 +60,7 @@ function modelBody(id: string, overrides: Partial<ModelBody> = {}): ModelBody {
     parts: {},
     fallback: BOX,
     attachments: [],
+    portrait: false,
     ...overrides,
   };
 }
@@ -159,7 +160,7 @@ describe("montagem das peças desenhadas", () => {
 
   it("a peça de cada item vem da cena; os extras já têm a peça na chave", () => {
     const productOf = productOfScene({
-      versao: 1,
+      versao: 2,
       quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
       mesa: { modelo: "desk_120", cor: "#f4f1ea" },
       itens: [
@@ -578,3 +579,104 @@ function product(
 ): PublicProduct {
   return { id, categoria, nome: id, marca: "Marca", specs: {}, modelo_3d_id, params_3d };
 }
+
+describe("monitores: orientação e segundo monitor, pela montagem de verdade", () => {
+  const manifestFile = path.join(process.cwd(), "public", "models", "manifest.json");
+  const parsed = parseModelManifest(JSON.parse(readFileSync(manifestFile, "utf8")));
+  if (!parsed.ok) throw new Error("manifesto inválido");
+  const manifest = parsed.manifest;
+
+  const products = new Map<string, PublicProduct>(
+    [
+      product("m27", "monitor", "monitor_27_flat"),
+      product("m24", "monitor", "monitor_27_flat", { escala: { x: 0.89, y: 0.89 } }),
+    ].map((entry) => [entry.id, entry]),
+  );
+  const lookup = (id: string) => products.get(id);
+
+  const at = (produto_id: string, orientacao: "paisagem" | "retrato" = "paisagem"): SceneItem => ({
+    slot: "monitor",
+    produto_id,
+    orientacao,
+  });
+
+  function sceneWith(...itens: SceneItem[]): Scene {
+    const empty = createEmptyScene();
+    return { ...empty, mesa: { ...empty.mesa, modelo: "desk_160" }, itens };
+  }
+
+  function reconcileScenes(before: Scene, after: Scene, animate: boolean): ItemEntries {
+    const start = initialEntries(assembleScene(before, lookup, manifest).items, productOfScene(before));
+    return reconcileEntries(
+      start,
+      assembleScene(after, lookup, manifest).items,
+      productOfScene(after),
+      animate,
+    );
+  }
+
+  it("virar o segundo para retrato por edição: ele troca (sai e entra), o principal só desliza", () => {
+    const before = sceneWith(at("m27"), at("m24"));
+    const after = sceneWith(at("m27"), at("m24", "retrato"));
+    const next = reconcileScenes(before, after, true);
+    expect(motions(next)).toEqual([
+      ["monitor-0", null],
+      ["monitor-1", "swap_in"],
+      ["monitor-1", "exit"],
+    ]);
+    const first = next.entries[0];
+    expect(first?.id).toBe("monitor-0@0");
+    const [x] = assembleScene(before, lookup, manifest).items[0]?.position ?? [];
+    expect(first?.item.position[0]).not.toBeCloseTo(x ?? 0, 6);
+    const entering = next.entries[1]?.item.body;
+    expect(entering?.kind === "model" && entering.portrait).toBe(true);
+  });
+
+  it("virar de volta para paisagem também é troca", () => {
+    const next = reconcileScenes(sceneWith(at("m27", "retrato")), sceneWith(at("m27")), true);
+    expect(motions(next)).toEqual([
+      ["monitor-0", "swap_in"],
+      ["monitor-0", "exit"],
+    ]);
+  });
+
+  it("sem animação (menos movimento ou qualidade baixa), virar troca o corpo direto, sem a antiga saindo", () => {
+    const next = reconcileScenes(sceneWith(at("m27")), sceneWith(at("m27", "retrato")), false);
+    expect(motions(next)).toEqual([["monitor-0", null]]);
+    expect(next.entries[0]?.id).toBe("monitor-0@0");
+  });
+
+  it("adicionar o segundo por edição: ele entra, e o principal fica com a mesma chave", () => {
+    const next = reconcileScenes(sceneWith(at("m27")), sceneWith(at("m27"), at("m27")), true);
+    expect(motions(next)).toEqual([
+      ["monitor-0", null],
+      ["monitor-1", "enter"],
+    ]);
+    expect(next.entries[0]?.id).toBe("monitor-0@0");
+  });
+
+  it("cena de link com um monitor em retrato: as peças chegam do catálogo e aparecem no lugar, sem animar", () => {
+    const scene = sceneWith(at("m27"), at("m24", "retrato"));
+    const start = initialEntries(assembleScene(scene, () => undefined, manifest).items, productOfScene(scene));
+    const next = reconcileEntries(
+      start,
+      assembleScene(scene, lookup, manifest).items,
+      productOfScene(scene),
+      false,
+    );
+    expect(motions(next)).toEqual([
+      ["monitor-0", null],
+      ["monitor-1", null],
+    ]);
+    const second = next.entries[1]?.item.body;
+    expect(second?.kind === "model" && second.portrait).toBe(true);
+  });
+
+  it("na montagem inicial de um link com retrato, nada anima", () => {
+    const scene = sceneWith(at("m27", "retrato"), at("m24", "retrato"));
+    expect(motions(initialEntries(assembleScene(scene, lookup, manifest).items, productOfScene(scene)))).toEqual([
+      ["monitor-0", null],
+      ["monitor-1", null],
+    ]);
+  });
+});

@@ -2,8 +2,9 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { DeskModelId } from "@/lib/scene/desks";
 import * as edit from "@/lib/scene/edit";
+import { allowsPortrait, type MonitorIndex } from "@/lib/scene/monitors";
 import type { Scene } from "@/lib/scene/schema";
-import type { SlotGroupId } from "@/lib/scene/slots";
+import type { MonitorOrientation, SlotGroupId } from "@/lib/scene/slots";
 
 export interface SceneStoreState {
   /** A cena em edição: única fonte de verdade para renderizar e salvar. */
@@ -33,7 +34,12 @@ export interface SceneStoreActions {
   setDeskColor(cor: string): void;
   /** Outra mesa: as peças seguem para os encaixes dela. */
   setDeskModel(modelo: DeskModelId): void;
-  setMonitorQuantity(quantidade: edit.MonitorQuantity): void;
+  /** Peça do monitor `index`; um ultrawide fica em paisagem. */
+  setMonitor(index: MonitorIndex, product: PublicProduct): void;
+  /** O segundo monitor, uma cópia do principal em paisagem. */
+  addSecondMonitor(): void;
+  removeMonitor(index: MonitorIndex): void;
+  setMonitorOrientation(index: MonitorIndex, orientacao: MonitorOrientation): void;
   /** Outro tamanho do tapete, com a cor escolhida mantida. */
   setDeskmatSize(product: PublicProduct): void;
   setPcPart(key: edit.PcPartKey, produtoId: string | null): void;
@@ -99,8 +105,12 @@ export function createSceneStore(
       setWallColor: (cor) => change((scene) => edit.setWallColor(scene, cor)),
       setDeskColor: (cor) => change((scene) => edit.setDeskColor(scene, cor)),
       setDeskModel: (modelo) => change((scene) => edit.setDeskModel(scene, modelo)),
-      setMonitorQuantity: (quantidade) =>
-        change((scene) => edit.setMonitorQuantity(scene, quantidade)),
+      setMonitor: (index, product) =>
+        changeWith(product, (scene) => placeMonitor(scene, index, product)),
+      addSecondMonitor: () => change(edit.addSecondMonitor),
+      removeMonitor: (index) => change((scene) => edit.removeMonitor(scene, index)),
+      setMonitorOrientation: (index, orientacao) =>
+        change((scene) => edit.setMonitorOrientation(scene, index, orientacao)),
       setDeskmatSize: (product) =>
         changeWith(product, (scene) => edit.setDeskmatSize(scene, product.id)),
       setPcPart: (key, produtoId) => change((scene) => edit.setPcPart(scene, key, produtoId)),
@@ -127,7 +137,9 @@ function placeProduct(
   const placement = edit.placementOf(product.categoria);
   switch (placement.kind) {
     case "slot":
-      return edit.setSlotItem(scene, placement.slot, product.id);
+      return placement.slot === "monitor"
+        ? placeMonitor(scene, 0, product)
+        : edit.setSlotItem(scene, placement.slot, product.id);
     case "pc_config":
       return placement.key === "armazenamento"
         ? edit.addPcStorage(scene, product.id)
@@ -135,6 +147,12 @@ function placeProduct(
     case "extra":
       return edit.addExtra(scene, product, categoryOf);
   }
+}
+
+/** O monitor no lugar `index`, em paisagem se a peça não fica em retrato. */
+export function placeMonitor(scene: Scene, index: MonitorIndex, product: PublicProduct): Scene {
+  const orientacao = allowsPortrait(product.params_3d) ? undefined : "paisagem";
+  return edit.setMonitorProduct(scene, index, product.id, orientacao);
 }
 
 /**

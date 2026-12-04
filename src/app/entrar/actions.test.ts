@@ -264,7 +264,7 @@ describe("confirmLoginAction", () => {
 describe("confirmLoginAction assume o setup salvo sem conta (T13)", () => {
   const SCENE = {
     ...createEmptyScene(),
-    itens: [{ slot: "monitor" as const, produto_id: "monitor-a", quantidade: 1 as const }],
+    itens: [{ slot: "monitor" as const, produto_id: "monitor-a", orientacao: "paisagem" as const }],
   };
 
   /** Setup sem dono, com o segredo no cookie deste navegador (como faz o salvar). */

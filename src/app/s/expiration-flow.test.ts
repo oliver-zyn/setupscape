@@ -123,7 +123,7 @@ const EXPIRES_AT = new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS);
 const SCENE = {
   ...createEmptyScene(),
   itens: [
-    { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },
+    { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
     { slot: "extra", produto_id: "planta-a" },
   ],
 };
@@ -417,7 +417,7 @@ describe("Montar o meu (?base) a partir de um setup sem conta", () => {
     base.scene.itens.pop();
     base.scene.mesa.cor = "#000000";
     const stored = await getSetupRepository().getBySlug(original);
-    expect(stored?.cena.itens).toHaveLength(2);
+    expect(stored?.cena.itens).toHaveLength(3);
     expect(stored?.cena.mesa.cor).toBe("#f1f1f1");
 
     const copy = await save(base.scene);
@@ -430,7 +430,7 @@ describe("Montar o meu (?base) a partir de um setup sem conta", () => {
     at(EXPIRES_AT);
     expect(await getSetupRepository().getBySlug(original)).toBeNull();
     expect((await getSetupRepository().getBySlug(copy))?.cena.itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
     ]);
   });
 

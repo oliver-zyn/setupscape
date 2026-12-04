@@ -30,6 +30,7 @@ const CASE: ModelBody = {
   parts: {},
   fallback: { kind: "box", size: [0.21, 0.45, 0.45], center: [0, 0.225, 0], color: "#4a4e69" },
   attachments: [{ key: "gpu", socket: "socket_gpu", rotationY: -Math.PI / 2, body: GPU_BOX }],
+  portrait: false,
 };
 
 type Props = { children?: ReactNode; body?: unknown; host?: unknown; socket?: string };

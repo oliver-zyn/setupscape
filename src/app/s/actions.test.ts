@@ -58,7 +58,7 @@ let dir: string;
 const SCENE = {
   ...createEmptyScene(),
   itens: [
-    { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },
+    { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
     { slot: "cadeira", produto_id: "cadeira-a", cor: "#FF0000" },
   ],
 };
@@ -126,7 +126,7 @@ describe("saveSetupAction sem sessão", () => {
     const slug = await saveAndGetSlug();
     const setup = await getSetupRepository().getBySlug(slug);
     expect(setup?.cena.itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
       { slot: "cadeira", produto_id: "cadeira-a", cor: "#ff0000" },
     ]);
     const expires = Date.parse(setup?.expira_em ?? "");
@@ -279,7 +279,7 @@ describe("saveSetupAction recusa", () => {
   it.each([
     ["JSON quebrado", "{"],
     ["texto vazio", ""],
-    ["fora do schema", JSON.stringify({ ...SCENE, versao: 2 })],
+    ["fora do schema", JSON.stringify({ ...SCENE, versao: 3 })],
     ["slot desconhecido", JSON.stringify({ ...SCENE, itens: [{ slot: "teto", produto_id: "a" }] })],
     ["chave a mais", JSON.stringify({ ...SCENE, dono_id: "outro" })],
   ])("%s: invalid, sem salvar", async (_, raw) => {
@@ -430,7 +430,7 @@ describe("saveSetupAction: limite de 16 KB em bytes UTF-8", () => {
     const raw = paddedScene(MAX_SCENE_BYTES);
     expect(bytes(raw)).toBe(MAX_SCENE_BYTES);
     const slug = await saveAndGetSlug(raw);
-    expect((await getSetupRepository().getBySlug(slug))?.cena.itens).toHaveLength(2);
+    expect((await getSetupRepository().getBySlug(slug))?.cena.itens).toHaveLength(3);
   });
 
   it("a mesma cena com 16 KB + 1 byte: too_large, sem JSON.parse e sem gravar", async () => {
@@ -504,8 +504,8 @@ describe("saveSetupAction: entrada inválida nunca derruba a action", () => {
 
   it.each([
     ["sem versao", { quarto: SCENE.quarto, mesa: SCENE.mesa, itens: SCENE.itens }],
-    ["sem quarto", { versao: 1, mesa: SCENE.mesa, itens: SCENE.itens }],
-    ["sem itens", { versao: 1, quarto: SCENE.quarto, mesa: SCENE.mesa }],
+    ["sem quarto", { versao: 2, mesa: SCENE.mesa, itens: SCENE.itens }],
+    ["sem itens", { versao: 2, quarto: SCENE.quarto, mesa: SCENE.mesa }],
     ["item sem produto_id", { ...SCENE, itens: [{ slot: "monitor" }] }],
     ["item sem slot", { ...SCENE, itens: [{ produto_id: "monitor-a" }] }],
   ])("campo ausente (%s): invalid", async (_, scene) => {
@@ -521,7 +521,7 @@ describe("saveSetupAction: entrada inválida nunca derruba a action", () => {
     ["produto_id com maiúsculas", { ...SCENE, itens: [{ slot: "mouse", produto_id: "Mouse-A" }] }],
     ["cor por nome", { ...SCENE, mesa: { ...SCENE.mesa, cor: "red" } }],
     ["quarto nulo", { ...SCENE, quarto: null }],
-    ["dois monitores em slots separados", { ...SCENE, itens: [SCENE.itens[0], SCENE.itens[0]] }],
+    ["três monitores", { ...SCENE, itens: [SCENE.itens[0], SCENE.itens[0], SCENE.itens[0]] }],
   ])("tipo ou valor errado (%s): invalid", async (_, scene) => {
     expect(await statusOf(JSON.stringify(scene))).toEqual({ state: { status: "invalid" } });
   });

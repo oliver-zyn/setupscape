@@ -42,7 +42,7 @@ describe("store da cena", () => {
     actions.addPcStorage("ssd");
     actions.setSlotColor("pc", "#FFFFFF");
     actions.setSlotItem("monitor", "monitor-a");
-    actions.setMonitorQuantity(2);
+    actions.addSecondMonitor();
     actions.setSlotItem("mouse", "mouse-a");
     actions.setWallColor("#101010");
     actions.setDeskColor("#202020");
@@ -60,12 +60,12 @@ describe("store da cena", () => {
       mesa: { modelo: "desk_l", cor: "#202020" },
       itens: [
         { slot: "pc", produto_id: "gabinete-a", config: { gpu: "rtx", cor: "#ffffff" } },
-        { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },
+        { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
         { slot: "extra", produto_id: "luminaria", cor: "#00ff00" },
       ],
     });
     actions.removeExtra("luminaria");
-    expect(store.getState().scene.itens).toHaveLength(2);
+    expect(store.getState().scene.itens).toHaveLength(3);
   });
 
   it("usa as peças já vistas para trocar o extra da mesma superfície", () => {
@@ -104,7 +104,7 @@ describe("store da cena, ações sem efeito", () => {
       mesa: { modelo: "desk_120", cor: "#202020" },
       itens: [
         { slot: "pc", produto_id: "gabinete-a", config: { cpu: "ryzen", cor: "#ffffff" } },
-        { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },
+        { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
         { slot: "teclado", produto_id: "teclado-a", cor: "#aabbcc" },
         { slot: "mouse", produto_id: "mouse-a" },
         { slot: "extra", produto_id: "luminaria", cor: "#123456" },
@@ -130,7 +130,8 @@ describe("store da cena, ações sem efeito", () => {
     ["setExtraColor null sem cor", (s) => s.getState().setExtraColor("planta", null)],
     ["setWallColor com a mesma cor", (s) => s.getState().setWallColor("#101010")],
     ["setDeskColor com a mesma cor", (s) => s.getState().setDeskColor("#202020")],
-    ["setMonitorQuantity com a mesma quantidade", (s) => s.getState().setMonitorQuantity(2)],
+    ["addSecondMonitor com dois monitores", (s) => s.getState().addSecondMonitor()],
+    ["setMonitorOrientation com a mesma orientação", (s) => s.getState().setMonitorOrientation(1, "paisagem")],
     ["setPcPart com a mesma peça", (s) => s.getState().setPcPart("cpu", "ryzen")],
     ["setPcPart null de peça ausente", (s) => s.getState().setPcPart("gpu", null)],
     ["removePcStorage sem armazenamento", (s) => s.getState().removePcStorage(0)],
@@ -153,7 +154,7 @@ describe("store da cena, ações sem efeito", () => {
     store.subscribe(listener);
     expect(() => store.getState().setSlotItem("mouse", "Mouse B")).toThrow(SceneEditError);
     expect(() => store.getState().setExtraColor("luminaria", "verde")).toThrow(SceneEditError);
-    expect(() => store.getState().setMonitorQuantity(3 as never)).toThrow(SceneEditError);
+    expect(() => store.getState().setMonitorOrientation(0, "deitado" as never)).toThrow(SceneEditError);
     expect(listener).not.toHaveBeenCalled();
   });
 
@@ -264,7 +265,7 @@ describe("chooseProduct", () => {
         produto_id: "gabinete-a",
         config: { cpu: "ryzen", gpu: "rtx", ram: "ddr5", fonte: "fonte-750", armazenamento: ["ssd", "ssd"] },
       },
-      { slot: "monitor", produto_id: "monitor-a", quantidade: 1 },
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
       { slot: "teclado", produto_id: "teclado-a" },
       { slot: "mouse", produto_id: "mouse-a" },
       { slot: "cadeira", produto_id: "cadeira-a" },
@@ -324,5 +325,68 @@ describe("chooseProduct", () => {
     expect(() => store.getState().chooseProduct(product("rtx", "gpu"))).toThrow(SceneEditError);
     expect(store.getState()).toBe(before);
     expect(store.getState().products.size).toBe(0);
+  });
+});
+
+describe("monitores pelo store", () => {
+  function monitor(id: string, escala?: { x: number; y: number }): PublicProduct {
+    return { ...product(id, "monitor"), modelo_3d_id: "monitor_27_flat", params_3d: escala ? { escala } : {} };
+  }
+  const m27 = monitor("monitor-27");
+  const m24 = monitor("monitor-24", { x: 0.89, y: 0.89 });
+  const ultrawide = monitor("monitor-34-uw", { x: 1.33, y: 0.99 });
+  const superwide = monitor("monitor-49", { x: 2, y: 1 });
+  const at = (produto_id: string, orientacao: "paisagem" | "retrato") =>
+    ({ slot: "monitor", produto_id, orientacao }) as const;
+
+  it("adiciona o segundo, vira um para retrato e tira o principal: o segundo passa a ser o principal", () => {
+    const store = createSceneStore(createEmptyScene());
+    const actions = store.getState();
+    actions.setMonitor(0, m27);
+    actions.addSecondMonitor();
+    actions.setMonitor(1, m24);
+    actions.setMonitorOrientation(1, "retrato");
+    expect(store.getState().scene.itens).toEqual([at("monitor-27", "paisagem"), at("monitor-24", "retrato")]);
+    actions.removeMonitor(0);
+    const { scene } = store.getState();
+    expect(scene.itens).toEqual([at("monitor-24", "retrato")]);
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+    expect(store.getState().products.get("monitor-24")).toBe(m24);
+  });
+
+  it.each([
+    ["ultrawide 34\"", ultrawide],
+    ["super ultrawide 49\"", superwide],
+  ])("escolher um %s num monitor em retrato o põe em paisagem", (_label, wide) => {
+    const store = createSceneStore({
+      ...createEmptyScene(),
+      itens: [at("monitor-27", "retrato"), at("monitor-24", "retrato")],
+    });
+    store.getState().setMonitor(1, wide);
+    expect(store.getState().scene.itens).toEqual([at("monitor-27", "retrato"), at(wide.id, "paisagem")]);
+    store.getState().setMonitor(0, wide);
+    expect(store.getState().scene.itens).toEqual([at(wide.id, "paisagem"), at(wide.id, "paisagem")]);
+  });
+
+  it("pela busca (chooseProduct), o ultrawide também entra em paisagem no principal", () => {
+    const store = createSceneStore({ ...createEmptyScene(), itens: [at("monitor-27", "retrato")] });
+    store.getState().chooseProduct(ultrawide);
+    expect(store.getState().scene.itens).toEqual([at(ultrawide.id, "paisagem")]);
+  });
+
+  it("um 16:9 escolhido num monitor em retrato continua em retrato", () => {
+    const store = createSceneStore({ ...createEmptyScene(), itens: [at("monitor-27", "retrato")] });
+    store.getState().setMonitor(0, m24);
+    expect(store.getState().scene.itens).toEqual([at("monitor-24", "retrato")]);
+  });
+
+  it("virar para a orientação que já está não avisa quem ouve o store", () => {
+    const store = createSceneStore({ ...createEmptyScene(), itens: [at("monitor-27", "retrato")] });
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.getState().setMonitorOrientation(0, "retrato");
+    expect(listener).not.toHaveBeenCalled();
+    store.getState().setMonitorOrientation(0, "paisagem");
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });

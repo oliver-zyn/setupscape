@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Group, Object3D, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { PC_FLOOR_ANCHOR, SLOT_ANCHORS, type SlotAnchor, type Vec3 } from "@/lib/scene/anchors";
+import {
+  DESK_ANCHORS,
+  type SlotAnchor,
+  type Vec3,
+} from "@/lib/scene/anchors";
 import { GPU_ROTATION_Y, GPU_SOCKET } from "@/lib/scene/assembly";
 import { findSocketPosition } from "./sockets";
 
@@ -125,8 +129,8 @@ function expectVector(actual: Vector3, expected: Vec3) {
 
 describe("GPU no gabinete espelhado (pc_case_mid.glb real)", () => {
   it.each([
-    ["na mesa", SLOT_ANCHORS.pc[0]],
-    ["no chão", PC_FLOOR_ANCHOR],
+    ["na mesa", DESK_ANCHORS.desk_120.pc],
+    ["no chão", DESK_ANCHORS.desk_120.pcFloor],
   ])("%s: a origem da GPU fica no socket_gpu espelhado em X", (_label, anchor) => {
     const { socket, origin } = mountGpu(anchor, [1, 1, 1]);
     const [x, y, z] = anchor.position;
@@ -134,7 +138,7 @@ describe("GPU no gabinete espelhado (pc_case_mid.glb real)", () => {
   });
 
   it("a placa corre da traseira para a frente (+Z), deitada, com a frente (+Z dela) virada para o vidro", () => {
-    const { item, axis } = mountGpu(PC_FLOOR_ANCHOR, [1, 1, 1]);
+    const { item, axis } = mountGpu(DESK_ANCHORS.desk_120.pcFloor, [1, 1, 1]);
     expectVector(axis(1, 0, 0), [0, 0, 1]);
     expectVector(axis(0, 1, 0), [0, 1, 0]);
     // O vidro fica na lateral -X do modelo; o espelho leva os dois para +X (câmera 3/4).
@@ -144,7 +148,7 @@ describe("GPU no gabinete espelhado (pc_case_mid.glb real)", () => {
   });
 
   it("a placa inteira fica dentro do gabinete", () => {
-    const anchor = PC_FLOOR_ANCHOR;
+    const anchor = DESK_ANCHORS.desk_120.pcFloor;
     const { gpu } = mountGpu(anchor, [1, 1, 1]);
     const [x, y, z] = anchor.position;
     const corners = [0, GPU_LENGTH].flatMap((along) =>
@@ -160,8 +164,8 @@ describe("GPU no gabinete espelhado (pc_case_mid.glb real)", () => {
 
   it("não herda a escala do gabinete: só o espelho, e o encaixe acompanha o gabinete escalado", () => {
     const scale: Vec3 = [1.2, 1.3, 1.1];
-    const plain = mountGpu(SLOT_ANCHORS.pc[0], [1, 1, 1]);
-    const scaled = mountGpu(SLOT_ANCHORS.pc[0], scale);
+    const plain = mountGpu(DESK_ANCHORS.desk_120.pc, [1, 1, 1]);
+    const scaled = mountGpu(DESK_ANCHORS.desk_120.pc, scale);
     expectVector(new Vector3(...scaled.socket), [
       plain.socket[0] * scale[0],
       plain.socket[1] * scale[1],

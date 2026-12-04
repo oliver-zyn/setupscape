@@ -65,7 +65,14 @@ function expectScene(input: unknown): Scene {
 describe("parseScene", () => {
   it("aceita uma cena completa com todos os slots", () => {
     const input = fullScene();
-    expect(expectScene(input)).toEqual(input);
+    const scene = expectScene(input);
+    expect(scene.versao).toBe(2);
+    const others = (itens: readonly { slot: string }[]) => itens.filter((item) => item.slot !== "monitor");
+    expect(others(scene.itens)).toEqual(others(input.itens));
+    expect(scene.itens.filter((item) => item.slot === "monitor")).toEqual([
+      { slot: "monitor", produto_id: "monitor-27-144", orientacao: "paisagem" },
+      { slot: "monitor", produto_id: "monitor-27-144", orientacao: "paisagem" },
+    ]);
   });
 
   it("aceita a própria saída de novo sem mudanças", () => {
@@ -91,7 +98,7 @@ describe("parseScene", () => {
     expect(scene.itens).toEqual([]);
   });
 
-  it("preenche quantidade 1 no monitor e config vazio no pc", () => {
+  it("na versão 1, monitor sem quantidade vira um em paisagem; pc ganha config vazio", () => {
     const scene = expectScene(
       withItems([
         { slot: "pc", produto_id: "gabinete" },
@@ -100,12 +107,12 @@ describe("parseScene", () => {
     );
     expect(scene.itens).toEqual([
       { slot: "pc", produto_id: "gabinete", config: {} },
-      { slot: "monitor", produto_id: "monitor", quantidade: 1 },
+      { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" },
     ]);
   });
 
-  it("rejeita versão diferente de 1", () => {
-    expect(expectError({ ...fullScene(), versao: 2 })).toMatch(/^versao: /);
+  it("rejeita versão que não é 1 nem 2", () => {
+    expect(expectError({ ...fullScene(), versao: 3 })).toMatch(/^versao: /);
     expect(expectError({ ...fullScene(), versao: "1" })).toMatch(/^versao: /);
   });
 
@@ -269,7 +276,7 @@ describe("parseScene", () => {
 
   it("junta vários erros em uma mensagem e resume o excesso", () => {
     const error = expectError({
-      versao: 2,
+      versao: 3,
       quarto: { modelo: "room_basic", cor_parede: "x" },
       mesa: { modelo: "desk_120", cor: "y" },
       itens: [
@@ -463,18 +470,20 @@ describe("parseScene: casos de borda", () => {
         { slot: "extra", produto_id: "extra-c" },
       ]),
     );
-    expect(scene.itens).toHaveLength(5);
+    expect(scene.itens).toHaveLength(6);
   });
 
   it.each([1, 2])("aceita monitor com quantidade %j", (quantidade) => {
     const scene = expectScene(
       withItems([{ slot: "monitor", produto_id: "monitor", quantidade }]),
     );
-    expect(scene.itens[0]).toEqual({
-      slot: "monitor",
-      produto_id: "monitor",
-      quantidade,
-    });
+    expect(scene.itens).toEqual(
+      Array.from({ length: quantidade }, () => ({
+        slot: "monitor",
+        produto_id: "monitor",
+        orientacao: "paisagem",
+      })),
+    );
   });
 
   it.each([
@@ -531,8 +540,8 @@ describe("parseScene: casos de borda", () => {
 });
 
 describe("parseScene: limites de tamanho", () => {
-  function tenExtras() {
-    return Array.from({ length: 10 }, (_, index) => ({
+  function elevenExtras() {
+    return Array.from({ length: 11 }, (_, index) => ({
       slot: "extra",
       produto_id: `extra-${index}`,
     }));
@@ -590,21 +599,21 @@ describe("parseScene: limites de tamanho", () => {
     expect(error.length).toBeLessThanOrEqual(1000);
   });
 
-  it("recusa mais de 9 itens antes de validar cada um", () => {
-    expect(expectError(withItems(tenExtras()))).toBe(
-      "itens: a cena aceita no máximo 9 itens",
+  it("recusa mais de 10 itens antes de validar cada um", () => {
+    expect(expectError(withItems(elevenExtras()))).toBe(
+      "itens: a cena aceita no máximo 10 itens",
     );
     const hugeList = Array.from({ length: 100_000 }, () => "lixo");
     expect(expectError(withItems(hugeList))).toBe(
-      "itens: a cena aceita no máximo 9 itens",
+      "itens: a cena aceita no máximo 10 itens",
     );
   });
 
-  it("o schema também limita a lista a 9 itens", () => {
-    const result = SceneSchema.safeParse(withItems(tenExtras()));
+  it("o schema também limita a lista a 10 itens", () => {
+    const result = SceneSchema.safeParse({ ...withItems(elevenExtras()), versao: 2 });
     expect(result.error?.issues[0]).toMatchObject({
       path: ["itens"],
-      message: "a cena aceita no máximo 9 itens",
+      message: "a cena aceita no máximo 10 itens",
     });
   });
 
@@ -630,7 +639,7 @@ describe("createEmptyScene", () => {
   it("cria uma cena válida, sem itens e com cores padrão", () => {
     const scene = createEmptyScene();
     expect(scene).toEqual({
-      versao: 1,
+      versao: 2,
       quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
       mesa: { modelo: "desk_120", cor: "#f1f1f1" },
       itens: [],
@@ -661,11 +670,17 @@ describe("parseScene: tapete (mousepad ou desk mat)", () => {
     ],
   };
 
-  it("cena antiga, sem o tapete, abre exatamente igual e sem campo novo", () => {
+  it("cena antiga, sem o tapete, abre igual na versão 2 e sem campo novo", () => {
     const scene = expectScene(structuredClone(OLD_SCENE));
-    expect(scene).toEqual(OLD_SCENE);
-    expect(JSON.stringify(scene)).toBe(JSON.stringify(OLD_SCENE));
-    expect(scene.versao).toBe(1);
+    expect(scene).toEqual({
+      ...OLD_SCENE,
+      versao: 2,
+      itens: OLD_SCENE.itens.map((item) =>
+        item.slot === "monitor"
+          ? { slot: "monitor", produto_id: item.produto_id, orientacao: "paisagem" }
+          : item,
+      ),
+    });
     expect(scene.itens.some((item) => item.slot === "tapete")).toBe(false);
   });
 
@@ -675,7 +690,7 @@ describe("parseScene: tapete (mousepad ou desk mat)", () => {
       itens: [...OLD_SCENE.itens, { slot: "tapete", produto_id: "desk-mat-90x40-preto", cor: "#C0392B" }],
     };
     const scene = expectScene(input);
-    expect(scene.versao).toBe(1);
+    expect(scene.versao).toBe(2);
     expect(scene.itens.at(-1)).toEqual({
       slot: "tapete",
       produto_id: "desk-mat-90x40-preto",
@@ -706,9 +721,9 @@ describe("tipos da cena", () => {
     expectTypeOf<SceneItem["slot"]>().toEqualTypeOf<SlotId>();
   });
 
-  it("a quantidade do monitor é 1 ou 2", () => {
+  it("a orientação do monitor é paisagem ou retrato", () => {
     expectTypeOf<
-      Extract<SceneItem, { slot: "monitor" }>["quantidade"]
-    >().toEqualTypeOf<1 | 2>();
+      Extract<SceneItem, { slot: "monitor" }>["orientacao"]
+    >().toEqualTypeOf<"paisagem" | "retrato">();
   });
 });

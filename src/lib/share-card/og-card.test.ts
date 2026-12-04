@@ -49,7 +49,7 @@ const SCENE: Scene = {
   ...createEmptyScene(),
   itens: [
     { slot: "pc", produto_id: "gabinete", config: { gpu: "gpu", cpu: "cpu", ram: "ram" } },
-    { slot: "monitor", produto_id: "monitor", quantidade: 1 },
+    { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" },
     { slot: "teclado", produto_id: "teclado" },
     { slot: "mouse", produto_id: "mouse" },
   ],
@@ -310,7 +310,11 @@ describe("loadOgCardContent: nomes vazios, limite e getDeps", () => {
           },
         },
         ...(overrides.monitor
-          ? [{ slot: "monitor" as const, produto_id: overrides.monitor, quantidade: overrides.quantidade ?? 1 }]
+          ? Array.from({ length: overrides.quantidade ?? 1 }, () => ({
+              slot: "monitor" as const,
+              produto_id: overrides.monitor ?? "",
+              orientacao: "paisagem" as const,
+            }))
           : []),
         ...(overrides.teclado ? [{ slot: "teclado" as const, produto_id: overrides.teclado }] : []),
         { slot: "mouse", produto_id: "mouse" },
@@ -366,7 +370,7 @@ describe("loadOgCardContent: nomes vazios, limite e getDeps", () => {
       ...createEmptyScene(),
       itens: [
         { slot: "pc", produto_id: "gpu-vazia", config: { gpu: "gpu-vazia" } },
-        { slot: "monitor", produto_id: "monitor-vazio", quantidade: 1 },
+        { slot: "monitor", produto_id: "monitor-vazio", orientacao: "paisagem" },
       ],
     };
     expect(await loadOgCardContent("Ab3dE9xYz1", () => ({ setups: found(scene), catalog: only }))).toEqual({

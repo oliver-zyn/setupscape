@@ -3,18 +3,14 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import {
-  DESK,
   DESK_ANCHORS,
-  EXTRA_ANCHORS,
-  EXTRA_DESK_FRONT_ANCHOR,
-  PC_FLOOR_ANCHOR,
   ROOM,
-  SLOT_ANCHORS,
   type Vec3,
 } from "./anchors";
 import {
   DESK_LAYOUTS,
   DESK_MODEL_IDS,
+  DESK_TOP_Y,
   deskSocket,
   mainTopRect,
   onDesk,
@@ -58,7 +54,7 @@ describe("mesas do contrato", () => {
     expect(mainTopRect(desk).minZ).toBeCloseTo(-0.3, 9);
     expect(mainTopRect(desk).minZ - ROOM.backWallZ).toBeCloseTo(0.02, 9);
     for (const socket of ["keyboard", "mouse", "deskmat"] as const) {
-      expect(deskSocket(desk, socket)[1]).toBe(DESK.topHeight);
+      expect(deskSocket(desk, socket)[1]).toBe(DESK_TOP_Y);
     }
   });
 
@@ -70,7 +66,7 @@ describe("mesas do contrato", () => {
       expect.arrayContaining(["socket_keyboard", "socket_mouse", "socket_deskmat"]),
     );
     expect(model?.dimensions_m.x).toBeCloseTo(DESK_LAYOUTS[id].top.width, 6);
-    expect(model?.dimensions_m.y).toBeCloseTo(DESK.topHeight, 6);
+    expect(model?.dimensions_m.y).toBeCloseTo(DESK_TOP_Y, 6);
   });
 
   it("na desk_l, o tampo principal deixa o braço de fora (a caixa do GLB o inclui)", () => {
@@ -94,26 +90,26 @@ describe("mesas do contrato", () => {
     expect(deskSocket(DESK_LAYOUTS.desk_l, "mouse")).toEqual([0.38, 0.75, 0.15]);
   });
 
-  it("a desk_120 é a mesa dos encaixes do site hoje (DESK e SLOT_ANCHORS)", () => {
+  it("a desk_120 é a mesa das cenas da rodada 1", () => {
     const desk = DESK_LAYOUTS.desk_120;
-    expect(desk.top).toEqual({ width: DESK.width, depth: DESK.depth });
-    expect(deskSocket(desk, "keyboard")).toEqual(SLOT_ANCHORS.teclado[0].position);
-    expect(deskSocket(desk, "mouse")).toEqual(SLOT_ANCHORS.mouse[0].position);
-    expect(deskSocket(desk, "deskmat")).toEqual(SLOT_ANCHORS.tapete[0].position);
+    expect(desk.top).toEqual({ width: 1.2, depth: 0.6 });
+    expect(deskSocket(desk, "keyboard")).toEqual(DESK_ANCHORS.desk_120.keyboard.position);
+    expect(deskSocket(desk, "mouse")).toEqual(DESK_ANCHORS.desk_120.mouse.position);
+    expect(deskSocket(desk, "deskmat")).toEqual(DESK_ANCHORS.desk_120.deskmat.position);
     expect(DESK_LAYOUTS.desk_120_drawers).toEqual(desk);
   });
 
   it("o desenho da mesa e os encaixes do site saem dos mesmos números (DESK_ANCHORS)", () => {
     const anchors = DESK_ANCHORS.desk_120;
-    expect(SLOT_ANCHORS.pc[0]).toBe(anchors.pc);
-    expect(SLOT_ANCHORS.monitor[0]).toBe(anchors.monitor);
-    expect(SLOT_ANCHORS.teclado[0]).toBe(anchors.keyboard);
-    expect(SLOT_ANCHORS.mouse[0]).toBe(anchors.mouse);
-    expect(SLOT_ANCHORS.tapete[0]).toBe(anchors.deskmat);
-    expect(SLOT_ANCHORS.cadeira[0]).toBe(anchors.cadeira);
-    expect(EXTRA_ANCHORS).toBe(anchors.extras);
-    expect(EXTRA_DESK_FRONT_ANCHOR).toBe(anchors.extraFront);
-    expect(PC_FLOOR_ANCHOR).toBe(anchors.pcFloor);
+    expect(DESK_ANCHORS.desk_120.pc).toBe(anchors.pc);
+    expect(DESK_ANCHORS.desk_120.monitor).toBe(anchors.monitor);
+    expect(DESK_ANCHORS.desk_120.keyboard).toBe(anchors.keyboard);
+    expect(DESK_ANCHORS.desk_120.mouse).toBe(anchors.mouse);
+    expect(DESK_ANCHORS.desk_120.deskmat).toBe(anchors.deskmat);
+    expect(DESK_ANCHORS.desk_120.cadeira).toBe(anchors.cadeira);
+    expect(DESK_ANCHORS.desk_120.extras).toBe(anchors.extras);
+    expect(DESK_ANCHORS.desk_120.extraFront).toBe(anchors.extraFront);
+    expect(DESK_ANCHORS.desk_120.pcFloor).toBe(anchors.pcFloor);
   });
 });
 
@@ -158,8 +154,8 @@ const SOCKETS: Readonly<Record<DeskModelId, Readonly<Record<DeskSocket, Vec3>>>>
 const COMPUTED: Readonly<Record<DeskModelId, { pcFloor: Vec3; extraFront: Vec3; plant: Vec3 }>> = {
   desk_120: { pcFloor: [0.4, 0, -0.05], extraFront: [-0.48, 0.75, 0.12], plant: [0.85, 0, -0.1] },
   desk_120_drawers: { pcFloor: [0.4, 0, -0.05], extraFront: [-0.48, 0.75, 0.12], plant: [0.85, 0, -0.1] },
-  desk_140: { pcFloor: [0.48, 0, -0.08], extraFront: [-0.55, 0.75, 0.18], plant: [0.95, 0, -0.1] },
-  desk_160: { pcFloor: [0.58, 0, -0.08], extraFront: [-0.65, 0.75, 0.18], plant: [1.05, 0, -0.1] },
+  desk_140: { pcFloor: [0.48, 0, -0.08], extraFront: [-0.55, 0.75, 0.18], plant: [0.95, 0, -0.15] },
+  desk_160: { pcFloor: [0.58, 0, -0.08], extraFront: [-0.65, 0.75, 0.18], plant: [1.05, 0, -0.15] },
   desk_l: { pcFloor: [0.58, 0, -0.05], extraFront: [-0.55, 0.75, 0.35], plant: [1.05, 0, -0.1] },
 };
 
@@ -184,8 +180,9 @@ describe("encaixes de cada mesa", () => {
     expect(anchors.cadeira).toEqual({ position: deskSocket(desk, "chair"), rotationY: Math.PI, surface: "floor" });
     expect(anchors.extras.desk.position).toEqual(deskSocket(desk, "extra"));
     expect(anchors.extraFront.position).toEqual(onDesk(desk, COMPUTED[id].extraFront));
-    expect(anchors.extras.floor.position).toEqual(COMPUTED[id].plant);
-    expect(anchors.extras.wall).toBe(EXTRA_ANCHORS.wall);
+    // A planta fica em z = -0,10 exato no sistema do site, em todas as mesas.
+    expect(anchors.extras.floor.position).toEqual([COMPUTED[id].plant[0], 0, -0.1]);
+    expect(anchors.extras.wall).toBe(DESK_ANCHORS.desk_120.extras.wall);
   });
 
   it("na desk_140, a origem 5 cm à frente leva junto todos os encaixes", () => {

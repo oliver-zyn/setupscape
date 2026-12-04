@@ -1,15 +1,19 @@
 import * as z from "zod";
 import ptBR from "zod/v4/locales/pt-BR.js";
+import { migrateSceneV1, V1_MONITOR_QUANTITIES } from "./migrate";
 import {
   MAX_SCENE_ITEMS,
-  MONITOR_QUANTITIES,
+  MONITOR_ORIENTATIONS,
   PC_MAX_STORAGE_DRIVES,
   SLOT_IDS,
   SLOTS,
   type SlotId,
 } from "./slots";
 
-export type { SlotId } from "./slots";
+export type { MonitorOrientation, SlotId } from "./slots";
+
+/** Versão do schema que o site grava; a 1 ainda é lida e migrada ao ler. */
+export const SCENE_VERSION = 2;
 
 const DEFAULT_ROOM_MODEL = "room_basic";
 const DEFAULT_DESK_MODEL = "desk_120";
@@ -58,13 +62,26 @@ const PcItemSchema = z.strictObject({
   config: PcConfigSchema.default(() => ({})),
 });
 
+/** Um monitor; o primeiro da lista é o principal e o segundo fica à direita dele. */
 const MonitorItemSchema = z.strictObject({
+  slot: z.literal("monitor"),
+  produto_id: ProductIdSchema,
+  orientacao: z
+    .enum(
+      MONITOR_ORIENTATIONS,
+      `orientação inválida: use ${MONITOR_ORIENTATIONS.join(" ou ")}`,
+    )
+    .default("paisagem"),
+});
+
+/** Versão 1: um item de monitor, com `quantidade` unidades iguais lado a lado. */
+const MonitorItemV1Schema = z.strictObject({
   slot: z.literal("monitor"),
   produto_id: ProductIdSchema,
   quantidade: z
     .literal(
-      MONITOR_QUANTITIES,
-      `quantidade inválida: use ${MONITOR_QUANTITIES.join(" ou ")}`,
+      V1_MONITOR_QUANTITIES,
+      `quantidade inválida: use ${V1_MONITOR_QUANTITIES.join(" ou ")}`,
     )
     .default(1),
 });
@@ -79,56 +96,80 @@ function colorableItemSchema<S extends Exclude<SlotId, "pc" | "monitor">>(
   });
 }
 
-const SceneItemSchema = z.discriminatedUnion(
-  "slot",
-  [
-    PcItemSchema,
-    MonitorItemSchema,
-    colorableItemSchema("teclado"),
-    colorableItemSchema("mouse"),
-    colorableItemSchema("tapete"),
-    colorableItemSchema("cadeira"),
-    colorableItemSchema("extra"),
-  ],
-  {
-    error: (issue) =>
-      issue.code === "invalid_union"
-        ? `slot inválido: use um de ${SLOT_IDS.join(", ")}`
-        : undefined,
-  },
-);
+type MonitorSchema = typeof MonitorItemSchema | typeof MonitorItemV1Schema;
 
-const SceneItemsSchema = z
-  .array(SceneItemSchema)
-  .max(MAX_SCENE_ITEMS, TOO_MANY_ITEMS_MESSAGE)
-  .superRefine((items, ctx) => {
-    const counts = new Map<SlotId, number>();
-    items.forEach((item, index) => {
-      const count = (counts.get(item.slot) ?? 0) + 1;
-      counts.set(item.slot, count);
-      const { maxItems } = SLOTS[item.slot];
-      if (count === maxItems + 1) {
-        ctx.addIssue({
-          code: "custom",
-          path: [index, "slot"],
-          message: `o slot "${item.slot}" aceita no máximo ${maxItems} ${maxItems === 1 ? "item" : "itens"}`,
-        });
-      }
+function sceneItemSchema<M extends MonitorSchema>(monitor: M) {
+  return z.discriminatedUnion(
+    "slot",
+    [
+      PcItemSchema,
+      monitor,
+      colorableItemSchema("teclado"),
+      colorableItemSchema("mouse"),
+      colorableItemSchema("tapete"),
+      colorableItemSchema("cadeira"),
+      colorableItemSchema("extra"),
+    ],
+    {
+      error: (issue) =>
+        issue.code === "invalid_union"
+          ? `slot inválido: use um de ${SLOT_IDS.join(", ")}`
+          : undefined,
+    },
+  );
+}
+
+/** Itens da cena, com o limite de cada slot (`maxItems`, ou `limits` na versão 1). */
+function sceneItemsSchema<M extends MonitorSchema>(
+  monitor: M,
+  limits: Partial<Record<SlotId, number>> = {},
+) {
+  return z
+    .array(sceneItemSchema(monitor))
+    .max(MAX_SCENE_ITEMS, TOO_MANY_ITEMS_MESSAGE)
+    .superRefine((items, ctx) => {
+      const counts = new Map<SlotId, number>();
+      items.forEach((item, index) => {
+        const count = (counts.get(item.slot) ?? 0) + 1;
+        counts.set(item.slot, count);
+        const maxItems = limits[item.slot] ?? SLOTS[item.slot].maxItems;
+        if (count === maxItems + 1) {
+          ctx.addIssue({
+            code: "custom",
+            path: [index, "slot"],
+            message: `o slot "${item.slot}" aceita no máximo ${maxItems} ${maxItems === 1 ? "item" : "itens"}`,
+          });
+        }
+      });
     });
-  });
+}
+
+const QuartoSchema = z.strictObject({
+  modelo: ModelIdSchema.default(DEFAULT_ROOM_MODEL),
+  cor_parede: ColorSchema,
+});
+
+const MesaSchema = z.strictObject({
+  modelo: ModelIdSchema.default(DEFAULT_DESK_MODEL),
+  cor: ColorSchema,
+});
 
 export const SceneSchema = z.strictObject({
-  versao: z.literal(1),
-  quarto: z.strictObject({
-    modelo: ModelIdSchema.default(DEFAULT_ROOM_MODEL),
-    cor_parede: ColorSchema,
-  }),
-  mesa: z.strictObject({
-    modelo: ModelIdSchema.default(DEFAULT_DESK_MODEL),
-    cor: ColorSchema,
-  }),
-  itens: SceneItemsSchema,
+  versao: z.literal(SCENE_VERSION),
+  quarto: QuartoSchema,
+  mesa: MesaSchema,
+  itens: sceneItemsSchema(MonitorItemSchema),
 });
+
+/** A cena como era gravada antes do schema 2: lida só para migrar (`migrate.ts`). */
+const SceneV1Schema = z.strictObject({
+  versao: z.literal(1),
+  quarto: QuartoSchema,
+  mesa: MesaSchema,
+  itens: sceneItemsSchema(MonitorItemV1Schema, { monitor: 1 }),
+});
+
+export type SceneV1 = z.output<typeof SceneV1Schema>;
 
 export type Scene = z.output<typeof SceneSchema>;
 export type SceneItem = Scene["itens"][number];
@@ -146,12 +187,19 @@ const sceneErrorMap: z.core.$ZodErrorMap = (issue) =>
 
 /**
  * Porta de entrada de toda cena vinda de fora (link público, arquivo, API):
- * valida, preenche os padrões e normaliza as cores. O erro sai em pt-BR, numa
+ * valida, preenche os padrões e normaliza as cores. Aceita a versão 1 (os
+ * setups salvos antes do schema 2) e devolve sempre a versão atual. O erro sai em pt-BR, numa
  * linha de até 1.000 caracteres, pronto para mostrar ou registrar.
  */
 export function parseScene(input: unknown): ParseSceneResult {
   if (hasTooManyItems(input)) {
     return { ok: false, error: `itens: ${TOO_MANY_ITEMS_MESSAGE}` };
+  }
+  if (versionOf(input) === 1) {
+    const v1 = SceneV1Schema.safeParse(input, { error: sceneErrorMap });
+    return v1.success
+      ? { ok: true, scene: migrateSceneV1(v1.data) }
+      : { ok: false, error: formatIssues(v1.error.issues) };
   }
   const result = SceneSchema.safeParse(input, { error: sceneErrorMap });
   if (result.success) {
@@ -160,9 +208,15 @@ export function parseScene(input: unknown): ParseSceneResult {
   return { ok: false, error: formatIssues(result.error.issues) };
 }
 
+function versionOf(input: unknown): unknown {
+  return typeof input === "object" && input !== null
+    ? (input as { versao?: unknown }).versao
+    : undefined;
+}
+
 export function createEmptyScene(): Scene {
   return {
-    versao: 1,
+    versao: SCENE_VERSION,
     quarto: { modelo: DEFAULT_ROOM_MODEL, cor_parede: DEFAULT_WALL_COLOR },
     mesa: { modelo: DEFAULT_DESK_MODEL, cor: DEFAULT_DESK_COLOR },
     itens: [],

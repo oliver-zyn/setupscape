@@ -104,7 +104,7 @@ describe("ids das peças da cena", () => {
         produto_id: "gabinete",
         config: { cpu: "cpu", gpu: "gpu", armazenamento: ["ssd", "ssd", "hd"], fonte: "fonte" },
       },
-      { slot: "monitor", produto_id: "tela", quantidade: 2 },
+      { slot: "monitor", produto_id: "tela", orientacao: "paisagem" }, { slot: "monitor", produto_id: "tela", orientacao: "paisagem" },
       { slot: "extra", produto_id: "lum" },
     ]);
     expect(sceneProductIds(scene)).toEqual([
@@ -373,7 +373,7 @@ describe("ids das peças da cena: casos de borda", () => {
       { slot: "pc", produto_id: "gabinete", config: { cpu: "x", gpu: "x" } },
       { slot: "extra", produto_id: "lum" },
       { slot: "extra", produto_id: "lum" },
-      { slot: "monitor", produto_id: "x", quantidade: 1 },
+      { slot: "monitor", produto_id: "x", orientacao: "paisagem" },
     ]);
     expect(sceneProductIds(scene)).toEqual(["gabinete", "x", "lum"]);
   });

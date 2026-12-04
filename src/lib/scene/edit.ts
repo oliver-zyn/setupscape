@@ -5,11 +5,13 @@ import {
 } from "../catalog/categories";
 import type { AnchorSurface } from "./anchors";
 import { DESK_MODEL_IDS, isDeskModelId, type DeskModelId } from "./desks";
+import { monitorItems, type MonitorIndex, type MonitorItem } from "./monitors";
 import { ProductIdSchema, type Scene, type SceneItem } from "./schema";
 import {
-  MONITOR_QUANTITIES,
+  MONITOR_ORIENTATIONS,
   PC_MAX_STORAGE_DRIVES,
   SLOTS,
+  type MonitorOrientation,
   type SlotId,
 } from "./slots";
 
@@ -30,7 +32,6 @@ export type MainSlotId = Exclude<SlotId, "extra">;
 export type ColorableSlotId = Exclude<MainSlotId, "monitor">;
 /** Peças do `config` do PC com um id só (o armazenamento é uma lista). */
 export type PcPartKey = Exclude<PcConfigKey, "armazenamento">;
-export type MonitorQuantity = (typeof MONITOR_QUANTITIES)[number];
 
 /** Superfície de cada categoria de extra: no máximo um extra por superfície. */
 export const EXTRA_SURFACES = {
@@ -81,8 +82,9 @@ export function placementOf(categoria: CategoryId): CategoryPlacement {
 
 /**
  * Põe o produto no slot, no lugar do anterior. Trocar o produto apaga a cor
- * escolhida (volta à cor do produto); o PC mantém as peças do `config` e o
- * monitor mantém a quantidade. O mesmo produto de novo não muda nada.
+ * escolhida (volta à cor do produto); o PC mantém as peças do `config`. No
+ * monitor, troca o principal (o segundo fica) e mantém a orientação dele. O
+ * mesmo produto de novo não muda nada.
  */
 export function setSlotItem(scene: Scene, slot: MainSlotId, produtoId: string): Scene {
   checkOneOf(slot, MAIN_SLOT_IDS, "slot inválido");
@@ -219,19 +221,74 @@ export function setDeskmatSize(scene: Scene, produtoId: string): Scene {
   return replaceItem(scene, deskmat, { ...deskmat, produto_id: produtoId });
 }
 
-/** Quantas unidades do mesmo monitor ficam lado a lado (1 ou 2). */
-export function setMonitorQuantity(scene: Scene, quantidade: MonitorQuantity): Scene {
-  if (!MONITOR_QUANTITIES.includes(quantidade)) {
-    throw new SceneEditError(`quantidade inválida: use ${MONITOR_QUANTITIES.join(" ou ")}`);
+/**
+ * Põe o produto no monitor `index` (0, o principal; 1, o segundo, que já
+ * precisa existir). Mantém a orientação, salvo se `orientacao` vier: quem
+ * chama passa "paisagem" para um ultrawide, que não fica em retrato.
+ */
+export function setMonitorProduct(
+  scene: Scene,
+  index: MonitorIndex,
+  produtoId: string,
+  orientacao?: MonitorOrientation,
+): Scene {
+  checkProductId(produtoId);
+  if (orientacao !== undefined) checkOneOf(orientacao, MONITOR_ORIENTATIONS, "orientação inválida");
+  const current = monitorAt(scene, index);
+  if (!current) {
+    if (index === 0) {
+      const added: SceneItem = { slot: "monitor", produto_id: produtoId, orientacao: orientacao ?? "paisagem" };
+      return { ...scene, itens: [...scene.itens, added] };
+    }
+    throw new SceneEditError("adicione o segundo monitor antes de escolher a peça dele");
   }
-  const monitor = findItem(scene, "monitor");
-  if (!monitor) {
-    throw new SceneEditError("escolha um monitor antes da quantidade");
+  const next: MonitorItem = {
+    ...current,
+    produto_id: produtoId,
+    orientacao: orientacao ?? current.orientacao,
+  };
+  const unchanged = next.produto_id === current.produto_id && next.orientacao === current.orientacao;
+  return unchanged ? scene : replaceItem(scene, current, next);
+}
+
+/**
+ * O segundo monitor entra logo depois do principal, como uma cópia dele em
+ * paisagem. Com dois, não muda nada.
+ */
+export function addSecondMonitor(scene: Scene): Scene {
+  const monitors = monitorItems(scene);
+  const [first] = monitors;
+  if (!first) {
+    throw new SceneEditError("escolha um monitor antes do segundo");
   }
-  if (monitor.quantidade === quantidade) {
+  if (monitors.length > 1) {
     return scene;
   }
-  return replaceItem(scene, monitor, { ...monitor, quantidade });
+  const second: SceneItem = { slot: "monitor", produto_id: first.produto_id, orientacao: "paisagem" };
+  const at = scene.itens.indexOf(first) + 1;
+  return { ...scene, itens: [...scene.itens.slice(0, at), second, ...scene.itens.slice(at)] };
+}
+
+/** Tira o monitor `index`; sem o principal, o segundo passa a ser o principal. */
+export function removeMonitor(scene: Scene, index: MonitorIndex): Scene {
+  const monitor = monitorAt(scene, index);
+  return monitor ? withoutItems(scene, (item) => item === monitor) : scene;
+}
+
+/** Paisagem ou retrato no monitor `index`. */
+export function setMonitorOrientation(
+  scene: Scene,
+  index: MonitorIndex,
+  orientacao: MonitorOrientation,
+): Scene {
+  checkOneOf(orientacao, MONITOR_ORIENTATIONS, "orientação inválida");
+  const monitor = monitorAt(scene, index);
+  if (!monitor) {
+    throw new SceneEditError("escolha o monitor antes da orientação");
+  }
+  return monitor.orientacao === orientacao
+    ? scene
+    : replaceItem(scene, monitor, { ...monitor, orientacao });
 }
 
 /** Processador, placa de vídeo, memória ou fonte do PC (`null` remove). */
@@ -288,6 +345,13 @@ function findItem<S extends MainSlotId>(scene: Scene, slot: S): ItemOf<S> | unde
   return scene.itens.find((item): item is ItemOf<S> => item.slot === slot);
 }
 
+function monitorAt(scene: Scene, index: MonitorIndex): MonitorItem | undefined {
+  if (index !== 0 && index !== 1) {
+    throw new SceneEditError(`monitor inválido: ${describeValue(index)}`);
+  }
+  return monitorItems(scene)[index];
+}
+
 function requirePc(scene: Scene): ItemOf<"pc"> {
   const pc = findItem(scene, "pc");
   if (!pc) {
@@ -312,7 +376,7 @@ function newMainItem(
       return {
         slot,
         produto_id: produtoId,
-        quantidade: previous?.slot === "monitor" ? previous.quantidade : 1,
+        orientacao: previous?.slot === "monitor" ? previous.orientacao : "paisagem",
       };
     default:
       return { slot, produto_id: produtoId };

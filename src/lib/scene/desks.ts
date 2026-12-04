@@ -47,7 +47,7 @@ export interface DeskLayout {
   pcFloor: Vec3;
   /** Extra da mesa que não cabe ao lado dos monitores, relativo à origem. */
   extraFront: Vec3;
-  /** Extra no chão (planta), à direita da mesa, no sistema do site. */
+  /** Extra no chão (planta), à direita da mesa, relativo à origem. */
   extraFloor: Vec3;
   /** Braço da `desk_l`, relativo à origem (inclui o canto que é do tampo principal). */
   arm: TopRect | null;
@@ -99,7 +99,8 @@ function deep({ width, pcX, pcFloorX, extraX, plantX }: DeepDesk): DeskLayout {
     },
     pcFloor: onFloor(pcFloorX, -0.08),
     extraFront: at(extraX, 0.18),
-    extraFloor: onFloor(plantX, -0.1),
+    // A planta fica em z = -0,10 no sistema do site, como nas outras mesas.
+    extraFloor: onFloor(plantX, -0.15),
     arm: null,
   };
 }
@@ -153,6 +154,20 @@ export function mainTopRect({ origin, top }: DeskLayout): TopRect {
 /** Um ponto relativo à origem da mesa, no sistema do site. */
 export function onDesk({ origin }: DeskLayout, [x, y, z]: Vec3): Vec3 {
   return [origin[0] + x, origin[1] + y, origin[2] + z];
+}
+
+/**
+ * Como `onDesk`, arredondado ao nanômetro: a planta sempre esteve em
+ * z = -0,10 exato, e 0,05 + (-0,15) daria -0,09999999999999999. Os outros
+ * encaixes continuam com a soma de `onDesk`, sem mudar nenhum bit.
+ */
+export function onDeskRounded(desk: DeskLayout, point: Vec3): Vec3 {
+  const [x, y, z] = onDesk(desk, point);
+  return [toNanometer(x), toNanometer(y), toNanometer(z)];
+}
+
+function toNanometer(value: number): number {
+  return Math.round(value * 1e9) / 1e9;
 }
 
 /** O encaixe no sistema do site: a origem da mesa mais o encaixe do contrato. */

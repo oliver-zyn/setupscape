@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   applyPaintColor,
+  applyPanelPose,
   applyPartVisibility,
   createModelInstance,
   disposeModelInstance,
@@ -29,6 +30,8 @@ export interface ModelInstanceProps {
   scale?: Vec3;
   /** Visibilidade das partes `part_*` já resolvida (`resolvePartVisibility`). */
   parts?: Readonly<Record<string, boolean>>;
+  /** Monitor em retrato: o painel fica de pé sobre o mesmo pé (`applyPanelPose`). */
+  portrait?: boolean;
   /** Aparece sem modelo, enquanto o GLB carrega e se ele falhar. */
   fallback: ReactNode;
   /** Falso para peças que só recebem sombra, como o quarto. */
@@ -51,6 +54,7 @@ export function ModelInstance({
   color,
   scale = UNIT_SCALE,
   parts = NO_PARTS,
+  portrait = false,
   fallback,
   castShadow = true,
   children,
@@ -71,6 +75,7 @@ export function ModelInstance({
           color={color}
           scale={scale}
           parts={parts}
+          portrait={portrait}
           castShadow={castShadow}
         >
           {children}
@@ -88,11 +93,20 @@ interface LoadedModelProps {
   color: string | undefined;
   scale: Vec3;
   parts: Readonly<Record<string, boolean>>;
+  portrait: boolean;
   castShadow: boolean;
   children: ReactNode;
 }
 
-function LoadedModel({ model, color, scale, parts, castShadow, children }: LoadedModelProps) {
+function LoadedModel({
+  model,
+  color,
+  scale,
+  parts,
+  portrait,
+  castShadow,
+  children,
+}: LoadedModelProps) {
   const { scene } = useModelGltf(modelUrl(model));
   const invalidate = useThree((state) => state.invalidate);
   const instance = useMemo(
@@ -108,6 +122,12 @@ function LoadedModel({ model, color, scale, parts, castShadow, children }: Loade
     applyPartVisibility(instance.root, parts);
     invalidate();
   }, [instance, paint, parts, invalidate]);
+
+  const [scaleX, scaleY] = scale;
+  useLayoutEffect(() => {
+    applyPanelPose(instance.root, model.id, portrait, scaleX, scaleY);
+    invalidate();
+  }, [instance, model.id, portrait, scaleX, scaleY, invalidate]);
 
   return (
     <>

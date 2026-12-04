@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, type ReactNode, type Ref } from "react";
+import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { categoryName } from "@/lib/panel/categories";
 import { useSceneStore } from "@/store/SceneStoreProvider";
@@ -12,6 +13,8 @@ import { useSearchToggle } from "./useSearchToggle";
 interface ChoiceCardProps {
   /** O que o cartão escolhe: dá o título, o nome nos botões e a busca. */
   categoria: CategoryId;
+  /** Título no lugar do nome da categoria ("Monitor 2"). */
+  title?: string;
   /** Título só para leitores de tela, quando o grupo já tem o mesmo nome. */
   hideLabel?: boolean;
   /** A peça escolhida, se houver. */
@@ -19,26 +22,43 @@ interface ChoiceCardProps {
   productsLoading: boolean;
   /** Texto do cartão sem peça. */
   emptyText?: string;
+  /**
+   * A peça escolhida na busca; sem ele, `chooseProduct` do store. Um
+   * `SceneEditError` lançado aqui aparece na busca, que fica aberta.
+   */
+  onChoose?: (product: PublicProduct) => void;
   onRemove: () => void;
+  /** Texto visível do botão de remover ("Remover segundo monitor"). */
+  removeLabel?: string;
   /** Aviso ao lado de "Remover", ligado ao botão. */
   removeNotice?: string | null;
-  /** Ajustes da peça escolhida (cor, quantidade), com a busca fechada. */
+  /** Aviso sobre o cartão inteiro, abaixo do resumo e lido junto com o título. */
+  cardNotice?: string | null;
+  /** O cartão, para quem precisa pôr o foco nele depois de criá-lo. */
+  sectionRef?: Ref<HTMLElement>;
+  /** Ajustes da peça escolhida (cor, orientação), com a busca fechada. */
   children?: ReactNode;
 }
 
 /** Um lugar de peça única: título, resumo e escolher, trocar e remover. */
 export function ChoiceCard({
   categoria,
+  title = CATEGORIES[categoria].label,
   hideLabel = false,
   produtoId,
   productsLoading,
   emptyText = "Nenhuma peça escolhida.",
+  onChoose,
   onRemove,
+  removeLabel,
   removeNotice = null,
+  cardNotice = null,
+  sectionRef,
   children,
 }: ChoiceCardProps) {
   const headingId = useId();
   const noticeId = useId();
+  const cardNoticeId = useId();
   const product = useSceneStore((state) =>
     produtoId === undefined ? undefined : state.products.get(produtoId),
   );
@@ -55,14 +75,24 @@ export function ChoiceCard({
   }
 
   return (
-    <section className={panel.card} aria-labelledby={headingId}>
+    <section
+      ref={sectionRef}
+      className={panel.card}
+      aria-labelledby={headingId}
+      aria-describedby={cardNotice ? cardNoticeId : undefined}
+    >
       <h3 id={headingId} className={hideLabel ? panel.visuallyHidden : panel.cardTitle}>
-        {CATEGORIES[categoria].label}
+        {title}
       </h3>
       {produtoId === undefined ? (
         <p className={panel.muted}>{emptyText}</p>
       ) : (
         <ItemSummary product={product} loading={productsLoading} />
+      )}
+      {cardNotice && (
+        <p id={cardNoticeId} className={panel.notice}>
+          {cardNotice}
+        </p>
       )}
       {open ? (
         <ProductSearch
@@ -71,7 +101,7 @@ export function ChoiceCard({
           initialCategory={categoria}
           chosenIds={produtoId === undefined ? undefined : new Set([produtoId])}
           fieldRef={fieldRef}
-          onChoose={chooseProduct}
+          onChoose={onChoose ?? chooseProduct}
           onClose={closeSearch}
         />
       ) : (
@@ -88,8 +118,12 @@ export function ChoiceCard({
                 aria-describedby={removeNotice ? noticeId : undefined}
                 onClick={remove}
               >
-                Remover
-                <span className={panel.visuallyHidden}> {name}</span>
+                {removeLabel ?? (
+                  <>
+                    Remover
+                    <span className={panel.visuallyHidden}> {name}</span>
+                  </>
+                )}
               </button>
             )}
           </div>

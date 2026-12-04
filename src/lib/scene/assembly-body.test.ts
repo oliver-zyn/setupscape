@@ -3,7 +3,9 @@ import { CATEGORIES } from "@/lib/catalog/categories";
 import { SCALE_MIN } from "@/lib/models/contract";
 import { KEYBOARD_LAYOUTS, KEYBOARD_WIDTH_M } from "@/lib/models/keyboard-layouts";
 import type { ModelEntry, ModelManifest } from "@/lib/models/manifest";
-import { SLOT_ANCHORS } from "./anchors";
+import {
+  DESK_ANCHORS,
+} from "./anchors";
 import { assembleScene } from "./assembly";
 import { type ItemBody, boxSizeOf, resolveBody, sizeOf } from "./assembly-body";
 import { createEmptyScene, type Scene } from "./schema";
@@ -168,7 +170,7 @@ describe("assembleScene: teclado por formato na cena", () => {
   it("sai o keyboard_full estreitado no encaixe do teclado, com a cor da cena", () => {
     const item = keyboardItem(ONLY_FULL);
     expect(item.slot).toBe("teclado");
-    expect(item.position).toEqual(SLOT_ANCHORS.teclado[0]?.position);
+    expect(item.position).toEqual(DESK_ANCHORS.desk_120.keyboard?.position);
     const body = modelOf(item.body);
     expect(body.model).toBe(FULL);
     expect(body.color).toBe("#ff0000");

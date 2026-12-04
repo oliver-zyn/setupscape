@@ -47,7 +47,7 @@ const FULL = sceneWith([
   { slot: "cadeira", produto_id: "cadeira" },
   { slot: "mouse", produto_id: "mouse" },
   { slot: "teclado", produto_id: "teclado" },
-  { slot: "monitor", produto_id: "monitor", quantidade: 2 },
+  { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" },
   {
     slot: "pc",
     produto_id: "gabinete",
@@ -169,15 +169,15 @@ describe("cardParts: casos de borda", () => {
   });
 
   it("um monitor sai sem prefixo; dois saem com 2×", () => {
-    const one = sceneWith([{ slot: "monitor", produto_id: "monitor", quantidade: 1 }]);
-    const two = sceneWith([{ slot: "monitor", produto_id: "monitor", quantidade: 2 }]);
+    const one = sceneWith([{ slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }]);
+    const two = sceneWith([{ slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }]);
     expect(cardParts(one, lookup)).toEqual([{ label: "Monitor", name: "LG UltraGear 27GP850-B" }]);
     expect(cardParts(two, lookup)).toEqual([{ label: "Monitor", name: "2× LG UltraGear 27GP850-B" }]);
   });
 
   it("dois monitores fora do catálogo saem da lista e o 2× não vai para outra peça", () => {
     const scene = sceneWith([
-      { slot: "monitor", produto_id: "monitor-que-saiu", quantidade: 2 },
+      { slot: "monitor", produto_id: "monitor-que-saiu", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-que-saiu", orientacao: "paisagem" },
       { slot: "teclado", produto_id: "teclado" },
     ]);
     expect(cardParts(scene, lookup)).toEqual([{ label: "Teclado", name: "Marca teclado-1" }]);
@@ -186,7 +186,7 @@ describe("cardParts: casos de borda", () => {
   it("todas as peças fora do catálogo: lista vazia", () => {
     const scene = sceneWith([
       { slot: "pc", produto_id: "x1", config: { gpu: "x2", cpu: "x3", armazenamento: ["x4", "x4"] } },
-      { slot: "monitor", produto_id: "x5", quantidade: 2 },
+      { slot: "monitor", produto_id: "x5", orientacao: "paisagem" }, { slot: "monitor", produto_id: "x5", orientacao: "paisagem" },
       { slot: "extra", produto_id: "x6" },
     ]);
     expect(cardParts(scene, lookup)).toEqual([]);
@@ -224,7 +224,7 @@ describe("cardParts: casos de borda", () => {
   it("limpa o nome antes do \"2×\" e pula a peça cujo nome some", () => {
     const sumir = (name: string) => (name.startsWith("LG") ? "" : name.toUpperCase());
     expect(labels(cardParts(FULL, lookup, 3, sumir))).toEqual(["Processador", "Placa de vídeo", "Teclado"]);
-    const scene = sceneWith([{ slot: "monitor", produto_id: "monitor", quantidade: 2 }]);
+    const scene = sceneWith([{ slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }]);
     expect(cardParts(scene, lookup, 5, (name) => name.toUpperCase())).toEqual([
       { label: "Monitor", name: "2× LG ULTRAGEAR 27GP850-B" },
     ]);

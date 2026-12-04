@@ -1,13 +1,14 @@
 "use client";
 
 import { Canvas, type RootState } from "@react-three/fiber";
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { NeutralToneMapping, type WebGLRenderer } from "three";
 import type { BloomEffect, EffectComposer as EffectComposerImpl } from "postprocessing";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { findModel } from "@/lib/models/params";
 import type { AssembledItem } from "@/lib/scene/assembly";
-import { DESK_LAYOUTS, mainTopRect, resolveDeskModel } from "@/lib/scene/desks";
+import { DESK_ANCHORS } from "@/lib/scene/anchors";
+import { DESK_LAYOUTS, resolveDeskModel } from "@/lib/scene/desks";
 import type { LightingMode, LightingPreset } from "@/lib/scene/lighting";
 import type { QualitySettings } from "@/lib/scene/quality";
 import type { Scene } from "@/lib/scene/schema";
@@ -72,7 +73,7 @@ export function SceneCanvas({
   const deskId = resolveDeskModel(scene.mesa.modelo);
   const deskLayout = DESK_LAYOUTS[deskId];
   const deskModel = findModel(manifest, deskId);
-  const deskTop = useMemo(() => mainTopRect(deskLayout), [deskLayout]);
+  const deskTop = DESK_ANCHORS[deskId].top;
   const composerRef = useRef<EffectComposerImpl>(null);
   const bloomRef = useRef<BloomEffect>(null);
   const withComposer = quality.composer !== null;

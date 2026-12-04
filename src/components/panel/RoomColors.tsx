@@ -15,7 +15,7 @@ export function RoomColors() {
   return (
     <section className={panel.card} aria-labelledby={headingId}>
       <h3 id={headingId} className={panel.cardTitle}>
-        Cores do quarto
+        Quarto
       </h3>
       <ColorPicker
         legend="Parede"

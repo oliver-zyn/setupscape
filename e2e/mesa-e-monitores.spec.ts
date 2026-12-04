@@ -1,28 +1,151 @@
-import { test } from "./fixtures";
+import { expect, test } from "./fixtures";
+import {
+  filledMarkerNames,
+  partsList,
+  pickProduct,
+  sceneRegion,
+  setupPanel,
+  waitForSceneDrawn,
+} from "./helpers";
 
-// Fluxos que dependem da T35 (mesas no site) e da T38 (segundo monitor e
-// retrato), ainda em andamento: os passos ficam descritos para completar depois.
+const MONITOR = {
+  marker: "Adicionar monitor",
+  card: "Monitor",
+  chooser: "Escolher monitor",
+  query: "27GN950",
+};
+
+/** Dois cabem lado a lado na mesa de 160 cm, não na de 140 cm. */
+const WIDE_MONITOR = { ...MONITOR, query: "Predator X45" };
+
+const SECOND_HIDDEN_DESK = "O segundo monitor não cabe nesta mesa e saiu da cena.";
+const SECOND_HIDDEN_CARD = "Não cabe ao lado do Monitor 1 nesta mesa e não aparece na cena.";
+
+const DESKS = [
+  "140 × 70 cm",
+  "160 × 70 cm",
+  "120 × 60 cm com gaveteiro",
+  "Em L (160 cm, braço à esquerda)",
+] as const;
+
 test.describe("mesa e monitores", () => {
-  test.fixme("troca o modelo da mesa e as peças continuam sobre o tampo", async () => {
-    // 1. Abrir "/" e esperar a cena desenhada (waitForSceneDrawn).
-    // 2. Escolher monitor, teclado e mouse, gabinete e um extra de mesa (pickProduct).
-    // 3. No painel "Cores do quarto", região "Mesa", grupo "Modelo": marcar cada radio
-    //    ("140 × 70 cm", "160 × 70 cm", "120 × 60 cm com gaveteiro", "Em L (160 cm, braço à esquerda)").
-    // 4. A cada troca: o radio fica marcado, os marcadores de slot cheio continuam com as
-    //    mesmas peças (filledMarkerNames) e o canvas redesenha (canvasStats muda).
-    // 5. Trocar a cor da estrutura ("Preta") e conferir aria-pressed.
-    // 6. Salvar e compartilhar: o /s abre com a mesma mesa (lista de peças ou descrição da mesa)
-    //    e "Montar o meu" volta com o mesmo radio marcado.
+  test("troca o modelo da mesa e as peças continuam na cena", async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.goto("/");
+    await waitForSceneDrawn(page);
+    await pickProduct(page, MONITOR);
+    const markers = await filledMarkerNames(page);
+    expect(markers.some((name) => name.startsWith("Monitor: "))).toBe(true);
+
+    await setupPanel(page).getByRole("button", { name: "Quarto e mesa" }).click();
+    const desk = setupPanel(page).getByRole("region", { name: "Mesa", exact: true });
+    const model = desk.getByRole("group", { name: "Modelo da mesa" });
+    for (const label of DESKS) {
+      await model.getByRole("radio", { name: label, exact: true }).check();
+      await expect(model.getByRole("radio", { name: label, exact: true })).toBeChecked();
+      await expect.poll(() => filledMarkerNames(page)).toEqual(markers);
+      await waitForSceneDrawn(page);
+    }
+
+    await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+    await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
+    await waitForSceneDrawn(page);
+    await page.getByRole("link", { name: "Montar o meu" }).click();
+    await page.waitForURL(/\/\?base=/);
+    await waitForSceneDrawn(page);
+    const reopened = setupPanel(page).getByRole("group", { name: "Modelo da mesa" });
+    await expect(reopened.getByRole("radio", { name: DESKS.at(-1), exact: true })).toBeChecked();
+    await expect.poll(() => filledMarkerNames(page)).toEqual(markers);
   });
 
-  test.fixme("adiciona um segundo monitor e põe um em retrato", async () => {
-    // 1. Abrir "/" e escolher um monitor pelo marcador "Adicionar monitor".
-    // 2. Clicar no botão "Adicionar segundo monitor" (T38) e escolher outro monitor.
-    // 3. Mudar a orientação de um deles para retrato e o outro manter paisagem.
-    // 4. Conferir o marcador "Monitor: ..." com os dois nomes e a cena redesenhada.
-    // 5. Salvar: no /s a lista de peças mostra os dois monitores; "Montar o meu" mantém a
-    //    orientação de cada um.
-    // 6. Abrir /s/Vitrine002 (cena versão 1 com 2× LG 27GN950-B) e conferir que abre igual,
-    //    pela migração da versão 1 para a 2.
+  test("adiciona um segundo monitor e põe um em retrato", async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.goto("/");
+    await waitForSceneDrawn(page);
+    const name = await pickProduct(page, MONITOR);
+
+    const panel = setupPanel(page);
+    await panel.getByRole("button", { name: "Adicionar segundo monitor" }).click();
+    const second = panel.getByRole("region", { name: "Monitor 2", exact: true });
+    await expect(second.getByRole("button", { name: "Trocar monitor" })).toBeFocused();
+    await expect(panel.getByRole("region", { name: "Monitor 1", exact: true })).toBeVisible();
+    await expect(second.getByRole("paragraph").first()).toHaveText(name);
+
+    const orientation = second.getByRole("group", { name: "Orientação do monitor 2" });
+    await expect(orientation.getByRole("radio", { name: "Paisagem" })).toBeChecked();
+    await orientation.getByRole("radio", { name: "Retrato" }).check();
+    await expect(orientation.getByRole("radio", { name: "Retrato" })).toBeChecked();
+    const first = panel.getByRole("group", { name: "Orientação do monitor 1" });
+    await expect(first.getByRole("radio", { name: "Paisagem" })).toBeChecked();
+    await expect
+      .poll(async () => (await filledMarkerNames(page)).find((marker) => marker.startsWith("Monitor: ")))
+      .toContain(name.split(" ").slice(0, 2).join(" "));
+    await waitForSceneDrawn(page);
+
+    await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+    await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
+    const parts = (await partsList(page)).join("\n");
+    expect(parts).toContain("(retrato)");
+    expect(parts.match(/27GN950/g)).toHaveLength(2);
+
+    await page.getByRole("link", { name: "Montar o meu" }).click();
+    await page.waitForURL(/\/\?base=/);
+    await waitForSceneDrawn(page);
+    await sceneRegion(page).getByRole("button", { name: /^Monitor: / }).click();
+    await expect(
+      setupPanel(page).getByRole("group", { name: "Orientação do monitor 2" }).getByRole("radio", { name: "Retrato" }),
+    ).toBeChecked();
+    await expect(
+      setupPanel(page).getByRole("group", { name: "Orientação do monitor 1" }).getByRole("radio", { name: "Paisagem" }),
+    ).toBeChecked();
+
+    await setupPanel(page).getByRole("button", { name: "Remover segundo monitor" }).click();
+    await expect(setupPanel(page).getByRole("button", { name: "Adicionar segundo monitor" })).toBeFocused();
+  });
+
+  test("o par que não cabe na mesa nova sai da cena, com aviso, e sai do 2×", async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.goto("/");
+    await waitForSceneDrawn(page);
+    const panel = setupPanel(page);
+    // Sem grupo aberto, o painel já mostra a mesa.
+    const desk = panel.getByRole("region", { name: "Mesa", exact: true });
+    const deskModel = (label: string) =>
+      desk.getByRole("group", { name: "Modelo da mesa" }).getByRole("radio", { name: label, exact: true });
+
+    await deskModel("160 × 70 cm").check();
+    await expect(deskModel("160 × 70 cm")).toBeChecked();
+    await expect(desk.getByRole("status")).toHaveText("");
+    const monitorMarker = async () =>
+      (await filledMarkerNames(page)).find((marker) => marker.startsWith("Monitor: ")) ?? "";
+    await pickProduct(page, WIDE_MONITOR);
+    await panel.getByRole("button", { name: "Adicionar segundo monitor" }).click();
+    await expect(panel.getByRole("region", { name: "Monitor 2", exact: true })).toBeVisible();
+    await expect.poll(monitorMarker).toMatch(/^Monitor: 2× .*Predator X45/);
+
+    await panel.getByRole("button", { name: "Quarto e mesa" }).click();
+    await deskModel("140 × 70 cm").check();
+    await expect(deskModel("140 × 70 cm")).toBeChecked();
+    await expect(desk.getByRole("status")).toHaveText(SECOND_HIDDEN_DESK);
+    await expect.poll(monitorMarker).toMatch(/^Monitor: (?!2×).*Predator X45/);
+    await waitForSceneDrawn(page);
+
+    await sceneRegion(page).getByRole("button", { name: /^Monitor: / }).click();
+    await expect(panel.getByRole("region", { name: "Monitor 2", exact: true })).toContainText(SECOND_HIDDEN_CARD);
+
+    await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+    await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
+    const parts = (await partsList(page)).join("\n");
+    expect(parts).toMatch(/Predator X45.* \(não coube na mesa\)/);
+    expect(parts).not.toContain("2×");
+  });
+
+  test("a vitrine salva na versão 1 com dois monitores abre igual", async ({ page }) => {
+    const response = await page.goto("/s/Vitrine002");
+    test.skip(response?.status() === 404, "a vitrine só existe nos dados locais de desenvolvimento");
+    await waitForSceneDrawn(page);
+    const parts = (await partsList(page)).join("\n");
+    expect(parts).toMatch(/2× .*27GN950/);
+    expect(parts).not.toContain("(retrato)");
   });
 });

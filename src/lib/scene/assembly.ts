@@ -8,20 +8,14 @@ import {
   sizeOf,
   withColor,
   type AssembledItem,
-  type DrawnCategory,
   type ItemOf,
   type ProductLookup,
 } from "./assembly-body";
 import { assembleExtras } from "./assembly-extras";
+import { assembleMonitors } from "./assembly-monitors";
 import { assemblePc } from "./assembly-pc";
-import {
-  assemblePeripherals,
-  clampCenter,
-  footprint,
-  raiseOverDeskmat,
-} from "./assembly-peripherals";
+import { assemblePeripherals, footprint, raiseOverDeskmat } from "./assembly-peripherals";
 import { resolveDeskModel, type TopRect } from "./desks";
-import type { MainSlotId } from "./edit";
 import type { Scene } from "./schema";
 import type { SlotId } from "./slots";
 
@@ -34,6 +28,12 @@ export type {
 } from "./assembly-body";
 export { sizeOf } from "./assembly-body";
 export { DESK_EXTRA_GAP } from "./assembly-extras";
+export {
+  MONITOR_GAP,
+  MONITOR_STAND_WIDTH,
+  monitorsFit,
+  shownMonitors,
+} from "./assembly-monitors";
 export { GPU_ROTATION_Y, GPU_SOCKET, PC_MONITOR_GAP } from "./assembly-pc";
 export { KEYBOARD_MOUSE_GAP, MOUSEPAD_MAX_WIDTH } from "./assembly-peripherals";
 
@@ -57,19 +57,6 @@ export interface AssembledScene {
   pcTop: number | null;
 }
 
-/** Categoria esperada em cada slot de um item só; outra categoria não desenha. */
-const SLOT_CATEGORIES = {
-  pc: "pc_case",
-  monitor: "monitor",
-  teclado: "keyboard",
-  mouse: "mouse",
-  tapete: "deskmat",
-  cadeira: "chair",
-} as const satisfies Record<MainSlotId, DrawnCategory>;
-
-/** Folga entre dois monitores lado a lado. */
-export const MONITOR_GAP = 0.02;
-
 /**
  * Monta a lista do que desenhar a partir da cena, das peças e do manifesto,
  * nos encaixes da mesa da cena (`mesa.modelo`; a `desk_120` se o site não a
@@ -85,7 +72,7 @@ export function assembleScene(
 ): AssembledScene {
   const desk = resolveDeskModel(scene.mesa.modelo);
   const anchors = DESK_ANCHORS[desk];
-  const monitors = assembleMonitors(findItem(scene, "monitor"), lookup, manifest, anchors);
+  const monitors = assembleMonitors(scene, lookup, manifest, anchors);
   const span = spanOf(monitors.items);
   const pc = assemblePc(findItem(scene, "pc"), lookup, manifest, span?.right ?? null, anchors);
   const peripherals = assemblePeripherals(scene, lookup, manifest, anchors, caseOnTop(pc.items));
@@ -115,42 +102,6 @@ export function assembleScene(
   };
 }
 
-interface AssembledMonitors {
-  items: AssembledItem[];
-  /** Centro do monitor ou do par, onde o marcador aponta; sem monitor, o `socket_monitor`. */
-  anchor: SlotAnchor;
-}
-
-/**
- * Um monitor no `socket_monitor`, ou dois lado a lado centrados nele. O
- * conjunto é puxado em x para dentro do tampo principal (na `desk_l`, o
- * encaixe fica 0,10 m à direita); mais largo que o tampo (dois ultrawide),
- * fica centrado nele, com as telas além da borda e os pés no tampo.
- */
-function assembleMonitors(
-  item: ItemOf<"monitor"> | undefined,
-  lookup: ProductLookup,
-  manifest: ModelManifest | null,
-  { monitor: socket, top }: { monitor: SlotAnchor; top: TopRect },
-): AssembledMonitors {
-  const product = item && productOf(lookup, item.produto_id, "monitor");
-  if (!item || !product) {
-    return { items: [], anchor: socket };
-  }
-  const body = resolveBody("monitor", product.modelo_3d_id, product.params_3d, manifest);
-  const width = sizeOf(body)[0];
-  const half = (width + MONITOR_GAP) / 2;
-  const offsets = item.quantidade === 2 ? [-half, half] : [0];
-  const [socketX, y, z] = socket.position;
-  const setWidth = offsets.length * width + (offsets.length - 1) * MONITOR_GAP;
-  const x = clampCenter(socketX, setWidth, top.minX, top.maxX);
-  const anchor: SlotAnchor = x === socketX ? socket : { ...socket, position: [x, y, z] };
-  const items = offsets.map((dx, index) =>
-    placed(`monitor-${index}`, "monitor", { ...socket, position: [x + dx, y, z] }, body),
-  );
-  return { items, anchor };
-}
-
 /** O contorno do gabinete desenhado no tampo; `null` sem gabinete ou com ele no chão. */
 function caseOnTop(pcItems: readonly AssembledItem[]): TopRect | null {
   const drawn = pcItems.find((item) => item.slot === "pc" && item.position[1] > 0);
@@ -163,7 +114,7 @@ function assembleChair(
   manifest: ModelManifest | null,
   anchor: SlotAnchor,
 ): AssembledItem[] {
-  const categoria = SLOT_CATEGORIES.cadeira;
+  const categoria = "chair";
   const product = item && productOf(lookup, item.produto_id, categoria);
   if (!item || !product) {
     return [];

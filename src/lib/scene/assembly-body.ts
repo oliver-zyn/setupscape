@@ -41,6 +41,11 @@ export interface ModelBody {
   fallback: BoxBody;
   /** Peças presas a encaixes deste modelo, sem herdar a escala dele. */
   attachments: readonly SocketAttachment[];
+  /**
+   * Monitor em retrato: só o painel (`<id>_body`) gira 90° em volta do eixo
+   * da tela e sobe até a borda de baixo ficar na folga de sempre sobre o pé.
+   */
+  portrait: boolean;
 }
 
 export type ItemBody = ModelBody | BoxBody;
@@ -90,6 +95,12 @@ const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
   poster: [0.3, 0.42, 0.02],
 };
 
+/**
+ * Painel do `monitor_27_flat` sem escala (a malha `monitor_27_flat_body`):
+ * altura e folga da borda de baixo sobre a mesa. A largura é a do modelo.
+ */
+export const MONITOR_PANEL = { height: 0.3607, lift: 0.105 } as const;
+
 /** Medidas da caixa da categoria sem escala, para a peça que ainda não existe. */
 export function boxSizeOf(categoria: DrawnCategory): Vec3 {
   return BOX_SIZES[categoria];
@@ -101,7 +112,33 @@ export function sizeOf(body: ItemBody): Vec3 {
     return body.size;
   }
   const { x, y, z } = body.model.dimensions_m;
-  return [x * body.scale[0], y * body.scale[1], z * body.scale[2]];
+  const [scaleX, scaleY, scaleZ] = body.scale;
+  if (body.portrait) {
+    return [MONITOR_PANEL.height * scaleY, MONITOR_PANEL.lift * scaleY + x * scaleX, z * scaleZ];
+  }
+  return [x * scaleX, y * scaleY, z * scaleZ];
+}
+
+/**
+ * O monitor em retrato: o modelo gira só o painel; a caixa genérica fica de
+ * pé com as mesmas medidas do modelo em retrato (a largura é a altura do
+ * painel), para a montagem e a lista de peças decidirem igual sem o GLB.
+ */
+export function inPortrait(body: ItemBody): ItemBody {
+  return body.kind === "box"
+    ? standingBox(body)
+    : { ...body, portrait: true, fallback: standingBox(body.fallback) };
+}
+
+function standingBox(box: BoxBody): BoxBody {
+  const [width, height, depth] = box.size;
+  const scaleY = height / BOX_SIZES.monitor[1];
+  const standing = MONITOR_PANEL.lift * scaleY + width;
+  return {
+    ...box,
+    size: [MONITOR_PANEL.height * scaleY, standing, depth],
+    center: [0, standing / 2, 0],
+  };
 }
 
 export function findItem<S extends SceneItem["slot"]>(
@@ -150,6 +187,7 @@ export function resolveBody(
     parts: resolvePartVisibility(model, params.partes),
     fallback: box,
     attachments: [],
+    portrait: false,
   };
 }
 
