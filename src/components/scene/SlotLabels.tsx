@@ -28,7 +28,7 @@ import {
   MARKER_TEXTS,
   groupProductNames,
   markerAccessibleName,
-  type LabelPoints,
+  type MarkerProjections,
   type SlotMarkerModel,
 } from "./markers";
 import styles from "./SlotLabels.module.css";
@@ -63,7 +63,7 @@ function markerStyleOf(spot: MarkerSpot, shift: ScreenPoint): CSSProperties {
 
 interface SlotLabelsProps {
   markers: readonly SlotMarkerModel[];
-  points: LabelPoints;
+  projections: MarkerProjections;
   /** Faixas do canvas cobertas pela interface: os marcadores ficam fora delas. */
   insets?: StageInsets;
   /** Painel que mostra o grupo escolhido. */
@@ -84,7 +84,7 @@ interface SlotLabelsProps {
  */
 export function SlotLabels({
   markers,
-  points,
+  projections,
   insets = NO_INSETS,
   panelId,
   selectedGroup,
@@ -107,7 +107,7 @@ export function SlotLabels({
       return {};
     }
     const requests = markers.flatMap((marker): MarkerRequest[] => {
-      const projection = points[marker.groupId];
+      const projection = projections[marker.groupId];
       if (!projection) {
         return [];
       }
@@ -125,7 +125,7 @@ export function SlotLabels({
       ];
     });
     return placeMarkers(requests, layer, [...layer.blocked, ...coveredRects(insets, layer)]);
-  }, [markers, points, selectedGroup, compact, metrics, layer, insets]);
+  }, [markers, projections, selectedGroup, compact, metrics, layer, insets]);
 
   const layerStyle = useMemo(() => layerStyleOf(metrics), [metrics]);
 
@@ -164,7 +164,7 @@ export function SlotLabels({
     <div ref={layerRef} className={styles.layer} style={layerStyle}>
       <svg className={styles.leaders} aria-hidden="true">
         {shown.map(({ marker, spot, active, shift }) => {
-          const base = points[marker.groupId]?.base;
+          const base = projections[marker.groupId]?.base;
           if (marker.filled || !base) {
             return null;
           }

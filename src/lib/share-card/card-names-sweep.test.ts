@@ -9,8 +9,7 @@ import { colorWord, foldWord, isColorModifier } from "@/lib/catalog/display/colo
 import { CATALOG_DIR } from "@/lib/catalog/files";
 import { CATALOG_PRODUCT_FILES } from "@/lib/catalog/file-repository";
 import { CatalogFileSchema, type Product } from "@/lib/catalog/product";
-import { PC_MAX_STORAGE_DRIVES } from "@/lib/scene/slots";
-import { MAX_MONITORS } from "@/lib/scene/monitors";
+import { PC_MAX_STORAGE_DRIVES, SLOTS } from "@/lib/scene/slots";
 import { SHARE_CARD_FORMAT_IDS, SHARE_CARD_FORMATS } from "./formats";
 import { layoutShareCard } from "./layout";
 import { OG_NAME_WIDTH, OG_PARTS_LAYOUT } from "./og-card";
@@ -74,7 +73,7 @@ const widestLabel = Object.values(CATEGORIES)
 
 /** Com quantidade, o nome sai com "2× " (monitor) ou "4× " (armazenamento) na frente. */
 function withQuantity(product: Product, name: string): string {
-  if (product.categoria === "monitor") return `${MAX_MONITORS}× ${name}`;
+  if (product.categoria === "monitor") return `${SLOTS.monitor.maxItems}× ${name}`;
   if (product.categoria === "storage") return `${PC_MAX_STORAGE_DRIVES}× ${name}`;
   return name;
 }

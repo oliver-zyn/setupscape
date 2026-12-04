@@ -86,7 +86,7 @@ export interface MarkerProjection {
 }
 
 /** Onde cada marcador cai no canvas, em pixels. */
-export type LabelPoints = Partial<Record<SlotGroupId, MarkerProjection>>;
+export type MarkerProjections = Partial<Record<SlotGroupId, MarkerProjection>>;
 
 /** Folga entre o topo da peça desenhada e o ponto preferido do rótulo. */
 const LABEL_CLEARANCE = 0.04;

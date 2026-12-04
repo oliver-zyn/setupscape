@@ -5,8 +5,8 @@ import type { StageInsets } from "@/lib/ui/stage-insets";
 import { projectToScreen, type ScreenPoint } from "./camera";
 import type {
   Box3D,
-  LabelPoints,
   MarkerProjection,
+  MarkerProjections,
   ScreenRect,
   SlotMarkerModel,
 } from "./markers";
@@ -391,16 +391,16 @@ export function projectMarkers(
   markers: readonly SlotMarkerModel[],
   camera: Camera,
   size: BoxSize,
-): LabelPoints {
+): MarkerProjections {
   const project = (point: Vec3) => projectToScreen(point, camera, size);
-  const points: LabelPoints = {};
+  const projections: MarkerProjections = {};
   for (const marker of markers) {
-    points[marker.groupId] = {
+    projections[marker.groupId] = {
       base: project(marker.placement.position),
       label: project(marker.labelPosition),
       own: unionOf(marker.ownBoxes.map((box) => projectBox(box, project))),
       items: marker.itemBoxes.map((box) => projectBox(box, project)),
     };
   }
-  return points;
+  return projections;
 }

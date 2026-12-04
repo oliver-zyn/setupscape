@@ -23,6 +23,8 @@ borda do tampo, só o assento (0,255 m à frente do pistão, a 0,46 m) e os rod�
 frente passam sob a borda, abaixo de 0,65 m e dentro do vão das pernas da cadeira. Os
 braços ficam com o topo a 0,645 m e terminam 0,16 m à frente do pistão, longe da
 travessa (0,66 a 0,72 m). Conferido por desk_set.py -- --check-only nas cinco mesas.
+Essa altura dos braços vale para o assento padrão: o topo sobe junto com --seat-height
+(0,705 m com 0,52 m), o que não pega no tampo, porque os braços terminam antes da borda.
 
 Escala no site: scale_axes ["x"] (cadeiras mais largas); altura e profundidade só com
 escala uniforme.
@@ -187,13 +189,13 @@ def rounded_outline(
     return points
 
 
-def curved_surface(wrap: tuple[float, float], lumbar: tuple[float, float, float] | None, offset: float) -> Surface:
-    """Superfície do encosto em coordenadas próprias (x, t, h): as bordas avançam (t negativo)
-    em parábola e o apoio lombar avança o meio em volta de uma altura."""
+def curved_surface(wrap: tuple[float, float], lumbar: tuple[float, float, float] | None) -> Surface:
+    """Superfície do encosto em coordenadas próprias (x, t, h): o meio fica em t = 0, as bordas
+    avançam (t negativo) em parábola e o apoio lombar avança o meio em volta de uma altura."""
     depth, reach = wrap
 
     def point(x: float, h: float) -> Vector:
-        t = offset - depth * (x / reach) ** 2
+        t = -depth * (x / reach) ** 2
         if lumbar is not None:
             bulge, at, spread = lumbar
             t -= bulge * math.exp(-(((h - at) / spread) ** 2))
@@ -367,7 +369,7 @@ def build_back(
     tilt = math.radians(recline)
     pivot_z = seat_height + BACK_RISE
     matrix = Matrix.Translation((0.0, BACK_PIVOT_Y, pivot_z)) @ Matrix.Rotation(-tilt, 4, "X")
-    back_surface = curved_surface(BACK_WRAP, LUMBAR, 0.0)
+    back_surface = curved_surface(BACK_WRAP, LUMBAR)
     back = sk.MeshBuilder()
 
     pan_bottom = seat_height - CUSHION_THICKNESS - PAN_THICKNESS
@@ -379,7 +381,7 @@ def build_back(
     with back.transformed(matrix):
         framed_mesh(back, back_surface, BACK_ROWS, BACK_COLUMNS, paint, mesh)
         if headrest:
-            framed_mesh(back, curved_surface(HEAD_WRAP, None, 0.0), HEAD_ROWS, HEAD_COLUMNS, paint, mesh)
+            framed_mesh(back, curved_surface(HEAD_WRAP, None), HEAD_ROWS, HEAD_COLUMNS, paint, mesh)
         taper = [(-wide, spine_bottom), (wide, spine_bottom), (narrow, spine_top), (-narrow, spine_top)]
         back.prism(taper, spine_d, (0.0, SPINE_T, 0.0), paint, axis="y", bevel=SPINE_BEVEL)
         lumbar_band(back, back_surface, paint)

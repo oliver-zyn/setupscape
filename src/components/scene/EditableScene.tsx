@@ -17,7 +17,7 @@ import {
   buildSlotMarkers,
   isMarkerActive,
   nextHighlight,
-  type LabelPoints,
+  type MarkerProjections,
 } from "./markers";
 import { SceneCanvas } from "./SceneCanvas";
 import { useSceneQuality } from "./scene-quality";
@@ -72,7 +72,7 @@ export function EditableScene({
   );
   const [hoveredGroup, setHoveredGroup] = useState<SlotGroupId | null>(null);
   const [focusedGroup, setFocusedGroup] = useState<SlotGroupId | null>(null);
-  const [labelPoints, setLabelPoints] = useState<LabelPoints>({});
+  const [markerProjections, setMarkerProjections] = useState<MarkerProjections>({});
   const highlight = {
     selected: selectedGroup,
     hovered: hoveredGroup,
@@ -110,7 +110,7 @@ export function EditableScene({
           onHoverChange={handleHoverChange}
           onSelect={onSlotSelect}
         />
-        <LabelProjector markers={markers} onProject={setLabelPoints} />
+        <LabelProjector markers={markers} onProject={setMarkerProjections} />
       </SceneCanvas>
       <CameraViewToggle value={view} onChange={onViewChange} />
       <LightingToggle value={lighting} onChange={setLighting} />
@@ -123,7 +123,7 @@ export function EditableScene({
       />
       <SlotLabels
         markers={markers}
-        points={labelPoints}
+        projections={markerProjections}
         insets={frame.insets}
         panelId={panelId}
         selectedGroup={selectedGroup}

@@ -3,11 +3,11 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import { projectMarkers } from "./marker-layout";
-import type { LabelPoints, SlotMarkerModel } from "./markers";
+import type { MarkerProjections, SlotMarkerModel } from "./markers";
 
 interface LabelProjectorProps {
   markers: readonly SlotMarkerModel[];
-  onProject: (points: LabelPoints) => void;
+  onProject: (projections: MarkerProjections) => void;
 }
 
 /**
@@ -20,11 +20,11 @@ export function LabelProjector({ markers, onProject }: LabelProjectorProps) {
 
   useFrame(({ camera, size }) => {
     camera.updateMatrixWorld();
-    const points = projectMarkers(markers, camera, size);
-    const key = JSON.stringify(points);
+    const projections = projectMarkers(markers, camera, size);
+    const key = JSON.stringify(projections);
     if (key !== lastKey.current) {
       lastKey.current = key;
-      onProject(points);
+      onProject(projections);
     }
   });
 

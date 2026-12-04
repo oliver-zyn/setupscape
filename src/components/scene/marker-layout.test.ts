@@ -328,13 +328,13 @@ function cameraFor(view: CameraViewId, viewport: BoxSize): PerspectiveCamera {
 /** Os marcadores em repouso, como a camada de rótulos pede (texto medido por estimativa). */
 function layout(itens: SceneItem[], view: CameraViewId, viewport: BoxSize) {
   const markers = markersOf(itens);
-  const points = projectMarkers(markers, cameraFor(view, viewport), viewport);
+  const projections = projectMarkers(markers, cameraFor(view, viewport), viewport);
   const compact = viewport.width < 576;
   // O celular é toque: indicador maior e área de 44 px.
   const metrics = MARKER_METRICS[compact ? "coarse" : "fine"];
   const requests = markers.map((marker): MarkerRequest => {
     const display = restingDisplay({ filled: marker.filled, selected: false, compact });
-    const projection = points[marker.groupId];
+    const projection = projections[marker.groupId];
     if (!projection) {
       throw new Error(`sem projeção para ${marker.groupId}`);
     }
@@ -346,7 +346,7 @@ function layout(itens: SceneItem[], view: CameraViewId, viewport: BoxSize) {
       priority: display === "label" ? 1 : 2,
     };
   });
-  return { markers, points, metrics, spots: placeMarkers(requests, viewport) };
+  return { markers, projections, metrics, spots: placeMarkers(requests, viewport) };
 }
 
 /** Área de toque centrada no marcador, com pelo menos `hit` px de lado. */
@@ -362,14 +362,14 @@ describe("placeMarkers na cena montada, por vista e por tela", () => {
     for (const view of CAMERA_VIEW_IDS) {
       for (const [screen, viewport] of Object.entries(VIEWPORTS)) {
         it(`${sceneName}, vista ${view}, ${screen} px`, () => {
-          const { markers, points, metrics, spots } = layout(itens, view, viewport);
+          const { markers, projections, metrics, spots } = layout(itens, view, viewport);
           const placed = markers.map((marker) => {
             const spot = spots[marker.groupId];
             expect(spot, marker.groupId).toBeDefined();
             return { marker, rect: spot?.rect ?? { left: 0, top: 0, right: 0, bottom: 0 } };
           });
           placed.forEach(({ marker, rect }, index) => {
-            const own = points[marker.groupId]?.own;
+            const own = projections[marker.groupId]?.own;
             // Nunca cruza a silhueta da própria peça.
             if (marker.filled) {
               expect(own, marker.groupId).toBeTruthy();
@@ -392,10 +392,10 @@ describe("placeMarkers na cena montada, por vista e por tela", () => {
 
   it("cena cheia: os indicadores recolhidos não cobrem nenhuma peça", () => {
     for (const view of CAMERA_VIEW_IDS) {
-      const { markers, points, spots } = layout(FULL, view, WIDE);
+      const { markers, projections, spots } = layout(FULL, view, WIDE);
       for (const marker of markers) {
         const rect = spots[marker.groupId]?.rect;
-        const own = points[marker.groupId]?.own;
+        const own = projections[marker.groupId]?.own;
         expect(rect && own && overlapArea(rect, own), `${view} ${marker.groupId}`).toBe(0);
       }
     }
@@ -447,8 +447,8 @@ describe("coveredRects e freeSceneWidth: a interface por cima do palco", () => {
         const markers = markersOf(FULL);
         const camera = new PerspectiveCamera(40, stage.width / stage.height, 0.05, 50);
         applyPose(camera, poseInStage(CAMERA_VIEWS[view], stage, insets));
-        const points = projectMarkers(markers, camera, stage);
-        const requests = requestsFor(markers, points, { ...stage, width: freeSceneWidth(insets, stage) }, pointer);
+        const projections = projectMarkers(markers, camera, stage);
+        const requests = requestsFor(markers, projections, { ...stage, width: freeSceneWidth(insets, stage) }, pointer);
         const covered = coveredRects(insets, stage);
         const spots = placeMarkers(requests, stage, covered);
         for (const marker of markers) {
@@ -458,7 +458,7 @@ describe("coveredRects e freeSceneWidth: a interface por cima do palco", () => {
             expect(overlapArea(rect!, band), `${marker.groupId} sob a interface`).toBe(0);
           }
           // A peça segue embaixo do marcador: a projeção já leva o deslocamento.
-          const own = points[marker.groupId]?.own;
+          const own = projections[marker.groupId]?.own;
           if (own) {
             expect(own.left, marker.groupId).toBeGreaterThanOrEqual(insets.left);
             expect(own.right, marker.groupId).toBeLessThanOrEqual(stage.width - insets.right);
@@ -476,7 +476,7 @@ type Pointer = "fine" | "coarse";
 /** Como a camada de rótulos pede, com o ponteiro escolhido e um grupo opcional escolhido no painel. */
 function requestsFor(
   markers: readonly SlotMarkerModel[],
-  points: ReturnType<typeof projectMarkers>,
+  projections: ReturnType<typeof projectMarkers>,
   viewport: BoxSize,
   pointer: Pointer,
   selectedGroup: MarkerRequest["groupId"] | null = null,
@@ -484,7 +484,7 @@ function requestsFor(
   const compact = viewport.width < 576;
   const metrics = MARKER_METRICS[pointer];
   return markers.flatMap((marker): MarkerRequest[] => {
-    const projection = points[marker.groupId];
+    const projection = projections[marker.groupId];
     if (!projection) {
       return [];
     }
@@ -504,9 +504,9 @@ function requestsFor(
 
 function placeScene(itens: SceneItem[], view: CameraViewId, viewport: BoxSize, pointer: Pointer, selectedGroup: MarkerRequest["groupId"] | null = null) {
   const markers = markersOf(itens);
-  const points = projectMarkers(markers, cameraFor(view, viewport), viewport);
-  const spots = placeMarkers(requestsFor(markers, points, viewport, pointer, selectedGroup), viewport);
-  return { markers, points, spots };
+  const projections = projectMarkers(markers, cameraFor(view, viewport), viewport);
+  const spots = placeMarkers(requestsFor(markers, projections, viewport, pointer, selectedGroup), viewport);
+  return { markers, projections, spots };
 }
 
 function expectInside(rect: ScreenRect, viewport: BoxSize, label: string) {
@@ -534,7 +534,7 @@ describe("placeMarkers: canvas muito pequeno e muito grande", () => {
       for (const view of CAMERA_VIEW_IDS) {
         it(`${screen}, ${sceneName}, vista ${view}: todo grupo tem marcador, dentro do canvas e fora da própria peça`, () => {
           for (const pointer of ["coarse", "fine"] as const) {
-            const { markers, points, spots } = placeScene(itens, view, viewport, pointer);
+            const { markers, projections, spots } = placeScene(itens, view, viewport, pointer);
             for (const marker of markers) {
               const rect = spots[marker.groupId]?.rect;
               const label = `${pointer} ${marker.groupId}`;
@@ -546,7 +546,7 @@ describe("placeMarkers: canvas muito pequeno e muito grande", () => {
                 expect(Number.isFinite(value), label).toBe(true);
               }
               expectInside(rect, viewport, label);
-              const own = points[marker.groupId]?.own;
+              const own = projections[marker.groupId]?.own;
               if (own) {
                 expect(overlapArea(rect, own), label).toBe(0);
               }
@@ -578,14 +578,14 @@ describe("placeMarkers: canvas muito pequeno e muito grande", () => {
     for (const [sceneName, itens] of Object.entries(SCENES)) {
       for (const view of CAMERA_VIEW_IDS) {
         for (const pointer of ["coarse", "fine"] as const) {
-          const { markers, points, spots } = placeScene(itens, view, EXTREME, pointer);
+          const { markers, projections, spots } = placeScene(itens, view, EXTREME, pointer);
           for (const marker of markers) {
             const label = `${sceneName} ${view} ${pointer} ${marker.groupId}`;
             const rect = spots[marker.groupId]?.rect;
             if (!rect) {
               throw new Error(`${label} sem marcador`);
             }
-            const own = points[marker.groupId]?.own;
+            const own = projections[marker.groupId]?.own;
             if (own) {
               expect(overlapArea(rect, own), label).toBe(0);
             }
@@ -602,7 +602,7 @@ describe("placeMarkers: canvas muito pequeno e muito grande", () => {
     for (const [sceneName, itens] of Object.entries(SCENES)) {
       for (const view of CAMERA_VIEW_IDS) {
         it(`${screen}, ${sceneName}, vista ${view}: sem sobreposição e sem cobrir a própria peça`, () => {
-          const { markers, points, spots } = placeScene(itens, view, viewport, "fine");
+          const { markers, projections, spots } = placeScene(itens, view, viewport, "fine");
           const rects = markers.map((marker) => {
             const rect = spots[marker.groupId]?.rect;
             expect(rect, marker.groupId).toBeDefined();
@@ -610,7 +610,7 @@ describe("placeMarkers: canvas muito pequeno e muito grande", () => {
           });
           rects.forEach(({ marker, rect }, index) => {
             expectInside(rect, viewport, marker.groupId);
-            const own = points[marker.groupId]?.own;
+            const own = projections[marker.groupId]?.own;
             if (own) {
               expect(overlapArea(rect, own), marker.groupId).toBe(0);
             }
@@ -665,9 +665,9 @@ describe("placeMarkers: todos os grupos cheios ou todos vazios", () => {
     for (const view of CAMERA_VIEW_IDS) {
       for (const [screen, viewport] of Object.entries(VIEWPORTS)) {
         const compact = viewport.width < 576;
-        const { points, spots } = placeScene(ALL_EMPTY, view, viewport, compact ? "coarse" : "fine");
+        const { projections, spots } = placeScene(ALL_EMPTY, view, viewport, compact ? "coarse" : "fine");
         for (const marker of markers) {
-          const projection = points[marker.groupId];
+          const projection = projections[marker.groupId];
           const spot = spots[marker.groupId];
           expect(projection?.own, marker.groupId).toBeNull();
           expect(projection?.items, marker.groupId).toEqual([]);
@@ -687,9 +687,9 @@ describe("placeMarkers: todos os grupos cheios ou todos vazios", () => {
       for (const [screen, viewport] of Object.entries(VIEWPORTS)) {
         const pointer: Pointer = viewport.width < 576 ? "coarse" : "fine";
         for (const marker of markersOf(FULL)) {
-          const { points, spots } = placeScene(FULL, view, viewport, pointer, marker.groupId);
+          const { projections, spots } = placeScene(FULL, view, viewport, pointer, marker.groupId);
           const spot = spots[marker.groupId];
-          const own = points[marker.groupId]?.own;
+          const own = projections[marker.groupId]?.own;
           const label = `${view} ${screen} ${marker.groupId}`;
           if (!spot || !own) {
             throw new Error(`${label} sem lugar ou sem peça`);
@@ -748,10 +748,10 @@ describe("placeMarkers: peça ainda sem caixa", () => {
     const markers = buildSlotMarkers(assembleScene({ ...createEmptyScene(), itens: FULL }, (id) => boxed.get(id), MANIFEST));
     expect(markers.every((marker) => marker.filled && marker.ownBoxes.length > 0)).toBe(true);
     for (const view of CAMERA_VIEW_IDS) {
-      const points = projectMarkers(markers, cameraFor(view, WIDE), WIDE);
-      const spots = placeMarkers(requestsFor(markers, points, WIDE, "fine"), WIDE);
+      const projections = projectMarkers(markers, cameraFor(view, WIDE), WIDE);
+      const spots = placeMarkers(requestsFor(markers, projections, WIDE, "fine"), WIDE);
       for (const marker of markers) {
-        const own = points[marker.groupId]?.own;
+        const own = projections[marker.groupId]?.own;
         const rect = spots[marker.groupId]?.rect;
         expect(own && rect && overlapArea(rect, own), `${view} ${marker.groupId}`).toBe(0);
       }
@@ -765,8 +765,8 @@ describe("placeMarkers: determinístico e estável entre quadros", () => {
       for (const view of CAMERA_VIEW_IDS) {
         for (const viewport of Object.values(VIEWPORTS)) {
           const markers = markersOf(itens);
-          const points = projectMarkers(markers, cameraFor(view, viewport), viewport);
-          const requests = requestsFor(markers, points, viewport, "fine");
+          const projections = projectMarkers(markers, cameraFor(view, viewport), viewport);
+          const requests = requestsFor(markers, projections, viewport, "fine");
           const first = placeMarkers(requests, viewport);
           const copy = JSON.parse(JSON.stringify(requests)) as MarkerRequest[];
           expect(placeMarkers(copy, viewport)).toEqual(first);
@@ -778,8 +778,8 @@ describe("placeMarkers: determinístico e estável entre quadros", () => {
 
   it("não muda a entrada (a ordem dos pedidos e as projeções ficam como estavam)", () => {
     const markers = markersOf(FULL);
-    const points = projectMarkers(markers, cameraFor("tres_quartos", WIDE), WIDE);
-    const requests = requestsFor(markers, points, WIDE, "fine").reverse();
+    const projections = projectMarkers(markers, cameraFor("tres_quartos", WIDE), WIDE);
+    const requests = requestsFor(markers, projections, WIDE, "fine").reverse();
     const before = JSON.stringify(requests);
     placeMarkers(requests, WIDE, [{ left: 0, top: 0, right: 100, bottom: 40 }]);
     expect(JSON.stringify(requests)).toBe(before);
@@ -792,23 +792,23 @@ describe("placeMarkers: determinístico e estável entre quadros", () => {
         const camera = cameraFor(view, WIDE);
         let lastKey = "";
         let lastSpots = "";
-        let projections = 0;
+        let changes = 0;
         for (let frame = 0; frame < 30; frame += 1) {
           // Como o LabelProjector: atualiza a matriz e só avisa quando a projeção muda.
           camera.updateMatrixWorld();
-          const points = projectMarkers(markers, camera, WIDE);
-          const key = JSON.stringify(points);
+          const projections = projectMarkers(markers, camera, WIDE);
+          const key = JSON.stringify(projections);
           if (key !== lastKey) {
             lastKey = key;
-            projections += 1;
+            changes += 1;
           }
-          const spots = JSON.stringify(placeMarkers(requestsFor(markers, points, WIDE, "fine"), WIDE));
+          const spots = JSON.stringify(placeMarkers(requestsFor(markers, projections, WIDE, "fine"), WIDE));
           if (frame > 0) {
             expect(spots).toBe(lastSpots);
           }
           lastSpots = spots;
         }
-        expect(projections).toBe(1);
+        expect(changes).toBe(1);
       }
     }
   });
@@ -827,8 +827,8 @@ describe("placeMarkers: determinístico e estável entre quadros", () => {
   it("a projeção é em pixels inteiros: ruído de ponto flutuante na câmera não mexe nos marcadores", () => {
     const markers = markersOf(FULL);
     const camera = cameraFor("tres_quartos", WIDE);
-    const points = projectMarkers(markers, camera, WIDE);
-    for (const projection of Object.values(points)) {
+    const projections = projectMarkers(markers, camera, WIDE);
+    for (const projection of Object.values(projections)) {
       expect(Number.isInteger(projection.base.x) && Number.isInteger(projection.base.y)).toBe(true);
       expect(Number.isInteger(projection.label.x) && Number.isInteger(projection.label.y)).toBe(true);
     }

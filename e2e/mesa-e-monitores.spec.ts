@@ -143,7 +143,11 @@ test.describe("mesa e monitores", () => {
 
   test("a vitrine salva na versão 1 com dois monitores abre igual", async ({ page }) => {
     const response = await page.goto("/s/Vitrine002");
-    test.skip(response?.status() === 404, "a vitrine só existe nos dados locais de desenvolvimento");
+    // O global-setup grava a vitrine (npm run seed:vitrines); sem ela, o teste falha aqui.
+    expect(
+      response?.status(),
+      "/s/Vitrine002 não abriu: o servidor precisa usar o DATA_DIR em que o global-setup gravou as vitrines",
+    ).toBe(200);
     await waitForSceneDrawn(page);
     const parts = (await partsList(page)).join("\n");
     expect(parts).toMatch(/2× .*27GN950/);

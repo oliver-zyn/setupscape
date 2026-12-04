@@ -1,13 +1,10 @@
 import type { ModelParams } from "@/lib/models/params";
 import type { Scene, SceneItem } from "./schema";
-import { SLOTS } from "./slots";
 
 export type MonitorItem = Extract<SceneItem, { slot: "monitor" }>;
 
 /** Posição do monitor na cena: 0 é o principal, 1 o segundo, à direita dele. */
 export type MonitorIndex = 0 | 1;
-
-export const MAX_MONITORS = SLOTS.monitor.maxItems;
 
 /**
  * Largura sobre altura (na escala do catálogo) a partir da qual o monitor é
