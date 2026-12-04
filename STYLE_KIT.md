@@ -22,8 +22,8 @@ Minimalista e estilizado, formas simples, cores sólidas, sem texturas e sem det
 
 | Uso | Cor |
 | --- | --- |
-| Corpo claro | #f1f1f1 |
-| Corpo escuro | #1e1f24 |
+| Corpo claro (cor padrão do `paint_main` das peças) | #f1f1f1 |
+| Corpo escuro (opção das peças; estrutura da mesa, moldura do pôster) | #1e1f24 |
 | Cinza neutro | #8a8d93 |
 | Madeira da mesa | #c9a47c |
 | Tela desligada | #0b0c0f |
@@ -198,3 +198,24 @@ Regras para o modelador:
 - Embaixo do lado direito de cada mesa, o espaço do gabinete no chão fica livre: de x = (gabinete no chão - 0,125) até a face interna das pernas, de z na borda de trás até (gabinete no chão + 0,25), do chão até 0,47 m. Nenhuma travessa ou gaveta ali.
 - O vão das pernas da cadeira (x de -0,35 a 0,35 em volta do `socket_chair`, z a partir de 0) fica livre até 0,70 m de altura.
 - Pernas e travessas seguem o estilo da `desk_120` (pernas quadradas chanfradas, tampo em madeira da paleta, estrutura em `paint_main`). O `desk_120` ganha o `socket_deskmat` quando for regerado.
+
+## Rodada 2: escala conferida
+
+Cada modelo do manifesto foi medido no GLB (caixa envolvente no sistema do site, em metros) e comparado com a peça real. Só a cadeira estava fora: o assento baixou de 0,48 m para 0,45 m, e a cadeira inteira desceu junto, como quando se baixa o pistão (altura de 1,247 m para 1,217 m; o encosto, a largura e a profundidade não mudaram). Medidas nominais do contrato e encaixes da `desk_120` ficaram iguais; a `desk_120` ganhou o `socket_deskmat`. No conjunto montado (gabinete sobre a mesa e no chão em (0,40, 0, -0,05), com o espelho do site), nada atravessa nada: as peças só se apoiam.
+
+| Modelo | Medida real de referência | Medida do modelo depois |
+| --- | --- | --- |
+| `desk_120` | tampo a 0,73-0,75 m (contrato: 0,75) | tampo a 0,75 m, 1,20 × 0,60 m (sem mudança) |
+| `chair_gaming` | assento a ~0,45 m, altura 1,20-1,35 m | assento a 0,45 m (era 0,48), 0,665 × 1,217 × 0,701 m (altura era 1,247) |
+| `monitor_27_flat` | 27" 16:9 com ~0,61 m de largura | 0,615 m de largura (tela de 0,598 × 0,336 m), 0,466 m de altura com o pé (sem mudança) |
+| `pc_case_mid` | torre média com ~0,45 m de altura | 0,21 × 0,45 × 0,45 m (sem mudança) |
+| `keyboard_full` | teclado completo com ~0,44 m | 0,44 × 0,027 × 0,13 m (sem mudança) |
+| `mouse_basic` | 0,12-0,13 m de comprimento | 0,125 m de comprimento, 0,065 de largura, 0,04 de altura (sem mudança) |
+| `gpu_2fan`, `gpu_3fan` | 300 mm (contrato), 2 e 2,5 slots, ~0,12 m de altura | 0,30 × 0,041 / 0,051 × 0,121 m (sem mudança) |
+| `headset_basic` | over-ear com ~0,18-0,20 m de largura e altura, conchas de ~9 cm | 0,191 × 0,20 × 0,159 m com o microfone, conchas de 9 cm (sem mudança) |
+| `lamp_desk` | luminária articulada de mesa com 0,40-0,50 m, base de 0,12-0,16 m | 0,45 m de altura, base de 0,14 m (sem mudança) |
+| `plant_small` | planta pequena em vaso, 0,25-0,40 m no chão | 0,241 m (0,34 m com a escala 1,4 do catálogo), vaso de 0,134 m (sem mudança) |
+| `poster_frame` | A3 (0,297 × 0,42 m) | 0,30 × 0,42 × 0,02 m (sem mudança) |
+| `room_basic` | pé-direito de 2,6-2,8 m | paredes de 2,8 m, chão de 4,0 × 4,0 m (sem mudança) |
+
+Cor padrão: o `paint_main` de monitor, teclado, mouse, headset, gabinete, GPUs, cadeira e luminária sai em corpo claro (#f1f1f1). O corpo escuro (#1e1f24) e as outras cores continuam como opção: o site aplica `params_3d.cor` e o seletor de cor. Mesa (estrutura escura), quarto (parede), planta (vaso claro) e pôster (moldura escura) mantêm as cores deles. As partes fixas continuam escuras ou de acento e contrastam com o corpo claro: teclas em cinza neutro, tela, rodas, ventoinhas, miolo da cadeira, almofadas, interior e telas de ventilação do gabinete.

@@ -58,7 +58,7 @@ MODEL_ID = "lamp_desk"
 MODEL = sk.ModelSpec(MODEL_ID, "lamp")
 
 DEFAULT_HEIGHT = 0.45
-DEFAULT_COLOR = "body_dark"
+DEFAULT_COLOR = "body_light"
 
 # Direção: o plano do braço aponta para +X girado AIM_YAW para a frente (+Z do site).
 AIM_YAW = 30.0

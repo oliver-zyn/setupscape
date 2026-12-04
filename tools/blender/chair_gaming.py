@@ -1,8 +1,9 @@
 """chair_gaming: cadeira gamer paramétrica do Setupscape.
 
-Padrão: 1,25 m de altura, assento a 0,48 m. Base estrela de 5 pés com rodinhas,
-pistão a gás, assento com laterais elevadas, encosto alto reclinado com abas nos
-ombros e encosto de cabeça, braços fixos.
+Padrão: 1,22 m de altura, assento a 0,45 m (cadeira gamer real com o pistão
+embaixo; o encosto tem o mesmo tamanho em qualquer altura do assento). Base
+estrela de 5 pés com rodinhas, pistão a gás, assento com laterais elevadas,
+encosto alto reclinado com abas nos ombros e encosto de cabeça, braços fixos.
 
 Materiais: o estofado (assento, laterais e encosto) usa paint_main, que o site
 recolore. O miolo do assento e do encosto usa <id>_insert (fixo, escuro), o que
@@ -45,9 +46,9 @@ MODEL_ID = "chair_gaming"
 # Só largura (cadeiras XL): esticar altura ou profundidade deixaria rodas e pistão ovais.
 MODEL = sk.ModelSpec(MODEL_ID, "chair", scale_axes=("x",))
 
-DEFAULT_SEAT_HEIGHT = 0.48
-DEFAULT_HEIGHT = 1.25
-DEFAULT_COLOR = "body_dark"
+DEFAULT_SEAT_HEIGHT = 0.45  # topo do miolo do assento (STYLE_KIT: ~0,45 m)
+DEFAULT_HEIGHT = 1.22  # o assento a 0,45 m baixa a cadeira inteira, como o pistão
+DEFAULT_COLOR = "body_light"
 DEFAULT_INSERT_COLOR = "screen_off"
 DEFAULT_RECLINE = 12.0  # graus
 

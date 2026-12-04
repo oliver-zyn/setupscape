@@ -20,7 +20,7 @@ Escala no site: scale_axes ["x"] (headset mais largo ou mais estreito). As conch
 são redondas no plano y-z do site, então y e z só com escala uniforme.
 
 Executar: veja tools/blender/README.md. Exemplo de variante:
-    blender --background --factory-startup --python tools/blender/headset_basic.py -- --id headset_white --color body_light
+    blender --background --factory-startup --python tools/blender/headset_basic.py -- --id headset_black --color body_dark
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ MODEL = sk.ModelSpec(MODEL_ID, "headset", scale_axes=("x",))
 
 DEFAULT_WIDTH = 0.19
 DEFAULT_HEIGHT = 0.20
-DEFAULT_COLOR = "body_dark"
+DEFAULT_COLOR = "body_light"
 
 # Conchas. Perfis (r, z) em volta do eixo da concha, z medido da face da almofada
 # (virada para a cabeça) para fora; normais à direita de quem percorre o perfil.

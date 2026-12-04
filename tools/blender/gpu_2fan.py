@@ -59,7 +59,7 @@ DEFAULT_FANS = 2
 DEFAULT_SLOTS = 2.0
 DEFAULT_LENGTH = 0.30  # medida nominal do contrato (escala x = comprimento_mm / 300)
 DEFAULT_HEIGHT = 0.12
-DEFAULT_COLOR = "body_dark"
+DEFAULT_COLOR = "body_light"
 
 SLOT_PITCH = 0.02032  # um slot PCIe
 

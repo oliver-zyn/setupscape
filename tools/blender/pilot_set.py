@@ -11,8 +11,9 @@ Serve para conferir se os modelos parecem da mesma família.
 O quarto room_basic entra na origem da mesa, a planta plant_small no encaixe do chão
 (0,85, 0, -0,10) com a escala 1,4 do catálogo e o pôster poster_frame no encaixe da
 parede (-0,50, 1,30, -0,32), afastado metade da profundidade, como o site fará. Sem
---view, a prévia sai pela câmera 3/4 do site (CAMERA_3_4) com o sol pela frente-direita
-(os lados abertos do quarto); com --view, enquadra o conjunto inteiro nessa direção.
+--view, a prévia sai por uma das duas câmeras fixas do site (--camera tres_quartos, o
+padrão, ou frontal; CAMERAS) com o sol pela frente-direita (os lados abertos do
+quarto); com --view, enquadra o conjunto inteiro nessa direção.
 
 Cada modelo mantém o próprio paint_main (com a cor e o acabamento padrão dele):
 o material compartilhado é copiado por modelo só nesta cena de prévia. Com --color,
@@ -26,6 +27,7 @@ sobrescrever a prévia de um modelo.
 Executar: veja tools/blender/README.md.
     blender --background --factory-startup --python tools/blender/pilot_set.py
     blender --background --factory-startup --python tools/blender/pilot_set.py -- --color body_light --name pilot_set_light
+    blender --background --factory-startup --python tools/blender/pilot_set.py -- --camera frontal --name pilot_set_frontal
 """
 
 from __future__ import annotations
@@ -70,9 +72,12 @@ ROOM_PLACEMENTS = (
     ("poster_frame", (-0.50, 1.30, -0.32 + POSTER_DEPTH / 2.0), 1.0),
 )
 HIDDEN_PARTS = ("part_side_panel",)
-# Câmera 3/4 do site (three.js): posição, alvo e fov vertical em graus. Fonte: preset
-# tres_quartos de src/components/scene/camera.ts (copiar de lá se mudar).
-CAMERA_3_4 = ((2.1, 1.8, 2.75), (-0.08, 0.74, 0.12), 40.0)
+# Câmeras fixas do site (three.js): posição, alvo e fov vertical em graus. Fonte:
+# CAMERA_VIEWS de src/components/scene/camera.ts (copiar de lá se mudar).
+CAMERAS = {
+    "tres_quartos": ((2.1, 1.8, 2.75), (-0.08, 0.74, 0.12), 40.0),
+    "frontal": ((-0.06, 2.15, 3.3), (-0.06, 0.95, -0.05), 42.0),
+}
 # Sol pela frente-direita, os lados abertos do quarto (as paredes não sombreiam a mesa).
 SUN_FROM = (0.7, -0.9, 1.4)
 # Maior que as prévias individuais (800 x 600), para a GPU aparecer pelo vidro.
@@ -123,7 +128,13 @@ def make_parser() -> sk.ArgumentParser:
         default=None,
         metavar=("X", "Y", "Z"),
         help="direção do centro do conjunto até a câmera, no Blender (Z para cima, frente -Y); "
-        "sem ela, a câmera 3/4 do site",
+        "sem ela, a câmera do site escolhida em --camera",
+    )
+    parser.add_argument(
+        "--camera",
+        default="tres_quartos",
+        choices=sorted(CAMERAS),
+        help="câmera fixa do site usada sem --view (padrão: tres_quartos)",
     )
     parser.add_argument(
         "--color",
@@ -168,7 +179,7 @@ def main(argv: Sequence[str] | None = None) -> str | None:
         place(parts, sk.site_to_blender(position), scale=scale)
         objects.extend(parts)
     scene.view_layers[0].update()
-    view = {"camera_at": CAMERA_3_4} if args.view is None else {"view": tuple(args.view)}
+    view = {"camera_at": CAMERAS[args.camera]} if args.view is None else {"view": tuple(args.view)}
     path = sk.render_preview(args.name, objects, scene, RESOLUTION, hide=HIDDEN_PARTS, sun_from=SUN_FROM, **view)
     print(path)
     return path

@@ -4,8 +4,8 @@ Todo script de modelo em tools/blender/<id>.py importa este módulo, para que os
 modelos sejam da mesma família. Regras completas em STYLE_KIT.md, na raiz.
 
 PALETA FINAL (hex em sRGB; convertida para linear ao entrar no Principled BSDF)
-    body_light    #f1f1f1   corpo claro
-    body_dark     #1e1f24   corpo escuro (cor padrão de paint_main)
+    body_light    #f1f1f1   corpo claro (cor padrão de paint_main nas peças)
+    body_dark     #1e1f24   corpo escuro (opção das peças; estrutura da mesa, moldura do pôster)
     neutral_gray  #8a8d93   cinza neutro
     wood          #c9a47c   madeira da mesa
     screen_off    #0b0c0f   tela desligada
@@ -392,7 +392,7 @@ def material(name: str, color_value: str, roughness: float = 0.75, metallic: flo
     return mat
 
 
-def paint_main(color_value: str = "body_dark", roughness: float = 0.6, metallic: float = 0.1) -> bpy.types.Material:
+def paint_main(color_value: str = "body_light", roughness: float = 0.6, metallic: float = 0.1) -> bpy.types.Material:
     """Material do corpo principal, que o site recolore."""
     return material(PAINT_MAIN, color_value, roughness, metallic)
 
@@ -1390,7 +1390,7 @@ class ModelSpec:
 def base_parser(
     spec: ModelSpec,
     description: str,
-    color: str = "body_dark",
+    color: str = "body_light",
     color_flags: Sequence[str] = ("--color",),
 ) -> ArgumentParser:
     """Parser com as opções comuns: --id, --color (cor padrão de paint_main) e --no-preview.

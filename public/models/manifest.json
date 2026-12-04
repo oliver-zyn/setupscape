@@ -6,7 +6,7 @@
       "file": "desk_120.glb",
       "category": "desk",
       "triangles": 156,
-      "size_kb": 3.6,
+      "size_kb": 3.7,
       "dimensions_m": {
         "x": 1.2,
         "y": 0.75,
@@ -22,6 +22,7 @@
       },
       "sockets": [
         "socket_chair",
+        "socket_deskmat",
         "socket_extra",
         "socket_keyboard",
         "socket_monitor",
@@ -107,7 +108,7 @@
       "size_kb": 18.1,
       "dimensions_m": {
         "x": 0.665,
-        "y": 1.247,
+        "y": 1.217,
         "z": 0.701
       },
       "params": {

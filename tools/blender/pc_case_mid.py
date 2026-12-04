@@ -68,7 +68,7 @@ MODEL = sk.ModelSpec(
 DEFAULT_WIDTH = 0.21
 DEFAULT_HEIGHT = 0.45
 DEFAULT_DEPTH = 0.45
-DEFAULT_COLOR = "body_dark"
+DEFAULT_COLOR = "body_light"
 INTERIOR_COLOR = "body_dark"  # fixo: não acompanha paint_main
 
 # Desenho, em metros.

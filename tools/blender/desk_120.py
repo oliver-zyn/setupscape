@@ -5,9 +5,10 @@ Tampo em madeira da paleta (desk_120_wood). Pernas e travessas sob o tampo usam
 paint_main, que o site recolore. Origem no centro da base, no chão.
 
 Encaixes (empties socket_*) nas posições da tabela do STYLE_KIT, no sistema do
-site. Em variantes de outro tamanho, x e z dos encaixes sobre o tampo acompanham
-a largura e a profundidade, y acompanha a altura do tampo e socket_chair fica
-sempre a 0,25 m da borda frontal.
+site, inclusive o socket_deskmat (0,10, 0,75, 0,10) do tapete de mesa. Em
+variantes de outro tamanho, x e z dos encaixes sobre o tampo acompanham a largura
+e a profundidade, y acompanha a altura do tampo e socket_chair fica sempre a
+0,25 m da borda frontal.
 
 Executar: veja tools/blender/README.md. Exemplo de variante:
     blender --background --factory-startup --python tools/blender/desk_120.py -- --id desk_140 --width 1.4
@@ -58,6 +59,7 @@ REFERENCE_SOCKETS = {
     "socket_monitor": (0.0, DEFAULT_HEIGHT, -0.12),
     "socket_keyboard": (-0.08, DEFAULT_HEIGHT, 0.15),
     "socket_mouse": (0.28, DEFAULT_HEIGHT, 0.15),
+    "socket_deskmat": (0.10, DEFAULT_HEIGHT, 0.10),  # desk mat / mousepad (Rodada 2)
     "socket_pc": (0.45, DEFAULT_HEIGHT, -0.05),
     "socket_extra": (-0.48, DEFAULT_HEIGHT, -0.12),
     "socket_chair": (0.0, 0.0, DEFAULT_DEPTH / 2.0 + CHAIR_GAP),

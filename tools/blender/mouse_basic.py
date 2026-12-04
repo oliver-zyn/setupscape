@@ -47,7 +47,7 @@ MODEL = sk.ModelSpec(MODEL_ID, "mouse", scale_axes=("x", "y", "z"), preview_view
 DEFAULT_LENGTH = 0.125
 DEFAULT_WIDTH = 0.065
 DEFAULT_HEIGHT = 0.04
-DEFAULT_COLOR = "body_dark"
+DEFAULT_COLOR = "body_light"
 
 # Forma do casco. s vai de -1 (fim da palma, -Y) a +1 (ponta dos botões, +Y);
 # theta vai de 0 (base do lado +X) a pi (base do lado -X), passando pelo topo.
