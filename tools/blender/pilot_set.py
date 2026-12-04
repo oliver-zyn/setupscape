@@ -5,7 +5,9 @@ nos encaixes socket_* da mesa, com a cadeira girada 180 graus para encarar a mes
 a GPU de 3 ventoinhas no socket_gpu do gabinete, girada -90 graus no eixo vertical
 (no site, rotation.y = -Math.PI / 2), como o site fará. O headset fica de fora: o
 socket_extra da mesa é um só e está com a luminária. O gabinete aparece com o vidro
-(part_glass_panel) e sem a tampa sólida (part_side_panel), para a GPU aparecer.
+(part_glass_panel) e sem a tampa sólida (part_side_panel), para a GPU aparecer, e o
+grupo gabinete + GPU é espelhado em x em volta da origem do gabinete (scale.x = -1),
+como no site: o vidro fica virado para a câmera 3/4.
 Serve para conferir se os modelos parecem da mesma família.
 
 O quarto room_basic entra na origem da mesa, a planta plant_small no encaixe do chão
@@ -28,6 +30,7 @@ Executar: veja tools/blender/README.md.
     blender --background --factory-startup --python tools/blender/pilot_set.py
     blender --background --factory-startup --python tools/blender/pilot_set.py -- --color body_light --name pilot_set_light
     blender --background --factory-startup --python tools/blender/pilot_set.py -- --camera frontal --name pilot_set_frontal
+    blender --background --factory-startup --python tools/blender/pilot_set.py -- --night --name pilot_set_noite
 """
 
 from __future__ import annotations
@@ -72,6 +75,8 @@ ROOM_PLACEMENTS = (
     ("poster_frame", (-0.50, 1.30, -0.32 + POSTER_DEPTH / 2.0), 1.0),
 )
 HIDDEN_PARTS = ("part_side_panel",)
+# Espelhados juntos em x, em volta da origem do gabinete (o site usa scale.x = -1 no grupo).
+MIRRORED = ("pc_case_mid", "gpu_3fan")
 # Câmeras fixas do site (three.js): posição, alvo e fov vertical em graus. Fonte:
 # CAMERA_VIEWS de src/components/scene/camera.ts (copiar de lá se mudar).
 CAMERAS = {
@@ -119,6 +124,13 @@ def place(objects: Sequence[bpy.types.Object], location, turn_degrees: float = 0
         obj.matrix_basis = matrix @ obj.matrix_basis
 
 
+def mirror_x(objects: Sequence[bpy.types.Object], pivot) -> None:
+    """Espelha os objetos em x em volta de pivot (Blender), como scale.x = -1 no site."""
+    matrix = Matrix.Translation(pivot) @ Matrix.Diagonal((-1.0, 1.0, 1.0, 1.0)) @ Matrix.Translation(-pivot)
+    for obj in objects:
+        obj.matrix_basis = matrix @ obj.matrix_basis
+
+
 def make_parser() -> sk.ArgumentParser:
     parser = sk.ArgumentParser(prog="pilot_set.py", description="Prévia do conjunto montado")
     parser.add_argument(
@@ -141,6 +153,11 @@ def make_parser() -> sk.ArgumentParser:
         default=None,
         type=sk.color_arg,
         help="cor de todos os paint_main (paleta ou hex); padrão: a de cada modelo",
+    )
+    parser.add_argument(
+        "--night",
+        action="store_true",
+        help="luz baixa e azulada com bloom, para ver o brilho das partes emissive_*",
     )
     parser.add_argument("--name", default=SET_ID, help="nome do PNG em previews/ (snake_case, nunca id de modelo)")
     return parser
@@ -166,6 +183,7 @@ def main(argv: Sequence[str] | None = None) -> str | None:
     desk = build_model(DESK_ID, scene, args.color)
     objects.extend(desk)
     sockets = {DESK_ID: {obj.name: obj for obj in desk if obj.name.startswith("socket_")}}
+    mirrored: list[bpy.types.Object] = []
     for model_id, host_id, socket_name, turn in PLACEMENTS:
         host_sockets = sockets.get(host_id, {})
         if socket_name not in host_sockets:
@@ -174,13 +192,18 @@ def main(argv: Sequence[str] | None = None) -> str | None:
         place(parts, host_sockets[socket_name].location, turn)
         sockets[model_id] = {obj.name: obj for obj in parts if obj.name.startswith("socket_")}
         objects.extend(parts)
+        if model_id in MIRRORED:
+            mirrored.extend(parts)
+    mirror_x(mirrored, sockets[DESK_ID]["socket_pc"].location.copy())
     for model_id, position, scale in ROOM_PLACEMENTS:
         parts = build_model(model_id, scene, args.color)
         place(parts, sk.site_to_blender(position), scale=scale)
         objects.extend(parts)
     scene.view_layers[0].update()
     view = {"camera_at": CAMERAS[args.camera]} if args.view is None else {"view": tuple(args.view)}
-    path = sk.render_preview(args.name, objects, scene, RESOLUTION, hide=HIDDEN_PARTS, sun_from=SUN_FROM, **view)
+    path = sk.render_preview(
+        args.name, objects, scene, RESOLUTION, hide=HIDDEN_PARTS, sun_from=SUN_FROM, night=args.night, **view
+    )
     print(path)
     return path
 

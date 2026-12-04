@@ -2,7 +2,8 @@
 
 Padrão: tela de 27" 16:9 (0,598 x 0,336 m de área de tela), moldura fina, carcaça
 traseira, pescoço e base. Corpo, carcaça e pé usam paint_main, que o site recolore;
-a tela usa <id>_screen (tela desligada da paleta). Frente para -Y no Blender.
+a tela (a face inteira) usa emissive_screen: base escura da tela desligada e emissão
+#b8c4ff, que o site acende e apaga. Frente para -Y no Blender.
 
 Partes: o pé (pescoço + base) é o objeto part_stand, que o site esconde para
 monitor em braço articulado. Origem no centro da base do pé, apoiada na mesa.
@@ -101,7 +102,7 @@ def build(
     screen_w, screen_h = screen_size(diagonal, aspect)
 
     paint = sk.paint_main(color, roughness=0.6, metallic=0.1)
-    screen_mat = sk.material(f"{model_id}_screen", "screen_off", roughness=0.6, metallic=0.0)
+    screen_mat = sk.emissive("emissive_screen")
 
     panel_w = screen_w + 2.0 * BEZEL
     panel_h = screen_h + BEZEL + CHIN

@@ -14,7 +14,8 @@ Cada execução gera:
 
 Falha segura: o GLB é exportado primeiro para `public/models/<id>.tmp.glb` e conferido
 (orçamento de triângulos da categoria, no máximo 150 KB, sem texturas, sem materiais de
-duas faces, `id` não usado por modelo de outra categoria no manifesto). Só se tudo passar
+duas faces, emissão só nos materiais `emissive_*` do contrato e na cor padrão deles, `id`
+não usado por modelo de outra categoria no manifesto). Só se tudo passar
 ele substitui `<id>.glb` e a entrada do manifesto é gravada. Se algo falhar, o script para
 com o motivo, o `<id>.glb`, o manifesto e a prévia anteriores ficam intactos e o
 temporário é apagado. Categoria sem orçamento no STYLE_KIT é recusada.
@@ -88,19 +89,19 @@ a estrutura da mesa e a moldura do pôster saem em `body_dark`, a parede do quar
 | Script | Parâmetros principais | Observações |
 | --- | --- | --- |
 | `desk_120.py` | `--width` (1,20), `--depth` (0,60), `--height` (0,75), `--top-color`; `--frame-color` é apelido de `--color` | Tampo `desk_120_wood`, estrutura `paint_main`. Encaixes `socket_*` da tabela do STYLE_KIT; em outras medidas eles acompanham largura, profundidade e altura. |
-| `monitor_27_flat.py` | `--diagonal` (27 pol.), `--aspect` (16:9), `--lift` (0,105) | Moldura, carcaça e pé `paint_main`, tela `<id>_screen`. Pé (pescoço + base) é `part_stand`. `scale_axes` `["x", "y"]`: conferido de 0,85 a 1,3 em y e 0,89 a 1,33 em x (24" a 34" ultrawide). |
+| `monitor_27_flat.py` | `--diagonal` (27 pol.), `--aspect` (16:9), `--lift` (0,105) | Moldura, carcaça e pé `paint_main`, tela (a face inteira) `emissive_screen`. Pé (pescoço + base) é `part_stand`. `scale_axes` `["x", "y"]`: conferido de 0,85 a 1,3 em y e 0,89 a 1,33 em x (24" a 34" ultrawide). |
 | `keyboard_full.py` | `--layout` (full, tkl, 60), `--width` (0,44 no full), `--key-color` | ANSI 104 teclas, uma caixa por tecla. Corpo em cunha `paint_main`, teclas `<id>_keys` (cinza neutro). `scale_axes` `["x"]`. |
-| `pc_case_mid.py` | `--width` (0,21), `--height` (0,45), `--depth` (0,45) | Corpo oco com a lateral -X aberta e interior escuro liso (`<id>_interior`). Sobre a abertura, `part_glass_panel` (vidro translúcido `<id>_glass`) e `part_side_panel` (tampa sólida `paint_main`): o site mostra uma ou outra. `socket_gpu` no interior. Prévia pela frente-esquerda, sem a tampa. `scale_axes` `["x", "y", "z"]`. |
-| `gpu_2fan.py` | `--fans` (2), `--slots` (2,0), `--length` (0,30), `--height` (0,12) | Placa de vídeo: shroud e aros `paint_main`, backplate e suporte `<id>_metal`, aletas e fundo das ventoinhas `<id>_dark`, pás `<id>_blades`, faixa de luz `<id>_light`. 300 mm em X. Prévia virada (ventoinhas para cima). `scale_axes` `["x"]`. |
+| `pc_case_mid.py` | `--width` (0,21), `--height` (0,45), `--depth` (0,45) | Corpo oco com a lateral -X aberta e interior escuro liso (`<id>_interior`). Sobre a abertura, `part_glass_panel` (vidro translúcido `<id>_glass`) e `part_side_panel` (tampa sólida `paint_main`): o site mostra uma ou outra. `socket_gpu` no interior. Faixa vertical da frente e anel da ventoinha de exaustão (120 mm, no alto da parede de trás por dentro, virada para o vidro, 4 mm acima da GPU mais grossa aceita) em `emissive_rgb`; botão `<id>_light` sem emissão. Prévia pela frente-esquerda, sem a tampa. `scale_axes` `["x", "y", "z"]`. |
+| `gpu_2fan.py` | `--fans` (2), `--slots` (2,0), `--length` (0,30), `--height` (0,12) | Placa de vídeo: shroud e aros `paint_main`, backplate e suporte `<id>_metal`, aletas e fundo das ventoinhas `<id>_dark`, pás `<id>_blades`, faixa de luz fina na borda da frente `emissive_rgb`. 300 mm em X. Prévia virada (ventoinhas para cima). `scale_axes` `["x"]`. |
 | `gpu_3fan.py` | os mesmos, com `--fans` (3) e `--slots` (2,5) | Mesmo desenho de `gpu_2fan.py`, só muda o padrão. |
 | `chair_gaming.py` | `--seat-height` (0,45), `--height` (1,22), `--recline` (12°), `--insert-color` | Estofado `paint_main` com miolo `<id>_insert` (duas cores), base `<id>_base`, rodas e braços `<id>_dark`. Origem no eixo do pistão. `scale_axes` `["x"]`. |
 | `mouse_basic.py` | `--length` (0,125), `--width` (0,065), `--height` (0,04) | Casco liso `paint_main` com corcova para trás; sulcos dos botões, rebaixo da roda, botões laterais (lado -X) e saia da base em `<id>_dark`; roda `<id>_wheel` (acento). Botões para -Z do site (para o monitor), palma para +Z. `scale_axes` `["x", "y", "z"]`. |
 | `headset_basic.py` | `--width` (0,19), `--height` (0,20) | Em pé sobre as conchas, arco para cima. Conchas e arco `paint_main`, almofadas `<id>_cushion`, hastes `<id>_metal`, anel de luz `<id>_light`. Microfone (concha +X, para +Z do site) é `part_mic`. `scale_axes` `["x"]`. |
-| `lamp_desk.py` | `--height` (0,45) | Articulada: base, braços e cúpula `paint_main`, articulações `<id>_joint`, dentro da cúpula `<id>_inner`, lâmpada `<id>_bulb` (clara, sem emissão), botão `<id>_light`. Cúpula para +X do site girada 30° para +Z e 55° para baixo, pendendo sobre a frente da base; alcance em +X limitado a 0,11 m (`MAX_REACH`, conferido em `build`; hoje 0,102). `scale_axes` `[]`. |
+| `lamp_desk.py` | `--height` (0,45) | Articulada: base, braços e cúpula `paint_main`, articulações `<id>_joint`, dentro da cúpula `<id>_inner`, lâmpada `emissive_led`, botão `<id>_light` (sem emissão). Cúpula para +X do site girada 30° para +Z e 55° para baixo, pendendo sobre a frente da base; alcance em +X limitado a 0,11 m (`MAX_REACH`, conferido em `build`; hoje 0,102). `scale_axes` `[]`. |
 | `room_basic.py` | `--width` (4,0), `--depth` (4,0), `--height` (2,8), `--floor-color`, `--trim-color` | Canto do STYLE_KIT: faces internas nos planos z = -0,32 (fundo) e x = -1,2 (esquerda), chão com a face de cima em y = 0; caixas crescendo para fora. Objetos `<id>_walls` (paredes `paint_main`, padrão `wall`) e `<id>_floor_baseboard` (chão `<id>_floor` e rodapé `<id>_trim`). Janela de 0,7 x 0,93 m na parede da esquerda (moldura e peitoril `<id>_trim`, travessas, vidro opaco `<id>_glass`) é `part_window`; cabe inteira na vista 3/4 do site. Origem igual à da mesa. `scale_axes` `[]`. Prévia com o sol pela frente-direita (`preview_sun_from`). |
 | `poster_frame.py` | `--width` (0,30), `--height` (0,42), `--depth` (0,02), `--paper-color` | A3 em retrato. Moldura oca `paint_main` com miolo `<id>_paper`; arte abstrata de 5 formas planas (`<id>_art_<cor>`, retângulos, círculo, triângulo e meio disco), 1 mm à frente do papel. Origem no centro da borda de baixo, no meio da profundidade (o site afasta metade da profundidade da parede). `scale_axes` `[]`. |
 | `plant_small.py` | `--height` (0,25 de projeto; sai com 0,241 m), `--leaves` (8, de 3 a 12), `--leaf-color` | Vaso levemente cônico `paint_main` (padrão `body_light`), terra `<id>_soil`, folhas largas facetadas `<id>_leaf` em roseta (ângulo áureo). Alcance das folhas até 0,15 m do eixo (`MAX_REACH`, conferido em `build`): com a escala 1,4 do catálogo não encostam na parede de fundo. Nenhuma folha atravessa a borda do vaso (`rim_violation`, conferido em `build` para qualquer `--leaves`). `scale_axes` `["x", "y", "z"]`. |
-| `pilot_set.py` | `--view X Y Z`, `--camera`, `--color`, `--name` | Só prévia, 1200 x 900: quarto `room_basic` na origem da mesa; mesa com monitor, teclado, mouse, gabinete (com vidro e a `gpu_3fan` dentro), luminária e cadeira (girada 180°) nos encaixes; planta no encaixe do chão (0,85, 0, -0,10) com escala 1,4 e pôster no encaixe da parede (-0,50, 1,30, -0,32). O headset fica de fora (o `socket_extra` é um só). Sem `--view`, sai por uma das câmeras fixas do site, escolhida em `--camera`: `tres_quartos` (padrão; posição (2,1, 1,8, 2,75), alvo (-0,08, 0,74, 0,12), fov 40) ou `frontal` (posição (-0,06, 2,15, 3,3), alvo (-0,06, 0,95, -0,05), fov 42); com `--view`, enquadra tudo nessa direção. As peças já saem claras; `-- --color body_light --name pilot_set_light` deixa claros também a estrutura da mesa e a moldura do pôster, e `-- --color body_dark --name pilot_set_dark` gera a versão escura (a parede fica sempre na cor dela). `--name` nunca pode ser id de modelo. Não exporta nem mexe no manifesto. |
+| `pilot_set.py` | `--view X Y Z`, `--camera`, `--night`, `--color`, `--name` | Só prévia, 1200 x 900: quarto `room_basic` na origem da mesa; mesa com monitor, teclado, mouse, gabinete (com vidro e a `gpu_3fan` dentro, o grupo espelhado em x como no site, para o vidro ficar virado para a câmera 3/4), luminária e cadeira (girada 180°) nos encaixes; planta no encaixe do chão (0,85, 0, -0,10) com escala 1,4 e pôster no encaixe da parede (-0,50, 1,30, -0,32). O headset fica de fora (o `socket_extra` é um só). Sem `--view`, sai por uma das câmeras fixas do site, escolhida em `--camera`: `tres_quartos` (padrão; posição (2,1, 1,8, 2,75), alvo (-0,08, 0,74, 0,12), fov 40) ou `frontal` (posição (-0,06, 2,15, 3,3), alvo (-0,06, 0,95, -0,05), fov 42); com `--view`, enquadra tudo nessa direção. As peças já saem claras; `-- --color body_light --name pilot_set_light` deixa claros também a estrutura da mesa e a moldura do pôster, e `-- --color body_dark --name pilot_set_dark` gera a versão escura (a parede fica sempre na cor dela). `--night` (ex.: `-- --night --name pilot_set_noite`) deixa a luz baixa e azulada, põe uma luz pontual sem sombra perto de cada material `emissive_*` e liga bloom no compositor, para ver o brilho. `--name` nunca pode ser id de modelo. Não exporta nem mexe no manifesto. |
 
 ## Como escrever um modelo novo
 
@@ -124,8 +125,9 @@ a estrutura da mesa e a moldura do pôster saem em `body_dark`, a parede do quar
    giradas ou inclinadas vão dentro de `with builder.transformed(matriz):` (ex.: pés
    da cadeira, encosto reclinado, conchas do headset).
 3. Materiais: `sk.paint_main(cor)` no corpo que o site recolore,
-   `sk.material("<id>_<uso>", "nome_da_paleta")` no resto e `sk.glass("<id>_glass")`
-   para vidro. O kit só reaproveita dados criados por ele (materiais, a cena de
+   `sk.material("<id>_<uso>", "nome_da_paleta")` no resto, `sk.glass("<id>_glass")`
+   para vidro e `sk.emissive("emissive_screen" | "emissive_rgb" | "emissive_led")` nas
+   partes que acendem (nome exato, compartilhado entre modelos, nunca no corpo). O kit só reaproveita dados criados por ele (materiais, a cena de
    trabalho e o mundo da prévia); um homônimo que já existia no arquivo faz o modelo
    parar com erro, sem ser alterado. Os nomes da prévia (mundo, câmera, sol, chão e o
    material do chão) são conferidos antes de limpar a cena e de gravar GLB, manifesto
@@ -168,6 +170,10 @@ a estrutura da mesa e a moldura do pôster saem em `body_dark`, a parede do quar
   instalada. A escala do catálogo (`x = comprimento_mm / 300`) vai na GPU, que não deve
   herdar a escala do gabinete; o suporte continua encostado na parede de trás e cabe
   placa de até ~0,40 m. Escalas longe de 1 deixam as ventoinhas ovais.
+- Escala do gabinete com a ventoinha de trás: o anel acompanha a escala y do gabinete e a
+  GPU não, então com escala y abaixo de ~0,68 (com a `gpu_3fan`, 2,5 slots) ou de ~0,54
+  (com a `gpu_2fan`, 2 slots) o anel desce até a GPU e os dois se cruzam. Na escala 1 sobra
+  4 mm sobre a GPU mais grossa aceita (3,5 slots, `GPU_MAX_SLOTS` do kit).
 - Mouse, headset e luminária entram nos encaixes sem rotação. `mouse_basic` no
   `socket_mouse` já sai com os botões para o monitor (-Z do site) e a palma para quem
   senta. `headset_basic` e `lamp_desk` vão no `socket_extra` (um ou outro). A
@@ -179,3 +185,8 @@ a estrutura da mesa e a moldura do pôster saem em `body_dark`, a parede do quar
   (ultrawide de 34", escala 1,33, borda em x = -0,41) o site leva o extra para a
   frente da mesa.
 - Headset sem microfone (`specs.microfone` falso no catálogo): esconda `part_mic`.
+- Partes que acendem: materiais `emissive_screen` (tela do monitor), `emissive_rgb` (faixa
+  e ventoinha do gabinete, faixa das GPUs) e `emissive_led` (lâmpada da luminária), com
+  cor base escura e `emissiveFactor` na cor padrão do STYLE_KIT (#b8c4ff, #3d5afe,
+  #fff1d6). O site acha cada um pelo nome e controla cor e `emissiveIntensity`; nenhum
+  outro material tem emissão.

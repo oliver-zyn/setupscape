@@ -7,8 +7,8 @@ frente da base.
 
 Materiais: base, braços e lado de fora da cúpula em paint_main, que o site recolore;
 articulações em <id>_joint (cinza neutro); lado de dentro da cúpula em <id>_inner
-(cinza neutro); lâmpada em <id>_bulb (corpo claro da paleta, sem emissão); botão em
-<id>_light (acento).
+(cinza neutro); lâmpada em emissive_led (base escura, emissão #fff1d6, que o site
+acende); botão em <id>_light (acento, sem emissão).
 
 Direção da cúpula (vai no socket_extra da mesa, no canto de trás à esquerda, e
 ilumina o lado esquerdo da mesa, entre o monitor e o teclado): o braço e a cúpula ficam num plano vertical
@@ -121,7 +121,7 @@ def build(
     paint = sk.paint_main(color, roughness=0.6, metallic=0.1)
     joint = sk.material(f"{model_id}_joint", "neutral_gray", roughness=0.6, metallic=0.2)
     inner = sk.material(f"{model_id}_inner", "neutral_gray", roughness=0.8, metallic=0.0)
-    bulb = sk.material(f"{model_id}_bulb", "body_light", roughness=0.6, metallic=0.0)
+    bulb = sk.emissive("emissive_led")
     light = sk.material(f"{model_id}_light", "accent", roughness=0.6, metallic=0.0)
 
     pivot_r, elbow_r, head_r = JOINT_RADII

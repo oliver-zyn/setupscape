@@ -2,8 +2,13 @@
 
 Padrão: 0,21 x 0,45 x 0,45 m (largura x altura x profundidade), sobre 4 pés baixos.
 Corpo e painel frontal usam paint_main, que o site recolore. Detalhes fixos:
-tela de ventilação escura na frente e no topo, faixa de luz e botão de ligar na cor
-de acento, aberturas traseiras escuras.
+tela de ventilação escura na frente e no topo, faixa de luz vertical na frente em
+emissive_rgb (o site acende e pode recolorir), botão de ligar na cor de acento (sem
+emissão), aberturas traseiras escuras. Por dentro, uma ventoinha de exaustão de 120 mm
+no alto da parede de trás, virada para a frente, com o anel em emissive_rgb e pás e
+miolo escuros: é ela que o vidro mostra na vista 3/4 do site (com o gabinete espelhado).
+Ventoinhas na parede da frente ficariam viradas para trás, atrás do painel frontal, e
+não apareceriam em nenhuma das câmeras do site.
 
 Lateral -X (esquerda de quem olha de frente, igual no Blender e no site): o corpo é
 oco, com essa lateral aberta numa moldura de RIM e o interior escuro e liso
@@ -27,7 +32,9 @@ de luz) vira -X, para o vidro. Ventoinhas para baixo (-Y), como numa GPU instala
 de verdade. Cabe GPU de até ~0,40 m (escala x até ~1,35) sem passar da parede da frente.
 
 Escala no site: scale_axes ["x", "y", "z"]. É uma caixa, então esticar qualquer
-eixo (mini ITX a full tower) continua limpo; só pés e botão acompanham a escala.
+eixo (mini ITX a full tower) continua limpo; só pés e botão acompanham a escala. A
+ventoinha de trás também: com escala y abaixo de ~0,68 (gpu_3fan) ou ~0,54 (gpu_2fan),
+o anel desce até a GPU, que não herda a escala, e os dois se cruzam.
 O socket_gpu acompanha a escala do gabinete; a GPU não deve herdar essa escala.
 
 Origem no centro da base, apoiada na mesa (fica no socket_pc da mesa).
@@ -40,11 +47,13 @@ Executar: veja tools/blender/README.md. Exemplo de variante:
 from __future__ import annotations
 
 import importlib
+import math
 import os
 import sys
 from collections.abc import Sequence
 
 import bpy
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -97,6 +106,22 @@ GPU_MOBO_CLEARANCE = 0.022  # da parede +X por dentro até a borda PCIe da GPU (
 GPU_HALF_HEIGHT = 0.06  # metade da altura da GPU-base (0,12 m)
 GPU_BASE_FRACTION = 0.53  # altura da face de baixo da GPU, como fração da altura do gabinete
 
+# Ventoinha de exaustão de 120 mm no alto da parede de trás, virada para a frente: anel
+# em emissive_rgb, pás e miolo em <id>_vent. Fica acima da GPU mais grossa aceita e é a
+# que o vidro mostra na vista 3/4 do site (ventoinhas na parede da frente ficariam viradas
+# para trás, escondidas pelo painel frontal).
+FAN_RADIUS = 0.058  # raio externo do anel
+FAN_RING = 0.005  # largura do anel
+FAN_DEPTH = 0.006  # quanto o anel sai da parede
+FAN_MARGIN = 0.008  # do teto da cavidade até o anel
+FAN_GPU_CLEARANCE = 0.004  # da GPU mais grossa até o anel
+FAN_MIN_RADIUS = 0.035  # menor que isso, a ventoinha fica de fora
+FAN_SEGMENTS = 24
+FAN_BLADES = 7
+FAN_HUB = 0.36  # raio do miolo em relação ao anel
+BLADE_THICKNESS = 0.0012
+BLADE_ROOT, BLADE_TIP, BLADE_SWEEP = 24.0, 30.0, 26.0  # graus: largura na raiz e na ponta, giro da ponta
+
 
 def gpu_socket_position(width: float, height: float, depth: float) -> tuple[float, float, float]:
     """socket_gpu no sistema do site: origem da GPU-base instalada no slot de cima."""
@@ -104,6 +129,48 @@ def gpu_socket_position(width: float, height: float, depth: float) -> tuple[floa
     y = GPU_BASE_FRACTION * height
     z = -(depth / 2.0 - DETAIL_PROUD - RIM)  # parede de trás, por dentro
     return (round(x, 4), round(y, 4), round(z, 4))
+
+
+def rear_fan(width: float, height: float, depth: float) -> tuple[Vector, float] | None:
+    """Ventoinha de trás em coordenadas do Blender: (centro na parede, raio externo do anel),
+    ou None quando não cabe entre a GPU mais grossa aceita e o teto da cavidade."""
+    x0, x1 = -width / 2.0 + GLASS_THICKNESS, width / 2.0 - SHELL_WALL
+    back_y = depth / 2.0 - DETAIL_PROUD - RIM
+    ceiling = height - DETAIL_PROUD - RIM
+    gpu_top = GPU_BASE_FRACTION * height + sk.GPU_MAX_SLOTS * sk.GPU_SLOT_PITCH  # a GPU mais grossa aceita
+    radius = min(FAN_RADIUS, (x1 - x0) / 2.0 - FAN_MARGIN, (ceiling - FAN_MARGIN - gpu_top - FAN_GPU_CLEARANCE) / 2.0)
+    if radius < FAN_MIN_RADIUS:
+        return None
+    return Vector(((x0 + x1) / 2.0, back_y, ceiling - FAN_MARGIN - radius)), radius
+
+
+def add_fan(
+    builder: sk.MeshBuilder,
+    center: Vector,
+    radius: float,
+    facing: str,
+    ring_mat: bpy.types.Material,
+    dark_mat: bpy.types.Material,
+) -> None:
+    """Ventoinha rasa presa na parede: anel aceso, pás curvas e miolo escuros."""
+    turn = Vector((0.0, 0.0, 1.0)).rotation_difference(sk.FACE_DIRECTIONS[facing]).to_matrix().to_4x4()
+    inner = radius - FAN_RING
+    hub = inner * FAN_HUB
+    with builder.transformed(Matrix.Translation(center) @ turn):
+        # Montada com o eixo em +Z local e a parede em z = 0 (faces encostadas saem).
+        builder.ring(inner, radius, FAN_DEPTH, (0.0, 0.0, FAN_DEPTH / 2.0), ring_mat, FAN_SEGMENTS, drop=("-z",))
+        builder.cylinder(hub, FAN_DEPTH * 0.7, (0.0, 0.0, FAN_DEPTH * 0.35), dark_mat, segments=12, drop=("-z",))
+        for blade in range(FAN_BLADES):
+            start = blade * 360.0 / FAN_BLADES
+            corners = (
+                (hub, start),
+                (inner - 0.002, start + BLADE_SWEEP),
+                (inner - 0.002, start + BLADE_SWEEP + BLADE_TIP),
+                (hub, start + BLADE_ROOT),
+            )
+            outline = [(r * math.cos(math.radians(a)), r * math.sin(math.radians(a))) for r, a in corners]
+            # A tampa virada para a parede (-z local) nunca aparece: sai.
+            builder.prism(outline, BLADE_THICKNESS, (0.0, 0.0, FAN_DEPTH * 0.5), dark_mat, axis="z", drop=("-z",))
 
 
 def check(width: float, height: float, depth: float) -> None:
@@ -129,6 +196,7 @@ def build(
     paint = sk.paint_main(color, roughness=0.6, metallic=0.1)
     dark = sk.material(f"{model_id}_vent", "screen_off", roughness=0.9, metallic=0.0)
     accent = sk.material(f"{model_id}_light", "accent", roughness=0.6, metallic=0.0)
+    rgb = sk.emissive("emissive_rgb")
     interior = sk.material(f"{model_id}_interior", INTERIOR_COLOR, roughness=0.9, metallic=0.0)
     glass = sk.glass(f"{model_id}_glass")
 
@@ -182,7 +250,7 @@ def build(
     case.box(
         (LIGHT_WIDTH, 2.0 * DETAIL_PROUD, vent_h),
         (light_x, front_y, body_mid_z),
-        accent,
+        rgb,
         drop=("+y",),
     )
     # Topo: tela de ventilação atrás e botão de ligar na frente.
@@ -229,6 +297,10 @@ def build(
                 bevel_edges="vertical",
                 drop=("+z", "-z"),
             )
+    # Ventoinha de exaustão por dentro, com o anel aceso (RGB), vista pelo vidro.
+    fan = rear_fan(width, height, depth)
+    if fan is not None:
+        add_fan(case, *fan, "-y", rgb, dark)
     objects = [case.to_object(f"{model_id}_body", scene)]
 
     # Vidro e tampa sólida: mesmo contorno (abertura + GLASS_OVERLAP), apoiados na moldura.

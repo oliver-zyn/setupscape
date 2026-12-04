@@ -18,12 +18,18 @@ PALETA FINAL (hex em sRGB; convertida para linear ao entrar no Principled BSDF)
     soil          #3b2f29   terra do vaso
     paper         #ece7dc   papel do pôster
     coral         #e8735c   acento quente (arte do pôster)
+    screen_glow   #b8c4ff   emissão da tela (emissive_screen)
+    led_warm      #fff1d6   emissão da lâmpada (emissive_led)
 
 MATERIAIS
     Principled BSDF sem texturas, rugosidade 0,6 a 0,9, metal 0 a 0,2,
     face única (backface culling ligado, exporta doubleSided = false).
     paint_main: corpo principal que o site recolore.
     Demais materiais: <id do modelo>_<uso>, por exemplo desk_120_wood.
+    Materiais que acendem (emissive()): nomes exatos emissive_screen, emissive_rgb e
+    emissive_led, com cor base escura e Emission Color na cor padrão do STYLE_KIT,
+    Emission Strength 1 (o glTF sai com emissiveFactor; o site controla a intensidade).
+    Os outros materiais saem sem emissão; publish() confere isso no GLB.
     Vidro (glass): o mesmo Principled com alfa constante menor que 1, que o
     exportador glTF grava como alphaMode BLEND. Sem textura e sem transmissão.
     O kit só reaproveita dados que ele mesmo criou (marcados com TAG): materiais,
@@ -90,6 +96,8 @@ PREVIEW_WORLD = "setupscape_preview_world"
 PREVIEW_CAMERA = "setupscape_preview_camera"
 PREVIEW_SUN = "setupscape_preview_sun"
 PREVIEW_GROUND = "setupscape_preview_ground"
+PREVIEW_BLOOM = "setupscape_preview_bloom"  # compositor da prévia noturna (só durante o render)
+PREVIEW_GLOW = "setupscape_preview_glow"  # luzes de brilho da prévia noturna: <este nome>_<material>
 TAG = "setupscape"  # propriedade que marca os dados criados pelo kit
 PAINT_MAIN = "paint_main"
 MAX_GLB_KB = 150.0
@@ -109,13 +117,42 @@ PALETTE = {
     "soil": "#3b2f29",
     "paper": "#ece7dc",
     "coral": "#e8735c",
+    "screen_glow": "#b8c4ff",
+    "led_warm": "#fff1d6",
 }
 GLASS_ALPHA = 0.3  # opacidade do vidro: o interior aparece escurecido pela cor glass_tint
+
+# Materiais que acendem no site (STYLE_KIT, "Rodada 2: materiais emissivos"): nome exato ->
+# (cor base, cor de emissão). O site acha cada um pelo nome e controla a intensidade.
+EMISSIVE_PREFIX = "emissive_"
+EMISSIVE = {
+    "emissive_screen": ("screen_off", "screen_glow"),
+    "emissive_rgb": ("screen_off", "accent"),
+    "emissive_led": ("screen_off", "led_warm"),
+}
+EMISSION_STRENGTH = 1.0  # nunca acima de 1: o exportador gravaria KHR_materials_emissive_strength
+
+# GPUs (gpu_2fan.py, gpu_3fan.py) e o gabinete que as recebe (pc_case_mid.py): passo de um
+# slot PCIe e a maior espessura aceita, em slots. O gabinete deixa espaço para a mais grossa.
+GPU_SLOT_PITCH = 0.02032
+GPU_MAX_SLOTS = 3.5
 
 # Direção (no Blender) do centro do modelo até a câmera da prévia: 3/4 frente-direita, de cima.
 PREVIEW_VIEW = (0.9, -1.5, 0.85)
 # Direção (no Blender) de onde vem o sol da prévia: frente-esquerda, de cima.
 PREVIEW_SUN_FROM = (-0.55, -0.8, 1.3)
+# Luz da prévia: (energia do sol, cor do sol, cor do céu, força do céu). A noite é baixa e
+# azulada, para as partes emissive_* aparecerem com o bloom do compositor.
+PREVIEW_DAY = (2.2, "#ffffff", "#d9dade", 0.55)
+PREVIEW_NIGHT = (0.25, "#8b9fe0", "#1c2238", 0.35)
+# Bloom da prévia noturna (nó Glare): limiar, força e tamanho.
+NIGHT_BLOOM = (0.35, 0.9, 0.7)
+# Prévia noturna: luz pontual sem sombra perto das faces de cada emissive_*, na cor da
+# emissão (como as luzes de brilho do site): potência em W e alcance em metros. A luz sai
+# do centro das faces até GLOW_OFFSET pela normal média delas (uma tela plana a afasta
+# inteira; uma lâmpada redonda a deixa no meio), para não queimar um ponto na superfície.
+NIGHT_GLOW = {"emissive_screen": (4.0, 1.5), "emissive_rgb": (1.5, 0.8), "emissive_led": (6.0, 1.0)}
+GLOW_OFFSET = 0.12
 
 CATEGORIES = (
     "desk",
@@ -384,6 +421,7 @@ def material(name: str, color_value: str, roughness: float = 0.75, metallic: flo
     bsdf.inputs["Roughness"].default_value = roughness
     bsdf.inputs["Metallic"].default_value = metallic
     bsdf.inputs["Alpha"].default_value = 1.0  # opaco (o glTF sai com alphaMode OPAQUE)
+    bsdf.inputs["Emission Strength"].default_value = 0.0  # só emissive() acende
     mat.diffuse_color = rgba
     mat.roughness = roughness
     mat.metallic = metallic
@@ -413,6 +451,25 @@ def glass(name: str, color_value: str = "glass_tint", alpha: float = GLASS_ALPHA
     mat.diffuse_color = (*mat.diffuse_color[:3], alpha)
     mat.surface_render_method = "BLENDED"
     mat.use_transparent_shadow = True
+    return mat
+
+
+def emissive(name: str) -> bpy.types.Material:
+    """Material que acende no site: emissive_screen, emissive_rgb ou emissive_led.
+
+    Principled BSDF opaco com a cor base escura do contrato e Emission Color na cor
+    padrão dele, com Emission Strength 1 (o exportador grava o emissiveFactor). O nome
+    é exato e fixo: o kit reaproveita o material que ele mesmo criou com esse nome (o
+    mesmo nas duas GPUs e no gabinete) e para com erro se o nome for de outro dado, para
+    o GLB nunca sair com sufixo .001. Use só nas partes que acendem, nunca no corpo.
+    """
+    if name not in EMISSIVE:
+        raise ValueError(f"material emissivo desconhecido: {name!r} (use {', '.join(EMISSIVE)})")
+    base, glow = EMISSIVE[name]
+    mat = material(name, base, roughness=0.6, metallic=0.0)
+    bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Emission Color"].default_value = color(glow)
+    bsdf.inputs["Emission Strength"].default_value = EMISSION_STRENGTH
     return mat
 
 
@@ -564,12 +621,15 @@ class MeshBuilder:
         mat: bpy.types.Material | None = None,
         axis: str = "y",
         bevel: float = 0.0,
+        drop: Iterable[str] = (),
     ) -> None:
         """Polígono 2D (convexo ou não, sem cruzamentos) extrudado ao longo de axis.
 
         profile: pontos (u, v) em ordem ao redor do contorno. Para axis "y" são (x, z),
         para "x" são (y, z) e para "z" são (x, y). A extrusão vai de -depth/2 a +depth/2
         em torno de center. As normais saem sempre para fora.
+        drop: faces escondidas a remover, por direção ("+z", "-x", ...), como em box (ex.: a
+        tampa de uma pá encostada na parede).
         """
         if len(profile) < 3:
             raise ValueError("prism precisa de pelo menos 3 pontos")
@@ -607,6 +667,10 @@ class MeshBuilder:
         part.normal_update()
         for face in part.faces:
             face.smooth = False
+        directions = [FACE_DIRECTIONS[d] for d in drop]
+        if directions:
+            doomed = [f for f in part.faces if any(f.normal.dot(d) > 0.999 for d in directions)]
+            bmesh.ops.delete(part, geom=doomed, context="FACES")
         self._merge(part, [mat])
 
     def open_box(
@@ -1001,9 +1065,35 @@ def inspect_glb(path: str) -> dict:
         "materials": [m.get("name") for m in gltf.get("materials", [])],
         "double_sided": [m.get("name") for m in gltf.get("materials", []) if m.get("doubleSided")],
         "blend": [m.get("name") for m in gltf.get("materials", []) if m.get("alphaMode") == "BLEND"],
+        "emission": {
+            m.get("name"): tuple(round(c, 4) for c in m["emissiveFactor"])
+            for m in gltf.get("materials", [])
+            if any(m.get("emissiveFactor", ()))
+        },
         "extensions": gltf.get("extensionsUsed", []),
         "textures": len(gltf.get("textures", [])) + len(gltf.get("images", [])),
     }
+
+
+def emission_problems(info: dict) -> list[str]:
+    """Confere a emissão do GLB: emissive_* com nome do contrato e emissiveFactor na cor
+    padrão dele; os outros materiais (paint_main inclusive) sem emissão."""
+    problems = []
+    if "KHR_materials_emissive_strength" in info["extensions"]:
+        problems.append("emissão acima de 1 (KHR_materials_emissive_strength)")
+    for name in info["materials"]:
+        factor = info["emission"].get(name)
+        if not name.startswith(EMISSIVE_PREFIX):
+            if factor is not None:
+                problems.append(f"{name} tem emissão e não é emissive_*")
+            continue
+        if name not in EMISSIVE:
+            problems.append(f"{name}: nome fora do contrato ({', '.join(EMISSIVE)})")
+            continue
+        expected = [c * EMISSION_STRENGTH for c in color(EMISSIVE[name][1])[:3]]
+        if factor is None or any(abs(a - b) > 1e-3 for a, b in zip(factor, expected, strict=True)):
+            problems.append(f"{name}: emissiveFactor {factor}, esperado {tuple(round(c, 4) for c in expected)}")
+    return problems
 
 
 # ---------------------------------------------------------------------------
@@ -1136,7 +1226,8 @@ def check_preview_names() -> None:
     """Para com erro se algum nome que a prévia cria já é de um dado que o kit não criou.
 
     A prévia cria os objetos PREVIEW_CAMERA, PREVIEW_SUN e PREVIEW_GROUND, o material do
-    chão e o mundo PREVIEW_WORLD, e recusaria um homônimo do dono. run e publish chamam
+    chão, o mundo PREVIEW_WORLD e, à noite, o compositor PREVIEW_BLOOM e as luzes
+    PREVIEW_GLOW_<material>, e recusaria um homônimo do dono. run e publish chamam
     esta conferência antes de limpar a cena e de gravar GLB, manifesto ou variants.json,
     para a recusa não deixar a publicação pela metade.
     """
@@ -1148,11 +1239,90 @@ def check_preview_names() -> None:
             (bpy.data.objects, PREVIEW_GROUND, "objeto"),
             (bpy.data.materials, PREVIEW_GROUND, "material"),
             (bpy.data.worlds, PREVIEW_WORLD, "mundo"),
+            (bpy.data.node_groups, PREVIEW_BLOOM, "compositor"),
+            *((bpy.data.objects, f"{PREVIEW_GLOW}_{name}", "objeto") for name in EMISSIVE),
+            *((bpy.data.lights, f"{PREVIEW_GLOW}_{name}", "luz") for name in EMISSIVE),
         )
         if (datablock := collection.get(name)) is not None and not datablock.get(TAG)
     ]
     if taken:
         raise RuntimeError(f"a prévia usa nomes que o kit não criou: {', '.join(taken)}; renomeie antes")
+
+
+def _bloom_on(scene: bpy.types.Scene) -> bpy.types.NodeTree:
+    """Liga um compositor só com bloom (nó Glare) na cena; _bloom_off desfaz.
+
+    Chamada depois de check_preview_names, que já recusa um PREVIEW_BLOOM que não é do
+    kit; um que sobrou de um render interrompido é apagado antes de criar o novo.
+    """
+    stale = bpy.data.node_groups.get(PREVIEW_BLOOM)
+    if stale is not None:
+        bpy.data.node_groups.remove(stale)
+    tree = _tag(bpy.data.node_groups.new(PREVIEW_BLOOM, "CompositorNodeTree"))
+    tree.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+    layers = tree.nodes.new("CompositorNodeRLayers")
+    layers.scene = scene
+    glare = tree.nodes.new("CompositorNodeGlare")
+    sockets = {socket.identifier: socket for socket in glare.inputs}
+    threshold, strength, size = NIGHT_BLOOM
+    sockets["Type"].default_value = "Bloom"
+    sockets["Quality"].default_value = "High"
+    sockets["Highlights Threshold"].default_value = threshold
+    sockets["Strength"].default_value = strength
+    sockets["Size"].default_value = size
+    output = tree.nodes.new("NodeGroupOutput")
+    tree.links.new(layers.outputs["Image"], sockets["Image"])
+    tree.links.new(glare.outputs["Image"], output.inputs[0])
+    scene.compositing_node_group = tree
+    scene.render.use_compositing = True
+    return tree
+
+
+def _bloom_off(
+    scene: bpy.types.Scene,
+    tree: bpy.types.NodeTree | None,
+    previous: tuple[bpy.types.NodeTree | None, bool],
+) -> None:
+    """Desliga o bloom: volta o compositor e o use_compositing de antes e apaga a árvore."""
+    if tree is None:
+        return
+    scene.compositing_node_group, scene.render.use_compositing = previous
+    bpy.data.node_groups.remove(tree)
+
+
+def _glow_lights(objects: Sequence[bpy.types.Object], scene: bpy.types.Scene) -> list[bpy.types.Object]:
+    """Luz pontual sem sombra perto das faces de cada material emissive_* (prévia noturna)."""
+    sums: dict[str, tuple[Vector, Vector, float]] = {}
+    for obj in objects:
+        if obj.type != "MESH":
+            continue
+        names = [mat.name if mat is not None else "" for mat in obj.data.materials]
+        to_world = obj.matrix_world.to_3x3().inverted().transposed()
+        for polygon in obj.data.polygons:
+            name = names[polygon.material_index] if polygon.material_index < len(names) else ""
+            if name in EMISSIVE:
+                center, normal, area = sums.get(name, (Vector(), Vector(), 0.0))
+                weight = polygon.area
+                sums[name] = (
+                    center + (obj.matrix_world @ polygon.center) * weight,
+                    normal + (to_world @ polygon.normal).normalized() * weight,
+                    area + weight,
+                )
+    lights = []
+    for name, (center, normal, area) in sorted(sums.items()):
+        power, reach = NIGHT_GLOW[name]
+        data = _tag(bpy.data.lights.new(f"{PREVIEW_GLOW}_{name}", "POINT"))
+        data.energy = power
+        data.color = color(EMISSIVE[name][1])[:3]
+        data.shadow_soft_size = 0.05
+        data.use_shadow = False
+        data.specular_factor = 0.0  # só tinge o entorno; sem reflexo na própria peça
+        data.use_custom_distance = True
+        data.cutoff_distance = reach
+        light = new_object(data.name, data, scene)
+        light.location = (center + normal * GLOW_OFFSET) / area
+        lights.append(light)
+    return lights
 
 
 def _look_at(obj: bpy.types.Object, direction: Vector) -> None:
@@ -1181,6 +1351,7 @@ def render_preview(
     hide: Sequence[str] = (),
     sun_from: Sequence[float] = PREVIEW_SUN_FROM,
     camera_at: tuple[Sequence[float], Sequence[float], float] | None = None,
+    night: bool = False,
 ) -> str:
     """Render EEVEE pequeno, salvo em previews/<id>.png.
 
@@ -1192,6 +1363,8 @@ def render_preview(
     para as paredes não sombrearem o próprio quarto.
     camera_at: (posição, alvo, fov vertical em graus) no sistema do site, para enxergar
     pela câmera do site em vez de enquadrar sozinho (ignora view).
+    night: luz baixa e azulada (PREVIEW_NIGHT), luzes de brilho (NIGHT_GLOW) e bloom no
+    compositor, para ver o brilho das partes emissive_*; tudo isso é desfeito depois do render.
     O chão da prévia fica rente ao ponto mais baixo dos objetos (z = 0 ou abaixo), para
     não brigar com um chão que o modelo traz (o do quarto tem a face de cima em z = 0).
     """
@@ -1239,20 +1412,23 @@ def render_preview(
     cam_data.clip_end = distance * 10.0
     scene.camera = camera
 
+    sun_energy, sun_color, sky_color, sky_strength = PREVIEW_NIGHT if night else PREVIEW_DAY
     sun_data = _tag(bpy.data.lights.new(PREVIEW_SUN, "SUN"))
-    sun_data.energy = 2.2
+    sun_data.energy = sun_energy
+    sun_data.color = color(sun_color)[:3]
     sun_data.angle = math.radians(18.0)
     sun = new_object(PREVIEW_SUN, sun_data, scene)
     helpers.append(sun)
     _look_at(sun, -Vector(sun_from).normalized())
+    if night:
+        helpers.extend(_glow_lights(objects, scene))
 
-    backdrop = color("#d9dade")
     ground_mat = material(PREVIEW_GROUND, "#d9dade", roughness=0.9)
     ground = MeshBuilder()
     ground_top = min(0.0, low.z)
     ground.box((40.0, 40.0, 0.01), (0.0, 0.0, ground_top - 0.005), ground_mat, drop=("-z",))
     helpers.append(ground.to_object(PREVIEW_GROUND, scene))
-    _preview_world(scene, backdrop, 0.55)
+    _preview_world(scene, color(sky_color), sky_strength)
 
     render = scene.render
     try:
@@ -1274,10 +1450,14 @@ def render_preview(
     if hasattr(scene.eevee, "taa_render_samples"):
         scene.eevee.taa_render_samples = 64
 
+    bloom = None
+    compositing = (scene.compositing_node_group, scene.render.use_compositing)
     try:
+        bloom = _bloom_on(scene) if night else None
         with bpy.context.temp_override(scene=scene):
             bpy.ops.render.render(write_still=True, scene=scene.name)
     finally:
+        _bloom_off(scene, bloom, compositing)
         for helper in helpers:
             bpy.data.objects.remove(helper, do_unlink=True)
         _purge_tagged()
@@ -1336,6 +1516,7 @@ def publish(
             problems.append("GLB contém texturas")
         if info["double_sided"]:
             problems.append(f"materiais com doubleSided: {info['double_sided']}")
+        problems.extend(emission_problems(info))
         conflict = manifest_conflict(entry)
         if conflict:
             problems.append(conflict)
@@ -1356,7 +1537,13 @@ def publish(
         if preview
         else None
     )
-    report = {"entry": entry, "nodes": info["nodes"], "extensions": info["extensions"], "blend": info["blend"]}
+    report = {
+        "entry": entry,
+        "nodes": info["nodes"],
+        "extensions": info["extensions"],
+        "blend": info["blend"],
+        "emission": info["emission"],
+    }
     print(json.dumps(report, indent=2))
     return {"glb": path, "preview": preview_path, "entry": entry, "info": info}
 

@@ -6,7 +6,8 @@ Padrão: 300 mm de comprimento em X (medida nominal do STYLE_KIT; o catálogo us
 escala x = comprimento_mm / 300), 0,12 m de altura da placa e espessura de 2 slots
 (2 x 20,32 mm), 2 ventoinhas. Shroud (carcaça) em paint_main, que o site recolore;
 backplate e suporte traseiro em <id>_metal (cinza neutro); aletas do dissipador e
-fundo das ventoinhas em <id>_dark; pás em <id>_blades; faixa de luz em <id>_light.
+fundo das ventoinhas em <id>_dark; pás em <id>_blades; faixa de luz fina na borda da
+frente em emissive_rgb (acento #3d5afe, que o site acende e pode recolorir).
 
 Orientação (a de uma GPU instalada num gabinete em pé, só sem o giro em Y):
     comprimento  X do site, do suporte traseiro (x = 0) até a ponta (x = 0,30);
@@ -60,8 +61,7 @@ DEFAULT_SLOTS = 2.0
 DEFAULT_LENGTH = 0.30  # medida nominal do contrato (escala x = comprimento_mm / 300)
 DEFAULT_HEIGHT = 0.12
 DEFAULT_COLOR = "body_light"
-
-SLOT_PITCH = 0.02032  # um slot PCIe
+MIN_SLOTS = 1.5  # o máximo (sk.GPU_MAX_SLOTS) fica no kit: o gabinete reserva espaço para ele
 
 # Desenho, em metros.
 BRACKET_THICKNESS = 0.0015
@@ -120,8 +120,8 @@ def check(fans: int, slots: float, length: float, height: float) -> None:
     sk.finite_positive(slots=slots, length=length, height=height)
     if not 1 <= fans <= 4:
         raise ValueError("ventoinhas fora de 1 a 4")
-    if not 1.5 <= slots <= 3.5:
-        raise ValueError("espessura fora de 1,5 a 3,5 slots")
+    if not MIN_SLOTS <= slots <= sk.GPU_MAX_SLOTS:
+        raise ValueError(f"espessura fora de {MIN_SLOTS} a {sk.GPU_MAX_SLOTS} slots".replace(".", ","))
     if not 0.15 <= length <= 0.40 or not 0.09 <= height <= 0.16:
         raise ValueError("placa fora de 0,15 a 0,40 m de comprimento e 0,09 a 0,16 m de altura")
     fan_layout(fans, length, height)
@@ -144,9 +144,9 @@ def build(
     metal = sk.material(f"{model_id}_metal", "neutral_gray", roughness=0.6, metallic=0.2)
     dark = sk.material(f"{model_id}_dark", "screen_off", roughness=0.8, metallic=0.0)
     blades_mat = sk.material(f"{model_id}_blades", "body_dark", roughness=0.7, metallic=0.0)
-    light = sk.material(f"{model_id}_light", "accent", roughness=0.6, metallic=0.0)
+    light = sk.emissive("emissive_rgb")
 
-    thickness = slots * SLOT_PITCH
+    thickness = slots * sk.GPU_SLOT_PITCH
     stack = thickness - FAN_PROUD - BACKPLATE_THICKNESS  # shroud + aletas
     shroud_top = FAN_PROUD + stack * (1.0 - FIN_FRACTION)
     backplate_bottom = thickness - BACKPLATE_THICKNESS
@@ -193,13 +193,13 @@ def build(
     for port_y in PORT_YS:
         card.box(
             (2.0 * DETAIL_PROUD, port_w * height / DEFAULT_HEIGHT, port_h),
-            (BRACKET_X0, port_y * height / DEFAULT_HEIGHT, thickness - SLOT_PITCH / 2.0),
+            (BRACKET_X0, port_y * height / DEFAULT_HEIGHT, thickness - sk.GPU_SLOT_PITCH / 2.0),
             dark,
             drop=("+x",),
         )
     card.box(
-        (2.0 * DETAIL_PROUD, height * 0.75, min(0.01, thickness - SLOT_PITCH - 0.006)),
-        (BRACKET_X0, 0.0, (thickness - SLOT_PITCH) / 2.0),
+        (2.0 * DETAIL_PROUD, height * 0.75, min(0.01, thickness - sk.GPU_SLOT_PITCH - 0.006)),
+        (BRACKET_X0, 0.0, (thickness - sk.GPU_SLOT_PITCH) / 2.0),
         dark,
         drop=("+x",),
     )
@@ -247,7 +247,12 @@ def make_parser(
     """Parâmetros da GPU (os nomes são os argumentos de build). gpu_3fan muda os padrões."""
     parser = sk.base_parser(spec, f"Placa de vídeo paramétrica do Setupscape ({spec.model_id})", color=DEFAULT_COLOR)
     parser.add_argument("--fans", type=int, default=fans, help="número de ventoinhas (1 a 4)")
-    parser.add_argument("--slots", type=float, default=slots, help="espessura em slots PCIe (1,5 a 3,5)")
+    parser.add_argument(
+        "--slots",
+        type=float,
+        default=slots,
+        help=f"espessura em slots PCIe ({MIN_SLOTS} a {sk.GPU_MAX_SLOTS})".replace(".", ","),
+    )
     parser.add_argument("--length", type=float, default=DEFAULT_LENGTH, help="comprimento em metros (eixo x)")
     parser.add_argument("--height", type=float, default=DEFAULT_HEIGHT, help="altura da placa em metros")
     return parser

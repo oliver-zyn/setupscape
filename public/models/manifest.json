@@ -35,7 +35,7 @@
       "file": "monitor_27_flat.glb",
       "category": "monitor",
       "triangles": 140,
-      "size_kb": 3.8,
+      "size_kb": 3.9,
       "dimensions_m": {
         "x": 0.615,
         "y": 0.466,
@@ -77,8 +77,8 @@
       "id": "pc_case_mid",
       "file": "pc_case_mid.glb",
       "category": "pc_case",
-      "triangles": 312,
-      "size_kb": 7.3,
+      "triangles": 560,
+      "size_kb": 9.8,
       "dimensions_m": {
         "x": 0.21,
         "y": 0.45,
@@ -125,7 +125,7 @@
       "file": "gpu_2fan.glb",
       "category": "gpu",
       "triangles": 870,
-      "size_kb": 9.0,
+      "size_kb": 9.1,
       "dimensions_m": {
         "x": 0.3,
         "y": 0.041,
@@ -145,7 +145,7 @@
       "file": "gpu_3fan.glb",
       "category": "gpu",
       "triangles": 1222,
-      "size_kb": 9.9,
+      "size_kb": 10.0,
       "dimensions_m": {
         "x": 0.3,
         "y": 0.051,
@@ -209,7 +209,7 @@
       "file": "lamp_desk.glb",
       "category": "lamp",
       "triangles": 780,
-      "size_kb": 8.6,
+      "size_kb": 8.7,
       "dimensions_m": {
         "x": 0.197,
         "y": 0.45,
