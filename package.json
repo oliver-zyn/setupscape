@@ -13,7 +13,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "fetch:opendb": "tsx scripts/fetch-opendb.ts",
-    "seed:catalog": "tsx scripts/import-catalog.ts"
+    "seed:catalog": "tsx scripts/import-catalog.ts",
+    "limpar:expirados": "tsx --tsconfig scripts/tsconfig.server.json scripts/cleanup-expired.ts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

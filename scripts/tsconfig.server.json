@@ -1,0 +1,13 @@
+{
+  // Para o tsx rodar, fora do Next, scripts que usam módulos do servidor
+  // (veja cleanup-expired.ts). O Next resolve o import "server-only" sozinho;
+  // aqui ele vira o mesmo módulo vazio dos testes. "paths" substitui o da
+  // configuração base, por isso o "@/*" se repete.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["../src/*"],
+      "server-only": ["../src/test/server-only.ts"]
+    }
+  }
+}
