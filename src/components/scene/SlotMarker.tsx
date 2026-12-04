@@ -10,7 +10,6 @@ import { MARKER_ACCENT } from "./markers";
 
 const IDLE_COLOR = "#ffffff";
 const DOT_RADIUS = 0.045;
-const STEM_RADIUS = 0.002;
 /** Afasta o disco da superfície para não brigar com ela no depth buffer. */
 const LIFT = 0.003;
 
@@ -23,22 +22,21 @@ const DOT_POSE: Record<AnchorSurface, { position: Vec3; rotation: Vec3 }> = {
 
 interface SlotMarkerProps {
   placement: MarkerPlacement;
-  /** Altura da haste, do disco até o rótulo, em metros. */
-  labelHeight: number;
   active: boolean;
   onHoverChange: (hovered: boolean) => void;
   onSelect: () => void;
 }
 
-/** Disco discreto no encaixe, com a haste que leva ao rótulo. */
+/**
+ * Disco discreto no encaixe vazio, onde a peça entraria. A linha até o rótulo
+ * fica no HTML, porque o rótulo pode se afastar para não cobrir outra peça.
+ */
 export function SlotMarker({
   placement,
-  labelHeight,
   active,
   onHoverChange,
   onSelect,
 }: SlotMarkerProps) {
-  const color = active ? MARKER_ACCENT : IDLE_COLOR;
   const dot = DOT_POSE[placement.surface];
 
   function handleClick(event: ThreeEvent<MouseEvent>) {
@@ -52,31 +50,24 @@ export function SlotMarker({
   }
 
   return (
-    <group position={placement.position}>
-      <mesh
-        position={dot.position}
-        rotation={dot.rotation}
-        onClick={handleClick}
-        onPointerOver={handlePointerOver}
-        onPointerOut={() => onHoverChange(false)}
-      >
-        <circleGeometry args={[DOT_RADIUS, 32]} />
-        <meshBasicMaterial
-          color={color}
-          transparent
-          opacity={active ? 0.95 : 0.6}
-          depthWrite={false}
-        />
-      </mesh>
-      <mesh position={[dot.position[0], labelHeight / 2, dot.position[2]]}>
-        <cylinderGeometry args={[STEM_RADIUS, STEM_RADIUS, labelHeight, 6]} />
-        <meshBasicMaterial
-          color={color}
-          transparent
-          opacity={0.7}
-          depthWrite={false}
-        />
-      </mesh>
-    </group>
+    <mesh
+      position={[
+        placement.position[0] + dot.position[0],
+        placement.position[1] + dot.position[1],
+        placement.position[2] + dot.position[2],
+      ]}
+      rotation={dot.rotation}
+      onClick={handleClick}
+      onPointerOver={handlePointerOver}
+      onPointerOut={() => onHoverChange(false)}
+    >
+      <circleGeometry args={[DOT_RADIUS, 32]} />
+      <meshBasicMaterial
+        color={active ? MARKER_ACCENT : IDLE_COLOR}
+        transparent
+        opacity={active ? 0.95 : 0.6}
+        depthWrite={false}
+      />
+    </mesh>
   );
 }

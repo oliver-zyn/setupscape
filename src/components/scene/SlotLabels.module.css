@@ -1,20 +1,58 @@
-/* --marker-accent vem do TS (MARKER_ACCENT), pelo style da camada. */
+/*
+ * --marker-accent e as medidas (--marker-dot, --marker-hit...) vêm do TS
+ * (MARKER_ACCENT e MARKER_METRICS), pelo style da camada: o cálculo do lugar
+ * de cada marcador usa os mesmos números.
+ */
 .layer {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
   pointer-events: none;
 }
 
-.label {
+/*
+ * Linha do encaixe vazio até o rótulo, em duas cores do tema (a da
+ * superfície por fora e a do texto no meio), como a etiqueta: lê tanto na
+ * parede escura quanto no chão claro.
+ */
+.leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.leaderShade {
+  stroke: var(--color-surface);
+  stroke-opacity: 0.7;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.leader {
+  stroke: var(--color-text);
+  stroke-opacity: 0.8;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.leaders [data-active="true"] .leader {
+  stroke: var(--marker-accent);
+  stroke-opacity: 1;
+  stroke-width: 1.5;
+}
+
+.marker {
   position: absolute;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.25rem;
-  min-width: 1.5rem;
-  min-height: 1.5rem;
-  padding: 0.25rem 0.625rem 0.25rem 0.5rem;
+  gap: var(--marker-icon-gap);
+  min-width: var(--marker-label-height);
+  height: var(--marker-label-height);
+  padding: 0 var(--marker-pad-end) 0 var(--marker-pad-start);
   border: 1px solid var(--color-overlay-border);
   border-radius: var(--radius-pill);
   background: var(--color-overlay);
@@ -23,40 +61,106 @@
   backdrop-filter: var(--glass-filter);
   color: var(--color-text);
   font: inherit;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  line-height: 1.3;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
-  transform: translate(-50%, -100%);
   transition:
     background-color 120ms ease,
-    color 120ms ease;
+    color 120ms ease,
+    opacity 160ms ease;
 }
 
-/* Área de toque de 44 px, mesmo quando o rótulo mostra só o "+". */
-.label::before {
+/*
+ * O lado encostado no ponto fica parado: a etiqueta abre para longe da peça.
+ * Perto da borda, a aberta anda o bastante para caber com o anel de foco
+ * (--marker-open-x/y vêm do TSX; 0 fora da borda).
+ */
+.marker {
+  translate: var(--marker-open-x) var(--marker-open-y);
+}
+
+.marker[data-side="above"] {
+  transform: translate(-50%, -100%);
+}
+
+.marker[data-side="below"] {
+  transform: translate(-50%, 0);
+}
+
+.marker[data-side="left"] {
+  flex-direction: row-reverse;
+  padding: 0 var(--marker-pad-start) 0 var(--marker-pad-end);
+  transform: translate(-100%, -50%);
+}
+
+.marker[data-side="right"] {
+  transform: translate(0, -50%);
+}
+
+/* Área de toque mínima (44 px no toque), mesmo no indicador recolhido. */
+.marker::before {
   content: "";
   position: absolute;
   top: 50%;
   left: 50%;
-  width: max(100%, 2.75rem);
-  height: max(100%, 2.75rem);
+  width: max(100%, var(--marker-hit));
+  height: max(100%, var(--marker-hit));
   transform: translate(-50%, -50%);
 }
 
 .icon {
-  font-weight: 600;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--marker-icon);
+  font-size: 0.875rem;
 }
 
-/* Grupo preenchido: só o nome; a marca de pronto fica para a cena estreita. */
-.label[data-filled="true"] .icon {
-  display: none;
+.pip {
+  width: var(--marker-pip);
+  height: var(--marker-pip);
+  border-radius: 50%;
+  background: var(--marker-accent);
 }
 
-/* Opaco: sem o desfoque, que só custaria GPU. */
-.label[data-active="true"] {
+.text {
+  transition: opacity 160ms ease;
+}
+
+/* Recolhido: um círculo só com o ícone; o texto sai da tela, mas fica no nome acessível. */
+.marker[data-display="dot"],
+.marker[data-display="plus"] {
+  gap: 0;
+  padding: 0;
+}
+
+.marker[data-display="dot"] {
+  min-width: var(--marker-dot);
+  height: var(--marker-dot);
+}
+
+.marker[data-display="plus"] {
+  min-width: var(--marker-plus);
+  height: var(--marker-plus);
+}
+
+.marker[data-display="dot"] .icon,
+.marker[data-display="plus"] .icon {
+  width: auto;
+}
+
+.marker[data-display="dot"] .text,
+.marker[data-display="plus"] .text {
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+}
+
+/* Opaco e por cima dos vizinhos; sem o desfoque, que só custaria GPU. */
+.marker[data-active="true"] {
+  z-index: 1;
   border-color: transparent;
   background: var(--marker-accent);
   -webkit-backdrop-filter: none;
@@ -64,12 +168,17 @@
   color: var(--color-on-marker);
 }
 
+.marker[data-active="true"] .pip {
+  background: var(--color-on-marker);
+}
+
 /*
  * Anel duplo: superfície, acento e superfície de novo, para contrastar tanto
  * com a parede escura quanto com o chão claro. O contorno transparente
  * aparece no modo de alto contraste, que apaga as sombras.
  */
-.label:focus-visible {
+.marker:focus-visible {
+  z-index: 2;
   outline: 2px solid transparent;
   box-shadow:
     0 0 0 2px var(--color-surface),
@@ -77,24 +186,10 @@
     0 0 0 6px var(--color-surface);
 }
 
-/*
- * Cena estreita (celular): só o "+" (ou a marca de pronto do grupo
- * preenchido), e o texto aparece no marcador ativo.
- */
-@container (max-width: 36rem) {
-  .label:not([data-active="true"]) {
-    padding: 0;
-  }
-
-  .label[data-filled="true"]:not([data-active="true"]) .icon {
-    display: inline;
-  }
-
-  .label:not([data-active="true"]) .text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+/* Menos movimento: abrir e fechar viram troca direta. */
+@media (prefers-reduced-motion: reduce) {
+  .marker,
+  .text {
+    transition: none;
   }
 }

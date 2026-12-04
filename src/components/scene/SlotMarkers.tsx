@@ -15,7 +15,10 @@ interface SlotMarkersProps {
   onSelect: (groupId: SlotGroupId) => void;
 }
 
-/** Os discos dos slots na cena 3D; os rótulos ficam no HTML por cima. */
+/**
+ * Os discos dos encaixes vazios na cena 3D; o grupo preenchido não tem disco,
+ * porque a peça fica em cima dele. Os rótulos ficam no HTML por cima.
+ */
 export function SlotMarkers({
   markers,
   isActive,
@@ -26,14 +29,15 @@ export function SlotMarkers({
   const canvas = useThree((state) => state.gl.domElement);
   useCursor(pointerOverSlot, "pointer", "auto", canvas);
 
-  return markers.map((marker) => (
-    <SlotMarker
-      key={marker.groupId}
-      placement={marker.placement}
-      labelHeight={marker.labelHeight}
-      active={isActive(marker.groupId)}
-      onHoverChange={(hovered) => onHoverChange(marker.groupId, hovered)}
-      onSelect={() => onSelect(marker.groupId)}
-    />
-  ));
+  return markers
+    .filter((marker) => !marker.filled)
+    .map((marker) => (
+      <SlotMarker
+        key={marker.groupId}
+        placement={marker.placement}
+        active={isActive(marker.groupId)}
+        onHoverChange={(hovered) => onHoverChange(marker.groupId, hovered)}
+        onSelect={() => onSelect(marker.groupId)}
+      />
+    ));
 }
