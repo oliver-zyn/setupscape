@@ -20,7 +20,7 @@ o site troca um pelo outro sem ajuste.
 Origem no centro da base, apoiada na mesa. Frente (barra de espaço) para -Y no Blender.
 
 Executar: veja tools/blender/README.md. Exemplo de variante:
-    blender --background --factory-startup --python tools/blender/keyboard_full.py --
+    blender --background --factory-startup --python tools/blender/keyboard_full.py -- \
         --id keyboard_full_black --color body_dark
 """
 
@@ -138,10 +138,15 @@ def row_offset(row: int, layout: str) -> float:
     return float(row) + (frow_gap if row > 0 else 0.0)
 
 
-def key_layout(layout: str) -> tuple[list[tuple[float, float, float, float]], float, float]:
-    """Teclas (x, y, largura, altura) em u, com y crescendo para a frente, e o tamanho total."""
+def check_layout(layout: str) -> None:
+    """Recusa formato que não está em LAYOUTS."""
     if layout not in LAYOUTS:
         raise ValueError(f"layout inválido: {layout!r} (use {', '.join(LAYOUTS)})")
+
+
+def key_layout(layout: str) -> tuple[list[tuple[float, float, float, float]], float, float]:
+    """Teclas (x, y, largura, altura) em u, com y crescendo para a frente, e o tamanho total."""
+    check_layout(layout)
     clusters, frow_gap = LAYOUTS[layout]
     keys = []
     cursor = 0.0
@@ -262,8 +267,7 @@ def layout_entry(
 ) -> tuple[Callable[..., list[bpy.types.Object]], Callable[..., dict | None]]:
     """build e main do script de um formato (keyboard_tkl.py, keyboard_75.py, ...): o mesmo
     desenho, com o id e o --layout padrão do formato e os scale_axes do keyboard_full."""
-    if layout not in LAYOUTS:
-        raise ValueError(f"layout inválido: {layout!r} (use {', '.join(LAYOUTS)})")
+    check_layout(layout)
     spec = sk.ModelSpec(model_id, MODEL.category, scale_axes=MODEL.scale_axes)
 
     def build_layout(

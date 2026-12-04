@@ -32,7 +32,7 @@ recusado; `keyboard_full.py -- --id keyboard_full_black --color body_dark` gera
 O `--id` também nunca é de outro script: ids planejados no STYLE_KIT, ids com script
 próprio (`tools/blender/<id>.py`) e variantes geradas por outro script são recusados
 (ex.: `gpu_2fan.py -- --id gpu_3fan --fans 1`). Cada variante publicada fica registrada
-em `tools/blender/variants.json` (`{"variants": {"desk_140": "desk_120"}}`), o que deixa
+em `tools/blender/variants.json` (`{"variants": {"desk_130": "desk_120"}}`), o que deixa
 o mesmo script regenerá-la; um id que está no manifesto sem registro é recusado.
 
 Medidas fora da faixa e cores inválidas param o script antes de a cena de trabalho
@@ -49,11 +49,11 @@ Na raiz do repositório:
 blender --background --factory-startup --python tools/blender/desk_120.py
 ```
 
-Parâmetros vêm depois de `--`. Exemplo de variante (gera `desk_140.glb` e a entrada `desk_140`;
+Parâmetros vêm depois de `--`. Exemplo de variante (gera `desk_130.glb` e a entrada `desk_130`;
 sem `--id` o script recusa, porque `--width` saiu do padrão):
 
 ```sh
-blender --background --factory-startup --python tools/blender/desk_120.py -- --id desk_140 --width 1.4
+blender --background --factory-startup --python tools/blender/desk_120.py -- --id desk_130 --width 1.3
 ```
 
 `--help` depois de `--` lista os parâmetros de cada script. No Windows o executável
@@ -71,7 +71,7 @@ Para uma variante, carregue o script sem `__main__` e chame `main` com os argume
 ```python
 import runpy
 ns = runpy.run_path(r"C:/caminho/do/repo/tools/blender/desk_120.py")
-ns["main"](["--id", "desk_140", "--width", "1.4"])
+ns["main"](["--id", "desk_130", "--width", "1.3"])
 ```
 
 A raiz do repositório é deduzida do caminho do próprio script, então basta o caminho
@@ -84,8 +84,8 @@ o arquivo `.blend` nunca é salvo.
 Todos aceitam `--id`, `--color` (cor padrão de `paint_main`, nome da paleta ou hex) e
 `--no-preview`; a tabela lista os parâmetros próprios. A cor padrão das peças (monitor,
 teclado, mouse, headset, gabinete, GPUs, cadeira e luminária) é `body_light` (#f1f1f1);
-a estrutura da mesa e a moldura do pôster saem em `body_dark`, a parede do quarto em
-`wall` e o vaso da planta em `body_light`.
+a estrutura da mesa, a moldura do pôster e o tapete saem em `body_dark`, a parede do
+quarto em `wall` e o vaso da planta em `body_light`.
 
 | Script | Parâmetros principais | Observações |
 | --- | --- | --- |
@@ -103,6 +103,8 @@ a estrutura da mesa e a moldura do pôster saem em `body_dark`, a parede do quar
 | `room_basic.py` | `--width` (4,0), `--depth` (4,0), `--height` (2,8), `--floor-color`, `--trim-color` | Canto do STYLE_KIT: faces internas nos planos z = -0,32 (fundo) e x = -1,2 (esquerda), chão com a face de cima em y = 0; caixas crescendo para fora. Objetos `<id>_walls` (paredes `paint_main`, padrão `wall`) e `<id>_floor_baseboard` (chão `<id>_floor` e rodapé `<id>_trim`). Janela de 0,7 x 0,93 m na parede da esquerda (moldura e peitoril `<id>_trim`, travessas, vidro opaco `<id>_glass`) é `part_window`; cabe inteira na vista 3/4 do site. Origem igual à da mesa. `scale_axes` `[]`. Prévia com o sol pela frente-direita (`preview_sun_from`). |
 | `poster_frame.py` | `--width` (0,30), `--height` (0,42), `--depth` (0,02), `--paper-color` | A3 em retrato. Moldura oca `paint_main` com miolo `<id>_paper`; arte abstrata de 5 formas planas (`<id>_art_<cor>`, retângulos, círculo, triângulo e meio disco), 1 mm à frente do papel. Origem no centro da borda de baixo, no meio da profundidade (o site afasta metade da profundidade da parede). `scale_axes` `[]`. |
 | `plant_small.py` | `--height` (0,25 de projeto; sai com 0,241 m), `--leaves` (8, de 3 a 12), `--leaf-color` | Vaso levemente cônico `paint_main` (padrão `body_light`), terra `<id>_soil`, folhas largas facetadas `<id>_leaf` em roseta (ângulo áureo). Alcance das folhas até 0,15 m do eixo (`MAX_REACH`, conferido em `build`): com a escala 1,4 do catálogo não encostam na parede de fundo. Nenhuma folha atravessa a borda do vaso (`rim_violation`, conferido em `build` para qualquer `--leaves`). `scale_axes` `["x", "y", "z"]`. |
+| `deskmat.py` | `--width` (0,90), `--depth` (0,40), `--thickness` (0,003), `--radius` (0,015) | Tapete de mesa e mousepad: uma placa `paint_main` fosca (`body_dark`) com cantos arredondados vistos de cima (8 segmentos por canto), sem a face de baixo. Origem no centro da face de baixo. Um GLB para todos os tamanhos: o site estica em x e z (`scale_axes` `["x", "z"]`) de 0,278 x 0,525 (mousepad 0,25 x 0,21) a 1,333 x 1,5 (120 x 60); os cantos viram quartos de elipse entre 4 x 8 mm e 20 x 22 mm. Sem encaixes. |
+| `deskmat_set.py` | nenhum | Só prévia, 1600 x 1200: a `desk_120` com teclado, mouse e o tapete nos quatro tamanhos (mousepad, 80 x 30, 90 x 40, 120 x 60, da esquerda para a direita e de cima para baixo), da posição da câmera 3/4 do site com o ângulo fechado no tampo. O mousepad fica no `socket_mouse`, os tapetes no `socket_deskmat`, com o centro puxado para dentro do tampo (o 120 x 60 vai para o centro), e teclado e mouse sobre o tapete sobem 3 mm. Não exporta nem mexe no manifesto. |
 | `keyboard_set.py` | nenhum | Só prévia, 1000 x 1100: os cinco teclados centrados em x, do 60 (atrás) ao full (na frente), quase de cima, para comparar os formatos. Não exporta nem mexe no manifesto. |
 | `pilot_set.py` | `--view X Y Z`, `--camera`, `--night`, `--color`, `--name` | Só prévia, 1200 x 900: quarto `room_basic` na origem da mesa; mesa com monitor, teclado, mouse, gabinete (com vidro e a `gpu_3fan` dentro, o grupo espelhado em x como no site, para o vidro ficar virado para a câmera 3/4), luminária e cadeira (girada 180°) nos encaixes; planta no encaixe do chão (0,85, 0, -0,10) com escala 1,4 e pôster no encaixe da parede (-0,50, 1,30, -0,32). O headset fica de fora (o `socket_extra` é um só). Sem `--view`, sai por uma das câmeras fixas do site, escolhida em `--camera`: `tres_quartos` (padrão; posição (2,1, 1,8, 2,75), alvo (-0,08, 0,74, 0,12), fov 40) ou `frontal` (posição (-0,06, 2,15, 3,3), alvo (-0,06, 0,95, -0,05), fov 42); com `--view`, enquadra tudo nessa direção. As peças já saem claras; `-- --color body_light --name pilot_set_light` deixa claros também a estrutura da mesa e a moldura do pôster, e `-- --color body_dark --name pilot_set_dark` gera a versão escura (a parede fica sempre na cor dela). `--night` (ex.: `-- --night --name pilot_set_noite`) deixa a luz baixa e azulada, põe uma luz pontual sem sombra perto de cada material `emissive_*` e liga bloom no compositor, para ver o brilho. `--name` nunca pode ser id de modelo. Não exporta nem mexe no manifesto. |
 

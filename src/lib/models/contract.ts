@@ -10,6 +10,7 @@ export const MODEL_CATEGORIES = [
   "pc_case",
   "monitor",
   "keyboard",
+  "deskmat",
   "mouse",
   "chair",
   "gpu",

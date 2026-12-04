@@ -361,6 +361,27 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "deskmat",
+      "file": "deskmat.glb",
+      "category": "deskmat",
+      "triangles": 106,
+      "size_kb": 1.8,
+      "dimensions_m": {
+        "x": 0.9,
+        "y": 0.003,
+        "z": 0.4
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x",
+          "z"
+        ],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }

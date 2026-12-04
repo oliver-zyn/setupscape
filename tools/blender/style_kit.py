@@ -167,6 +167,7 @@ CATEGORIES = (
     "lamp",
     "plant",
     "poster",
+    "deskmat",
 )
 
 # Orçamento de triângulos do STYLE_KIT. publish() recusa categoria sem limite aqui.
@@ -183,12 +184,17 @@ TRIANGLE_BUDGET = {
     "room": 3000,
     "plant": 1500,
     "poster": 500,
+    "deskmat": 300,
 }
 
 # Ids planejados no STYLE_KIT ("Contrato com o site" e "Rodada 2: modelos novos"): cada um
 # é o modelo-base de um script.
 PLANNED_IDS = (
     "desk_120",
+    "desk_120_drawers",
+    "desk_140",
+    "desk_160",
+    "desk_l",
     "room_basic",
     "pc_case_mid",
     "monitor_27_flat",
@@ -199,12 +205,14 @@ PLANNED_IDS = (
     "keyboard_tkl",
     "mouse_basic",
     "chair_gaming",
+    "chair_ergonomic",
     "gpu_2fan",
     "gpu_3fan",
     "headset_basic",
     "lamp_desk",
     "plant_small",
     "poster_frame",
+    "deskmat",
 )
 
 SNAKE_CASE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
