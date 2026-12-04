@@ -1,4 +1,7 @@
+import type { PublicProduct } from "@/lib/catalog/api";
+import { keyboardFormatModel, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import type { ModelManifest } from "@/lib/models/manifest";
+import type { ModelParams } from "@/lib/models/params";
 import type { DeskAnchors, SlotAnchor, Vec3 } from "./anchors";
 import {
   boxSizeOf,
@@ -221,6 +224,25 @@ export function clampCenter(center: number, size: number, min: number, max: numb
   return center > high + EPSILON ? high : center;
 }
 
+/**
+ * Modelo e parâmetros do teclado no formato escolhido na cena: o modelo do
+ * formato e a escala dele (só o 96% estreita o completo) no lugar dos da
+ * peça; cor e partes continuam as do catálogo. Sem formato ("Auto"), os da
+ * peça, como o catálogo inferiu.
+ */
+export function keyboardInFormat(
+  product: Pick<PublicProduct, "modelo_3d_id" | "params_3d">,
+  formato: KeyboardFormat | undefined,
+): { modelId: string | null; params: ModelParams } {
+  if (formato === undefined) {
+    return { modelId: product.modelo_3d_id, params: product.params_3d };
+  }
+  const { modelId, escala } = keyboardFormatModel(formato);
+  const params = { ...product.params_3d };
+  delete params.escala;
+  return { modelId, params: escala ? { ...params, escala } : params };
+}
+
 function bodyOf(
   item: ItemOf<"teclado" | "mouse" | "tapete"> | undefined,
   categoria: Extract<DrawnCategory, "keyboard" | "mouse" | "deskmat">,
@@ -231,6 +253,9 @@ function bodyOf(
   if (!item || !product) {
     return null;
   }
-  const params = withColor(product.params_3d, item.cor);
-  return resolveBody(categoria, product.modelo_3d_id, params, manifest);
+  const { modelId, params } =
+    item.slot === "teclado"
+      ? keyboardInFormat(product, item.formato)
+      : { modelId: product.modelo_3d_id, params: product.params_3d };
+  return resolveBody(categoria, modelId, withColor(params, item.cor), manifest);
 }

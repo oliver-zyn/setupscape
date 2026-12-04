@@ -3,6 +3,7 @@ import {
   type CategoryId,
   type PcConfigKey,
 } from "../catalog/categories";
+import { KEYBOARD_FORMATS, type KeyboardFormat } from "../models/keyboard-layouts";
 import type { AnchorSurface } from "./anchors";
 import { DESK_MODEL_IDS, isDeskModelId, type DeskModelId } from "./desks";
 import { monitorItems, type MonitorIndex, type MonitorItem } from "./monitors";
@@ -82,9 +83,10 @@ export function placementOf(categoria: CategoryId): CategoryPlacement {
 
 /**
  * Põe o produto no slot, no lugar do anterior. Trocar o produto apaga a cor
- * escolhida (volta à cor do produto); o PC mantém as peças do `config`. No
- * monitor, troca o principal (o segundo fica) e mantém a orientação dele. O
- * mesmo produto de novo não muda nada.
+ * escolhida (volta à cor do produto) e, no teclado, o formato (volta ao
+ * "Auto" da peça nova); o PC mantém as peças do `config`. No monitor, troca o
+ * principal (o segundo fica) e mantém a orientação dele. O mesmo produto de
+ * novo não muda nada.
  */
 export function setSlotItem(scene: Scene, slot: MainSlotId, produtoId: string): Scene {
   checkOneOf(slot, MAIN_SLOT_IDS, "slot inválido");
@@ -169,6 +171,29 @@ export function setSlotColor(scene: Scene, slot: ColorableSlotId, cor: string | 
   }
   const config = withColor(item.config, cor);
   return config === item.config ? scene : replaceItem(scene, item, { ...item, config });
+}
+
+/**
+ * Formato do teclado da cena: o modelo 3D, a largura e o lugar do mouse
+ * passam a seguir ele. `null` volta ao "Auto" (o formato que o catálogo
+ * inferiu da peça) e tira o campo da cena.
+ */
+export function setKeyboardFormat(scene: Scene, formato: KeyboardFormat | null): Scene {
+  if (formato !== null) checkOneOf(formato, KEYBOARD_FORMATS, "formato inválido");
+  const keyboard = findItem(scene, "teclado");
+  if (!keyboard) {
+    throw new SceneEditError("escolha um teclado antes do formato");
+  }
+  if ((keyboard.formato ?? null) === formato) {
+    return scene;
+  }
+  const next = { ...keyboard };
+  if (formato === null) {
+    delete next.formato;
+  } else {
+    next.formato = formato;
+  }
+  return replaceItem(scene, keyboard, next);
 }
 
 /** Cor de um extra da cena (`null` volta à cor do produto). */

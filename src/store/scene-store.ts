@@ -1,5 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { PublicProduct } from "@/lib/catalog/api";
+import type { KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import type { DeskModelId } from "@/lib/scene/desks";
 import * as edit from "@/lib/scene/edit";
 import { allowsPortrait, type MonitorIndex } from "@/lib/scene/monitors";
@@ -42,6 +43,8 @@ export interface SceneStoreActions {
   setMonitorOrientation(index: MonitorIndex, orientacao: MonitorOrientation): void;
   /** Outro tamanho do tapete, com a cor escolhida mantida. */
   setDeskmatSize(product: PublicProduct): void;
+  /** Formato do teclado; `null` volta ao "Auto" (o que o catálogo inferiu). */
+  setKeyboardFormat(formato: KeyboardFormat | null): void;
   setPcPart(key: edit.PcPartKey, produtoId: string | null): void;
   addPcStorage(produtoId: string): void;
   removePcStorage(index: number): void;
@@ -113,6 +116,7 @@ export function createSceneStore(
         change((scene) => edit.setMonitorOrientation(scene, index, orientacao)),
       setDeskmatSize: (product) =>
         changeWith(product, (scene) => edit.setDeskmatSize(scene, product.id)),
+      setKeyboardFormat: (formato) => change((scene) => edit.setKeyboardFormat(scene, formato)),
       setPcPart: (key, produtoId) => change((scene) => edit.setPcPart(scene, key, produtoId)),
       addPcStorage: (produtoId) => change((scene) => edit.addPcStorage(scene, produtoId)),
       removePcStorage: (index) => change((scene) => edit.removePcStorage(scene, index)),

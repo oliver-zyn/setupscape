@@ -91,7 +91,7 @@ Peça sem modelo aparece como uma caixa na cor da categoria. Depois de qualquer 
 
 O seed deduz o formato de cada teclado e o tipo de cada cadeira dos dados da base e do nome. Quando erra, corrija pelo id no `overrides.json`:
 
-- **Teclado:** `{ "specs": { "layout": "tkl" } }`, com `layout` `60`, `65`, `75`, `tkl` ou `full`. O seed troca junto o rótulo (`specs.formato`) e o modelo (`keyboard_<layout>`), a não ser que o próprio override traga outros. O 96% é o `full` com `"formato": "96%"` e usa o `keyboard_full` estreitado. Com `layout: null`, o teclado fica sem formato (rótulo e modelo do completo).
+- **Teclado:** `{ "specs": { "layout": "tkl" } }`, com `layout` `60`, `65`, `75`, `tkl` ou `full`. O seed troca junto o rótulo (`specs.formato`) e o modelo (`keyboard_<layout>`), a não ser que o próprio override traga outros. O 96% é o `full` com `"formato": "96%"` e usa o `keyboard_full` estreitado. Com `layout: null`, o teclado fica sem formato (rótulo e modelo do completo). Além dessa correção, quem monta o setup escolhe o formato no editor (Auto, 60%, 65%, 75%, TKL, 96%, Completo), gravado no campo opcional `formato` do teclado na cena v2; sem o campo, vale o "Auto" (o formato do catálogo).
 - **Cadeira:** `{ "specs": { "tipo": "ergonomica" } }`, com `tipo` `gamer` ou `ergonomica`. O seed troca junto o modelo (`chair_gaming` ou `chair_ergonomic`), a não ser que o override traga outro. Com `tipo: null`, a cadeira fica sem tipo (modelo gamer).
 
 Cadeira no catálogo é só cadeira de mesa: sofás, futons, poltronas reclináveis, lounge chairs, a cadeira monobloco, pufes e bancos saem com `"excluir": true` no `overrides.json`. Com isso, o catálogo tem 203 cadeiras: 127 gamer, 52 ergonômicas e 24 sem tipo (17 peças excluídas).

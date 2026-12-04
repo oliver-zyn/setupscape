@@ -398,6 +398,35 @@ describe("buildPartsList: cor", () => {
   });
 });
 
+describe("buildPartsList: formato do teclado", () => {
+  const keyboardLine = (item: Record<string, unknown>) => {
+    const scene = sceneWith([{ slot: "teclado", produto_id: "teclado", ...item }]);
+    return ready(group(buildPartsList(scene, lookupAll), "perifericos").lines[0]);
+  };
+
+  it("sem formato na cena (Auto), mostra o do catálogo", () => {
+    expect(keyboardLine({}).specs).toEqual(["formato TKL", "switch tátil", "com fio"]);
+  });
+
+  it.each([
+    ["60", "formato 60%"],
+    ["96", "formato 96%"],
+    ["full", "tamanho completo"],
+  ])("com o formato %s escolhido, mostra ele no lugar do do catálogo", (formato, shown) => {
+    const line = keyboardLine({ formato, cor: "#1e1f24" });
+    expect(line.specs).toEqual([shown, "switch tátil", "com fio"]);
+    expect(line).toMatchObject({ name: "Marca teclado Peça teclado", color: "#1e1f24" });
+    expect(BY_ID.get("teclado")?.specs.formato).toBe("TKL");
+  });
+
+  it("vai no texto do botão Copiar lista", () => {
+    const scene = sceneWith([{ slot: "teclado", produto_id: "teclado", formato: "60" }]);
+    expect(partsListAsText(buildPartsList(scene, lookupAll))).toBe(
+      ["Periféricos", "- Teclado: Marca teclado Peça teclado · formato 60% · switch tátil · com fio"].join("\n"),
+    );
+  });
+});
+
 describe("buildPartsList: peça não carregada", () => {
   it("sem nenhuma peça no lookup, toda linha fica carregando com o rótulo do lugar", () => {
     const lines = allLines(buildPartsList(FULL_SCENE, noLookup));

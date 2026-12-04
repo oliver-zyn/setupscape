@@ -1,50 +1,17 @@
 import {
+  KEYBOARD_FORMAT_LABELS,
   KEYBOARD_LAYOUTS,
+  type KeyboardFormat,
   type KeyboardLayout,
   type KeyboardModelId,
+  type KeyboardScale,
   isKeyboardLayout,
+  keyboardFormatModel,
+  keyboardFormatOfSpecs,
+  keyboardFormatSpecs,
   keyboardModelId,
 } from "../models/keyboard-layouts";
 import type { Product, SpecValue } from "./product";
-
-/**
- * Formato do teclado. O `layout` (60, 65, 75, tkl, full) escolhe o modelo 3D
- * `keyboard_<layout>`; o `formato` é o rótulo da lista. O 96% tem rótulo
- * próprio e usa o modelo completo, porque tem teclado numérico.
- */
-export const KEYBOARD_FORMATS = ["full", "96", "tkl", "75", "65", "60"] as const;
-export type KeyboardFormat = (typeof KEYBOARD_FORMATS)[number];
-
-const FORMAT_LABEL: Readonly<Record<KeyboardFormat, string>> = {
-  full: "Completo",
-  "96": "96%",
-  tkl: "TKL",
-  "75": "75%",
-  "65": "65%",
-  "60": "60%",
-};
-
-const FORMAT_LAYOUT: Readonly<Record<KeyboardFormat, KeyboardLayout>> = {
-  full: "full",
-  "96": "full",
-  tkl: "tkl",
-  "75": "75",
-  "65": "65",
-  "60": "60",
-};
-
-export interface KeyboardScale {
-  x: number;
-}
-
-/**
- * Escala gravada na peça. Só o 96% tem: usa o `keyboard_full` estreitado
- * (~0,39 m sobre os 0,44 m). Os outros formatos têm modelo próprio na
- * largura certa e ficam sem escala, para não estreitar duas vezes.
- */
-const FORMAT_SCALE: Readonly<Partial<Record<KeyboardFormat, KeyboardScale>>> = {
-  "96": { x: 0.88 },
-};
 
 /**
  * Quem ficou sem layout cai no completo, como na rodada 1: modelo e rótulo do
@@ -193,11 +160,10 @@ export function inferKeyboardFormat(
   );
 }
 
-export function layoutOf(format: KeyboardFormat): KeyboardLayout {
-  return FORMAT_LAYOUT[format];
-}
-
-/** Specs, modelo e escala (só no 96%) de um formato; sem formato, os do completo sem `layout`. */
+/**
+ * Specs, modelo e escala (só no 96%) de um formato (`KeyboardFormat`, em
+ * `models/keyboard-layouts`); sem formato, os do completo sem `layout`.
+ */
 export function keyboardFormatFields(format: KeyboardFormat | null): {
   specs: { formato: string; layout?: KeyboardLayout };
   modelo_3d_id: KeyboardModelId;
@@ -205,23 +171,13 @@ export function keyboardFormatFields(format: KeyboardFormat | null): {
 } {
   if (format === null) {
     return {
-      specs: { formato: FORMAT_LABEL[UNCLASSIFIED_LAYOUT] },
+      specs: { formato: KEYBOARD_FORMAT_LABELS[UNCLASSIFIED_LAYOUT] },
       modelo_3d_id: keyboardModelId(UNCLASSIFIED_LAYOUT),
     };
   }
-  const layout = layoutOf(format);
-  const fields = { specs: { formato: FORMAT_LABEL[format], layout }, modelo_3d_id: keyboardModelId(layout) };
-  const escala = FORMAT_SCALE[format];
-  return escala ? { ...fields, escala: { ...escala } } : fields;
-}
-
-/**
- * Formato de uma peça já corrigida: o layout, ou o 96% quando o layout é o
- * completo e o rótulo é "96%". Sem layout, `null`.
- */
-function formatOfSpecs(layout: KeyboardLayout | null, formato: SpecValue | undefined): KeyboardFormat | null {
-  if (layout === "full" && formato === FORMAT_LABEL["96"]) return "96";
-  return layout;
+  const { modelId, escala } = keyboardFormatModel(format);
+  const fields = { specs: keyboardFormatSpecs(format), modelo_3d_id: modelId };
+  return escala ? { ...fields, escala } : fields;
 }
 
 /** Layout gravado na peça, ou `null` se ela ficou sem layout. */
@@ -240,8 +196,8 @@ interface LayoutOverride {
 function withFormatScale(params: Product["params_3d"], format: KeyboardFormat | null): Product["params_3d"] {
   const next = { ...params };
   delete next.escala;
-  const escala = format === null ? undefined : FORMAT_SCALE[format];
-  if (escala) next.escala = { ...escala };
+  const escala = format === null ? undefined : keyboardFormatModel(format).escala;
+  if (escala) next.escala = escala;
   return next;
 }
 
@@ -260,7 +216,7 @@ export function applyKeyboardLayoutOverride(product: Product, override: LayoutOv
   }
   const nextSpecs = { ...product.specs };
   if (!Object.hasOwn(specs, "formato")) {
-    nextSpecs.formato = FORMAT_LABEL[layout ?? UNCLASSIFIED_LAYOUT];
+    nextSpecs.formato = KEYBOARD_FORMAT_LABELS[layout ?? UNCLASSIFIED_LAYOUT];
   }
   const modelo_3d_id =
     override.modelo_3d_id === undefined
@@ -268,7 +224,7 @@ export function applyKeyboardLayoutOverride(product: Product, override: LayoutOv
       : product.modelo_3d_id;
   const params_3d =
     override.params_3d === undefined
-      ? withFormatScale(product.params_3d, formatOfSpecs(layout, nextSpecs.formato))
+      ? withFormatScale(product.params_3d, keyboardFormatOfSpecs({ layout, formato: nextSpecs.formato }))
       : product.params_3d;
   return { ...product, specs: nextSpecs, modelo_3d_id, params_3d };
 }

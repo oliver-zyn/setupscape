@@ -1,5 +1,6 @@
 import * as z from "zod";
 import ptBR from "zod/v4/locales/pt-BR.js";
+import { KEYBOARD_FORMATS } from "../models/keyboard-layouts";
 import { migrateSceneV1, V1_MONITOR_QUANTITIES } from "./migrate";
 import {
   MAX_SCENE_ITEMS,
@@ -96,15 +97,35 @@ function colorableItemSchema<S extends Exclude<SlotId, "pc" | "monitor">>(
   });
 }
 
-type MonitorSchema = typeof MonitorItemSchema | typeof MonitorItemV1Schema;
+/**
+ * O teclado, com o formato escolhido no painel. Sem `formato`, vale o que o
+ * catálogo inferiu da peça ("Auto"), como nas cenas gravadas antes do campo.
+ */
+const KeyboardItemSchema = z.strictObject({
+  slot: z.literal("teclado"),
+  produto_id: ProductIdSchema,
+  cor: ColorSchema.optional(),
+  formato: z
+    .enum(KEYBOARD_FORMATS, `formato inválido: use ${KEYBOARD_FORMATS.join(", ")}`)
+    .optional(),
+});
 
-function sceneItemSchema<M extends MonitorSchema>(monitor: M) {
+/** Versão 1: o teclado ainda não tinha formato. */
+const KeyboardItemV1Schema = colorableItemSchema("teclado");
+
+type MonitorSchema = typeof MonitorItemSchema | typeof MonitorItemV1Schema;
+type KeyboardSchema = typeof KeyboardItemSchema | typeof KeyboardItemV1Schema;
+
+function sceneItemSchema<M extends MonitorSchema, K extends KeyboardSchema>(
+  monitor: M,
+  keyboard: K,
+) {
   return z.discriminatedUnion(
     "slot",
     [
       PcItemSchema,
       monitor,
-      colorableItemSchema("teclado"),
+      keyboard,
       colorableItemSchema("mouse"),
       colorableItemSchema("tapete"),
       colorableItemSchema("cadeira"),
@@ -120,12 +141,13 @@ function sceneItemSchema<M extends MonitorSchema>(monitor: M) {
 }
 
 /** Itens da cena, com o limite de cada slot (`maxItems`, ou `limits` na versão 1). */
-function sceneItemsSchema<M extends MonitorSchema>(
+function sceneItemsSchema<M extends MonitorSchema, K extends KeyboardSchema>(
   monitor: M,
+  keyboard: K,
   limits: Partial<Record<SlotId, number>> = {},
 ) {
   return z
-    .array(sceneItemSchema(monitor))
+    .array(sceneItemSchema(monitor, keyboard))
     .max(MAX_SCENE_ITEMS, TOO_MANY_ITEMS_MESSAGE)
     .superRefine((items, ctx) => {
       const counts = new Map<SlotId, number>();
@@ -158,7 +180,7 @@ export const SceneSchema = z.strictObject({
   versao: z.literal(SCENE_VERSION),
   quarto: QuartoSchema,
   mesa: MesaSchema,
-  itens: sceneItemsSchema(MonitorItemSchema),
+  itens: sceneItemsSchema(MonitorItemSchema, KeyboardItemSchema),
 });
 
 /** A cena como era gravada antes do schema 2: lida só para migrar (`migrate.ts`). */
@@ -166,7 +188,7 @@ const SceneV1Schema = z.strictObject({
   versao: z.literal(1),
   quarto: QuartoSchema,
   mesa: MesaSchema,
-  itens: sceneItemsSchema(MonitorItemV1Schema, { monitor: 1 }),
+  itens: sceneItemsSchema(MonitorItemV1Schema, KeyboardItemV1Schema, { monitor: 1 }),
 });
 
 export type SceneV1 = z.output<typeof SceneV1Schema>;

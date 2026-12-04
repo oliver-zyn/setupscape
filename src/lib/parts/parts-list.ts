@@ -1,6 +1,7 @@
 import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { displayName, productLine } from "@/lib/catalog/display";
+import { keyboardFormatSpecs, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import { shownMonitors } from "@/lib/scene/assembly";
 import { monitorLines } from "@/lib/scene/monitors";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
@@ -55,6 +56,8 @@ interface PartEntry {
   color?: string;
   /** Depois do nome, como " (retrato)". */
   note?: string;
+  /** Formato escolhido para o teclado na cena; sem ele, o do catálogo ("Auto"). */
+  keyboardFormat?: KeyboardFormat;
 }
 
 type ItemOf<S extends SceneItem["slot"]> = Extract<SceneItem, { slot: S }>;
@@ -124,9 +127,19 @@ function toLine(entry: PartEntry, lookup: ProductLookup): PartsLine {
     quantity,
     categoryLabel: CATEGORIES[product.categoria].label,
     name: `${displayName(product)}${entry.note ?? ""}`,
-    specs: productLine(product),
+    specs: productLine(inChosenFormat(product, entry.keyboardFormat)),
     color: entry.color ?? null,
   };
+}
+
+/**
+ * O teclado com o formato escolhido na cena no lugar do que o catálogo
+ * inferiu, para a segunda linha dizer o que a cena desenha. Sem escolha, a
+ * própria peça.
+ */
+function inChosenFormat(product: PublicProduct, formato: KeyboardFormat | undefined): PublicProduct {
+  if (formato === undefined || product.categoria !== "keyboard") return product;
+  return { ...product, specs: { ...product.specs, ...keyboardFormatSpecs(formato) } };
 }
 
 function findItem<S extends SceneItem["slot"]>(scene: Scene, slot: S): ItemOf<S> | undefined {
@@ -182,9 +195,9 @@ function colorableEntry(
   item: ItemOf<"teclado" | "mouse" | "tapete" | "cadeira"> | undefined,
   expected: CategoryId,
 ): PartEntry[] {
-  return item
-    ? [{ key: item.slot, produtoId: item.produto_id, expected, quantity: 1, color: item.cor }]
-    : [];
+  if (!item) return [];
+  const entry: PartEntry = { key: item.slot, produtoId: item.produto_id, expected, quantity: 1, color: item.cor };
+  return [item.slot === "teclado" && item.formato ? { ...entry, keyboardFormat: item.formato } : entry];
 }
 
 function extraEntries(scene: Scene): PartEntry[] {

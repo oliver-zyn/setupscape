@@ -132,6 +132,7 @@ describe("store da cena, ações sem efeito", () => {
     ["setDeskColor com a mesma cor", (s) => s.getState().setDeskColor("#202020")],
     ["addSecondMonitor com dois monitores", (s) => s.getState().addSecondMonitor()],
     ["setMonitorOrientation com a mesma orientação", (s) => s.getState().setMonitorOrientation(1, "paisagem")],
+    ["setKeyboardFormat null no Auto", (s) => s.getState().setKeyboardFormat(null)],
     ["setPcPart com a mesma peça", (s) => s.getState().setPcPart("cpu", "ryzen")],
     ["setPcPart null de peça ausente", (s) => s.getState().setPcPart("gpu", null)],
     ["removePcStorage sem armazenamento", (s) => s.getState().removePcStorage(0)],
@@ -164,6 +165,20 @@ describe("store da cena, ações sem efeito", () => {
     store.subscribe(listener);
     store.getState().setSlotItem("cadeira", "cadeira-a");
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("o formato do teclado vai para a cena, e o Auto o tira", () => {
+    const store = storeWithScene();
+    const keyboard = () => store.getState().scene.itens.find((item) => item.slot === "teclado");
+    store.getState().setKeyboardFormat("60");
+    expect(keyboard()).toEqual({ slot: "teclado", produto_id: "teclado-a", cor: "#aabbcc", formato: "60" });
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.getState().setKeyboardFormat("60");
+    expect(listener).not.toHaveBeenCalled();
+    store.getState().setKeyboardFormat(null);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(keyboard()).toEqual({ slot: "teclado", produto_id: "teclado-a", cor: "#aabbcc" });
   });
 });
 

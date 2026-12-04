@@ -1,17 +1,19 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { KEYBOARD_LAYOUTS } from "../models/keyboard-layouts";
-import { CATALOG_DIR, OVERRIDES_FILE, importedFileName } from "./files";
 import {
   KEYBOARD_FORMATS,
+  KEYBOARD_LAYOUTS,
   type KeyboardFormat,
+  layoutOf,
+} from "../models/keyboard-layouts";
+import { CATALOG_DIR, OVERRIDES_FILE, importedFileName } from "./files";
+import {
   applyKeyboardLayoutOverride,
   formatSurvey,
   inferKeyboardFormat,
   keyboardFormatFields,
   keyboardLayoutOf,
-  layoutOf,
   surveyKeyboardLayouts,
 } from "./keyboard-layout";
 import { OverridesFileSchema, applyOverrides } from "./overrides";
