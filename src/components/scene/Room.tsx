@@ -1,13 +1,17 @@
 "use client";
 
 import type { ModelEntry } from "@/lib/models/manifest";
-import { ROOM } from "@/lib/scene/anchors";
+import {
+  ROOM_FLOOR_FINISH,
+  ROOM_PATCHES,
+  ROOM_TRIM_FINISH,
+  ROOM_WALL_ROUGHNESS,
+  SURROUND_BASEBOARDS,
+  SURROUND_PATCHES,
+  type RoomPatch,
+  type SurfaceFinish,
+} from "@/lib/scene/room-surfaces";
 import { ModelInstance } from "./models/ModelInstance";
-
-const FLOOR_COLOR = "#c8c0b4";
-const CENTER_X = ROOM.leftWallX + ROOM.width / 2;
-const CENTER_Z = ROOM.backWallZ + ROOM.depth / 2;
-const QUARTER_TURN = Math.PI / 2;
 
 interface RoomProps {
   /** Modelo do quarto no manifesto (`room_basic`); `null` usa os planos. */
@@ -16,51 +20,64 @@ interface RoomProps {
 }
 
 /**
- * Quarto do GLB com a cor da cena nas paredes (`paint_main`). Só recebe
- * sombra: chão e paredes projetando sombra só custariam o mapa.
+ * Quarto do GLB com a cor da cena nas paredes (`paint_main`), e o chão e as
+ * paredes continuados além dele (`SURROUND_PATCHES`), para a câmera nunca
+ * ver o fundo da cena pelos lados abertos. Só recebe sombra: chão e paredes
+ * projetando sombra só custariam o mapa.
  */
 export function Room({ model, wallColor }: RoomProps) {
   return (
-    <ModelInstance
-      model={model}
-      color={wallColor}
-      castShadow={false}
-      fallback={<PlaneRoom wallColor={wallColor} />}
-    />
+    <>
+      <ModelInstance
+        model={model}
+        color={wallColor}
+        castShadow={false}
+        fallback={<RoomPlanes patches={ROOM_PATCHES} wallColor={wallColor} />}
+      >
+        <SurroundBaseboards />
+      </ModelInstance>
+      <RoomPlanes patches={SURROUND_PATCHES} wallColor={wallColor} />
+    </>
   );
 }
 
-interface PlaneRoomProps {
+interface RoomPlanesProps {
+  patches: readonly RoomPatch[];
   wallColor: string;
 }
 
-/** Chão, parede de fundo e parede da esquerda em planos, só recebendo sombra. */
-function PlaneRoom({ wallColor }: PlaneRoomProps) {
+/** Chão e paredes em planos, só recebendo sombra. */
+function RoomPlanes({ patches, wallColor }: RoomPlanesProps) {
+  const wall: SurfaceFinish = { color: wallColor, roughness: ROOM_WALL_ROUGHNESS };
   return (
     <group>
-      <mesh
-        position={[CENTER_X, 0, CENTER_Z]}
-        rotation-x={-QUARTER_TURN}
-        receiveShadow
-      >
-        <planeGeometry args={[ROOM.width, ROOM.depth]} />
-        <meshStandardMaterial color={FLOOR_COLOR} roughness={0.9} />
-      </mesh>
-      <mesh
-        position={[CENTER_X, ROOM.wallHeight / 2, ROOM.backWallZ]}
-        receiveShadow
-      >
-        <planeGeometry args={[ROOM.width, ROOM.wallHeight]} />
-        <meshStandardMaterial color={wallColor} roughness={0.9} />
-      </mesh>
-      <mesh
-        position={[ROOM.leftWallX, ROOM.wallHeight / 2, CENTER_Z]}
-        rotation-y={QUARTER_TURN}
-        receiveShadow
-      >
-        <planeGeometry args={[ROOM.depth, ROOM.wallHeight]} />
-        <meshStandardMaterial color={wallColor} roughness={0.9} />
-      </mesh>
+      {patches.map(({ kind, position, rotation, size: [width, height] }) => (
+        <mesh key={position.join()} position={position} rotation={rotation} receiveShadow>
+          <planeGeometry args={[width, height]} />
+          <FinishMaterial finish={kind === "floor" ? ROOM_FLOOR_FINISH : wall} />
+        </mesh>
+      ))}
     </group>
   );
+}
+
+/**
+ * O rodapé do GLB continuado com as paredes. Só com o GLB carregado: o
+ * quarto em planos não tem rodapé.
+ */
+function SurroundBaseboards() {
+  return (
+    <group>
+      {SURROUND_BASEBOARDS.map(({ position, size }) => (
+        <mesh key={position.join()} position={position} receiveShadow>
+          <boxGeometry args={[...size]} />
+          <FinishMaterial finish={ROOM_TRIM_FINISH} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function FinishMaterial({ finish }: { finish: SurfaceFinish }) {
+  return <meshStandardMaterial color={finish.color} roughness={finish.roughness} metalness={0} />;
 }

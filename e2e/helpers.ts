@@ -75,6 +75,47 @@ export async function canvasStats(page: Page): Promise<CanvasStats> {
   }, png.toString("base64"));
 }
 
+/** Pixels (r, g, b de 0 a 255) das linhas junto às bordas do canvas, de fora a fora. */
+export interface CanvasEdges {
+  top: number[][];
+  right: number[][];
+  bottom: number[][];
+  left: number[][];
+}
+
+/**
+ * Lê as bordas do canvas como em `canvasStats` (os controles por cima saem
+ * em magenta), `inset` pixels para dentro e sem os cantos arredondados do palco.
+ */
+export async function canvasEdges(page: Page, inset = 2, corner = 16): Promise<CanvasEdges> {
+  const png = await sceneCanvas(page).screenshot({ mask: sceneOverlays(page) });
+  return page.evaluate(
+    async ([base64, inset, corner]) => {
+      const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      const { width, height } = bitmap;
+      const canvas = new OffscreenCanvas(width, height);
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("sem contexto 2D");
+      context.drawImage(bitmap, 0, 0);
+      const { data } = context.getImageData(0, 0, width, height);
+      const pixel = (x: number, y: number) => {
+        const i = (y * width + x) * 4;
+        return [data[i]!, data[i + 1]!, data[i + 2]!];
+      };
+      const along = (length: number, at: (step: number) => number[]) =>
+        Array.from({ length: length - 2 * corner }, (_, step) => at(step + corner));
+      return {
+        top: along(width, (x) => pixel(x, inset)),
+        right: along(height, (y) => pixel(width - 1 - inset, y)),
+        bottom: along(width, (x) => pixel(x, height - 1 - inset)),
+        left: along(height, (y) => pixel(inset, y)),
+      };
+    },
+    [png.toString("base64"), inset, corner] as const,
+  );
+}
+
 /** Espera o canvas existir e mostrar uma cena desenhada (muitas cores, nenhuma dominando). */
 export async function waitForSceneDrawn(page: Page): Promise<CanvasStats> {
   await expect(sceneCanvas(page)).toBeVisible({ timeout: 45_000 });

@@ -6,6 +6,8 @@ import { useLayoutEffect, useRef } from "react";
 import type { PerspectiveCamera as PerspectiveCameraImpl } from "three";
 import {
   applyPose,
+  CAMERA_FAR,
+  CAMERA_NEAR,
   interpolatePose,
   poseForView,
   transitionProgress,
@@ -14,8 +16,6 @@ import {
 } from "./camera";
 import { prefersReducedMotion } from "./motion";
 
-const NEAR = 0.1;
-const FAR = 30;
 /**
  * Roda antes dos outros `useFrame`: o `LabelProjector` já projeta com a pose nova.
  * Precisa ser negativa ou zero: no R3F, prioridade positiva desliga o render automático.
@@ -72,5 +72,5 @@ export function FixedCamera({ view }: FixedCameraProps) {
     lastPose.current = pose;
   }, CAMERA_FRAME_PRIORITY);
 
-  return <PerspectiveCamera ref={cameraRef} makeDefault near={NEAR} far={FAR} />;
+  return <PerspectiveCamera ref={cameraRef} makeDefault near={CAMERA_NEAR} far={CAMERA_FAR} />;
 }

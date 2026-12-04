@@ -87,6 +87,13 @@ export function cameraViewFor(id: CameraViewId, desk: DeskModelId): CameraView {
   return DESK_VIEWS[desk]?.[id] ?? CAMERA_VIEWS[id];
 }
 
+/**
+ * Planos de corte da câmera, em metros. O de trás fica além de tudo o que as
+ * vistas alcançam, inclusive a continuação do quarto (`SURROUND_PATCHES`).
+ */
+export const CAMERA_NEAR = 0.1;
+export const CAMERA_FAR = 30;
+
 /** Ordem dos botões de troca. */
 export const CAMERA_VIEW_IDS: readonly CameraViewId[] = ["frontal", "tres_quartos"];
 
