@@ -64,6 +64,11 @@ export interface LightSetting {
   intensity: number;
 }
 
+export interface BloomSetting {
+  intensity: number;
+  threshold: number;
+}
+
 export interface LightingPreset {
   /** Fundo além das paredes. */
   background: string;
@@ -75,6 +80,13 @@ export interface LightingPreset {
   fill: LightSetting;
   /** Reflexos dos painéis de luz procedurais (`scene.environmentIntensity`). */
   environmentIntensity: number;
+  /**
+   * Bloom (quando a qualidade tem compositor): força do halo e limiar de
+   * luminância, em HDR antes do tone mapping. De dia, o limiar fica acima do
+   * corpo claro das peças e da janela; à noite, abaixo das telas, do RGB e da
+   * lâmpada.
+   */
+  bloom: BloomSetting;
   /** Cor e `emissiveIntensity` de cada material que acende. */
   emissive: Readonly<Record<GlowKind, LightSetting>>;
   /**
@@ -90,16 +102,18 @@ const RGB_COLOR = "#3d5afe";
 const LED_COLOR = "#fff1d6";
 
 /**
- * Dia: sol morno pela frente, preenchimento frio da janela e janela clara.
+ * Dia: sol morno pela frente, preenchimento frio da janela e janela clara;
+ * ambiente um pouco abaixo do sol, para as sombras darem volume.
  * Noite: ambiente azul e baixo, telas, RGB e luminária em destaque.
  */
 export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = {
   day: {
     background: "#f4f4f2",
-    ambient: { sky: "#eef1ff", ground: "#c9a98a", intensity: 1 },
-    key: { color: "#ffdcb3", intensity: 2.8 },
-    fill: { color: "#c6d6ff", intensity: 0.7 },
+    ambient: { sky: "#eef1ff", ground: "#c9a98a", intensity: 0.92 },
+    key: { color: "#ffd6a8", intensity: 3 },
+    fill: { color: "#c6d6ff", intensity: 0.55 },
     environmentIntensity: 0.5,
+    bloom: { intensity: 0.15, threshold: 1.6 },
     emissive: {
       screen: { color: SCREEN_COLOR, intensity: 0.35 },
       rgb: { color: RGB_COLOR, intensity: 0.6 },
@@ -118,9 +132,10 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
     key: { color: "#8b9fe0", intensity: 0.4 },
     fill: { color: "#6b58b8", intensity: 0.25 },
     environmentIntensity: 0.12,
+    bloom: { intensity: 1.3, threshold: 0.6 },
     emissive: {
-      screen: { color: SCREEN_COLOR, intensity: 0.9 },
-      rgb: { color: RGB_COLOR, intensity: 2 },
+      screen: { color: SCREEN_COLOR, intensity: 1.2 },
+      rgb: { color: RGB_COLOR, intensity: 7 },
       led: { color: LED_COLOR, intensity: 1.8 },
       window: { color: "#22356b", intensity: 0.6 },
     },
@@ -191,6 +206,10 @@ export function mixPresets(
       to.environmentIntensity,
       progress,
     ),
+    bloom: {
+      intensity: MathUtils.lerp(from.bloom.intensity, to.bloom.intensity, progress),
+      threshold: MathUtils.lerp(from.bloom.threshold, to.bloom.threshold, progress),
+    },
     emissive: mixRecord(from.emissive, to.emissive, progress),
     glow: mixRecord(from.glow, to.glow, progress),
   };
@@ -337,22 +356,3 @@ function worldCenterOf(mesh: Mesh, target: Vector3): Vector3 {
 function isMesh(object: Object3D): object is Mesh {
   return (object as Partial<Mesh>).isMesh === true;
 }
-
-/**
- * Efeitos caros que a qualidade pode desligar. A T42 escolhe por dispositivo;
- * sem eles a cena fica igual, só mais chapada.
- */
-export interface LightingEffects {
-  /** Oclusão ambiente (N8AO), com pós-processamento. */
-  ambientOcclusion: boolean;
-  /** Sombra da luz principal (mapa de sombra). */
-  shadowMap: boolean;
-  /** Sombras de contato suaves no chão e no tampo da mesa. */
-  contactShadows: boolean;
-}
-
-export const FULL_LIGHTING_EFFECTS: LightingEffects = {
-  ambientOcclusion: true,
-  shadowMap: true,
-  contactShadows: true,
-};

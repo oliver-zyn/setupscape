@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  createViewStore,
   LIGHTING_STORAGE_KEY,
+  QUALITY_STORAGE_KEY,
   readLightingPreference,
+  readQualityPreference,
   writeLightingPreference,
+  writeQualityPreference,
 } from "./view-store";
 
 function memoryStorage(initial: Record<string, string> = {}) {
@@ -162,5 +166,143 @@ describe("store da luz da cena", () => {
     expect(() => store.getState().setLighting("day")).not.toThrow();
     expect(store.getState().lighting).toBe("day");
     expect(full.setItem).toHaveBeenCalledWith(LIGHTING_STORAGE_KEY, "day");
+  });
+});
+
+describe("preferência de qualidade no navegador", () => {
+  it("lê a qualidade guardada; sem valor ou com valor estranho, a automática", () => {
+    for (const preference of ["auto", "high", "medium", "low"] as const) {
+      expect(readQualityPreference(memoryStorage({ [QUALITY_STORAGE_KEY]: preference }))).toBe(
+        preference,
+      );
+    }
+    for (const stored of ["Alta", "ultra", "", "null"]) {
+      expect(readQualityPreference(memoryStorage({ [QUALITY_STORAGE_KEY]: stored }))).toBe("auto");
+    }
+    expect(readQualityPreference(memoryStorage())).toBe("auto");
+    expect(readQualityPreference(undefined)).toBe("auto");
+  });
+
+  it("guarda na chave própria, separada da luz", () => {
+    const storage = memoryStorage({ [LIGHTING_STORAGE_KEY]: "night" });
+    writeQualityPreference(storage, "low");
+    expect(storage.data.get(QUALITY_STORAGE_KEY)).toBe("low");
+    expect(storage.data.get(LIGHTING_STORAGE_KEY)).toBe("night");
+  });
+
+  it("armazenamento bloqueado não derruba a leitura nem a escrita", () => {
+    const blocked = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    expect(readQualityPreference(blocked)).toBe("auto");
+    expect(() => writeQualityPreference(blocked, "high")).not.toThrow();
+  });
+
+  it("o store nasce com o que está guardado e guarda cada escolha", () => {
+    const storage = memoryStorage({ [QUALITY_STORAGE_KEY]: "medium" });
+    const store = createViewStore(() => storage as unknown as Storage);
+    expect(store.getState().quality).toBe("medium");
+    store.getState().setQuality("low");
+    expect(store.getState().quality).toBe("low");
+    expect(storage.data.get(QUALITY_STORAGE_KEY)).toBe("low");
+  });
+
+  it("a falha dos efeitos vale só nesta visita e sai quando a pessoa escolhe de novo", () => {
+    const storage = memoryStorage();
+    const store = createViewStore(() => storage as unknown as Storage);
+    store.getState().markEffectsFailed();
+    expect(store.getState().effectsFailed).toBe(true);
+    expect(storage.data.size).toBe(0);
+    store.getState().setQuality("high");
+    expect(store.getState().effectsFailed).toBe(false);
+  });
+});
+
+describe("store da qualidade da cena", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  async function freshStore() {
+    vi.resetModules();
+    return (await import("./view-store")).useViewStore;
+  }
+
+  it("a escolha persiste ao recarregar a página, e a queda dos efeitos não", async () => {
+    const storage = memoryStorage();
+    vi.stubGlobal("window", { localStorage: storage });
+    const first = await freshStore();
+    expect(first.getState().quality).toBe("auto");
+    first.getState().setQuality("medium");
+    first.getState().markEffectsFailed();
+
+    const reloaded = await freshStore();
+    expect(reloaded.getState().quality).toBe("medium");
+    expect(reloaded.getState().effectsFailed).toBe(false);
+    expect(storage.data.get(QUALITY_STORAGE_KEY)).toBe("medium");
+  });
+
+  it("cada troca grava na chave `setupscape:qualidade-da-cena`, sem mexer na luz", () => {
+    const storage = memoryStorage({ [LIGHTING_STORAGE_KEY]: "night" });
+    const store = createViewStore(() => storage as unknown as Storage);
+    for (const preference of ["high", "low", "medium", "auto"] as const) {
+      store.getState().setQuality(preference);
+      expect(storage.data.get("setupscape:qualidade-da-cena")).toBe(preference);
+    }
+    expect(storage.data.get(LIGHTING_STORAGE_KEY)).toBe("night");
+    expect(store.getState().lighting).toBe("night");
+  });
+
+  it("preferência salva inválida cai na Automática, no store e na leitura", () => {
+    for (const stored of [
+      "HIGH",
+      "Alta",
+      "Média",
+      " low",
+      "low ",
+      '"high"',
+      "{\"quality\":\"low\"}",
+      "undefined",
+      "0",
+      "",
+    ]) {
+      const storage = memoryStorage({ [QUALITY_STORAGE_KEY]: stored });
+      expect(readQualityPreference(storage), stored).toBe("auto");
+      expect(createViewStore(() => storage as unknown as Storage).getState().quality, stored).toBe(
+        "auto",
+      );
+    }
+  });
+
+  it("a queda dos efeitos volta ao normal com qualquer nível escolhido em seguida", () => {
+    for (const next of ["auto", "high", "medium", "low"] as const) {
+      const store = createViewStore(() => memoryStorage() as unknown as Storage);
+      store.getState().setQuality(next === "auto" ? "high" : "auto");
+      store.getState().markEffectsFailed();
+      expect(store.getState().effectsFailed).toBe(true);
+      store.getState().setQuality(next);
+      expect(store.getState().effectsFailed, next).toBe(false);
+      expect(store.getState().quality).toBe(next);
+    }
+  });
+
+  it("trocar a luz não tira a queda dos efeitos", () => {
+    const store = createViewStore(() => memoryStorage() as unknown as Storage);
+    store.getState().markEffectsFailed();
+    store.getState().setLighting("night");
+    expect(store.getState().effectsFailed).toBe(true);
+  });
+
+  it("sem armazenamento, a escolha vale na visita e não lança", () => {
+    const store = createViewStore(() => undefined);
+    expect(store.getState().quality).toBe("auto");
+    expect(() => store.getState().setQuality("low")).not.toThrow();
+    expect(store.getState().quality).toBe("low");
   });
 });

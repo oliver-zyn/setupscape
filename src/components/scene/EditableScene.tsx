@@ -11,6 +11,7 @@ import type { CameraViewId } from "./camera";
 import { CameraViewToggle } from "./CameraViewToggle";
 import { LabelProjector } from "./LabelProjector";
 import { LightingToggle } from "./LightingToggle";
+import { QualityMenu } from "./QualityMenu";
 import {
   buildSlotMarkers,
   isMarkerActive,
@@ -18,6 +19,7 @@ import {
   type LabelPoints,
 } from "./markers";
 import { SceneCanvas } from "./SceneCanvas";
+import { useSceneQuality } from "./scene-quality";
 import { SlotLabels } from "./SlotLabels";
 import { SlotMarkers } from "./SlotMarkers";
 
@@ -50,6 +52,9 @@ export function EditableScene({
   const products = useSceneStore((state) => state.products);
   const lighting = useViewStore((state) => state.lighting);
   const setLighting = useViewStore((state) => state.setLighting);
+  const setQuality = useViewStore((state) => state.setQuality);
+  const markEffectsFailed = useViewStore((state) => state.markEffectsFailed);
+  const quality = useSceneQuality();
   const assembled = useMemo(
     () => assembleScene(scene, (id) => products.get(id), manifest),
     [scene, products, manifest],
@@ -82,6 +87,8 @@ export function EditableScene({
         scene={scene}
         view={view}
         lighting={lighting}
+        quality={quality.settings}
+        onEffectsUnsupported={markEffectsFailed}
         manifest={manifest}
         items={assembled.items}
       >
@@ -96,6 +103,13 @@ export function EditableScene({
       </SceneCanvas>
       <CameraViewToggle value={view} onChange={onViewChange} />
       <LightingToggle value={lighting} onChange={setLighting} />
+      <QualityMenu
+        preference={quality.preference}
+        level={quality.level}
+        deviceLevel={quality.deviceLevel}
+        effectsFailed={quality.effectsFailed}
+        onChange={setQuality}
+      />
       <SlotLabels
         markers={markers}
         points={labelPoints}

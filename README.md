@@ -90,6 +90,58 @@ Limites desta versão, que dependem de credenciais que ainda não existem:
 - **Dados em arquivo.** Os adaptadores gravam JSON em `DATA_DIR` e servem a uma instância só. Para mais de uma instância ou para serverless, falta o adaptador de Postgres. As interfaces `SetupRepository`, `CatalogRepository`, `UserRepository`, `LoginTokenRepository` e `SessionRepository` já estão prontas para ele; a troca é feita nas fábricas de `src/lib/server/repositories.ts`.
 - **E-mail.** Não há envio real: o `MailSender` de desenvolvimento se recusa a rodar em produção. O adaptador de e-mail de verdade entra no mesmo lugar.
 
+## Desempenho
+
+A cena tem três níveis de qualidade, definidos em `src/lib/scene/quality.ts`:
+
+| | Alta | Média | Baixa |
+| --- | --- | --- | --- |
+| Pós-processamento | sim, MSAA 4x | sim, MSAA 2x | não (antisserrilhado do próprio canvas) |
+| Oclusão ambiente (N8AO, meia resolução) | sim | não | não |
+| Bloom nos emissivos (desfoque em mipmap) | 7 níveis | 5 níveis | não |
+| Mapa de sombra da luz principal | 1024 px | 512 px | não |
+| Sombras de contato (chão e tampo) | 512 e 256 px | 256 e 128 px | não |
+| Densidade de pixels máxima | 2 | 1,75 | 1,5 |
+| Vidro fosco do site | sim | sim | não (`--glass-filter: none` no `<html>`) |
+
+Alguns pontos valem para todos os níveis:
+
+- A cena só desenha quando algo pede (`frameloop="demand"`).
+- O mapa de sombra e as sombras de contato só são desenhados de novo quando a cena muda: uma peça entra, sai, se mexe ou termina de carregar. Trocar a vista ou a luz não redesenha as sombras (`src/lib/scene/scene-signature.ts`).
+- Com o pós-processamento, o canvas fica sem antisserrilhado próprio; ligar ou desligar o compositor recria o canvas.
+- O bloom segue a luz: de dia, o limiar fica acima do corpo claro das peças e da janela, e quase nada brilha; à noite, as telas, o RGB e a lâmpada ganham halo.
+- As sombras de contato liberam os alvos de desenho ao trocar de nível, então trocar várias vezes não vaza memória da GPU.
+
+**Escolha automática** (`chooseQualityLevel`, lida uma vez por página em `src/lib/scene/device-profile.ts`):
+
+- **Baixa:** sem WebGL; contexto que só abre sem `failIfMajorPerformanceCaveat`; renderer em software pelo `WEBGL_debug_renderer_info` (SwiftShader, llvmpipe, softpipe, Microsoft Basic Render Driver); até 2 núcleos (`hardwareConcurrency`); ou até 2 GB (`deviceMemory`).
+- **Média:** ponteiro grosso (`pointer: coarse`, celular e tablet); até 4 núcleos; menos de 8 GB; ou mais pixels físicos que uma tela 4K, contando a densidade até 2.
+- **Alta:** o resto.
+
+O que o navegador não informa não pesa na escolha. `prefers-reduced-motion` não muda o nível: só tira as animações.
+
+**Seletor.** A engrenagem abaixo de Dia/Noite abre "Qualidade: Automática / Alta / Média / Baixa", no editor e no `/s`. A opção Automática mostra o nível escolhido entre parênteses. A preferência fica no `localStorage` (`setupscape:qualidade-da-cena`).
+
+**Queda para a Baixa.** Se o navegador não desenha em alvos de ponto flutuante, a cena cai para a Baixa ao criar o canvas. Se a cena lança um erro ao montar com efeitos ligados (WebGL ou criação do compositor), o `SceneErrorBoundary` cai para a Baixa e monta a cena de novo. Só se a cena falhar também na Baixa aparece o aviso. Um erro dentro do laço de desenho (`useFrame`, `composer.render`) não chega ao boundary, porque o R3F roda o laço fora do React. A queda vale até a pessoa escolher outro nível no seletor.
+
+**Números medidos.** Medidos em `/s/Vitrine002` com 846 × 718 px de canvas e densidade 1, durante a troca de vista. O navegador era o Chrome headless com SwiftShader, que desenha na CPU. Os números só servem para comparar os níveis entre si e não representam uma GPU real.
+
+| Nível | Luz | Draw calls por quadro | Tempo de quadro (mediana, esperando a GPU) |
+| --- | --- | --- | --- |
+| Alta | dia | 79 | 676 ms |
+| Alta | noite | 79 | 637 ms |
+| Média | dia | 62 | 243 ms |
+| Média | noite | 62 | 254 ms |
+| Baixa | dia | 49 | 104 ms |
+| Baixa | noite | 49 | 115 ms |
+
+**Como medir num aparelho real.**
+
+1. Abra `/s/<slug>` e escolha o nível na engrenagem.
+2. No Chrome, abra DevTools > Performance e grave enquanto troca Frente/3/4 e Dia/Noite. O tempo de cada quadro aparece em "Frames".
+3. Para contar as draw calls, use a extensão Spector.js e capture um quadro.
+4. O `chrome://gpu` mostra qual renderer o automático viu.
+
 ## Testes
 
 `npm test` roda os testes de unidade (Vitest, ambiente Node). Eles cobrem:

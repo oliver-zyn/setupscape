@@ -1,18 +1,15 @@
 "use client";
 
-import { Canvas } from "@react-three/fiber";
-import { useEffect, useRef, type ReactNode } from "react";
-import { NeutralToneMapping } from "three";
-import type { EffectComposer as EffectComposerImpl } from "postprocessing";
+import { Canvas, type RootState } from "@react-three/fiber";
+import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { NeutralToneMapping, type WebGLRenderer } from "three";
+import type { BloomEffect, EffectComposer as EffectComposerImpl } from "postprocessing";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { findModel } from "@/lib/models/params";
 import { DESK } from "@/lib/scene/anchors";
 import type { AssembledItem } from "@/lib/scene/assembly";
-import {
-  FULL_LIGHTING_EFFECTS,
-  type LightingEffects,
-  type LightingMode,
-} from "@/lib/scene/lighting";
+import type { LightingMode, LightingPreset } from "@/lib/scene/lighting";
+import type { QualitySettings } from "@/lib/scene/quality";
 import type { Scene } from "@/lib/scene/schema";
 import { CAMERA_VIEWS, type CameraViewId } from "./camera";
 import { ContactShadowLayer } from "./ContactShadowLayer";
@@ -21,13 +18,16 @@ import { FixedCamera } from "./FixedCamera";
 import { SceneItems } from "./items/SceneItems";
 import { preloadModels } from "./models/gltf";
 import { Room } from "./Room";
-import { SceneComposerContext, SceneEffects } from "./SceneEffects";
+import { applyBloom, SceneComposerContext, SceneEffects } from "./SceneEffects";
 import { SceneLighting } from "./SceneLighting";
 
-/** Limita a densidade de pixels em telas de celular. */
-const DPR: [number, number] = [1, 2];
-/** Tom neutro: preserva as cores escolhidas na cena. Com o pós-processamento, o mesmo tom vai no fim dele. */
-const GL_OPTIONS = { toneMapping: NeutralToneMapping };
+/**
+ * Tom neutro: preserva as cores escolhidas na cena. Com o pós-processamento,
+ * o mesmo tom vai no fim dele, e o antisserrilhado é o MSAA do compositor (o
+ * do canvas não vale ali e dobraria o custo).
+ */
+const GL_WITH_COMPOSER = { toneMapping: NeutralToneMapping, antialias: false };
+const GL_DIRECT = { toneMapping: NeutralToneMapping, antialias: true };
 const CANVAS_STYLE = { position: "absolute", inset: 0 } as const;
 /** Mede só no redimensionamento: rolar a página não pede quadro com sombra. */
 const RESIZE_OPTIONS = { scroll: false } as const;
@@ -38,8 +38,10 @@ export interface SceneCanvasProps {
   view: CameraViewId;
   /** Luz de dia ou de noite; trocar mistura uma na outra. */
   lighting: LightingMode;
-  /** Efeitos caros que a qualidade pode desligar; por padrão, todos. */
-  effects?: LightingEffects;
+  /** O que o nível de qualidade liga (`QUALITY_SETTINGS`). */
+  quality: QualitySettings;
+  /** O navegador não desenha o pós-processamento: a cena deve cair para o baixo. */
+  onEffectsUnsupported: () => void;
   /** Manifesto dos GLBs lido no servidor; `null` deixa tudo em caixas. */
   manifest: ModelManifest | null;
   /** Peças escolhidas, montadas por `assembleScene` com o mesmo manifesto. */
@@ -50,15 +52,17 @@ export interface SceneCanvasProps {
 
 /**
  * A cena 3D somente leitura: quarto, mesa e peças lidos do objeto Scene, com
- * os modelos do manifesto, a luz de dia ou de noite, sombras e oclusão
- * ambiente. Os marcadores da edição e a captura do card entram por
- * `children`.
+ * os modelos do manifesto, a luz de dia ou de noite e os efeitos do nível de
+ * qualidade (sombras, oclusão ambiente, bloom). Os marcadores da edição e a
+ * captura do card entram por `children`. Ligar ou desligar o compositor
+ * refaz o canvas: o antisserrilhado do contexto WebGL só se escolhe ao criar.
  */
 export function SceneCanvas({
   scene,
   view,
   lighting,
-  effects = FULL_LIGHTING_EFFECTS,
+  quality,
+  onEffectsUnsupported,
   manifest,
   items,
   children,
@@ -66,6 +70,12 @@ export function SceneCanvas({
   const roomModel = findModel(manifest, scene.quarto.modelo);
   const deskModel = findModel(manifest, scene.mesa.modelo);
   const composerRef = useRef<EffectComposerImpl>(null);
+  const bloomRef = useRef<BloomEffect>(null);
+  const withComposer = quality.composer !== null;
+  const followLighting = useCallback(
+    (preset: LightingPreset) => applyBloom(bloomRef.current, preset.bloom),
+    [],
+  );
 
   useEffect(() => {
     preloadModels([roomModel, deskModel]);
@@ -73,17 +83,31 @@ export function SceneCanvas({
 
   return (
     <Canvas
+      key={withComposer ? "compositor" : "direto"}
       frameloop="demand"
-      shadows="percentage"
-      dpr={DPR}
-      gl={GL_OPTIONS}
+      shadows={quality.shadowMapSize > 0 ? "percentage" : false}
+      dpr={quality.dpr}
+      gl={withComposer ? GL_WITH_COMPOSER : GL_DIRECT}
       resize={RESIZE_OPTIONS}
       style={CANVAS_STYLE}
+      onCreated={
+        withComposer
+          ? (state: RootState) => {
+              if (!supportsComposer(state.gl)) onEffectsUnsupported();
+            }
+          : undefined
+      }
     >
       <FixedCamera view={CAMERA_VIEWS[view]} />
-      <SceneLighting mode={lighting} shadowMap={effects.shadowMap} />
-      {effects.contactShadows && (
+      <SceneLighting
+        mode={lighting}
+        shadowMapSize={quality.shadowMapSize}
+        onApply={followLighting}
+      />
+      {(quality.contactShadows || quality.shadowMapSize > 0) && (
         <ContactShadowLayer
+          contactShadows={quality.contactShadows}
+          shadowMapSize={quality.shadowMapSize}
           deskWidth={deskModel?.dimensions_m.x ?? DESK.width}
           deskDepth={deskModel?.dimensions_m.z ?? DESK.depth}
         />
@@ -91,11 +115,19 @@ export function SceneCanvas({
       <Room model={roomModel} wallColor={scene.quarto.cor_parede} />
       <Desk model={deskModel} frameColor={scene.mesa.cor} />
       <SceneItems items={items} />
-      <SceneEffects
-        ambientOcclusion={effects.ambientOcclusion}
-        composerRef={composerRef}
-      />
+      <SceneEffects settings={quality.composer} composerRef={composerRef} bloomRef={bloomRef} />
       <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>
     </Canvas>
+  );
+}
+
+/**
+ * O compositor desenha em alvos de ponto flutuante (meia precisão): sem a
+ * extensão que deixa desenhar neles, a tela sairia vazia sem erro nenhum.
+ */
+function supportsComposer(gl: WebGLRenderer): boolean {
+  return (
+    gl.extensions.has("EXT_color_buffer_float") ||
+    gl.extensions.has("EXT_color_buffer_half_float")
   );
 }

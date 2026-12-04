@@ -29,6 +29,12 @@ import {
 
 const { day, night } = LIGHTING_PRESETS;
 
+/** Luminância da cor em linear (Rec. 709), como o limiar do bloom mede. */
+function linearLuminance(hex: string): number {
+  const { r, g, b } = new Color(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 function namedMaterial(name: string): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ emissive: "#ffffff" });
   material.name = name;
@@ -123,6 +129,25 @@ describe("transição", () => {
     expect(lightingTransitionProgress(LIGHTING_TRANSITION_MS * 0.1)).toBeLessThan(0.1);
   });
 
+  it("o bloom quase some de dia e acende à noite só acima do corpo das peças", () => {
+    expect(day.bloom.intensity).toBeLessThan(night.bloom.intensity / 4);
+    // De dia, o limiar fica acima de uma superfície branca sob a luz principal.
+    expect(day.bloom.threshold).toBeGreaterThan(1.5);
+    expect(night.bloom.threshold).toBeLessThan(day.bloom.threshold);
+    // À noite, a lâmpada, o RGB e a tela passam do limiar, em luminância linear.
+    for (const kind of ["led", "rgb", "screen"] as const) {
+      const { color, intensity } = night.emissive[kind];
+      expect(linearLuminance(color) * intensity).toBeGreaterThan(night.bloom.threshold);
+    }
+    // De dia, nenhum emissivo (nem a janela clara) passa do limiar.
+    for (const { color, intensity } of Object.values(day.emissive)) {
+      expect(linearLuminance(color) * intensity).toBeLessThan(day.bloom.threshold);
+    }
+    // A janela da noite fica bem abaixo: escura, sem halo.
+    const window = night.emissive.window;
+    expect(linearLuminance(window.color) * window.intensity).toBeLessThan(night.bloom.threshold / 4);
+  });
+
   it("nos extremos devolve o próprio preset", () => {
     expect(mixPresets(day, night, 0)).toBe(day);
     expect(mixPresets(day, night, 1)).toBe(night);
@@ -139,6 +164,8 @@ describe("transição", () => {
       (day.emissive.screen.intensity + night.emissive.screen.intensity) / 2,
     );
     expect(half.glow.led.intensity).toBeCloseTo((day.glow.led.intensity + night.glow.led.intensity) / 2);
+    expect(half.bloom.intensity).toBeCloseTo((day.bloom.intensity + night.bloom.intensity) / 2);
+    expect(half.bloom.threshold).toBeCloseTo((day.bloom.threshold + night.bloom.threshold) / 2);
     expect(half.background).toBe(mixColor(day.background, night.background, 0.5));
     expect(half.background).not.toBe(day.background);
     expect(half.background).not.toBe(night.background);

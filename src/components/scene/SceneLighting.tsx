@@ -29,7 +29,6 @@ import { ProceduralEnvironment } from "./ProceduralEnvironment";
 const KEY_POSITION: Vec3 = [0.8, 3.6, 2.4];
 /** Preenchimento do lado da janela (esquerda), sem sombra. */
 const FILL_POSITION: Vec3 = [-3, 2.2, 2.6];
-const SHADOW_MAP_SIZE = 1024;
 /** Metade do lado da área com sombra: mesa, cadeira e extras do chão. */
 const SHADOW_EXTENT = 1.8;
 
@@ -59,8 +58,13 @@ interface Transition {
 
 interface SceneLightingProps {
   mode: LightingMode;
-  /** Falso desliga a sombra da luz principal (qualidade baixa). */
-  shadowMap: boolean;
+  /** Lado do mapa de sombra da luz principal; 0 desliga a sombra (qualidade baixa). */
+  shadowMapSize: number;
+  /**
+   * Recebe o estado de luz posto em cada quadro (o bloom do compositor segue
+   * a mesma mistura).
+   */
+  onApply?: (preset: LightingPreset) => void;
 }
 
 /**
@@ -68,9 +72,12 @@ interface SceneLightingProps {
  * reflexos procedurais e uma luz de brilho perto da tela, do RGB e da
  * luminária. Na troca entre dia e noite, mistura os dois estados em uma
  * animação curta, pedindo um quadro por vez; com menos movimento pedido pelo
- * sistema, troca direto. Os materiais `emissive_*` seguem a mesma mistura.
+ * sistema, troca direto. Os materiais `emissive_*` seguem a mesma mistura,
+ * e quem passa `onApply` recebe cada estado (o bloom). A luz principal é
+ * refeita quando o tamanho do mapa de sombra muda: o R3F libera o mapa
+ * antigo (o three.js não troca o tamanho de um mapa já criado).
  */
-export function SceneLighting({ mode, shadowMap }: SceneLightingProps) {
+export function SceneLighting({ mode, shadowMapSize, onApply }: SceneLightingProps) {
   const invalidate = useThree((state) => state.invalidate);
   const background = useRef<Color>(null);
   const ambient = useRef<HemisphereLight>(null);
@@ -114,6 +121,7 @@ export function SceneLighting({ mode, shadowMap }: SceneLightingProps) {
     applyLight(key.current, preset.key);
     applyLight(fill.current, preset.fill);
     scene.environmentIntensity = preset.environmentIntensity;
+    onApply?.(preset);
     glowSync.current ??= createGlowSyncState();
     applyGlowLights(scene, preset, glowSync.current, {
       screen: glowScreen.current,
@@ -127,10 +135,11 @@ export function SceneLighting({ mode, shadowMap }: SceneLightingProps) {
       <color ref={background} attach="background" args={BACKGROUND_ARGS} />
       <hemisphereLight ref={ambient} />
       <directionalLight
+        key={shadowMapSize}
         ref={key}
         position={KEY_POSITION}
-        castShadow={shadowMap}
-        shadow-mapSize={[SHADOW_MAP_SIZE, SHADOW_MAP_SIZE]}
+        castShadow={shadowMapSize > 0}
+        shadow-mapSize={[shadowMapSize, shadowMapSize]}
         shadow-camera-left={-SHADOW_EXTENT}
         shadow-camera-right={SHADOW_EXTENT}
         shadow-camera-top={SHADOW_EXTENT}

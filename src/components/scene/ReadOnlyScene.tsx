@@ -8,8 +8,10 @@ import { useViewStore } from "@/store/view-store";
 import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "./camera";
 import { CameraViewToggle } from "./CameraViewToggle";
 import { LightingToggle } from "./LightingToggle";
+import { QualityMenu } from "./QualityMenu";
 import { SceneCapture, type SceneSnapshot } from "./SceneCapture";
 import { SceneCanvas } from "./SceneCanvas";
+import { useSceneQuality } from "./scene-quality";
 
 export interface ReadOnlySceneProps {
   manifest: ModelManifest | null;
@@ -32,6 +34,9 @@ export function ReadOnlyScene({ manifest, onSnapshotReady }: ReadOnlySceneProps)
   const [view, setView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
   const lighting = useViewStore((state) => state.lighting);
   const setLighting = useViewStore((state) => state.setLighting);
+  const setQuality = useViewStore((state) => state.setQuality);
+  const markEffectsFailed = useViewStore((state) => state.markEffectsFailed);
+  const quality = useSceneQuality();
   const assembled = useMemo(
     () => assembleScene(scene, (id) => products.get(id), manifest),
     [scene, products, manifest],
@@ -43,6 +48,8 @@ export function ReadOnlyScene({ manifest, onSnapshotReady }: ReadOnlySceneProps)
         scene={scene}
         view={view}
         lighting={lighting}
+        quality={quality.settings}
+        onEffectsUnsupported={markEffectsFailed}
         manifest={manifest}
         items={assembled.items}
       >
@@ -50,6 +57,13 @@ export function ReadOnlyScene({ manifest, onSnapshotReady }: ReadOnlySceneProps)
       </SceneCanvas>
       <CameraViewToggle value={view} onChange={setView} />
       <LightingToggle value={lighting} onChange={setLighting} />
+      <QualityMenu
+        preference={quality.preference}
+        level={quality.level}
+        deviceLevel={quality.deviceLevel}
+        effectsFailed={quality.effectsFailed}
+        onChange={setQuality}
+      />
     </>
   );
 }
