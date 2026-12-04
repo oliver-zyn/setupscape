@@ -1,0 +1,196 @@
+import type { PublicProduct } from "@/lib/catalog/api";
+import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
+import type { Scene, SceneItem } from "@/lib/scene/schema";
+import { SLOTS } from "@/lib/scene/slots";
+import { shortSpecs } from "./specs";
+
+export type PartsGroupId = "pc" | "monitor" | "perifericos" | "cadeira" | "extras";
+
+interface PartsLineBase {
+  /** Chave estável da linha (serve de `key` no React). */
+  key: string;
+  /** Rótulo da categoria, de `CATEGORIES` ("Extra" se o extra não carregou). */
+  categoryLabel: string;
+  /** Unidades: monitores lado a lado ou o mesmo armazenamento repetido. */
+  quantity: number;
+}
+
+export interface ReadyPartsLine extends PartsLineBase {
+  status: "ready";
+  name: string;
+  brand: string;
+  /** De 0 a 3 specs curtos, já formatados em pt-BR. */
+  specs: readonly string[];
+  /** Cor escolhida na cena (`#rrggbb`), ou `null` se ficou a do produto. */
+  color: string | null;
+}
+
+/** Peça da cena que ainda não está no lookup. */
+export interface LoadingPartsLine extends PartsLineBase {
+  status: "loading";
+}
+
+export type PartsLine = ReadyPartsLine | LoadingPartsLine;
+
+export interface PartsGroup {
+  id: PartsGroupId;
+  label: string;
+  lines: readonly PartsLine[];
+}
+
+/** A peça pelo id, ou `undefined` se ainda não foi carregada. */
+export type ProductLookup = (produtoId: string) => PublicProduct | undefined;
+
+export const LOADING_TEXT = "carregando…";
+
+/** Uma peça da cena antes de olhar o catálogo. */
+interface PartEntry {
+  key: string;
+  produtoId: string;
+  /** Categoria que o lugar na cena pede; `null` nos extras (vem da peça). */
+  expected: CategoryId | null;
+  quantity: number;
+  color?: string;
+}
+
+type ItemOf<S extends SceneItem["slot"]> = Extract<SceneItem, { slot: S }>;
+
+/**
+ * A lista das peças escolhidas, agrupada para mostrar: PC (gabinete,
+ * processador, placa de vídeo, memória, armazenamento, fonte), Monitor,
+ * Periféricos, Cadeira e Extras. Grupos vazios ficam de fora. Sem preço nem
+ * link de loja: só o que a cena e o catálogo dizem.
+ */
+export function buildPartsList(scene: Scene, lookup: ProductLookup): PartsGroup[] {
+  const groups: { id: PartsGroupId; label: string; entries: PartEntry[] }[] = [
+    { id: "pc", label: "PC", entries: pcEntries(findItem(scene, "pc")) },
+    { id: "monitor", label: "Monitor", entries: monitorEntries(findItem(scene, "monitor")) },
+    {
+      id: "perifericos",
+      label: "Periféricos",
+      entries: [
+        ...colorableEntry(findItem(scene, "teclado"), "keyboard"),
+        ...colorableEntry(findItem(scene, "mouse"), "mouse"),
+      ],
+    },
+    { id: "cadeira", label: "Cadeira", entries: colorableEntry(findItem(scene, "cadeira"), "chair") },
+    { id: "extras", label: "Extras", entries: extraEntries(scene) },
+  ];
+  return groups
+    .filter((group) => group.entries.length > 0)
+    .map(({ id, label, entries }) => ({
+      id,
+      label,
+      lines: entries.map((entry) => toLine(entry, lookup)),
+    }));
+}
+
+/**
+ * A lista em texto simples, um grupo por bloco e uma peça por linha:
+ * "- Monitor: 2× Nome · Marca · 27\" · 2560 × 1440 · 165 Hz". Cena vazia
+ * devolve "".
+ */
+export function partsListAsText(groups: readonly PartsGroup[]): string {
+  return groups
+    .map((group) => [group.label, ...group.lines.map((line) => `- ${lineAsText(line)}`)].join("\n"))
+    .join("\n\n");
+}
+
+function lineAsText(line: PartsLine): string {
+  if (line.status === "loading") {
+    return `${line.categoryLabel}: ${LOADING_TEXT}`;
+  }
+  const quantity = line.quantity > 1 ? `${line.quantity}× ` : "";
+  const color = line.color ? [`cor ${line.color}`] : [];
+  const details = [line.brand, ...line.specs, ...color];
+  return `${line.categoryLabel}: ${quantity}${[line.name, ...details].join(" · ")}`;
+}
+
+function toLine(entry: PartEntry, lookup: ProductLookup): PartsLine {
+  const { key, quantity } = entry;
+  const product = lookup(entry.produtoId);
+  if (!product) {
+    const categoryLabel = entry.expected ? CATEGORIES[entry.expected].label : SLOTS.extra.label;
+    return { status: "loading", key, quantity, categoryLabel };
+  }
+  return {
+    status: "ready",
+    key,
+    quantity,
+    categoryLabel: CATEGORIES[product.categoria].label,
+    name: product.nome,
+    brand: product.marca,
+    specs: shortSpecs(product),
+    color: entry.color ?? null,
+  };
+}
+
+function findItem<S extends SceneItem["slot"]>(scene: Scene, slot: S): ItemOf<S> | undefined {
+  return scene.itens.find((item): item is ItemOf<S> => item.slot === slot);
+}
+
+function pcEntries(pc: ItemOf<"pc"> | undefined): PartEntry[] {
+  if (!pc) return [];
+  const { config } = pc;
+  return [
+    { key: "pc", produtoId: pc.produto_id, expected: "pc_case", quantity: 1, color: config.cor },
+    ...pcPartEntry("cpu", config.cpu),
+    ...pcPartEntry("gpu", config.gpu),
+    ...pcPartEntry("ram", config.ram),
+    ...countRepeated(config.armazenamento ?? []).map(([produtoId, quantity]) => ({
+      key: `pc:armazenamento:${produtoId}`,
+      produtoId,
+      expected: "storage" as const,
+      quantity,
+    })),
+    ...pcPartEntry("psu", config.fonte),
+  ];
+}
+
+function pcPartEntry(categoria: CategoryId, produtoId: string | undefined): PartEntry[] {
+  return produtoId
+    ? [{ key: `pc:${categoria}`, produtoId, expected: categoria, quantity: 1 }]
+    : [];
+}
+
+function monitorEntries(monitor: ItemOf<"monitor"> | undefined): PartEntry[] {
+  return monitor
+    ? [
+        {
+          key: "monitor",
+          produtoId: monitor.produto_id,
+          expected: "monitor",
+          quantity: monitor.quantidade,
+        },
+      ]
+    : [];
+}
+
+function colorableEntry(
+  item: ItemOf<"teclado" | "mouse" | "cadeira"> | undefined,
+  expected: CategoryId,
+): PartEntry[] {
+  return item
+    ? [{ key: item.slot, produtoId: item.produto_id, expected, quantity: 1, color: item.cor }]
+    : [];
+}
+
+function extraEntries(scene: Scene): PartEntry[] {
+  return scene.itens
+    .filter((item): item is ItemOf<"extra"> => item.slot === "extra")
+    .map((item, index) => ({
+      // Com a posição: uma cena vinda de fora pode repetir o mesmo extra.
+      key: `extra:${index}:${item.produto_id}`,
+      produtoId: item.produto_id,
+      expected: null,
+      quantity: 1,
+      color: item.cor,
+    }));
+}
+
+/** Ids na ordem da primeira aparição, com quantas vezes aparecem. */
+function countRepeated(ids: readonly string[]): [string, number][] {
+  const counts = new Map<string, number>();
+  for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return [...counts];
+}
