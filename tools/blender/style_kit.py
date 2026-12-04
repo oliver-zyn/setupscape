@@ -11,6 +11,13 @@ PALETA FINAL (hex em sRGB; convertida para linear ao entrar no Principled BSDF)
     screen_off    #0b0c0f   tela desligada
     accent        #3d5afe   detalhe (acento)
     glass_tint    #46546b   vidro fumê translúcido (com alfa GLASS_ALPHA, só em glass())
+    wall          #2b2d42   parede do quarto (cor padrão do paint_main de room_basic)
+    floor         #d6d1c7   chão do quarto (claro e neutro)
+    window_glass  #d3e3ee   vidro opaco claro da janela (sem transparência)
+    leaf_green    #4f9a66   folhagem da planta
+    soil          #3b2f29   terra do vaso
+    paper         #ece7dc   papel do pôster
+    coral         #e8735c   acento quente (arte do pôster)
 
 MATERIAIS
     Principled BSDF sem texturas, rugosidade 0,6 a 0,9, metal 0 a 0,2,
@@ -95,11 +102,20 @@ PALETTE = {
     "screen_off": "#0b0c0f",
     "accent": "#3d5afe",
     "glass_tint": "#46546b",
+    "wall": "#2b2d42",
+    "floor": "#d6d1c7",
+    "window_glass": "#d3e3ee",
+    "leaf_green": "#4f9a66",
+    "soil": "#3b2f29",
+    "paper": "#ece7dc",
+    "coral": "#e8735c",
 }
 GLASS_ALPHA = 0.3  # opacidade do vidro: o interior aparece escurecido pela cor glass_tint
 
 # Direção (no Blender) do centro do modelo até a câmera da prévia: 3/4 frente-direita, de cima.
 PREVIEW_VIEW = (0.9, -1.5, 0.85)
+# Direção (no Blender) de onde vem o sol da prévia: frente-esquerda, de cima.
+PREVIEW_SUN_FROM = (-0.55, -0.8, 1.3)
 
 CATEGORIES = (
     "desk",
@@ -1163,6 +1179,8 @@ def render_preview(
     view: Sequence[float] = PREVIEW_VIEW,
     rotation: Sequence[float] = (0.0, 0.0, 0.0),
     hide: Sequence[str] = (),
+    sun_from: Sequence[float] = PREVIEW_SUN_FROM,
+    camera_at: tuple[Sequence[float], Sequence[float], float] | None = None,
 ) -> str:
     """Render EEVEE pequeno, salvo em previews/<id>.png.
 
@@ -1170,6 +1188,12 @@ def render_preview(
     rotation: giro só da prévia (graus, Euler XYZ), por exemplo (0, 180, 0) para mostrar
     as ventoinhas de baixo da GPU. Chame depois de exportar: os objetos ficam girados.
     hide: nomes de objetos (partes part_*) que a prévia esconde, como o site faria.
+    sun_from: direção (Blender) de onde vem o sol; o quarto usa a frente-direita, aberta,
+    para as paredes não sombrearem o próprio quarto.
+    camera_at: (posição, alvo, fov vertical em graus) no sistema do site, para enxergar
+    pela câmera do site em vez de enquadrar sozinho (ignora view).
+    O chão da prévia fica rente ao ponto mais baixo dos objetos (z = 0 ou abaixo), para
+    não brigar com um chão que o modelo traz (o do quarto tem a face de cima em z = 0).
     """
     check_preview_names()
     os.makedirs(PREVIEWS_DIR, exist_ok=True)
@@ -1192,17 +1216,25 @@ def render_preview(
     cam_data.sensor_fit = "AUTO"
     camera = new_object(PREVIEW_CAMERA, cam_data, scene)
     helpers.append(camera)
-    direction = Vector(view).normalized()
-    _look_at(camera, -direction)
-    to_camera = camera.rotation_euler.to_matrix().transposed()
     width, height = resolution
-    tan_x = (cam_data.sensor_width / 2.0) / cam_data.lens * 0.88
-    tan_y = tan_x * height / width
-    distance = 0.0
-    for corner in itertools.product(*zip(low, high)):
-        p = to_camera @ (Vector(corner) - center)
-        distance = max(distance, p.z + abs(p.x) / tan_x, p.z + abs(p.y) / tan_y)
-    camera.location = center + direction * distance
+    if camera_at is None:
+        direction = Vector(view).normalized()
+        _look_at(camera, -direction)
+        to_camera = camera.rotation_euler.to_matrix().transposed()
+        tan_x = (cam_data.sensor_width / 2.0) / cam_data.lens * 0.88
+        tan_y = tan_x * height / width
+        distance = 0.0
+        for corner in itertools.product(*zip(low, high)):
+            p = to_camera @ (Vector(corner) - center)
+            distance = max(distance, p.z + abs(p.x) / tan_x, p.z + abs(p.y) / tan_y)
+        camera.location = center + direction * distance
+    else:
+        eye, target, fov = camera_at
+        camera.location = site_to_blender(eye)
+        _look_at(camera, site_to_blender(target) - camera.location)
+        cam_data.sensor_fit = "VERTICAL"
+        cam_data.angle_y = math.radians(fov)
+        distance = (site_to_blender(target) - camera.location).length + (high - low).length
     cam_data.clip_start = 0.01
     cam_data.clip_end = distance * 10.0
     scene.camera = camera
@@ -1212,12 +1244,13 @@ def render_preview(
     sun_data.angle = math.radians(18.0)
     sun = new_object(PREVIEW_SUN, sun_data, scene)
     helpers.append(sun)
-    _look_at(sun, -Vector((-0.55, -0.8, 1.3)).normalized())
+    _look_at(sun, -Vector(sun_from).normalized())
 
     backdrop = color("#d9dade")
     ground_mat = material(PREVIEW_GROUND, "#d9dade", roughness=0.9)
     ground = MeshBuilder()
-    ground.box((40.0, 40.0, 0.01), (0.0, 0.0, -0.005), ground_mat, drop=("-z",))
+    ground_top = min(0.0, low.z)
+    ground.box((40.0, 40.0, 0.01), (0.0, 0.0, ground_top - 0.005), ground_mat, drop=("-z",))
     helpers.append(ground.to_object(PREVIEW_GROUND, scene))
     _preview_world(scene, backdrop, 0.55)
 
@@ -1267,13 +1300,14 @@ def publish(
     rotation: Sequence[float] = (0.0, 0.0, 0.0),
     hide: Sequence[str] = (),
     base_id: str | None = None,
+    sun_from: Sequence[float] = PREVIEW_SUN_FROM,
 ) -> dict:
     """Exporta, confere e só então publica: GLB, entrada no manifesto e prévia.
 
     O GLB vai primeiro para public/models/<id>.tmp.glb. Se alguma conferência falhar
     (orçamento, tamanho, texturas, duas faces, id de outra categoria), o <id>.glb e o
-    manifesto anteriores ficam intactos e o temporário é apagado. view, rotation e hide
-    vão para render_preview (só mudam a prévia, nunca o GLB). Com preview, os nomes da
+    manifesto anteriores ficam intactos e o temporário é apagado. view, rotation, hide e
+    sun_from vão para render_preview (só mudam a prévia, nunca o GLB). Com preview, os nomes da
     prévia são conferidos antes de qualquer gravação (check_preview_names). base_id: o
     modelo-base de uma variante, registrado em variants.json junto com a entrada do manifesto.
     """
@@ -1318,7 +1352,9 @@ def publish(
     if base_id is not None and base_id != model_id:
         register_variant(model_id, base_id)
     preview_path = (
-        render_preview(model_id, objects, scene, view=view, rotation=rotation, hide=hide) if preview else None
+        render_preview(model_id, objects, scene, view=view, rotation=rotation, hide=hide, sun_from=sun_from)
+        if preview
+        else None
     )
     report = {"entry": entry, "nodes": info["nodes"], "extensions": info["extensions"], "blend": info["blend"]}
     print(json.dumps(report, indent=2))
@@ -1343,6 +1379,7 @@ class ModelSpec:
     preview_view: tuple[float, float, float] = PREVIEW_VIEW
     preview_rotation: tuple[float, float, float] = (0.0, 0.0, 0.0)
     preview_hide: tuple[str, ...] = ()  # partes que a prévia esconde (ex.: part_side_panel)
+    preview_sun_from: tuple[float, float, float] = PREVIEW_SUN_FROM  # de onde vem o sol da prévia
 
     def __post_init__(self) -> None:
         require_snake_case(self.model_id)
@@ -1461,4 +1498,5 @@ def run(
         rotation=spec.preview_rotation,
         hide=spec.preview_hide,
         base_id=spec.model_id,
+        sun_from=spec.preview_sun_from,
     )

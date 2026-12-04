@@ -8,9 +8,16 @@ socket_extra da mesa é um só e está com a luminária. O gabinete aparece com 
 (part_glass_panel) e sem a tampa sólida (part_side_panel), para a GPU aparecer.
 Serve para conferir se os modelos parecem da mesma família.
 
+O quarto room_basic entra na origem da mesa, a planta plant_small no encaixe do chão
+(0,85, 0, -0,10) com a escala 1,4 do catálogo e o pôster poster_frame no encaixe da
+parede (-0,50, 1,30, -0,32), afastado metade da profundidade, como o site fará. Sem
+--view, a prévia sai pela câmera 3/4 do site (CAMERA_3_4) com o sol pela frente-direita
+(os lados abertos do quarto); com --view, enquadra o conjunto inteiro nessa direção.
+
 Cada modelo mantém o próprio paint_main (com a cor e o acabamento padrão dele):
 o material compartilhado é copiado por modelo só nesta cena de prévia. Com --color,
-todas as cópias recebem essa cor (por exemplo body_light), sem mudar o acabamento.
+todas as cópias recebem essa cor (por exemplo body_light), sem mudar o acabamento;
+só a parede do quarto fica sempre na cor padrão dela.
 
 Saída: tools/blender/previews/<--name>.png (padrão pilot_set.png), 1200 x 900. O
 --name nunca pode ser id de modelo (planejado, com script ou no manifesto), para não
@@ -55,10 +62,19 @@ PLACEMENTS = (
     ("gpu_3fan", "pc_case_mid", "socket_gpu", -90.0),
     ("chair_gaming", DESK_ID, "socket_chair", 180.0),
 )
+# Peças fora da mesa, no sistema do site: (modelo, posição da origem, escala uniforme).
+ROOM_ID = "room_basic"
+POSTER_DEPTH = 0.02  # poster_frame: a origem fica no meio da profundidade
+ROOM_PLACEMENTS = (
+    ("plant_small", (0.85, 0.0, -0.10), 1.4),
+    ("poster_frame", (-0.50, 1.30, -0.32 + POSTER_DEPTH / 2.0), 1.0),
+)
 HIDDEN_PARTS = ("part_side_panel",)
-# 3/4 pela frente-esquerda e um pouco mais alto que as prévias individuais, para a
-# cadeira não esconder o tampo e o vidro do gabinete aparecer.
-DEFAULT_VIEW = (-0.8, -1.4, 1.15)
+# Câmera 3/4 do site (three.js): posição, alvo e fov vertical em graus. Fonte: preset
+# tres_quartos de src/components/scene/camera.ts (copiar de lá se mudar).
+CAMERA_3_4 = ((2.1, 1.8, 2.75), (-0.08, 0.74, 0.12), 40.0)
+# Sol pela frente-direita, os lados abertos do quarto (as paredes não sombreiam a mesa).
+SUN_FROM = (0.7, -0.9, 1.4)
 # Maior que as prévias individuais (800 x 600), para a GPU aparecer pelo vidro.
 RESOLUTION = (1200, 900)
 
@@ -84,9 +100,14 @@ def build_model(model_id: str, scene: bpy.types.Scene, paint_color: str | None) 
     return objects
 
 
-def place(objects: Sequence[bpy.types.Object], socket: bpy.types.Object, turn_degrees: float) -> None:
-    """Leva os objetos (montados na origem) até o encaixe, girando em torno do eixo vertical."""
-    matrix = Matrix.Translation(socket.location) @ Matrix.Rotation(math.radians(turn_degrees), 4, "Z")
+def place(objects: Sequence[bpy.types.Object], location, turn_degrees: float = 0.0, scale: float = 1.0) -> None:
+    """Leva os objetos (montados na origem) até location (Blender), girando em torno do
+    eixo vertical e escalando por igual."""
+    matrix = (
+        Matrix.Translation(location)
+        @ Matrix.Rotation(math.radians(turn_degrees), 4, "Z")
+        @ Matrix.Diagonal((scale, scale, scale, 1.0))
+    )
     for obj in objects:
         # matrix_basis (sem pai, é a posição no mundo): matrix_world de objeto recém-criado
         # só é atualizada na próxima avaliação da cena.
@@ -99,9 +120,10 @@ def make_parser() -> sk.ArgumentParser:
         "--view",
         type=float,
         nargs=3,
-        default=DEFAULT_VIEW,
+        default=None,
         metavar=("X", "Y", "Z"),
-        help="direção do centro do conjunto até a câmera, no Blender (Z para cima, frente -Y)",
+        help="direção do centro do conjunto até a câmera, no Blender (Z para cima, frente -Y); "
+        "sem ela, a câmera 3/4 do site",
     )
     parser.add_argument(
         "--color",
@@ -129,19 +151,25 @@ def main(argv: Sequence[str] | None = None) -> str | None:
     check_name(args.name)
     sk.check_preview_names()  # antes de limpar a cena de trabalho
     scene = sk.build_scene()
+    objects = build_model(ROOM_ID, scene, None)  # a parede fica na cor dela, mesmo com --color
     desk = build_model(DESK_ID, scene, args.color)
-    objects = list(desk)
+    objects.extend(desk)
     sockets = {DESK_ID: {obj.name: obj for obj in desk if obj.name.startswith("socket_")}}
     for model_id, host_id, socket_name, turn in PLACEMENTS:
         host_sockets = sockets.get(host_id, {})
         if socket_name not in host_sockets:
             raise RuntimeError(f"{host_id} não tem o encaixe {socket_name}")
         parts = build_model(model_id, scene, args.color)
-        place(parts, host_sockets[socket_name], turn)
+        place(parts, host_sockets[socket_name].location, turn)
         sockets[model_id] = {obj.name: obj for obj in parts if obj.name.startswith("socket_")}
         objects.extend(parts)
+    for model_id, position, scale in ROOM_PLACEMENTS:
+        parts = build_model(model_id, scene, args.color)
+        place(parts, sk.site_to_blender(position), scale=scale)
+        objects.extend(parts)
     scene.view_layers[0].update()
-    path = sk.render_preview(args.name, objects, scene, RESOLUTION, view=tuple(args.view), hide=HIDDEN_PARTS)
+    view = {"camera_at": CAMERA_3_4} if args.view is None else {"view": tuple(args.view)}
+    path = sk.render_preview(args.name, objects, scene, RESOLUTION, hide=HIDDEN_PARTS, sun_from=SUN_FROM, **view)
     print(path)
     return path
 

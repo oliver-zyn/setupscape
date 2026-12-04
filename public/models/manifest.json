@@ -220,6 +220,66 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "room_basic",
+      "file": "room_basic.glb",
+      "category": "room",
+      "triangles": 96,
+      "size_kb": 5.0,
+      "dimensions_m": {
+        "x": 4.1,
+        "y": 2.85,
+        "z": 4.1
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": [
+          "part_window"
+        ]
+      },
+      "sockets": []
+    },
+    {
+      "id": "poster_frame",
+      "file": "poster_frame.glb",
+      "category": "poster",
+      "triangles": 104,
+      "size_kb": 6.7,
+      "dimensions_m": {
+        "x": 0.3,
+        "y": 0.42,
+        "z": 0.02
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "plant_small",
+      "file": "plant_small.glb",
+      "category": "plant",
+      "triangles": 638,
+      "size_kb": 9.1,
+      "dimensions_m": {
+        "x": 0.24,
+        "y": 0.241,
+        "z": 0.245
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x",
+          "y",
+          "z"
+        ],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }
