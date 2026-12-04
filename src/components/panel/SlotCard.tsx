@@ -97,7 +97,10 @@ interface SlotOptionsProps {
   name: string;
 }
 
-/** Ajustes do item: quantidade no monitor, cor nos que aceitam. */
+/**
+ * Ajustes do item: quantidade no monitor, cor nos que aceitam (no PC, a do
+ * gabinete). As peças de dentro do PC têm cartões próprios (`PcConfig`).
+ */
 function SlotOptions({ item, product, name }: SlotOptionsProps) {
   const setMonitorQuantity = useSceneStore((state) => state.setMonitorQuantity);
   const setSlotColor = useSceneStore((state) => state.setSlotColor);
@@ -105,6 +108,7 @@ function SlotOptions({ item, product, name }: SlotOptionsProps) {
   switch (item.slot) {
     case "monitor":
       return <MonitorQuantityPicker value={item.quantidade} onChange={setMonitorQuantity} />;
+    case "pc":
     case "teclado":
     case "mouse":
     case "cadeira": {
@@ -112,7 +116,7 @@ function SlotOptions({ item, product, name }: SlotOptionsProps) {
       return (
         <ColorPicker
           legend={`Cor ${slot === "cadeira" ? "da" : "do"} ${name}`}
-          value={item.cor ?? null}
+          value={(item.slot === "pc" ? item.config.cor : item.cor) ?? null}
           original={originalItemColor(product)}
           swatches={ITEM_SWATCHES}
           onChange={(cor) => setSlotColor(slot, cor)}
@@ -120,10 +124,6 @@ function SlotOptions({ item, product, name }: SlotOptionsProps) {
         />
       );
     }
-    case "pc":
-      // T20: o painel de configuração do PC (processador, placa de vídeo,
-      // memória, armazenamento, fonte e cor do gabinete) entra aqui.
-      return null;
     case "extra":
       return null;
   }

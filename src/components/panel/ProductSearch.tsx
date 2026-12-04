@@ -2,8 +2,9 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { PublicProduct } from "@/lib/catalog/api";
-import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
+import type { CategoryId } from "@/lib/catalog/categories";
 import { MAX_SEARCH_TEXT_LENGTH } from "@/lib/catalog/repository";
+import { categoryName } from "@/lib/panel/categories";
 import { editErrorMessage } from "@/lib/panel/errors";
 import { CategoryTabs, categoryTabId } from "./CategoryTabs";
 import panel from "./panel.module.css";
@@ -103,7 +104,7 @@ export function ProductSearch({
         aria-labelledby={hasTabs ? categoryTabId(id, categoria) : undefined}
       >
         <label htmlFor={ids.input} className={styles.label}>
-          Buscar {CATEGORIES[categoria].label.toLowerCase()}
+          Buscar {categoryName(categoria)}
         </label>
         <input
           ref={inputRef}

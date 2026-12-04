@@ -139,6 +139,14 @@
   cursor: progress;
 }
 
+/* Bloqueado (ex.: limite de armazenamento): continua focável, sem cara de ação. */
+.button[aria-disabled="true"] {
+  border-color: var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
 .button:focus-visible,
 .secondaryButton:focus-visible,
 .textButton:focus-visible {

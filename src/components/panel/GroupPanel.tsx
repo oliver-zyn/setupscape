@@ -1,6 +1,7 @@
 import type { SLOT_GROUPS } from "@/lib/scene/slots";
 import { ExtrasCard } from "./ExtrasCard";
 import panel from "./panel.module.css";
+import { PcConfig } from "./PcConfig";
 import { SlotCard } from "./SlotCard";
 
 interface GroupPanelProps {
@@ -8,7 +9,7 @@ interface GroupPanelProps {
   productsLoading: boolean;
 }
 
-/** Um cartão por slot do grupo; os extras têm cartão próprio. */
+/** Um cartão por slot do grupo; os extras têm cartão próprio e o PC, um por peça. */
 export function GroupPanel({ group, productsLoading }: GroupPanelProps) {
   return (
     <div className={panel.cards}>
@@ -24,6 +25,7 @@ export function GroupPanel({ group, productsLoading }: GroupPanelProps) {
           />
         ),
       )}
+      {group.id === "pc" && <PcConfig productsLoading={productsLoading} />}
     </div>
   );
 }
