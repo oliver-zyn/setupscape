@@ -26,6 +26,13 @@ export const MODEL_AXES = ["x", "y", "z"] as const;
 
 export type ModelAxis = (typeof MODEL_AXES)[number];
 
+/**
+ * Faixa de escala por eixo aceita pelo catálogo (`params_3d.escala`) e
+ * aplicada pelo site. Mais que isso deforma os modelos-base.
+ */
+export const SCALE_MIN = 0.25;
+export const SCALE_MAX = 4;
+
 /** Pasta pública dos GLBs e do manifesto. */
 export const MODELS_BASE_URL = "/models/";
 

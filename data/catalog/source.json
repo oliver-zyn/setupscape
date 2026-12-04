@@ -14,6 +14,7 @@
     "Campos reduzidos ao id (o opendb_id da base, mantido para rastrear a origem), nome, marca e poucas especificações por categoria; sem part numbers, códigos de barras, links de fabricante nem anúncios de lojas.",
     "Nomes sem símbolos ™ ® ©; nomes de anúncio (mais de 90 caracteres), kits e recondicionados descartados.",
     "Nomes de gabinete encurtados: sai a descrição depois de \"with\" (painel lateral, portas e às vezes a cor, que ficam nas especificações); quando dois gabinetes ficam com o mesmo nome, o painel lateral ou a cor que os diferencia entra entre parênteses.",
+    "GPUs e monitores com o mesmo nome e cores diferentes ganham a cor entre parênteses.",
     "Registros com o mesmo nome e as mesmas variantes aparecem uma vez (fica o de mais especificações).",
     "Parâmetros 3D (modelo-base, cor, escala, painel de vidro) derivados dos dados da peça.",
     "Correções manuais de data/catalog/overrides.json aplicadas por cima."
@@ -67,15 +68,15 @@
     },
     "gpu": {
       "lidos": 3837,
-      "importados": 2627,
-      "filtrados": 1199,
+      "importados": 2631,
+      "filtrados": 1195,
       "invalidos": 11,
       "corrigidos": 0,
       "excluidos": 0,
       "motivos_filtro": {
         "geração antiga ou linha profissional": 1125,
         "nome de anúncio (longo demais)": 43,
-        "nome repetido": 31
+        "nome repetido": 27
       },
       "motivos_invalido": {
         "campo ausente ou inválido: memory": 10,
@@ -143,8 +144,8 @@
     },
     "monitor": {
       "lidos": 3851,
-      "importados": 1495,
-      "filtrados": 1938,
+      "importados": 1523,
+      "filtrados": 1910,
       "invalidos": 418,
       "corrigidos": 0,
       "excluidos": 0,
@@ -152,7 +153,7 @@
         "abaixo de 144 Hz": 1538,
         "tela fora de 23 a 49 polegadas": 344,
         "nome de anúncio (longo demais)": 3,
-        "nome repetido": 53
+        "nome repetido": 25
       },
       "motivos_invalido": {
         "campo ausente ou inválido: refresh_rate": 320,

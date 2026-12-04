@@ -2,8 +2,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import * as z from "zod";
 import manifestJson from "../../../public/models/manifest.json";
+import type { ModelAxis } from "../models/contract";
+import { parseModelManifest } from "../models/manifest";
 import { IMPORTED_CATEGORY_IDS } from "./categories";
 import {
   CATALOG_DIR,
@@ -17,7 +18,7 @@ import {
 import { FILTER_DESCRIPTION } from "./filters";
 import { CatalogSourceSchema, GENERATED_FILE_NOTE, total } from "./importer";
 import { PLANNED_MODEL_IDS } from "./models3d";
-import { OPENDB_COMMIT, OPENDB_LICENSE } from "./opendb";
+import { OPENDB_COMMIT, OPENDB_LICENSE, OPENDB_LICENSE_CHANGE_DATE } from "./opendb";
 import { OverridesFileSchema } from "./overrides";
 import { CatalogFileSchema, type Product } from "./product";
 
@@ -47,19 +48,13 @@ function loadProducts(name: string): Product[] {
   return loadFile(name).produtos;
 }
 
-/** Só o que o catálogo precisa conferir no manifesto do modelador. */
-const ManifestSchema = z.object({
-  models: z.array(
-    z.object({
-      id: z.string(),
-      params: z.object({
-        scale_axes: z.array(z.enum(["x", "y", "z"])),
-        parts: z.array(z.string()),
-      }),
-    }),
-  ),
-});
-const manifest = ManifestSchema.parse(manifestJson);
+function loadManifest() {
+  const parsed = parseModelManifest(manifestJson);
+  if (!parsed.ok) throw new Error(`public/models/manifest.json inválido: ${parsed.error}`);
+  return parsed.manifest;
+}
+
+const manifest = loadManifest();
 const manifestParams = new Map(manifest.models.map((model) => [model.id, model.params]));
 
 const knownModels = new Set<string>([
@@ -102,7 +97,7 @@ describe("data/catalog", () => {
           product.modelo_3d_id === null ? undefined : manifestParams.get(product.modelo_3d_id);
         if (!params) continue;
         for (const axis of Object.keys(product.params_3d.escala ?? {})) {
-          if (!params.scale_axes.includes(axis as "x" | "y" | "z")) {
+          if (!params.scale_axes.includes(axis as ModelAxis)) {
             problems.push(`${product.id}: eixo ${axis} fora de scale_axes de ${product.modelo_3d_id}`);
           }
         }
@@ -153,7 +148,7 @@ describe("data/catalog", () => {
   it("source.json registra o commit fixo ODC-By e as contagens", () => {
     const source = CatalogSourceSchema.parse(readJson(SOURCE_FILE));
     expect(source.commit).toBe(OPENDB_COMMIT);
-    expect(source.data_commit < "2026-10-05").toBe(true);
+    expect(source.data_commit < OPENDB_LICENSE_CHANGE_DATE).toBe(true);
     expect(source.licenca).toEqual({ nome: OPENDB_LICENSE.name, url: OPENDB_LICENSE.url });
     for (const category of IMPORTED_CATEGORY_IDS) {
       expect(source.contagens[category].importados).toBe(loadProducts(importedFileName(category)).length);

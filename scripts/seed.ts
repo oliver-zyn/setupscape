@@ -31,7 +31,7 @@ import {
   OPENDB_REPOSITORY,
 } from "../src/lib/catalog/opendb";
 import { OverridesFileSchema, applyOverrides } from "../src/lib/catalog/overrides";
-import { CatalogFileSchema, type Product } from "../src/lib/catalog/product";
+import { CatalogFileSchema, type Product, UUID_PATTERN } from "../src/lib/catalog/product";
 import { checkoutProblem } from "./opendb-checkout";
 import { opendbDir } from "./paths";
 
@@ -46,14 +46,13 @@ import { opendbDir } from "./paths";
  * gravar o primeiro arquivo.
  */
 
-const RECORD_FILE_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.json$/i;
-
 export const CHANGES: readonly string[] = [
   "Só as categorias usadas pelo site: gabinete, CPU, GPU, RAM, armazenamento, fonte, monitor, teclado, mouse, cadeira e headset.",
   "Filtro por categoria para manter o catálogo pequeno e atual (veja filtros).",
   "Campos reduzidos ao id (o opendb_id da base, mantido para rastrear a origem), nome, marca e poucas especificações por categoria; sem part numbers, códigos de barras, links de fabricante nem anúncios de lojas.",
   "Nomes sem símbolos ™ ® ©; nomes de anúncio (mais de 90 caracteres), kits e recondicionados descartados.",
   'Nomes de gabinete encurtados: sai a descrição depois de "with" (painel lateral, portas e às vezes a cor, que ficam nas especificações); quando dois gabinetes ficam com o mesmo nome, o painel lateral ou a cor que os diferencia entra entre parênteses.',
+  "GPUs e monitores com o mesmo nome e cores diferentes ganham a cor entre parênteses.",
   "Registros com o mesmo nome e as mesmas variantes aparecem uma vez (fica o de mais especificações).",
   "Parâmetros 3D (modelo-base, cor, escala, painel de vidro) derivados dos dados da peça.",
   "Correções manuais de data/catalog/overrides.json aplicadas por cima.",
@@ -83,10 +82,16 @@ function readJson(file: string, root: string): unknown {
   }
 }
 
+const RECORD_EXTENSION = ".json";
+
+function isRecordFileName(name: string): boolean {
+  return name.endsWith(RECORD_EXTENSION) && UUID_PATTERN.test(name.slice(0, -RECORD_EXTENSION.length));
+}
+
 /** Arquivos comuns `<uuid>.json` da pasta; links e nomes estranhos são ignorados. */
 function* readSources(dir: string): Generator<RawSource> {
   const names = readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && RECORD_FILE_NAME.test(entry.name))
+    .filter((entry) => entry.isFile() && isRecordFileName(entry.name))
     .map((entry) => entry.name)
     .sort();
   for (const name of names) {

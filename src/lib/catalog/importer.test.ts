@@ -239,7 +239,7 @@ describe("applyOverrides: casos de borda", () => {
   });
 
   it.each([
-    ["escala fora de 0,1 a 5", { params_3d: { escala: { x: 10 } } }],
+    ["escala fora de 0,25 a 4", { params_3d: { escala: { x: 4.01 } } }],
     ["id de modelo inválido", { modelo_3d_id: "Monitor 27" }],
     ["nome longo demais", { nome: "x".repeat(201) }],
     ["spec com objeto", { specs: { medidas: { a: 1 } } }],
@@ -311,6 +311,44 @@ describe("importCategory: gabinetes com o mesmo nome depois de cortar o 'with'",
     const { products } = importCategory("pc_case", [source(northXl(ID_A, "Mesh", false))]);
     expect(products.map((p) => p.nome)).toEqual(["Fractal Design North XL ATX Full Tower Black"]);
   });
+});
+
+describe("importCategory: GPUs e monitores com o mesmo nome e cores diferentes", () => {
+  const ID_D = "00000000-0000-4000-8000-00000000000d";
+  const records = {
+    gpu: { ...fixtures.gpu[0], metadata: { name: "Placa X 12GB", manufacturer: "Exemplo" } },
+    monitor: { ...fixtures.monitor[0], metadata: { name: 'Monitor X 27"', manufacturer: "Exemplo" } },
+  };
+
+  it.each(["gpu", "monitor"] as const)(
+    "%s: cada cor vira uma peça com a cor no nome; a mesma cor repetida é juntada",
+    (category) => {
+      const record = (id: string, color: string[]) => source({ ...records[category], opendb_id: id, color });
+      const base = records[category].metadata.name;
+      const { products, report } = importCategory(category, [
+        record(ID_A, ["BLACK"]),
+        record(ID_B, ["WHITE"]),
+        record(ID_C, ["BLACK"]),
+      ]);
+      expect(products.map((p) => [p.nome, p.params_3d.cor])).toEqual([
+        [`${base} (Black)`, "#1e1f24"],
+        [`${base} (White)`, "#f1f1f1"],
+      ]);
+      expect(products[0]?.id).toBe(ID_A);
+      expect(report).toMatchObject({ lidos: 3, importados: 2, filtrados: { [DUPLICATE_NAME_REASON]: 1 } });
+    },
+  );
+
+  it.each(["gpu", "monitor"] as const)(
+    "%s: registro sem cor reconhecida fica com o nome da base ao lado da variante com cor",
+    (category) => {
+      const record = (id: string, color: string[]) => source({ ...records[category], opendb_id: id, color });
+      const base = records[category].metadata.name;
+      const { products, report } = importCategory(category, [record(ID_A, []), record(ID_D, ["BLACK"])]);
+      expect(products.map((p) => p.nome)).toEqual([base, `${base} (Black)`]);
+      expect(report.filtrados).toEqual({});
+    },
+  );
 });
 
 describe("importCategory: arquivo grande demais", () => {

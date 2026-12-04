@@ -27,7 +27,6 @@ type ErrorOutput = "inherit" | "pipe";
  */
 export function git(dir: string, args: readonly string[], errors: ErrorOutput = "pipe"): string {
   return execFileSync("git", ["--git-dir", path.join(dir, ".git"), "--work-tree", dir, ...args], {
-    cwd: dir,
     encoding: "utf8",
     stdio: ["ignore", "pipe", errors],
   });

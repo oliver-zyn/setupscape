@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { UUID_PATTERN } from "./product";
 
 /**
  * Schemas dos registros da buildcores-open-db, só com os campos que o
@@ -15,7 +16,7 @@ const OptionalStringList = optional(z.array(z.string()));
 const RawBaseSchema = z.object({
   opendb_id: z
     .string()
-    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+    .regex(UUID_PATTERN)
     .transform((id) => id.toLowerCase()),
   metadata: z.object({
     name: z.string(),

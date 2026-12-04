@@ -32,8 +32,6 @@ export const OverridesFileSchema = z.strictObject({
   overrides: z.record(ImportedIdSchema, ProductOverrideSchema),
 });
 
-export type OverridesFile = z.infer<typeof OverridesFileSchema>;
-
 export interface OverridesResult {
   products: Product[];
   applied: string[];

@@ -77,6 +77,68 @@ describe("labelVariants", () => {
     expect(backward).toEqual(forward);
   });
 
+  it.each(["gpu", "monitor"] as const)(
+    "%s: cores diferentes com o mesmo nome ganham a cor; cores iguais continuam juntas",
+    (categoria) => {
+      const piece = (id: string, cor: string): Product => ({
+        ...pcCase(id, "Peça X", undefined, cor),
+        categoria,
+        modelo_3d_id: null,
+      });
+      const products = [piece("1", BLACK), piece("2", WHITE), piece("3", BLACK)];
+      expect(names(labelVariants(categoria, products))).toEqual([
+        "Peça X (Black)",
+        "Peça X (White)",
+        "Peça X (Black)",
+      ]);
+    },
+  );
+
+  describe.each(["gpu", "monitor"] as const)("%s: casos de borda da cor", (categoria) => {
+    const piece = (id: string, nome: string, cor?: string): Product => ({
+      ...pcCase(id, nome, undefined, cor),
+      categoria,
+      modelo_3d_id: null,
+    });
+
+    it("todas com a mesma cor continuam com o mesmo nome (a deduplicação junta)", () => {
+      const products = [piece("1", "Peça X", BLACK), piece("2", "PEÇA X", BLACK), piece("3", "Peça X", BLACK)];
+      expect(labelVariants(categoria, products)).toEqual(products);
+    });
+
+    it("todas sem cor continuam com o mesmo nome", () => {
+      const products = [piece("1", "Peça X"), piece("2", "Peça X")];
+      expect(labelVariants(categoria, products)).toEqual(products);
+    });
+
+    it("cor ausente fica sem rótulo e as com cor ganham a cor", () => {
+      const products = [piece("1", "Peça X", BLACK), piece("2", "Peça X"), piece("3", "Peça X", WHITE)];
+      expect(names(labelVariants(categoria, products))).toEqual([
+        "Peça X (Black)",
+        "Peça X",
+        "Peça X (White)",
+      ]);
+    });
+
+    it("maiúsculas no nome não separam o grupo e o nome original é mantido", () => {
+      const products = [piece("1", "Peça X", BLACK), piece("2", "PEÇA X", WHITE)];
+      expect(names(labelVariants(categoria, products))).toEqual(["Peça X (Black)", "PEÇA X (White)"]);
+    });
+
+    it("peça sozinha com cor não ganha rótulo", () => {
+      const products = [piece("1", "Peça X", BLACK), piece("2", "Peça Y", WHITE)];
+      expect(labelVariants(categoria, products)).toEqual(products);
+    });
+
+    it("não muda id, cor nem outros campos, só o nome", () => {
+      const products = [piece("1", "Peça X", BLACK), piece("2", "Peça X", WHITE)];
+      const labeled = labelVariants(categoria, products);
+      labeled.forEach((product, index) => {
+        expect({ ...product, nome: products[index]?.nome }).toEqual(products[index]);
+      });
+    });
+  });
+
   it("outras categorias não mudam de nome", () => {
     const mouse = (id: string, cor: string): Product => ({
       ...pcCase(id, "Mouse X", undefined, cor),

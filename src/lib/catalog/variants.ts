@@ -5,18 +5,23 @@ import { PRODUCT_NAME_MAX, type Product } from "./product";
 /**
  * Registros diferentes da base podem chegar com o mesmo nome: o nome de
  * gabinete perde a descrição depois de "with" (painel, portas e às vezes a cor)
- * e a própria base repete nomes. Sem um diferencial no nome, a deduplicação
- * juntaria o gabinete de vidro com o de malha.
+ * e a própria base repete nomes, como as cores de uma mesma GPU ou monitor.
+ * Sem um diferencial no nome, a deduplicação juntaria o gabinete de vidro com
+ * o de malha, ou a GPU preta com a branca.
  *
  * Para cada categoria, os atributos que distinguem variantes e aparecem no site.
  */
 type VariantAttributes = (product: Product) => ReadonlyArray<string | undefined>;
+
+const colorOnly: VariantAttributes = (product) => [colorNameFromHex(product.params_3d.cor)];
 
 const VARIANT_ATTRIBUTES: Partial<Record<ImportedCategoryId, VariantAttributes>> = {
   pc_case: (product) => [
     textSpec(product.specs.painel_lateral),
     colorNameFromHex(product.params_3d.cor),
   ],
+  gpu: colorOnly,
+  monitor: colorOnly,
 };
 
 function textSpec(value: Product["specs"][string] | undefined): string | undefined {

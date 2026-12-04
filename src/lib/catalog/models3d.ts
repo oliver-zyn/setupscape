@@ -25,7 +25,7 @@ export const PLANNED_MODEL_IDS = [
 export const GPU_BASE_LENGTH_MM = 300;
 
 /** Tela de `monitor_27_flat`: 27" em 16:9. */
-export const MONITOR_BASE_DIAGONAL_IN = 27;
+const MONITOR_BASE_DIAGONAL_IN = 27;
 const MONITOR_BASE_ASPECT = { width: 16, height: 9 } as const;
 
 export const KEYBOARD_FORMATS = ["full", "96", "tkl", "75", "65", "60"] as const;

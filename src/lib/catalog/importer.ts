@@ -136,7 +136,7 @@ const CountsSchema = z.strictObject({
   motivos_invalido: z.record(z.string(), z.number().int().positive()),
 });
 
-export type CategoryCounts = z.infer<typeof CountsSchema>;
+type CategoryCounts = z.infer<typeof CountsSchema>;
 
 /**
  * Contagens de source.json. `imported` são as peças antes dos overrides; as

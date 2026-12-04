@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SCALE_MAX, SCALE_MIN } from "./contract";
 import type { ModelEntry, ModelManifest } from "./manifest";
 import {
   acceptsColor,
@@ -6,8 +7,6 @@ import {
   modelUrl,
   resolvePartVisibility,
   resolveScale,
-  SCALE_MAX,
-  SCALE_MIN,
 } from "./params";
 
 function model(

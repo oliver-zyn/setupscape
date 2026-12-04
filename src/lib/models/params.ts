@@ -1,23 +1,14 @@
+import type { Params3d } from "@/lib/catalog/product";
 import type { Vec3 } from "@/lib/scene/anchors";
-import { MODELS_BASE_URL, type ModelAxis } from "./contract";
+import { MODELS_BASE_URL, SCALE_MAX, SCALE_MIN, type ModelAxis } from "./contract";
 import type { ModelEntry, ModelManifest } from "./manifest";
 
-/** Faixa de escala por eixo: fora dela o modelo deforma demais. */
-export const SCALE_MIN = 0.25;
-export const SCALE_MAX = 4;
-
 /**
- * Parâmetros que o site aplica num modelo: os mesmos nomes do `params_3d` do
- * catálogo. Sem Zod aqui: este módulo vai para o navegador.
+ * Parâmetros que o site aplica num modelo: o `params_3d` do catálogo (cor do
+ * `paint_main`, escala sobre o modelo-base e visibilidade das partes `part_*`).
+ * Só o tipo: o Zod do catálogo não vai para o navegador.
  */
-export interface ModelParams {
-  /** Cor do material `paint_main`, em `#rrggbb`. */
-  cor?: string;
-  /** Razão sobre o tamanho do modelo-base (1 = tamanho do GLB). */
-  escala?: Partial<Record<ModelAxis, number>>;
-  /** Visibilidade dos objetos `part_*`; parte ausente fica visível. */
-  partes?: Readonly<Record<string, boolean>>;
-}
+export type ModelParams = Params3d;
 
 /** Entrada do manifesto pelo id; `null` sem manifesto ou sem o modelo. */
 export function findModel(
