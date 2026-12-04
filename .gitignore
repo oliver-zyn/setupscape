@@ -4,6 +4,9 @@ node_modules/
 out/
 dist/
 coverage/
+build/
+*.tsbuildinfo
+next-env.d.ts
 
 # segredos e configuração local
 .env
@@ -11,13 +14,19 @@ coverage/
 !.env.example
 .claude/settings.local.json
 planejamento.md
+*.pem
 
 # Blender
 *.blend
 *.blend1
 *.blend@
+__pycache__/
 
 # dados gerados e sistema
 .data/
 .DS_Store
 Thumbs.db
+
+# logs e deploy
+npm-debug.log*
+.vercel/
