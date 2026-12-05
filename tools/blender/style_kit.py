@@ -187,12 +187,14 @@ TRIANGLE_BUDGET = {
     "poster": 500,
     "deskmat": 300,
 }
-# Modelos-base com limite próprio, acima do da categoria (STYLE_KIT); vale também para
-# as variantes deles.
+# Modelos com limite próprio, acima do da categoria (STYLE_KIT). O de um modelo-base vale
+# também para as variantes dele; uma variante com limite próprio aqui usa o dela.
 MODEL_BUDGET = {
     "desk_120_drawers": 4500,
     "desk_l": 4500,
     "chair_ergonomic": 5500,
+    "case_panoramic": 4500,  # variantes de pc_case_mid (STYLE_KIT, "Rodada 3c: gabinetes por tipo")
+    "case_full": 5000,
 }
 
 # Ids planejados no STYLE_KIT ("Contrato com o site" e "Rodada 2: modelos novos"): cada um
@@ -564,11 +566,14 @@ class MeshBuilder:
         bevel: float = 0.0,
         bevel_edges: str = "all",
         drop: Iterable[str] = (),
+        side_mats: dict[str, bpy.types.Material] | None = None,
     ) -> None:
         """Caixa com chanfro leve opcional.
 
         bevel_edges: "all" ou "vertical" (só arestas paralelas a Z).
         drop: faces escondidas a remover, por direção ("+z", "-x", ...).
+        side_mats: material próprio das faces viradas para cada direção (o resto usa mat),
+        por exemplo a face de dentro de uma parede de gabinete no material do interior.
         """
         sx, sy, sz = size
         part = bmesh.new()
@@ -596,7 +601,13 @@ class MeshBuilder:
             bmesh.ops.delete(part, geom=doomed, context="FACES")
         for face in part.faces:
             face.smooth = False
-        self._merge(part, [mat])
+        mats = [mat]
+        for direction, side_mat in (side_mats or {}).items():
+            mats.append(side_mat)
+            for face in part.faces:
+                if face.normal.dot(FACE_DIRECTIONS[direction]) > 0.999:
+                    face.material_index = len(mats) - 1
+        self._merge(part, mats)
 
     def cylinder(
         self,
@@ -1551,7 +1562,7 @@ def publish(
     modelo-base de uma variante, registrado em variants.json junto com a entrada do manifesto.
     """
     require_snake_case(model_id)
-    budget = MODEL_BUDGET.get(base_id or model_id, require_category(category))
+    budget = MODEL_BUDGET.get(model_id, MODEL_BUDGET.get(base_id or model_id, require_category(category)))
     require_scale_axes(scale_axes)
     if preview:
         check_preview_names()
@@ -1683,6 +1694,33 @@ def changed_params(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
         for dest, value in vars(args).items()
         if dest not in RUN_OPTIONS and value != parser.get_default(dest)
     )
+
+
+def family_args(parser: argparse.ArgumentParser, argv: Sequence[str], family: dict[str, dict]) -> list[str]:
+    """Variantes publicadas de uma família (family: id -> parâmetros fora do padrão, pelos
+    nomes de build). Com o --id de uma delas, põe os parâmetros dela na frente de argv (os
+    de argv ainda valem, por virem depois) e recusa qualquer valor diferente do da
+    variante, para o id publicado ter sempre a mesma forma e a mesma cor. Outro id passa
+    sem mudança."""
+    argv = list(argv)
+    args = parse_args(parser, argv)
+    if args is None or args.model_id not in family:
+        return argv
+    preset = family[args.model_id]
+    flags = [item for dest, value in preset.items() for item in ("--" + dest.replace("_", "-"), str(value))]
+    full = flags + argv
+    merged = parse_args(parser, full)
+    wrong = sorted(
+        "--" + dest.replace("_", "-")
+        for dest, value in vars(merged).items()
+        if dest not in RUN_OPTIONS and value != preset.get(dest, parser.get_default(dest))
+    )
+    if wrong:
+        raise ValueError(
+            f"{args.model_id} é uma variante da família com parâmetros fixos; "
+            f"{', '.join(wrong)} fora deles. Use outro --id"
+        )
+    return full
 
 
 def resolve_model_id(spec: ModelSpec, parser: argparse.ArgumentParser, args: argparse.Namespace) -> str:

@@ -1,5 +1,11 @@
 {
   "variants": {
+    "case_compact": "pc_case_mid",
+    "case_full": "pc_case_mid",
+    "case_mid_glass": "pc_case_mid",
+    "case_mid_mesh": "pc_case_mid",
+    "case_mini": "pc_case_mid",
+    "case_panoramic": "pc_case_mid",
     "monitor_27_curved": "monitor_27_flat",
     "monitor_superwide_curved": "monitor_27_flat",
     "monitor_ultrawide_curved": "monitor_27_flat",
