@@ -247,20 +247,41 @@ describe("loadBaseScene: bordas do ?base", () => {
   });
 });
 
-describe("setup gravado na versão 1 (antes do segundo monitor)", () => {
-  const V1_SLUG = "mN0pQ1rS2t";
-  const V1_SCENE = {
-    versao: 1,
-    quarto: { modelo: "room_basic", cor_parede: "#2B2D42" },
-    mesa: { modelo: "desk_140", cor: "#f1f1f1" },
-    itens: [
-      { slot: "pc", produto_id: "gabinete-a", config: { gpu: "gpu-a" } },
-      { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },
-      { slot: "extra", produto_id: "planta-a" },
-    ],
-  };
+/** O mesmo setup como a rodada 1 (v1) e as rodadas 2 a 3c (v2) gravavam. */
+const OLD_SCENES = [
+  [
+    "1 (antes do segundo monitor)",
+    {
+      versao: 1,
+      quarto: { modelo: "room_basic", cor_parede: "#2B2D42" },
+      mesa: { modelo: "desk_140", cor: "#f1f1f1" },
+      itens: [
+        { slot: "pc", produto_id: "gabinete-a", config: { gpu: "gpu-a" } },
+        { slot: "monitor", produto_id: "monitor-a", quantidade: 2 },
+        { slot: "extra", produto_id: "planta-a" },
+      ],
+    },
+  ],
+  [
+    "2 (antes do suporte e da superfície dos extras)",
+    {
+      versao: 2,
+      quarto: { modelo: "room_basic", cor_parede: "#2B2D42" },
+      mesa: { modelo: "desk_140", cor: "#f1f1f1" },
+      itens: [
+        { slot: "pc", produto_id: "gabinete-a", config: { gpu: "gpu-a" } },
+        { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
+        { slot: "monitor", produto_id: "monitor-a" },
+        { slot: "extra", produto_id: "planta-a" },
+      ],
+    },
+  ],
+] as const;
+
+describe.each(OLD_SCENES)("setup gravado na versão %s", (_label, OLD_SCENE) => {
+  const OLD_SLUG = "mN0pQ1rS2t";
   const MIGRATED: Scene = {
-    versao: 2,
+    versao: 3,
     quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
     mesa: { modelo: "desk_140", cor: "#f1f1f1" },
     itens: [
@@ -271,14 +292,14 @@ describe("setup gravado na versão 1 (antes do segundo monitor)", () => {
     ],
   };
 
-  function v1Record(overrides: Record<string, unknown> = {}) {
+  function oldRecord(overrides: Record<string, unknown> = {}) {
     return {
       id: "8f1d2c3b-4a59-4e68-9d7c-8b6a5f4e3d2c",
-      slug: V1_SLUG,
+      slug: OLD_SLUG,
       dono_id: "usuario-1",
       segredo_hash: null,
       titulo: "Vitrine antiga",
-      cena: V1_SCENE,
+      cena: OLD_SCENE,
       expira_em: null,
       criado_em: "2026-01-10T12:00:00.000Z",
       atualizado_em: "2026-01-10T12:00:00.000Z",
@@ -286,7 +307,7 @@ describe("setup gravado na versão 1 (antes do segundo monitor)", () => {
     };
   }
 
-  async function writeV1Store(record = v1Record()): Promise<string> {
+  async function writeOldStore(record = oldRecord()): Promise<string> {
     const text = `${JSON.stringify({ setups: [record] }, null, 2)}\n`;
     await writeFile(path.join(dir, SETUPS_FILE), text, "utf8");
     return text;
@@ -296,9 +317,9 @@ describe("setup gravado na versão 1 (antes do segundo monitor)", () => {
     return readFile(path.join(dir, SETUPS_FILE), "utf8");
   }
 
-  it("a página pública abre a cena já na versão 2, com os dois monitores e as peças", async () => {
-    await writeV1Store();
-    const data = await loadSharedSetup(V1_SLUG, { setups, catalog });
+  it("a página pública abre a cena já na versão 3, com os dois monitores e as peças", async () => {
+    await writeOldStore();
+    const data = await loadSharedSetup(OLD_SLUG, { setups, catalog });
     expect(data?.setup.cena).toEqual(MIGRATED);
     expect(data?.products.map((p) => p.id)).toEqual(["gabinete-a", "gpu-a", "monitor-a", "planta-a"]);
     expect(data?.missingProductIds).toEqual([]);
@@ -308,58 +329,58 @@ describe("setup gravado na versão 1 (antes do segundo monitor)", () => {
   });
 
   it("\"Montar o meu\" copia a cena já migrada", async () => {
-    await writeV1Store();
-    expect(await loadBaseScene(V1_SLUG, () => setups)).toEqual({
+    await writeOldStore();
+    expect(await loadBaseScene(OLD_SLUG, () => setups)).toEqual({
       status: "copied",
-      slug: V1_SLUG,
+      slug: OLD_SLUG,
       scene: MIGRATED,
     });
   });
 
   it("ler não regrava o arquivo: o texto e a data de modificação ficam iguais", async () => {
-    const written = await writeV1Store();
+    const written = await writeOldStore();
     const before = await stat(path.join(dir, SETUPS_FILE));
-    await loadSharedSetup(V1_SLUG, { setups, catalog });
-    await loadBaseScene(V1_SLUG, () => setups);
-    await setups.getBySlug(V1_SLUG);
+    await loadSharedSetup(OLD_SLUG, { setups, catalog });
+    await loadBaseScene(OLD_SLUG, () => setups);
+    await setups.getBySlug(OLD_SLUG);
     expect(await storeText()).toBe(written);
     expect((await stat(path.join(dir, SETUPS_FILE))).mtimeMs).toBe(before.mtimeMs);
     expect(await readdir(dir)).toEqual([SETUPS_FILE]);
   });
 
-  it("v1 sem dono ainda dentro dos 7 dias abre migrada; depois de expirar, não", async () => {
-    await writeV1Store(
-      v1Record({
+  it("sem dono ainda dentro dos 7 dias abre migrada; depois de expirar, não", async () => {
+    await writeOldStore(
+      oldRecord({
         dono_id: null,
         segredo_hash: hashEditSecret("c2VncmVkby1kZS10ZXN0ZS1jb20tNDMtY2FyYWN0ZXI"),
         expira_em: new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS).toISOString(),
       }),
     );
-    expect((await loadSharedSetup(V1_SLUG, { setups, catalog }))?.setup.cena).toEqual(MIGRATED);
+    expect((await loadSharedSetup(OLD_SLUG, { setups, catalog }))?.setup.cena).toEqual(MIGRATED);
     clock = new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS);
-    expect(await loadSharedSetup(V1_SLUG, { setups, catalog })).toBeNull();
+    expect(await loadSharedSetup(OLD_SLUG, { setups, catalog })).toBeNull();
   });
 
-  it("salvar um setup novo a partir dela grava a versão 2", async () => {
-    await writeV1Store();
-    const base = await loadBaseScene(V1_SLUG, () => setups);
+  it("salvar um setup novo a partir dela grava a versão 3", async () => {
+    await writeOldStore();
+    const base = await loadBaseScene(OLD_SLUG, () => setups);
     const { setup } = await setups.create({ cena: base.scene, dono_id: null });
     const stored = (JSON.parse(await storeText()) as { setups: { slug: string; cena: unknown }[] }).setups;
     expect(stored.find((record) => record.slug === setup.slug)?.cena).toEqual(MIGRATED);
   });
 
-  it("uma cena na versão 1 entregue ao repositório é gravada já na versão 2", async () => {
-    const { setup } = await setups.create({ cena: V1_SCENE as unknown as Scene, dono_id: null });
+  it("uma cena antiga entregue ao repositório é gravada já na versão 3", async () => {
+    const { setup } = await setups.create({ cena: OLD_SCENE as unknown as Scene, dono_id: null });
     expect(setup.cena).toEqual(MIGRATED);
     const [record] = (JSON.parse(await storeText()) as { setups: { cena: unknown }[] }).setups;
     expect(record?.cena).toEqual(MIGRATED);
   });
 
-  it("outra gravação no arquivo reescreve o registro antigo na versão 2, e ele abre igual", async () => {
-    await writeV1Store();
+  it("outra gravação no arquivo reescreve o registro antigo na versão 3, e ele abre igual", async () => {
+    await writeOldStore();
     await setups.create({ cena: createEmptyScene(), dono_id: null });
     const stored = (JSON.parse(await storeText()) as { setups: { slug: string; cena: unknown }[] }).setups;
-    expect(stored.find((record) => record.slug === V1_SLUG)?.cena).toEqual(MIGRATED);
-    expect((await loadSharedSetup(V1_SLUG, { setups, catalog }))?.setup.cena).toEqual(MIGRATED);
+    expect(stored.find((record) => record.slug === OLD_SLUG)?.cena).toEqual(MIGRATED);
+    expect((await loadSharedSetup(OLD_SLUG, { setups, catalog }))?.setup.cena).toEqual(MIGRATED);
   });
 });

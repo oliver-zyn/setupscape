@@ -320,7 +320,7 @@ describe("saveSetupAction recusa", () => {
   it.each([
     ["JSON quebrado", "{"],
     ["texto vazio", ""],
-    ["fora do schema", JSON.stringify({ ...SCENE, versao: 3 })],
+    ["fora do schema", JSON.stringify({ ...SCENE, versao: 4 })],
     ["slot desconhecido", JSON.stringify({ ...SCENE, itens: [{ slot: "teto", produto_id: "a" }] })],
     ["chave a mais", JSON.stringify({ ...SCENE, dono_id: "outro" })],
   ])("%s: invalid, sem salvar", async (_, raw) => {
@@ -584,8 +584,8 @@ describe("saveSetupAction: entrada inválida nunca derruba a action", () => {
 
   it.each([
     ["sem versao", { quarto: SCENE.quarto, mesa: SCENE.mesa, itens: SCENE.itens }],
-    ["sem quarto", { versao: 2, mesa: SCENE.mesa, itens: SCENE.itens }],
-    ["sem itens", { versao: 2, quarto: SCENE.quarto, mesa: SCENE.mesa }],
+    ["sem quarto", { versao: SCENE.versao, mesa: SCENE.mesa, itens: SCENE.itens }],
+    ["sem itens", { versao: SCENE.versao, quarto: SCENE.quarto, mesa: SCENE.mesa }],
     ["item sem produto_id", { ...SCENE, itens: [{ slot: "monitor" }] }],
     ["item sem slot", { ...SCENE, itens: [{ produto_id: "monitor-a" }] }],
   ])("campo ausente (%s): invalid", async (_, scene) => {

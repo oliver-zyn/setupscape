@@ -25,7 +25,7 @@ import {
 } from "./edit";
 import type { DeskModelId } from "./desks";
 import { createEmptyScene, parseScene, type Scene } from "./schema";
-import { MAX_SCENE_ITEMS } from "./slots";
+import { SLOT_IDS, SLOTS } from "./slots";
 
 /** Congela a cena inteira: qualquer mutação lança erro em módulo ESM. */
 function frozen(scene: Scene): Scene {
@@ -470,7 +470,10 @@ describe("config do PC", () => {
   });
 });
 
-/** Cena cheia: os slots, dois monitores e 3 extras, uma em cada superfície (= MAX_SCENE_ITEMS). */
+/** O máximo de itens que o editor põe: a soma dos limites do editor (10), abaixo dos 23 do schema. */
+const MAX_EDITOR_ITEMS = SLOT_IDS.reduce((total, slot) => total + SLOTS[slot].maxItems, 0);
+
+/** Cena cheia: os slots, dois monitores e 3 extras, uma em cada superfície (= MAX_EDITOR_ITEMS). */
 const FULL_SCENE: Scene = {
   ...createEmptyScene(),
   itens: [
@@ -538,21 +541,21 @@ describe("nenhuma edição muta a entrada e o resultado sempre é válido", () =
     const result = apply(input);
     expect(input).toEqual(FULL_SCENE);
     expectValid(result);
-    expect(result.itens.length).toBeLessThanOrEqual(MAX_SCENE_ITEMS);
+    expect(result.itens.length).toBeLessThanOrEqual(MAX_EDITOR_ITEMS);
   });
 });
 
 describe("limite de itens da cena", () => {
-  it("os slots, 2 monitores e 3 extras somam MAX_SCENE_ITEMS e a cena cheia é válida", () => {
-    expect(MAX_SCENE_ITEMS).toBe(10);
-    expect(expectValid(frozenCopy(FULL_SCENE)).itens).toHaveLength(MAX_SCENE_ITEMS);
+  it("os slots, 2 monitores e 3 extras somam MAX_EDITOR_ITEMS e a cena cheia é válida", () => {
+    expect(MAX_EDITOR_ITEMS).toBe(10);
+    expect(expectValid(frozenCopy(FULL_SCENE)).itens).toHaveLength(MAX_EDITOR_ITEMS);
   });
 
   it("na cena cheia, trocar item ou extra mantém 10 itens", () => {
     let scene = frozenCopy(FULL_SCENE);
     scene = setSlotItem(scene, "cadeira", "cadeira-b");
     scene = addExtra(scene, { id: "luminaria", categoria: "lamp" }, lookup);
-    expect(expectValid(scene).itens).toHaveLength(MAX_SCENE_ITEMS);
+    expect(expectValid(scene).itens).toHaveLength(MAX_EDITOR_ITEMS);
     expect(extraIds(scene)).toEqual(["planta", "poster", "luminaria"]);
   });
 
@@ -567,7 +570,7 @@ describe("limite de itens da cena", () => {
       ],
     });
     const next = expectValid(addExtra(scene, { id: "poster", categoria: "poster" }, lookup));
-    expect(next.itens).toHaveLength(MAX_SCENE_ITEMS);
+    expect(next.itens).toHaveLength(MAX_EDITOR_ITEMS);
     expect(extraIds(next)).toEqual(["sumiu-b", "sumiu-c", "poster"]);
   });
 });

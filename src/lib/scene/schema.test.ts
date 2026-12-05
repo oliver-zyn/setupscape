@@ -70,7 +70,7 @@ describe("parseScene", () => {
   it("aceita uma cena completa com todos os slots", () => {
     const input = fullScene();
     const scene = expectScene(input);
-    expect(scene.versao).toBe(2);
+    expect(scene.versao).toBe(3);
     const others = (itens: readonly { slot: string }[]) => itens.filter((item) => item.slot !== "monitor");
     expect(others(scene.itens)).toEqual(others(input.itens));
     expect(scene.itens.filter((item) => item.slot === "monitor")).toEqual([
@@ -115,8 +115,8 @@ describe("parseScene", () => {
     ]);
   });
 
-  it("rejeita versão que não é 1 nem 2", () => {
-    expect(expectError({ ...fullScene(), versao: 3 })).toMatch(/^versao: /);
+  it("rejeita versão que não é 1, 2 nem 3", () => {
+    expect(expectError({ ...fullScene(), versao: 4 })).toMatch(/^versao: /);
     expect(expectError({ ...fullScene(), versao: "1" })).toMatch(/^versao: /);
   });
 
@@ -280,7 +280,7 @@ describe("parseScene", () => {
 
   it("junta vários erros em uma mensagem e resume o excesso", () => {
     const error = expectError({
-      versao: 3,
+      versao: 4,
       quarto: { modelo: "room_basic", cor_parede: "x" },
       mesa: { modelo: "desk_120", cor: "y" },
       itens: [
@@ -613,11 +613,19 @@ describe("parseScene: limites de tamanho", () => {
     );
   });
 
-  it("o schema também limita a lista a 10 itens", () => {
-    const result = SceneSchema.safeParse({ ...withItems(elevenExtras()), versao: 2 });
+  it("na versão 3, recusa mais de 23 itens antes de validar cada um", () => {
+    const v3 = (itens: unknown[]) => ({ ...withItems(itens), versao: 3 });
+    const hugeList = Array.from({ length: 100_000 }, () => "lixo");
+    expect(expectError(v3(hugeList))).toBe("itens: a cena aceita no máximo 23 itens");
+    expect(expectError(v3(hugeList.slice(0, 24)))).toBe("itens: a cena aceita no máximo 23 itens");
+  });
+
+  it("o schema também limita a lista a 23 itens", () => {
+    const items = Array.from({ length: 24 }, (_, index) => ({ slot: "extra", produto_id: `extra-${index}` }));
+    const result = SceneSchema.safeParse({ ...withItems(items), versao: 3 });
     expect(result.error?.issues[0]).toMatchObject({
       path: ["itens"],
-      message: "a cena aceita no máximo 10 itens",
+      message: "a cena aceita no máximo 23 itens",
     });
   });
 
@@ -643,7 +651,7 @@ describe("createEmptyScene", () => {
   it("cria uma cena válida, sem itens e com cores padrão", () => {
     const scene = createEmptyScene();
     expect(scene).toEqual({
-      versao: 2,
+      versao: 3,
       quarto: { modelo: "room_basic", cor_parede: "#41485d" },
       mesa: { modelo: "desk_120", cor: "#f1f1f1" },
       itens: [],
@@ -680,11 +688,11 @@ describe("parseScene: tapete (mousepad ou desk mat)", () => {
     ],
   };
 
-  it("cena antiga, sem o tapete, abre igual na versão 2 e sem campo novo", () => {
+  it("cena antiga, sem o tapete, abre igual na versão 3 e sem campo novo", () => {
     const scene = expectScene(structuredClone(OLD_SCENE));
     expect(scene).toEqual({
       ...OLD_SCENE,
-      versao: 2,
+      versao: 3,
       itens: OLD_SCENE.itens.map((item) =>
         item.slot === "monitor"
           ? { slot: "monitor", produto_id: item.produto_id, orientacao: "paisagem" }
@@ -700,7 +708,7 @@ describe("parseScene: tapete (mousepad ou desk mat)", () => {
       itens: [...OLD_SCENE.itens, { slot: "tapete", produto_id: "desk-mat-90x40-preto", cor: "#C0392B" }],
     };
     const scene = expectScene(input);
-    expect(scene.versao).toBe(2);
+    expect(scene.versao).toBe(3);
     expect(scene.itens.at(-1)).toEqual({
       slot: "tapete",
       produto_id: "desk-mat-90x40-preto",
@@ -736,6 +744,18 @@ describe("tipos da cena", () => {
       Extract<SceneItem, { slot: "monitor" }>["orientacao"]
     >().toEqualTypeOf<"paisagem" | "retrato">();
   });
+
+  it("o suporte do monitor é opcional: pe ou braco", () => {
+    expectTypeOf<
+      Extract<SceneItem, { slot: "monitor" }>["suporte"]
+    >().toEqualTypeOf<"pe" | "braco" | undefined>();
+  });
+
+  it("a superfície do extra é opcional: mesa, chao ou parede", () => {
+    expectTypeOf<
+      Extract<SceneItem, { slot: "extra" }>["superficie"]
+    >().toEqualTypeOf<"mesa" | "chao" | "parede" | undefined>();
+  });
 });
 
 describe("parede de cenas salvas: a cor nova não muda nada", () => {
@@ -753,7 +773,7 @@ describe("parede de cenas salvas: a cor nova não muda nada", () => {
     }
   });
 
-  it.each([1, 2])("cena v%i com o azul-noite antigo continua azul-noite", (versao) => {
+  it.each([1, 2, 3])("cena v%i com o azul-noite antigo continua azul-noite", (versao) => {
     const scene = expectScene({
       versao,
       quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
@@ -763,9 +783,122 @@ describe("parede de cenas salvas: a cor nova não muda nada", () => {
     expect(scene.quarto.cor_parede).toBe("#2b2d42");
   });
 
-  it.each([1, 2])("cena v%i sem cor de parede é recusada, sem ganhar a cor nova", (versao) => {
+  it.each([1, 2, 3])("cena v%i sem cor de parede é recusada, sem ganhar a cor nova", (versao) => {
     expect(
       expectError({ versao, quarto: { modelo: "room_basic" }, mesa: { cor: "#f1f1f1" }, itens: [] }),
     ).toMatch(/^quarto\.cor_parede: /);
+  });
+});
+
+describe("versão 3: suporte do monitor e superfície dos extras", () => {
+  /** Os slots de um item só e os dois monitores: 7 itens além dos extras. */
+  const MAIN_ITEMS = [
+    { slot: "pc", produto_id: "gabinete", config: {} },
+    { slot: "monitor", produto_id: "monitor-34", orientacao: "paisagem", suporte: "braco" },
+    { slot: "monitor", produto_id: "monitor-24", orientacao: "retrato", suporte: "braco" },
+    { slot: "teclado", produto_id: "teclado", formato: "75" },
+    { slot: "mouse", produto_id: "mouse" },
+    { slot: "tapete", produto_id: "desk-mat" },
+    { slot: "cadeira", produto_id: "cadeira" },
+  ];
+
+  const v3 = (itens: unknown[]) => ({ ...createEmptyScene(), itens });
+  const extras = (length: number) =>
+    Array.from({ length }, (_, index) => ({
+      slot: "extra",
+      produto_id: `extra-${index}`,
+      superficie: (["mesa", "chao", "parede"] as const)[index % 3],
+    }));
+
+  it("monitor no braço (paisagem e retrato) e extras com superfície vão e voltam iguais", () => {
+    const input = v3([
+      ...MAIN_ITEMS,
+      { slot: "extra", produto_id: "luminaria", superficie: "mesa", cor: "#ffcc00" },
+      { slot: "extra", produto_id: "headset", superficie: "mesa" },
+      { slot: "extra", produto_id: "caneca", superficie: "mesa" },
+      { slot: "extra", produto_id: "planta", superficie: "chao" },
+      { slot: "extra", produto_id: "poster", superficie: "parede" },
+      { slot: "extra", produto_id: "quadro" },
+    ]);
+    const scene = expectScene(input);
+    expect(scene).toEqual(input);
+    expect(expectScene(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+    expect(SceneSchema.parse(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+  });
+
+  it("aceita o pé escrito no campo; sem o campo, a cena não ganha o padrão escrito", () => {
+    const scene = expectScene(
+      v3([
+        { slot: "monitor", produto_id: "monitor-a", suporte: "pe" },
+        { slot: "monitor", produto_id: "monitor-b" },
+        { slot: "extra", produto_id: "planta" },
+      ]),
+    );
+    expect(scene.itens).toEqual([
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", suporte: "pe" },
+      { slot: "monitor", produto_id: "monitor-b", orientacao: "paisagem" },
+      { slot: "extra", produto_id: "planta" },
+    ]);
+    expect(Object.hasOwn(scene.itens[1]!, "suporte")).toBe(false);
+    expect(Object.hasOwn(scene.itens[2]!, "superficie")).toBe(false);
+  });
+
+  it.each(["braço", "Braco", "BRACO", "parede", "", null, 1, true])(
+    "recusa o suporte %j em pt-BR",
+    (suporte) => {
+      expect(expectError(v3([{ slot: "monitor", produto_id: "monitor", suporte }]))).toBe(
+        "itens[0].suporte: suporte inválido: use pe ou braco",
+      );
+    },
+  );
+
+  it.each(["prateleira", "chão", "Mesa", "desk", "floor", "", null, 0])(
+    "recusa a superfície %j em pt-BR",
+    (superficie) => {
+      expect(expectError(v3([{ slot: "extra", produto_id: "planta", superficie }]))).toBe(
+        "itens[0].superficie: superfície inválida: use mesa, chao ou parede",
+      );
+    },
+  );
+
+  it("suporte só no monitor e superfície só no extra", () => {
+    expect(expectError(v3([{ slot: "teclado", produto_id: "teclado", suporte: "braco" }]))).toBe(
+      'itens[0]: chave desconhecida: "suporte"',
+    );
+    expect(expectError(v3([{ slot: "mouse", produto_id: "mouse", superficie: "mesa" }]))).toBe(
+      'itens[0]: chave desconhecida: "superficie"',
+    );
+    expect(expectError(v3([{ slot: "monitor", produto_id: "monitor", superficie: "mesa" }]))).toBe(
+      'itens[0]: chave desconhecida: "superficie"',
+    );
+    expect(expectError(v3([{ slot: "extra", produto_id: "planta", suporte: "pe" }]))).toBe(
+      'itens[0]: chave desconhecida: "suporte"',
+    );
+  });
+
+  it("aceita 16 extras, vários na mesma superfície, com a cena cheia (23 itens)", () => {
+    const scene = expectScene(v3([...MAIN_ITEMS, ...extras(16)]));
+    expect(scene.itens).toHaveLength(23);
+    const onDesk = expectScene(
+      v3(Array.from({ length: 16 }, (_, index) => ({ slot: "extra", produto_id: `copo-${index}`, superficie: "mesa" }))),
+    );
+    expect(onDesk.itens).toHaveLength(16);
+  });
+
+  it("recusa o 17º extra pelo limite do slot", () => {
+    expect(expectError(v3(extras(17)))).toBe('itens[16].slot: o slot "extra" aceita no máximo 16 itens');
+    expect(expectError(v3([...MAIN_ITEMS.slice(0, 6), ...extras(17)]))).toBe(
+      'itens[22].slot: o slot "extra" aceita no máximo 16 itens',
+    );
+  });
+
+  it("os outros slots continuam com os mesmos limites", () => {
+    const monitor = { slot: "monitor", produto_id: "monitor", suporte: "braco" };
+    expect(expectError(v3([monitor, monitor, monitor]))).toBe(
+      'itens[2].slot: o slot "monitor" aceita no máximo 2 itens',
+    );
+    expect(expectError(v3([{ slot: "pc", produto_id: "a" }, { slot: "pc", produto_id: "b" }]))).toBe(
+      'itens[1].slot: o slot "pc" aceita no máximo 1 item',
+    );
   });
 });

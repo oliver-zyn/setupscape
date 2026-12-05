@@ -137,20 +137,20 @@ Na rodada 3c entraram as famílias de monitor (`monitor_27_curved`, `monitor_ult
 
 Toda cena vinda de fora (link público, "Montar o meu", o que vai ser gravado) passa pelo `parseScene`, em `src/lib/scene/schema.ts`.
 
-- A cena atual tem `versao: 2`: até dois monitores, cada um com `orientacao` (`paisagem` ou `retrato`).
-- A versão 1 (um item de monitor com `quantidade` 1 ou 2) é migrada ao ler, em `src/lib/scene/migrate.ts`: `quantidade: 2` vira dois monitores iguais em paisagem, e o resto passa como está.
+- A cena atual tem `versao: 3`: até dois monitores, cada um com `orientacao` (`paisagem` ou `retrato`) e `suporte` opcional (`pe` ou `braco`; sem o campo, pé), e até 16 extras, cada um com `superficie` opcional (`mesa`, `chao` ou `parede`; sem o campo, a da categoria). O editor ainda põe no máximo 3 extras, um por superfície (`SLOTS`); o limite do schema fica em `SCENE_SLOT_LIMITS`, em `src/lib/scene/slots.ts`.
+- As versões antigas são migradas ao ler, em `src/lib/scene/migrate.ts`: a 1 (um item de monitor com `quantidade` 1 ou 2) vira 2 (`quantidade: 2` vira dois monitores iguais em paisagem) e a 2 vira 3 só trocando a versão. A migração nunca grava `suporte` nem `superficie`: cena antiga abre com pé e com os extras onde estavam. Cada versão tem o próprio schema estrito (`SceneV1Schema`, `SceneV2Schema`, `SceneSchema`), e a v2 continua recusando os campos da v3.
 - A cor da parede fica gravada em cada cena (`quarto.cor_parede`, obrigatória ao ler). Cenas novas abrem com a parede `#41485d`; as salvas, inclusive v1, abrem com a cor que guardaram.
-- Ler não regrava: abrir um link ou copiar uma cena antiga não muda o arquivo. Salvar grava sempre a v2. No adaptador em arquivo, cada gravação reescreve o `setups.json` inteiro, então, depois de qualquer salvamento, os registros v1 que estavam lá também ficam na v2 e abrem igual.
+- Ler não regrava: abrir um link ou copiar uma cena antiga não muda o arquivo. Salvar grava sempre a versão atual (3). No adaptador em arquivo, cada gravação reescreve o `setups.json` inteiro, então, depois de qualquer salvamento, os registros antigos que estavam lá também ficam na versão atual e abrem igual.
 - Links antigos continuam abrindo, com as peças nos mesmos lugares. O `src/lib/scene/v1-compat.test.ts` compara a montagem de 165 cenas v1 com a que foi guardada antes do schema 2; o e2e abre a `/s/Vitrine001`, gravada na v1. Só mudam, de propósito, os pares de monitores de 49" (32:9), cuja tela entrava na parede da esquerda.
 - Se o par de monitores não cabe lado a lado na mesa (link antigo ou mesa trocada), a cena mostra só o principal, o primeiro da lista, e a lista de peças mostra o outro com "(não coube na mesa)". A cena continua guardando os dois: numa mesa maior, o segundo volta.
 - Os slugs novos usam o alfabeto `SLUG_ALPHABET` de `src/lib/setups/slug.ts`: base62 sem `0`, `O`, `I` e `l`, que se confundem. Os links aceitam qualquer slug base62 de 10 caracteres, então os antigos (como `Vitrine001`) continuam válidos.
 
-Para criar uma versão 3:
+Para criar uma versão 4:
 
-1. Em `schema.ts`, guarde o schema atual como `SceneV2Schema`, só para leitura (como o `SceneV1Schema`), suba `SCENE_VERSION` para 3 e mude o `SceneSchema`.
-2. Em `migrate.ts`, escreva a migração da v2 para a v3 e faça a v1 passar pelas duas.
-3. No `parseScene`, leia a versão 2 pelo `SceneV2Schema` e migre, como já acontece com a 1.
-4. Antes de mudar a montagem, guarde as montagens de cenas v2 em `src/lib/scene/fixtures/` e compare num teste como o `v1-compat.test.ts`. Cubra a migração no `migrate.test.ts`.
+1. Em `schema.ts`, guarde o schema atual como `SceneV3Schema`, só para leitura (como o `SceneV2Schema`), suba `SCENE_VERSION` para 4 e mude o `SceneSchema`.
+2. Em `migrate.ts`, escreva a migração da v3 para a v4 e faça as anteriores passarem por ela.
+3. No `parseScene`, leia a versão 3 pelo `SceneV3Schema` e migre, como já acontece com a 1 e a 2.
+4. Antes de mudar a montagem, guarde as montagens das cenas antigas em `src/lib/scene/fixtures/` e compare num teste como o `v1-compat.test.ts`. Cubra a migração no `migrate.test.ts`.
 
 ## Como publicar
 

@@ -171,6 +171,42 @@ describe("cena da versão 1 abre igual depois da migração", () => {
   );
 });
 
+/**
+ * A mesma cena como o site a gravava na versão 2 (de 2 a 3 só muda a versão):
+ * a v1 migrada, com `versao: 2`, depois de ir e voltar do JSON.
+ */
+function asSavedV2(scene: unknown): unknown {
+  return JSON.parse(JSON.stringify({ ...parsed(scene), versao: 2 })) as unknown;
+}
+
+describe("as mesmas cenas gravadas na versão 2 abrem iguais na versão 3", () => {
+  it("cada referência, pela v1 ou pela v2, vira a mesma cena v3", () => {
+    const problems = FIXTURE.cases.flatMap(({ label, scene }) => {
+      const fromV1 = parsed(scene);
+      const fromV2 = parsed(asSavedV2(scene));
+      return fromV1.versao === 3 && JSON.stringify(fromV2) === JSON.stringify(fromV1) ? [] : [label];
+    });
+    expect(problems).toEqual([]);
+  });
+
+  it("nenhuma ganha suporte no monitor nem superfície no extra", () => {
+    const withNewFields = FIXTURE.cases.filter(({ scene }) =>
+      parsed(asSavedV2(scene)).itens.some((item) => "suporte" in item || "superficie" in item),
+    );
+    expect(withNewFields.map(({ label }) => label)).toEqual([]);
+  });
+
+  it("montam com os mesmos itens, posições, giros, medidas e marcadores da referência", () => {
+    const intact = FIXTURE.cases.filter(
+      ({ label, scene }) => !CHANGED_ON_PURPOSE.test(label) && removedSlots(scene).length === 0,
+    );
+    expect(intact.length).toBeGreaterThan(140);
+    for (const { label, scene, assembled } of intact) {
+      expect(assembledNow(asSavedV2(scene)), label).toEqual(assembled);
+    }
+  });
+});
+
 /** Os monitores das referências que a T99 tirou do `monitor_27_flat`. */
 const CHANGED_MONITORS: Readonly<Record<string, string>> = {
   "2bf30b1a-fc4c-44fc-8c67-73aa729efcd4": "monitor_27_curved",

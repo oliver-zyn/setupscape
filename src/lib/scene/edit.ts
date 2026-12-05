@@ -56,6 +56,11 @@ export type CategoryLookup = (produtoId: string) => CategoryId | undefined;
 const MAIN_SLOT_IDS: readonly MainSlotId[] = ["pc", "monitor", "teclado", "mouse", "tapete", "cadeira"];
 const COLORABLE_SLOT_IDS: readonly ColorableSlotId[] = ["pc", "teclado", "mouse", "tapete", "cadeira"];
 const PC_PART_KEYS: readonly PcPartKey[] = ["cpu", "gpu", "ram", "fonte"];
+/**
+ * Limite do editor: um extra por superfície, até 3. O schema da cena aceita
+ * mais (`SCENE_SLOT_LIMITS.extra`, vários por superfície), mas o painel e a
+ * montagem ainda põem um só em cada.
+ */
 const MAX_EXTRAS = SLOTS.extra.maxItems;
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 

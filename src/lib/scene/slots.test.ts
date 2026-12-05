@@ -3,7 +3,10 @@ import {
   GROUP_OPTIONAL_SLOTS,
   MAX_SCENE_ITEMS,
   MONITOR_ORIENTATIONS,
+  MONITOR_STANDS,
   PC_MAX_STORAGE_DRIVES,
+  SCENE_SLOT_LIMITS,
+  SCENE_SURFACES,
   SLOT_GROUPS,
   SLOT_IDS,
   SLOTS,
@@ -23,14 +26,26 @@ describe("slots", () => {
     ]);
   });
 
-  it("aceita um item por slot, exceto monitor (2) e extra (3)", () => {
+  it("o editor põe um item por slot, exceto monitor (2) e extra (3, um por superfície)", () => {
     for (const slot of SLOT_IDS) {
       expect(SLOTS[slot].maxItems).toBe(slot === "extra" ? 3 : slot === "monitor" ? 2 : 1);
     }
   });
 
-  it("limita a cena a 10 itens: 5 slots de 1, 2 monitores e 3 extras", () => {
-    expect(MAX_SCENE_ITEMS).toBe(10);
+  it("o schema aceita até 16 extras; nos outros slots, o mesmo limite do editor", () => {
+    for (const slot of SLOT_IDS) {
+      expect(SCENE_SLOT_LIMITS[slot]).toBe(slot === "extra" ? 16 : SLOTS[slot].maxItems);
+      expect(SLOTS[slot].maxItems).toBeLessThanOrEqual(SCENE_SLOT_LIMITS[slot]);
+    }
+  });
+
+  it("limita a cena a 23 itens: 5 slots de 1, 2 monitores e 16 extras", () => {
+    expect(MAX_SCENE_ITEMS).toBe(23);
+  });
+
+  it("o monitor fica no pé ou num braço; o extra, na mesa, no chão ou na parede", () => {
+    expect(MONITOR_STANDS).toEqual(["pe", "braco"]);
+    expect(SCENE_SURFACES).toEqual(["mesa", "chao", "parede"]);
   });
 
   it("limita monitor a 1 ou 2 unidades e armazenamento a 4 ids", () => {

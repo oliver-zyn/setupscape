@@ -1,20 +1,22 @@
 import * as z from "zod";
 import ptBR from "zod/v4/locales/pt-BR.js";
 import { KEYBOARD_FORMATS } from "../models/keyboard-layouts";
-import { migrateSceneV1, V1_MONITOR_QUANTITIES } from "./migrate";
+import { migrateSceneV1, migrateSceneV2, V1_MONITOR_QUANTITIES } from "./migrate";
 import {
   MAX_SCENE_ITEMS,
   MONITOR_ORIENTATIONS,
+  MONITOR_STANDS,
   PC_MAX_STORAGE_DRIVES,
+  SCENE_SLOT_LIMITS,
+  SCENE_SURFACES,
   SLOT_IDS,
-  SLOTS,
   type SlotId,
 } from "./slots";
 
 export type { MonitorOrientation, SlotId } from "./slots";
 
-/** Versão do schema que o site grava; a 1 ainda é lida e migrada ao ler. */
-export const SCENE_VERSION = 2;
+/** Versão do schema que o site grava; a 1 e a 2 ainda são lidas e migradas ao ler. */
+export const SCENE_VERSION = 3;
 
 const DEFAULT_ROOM_MODEL = "room_basic";
 const DEFAULT_DESK_MODEL = "desk_120";
@@ -33,7 +35,35 @@ const MAX_ERROR_LENGTH = 1000;
 const MAX_KEYS_IN_MESSAGE = 3;
 const MAX_KEY_LENGTH = 40;
 
-const TOO_MANY_ITEMS_MESSAGE = `a cena aceita no máximo ${MAX_SCENE_ITEMS} itens`;
+type SlotLimits = Readonly<Record<SlotId, number>>;
+
+/** Limites de cada slot na versão 2, congelados: dois monitores e três extras. */
+const V2_SLOT_LIMITS: SlotLimits = {
+  pc: 1,
+  monitor: 2,
+  teclado: 1,
+  mouse: 1,
+  tapete: 1,
+  cadeira: 1,
+  extra: 3,
+};
+
+/** Na versão 1, um item de monitor só (com `quantidade`). */
+const V1_SLOT_LIMITS: SlotLimits = { ...V2_SLOT_LIMITS, monitor: 1 };
+
+/** Total de itens nas versões 1 e 2 (a lista da v1 já aceitava o total da v2). */
+const V2_MAX_ITEMS = SLOT_IDS.reduce((total, slot) => total + V2_SLOT_LIMITS[slot], 0);
+
+function tooManyItemsMessage(maxItems: number): string {
+  return `a cena aceita no máximo ${maxItems} itens`;
+}
+
+/** As opções de um campo para a mensagem de erro: "a ou b", "a, b ou c". */
+function orList(options: readonly string[]): string {
+  const last = options.slice(-1).join("");
+  const rest = options.slice(0, -1).join(", ");
+  return rest ? `${rest} ou ${last}` : last;
+}
 
 export const ProductIdSchema = z
   .string()
@@ -69,8 +99,8 @@ const PcItemSchema = z.strictObject({
   config: PcConfigSchema.default(() => ({})),
 });
 
-/** Um monitor; o primeiro da lista é o principal e o segundo fica à direita dele. */
-const MonitorItemSchema = z.strictObject({
+/** Versão 2: o monitor ainda não tinha `suporte` (ficava sempre no pé). */
+const MonitorItemV2Schema = z.strictObject({
   slot: z.literal("monitor"),
   produto_id: ProductIdSchema,
   orientacao: z
@@ -79,6 +109,16 @@ const MonitorItemSchema = z.strictObject({
       `orientação inválida: use ${MONITOR_ORIENTATIONS.join(" ou ")}`,
     )
     .default("paisagem"),
+});
+
+/**
+ * Um monitor; o primeiro da lista é o principal e o segundo fica à direita
+ * dele. Sem `suporte`, fica no pé, como nas cenas gravadas antes do campo.
+ */
+const MonitorItemSchema = MonitorItemV2Schema.extend({
+  suporte: z
+    .enum(MONITOR_STANDS, `suporte inválido: use ${orList(MONITOR_STANDS)}`)
+    .optional(),
 });
 
 /** Versão 1: um item de monitor, com `quantidade` unidades iguais lado a lado. */
@@ -119,13 +159,42 @@ const KeyboardItemSchema = z.strictObject({
 /** Versão 1: o teclado ainda não tinha formato. */
 const KeyboardItemV1Schema = colorableItemSchema("teclado");
 
-type MonitorSchema = typeof MonitorItemSchema | typeof MonitorItemV1Schema;
-type KeyboardSchema = typeof KeyboardItemSchema | typeof KeyboardItemV1Schema;
+/** Versão 2: o extra ia sempre na superfície da categoria. */
+const ExtraItemV2Schema = colorableItemSchema("extra");
 
-function sceneItemSchema<M extends MonitorSchema, K extends KeyboardSchema>(
-  monitor: M,
-  keyboard: K,
-) {
+/**
+ * Um extra. `superficie` diz onde ele fica; sem o campo, vale a superfície da
+ * categoria (`EXTRA_SURFACES` de `edit.ts`), como nas cenas gravadas antes.
+ */
+const ExtraItemSchema = ExtraItemV2Schema.extend({
+  superficie: z
+    .enum(SCENE_SURFACES, `superfície inválida: use ${orList(SCENE_SURFACES)}`)
+    .optional(),
+});
+
+type MonitorSchema =
+  | typeof MonitorItemSchema
+  | typeof MonitorItemV2Schema
+  | typeof MonitorItemV1Schema;
+type KeyboardSchema = typeof KeyboardItemSchema | typeof KeyboardItemV1Schema;
+type ExtraSchema = typeof ExtraItemSchema | typeof ExtraItemV2Schema;
+
+/** Os itens que mudam de formato entre as versões da cena. */
+interface VersionedItemSchemas<
+  M extends MonitorSchema,
+  K extends KeyboardSchema,
+  E extends ExtraSchema,
+> {
+  monitor: M;
+  keyboard: K;
+  extra: E;
+}
+
+function sceneItemSchema<
+  M extends MonitorSchema,
+  K extends KeyboardSchema,
+  E extends ExtraSchema,
+>({ monitor, keyboard, extra }: VersionedItemSchemas<M, K, E>) {
   return z.discriminatedUnion(
     "slot",
     [
@@ -135,7 +204,7 @@ function sceneItemSchema<M extends MonitorSchema, K extends KeyboardSchema>(
       colorableItemSchema("mouse"),
       colorableItemSchema("tapete"),
       colorableItemSchema("cadeira"),
-      colorableItemSchema("extra"),
+      extra,
     ],
     {
       error: (issue) =>
@@ -146,26 +215,26 @@ function sceneItemSchema<M extends MonitorSchema, K extends KeyboardSchema>(
   );
 }
 
-/** Itens da cena, com o limite de cada slot (`maxItems`, ou `limits` na versão 1). */
-function sceneItemsSchema<M extends MonitorSchema, K extends KeyboardSchema>(
-  monitor: M,
-  keyboard: K,
-  limits: Partial<Record<SlotId, number>> = {},
-) {
+/** Itens da cena da versão: no máximo `maxItems`, com o limite de cada slot. */
+function sceneItemsSchema<
+  M extends MonitorSchema,
+  K extends KeyboardSchema,
+  E extends ExtraSchema,
+>(schemas: VersionedItemSchemas<M, K, E>, limits: SlotLimits, maxItems: number) {
   return z
-    .array(sceneItemSchema(monitor, keyboard))
-    .max(MAX_SCENE_ITEMS, TOO_MANY_ITEMS_MESSAGE)
+    .array(sceneItemSchema(schemas))
+    .max(maxItems, tooManyItemsMessage(maxItems))
     .superRefine((items, ctx) => {
       const counts = new Map<SlotId, number>();
       items.forEach((item, index) => {
         const count = (counts.get(item.slot) ?? 0) + 1;
         counts.set(item.slot, count);
-        const maxItems = limits[item.slot] ?? SLOTS[item.slot].maxItems;
-        if (count === maxItems + 1) {
+        const slotMax = limits[item.slot];
+        if (count === slotMax + 1) {
           ctx.addIssue({
             code: "custom",
             path: [index, "slot"],
-            message: `o slot "${item.slot}" aceita no máximo ${maxItems} ${maxItems === 1 ? "item" : "itens"}`,
+            message: `o slot "${item.slot}" aceita no máximo ${slotMax} ${slotMax === 1 ? "item" : "itens"}`,
           });
         }
       });
@@ -182,11 +251,32 @@ const MesaSchema = z.strictObject({
   cor: ColorSchema,
 });
 
+/**
+ * A cena da versão atual, a que o site grava. Até 16 extras (vários por
+ * superfície, `SCENE_SLOT_LIMITS`), mas o editor ainda põe no máximo
+ * `SLOTS.extra.maxItems`.
+ */
 export const SceneSchema = z.strictObject({
   versao: z.literal(SCENE_VERSION),
   quarto: QuartoSchema,
   mesa: MesaSchema,
-  itens: sceneItemsSchema(MonitorItemSchema, KeyboardItemSchema),
+  itens: sceneItemsSchema(
+    { monitor: MonitorItemSchema, keyboard: KeyboardItemSchema, extra: ExtraItemSchema },
+    SCENE_SLOT_LIMITS,
+    MAX_SCENE_ITEMS,
+  ),
+});
+
+/** A cena como era gravada antes do schema 3: lida só para migrar (`migrate.ts`). */
+const SceneV2Schema = z.strictObject({
+  versao: z.literal(2),
+  quarto: QuartoSchema,
+  mesa: MesaSchema,
+  itens: sceneItemsSchema(
+    { monitor: MonitorItemV2Schema, keyboard: KeyboardItemSchema, extra: ExtraItemV2Schema },
+    V2_SLOT_LIMITS,
+    V2_MAX_ITEMS,
+  ),
 });
 
 /** A cena como era gravada antes do schema 2: lida só para migrar (`migrate.ts`). */
@@ -194,10 +284,16 @@ const SceneV1Schema = z.strictObject({
   versao: z.literal(1),
   quarto: QuartoSchema,
   mesa: MesaSchema,
-  itens: sceneItemsSchema(MonitorItemV1Schema, KeyboardItemV1Schema, { monitor: 1 }),
+  itens: sceneItemsSchema(
+    { monitor: MonitorItemV1Schema, keyboard: KeyboardItemV1Schema, extra: ExtraItemV2Schema },
+    V1_SLOT_LIMITS,
+    V2_MAX_ITEMS,
+  ),
 });
 
 export type SceneV1 = z.output<typeof SceneV1Schema>;
+export type SceneV2 = z.output<typeof SceneV2Schema>;
+export type SceneV2Item = SceneV2["itens"][number];
 
 export type Scene = z.output<typeof SceneSchema>;
 export type SceneItem = Scene["itens"][number];
@@ -215,25 +311,35 @@ const sceneErrorMap: z.core.$ZodErrorMap = (issue) =>
 
 /**
  * Porta de entrada de toda cena vinda de fora (link público, arquivo, API):
- * valida, preenche os padrões e normaliza as cores. Aceita a versão 1 (os
- * setups salvos antes do schema 2) e devolve sempre a versão atual. O erro sai em pt-BR, numa
+ * valida, preenche os padrões e normaliza as cores. Aceita as versões 1 e 2
+ * (os setups salvos antes dos schemas 2 e 3), cada uma com o próprio formato,
+ * e devolve sempre a versão atual: v1 → v2 → v3. O erro sai em pt-BR, numa
  * linha de até 1.000 caracteres, pronto para mostrar ou registrar.
  */
 export function parseScene(input: unknown): ParseSceneResult {
-  if (hasTooManyItems(input)) {
-    return { ok: false, error: `itens: ${TOO_MANY_ITEMS_MESSAGE}` };
+  const version = versionOf(input);
+  const maxItems = version === 1 || version === 2 ? V2_MAX_ITEMS : MAX_SCENE_ITEMS;
+  if (itemCount(input) > maxItems) {
+    return { ok: false, error: `itens: ${tooManyItemsMessage(maxItems)}` };
   }
-  if (versionOf(input) === 1) {
-    const v1 = SceneV1Schema.safeParse(input, { error: sceneErrorMap });
-    return v1.success
-      ? { ok: true, scene: migrateSceneV1(v1.data) }
-      : { ok: false, error: formatIssues(v1.error.issues) };
+  if (version === 1) {
+    return parseWith(SceneV1Schema, input, (scene) => migrateSceneV2(migrateSceneV1(scene)));
   }
-  const result = SceneSchema.safeParse(input, { error: sceneErrorMap });
-  if (result.success) {
-    return { ok: true, scene: result.data };
+  if (version === 2) {
+    return parseWith(SceneV2Schema, input, migrateSceneV2);
   }
-  return { ok: false, error: formatIssues(result.error.issues) };
+  return parseWith(SceneSchema, input, (scene) => scene);
+}
+
+function parseWith<S extends z.ZodType>(
+  schema: S,
+  input: unknown,
+  toCurrent: (scene: z.output<S>) => Scene,
+): ParseSceneResult {
+  const result = schema.safeParse(input, { error: sceneErrorMap });
+  return result.success
+    ? { ok: true, scene: toCurrent(result.data) }
+    : { ok: false, error: formatIssues(result.error.issues) };
 }
 
 function versionOf(input: unknown): unknown {
@@ -251,13 +357,13 @@ export function createEmptyScene(): Scene {
   };
 }
 
-/** Evita validar item por item uma lista enorme vinda de fora. */
-function hasTooManyItems(input: unknown): boolean {
+/** Tamanho da lista de itens, para não validar item por item uma lista enorme. */
+function itemCount(input: unknown): number {
   if (typeof input !== "object" || input === null) {
-    return false;
+    return 0;
   }
   const { itens } = input as { itens?: unknown };
-  return Array.isArray(itens) && itens.length > MAX_SCENE_ITEMS;
+  return Array.isArray(itens) ? itens.length : 0;
 }
 
 function describeUnknownKeys(keys: readonly string[]): string {

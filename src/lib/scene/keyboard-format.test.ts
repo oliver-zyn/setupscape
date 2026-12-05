@@ -141,7 +141,7 @@ describe("schema: formato do teclado", () => {
   it("sem o campo, a cena continua sem ele (é o Auto), na mesma versão", () => {
     const result = parseScene(withKeyboard({}));
     if (!result.ok) throw new Error(result.error);
-    expect(result.scene.versao).toBe(2);
+    expect(result.scene.versao).toBe(3);
     expect(result.scene.itens).toEqual([{ slot: "teclado", produto_id: "teclado-completo" }]);
     expect(Object.hasOwn(result.scene.itens[0]!, "formato")).toBe(false);
   });

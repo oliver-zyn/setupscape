@@ -12,6 +12,10 @@ export type SlotId = (typeof SLOT_IDS)[number];
 
 interface SlotInfo {
   label: string;
+  /**
+   * Quantos itens do slot o editor (o painel e `edit.ts`) põe na cena. Nunca
+   * passa do limite do schema (`SCENE_SLOT_LIMITS`).
+   */
   maxItems: number;
 }
 
@@ -25,9 +29,25 @@ export const SLOTS: Readonly<Record<SlotId, Readonly<SlotInfo>>> = {
   extra: { label: "Extra", maxItems: 3 },
 };
 
-/** Total de itens numa cena: a soma dos limites de todos os slots. */
+/**
+ * Quantos itens de cada slot a cena da versão atual aceita ao ler e gravar.
+ * São os limites do editor (`SLOTS[slot].maxItems`), menos nos extras: o
+ * schema aceita até 16, vários por superfície (`superficie` no item), mas o
+ * editor e a montagem continuam com um extra por superfície, até 3.
+ */
+export const SCENE_SLOT_LIMITS: Readonly<Record<SlotId, number>> = {
+  pc: 1,
+  monitor: 2,
+  teclado: 1,
+  mouse: 1,
+  tapete: 1,
+  cadeira: 1,
+  extra: 16,
+};
+
+/** Total de itens numa cena da versão atual: a soma dos limites do schema. */
 export const MAX_SCENE_ITEMS = SLOT_IDS.reduce(
-  (total, slot) => total + SLOTS[slot].maxItems,
+  (total, slot) => total + SCENE_SLOT_LIMITS[slot],
   0,
 );
 
@@ -38,6 +58,19 @@ export const MAX_SCENE_ITEMS = SLOT_IDS.reduce(
 export const MONITOR_ORIENTATIONS = ["paisagem", "retrato"] as const;
 
 export type MonitorOrientation = (typeof MONITOR_ORIENTATIONS)[number];
+
+/** Onde o monitor se apoia: no pé (o padrão, sem o campo) ou num braço. */
+export const MONITOR_STANDS = ["pe", "braco"] as const;
+
+export type MonitorStand = (typeof MONITOR_STANDS)[number];
+
+/**
+ * Superfície gravada num extra (`superficie`). Sem o campo, vale a da
+ * categoria (`EXTRA_SURFACES` de `edit.ts`).
+ */
+export const SCENE_SURFACES = ["mesa", "chao", "parede"] as const;
+
+export type SceneSurface = (typeof SCENE_SURFACES)[number];
 
 /** Ids de armazenamento no `config` do PC. */
 export const PC_MAX_STORAGE_DRIVES = 4;

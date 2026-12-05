@@ -15,7 +15,6 @@ import { assembleScene, sizeOf, type AssembledScene } from "./assembly";
 import { footprint, KEYBOARD_MOUSE_GAP, overlaps } from "./assembly-peripherals";
 import { removeSlotItem, setSlotItem } from "./edit";
 import { parseScene, type Scene } from "./schema";
-import { MAX_SCENE_ITEMS } from "./slots";
 
 const ROOT = process.cwd();
 
@@ -95,10 +94,10 @@ describe("compatibilidade: cena da rodada 1, sem tapete", () => {
     expect(ids.filter((id) => !BY_ID.has(id))).toEqual([]);
   });
 
-  it("abre com os mesmos dados, migrada para a versão 2, sem tapete e sem campo novo", () => {
+  it("abre com os mesmos dados, migrada para a versão 3, sem tapete e sem campo novo", () => {
     const migrated = {
       ...ROUND_1_SCENE,
-      versao: 2,
+      versao: 3,
       itens: ROUND_1_SCENE.itens.map((item) =>
         item.slot === "monitor"
           ? { slot: "monitor", produto_id: item.produto_id, orientacao: "paisagem" }
@@ -255,7 +254,6 @@ describe("limite de itens com o tapete", () => {
   });
 
   it("a cena cheia da versão 1 tem 9 itens: os 6 slots de um item e 3 extras", () => {
-    expect(MAX_SCENE_ITEMS).toBe(10);
     const scene = parsed(full(true, 3));
     expect(scene.itens).toHaveLength(9);
   });
@@ -298,7 +296,7 @@ describe("compatibilidade: a mesa da cena da rodada 1", () => {
   it("com um modelo que o site não conhece, a cena continua válida e monta na desk_120", () => {
     const scene = withDesk("desk_l_160");
     expect(scene.mesa.modelo).toBe("desk_l_160");
-    expect(scene.versao).toBe(2);
+    expect(scene.versao).toBe(3);
     expect(assembleScene(scene, lookup, MANIFEST)).toEqual(reference);
   });
 

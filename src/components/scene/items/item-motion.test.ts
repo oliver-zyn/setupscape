@@ -160,7 +160,7 @@ describe("montagem das peças desenhadas", () => {
 
   it("a peça de cada item vem da cena; os extras já têm a peça na chave", () => {
     const productOf = productOfScene({
-      versao: 2,
+      versao: 3,
       quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
       mesa: { modelo: "desk_120", cor: "#f4f1ea" },
       itens: [
