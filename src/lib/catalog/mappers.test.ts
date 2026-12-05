@@ -109,10 +109,15 @@ describe("mapRecord", () => {
     }
   });
 
-  it("pc_case: cor do registro, painel de vidro e nome sem a descrição depois de 'with'", () => {
+  it("pc_case: cor do registro, painel de vidro, tipo pelo nome cru e nome sem a descrição depois de 'with'", () => {
+    // "Corsair 4000D Airflow": torre média de malha, com as ripas de madeira escondidas.
     const glass = expectProduct(mapRecord("pc_case", record("pc_case", 0)));
-    expect(glass.modelo_3d_id).toBe("pc_case_mid");
-    expect(glass.params_3d).toEqual({ cor: "#1e1f24", partes: { part_glass_panel: true } });
+    expect(glass.modelo_3d_id).toBe("case_mid_mesh");
+    expect(glass.specs).toMatchObject({ tipo: "torre_media_malha", frente: "malha" });
+    expect(glass.params_3d).toEqual({
+      cor: "#1e1f24",
+      partes: { part_glass_panel: true, part_front_wood: false },
+    });
 
     const solid = record("pc_case", 0);
     solid.side_panel = "Solid";
@@ -120,6 +125,7 @@ describe("mapRecord", () => {
     solid.metadata = { name: "Exemplo X ATX Mid Tower White with Solid Side Panel", manufacturer: "Exemplo" };
     const product = expectProduct(mapRecord("pc_case", solid));
     expect(product.nome).toBe("Exemplo X ATX Mid Tower White");
+    expect(product.modelo_3d_id).toBe("pc_case_mid");
     expect(product.params_3d).toEqual({ cor: "#f1f1f1", partes: { part_glass_panel: false } });
 
     expect(expectReason(mapRecord("pc_case", record("pc_case", 1)), "filtered")).toBe(
@@ -461,8 +467,9 @@ describe("mapRecord: psu", () => {
 });
 
 describe("mapRecord: pc_case", () => {
+  /** A fixture com um nome sem pista de frente: torre média como antes das famílias. */
   const pcCase = (fields: Record<string, unknown>) =>
-    mapRecord("pc_case", withFields("pc_case", 0, fields));
+    mapRecord("pc_case", withName("pc_case", 0, "Exemplo X ATX Mid Tower Black", fields));
 
   it.each(["Micro ATX Slim Tower", "ATX Desktop", "Micro ATX Desktop", "ATX Test Bench", "HTPC"])(
     "filtra %s",
@@ -471,12 +478,32 @@ describe("mapRecord: pc_case", () => {
     },
   );
 
-  it.each(["Mini ITX Tower", "Micro ATX Mini Tower", "ATX Full Tower", "EATX Mid Tower"])(
-    "aceita a torre %s com o modelo pc_case_mid",
-    (form_factor) => {
-      expect(expectProduct(pcCase({ form_factor })).modelo_3d_id).toBe("pc_case_mid");
-    },
-  );
+  it.each([
+    ["Mini ITX Tower", "compacto", "case_compact"],
+    ["Micro ATX Mini Tower", "mini_torre", "case_mini"],
+    ["ATX Full Tower", "torre_completa", "case_full"],
+    ["EATX Mid Tower", "torre_media", "pc_case_mid"],
+  ])("aceita a torre %s, do tipo %s, com o modelo %s", (form_factor, tipo, model) => {
+    const product = expectProduct(pcCase({ form_factor }));
+    expect(product.specs.tipo).toBe(tipo);
+    expect(product.modelo_3d_id).toBe(model);
+  });
+
+  it("o tamanho vem das placas-mãe aceitas quando o registro traz", () => {
+    const boards = (list: string[]) => expectProduct(pcCase({ supported_motherboard_form_factors: list }));
+    expect(boards(["Micro ATX", "Mini-ITX"]).modelo_3d_id).toBe("case_mini");
+    expect(boards(["Mini-ITX"]).modelo_3d_id).toBe("case_compact");
+    expect(boards(["ATX", "Micro ATX", "Mini-ITX", "EATX"]).modelo_3d_id).toBe("pc_case_mid");
+  });
+
+  it("modelos com ventoinhas mostram as 3 sem quantidade no nome", () => {
+    expect(expectProduct(pcCase({ form_factor: "ATX Full Tower" })).params_3d.partes).toEqual({
+      part_glass_panel: true,
+      part_fan_1: true,
+      part_fan_2: true,
+      part_fan_3: true,
+    });
+  });
 
   it.each([
     ["Tempered Glass", false, true],
@@ -501,6 +528,7 @@ describe("mapRecord: pc_case", () => {
       formato: "ATX Mid Tower",
       painel_lateral: "Tempered Glass",
       gpu_max_mm: 360,
+      tipo: "torre_media",
     });
   });
 

@@ -93,6 +93,7 @@ export const RawPsuSchema = RawBaseSchema.extend({
 
 export const RawPcCaseSchema = RawBaseSchema.extend({
   form_factor: z.string().min(1),
+  supported_motherboard_form_factors: OptionalStringList,
   side_panel: optional(z.string()),
   has_transparent_side_panel: optional(z.boolean()),
   color: OptionalStringList,

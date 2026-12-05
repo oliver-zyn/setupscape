@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { formatCaseSurvey, surveyCaseTypes } from "../src/lib/catalog/case-type";
 import { IMPORTED_CATEGORY_IDS, type ImportedCategoryId } from "../src/lib/catalog/categories";
 import { formatChairSurvey, surveyChairTypes } from "../src/lib/catalog/chair-type";
 import {
@@ -61,6 +62,7 @@ export const CHANGES: readonly string[] = [
   "Formato do teclado (layout 60, 65, 75, TKL ou completo) pelo campo de tamanho da base ou, sem ele, por regras sobre o nome, depois pela linha de produto (Keychron, Ducky One SF, HyperX Alloy Origins Core, Razer Huntsman Tournament Edition, Corsair K63 e K65 PLUS) e por fim por Mini no nome (60%); sem pista, o teclado fica sem layout e cai no completo.",
   "Tipo da cadeira (gamer ou ergonômica, que escolhe o modelo 3D) por regras sobre o nome (gaming, racing ou e-sports é gamer; ergonomic, office ou task chair é ergonômica), depois pela linha de produto (Razer Iskur, BLACKLYTE Kraken, séries Ace, Footrest, Music e Pro da GTPLAYER, Fractal Refine) e por fim por mesh, swivel ou conference no nome (ergonômica); sem pista, a cadeira fica sem tipo e usa o modelo gamer.",
   "Classe do monitor: proporção (16:9, 16:10, 21:9 ou 32:9) calculada pela resolução, com a declarada pela base só fora dessas faixas; curvo por Curved, Curve ou Curvo, raio solto (1500R) ou código com CUR no nome, depois por uma tabela de linhas de ultrawide (Samsung Odyssey G9 e C49J890, Alienware AW3821DW, LG 38GN950 e UltraWide UC, entre outras; Gigabyte M34WQ e outras planas); sem pista, plano. O modelo 3D segue a classe (27\" plano ou curvo, ultrawide plano ou curvo, superwide curvo em todo 32:9), com a escala sobre a tela nominal de cada modelo.",
+  "Tipo do gabinete pelo nome completo da base (antes do corte em \"with\") e pelas placas-mãe aceitas: panorâmico por Panoramic ou Dual Chamber no nome e por uma tabela de linhas (Lian Li O11 Dynamic, EVO e Vision, HYTE Y40, Y60 e Y70, NZXT H9 e H6 Flow, Corsair 2500X, 6500X e FRAME 4500X, Phanteks NV5, NV7 e NV9, Montech King 95, Thermaltake View 380, TRYX Luca); depois compacto (Mini ITX Tower ou placa até Mini-ITX), mini torre (placa até Micro ATX) e torre completa (Full Tower); a torre média segue a frente. Frente de madeira por Wood, Walnut ou Oak e pela Fractal North e Terra, de malha por Mesh (não a lateral) ou Meshify, que vencem a madeira, pela Phanteks Eclipse com A de Airflow e pelos Lian Li Lancool 207, 216 e III, ou por Airflow, Flow ou Air sem Solid no nome, de vidro nos panorâmicos, por Glass Front ou Front Glass e por linhas de frente de vidro (Corsair Crystal, 465X, 4000X, 5000X, 7000X e 220T, NZXT H510, H5 e H7 Elite, entre outras); sem pista, sem frente. Ventoinhas frontais pela quantidade citada no nome (até 4). O modelo 3D segue o tipo (panorâmico, compacto, mini torre, torre completa, torre média de malha ou de vidro; a de madeira sem outra pista usa a de malha com as ripas de madeira); a torre média sem pista continua no modelo de antes, e as ventoinhas visíveis seguem a quantidade.",
   "Correções manuais de data/catalog/overrides.json aplicadas por cima.",
 ];
 
@@ -217,6 +219,8 @@ export function runSeed({
   logger.info(`Cadeiras por tipo: ${formatChairSurvey(chairs)} (lista: npx tsx scripts/chair-types.ts).`);
   const monitors = surveyMonitorClasses(corrected.products);
   logger.info(`Monitores por classe: ${formatMonitorSurvey(monitors)} (lista: npx tsx scripts/monitor-classes.ts).`);
+  const cases = surveyCaseTypes(corrected.products);
+  logger.info(`Gabinetes por tipo: ${formatCaseSurvey(cases)} (lista: npx tsx scripts/case-types.ts).`);
 
   const source = sourceFile(counts);
   writeFileSync(path.join(catalogPath, SOURCE_FILE), source);

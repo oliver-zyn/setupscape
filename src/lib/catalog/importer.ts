@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { CASE_NAME_HINT_SPECS } from "./case-type";
 import { IMPORTED_CATEGORY_IDS, type ImportedCategoryId } from "./categories";
 import { mapRecord } from "./mappers";
 import { OPENDB_COMMIT_SHORT, OPENDB_LICENSE } from "./opendb";
@@ -44,16 +45,22 @@ export function byCategory<T>(build: (category: ImportedCategoryId) => T): Recor
   ) as Record<ImportedCategoryId, T>;
 }
 
+/** Specs que contam na escolha entre repetidos: as pistas do nome cru do gabinete não contam. */
+function specCount(product: Product): number {
+  return Object.keys(product.specs).filter((key) => !CASE_NAME_HINT_SPECS.has(key)).length;
+}
+
 function preferred(a: Product, b: Product): Product {
-  const specsA = Object.keys(a.specs).length;
-  const specsB = Object.keys(b.specs).length;
+  const specsA = specCount(a);
+  const specsB = specCount(b);
   if (specsA !== specsB) return specsA > specsB ? a : b;
   return a.id < b.id ? a : b;
 }
 
 /**
- * Mantém uma peça por nome (sem diferenciar maiúsculas): a com mais specs e,
- * no empate, a de menor id. Assim o resultado não depende da ordem de leitura.
+ * Mantém uma peça por nome (sem diferenciar maiúsculas): a com mais specs
+ * (sem contar as pistas do nome cru do gabinete) e, no empate, a de menor id.
+ * Assim o resultado não depende da ordem de leitura.
  */
 export function dedupeByName(products: readonly Product[]): {
   products: Product[];

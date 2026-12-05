@@ -1,3 +1,4 @@
+import { caseModelFields, classifyCase } from "./case-type";
 import { chairTypeFields, inferChairType } from "./chair-type";
 import { colorFromNames, colorFromText, keyboardColorFromText } from "./colors";
 import {
@@ -238,6 +239,11 @@ function hasGlassPanel(raw: Pick<RawPcCase, "side_panel" | "has_transparent_side
   return panel ? /glass|acrylic/i.test(panel) : raw.has_transparent_side_panel === true;
 }
 
+/**
+ * Tipo, frente e ventoinhas pelo nome cru da base (o do catálogo perde o que
+ * vem depois de "with") e pelas placas-mãe aceitas, e o modelo da família
+ * que segue os três (case-type.ts).
+ */
 export function mapPcCase(raw: RawPcCase): Draft | Filtered {
   const formFactor = raw.form_factor.trim();
   if (!/tower/i.test(formFactor) || /slim/i.test(formFactor)) {
@@ -245,14 +251,23 @@ export function mapPcCase(raw: RawPcCase): Draft | Filtered {
   }
   const color = colorFromNames(raw.color);
   const maxGpu = positive(raw.max_video_card_length);
+  const classe = classifyCase({
+    name: raw.metadata.name,
+    formFactor,
+    motherboards: raw.supported_motherboard_form_factors ?? undefined,
+  });
+  const { modelo_3d_id, partes } = caseModelFields({ ...classe, glass: hasGlassPanel(raw) });
   return {
     specs: {
       formato: formFactor,
       painel_lateral: text(raw.side_panel),
       gpu_max_mm: maxGpu,
+      tipo: classe.tipo,
+      frente: classe.frente,
+      ventoinhas_frontais: classe.ventoinhas_frontais,
     },
-    modelo_3d_id: "pc_case_mid",
-    params_3d: params3d(color, { partes: { part_glass_panel: hasGlassPanel(raw) } }),
+    modelo_3d_id,
+    params_3d: params3d(color, { partes }),
   };
 }
 

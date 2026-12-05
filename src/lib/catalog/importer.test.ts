@@ -299,9 +299,9 @@ describe("importCategory: gabinetes com o mesmo nome depois de cortar o 'with'",
       source(northXl(ID_B, "Tinted Tempered Glass", true)),
       source({ ...northXl(ID_C, "Mesh", false), metadata: { name: "Fractal Design North XL ATX Full Tower Black", manufacturer: "Fractal Design" } }),
     ]);
-    expect(products.map((p) => [p.nome, p.params_3d.partes])).toEqual([
-      ["Fractal Design North XL ATX Full Tower Black (Mesh)", { part_glass_panel: false }],
-      ["Fractal Design North XL ATX Full Tower Black (Tinted Tempered Glass)", { part_glass_panel: true }],
+    expect(products.map((p) => [p.nome, p.params_3d.partes?.part_glass_panel])).toEqual([
+      ["Fractal Design North XL ATX Full Tower Black (Mesh)", false],
+      ["Fractal Design North XL ATX Full Tower Black (Tinted Tempered Glass)", true],
     ]);
     expect(products[0]?.id).toBe(ID_A);
     expect(report.filtrados).toEqual({ [DUPLICATE_NAME_REASON]: 1 });
@@ -310,6 +310,17 @@ describe("importCategory: gabinetes com o mesmo nome depois de cortar o 'with'",
   it("nome curto sem colisão continua sem parênteses", () => {
     const { products } = importCategory("pc_case", [source(northXl(ID_A, "Mesh", false))]);
     expect(products.map((p) => p.nome)).toEqual(["Fractal Design North XL ATX Full Tower Black"]);
+  });
+
+  it("as pistas do nome cru não decidem qual cópia fica: o id de antes continua", () => {
+    const plain = { ...base, opendb_id: ID_A, metadata: { name: "Exemplo L2 Micro ATX Mini Tower", manufacturer: "Exemplo" } };
+    const withFans = {
+      ...plain,
+      opendb_id: ID_B,
+      metadata: { name: "Exemplo L2 Micro ATX Mini Tower with Mesh Front and 3 ARGB Fans", manufacturer: "Exemplo" },
+    };
+    const { products } = importCategory("pc_case", [source(withFans), source(plain)]);
+    expect(products.map((p) => p.id)).toEqual([ID_A]);
   });
 });
 

@@ -6,6 +6,7 @@ import {
   sceneCanvas,
   sceneRegion,
   setupDrawerHandle,
+  waitForSceneDrawn,
 } from "./helpers";
 
 const PANELS_COOKIE = "setupscape_paineis";
@@ -118,6 +119,9 @@ test.describe("controles da cena na /s", () => {
     await expect(before).toBeChecked();
     await expect(page.getByRole("button", { name: "Esconder painéis" })).toBeVisible();
 
+    // O clique no palco só vale com a cena desenhada: antes, enquanto um modelo
+    // ainda carrega, o foco do clique pode se perder e o L não chega ao palco.
+    await waitForSceneDrawn(page);
     const box = await sceneCanvas(page).boundingBox();
     expect(box).not.toBeNull();
     await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height * 0.95);

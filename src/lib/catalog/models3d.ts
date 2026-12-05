@@ -1,18 +1,20 @@
+import { CASE_MODEL_IDS } from "../models/case-models";
 import { BASE_MONITOR_MODEL, MONITOR_MODELS, type MonitorModelId } from "../models/monitor-models";
 import type { Params3d } from "./product";
 
 /**
- * Ids dos modelos-base planejados no STYLE_KIT.md ("Contrato com o site" e
- * "Rodada 2: modelos novos", "Rodada 3c: monitores curvos e ultrawide") e as
- * medidas nominais usadas para calcular `params_3d.escala` (as dos monitores
- * ficam em src/lib/models/monitor-models.ts). Enquanto o GLB não existe no
+ * Ids dos modelos-base planejados no STYLE_KIT.md ("Contrato com o site",
+ * "Rodada 2: modelos novos", "Rodada 3c: monitores curvos e ultrawide" e
+ * "Rodada 3c: gabinetes por tipo") e as medidas nominais usadas para
+ * calcular `params_3d.escala` (as dos monitores ficam em
+ * src/lib/models/monitor-models.ts). Enquanto o GLB não existe no
  * manifesto, o site usa a caixa genérica da categoria; os teclados por
  * formato usam o `keyboard_full` estreitado (src/lib/models/substitute.ts).
  */
 export const PLANNED_MODEL_IDS = [
   "desk_120",
   "room_basic",
-  "pc_case_mid",
+  ...CASE_MODEL_IDS,
   "monitor_27_flat",
   "monitor_27_curved",
   "monitor_ultrawide_flat",
