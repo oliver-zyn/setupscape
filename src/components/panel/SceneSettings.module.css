@@ -1,0 +1,15 @@
+/*
+ * A qualidade e, logo abaixo, o texto de apoio. Vazio, ele não ocupa espaço
+ * mas continua na página: é uma região de status, que precisa existir antes
+ * de o texto chegar para ser lida.
+ */
+.note {
+  margin-top: var(--space-s);
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+}
+
+.note:empty {
+  margin-top: 0;
+}

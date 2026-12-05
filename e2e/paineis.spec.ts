@@ -1,7 +1,10 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  LIGHTING_KEY,
   drawerHandle,
+  openPanel,
+  partPicker,
   sceneCanvas,
   scenePanel,
   sceneRegion,
@@ -23,6 +26,20 @@ async function canvasBox(page: Page) {
 
 async function panelsCookie(page: Page) {
   return (await page.context().cookies()).find((cookie) => cookie.name === PANELS_COOKIE)?.value;
+}
+
+/** Vista e luz do cabeçalho (só com os painéis escondidos, no computador). */
+function headerSceneGroups(page: Page) {
+  return page.getByRole("banner").getByRole("group", { name: /^(Vista|Luz|Qualidade)$/ });
+}
+
+/** Sobre o palco só ficam os marcadores: nenhum controle de vista, luz ou qualidade. */
+async function expectOnlyMarkersOnStage(page: Page) {
+  const scene = sceneRegion(page);
+  await expect(scene.getByRole("button", { name: /^Adicionar / }).first()).toBeVisible();
+  await expect(scene.getByRole("group")).toHaveCount(0);
+  await expect(scene.getByRole("radio")).toHaveCount(0);
+  await expect(scene.getByRole("button", { name: /^(Frente|3\/4|Dia|Noite|Qualidade)/ })).toHaveCount(0);
 }
 
 test.describe("painéis do editor no computador", () => {
@@ -61,6 +78,74 @@ test.describe("painéis do editor no computador", () => {
     await page.keyboard.press("\\");
     await expect(setupPanel(page)).toBeHidden();
     await expect(menu).toBeFocused();
+  });
+
+  test("com os painéis escondidos, vista e luz vão ao cabeçalho e o palco fica só com os marcadores", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await waitForSceneDrawn(page);
+    await expectOnlyMarkersOnStage(page);
+    await expect(headerSceneGroups(page)).toHaveCount(0);
+    await expect(page.getByRole("tabpanel", { name: /^(Peças|Cena)$/ })).toHaveCount(0);
+
+    await menuButton(page).click();
+    await expect(setupPanel(page)).toBeHidden();
+    await expectOnlyMarkersOnStage(page);
+    const header = page.getByRole("banner");
+    const view = header.getByRole("group", { name: "Vista", exact: true });
+    const lighting = header.getByRole("group", { name: "Luz", exact: true });
+    // Vista e luz, nessa ordem, antes do tema; a qualidade fica só no painel.
+    await expect(headerSceneGroups(page)).toHaveCount(2);
+    await expect(view).toHaveAttribute("aria-keyshortcuts", "V");
+    await expect(lighting).toHaveAttribute("aria-keyshortcuts", "L");
+    const front = view.getByRole("radio", { name: "Frente", exact: true });
+    await front.check();
+    await expect(front).toBeChecked();
+    await lighting.getByRole("radio", { name: "Noite", exact: true }).check();
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), LIGHTING_KEY)).toBe("night");
+    // Os atalhos também valem com os painéis escondidos.
+    await page.keyboard.press("v");
+    await expect(view.getByRole("radio", { name: "3/4 (três quartos)", exact: true })).toBeChecked();
+    await page.keyboard.press("v");
+    await expect(front).toBeChecked();
+
+    // O foco em vista e luz do cabeçalho, que saem ao mostrar os painéis, vai para o botão de menu.
+    await front.focus();
+    await page.keyboard.press("\\");
+    await expect(scenePanel(page)).toBeVisible();
+    await expect(menuButton(page)).toBeFocused();
+    await expect(headerSceneGroups(page)).toHaveCount(0);
+    // A escolha é a mesma no painel da cena.
+    const panel = scenePanel(page);
+    await expect(
+      panel.getByRole("group", { name: "Vista", exact: true }).getByRole("radio", { name: "Frente", exact: true }),
+    ).toBeChecked();
+    await expect(
+      panel.getByRole("group", { name: "Luz", exact: true }).getByRole("radio", { name: "Noite", exact: true }),
+    ).toBeChecked();
+  });
+
+  test("esconder os painéis fecha o seletor de peça, que não volta ao mostrar", async ({ page }) => {
+    await page.goto("/");
+    const row = setupPanel(page).getByRole("button", { name: "Cadeira", exact: true });
+    await row.click();
+    const picker = partPicker(page, "Escolher cadeira");
+    await expect(picker.getByRole("searchbox")).toBeFocused();
+
+    // O foco no seletor que some vai para o botão de menu.
+    await picker.getByRole("button", { name: "Fechar", exact: true }).focus();
+    await page.keyboard.press("\\");
+    await expect(setupPanel(page)).toBeHidden();
+    await expect(picker).toHaveCount(0);
+    await expect(menuButton(page)).toBeFocused();
+
+    await page.keyboard.press("\\");
+    await expect(setupPanel(page)).toBeVisible();
+    // O grupo continua aberto; o seletor, não.
+    await expect(row).toHaveAttribute("aria-pressed", "true");
+    await expect(setupPanel(page).getByRole("region", { name: "Cadeira", exact: true })).toBeVisible();
+    await expect(picker).toHaveCount(0);
   });
 
   test("num campo de texto, o \\ é texto, não atalho", async ({ page }) => {
@@ -106,6 +191,57 @@ test.describe("painéis do editor no computador", () => {
 
 test.describe("gaveta do editor no celular", () => {
   test.skip(({ isMobile }) => !isMobile, "a gaveta só existe na tela estreita");
+
+  test("cada aba mostra o tabpanel dela, e a aba Cena traz vista, luz e qualidade com o palco limpo", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await waitForSceneDrawn(page);
+    const tabs = page.getByRole("tablist", { name: "Painéis" });
+    const sceneTab = tabs.getByRole("tab", { name: "Cena" });
+    await sceneTab.tap();
+    const tabpanel = scenePanel(page).getByRole("tabpanel", { name: "Cena", exact: true });
+    await expect(tabpanel).toBeVisible();
+    expect(await sceneTab.getAttribute("aria-controls")).toBe(await tabpanel.getAttribute("id"));
+    for (const name of ["Vista", "Luz", "Qualidade"]) {
+      await expect(tabpanel.getByRole("group", { name, exact: true })).toBeVisible();
+    }
+    await expect(headerSceneGroups(page)).toHaveCount(0);
+    await expectOnlyMarkersOnStage(page);
+
+    const piecesTab = tabs.getByRole("tab", { name: "Peças" });
+    await piecesTab.tap();
+    const piecesPanel = setupPanel(page).getByRole("tabpanel", { name: "Peças", exact: true });
+    await expect(piecesPanel).toBeVisible();
+    expect(await piecesTab.getAttribute("aria-controls")).toBe(await piecesPanel.getAttribute("id"));
+  });
+
+  test("a aba Cena e a alça fecham o seletor de peça, que não volta sozinho", async ({ page }) => {
+    await page.goto("/");
+    await openPanel(page, "Peças");
+    await setupPanel(page).getByRole("button", { name: "Cadeira", exact: true }).tap();
+    const picker = partPicker(page, "Escolher cadeira");
+    await expect(picker.getByRole("searchbox")).toBeFocused();
+    const tabs = page.getByRole("tablist", { name: "Painéis" });
+
+    await tabs.getByRole("tab", { name: "Cena" }).tap();
+    await expect(scenePanel(page)).toBeVisible();
+    await expect(picker).toHaveCount(0);
+    await tabs.getByRole("tab", { name: "Peças" }).tap();
+    const card = setupPanel(page).getByRole("region", { name: "Cadeira", exact: true });
+    await expect(card).toBeVisible();
+    await expect(picker).toHaveCount(0);
+
+    // Recolher a gaveta também fecha.
+    await card.getByRole("button", { name: "Escolher cadeira" }).tap();
+    await expect(picker.getByRole("searchbox")).toBeFocused();
+    await drawerHandle(page).tap();
+    await expect(drawerHandle(page)).toHaveAccessibleName("Abrir painel");
+    await expect(picker).toHaveCount(0);
+    await drawerHandle(page).tap();
+    await expect(card).toBeVisible();
+    await expect(picker).toHaveCount(0);
+  });
 
   test("a alça abre e recolhe a gaveta por toque e as abas trocam o painel", async ({ page }) => {
     await page.goto("/");

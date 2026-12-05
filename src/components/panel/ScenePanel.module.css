@@ -1,8 +1,17 @@
-/* Rótulo de seção, como o "Peças" do painel esquerdo, com o ponto da zona `ambiente`. */
-.title {
+/*
+ * O painel da cena: o título e as seções em coluna, sem caixas nem
+ * divisórias; a separação vem do espaço (`xl` entre seções, `s` entre o
+ * rótulo e o controle).
+ */
+.panel {
   display: flex;
-  align-items: center;
-  gap: var(--space-s);
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+/* Rótulo de seção, como o "Peças" do painel esquerdo, com o ponto da zona `ambiente`. */
+.title,
+.label {
   color: var(--color-text-muted);
   font-size: var(--text-label);
   font-stretch: var(--stretch-wide);
@@ -10,6 +19,36 @@
   letter-spacing: var(--label-tracking);
   line-height: var(--leading-ui);
   text-transform: uppercase;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+/* Legenda (VISTA, LUZ, QUALIDADE) ou título (MESA, QUARTO) da seção. */
+.label {
+  margin-bottom: var(--space-s);
+  padding: 0;
+}
+
+/*
+ * Seção com o título e os controles dela (MESA, QUARTO), em coluna: `s` do
+ * rótulo ao primeiro controle, `m` de um controle ao outro.
+ */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.section > .label {
+  margin-bottom: 0;
+}
+
+.section > .label ~ * + * {
+  margin-top: var(--space-xs);
 }
 
 /* Anel na cor da zona; cheio quando a casca acende nela. */

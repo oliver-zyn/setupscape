@@ -4,17 +4,17 @@ import { useId } from "react";
 import { WALL_SWATCHES } from "@/lib/panel/colors";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ColorPicker } from "./ColorPicker";
-import panel from "./panel.module.css";
+import styles from "./ScenePanel.module.css";
 
-/** Cor da parede, mostrada quando nenhum grupo está aberto. */
+/** Seção QUARTO do painel da cena: a cor da parede. */
 export function RoomColors() {
   const headingId = useId();
   const wallColor = useSceneStore((state) => state.scene.quarto.cor_parede);
   const setWallColor = useSceneStore((state) => state.setWallColor);
 
   return (
-    <section className={panel.card} aria-labelledby={headingId}>
-      <h3 id={headingId} className={panel.cardTitle}>
+    <section className={styles.section} aria-labelledby={headingId}>
+      <h3 id={headingId} className={styles.label}>
         Quarto
       </h3>
       <ColorPicker

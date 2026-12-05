@@ -2,12 +2,12 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   canvasEdges,
+  chooseCameraView,
   hideEditorChrome,
   LIGHTING_KEY,
   QUALITY_KEY,
   sceneCanvas,
   sceneOverlays,
-  sceneRegion,
   setupPanel,
   waitForSceneDrawn,
 } from "./helpers";
@@ -87,12 +87,8 @@ test.describe("regressão visual da cena", () => {
         await page.getByRole("button", { name: "Esconder painéis" }).click();
         await expect(setupPanel(page)).toBeHidden();
       }
-      for (const view of ["Frente", "3/4 (três quartos)"]) {
-        await sceneRegion(page).getByRole("button", { name: view, exact: true }).click();
-        await expect(sceneRegion(page).getByRole("button", { name: view, exact: true })).toHaveAttribute(
-          "aria-pressed",
-          "true",
-        );
+      for (const view of ["Frente", "3/4 (três quartos)"] as const) {
+        await chooseCameraView(page, view);
         const showChrome = await hideEditorChrome(page);
         await expect
           .poll(() => backgroundOnEdges(page), {

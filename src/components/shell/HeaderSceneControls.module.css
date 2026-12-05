@@ -1,0 +1,23 @@
+/* As duas pílulas lado a lado, com o respiro dos botões do cabeçalho até o tema. */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  margin-right: var(--space-s);
+}
+
+/* No celular, vista e luz ficam na aba "Cena" da gaveta. */
+@media (width < 900px) {
+  .controls {
+    display: none;
+  }
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -9,10 +9,7 @@ import { FULL_STAGE, type StageFrame } from "@/lib/ui/stage-insets";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { useViewStore } from "@/store/view-store";
 import type { CameraViewId } from "./camera";
-import { CameraViewToggle } from "./CameraViewToggle";
 import { LabelProjector } from "./LabelProjector";
-import { LightingToggle } from "./LightingToggle";
-import { QualityMenu } from "./QualityMenu";
 import {
   buildSlotMarkers,
   isMarkerActive,
@@ -33,16 +30,15 @@ export interface EditableSceneProps {
   selectedGroup: SlotGroupId | null;
   /** Id do painel que mostra o grupo escolhido, para o `aria-controls`. */
   panelId: string;
-  onViewChange: (view: CameraViewId) => void;
   onSlotSelect: (groupId: SlotGroupId) => void;
 }
 
 /**
- * A cena com a camada de edição por cima: discos, hastes e rótulos dos slots,
- * e a troca de vista da câmera e de luz (dia ou noite, guardada no
- * navegador). As peças vêm do cache do store (o painel
- * carrega as da cena); peça ainda não carregada não aparece. Na qualidade
- * Baixa, a câmera recentraliza direto quando um painel abre ou fecha.
+ * A cena com a camada de edição por cima: discos, hastes e rótulos dos
+ * slots, e nada mais sobre o palco (vista, luz e qualidade ficam no painel da
+ * cena e no cabeçalho). As peças vêm do cache do store (o painel carrega as
+ * da cena); peça ainda não carregada não aparece. Na qualidade Baixa, a
+ * câmera recentraliza direto quando um painel abre ou fecha.
  */
 export function EditableScene({
   scene,
@@ -51,13 +47,10 @@ export function EditableScene({
   manifest,
   selectedGroup,
   panelId,
-  onViewChange,
   onSlotSelect,
 }: EditableSceneProps) {
   const products = useSceneStore((state) => state.products);
   const lighting = useViewStore((state) => state.lighting);
-  const setLighting = useViewStore((state) => state.setLighting);
-  const setQuality = useViewStore((state) => state.setQuality);
   const markEffectsFailed = useViewStore((state) => state.markEffectsFailed);
   const quality = useSceneQuality();
   const assembled = useMemo(
@@ -112,15 +105,6 @@ export function EditableScene({
         />
         <LabelProjector markers={markers} onProject={setMarkerProjections} />
       </SceneCanvas>
-      <CameraViewToggle value={view} onChange={onViewChange} />
-      <LightingToggle value={lighting} onChange={setLighting} />
-      <QualityMenu
-        preference={quality.preference}
-        level={quality.level}
-        deviceLevel={quality.deviceLevel}
-        effectsFailed={quality.effectsFailed}
-        onChange={setQuality}
-      />
       <SlotLabels
         markers={markers}
         projections={markerProjections}

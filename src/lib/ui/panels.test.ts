@@ -4,13 +4,16 @@ import {
   PANELS_COOKIE_MAX_AGE_SECONDS,
   PANELS_COOKIE_NAME,
   drawerHandleLabel,
+  isDialogActive,
   isPanelsShortcut,
   isTextEntry,
+  keyBelongsElsewhere,
   panelsCookie,
   panelsStateOf,
   panelsToggleLabel,
   parsePanelsState,
   type ShortcutEvent,
+  type ShortcutTarget,
 } from "./panels";
 
 describe("parsePanelsState", () => {
@@ -124,5 +127,52 @@ describe("atalho \\", () => {
       expect(isTextEntry(target), type).toBe(false);
       expect(isPanelsShortcut(keydown({ target })), type).toBe(true);
     }
+  });
+});
+
+/**
+ * Um elemento de mentira: `closest` acha um diálogo se ele estiver entre os
+ * ancestrais dados, e o documento diz se há um `<dialog>` modal aberto.
+ */
+function elementIn(options: { ancestors?: string[]; modalOpen?: boolean; tagName?: string }): ShortcutTarget {
+  const ancestors = options.ancestors ?? [];
+  return {
+    tagName: options.tagName ?? "BUTTON",
+    closest: (selectors: string) =>
+      selectors === 'dialog, [role="dialog"]' && ancestors.some((tag) => tag === "dialog" || tag === "role=dialog")
+        ? {}
+        : null,
+    ownerDocument: {
+      querySelector: (selectors: string) => (selectors === "dialog:modal" && options.modalOpen ? {} : null),
+    },
+  };
+}
+
+describe("atalhos com um diálogo aberto", () => {
+  it("com o foco num diálogo (o login ou o popover de salvar), a tecla é dele", () => {
+    for (const ancestor of ["dialog", "role=dialog"]) {
+      const target = elementIn({ ancestors: [ancestor] });
+      expect(isDialogActive(target), ancestor).toBe(true);
+      expect(keyBelongsElsewhere(target), ancestor).toBe(true);
+      expect(isPanelsShortcut(keydown({ target })), ancestor).toBe(false);
+    }
+  });
+
+  it("com um diálogo modal aberto e o foco no body, a página por trás também não reage", () => {
+    const body = elementIn({ tagName: "BODY", modalOpen: true });
+    expect(isDialogActive(body)).toBe(true);
+    expect(isPanelsShortcut(keydown({ target: body }))).toBe(false);
+  });
+
+  it("sem diálogo, o atalho vale", () => {
+    const target = elementIn({ ancestors: ["main", "aside"] });
+    expect(isDialogActive(target)).toBe(false);
+    expect(keyBelongsElsewhere(target)).toBe(false);
+    expect(isPanelsShortcut(keydown({ target }))).toBe(true);
+    expect(isDialogActive(null)).toBe(false);
+  });
+
+  it("um campo de texto fora de diálogo continua sendo da escrita", () => {
+    expect(keyBelongsElsewhere({ tagName: "INPUT", type: "search" })).toBe(true);
   });
 });

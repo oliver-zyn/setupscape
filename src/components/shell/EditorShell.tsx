@@ -7,7 +7,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
   type RefObject,
@@ -15,30 +14,38 @@ import {
 import { ModelManifestContext } from "@/components/panel/manifest-context";
 import { ScenePanel } from "@/components/panel/ScenePanel";
 import { useSceneProducts } from "@/components/panel/useSceneProducts";
-import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "@/components/scene/camera";
+import {
+  CAMERA_VIEW_IDS,
+  CAMERA_VIEWS,
+  DEFAULT_CAMERA_VIEW,
+  type CameraViewId,
+} from "@/components/scene/camera";
 import { useMediaQuery } from "@/components/scene/marker-hooks";
 import { SceneErrorBoundary } from "@/components/scene/SceneErrorBoundary";
 import { EditableSceneView } from "@/components/scene/SceneView";
 import { SlotPanel } from "@/components/scene/SlotPanel";
+import { useQualityChoice } from "@/components/scene/useViewPreferences";
 import { BaseSceneNotice } from "@/components/share/BaseSceneNotice";
 import { SaveSetupPopover } from "@/components/share/SaveSetupPopover";
 import { HeaderBar } from "@/components/ui/HeaderBar";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import { deviceQualityLevel } from "@/lib/scene/device-profile";
-import { resolveQualityLevel } from "@/lib/scene/quality";
+import { LIGHTING_LABELS, LIGHTING_MODES } from "@/lib/scene/lighting";
 import type { SlotGroupId } from "@/lib/scene/slots";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { BaseScene } from "@/lib/setups/shared-setup";
 import { SITE_NAME } from "@/lib/site";
 import { MEDIA } from "@/lib/ui/breakpoints";
 import { readMotionTiming, type MotionTiming } from "@/lib/ui/motion-tokens";
+import { panelShown, type PanelsLayout, type PanelTab } from "@/lib/ui/panel-visibility";
 import { isPanelsShortcut, panelsCookie, panelsStateOf, type PanelsState } from "@/lib/ui/panels";
+import { nextOption, sceneShortcutOf } from "@/lib/ui/scene-shortcuts";
 import { stageInsets, type StageFrame } from "@/lib/ui/stage-insets";
 import { accentZone, type WorkArea } from "@/store/accent-zone";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { useViewStore } from "@/store/view-store";
-import { DrawerBar, type PanelTab } from "./DrawerBar";
+import { DrawerBar, DrawerTabPanel } from "./DrawerBar";
+import { HeaderSceneControls } from "./HeaderSceneControls";
 import { PanelsToggle } from "./PanelsToggle";
 import { useChromeSizes, type ChromeElements } from "./useChromeSizes";
 import styles from "./EditorShell.module.css";
@@ -60,6 +67,10 @@ interface EditorShellProps {
  * botão de menu (ou `\`) mostra e esconde; no celular, uma gaveta inferior
  * com as abas "Peças" e "Cena". O canvas nunca muda de tamanho: a câmera
  * recentra o setup no espaço que sobra, medido do DOM.
+ *
+ * Nada flutua sobre a cena além dos marcadores: vista, luz e qualidade
+ * moram no painel da cena; com os painéis escondidos, vista e luz vão para o
+ * cabeçalho, e os atalhos `V` e `L` alternam as duas em qualquer estado.
  *
  * A casca acende na zona de onde a pessoa está mexendo (`data-accent`, veja
  * `accentZone`): o grupo aberto, o `ambiente` no painel da cena ou o
@@ -84,16 +95,24 @@ export function EditorShell({
   const [tab, setTab] = useState<PanelTab>("pecas");
   const [motion, setMotion] = useState<MotionTiming | null>(null);
   const [area, setArea] = useState<WorkArea>("pecas");
-  const directMotion = useLowQuality();
+  /** O que os atalhos `V` e `L` acabaram de trocar, para o leitor de tela. */
+  const [announcement, setAnnouncement] = useState("");
+  // Na Baixa, a troca de zona fica direta, como a câmera. Na hidratação vale falso.
+  const directMotion = useQualityChoice().level === "low";
 
   const leftId = useId();
   const rightId = useId();
   const pickerId = useId();
+  const tabIds = {
+    pecas: { tab: useId(), panel: useId() },
+    cena: { tab: useId(), panel: useId() },
+  };
   /** A coluna do seletor de peça, ao lado do painel de peças (na gaveta, no lugar dele). */
   const [pickerHost, setPickerHost] = useState<HTMLDivElement | null>(null);
   const panelIds = { pecas: leftId, cena: rightId };
   const toggleRef = useRef<HTMLButtonElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
+  const headerControls = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLElement>(null);
   const notice = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLElement>(null);
@@ -113,21 +132,23 @@ export function EditorShell({
   );
   const frame = useMemo<StageFrame>(() => ({ insets, motion }), [insets, motion]);
   const expanded = drawerMode ? drawerOpen : panelsOpen;
+  const layout: PanelsLayout = { drawerMode, panelsOpen, drawerOpen, tab };
   const zone = accentZone({
     group: selectedGroup,
     area,
-    scenePanelShown: drawerMode ? drawerOpen && tab === "cena" : panelsOpen,
+    scenePanelShown: panelShown(layout, "cena"),
   });
 
-  /** Mostra ou esconde, com a câmera indo junto na mesma duração e curva. */
+  /**
+   * Mostra ou esconde, com a câmera indo junto na mesma duração e curva. O
+   * foco no que vai sumir (os painéis e o seletor ao lado, ou, ao mostrar,
+   * vista e luz do cabeçalho) passa para o botão que mostra e esconde.
+   */
   function reveal(open: boolean, apply: () => void) {
-    if (!open) {
-      returnFocusFromPanels(drawerMode ? handleRef : toggleRef, [
-        leftPanel.current,
-        rightPanel.current,
-        pickerHost,
-      ]);
-    }
+    const leaving = open
+      ? [headerControls.current]
+      : [leftPanel.current, rightPanel.current, pickerHost];
+    moveFocusOut(leaving, drawerMode ? handleRef : toggleRef);
     setMotion(panelMotion(open));
     apply();
   }
@@ -173,10 +194,30 @@ export function EditorShell({
     }
   }
 
+  /** `V` e `L`: a vista e a luz trocam, e o leitor de tela ouve a escolha nova. */
+  function runSceneShortcut(shortcut: "vista" | "luz") {
+    if (shortcut === "vista") {
+      const next = nextOption(CAMERA_VIEW_IDS, view);
+      setView(next);
+      setAnnouncement(`Vista: ${CAMERA_VIEWS[next].spokenHint ?? CAMERA_VIEWS[next].label}`);
+      return;
+    }
+    const { lighting, setLighting } = useViewStore.getState();
+    const next = nextOption(LIGHTING_MODES, lighting);
+    setLighting(next);
+    setAnnouncement(`Luz: ${LIGHTING_LABELS[next]}`);
+  }
+
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (isPanelsShortcut(event)) {
       event.preventDefault();
       toggle();
+      return;
+    }
+    const shortcut = sceneShortcutOf(event);
+    if (shortcut !== null) {
+      event.preventDefault();
+      runSceneShortcut(shortcut);
     }
   });
 
@@ -209,12 +250,18 @@ export function EditorShell({
           />
         }
       >
+        {!panelsOpen && (
+          <HeaderSceneControls ref={headerControls} view={view} onViewChange={setView} />
+        )}
         <ThemeToggle />
         {account}
         <SaveSetupPopover signedIn={signedIn} />
       </HeaderBar>
       <main className={styles.main}>
         <h1 className={styles.visuallyHidden}>{SITE_NAME}</h1>
+        <p role="status" className={styles.visuallyHidden}>
+          {announcement}
+        </p>
         <div ref={notice} className={styles.notice}>
           <BaseSceneNotice status={baseStatus} />
         </div>
@@ -227,7 +274,6 @@ export function EditorShell({
               selectedGroup={selectedGroup}
               frame={frame}
               panelId={leftId}
-              onViewChange={setView}
               onSlotSelect={showGroup}
             />
           </SceneErrorBoundary>
@@ -239,6 +285,7 @@ export function EditorShell({
             open={drawerOpen}
             tab={tab}
             panelIds={panelIds}
+            tabIds={tabIds}
             onToggle={() => setDrawer(!drawerOpen)}
             onTab={chooseTab}
           />
@@ -250,9 +297,16 @@ export function EditorShell({
             onFocus={() => setArea("pecas")}
             onPointerDown={() => setArea("pecas")}
           >
-            <ModelManifestContext value={manifest}>
-              <SlotPanel selectedGroup={selectedGroup} products={products} pickerHost={pickerHost} />
-            </ModelManifestContext>
+            <DrawerTabPanel ids={tabIds.pecas} inDrawer={drawerMode}>
+              <ModelManifestContext value={manifest}>
+                {/* Sem o painel de peças à mostra, sem coluna: o seletor aberto fecha. */}
+                <SlotPanel
+                  selectedGroup={selectedGroup}
+                  products={products}
+                  pickerHost={panelShown(layout, "pecas") ? pickerHost : null}
+                />
+              </ModelManifestContext>
+            </DrawerTabPanel>
           </aside>
           {/* O seletor de peça aberto chega aqui por portal; vazia, a coluna não aparece. */}
           <div ref={setPickerHost} id={pickerId} className={styles.picker} />
@@ -264,7 +318,9 @@ export function EditorShell({
             onFocus={() => setArea("cena")}
             onPointerDown={() => setArea("cena")}
           >
-            <ScenePanel active={zone === "ambiente"} />
+            <DrawerTabPanel ids={tabIds.cena} inDrawer={drawerMode}>
+              <ScenePanel active={zone === "ambiente"} view={view} onViewChange={setView} />
+            </DrawerTabPanel>
           </aside>
         </div>
       </main>
@@ -286,29 +342,13 @@ function panelMotion(open: boolean): MotionTiming | null {
   );
 }
 
-/**
- * A cena está na qualidade Baixa: a troca de zona fica direta, como a câmera.
- * A qualidade vem do navegador (preferência guardada e aparelho), então no
- * servidor e na hidratação vale falso, e o valor certo chega logo depois.
- */
-function useLowQuality(): boolean {
-  return useSyncExternalStore(
-    useViewStore.subscribe,
-    () => {
-      const { quality, effectsFailed } = useViewStore.getState();
-      return resolveQualityLevel(quality, deviceQualityLevel(), effectsFailed) === "low";
-    },
-    () => false,
-  );
-}
-
-/** O foco num painel (ou no seletor ao lado) que vai sumir passa para o botão que o esconde. */
-function returnFocusFromPanels(
+/** O foco em algo que vai sumir passa para `target`, para não se perder na página. */
+function moveFocusOut(
+  leaving: readonly (HTMLElement | null)[],
   target: RefObject<HTMLButtonElement | null>,
-  panels: readonly (HTMLElement | null)[],
 ) {
   const active = document.activeElement;
-  if (active && panels.some((panel) => panel?.contains(active))) {
+  if (active && leaving.some((element) => element?.contains(active))) {
     target.current?.focus();
   }
 }

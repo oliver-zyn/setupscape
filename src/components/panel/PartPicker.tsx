@@ -57,8 +57,30 @@ const NO_PICKER: PartPickerContextValue = {
 
 const PartPickerContext = createContext<PartPickerContextValue>(NO_PICKER);
 
+interface PickerSurroundings {
+  host: HTMLElement | null;
+  selectedGroup: SlotGroupId | null;
+}
+
+/**
+ * O seletor aberto continua aberto enquanto o grupo dele está aberto e a
+ * coluna dele está na casca. Trocar de grupo (outra linha, um marcador,
+ * "Fechar grupo") fecha; a coluna sair também (a casca escondeu os painéis
+ * ou, no celular, recolheu a gaveta ou trocou para a aba "Cena"): ao voltar,
+ * o seletor não reaparece sozinho.
+ */
+export function pickerStaysOpen(
+  active: Pick<ActivePicker, "group">,
+  { host, selectedGroup }: PickerSurroundings,
+): boolean {
+  return host !== null && active.group === selectedGroup;
+}
+
 interface PartPickerProviderProps {
-  /** O elemento da coluna, posto pela casca do editor ao lado do painel de peças. */
+  /**
+   * O elemento da coluna, posto pela casca do editor ao lado do painel de
+   * peças; `null` enquanto o painel de peças não está à mostra.
+   */
   host: HTMLElement | null;
   children: ReactNode;
 }
@@ -67,15 +89,16 @@ interface PartPickerProviderProps {
  * Um seletor de peça por vez. Quem escolhe (um cartão do painel) abre o seu
  * e o desenha na coluna (`host`) com um portal: a busca fica ao lado do
  * painel, sobre o palco, e o cartão continua à mostra. Trocar de grupo (outra
- * linha, um marcador, "Fechar grupo") fecha o seletor do grupo anterior.
+ * linha, um marcador, "Fechar grupo") fecha o seletor do grupo anterior, e
+ * esconder o painel de peças também (veja `pickerStaysOpen`).
  */
 export function PartPickerProvider({ host, children }: PartPickerProviderProps) {
   const store = useSceneStoreApi();
   const selectedGroup = useSceneStore((state) => state.selectedGroup);
   const [active, setActive] = useState<ActivePicker | null>(null);
 
-  // O grupo mudou: o seletor dele fecha, sem mexer no foco (a pessoa já está em outro lugar).
-  if (active !== null && active.group !== selectedGroup) {
+  // O grupo mudou ou a coluna saiu: o seletor fecha, sem mexer no foco (a pessoa já está em outro lugar).
+  if (active !== null && !pickerStaysOpen(active, { host, selectedGroup })) {
     setActive(null);
   }
 

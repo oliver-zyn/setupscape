@@ -17,7 +17,7 @@ export function setupPanel(page: Page): Locator {
   return page.getByRole("complementary", { name: "Painel do setup" });
 }
 
-/** Painel direito do editor (aba "Cena" da gaveta no celular): quarto e mesa. */
+/** Painel direito do editor (aba "Cena" da gaveta no celular): vista, luz, qualidade, mesa e quarto. */
 export function scenePanel(page: Page): Locator {
   return page.getByRole("complementary", { name: "Cena", exact: true });
 }
@@ -26,7 +26,10 @@ export function sceneCanvas(page: Page): Locator {
   return sceneRegion(page).locator("canvas");
 }
 
-/** Controles HTML da cena por cima do canvas: vista, luz, qualidade e marcadores. */
+/**
+ * Controles HTML da cena por cima do canvas: no editor, só os marcadores; no
+ * /s, também vista, luz e qualidade.
+ */
 export function sceneControls(page: Page): Locator[] {
   const region = sceneRegion(page);
   return [region.getByRole("button"), region.getByRole("group")];
@@ -71,6 +74,18 @@ export async function openPanel(page: Page, tab: "Peças" | "Cena"): Promise<Loc
   }
   await expect(panel).toBeVisible();
   return panel;
+}
+
+/**
+ * Escolhe a vista da câmera no editor: no painel da cena ou, com os painéis
+ * escondidos, no cabeçalho (só um dos dois está à mostra).
+ */
+export async function chooseCameraView(page: Page, name: "Frente" | "3/4 (três quartos)"): Promise<void> {
+  const option = page
+    .getByRole("group", { name: "Vista", exact: true })
+    .getByRole("radio", { name, exact: true });
+  await option.check();
+  await expect(option).toBeChecked();
 }
 
 /** "Salvar e compartilhar" do cabeçalho: abre o popover, põe o título (se houver) e cria o link. */

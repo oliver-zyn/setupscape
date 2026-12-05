@@ -70,6 +70,10 @@ export interface ShortcutTarget {
   /** `type` do `<input>`. */
   type?: string;
   isContentEditable?: boolean;
+  /** `Element.closest`: se o alvo está dentro de um diálogo. */
+  closest?(selectors: string): unknown;
+  /** O documento do alvo: se há um diálogo modal aberto na página. */
+  ownerDocument?: { querySelector(selectors: string): unknown } | null;
 }
 
 /** Tipos de `<input>` que não recebem texto: neles o `\` vale como atalho. */
@@ -103,10 +107,37 @@ export function isTextEntry(target: EventTarget | ShortcutTarget | null): boolea
   return tag === "INPUT" && !NON_TEXT_INPUTS.has((element.type ?? "text").toLowerCase());
 }
 
+/** Diálogo do site: o `<dialog>` (login) e o popover com `role="dialog"` (salvar). */
+const DIALOG_SELECTOR = "dialog, [role=\"dialog\"]";
+
+/**
+ * Um diálogo está com o teclado: o alvo do evento está dentro de um, ou há um
+ * `<dialog>` modal aberto na página (o foco pode ter caído no body). A página
+ * por trás não reage a atalhos enquanto isso.
+ */
+export function isDialogActive(target: EventTarget | ShortcutTarget | null): boolean {
+  if (!target) {
+    return false;
+  }
+  const element = target as ShortcutTarget;
+  if (typeof element.closest === "function" && element.closest(DIALOG_SELECTOR)) {
+    return true;
+  }
+  return Boolean(element.ownerDocument?.querySelector("dialog:modal"));
+}
+
+/**
+ * A tecla não é da página: escreve num campo de texto ou vai para um diálogo
+ * aberto. É a regra de todos os atalhos de letra única (`\`, `V`, `L`).
+ */
+export function keyBelongsElsewhere(target: EventTarget | ShortcutTarget | null): boolean {
+  return isTextEntry(target) || isDialogActive(target);
+}
+
 /**
  * O `\` sozinho mostra ou esconde os painéis. Não vale com Ctrl, Cmd ou Alt
- * (atalhos do navegador e do sistema), em evento já tratado nem com o foco
- * num campo de texto, onde a tecla escreve.
+ * (atalhos do navegador e do sistema), em evento já tratado, com o foco num
+ * campo de texto, onde a tecla escreve, nem com um diálogo aberto.
  */
 export function isPanelsShortcut(event: ShortcutEvent): boolean {
   return (
@@ -115,6 +146,6 @@ export function isPanelsShortcut(event: ShortcutEvent): boolean {
     !event.metaKey &&
     !event.altKey &&
     !event.defaultPrevented &&
-    !isTextEntry(event.target)
+    !keyBelongsElsewhere(event.target)
   );
 }

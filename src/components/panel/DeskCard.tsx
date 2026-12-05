@@ -5,17 +5,17 @@ import { DESK_SWATCHES } from "@/lib/panel/colors";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ColorPicker } from "./ColorPicker";
 import { DeskModelPicker } from "./DeskModelPicker";
-import panel from "./panel.module.css";
+import styles from "./ScenePanel.module.css";
 
-/** A mesa: o modelo e a cor da estrutura, mostrados quando nenhum grupo está aberto. */
+/** Seção MESA do painel da cena: o modelo e a cor da estrutura. */
 export function DeskCard() {
   const headingId = useId();
   const deskColor = useSceneStore((state) => state.scene.mesa.cor);
   const setDeskColor = useSceneStore((state) => state.setDeskColor);
 
   return (
-    <section className={panel.card} aria-labelledby={headingId}>
-      <h3 id={headingId} className={panel.cardTitle}>
+    <section className={styles.section} aria-labelledby={headingId}>
+      <h3 id={headingId} className={styles.label}>
         Mesa
       </h3>
       <DeskModelPicker />
