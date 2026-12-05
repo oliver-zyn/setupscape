@@ -2,36 +2,34 @@
 
 A especificação do produto está em `planejamento.md`. Leia inteira antes de começar e siga a seção "Instruções para a IA que vai desenvolver". Este arquivo define COMO trabalhar. Se os dois divergirem sobre escopo, vale o `planejamento.md`; sobre processo, vale este arquivo.
 
-## Escopo desta rodada (rodada 2.5)
+## Escopo desta rodada (rodada 3a)
 
-Estado em 05/12/2026: rodada 2.5 entregue (T51 a T68 na `main`). O que ficou para decidir está no `RELATORIO_RODADA2_5.md`. A próxima rodada substitui esta seção; as regras de design (tokens de `docs/UI_DIRECTION.md`, fontes locais, sem biblioteca de componentes, acessibilidade) continuam valendo.
+Estado em 05/12/2026: rodada 3a em andamento (T69 a T78). A próxima rodada substitui esta seção; as regras de design (tokens de `docs/UI_DIRECTION.md`, fontes locais, sem biblioteca de componentes, acessibilidade) continuam valendo.
 
-A rodada 2 entregou a luz da cena, os modelos novos e os testes de ponta a ponta. A rodada 2.5 corrige os defeitos apontados pelo dono (T51 a T58) e redesenha a interface (T59 a T68), que estava genérica. As tarefas estão no `BACKLOG.md`, com a ordem e as prioridades do `BACKLOG_RODADA2_5.md`:
+A rodada 2.5 redesenhou a interface e foi conferida pelo dono. A rodada 3a é curta e só de acabamento: o card de compartilhar no visual novo, a página pública, as respostas do dono às decisões pendentes do `RELATORIO_RODADA2_5.md` e a limpeza das sugestões das revisões. As tarefas estão no `BACKLOG.md`, com a ordem e as prioridades do `BACKLOG_RODADA3A.md`:
 
-- Correções da cena: quina branca no canto, contraste da cadeira e da parede de dia, bloom e telas à noite.
-- Catálogo e lógica: nome curto nos cards, seletor de formato do teclado (campo opcional da cena), cadeiras que não são de mesa fora do catálogo, login sem mover setup sem confirmação (CSRF com `retorno`), limpeza das sugestões da rodada 2.
-- Interface: direção visual e tokens em `docs/UI_DIRECTION.md` antes de qualquer tela; a cena como palco com painéis laterais recolhíveis (gaveta no celular); cor de destaque por categoria; wordmark, fontes locais e botões novos; painel de peças, painel da cena, login em sobreposição, página `/s/[slug]` redesenhada; micro-interações e fundo.
+- Card e página pública: card de compartilhar (story, feed e OG) escuro, com o wordmark novo e a cena grande; enquadramento do card e do OG calculado pela caixa dos itens; um só botão primário no site; lista da `/s` sem controles que não fazem nada; vista e luz no cabeçalho da `/s`, qualidade no painel que se esconde e gaveta fechada no celular, com estado próprio.
+- Editor: atalhos `V`, `L` e `\` só com o foco no palco ou nos painéis; a câmera se desloca para o espaço livre quando o seletor de peça abre; clicar numa peça ou num marcador da cena abre o grupo certo.
+- Padrões e textos: parede padrão um passo mais clara (só em cenas novas), dica no "Auto: completo" e nome curto do card que mantém tamanho e capacidade.
+- Login: `isSameOriginRequest` em `requestLoginAction` e cookie com prefixo `__Host-` em produção com HTTPS.
 
 Regras desta rodada:
 
-- Design primeiro: a T59 vem antes de qualquer tarefa de tela. Nenhuma cor ou tamanho solto: tudo pelas variáveis da T59.
-- Nada de biblioteca de componentes pronta (nem shadcn, nem Material, nem Radix estilizado). CSS Modules e variáveis, como já está.
-- Fontes só pelo `next/font` com arquivos locais. Nada de recurso externo em tempo de execução: nenhum HDRI, fonte de CDN nem preset do `Environment` do drei.
-- Nenhuma funcionalidade some no redesign: catálogo agrupado, regras e avisos de monitor, seletor de mesa, tema do site, dia/noite, qualidade, marcadores, salvar, card, login e links antigos.
-- Setups salvos e links já criados continuam abrindo. Se o schema da cena mudar, subir `versao` e escrever a migração, com testes. O formato do teclado entra como campo opcional da versão atual.
+- Nada de conteúdo novo: braço de monitor, decoração, presets e luz ambiente ficam na rodada 3b.
+- Nenhuma cor ou tamanho solto: tudo pelas variáveis de `docs/UI_DIRECTION.md`. Nada de biblioteca de componentes pronta (nem shadcn, nem Material, nem Radix estilizado): CSS Modules e variáveis.
+- Fontes só locais (`next/font` no site; os mesmos arquivos no render do card e do OG). Nada de recurso externo em tempo de execução: nenhum HDRI, fonte de CDN nem preset do `Environment` do drei.
+- Nenhuma funcionalidade some: catálogo agrupado, regras e avisos de monitor, seletor de mesa, tema do site, dia/noite, qualidade, marcadores, salvar, card, login e links antigos.
+- Setups salvos, links já criados e cenas v1 e v2 continuam abrindo iguais. A parede nova vale só para cenas novas: cenas salvas guardam a própria cor. Se o schema da cena mudar, subir `versao` e escrever a migração, com testes.
 - Acessibilidade: texto com contraste 4,5:1, contornos de controle 3:1 quando o controle depende deles, foco visível, navegação por teclado nos painéis e no seletor de peças, `prefers-reduced-motion` respeitado.
 - Os testes de ponta a ponta usam papéis e rótulos acessíveis (ou `data-testid`), nunca classes de CSS.
+- Reiniciar o servidor de desenvolvimento antes de conferir login ou salvar: ele guarda os repositórios no `globalThis` e pode servir código velho.
 - Conferir o celular em 390 px e o computador em 1280 e 1920 px. Desempenho como na rodada 2: cena abaixo de ~100 mil triângulos e três níveis de qualidade.
-- O Blender só entra se a T52 precisar mudar material de modelo; a preferência é ajustar luz e material pelo site.
 
 Fora do escopo (não implementar):
 
 - O que já estava fora: preços, links de loja, afiliados, LLM dentro do site, arrastar e soltar livre, galeria pública, comentários, vídeo/GIF, verificação completa de compatibilidade.
-- A lista da rodada 3:
-  - decoração e ambiente (prateleira, painel ripado, pisos, mais plantas, quadros, suporte de controle, figuras);
-  - barra de luz do monitor, microfone, caixas de som, braço de monitor;
-  - presets de um clique;
-  - vários extras por superfície.
+- Rodada 3b: luz ambiente colorida, fitas de LED, barra de luz do monitor, braço de monitor, gabinete sobre a mesa, prateleira e painel hexagonal, vários extras por superfície (schema v3), acessórios, conteúdo nas telas, quarto vestido, desk mat temático e presets de um clique.
+- Rodada 3c: nomes de exibição por característica, filtros e busca por característica, famílias de gabinete, monitores curvos e ultrawide e peças genéricas para as lacunas.
 
 ## Orquestração
 
@@ -95,6 +93,27 @@ Não há chaves de Supabase, e-mail ou outros serviços nesta rodada. Portanto:
 - README com como rodar, como cadastrar peças, como gerar modelos e como publicar.
 - Atribuição da buildcores-open-db (ODC-By) visível no rodapé do site.
 
+## Economia de tempo e de uso
+
+### Blender em lote
+- Gere cada modelo como script Python em `tools/blender/` e rode em segundo plano: `blender --background --python tools/blender/<modelo>.py -- <argumentos>`. Use o MCP do Blender só para conferir o resultado visualmente, não para construir.
+- Scripts em modo de linha de comando podem rodar em paralelo (um processo por modelo). A regra de "uma tarefa por vez" vale só para o uso do MCP.
+- Gere as variantes de uma mesma família (por exemplo, os tipos de gabinete ou os monitores plano e curvo) num único script parametrizado, e não um script por variante.
+- No máximo 2 rodadas de ajuste visual por modelo. Passou disso, aceite o resultado se estiver dentro do orçamento de triângulos e do contrato do STYLE_KIT, anote no relatório o que ficou por melhorar e siga.
+
+### Prints
+- Só em tarefas que mudam a aparência, em 1280 e 390, e só as vistas afetadas.
+- Conjunto final da rodada: no máximo 8 prints, escolhidos para mostrar o antes e depois mais importante. Os prints por tarefa ficam em pasta própria e não são refeitos no final.
+
+### Esforço e modelo por tipo de tarefa
+- Tarefas mecânicas (limpeza, renomeação, texto, ajuste de token, atualização de contagem em teste) vão para um subagente com esforço baixo ou Sonnet 5.5, só com o tester.
+- Lógica de negócio, schema, login, catálogo, câmera e luz e telas novas grandes usam o modelo e o esforço padrão, com reviewer.
+- Não releia arquivos grandes inteiros: leia só os trechos necessários.
+
+### Ordem do trabalho
+- Faça as tarefas pesadas (modelos 3D, mudança de schema, migração) no começo da rodada, enquanto o limite de uso está folgado.
+- Antes de parar por limite, termine ou reverta a tarefa em andamento, atualize o relatório e faça o commit final.
+
 ## Ao terminar
 
-Escrever o relatório da rodada na raiz (`RELATORIO_RODADA2_5.md` nesta rodada, mantendo os relatórios anteriores): o que foi feito, o que falhou ou ficou bloqueado, decisões que precisam do dono, como rodar, o que conferir primeiro e prints antes e depois (editor, `/s/Vitrine002`, login, painéis escondidos e celular), em `RELATORIO_RODADA2_5/`. Atualizar o `BACKLOG.md`. Se a lista acabar ou o tempo/uso apertar, escrever o relatório antes de parar.
+Escrever o relatório da rodada na raiz (`RELATORIO_RODADA3A.md` nesta rodada, mantendo os relatórios anteriores): o que foi feito, o que falhou ou ficou bloqueado, decisões que precisam do dono, como rodar, o que conferir primeiro e prints antes e depois (card story, feed e OG, `/s/Vitrine002` em 1280 e 390 e editor com o seletor aberto), em `RELATORIO_RODADA3A/`. Atualizar o `BACKLOG.md`. Se a lista acabar ou o tempo/uso apertar, escrever o relatório antes de parar.
