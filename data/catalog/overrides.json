@@ -9,6 +9,8 @@
     "Exemplo: \"0a1b2c3d-0000-4000-8000-000000000000\": { \"specs\": { \"layout\": \"tkl\" } }. Para achar teclados sem layout ou com layout errado: npx tsx scripts/keyboard-layouts.ts.",
     "Cadeiras: specs.tipo corrige o tipo (\"gamer\" ou \"ergonomica\"); o seed troca junto o modelo_3d_id (chair_gaming ou chair_ergonomic), mas o modelo_3d_id que o próprio override trouxer vale mais. tipo null deixa a cadeira sem tipo (modelo gamer).",
     "Exemplo: \"0a1b2c3d-0000-4000-8000-000000000000\": { \"specs\": { \"tipo\": \"ergonomica\" } }. Para achar cadeiras sem tipo ou com tipo errado: npx tsx scripts/chair-types.ts.",
+    "Monitores: specs.curvo (true ou false) corrige a curvatura e specs.proporcao (\"16:9\", \"16:10\", \"21:9\" ou \"32:9\") a proporção; o seed troca junto o modelo_3d_id (monitor_27_flat ou monitor_27_curved, monitor_ultrawide_flat ou monitor_ultrawide_curved, monitor_superwide_curved em todo 32:9) e a escala, mas o modelo_3d_id ou o params_3d que o próprio override trouxer vale mais. Corrigir specs.resolucao ou specs.tamanho_pol também recalcula a escala; ao mudar a resolução para outra proporção, corrija specs.proporcao junto. Esses quatro não aceitam null.",
+    "Exemplo: \"0a1b2c3d-0000-4000-8000-000000000000\": { \"specs\": { \"curvo\": true } }. Para ver a contagem por classe e achar ultrawides decididos só pelo padrão (plano): npx tsx scripts/monitor-classes.ts.",
     "Só fica cadeira de mesa: sofás, futons, poltronas reclináveis, lounge chairs, a cadeira monobloco, pufes e bancos saem com { \"excluir\": true }.",
     "Depois de editar, rode npm run seed:catalog e npm test."
   ],
@@ -48,6 +50,7 @@
     "8c26b6a3-12bf-4309-8b25-baa6617fb15d": { "specs": { "layout": "75" } },
     "8d15ff94-e4f0-45a2-8418-e15485f7754b": { "specs": { "layout": "75" } },
     "8f1576da-b072-4255-bd9c-205ce84af510": { "excluir": true },
+    "9943ba9c-bdab-4e7f-b121-349e6d1dd344": { "specs": { "resolucao": "2560x1440", "proporcao": "16:9" } },
     "99f8ba22-2c72-4968-aaec-d3b940da5c81": { "specs": { "layout": "full" } },
     "b10d0f7f-08a8-4ee9-9b97-f57af2097bad": { "excluir": true },
     "b79ebea2-1bef-419b-bd8c-8e079be32f1e": { "specs": { "layout": "full" } },

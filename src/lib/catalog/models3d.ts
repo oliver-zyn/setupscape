@@ -1,17 +1,23 @@
+import { BASE_MONITOR_MODEL, MONITOR_MODELS, type MonitorModelId } from "../models/monitor-models";
 import type { Params3d } from "./product";
 
 /**
  * Ids dos modelos-base planejados no STYLE_KIT.md ("Contrato com o site" e
- * "Rodada 2: modelos novos") e as medidas nominais usadas para calcular
- * `params_3d.escala`. Enquanto o GLB não existe no manifesto, o site usa a
- * caixa genérica da categoria; os teclados por formato usam o `keyboard_full`
- * estreitado (src/lib/models/substitute.ts).
+ * "Rodada 2: modelos novos", "Rodada 3c: monitores curvos e ultrawide") e as
+ * medidas nominais usadas para calcular `params_3d.escala` (as dos monitores
+ * ficam em src/lib/models/monitor-models.ts). Enquanto o GLB não existe no
+ * manifesto, o site usa a caixa genérica da categoria; os teclados por
+ * formato usam o `keyboard_full` estreitado (src/lib/models/substitute.ts).
  */
 export const PLANNED_MODEL_IDS = [
   "desk_120",
   "room_basic",
   "pc_case_mid",
   "monitor_27_flat",
+  "monitor_27_curved",
+  "monitor_ultrawide_flat",
+  "monitor_ultrawide_curved",
+  "monitor_superwide_curved",
   "keyboard_full",
   "keyboard_60",
   "keyboard_65",
@@ -30,10 +36,6 @@ export const PLANNED_MODEL_IDS = [
 
 /** Comprimento de `gpu_2fan` e `gpu_3fan` em X. */
 export const GPU_BASE_LENGTH_MM = 300;
-
-/** Tela de `monitor_27_flat`: 27" em 16:9. */
-const MONITOR_BASE_DIAGONAL_IN = 27;
-const MONITOR_BASE_ASPECT = { width: 16, height: 9 } as const;
 
 /** Razão arredondada em 2 casas, o bastante para a escala de um modelo. */
 export function ratio(value: number, base: number): number {
@@ -64,14 +66,18 @@ function screenSize(diagonal: number, aspect: AspectRatio) {
 }
 
 /**
- * Escala da tela sobre o monitor de 27" 16:9. Em 16:9 dá x = y = polegadas / 27;
- * em ultrawide a largura cresce mais que a altura.
+ * Escala da tela sobre a tela nominal do modelo (`models/monitor-models.ts`):
+ * no `monitor_27_flat` (27" 16:9), um 16:9 dá x = y = polegadas / 27 e um
+ * ultrawide fica mais largo que alto; no ultrawide (34" 3440x1440) e no
+ * superwide (49" 32:9), a escala é sobre a tela deles.
  */
 export function monitorScale(
   diagonalIn: number,
-  aspect: AspectRatio = MONITOR_BASE_ASPECT,
+  aspect: AspectRatio = MONITOR_MODELS[BASE_MONITOR_MODEL].aspect,
+  modelId: MonitorModelId = BASE_MONITOR_MODEL,
 ): { x: number; y: number } {
-  const base = screenSize(MONITOR_BASE_DIAGONAL_IN, MONITOR_BASE_ASPECT);
+  const nominal = MONITOR_MODELS[modelId];
+  const base = screenSize(nominal.diagonalIn, nominal.aspect);
   const screen = screenSize(diagonalIn, aspect);
   return { x: ratio(screen.width, base.width), y: ratio(screen.height, base.height) };
 }

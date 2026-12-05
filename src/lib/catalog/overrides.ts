@@ -2,6 +2,7 @@ import * as z from "zod";
 import { ModelIdSchema } from "../scene/schema";
 import { applyChairTypeOverride } from "./chair-type";
 import { applyKeyboardLayoutOverride } from "./keyboard-layout";
+import { applyMonitorClassOverride } from "./monitor-class";
 import {
   ImportedIdSchema,
   PRODUCT_NAME_MAX,
@@ -19,8 +20,9 @@ import {
  * - `excluir: true` tira a peça do catálogo.
  * Num teclado, `specs.layout` também troca o `formato` e o `modelo_3d_id`
  * (veja keyboard-layout.ts); numa cadeira, `specs.tipo` troca o
- * `modelo_3d_id` (veja chair-type.ts). O que a própria correção trouxer vale
- * mais.
+ * `modelo_3d_id` (veja chair-type.ts); num monitor, `specs.curvo`,
+ * `proporcao`, `resolucao` ou `tamanho_pol` trocam o `modelo_3d_id` e a
+ * escala (veja monitor-class.ts). O que a própria correção trouxer vale mais.
  */
 export const ProductOverrideSchema = z.strictObject({
   nome: z.string().trim().min(1).max(PRODUCT_NAME_MAX).optional(),
@@ -59,12 +61,13 @@ function mergeSpecs(
 }
 
 /**
- * Layout de teclado ou tipo de cadeira corrigido, com o modelo que segue cada
- * um; valor fora da lista gera erro com o id da peça.
+ * Layout de teclado, tipo de cadeira ou classe de monitor corrigidos, com o
+ * modelo que segue cada um; valor fora da lista gera erro com o id da peça.
  */
 function withModelChoice(product: Product, override: ProductOverride): Product {
+  const choices = [applyKeyboardLayoutOverride, applyChairTypeOverride, applyMonitorClassOverride];
   try {
-    return applyChairTypeOverride(applyKeyboardLayoutOverride(product, override), override);
+    return choices.reduce((current, apply) => apply(current, override), product);
   } catch (error) {
     throw new Error(`override de ${product.id}: ${(error as Error).message}`);
   }

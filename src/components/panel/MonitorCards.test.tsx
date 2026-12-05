@@ -18,14 +18,14 @@ const MANIFEST: ModelManifest = (() => {
   return result.manifest;
 })();
 
-function monitor(id: string, escala?: { x: number; y: number }): PublicProduct {
+function monitor(id: string, escala?: { x: number; y: number }, modelo = "monitor_27_flat"): PublicProduct {
   return {
     id,
     categoria: "monitor",
     nome: `Monitor ${id}`,
     marca: "Marca",
     specs: {},
-    modelo_3d_id: "monitor_27_flat",
+    modelo_3d_id: modelo,
     params_3d: escala ? { escala } : {},
   };
 }
@@ -35,6 +35,8 @@ const PRODUCTS = [
   monitor("m34", { x: 1.33, y: 0.99 }),
   monitor("m43", { x: 1.59, y: 1.59 }),
   monitor("m49", { x: 2, y: 1 }),
+  monitor("m27c", undefined, "monitor_27_curved"),
+  monitor("m34c", undefined, "monitor_ultrawide_curved"),
 ];
 
 const SECOND_HIDDEN =
@@ -160,6 +162,15 @@ describe("MonitorCards", () => {
     const describedBy = /aria-describedby="([^"]+)"/.exec(portrait ?? "")?.[1];
     expect(describedBy).toBeDefined();
     expect(html).toMatch(new RegExp(`<p id="${describedBy}"[^>]*>Monitor ultrawide não fica em retrato\.</p>`));
+  });
+
+  it("curvo: Retrato bloqueado com o motivo do curvo; o ultrawide curvo fica com o do ultrawide", () => {
+    const curved = render("desk_120", at("m27c"));
+    expect(radio(curved, "retrato")[0]).toContain('aria-disabled="true"');
+    expect(curved).toContain(">Monitor curvo não fica em retrato.</p>");
+    const wide = render("desk_120", at("m34c"));
+    expect(wide).toContain(">Monitor ultrawide não fica em retrato.</p>");
+    expect(wide).not.toContain("curvo");
   });
 
   it("um 16:9 sozinho pode ir para retrato", () => {

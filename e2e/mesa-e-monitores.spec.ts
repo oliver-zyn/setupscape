@@ -17,6 +17,9 @@ const MONITOR = {
   query: "27GN950",
 };
 
+/** Ultrawide curvo de 34" 3440x1440 do catálogo (monitor_ultrawide_curved). */
+const ULTRAWIDE_MONITOR = { ...MONITOR, query: "34HC5CUR" };
+
 /** Dois cabem lado a lado na mesa de 160 cm, não na de 140 cm. */
 const WIDE_MONITOR = { ...MONITOR, query: "Predator X45" };
 
@@ -103,6 +106,21 @@ test.describe("mesa e monitores", () => {
 
     await setupPanel(page).getByRole("button", { name: "Remover segundo monitor" }).click();
     await expect(setupPanel(page).getByRole("button", { name: "Adicionar segundo monitor" })).toBeFocused();
+  });
+
+  test("ultrawide não vai para retrato", async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.goto("/");
+    await waitForSceneDrawn(page);
+    await pickProduct(page, ULTRAWIDE_MONITOR);
+    const orientation = setupPanel(page).getByRole("group", { name: "Orientação do monitor" });
+    const portrait = orientation.getByRole("radio", { name: "Retrato" });
+    await expect(orientation.getByRole("radio", { name: "Paisagem" })).toBeChecked();
+    await expect(portrait).toHaveAttribute("aria-disabled", "true");
+    await expect(portrait).toHaveAccessibleDescription("Monitor ultrawide não fica em retrato.");
+    await portrait.click({ force: true });
+    await expect(portrait).not.toBeChecked();
+    await expect(orientation.getByRole("radio", { name: "Paisagem" })).toBeChecked();
   });
 
   test("o par que não cabe na mesa nova sai da cena, com aviso, e sai do 2×", async ({ page }) => {

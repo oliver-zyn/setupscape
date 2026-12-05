@@ -10,13 +10,8 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
-  ASPECT_CLASSES,
-  type AspectClass,
   type AuditedNameCategory,
   CASE_NAME_HINTS,
-  CURVED_HINTS,
-  type CurvedHint,
-  FLAT_WORD,
   type FieldStat,
   type NameHint,
   type NameIssueKind,
@@ -26,12 +21,8 @@ import {
   SIZE_BANDS,
   type ScoredName,
   ULTRAWIDE_WORD,
-  aspectClass,
-  aspectClassOfRatio,
   compareText,
   countValues,
-  curLookalikes,
-  curvedHints,
   describeIssues,
   fanMention,
   hasCodeToken,
@@ -41,11 +32,8 @@ import {
   issueLabel,
   largestMotherboard,
   leadingLineWord,
-  nameTokens,
   numberAt,
-  parseDeclaredRatio,
   quantile,
-  radiusLookalikes,
   rankConfusingNames,
   scoreName,
   sidePanelGroup,
@@ -58,6 +46,20 @@ import {
 } from "../src/lib/catalog/audit";
 import type { ImportedCategoryId } from "../src/lib/catalog/categories";
 import { CATALOG_DIR, MAX_RECORD_BYTES, importedFileName } from "../src/lib/catalog/files";
+import {
+  ASPECT_CLASSES,
+  type AspectClass,
+  CURVED_HINTS,
+  type CurvedHint,
+  FLAT_WORD,
+  aspectClass,
+  aspectClassOfRatio,
+  curLookalikes,
+  curvedHints,
+  parseDeclaredRatio,
+  radiusLookalikes,
+} from "../src/lib/catalog/monitor-class";
+import { nameTokens } from "../src/lib/catalog/name-tokens";
 import {
   OPENDB_COMMIT,
   OPENDB_COMMIT_DATE,

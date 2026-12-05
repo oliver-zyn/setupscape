@@ -2,13 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   CASE_NAME_HINTS,
   PANORAMIC_LINES,
-  aspectClass,
-  aspectClassOfRatio,
   brandInName,
   confusionScore,
   countValues,
-  curLookalikes,
-  curvedHints,
   describeIssues,
   fanMention,
   hasCodeToken,
@@ -23,10 +19,7 @@ import {
   leadingLineWord,
   matchingHints,
   nameIssues,
-  nameTokens,
-  parseDeclaredRatio,
   quantile,
-  radiusLookalikes,
   rankConfusingNames,
   scoreName,
   sidePanelGroup,
@@ -36,6 +29,7 @@ import {
   topCounts,
   valueAt,
 } from "./audit";
+import { nameTokens } from "./name-tokens";
 
 describe("campos", () => {
   it("valor vazio: nulo, texto em branco, lista ou objeto vazios; zero e false contam", () => {
@@ -91,44 +85,7 @@ describe("contagens", () => {
   });
 });
 
-describe("proporção do monitor", () => {
-  it.each([
-    [1920, 1080, "16:9"],
-    [2560, 1440, "16:9"],
-    [3840, 2160, "16:9"],
-    [1366, 768, "16:9"],
-    [1920, 1200, "16:10"],
-    [2560, 1600, "16:10"],
-    [1680, 1050, "16:10"],
-    [2560, 1080, "21:9"],
-    [3440, 1440, "21:9"],
-    [3840, 1600, "21:9"],
-    [5120, 2160, "21:9"],
-    [3840, 1080, "32:9"],
-    [5120, 1440, "32:9"],
-    [1280, 1024, "outra"],
-    [1024, 768, "outra"],
-    [4096, 2160, "outra"],
-    [1080, 1920, "16:9"],
-  ] as const)("%ix%i é %s", (width, height, expected) => {
-    expect(aspectClass(width, height)).toBe(expected);
-  });
-
-  it("lê a proporção declarada pelas mesmas faixas", () => {
-    const declared = (text: string) => {
-      const ratio = parseDeclaredRatio(text);
-      return ratio === undefined ? undefined : aspectClassOfRatio(ratio);
-    };
-    expect(declared("16:9")).toBe("16:9");
-    expect(declared("16:10")).toBe("16:10");
-    expect(declared("64:27")).toBe("21:9");
-    expect(declared("12:5")).toBe("21:9");
-    expect(declared("32:9")).toBe("32:9");
-    expect(declared("5:4")).toBe("outra");
-    expect(declared("wide")).toBeUndefined();
-    expect(declared("0:9")).toBeUndefined();
-  });
-
+describe("tamanho do monitor", () => {
   it("faixas de polegada", () => {
     expect(sizeBand(23.6)).toBe('até 23,9"');
     expect(sizeBand(24)).toBe('24 a 25,9"');
@@ -138,41 +95,6 @@ describe("proporção do monitor", () => {
     expect(sizeBand(37.5)).toBe('37 a 41,9"');
     expect(sizeBand(44.5)).toBe('42 a 46,9"');
     expect(sizeBand(49)).toBe('47" ou mais');
-  });
-});
-
-describe("monitor curvo pelo nome", () => {
-  it.each([
-    ['Acer ED270R Sbiipx 27" 1080p 165Hz VA Curved Monitor', ["nome"]],
-    ["KTC H24S17 24-inch FHD 180Hz Monitor Curved, FreeSync", ["nome"]],
-    ["SANSUI 1500R 24-inch FHD 240Hz Monitor Curved, FreeSync", ["nome", "raio"]],
-    ['Acer AOPEN 34HC5CUR Pbmiiphx 34" 3440x1440 144Hz VA Curved Monitor', ["nome", "codigo_cur"]],
-    ['Acer CB382CUR bmiiphuzx 37.5" 3840x1600 60Hz IPS Monitor', ["codigo_cur"]],
-    ["Monitor gamer curvo 27", ["nome"]],
-    ['Dell U2412M 24" 1920x1200 60Hz IPS Monitor', []],
-  ] as const)("%s", (name, expected) => {
-    expect(curvedHints(name)).toEqual(expected);
-  });
-
-  it("raio na série conta à parte", () => {
-    expect(curvedHints("KOORUI 24-inch FHD 100Hz VA Monitor", "1500R")).toEqual(["serie_raio"]);
-    expect(curvedHints("KOORUI 24-inch FHD 100Hz VA Monitor", "HX1AA")).toEqual([]);
-  });
-
-  it("não lê como raio o R colado ao código", () => {
-    const sceptre = 'Sceptre U275W-4000R 27" 4K 60Hz IPS Monitor';
-    expect(curvedHints(sceptre)).toEqual([]);
-    expect(radiusLookalikes(sceptre)).toEqual(["U275W-4000R"]);
-    expect(radiusLookalikes('BenQ MOBIUZ EX3415R 34" 3440x1440 144Hz IPS Curved Monitor')).toEqual(["EX3415R"]);
-    // 271 não é raio: fica de fora das duas listas.
-    expect(radiusLookalikes('MSI Optix MAG271R 27" 1080p 165Hz VA Monitor')).toEqual([]);
-    expect(curvedHints("Monitor 240R")).toEqual([]);
-  });
-
-  it('"cur" dentro de outra palavra não é pista', () => {
-    expect(curvedHints("Secure Mount Monitor Arm")).toEqual([]);
-    expect(curLookalikes("Secure Mount Monitor Arm")).toEqual(["Secure"]);
-    expect(curLookalikes("Acer CB382CUR Curved")).toEqual([]);
   });
 });
 

@@ -127,13 +127,17 @@ describe("mapRecord", () => {
     );
   });
 
-  it("monitor: escala pela tela sobre 27 polegadas 16:9, mais larga no ultrawide", () => {
-    const wide169 = expectProduct(mapRecord("monitor", record("monitor", 0)));
-    expect(wide169.modelo_3d_id).toBe("monitor_27_flat");
-    expect(wide169.params_3d.escala).toEqual({ x: 1.17, y: 1.17 });
+  it("monitor: modelo pela classe, escala sobre a tela nominal do modelo", () => {
+    // Acer ED270U P 31.5" 2560x1440 "Curved": o 27" curvo, escala sobre 27".
+    const curved169 = expectProduct(mapRecord("monitor", record("monitor", 0)));
+    expect(curved169.modelo_3d_id).toBe("monitor_27_curved");
+    expect(curved169.specs).toMatchObject({ proporcao: "16:9", curvo: true });
+    expect(curved169.params_3d.escala).toEqual({ x: 1.17, y: 1.17 });
 
+    // YEYIAN 34" 3440x1440 "Curved": o ultrawide curvo, na tela nominal dele (sem escala).
     const ultrawide = expectProduct(mapRecord("monitor", record("monitor", 1)));
-    expect(ultrawide.params_3d.escala).toEqual({ x: 1.33, y: 0.99 });
+    expect(ultrawide.modelo_3d_id).toBe("monitor_ultrawide_curved");
+    expect(ultrawide.params_3d.escala).toBeUndefined();
 
     expect(expectReason(mapRecord("monitor", record("monitor", 2)), "filtered")).toBe(
       "abaixo de 144 Hz",
@@ -530,10 +534,19 @@ describe("mapRecord: monitor", () => {
     expect(screen(27, 2560, 1440)).toEqual({ cor: "#1e1f24" });
   });
 
-  it("16:10 fica mais alto que largo e 32:9 dobra só a largura", () => {
+  it("16:10 fica mais alto que largo; 49\" 32:9 é o superwide no tamanho dele", () => {
     expect(screen(24, 1920, 1200).escala).toEqual({ x: 0.86, y: 0.96 });
     expect(screen(23, 1920, 1080).escala).toEqual({ x: 0.85, y: 0.85 });
-    expect(screen(49, 5120, 1440).escala).toEqual({ x: 2 });
+    const superwide = expectProduct(monitor({ screen_size: 49, resolution: { horizontalRes: 5120, verticalRes: 1440 } }));
+    expect(superwide.modelo_3d_id).toBe("monitor_superwide_curved");
+    expect(superwide.params_3d.escala).toBeUndefined();
+  });
+
+  it("16:9 plano sem pista de curvo continua no monitor_27_flat com a escala de antes", () => {
+    const flat = expectProduct(monitor({ metadata: { name: "Acer ED270U 31.5 VA Monitor", manufacturer: "Acer" } }));
+    expect(flat.modelo_3d_id).toBe("monitor_27_flat");
+    expect(flat.specs.curvo).toBe(false);
+    expect(flat.params_3d.escala).toEqual({ x: 1.17, y: 1.17 });
   });
 
   it("specs com resolução, painel e proporção; tempo de resposta 0 é omitido", () => {
@@ -543,6 +556,7 @@ describe("mapRecord: monitor", () => {
       taxa_hz: 165,
       painel: "VA",
       proporcao: "16:9",
+      curvo: true,
     });
     expect(expectProduct(monitor({ response_time: 1 })).specs.tempo_resposta_ms).toBe(1);
   });

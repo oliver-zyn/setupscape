@@ -19,13 +19,8 @@ import {
   STORAGE_CAPACITY_TB,
 } from "./filters";
 import { inferKeyboardFormat, keyboardFormatFields } from "./keyboard-layout";
-import {
-  GPU_BASE_LENGTH_MM,
-  gpuModelId,
-  monitorScale,
-  ratio,
-  scaleOrUndefined,
-} from "./models3d";
+import { GPU_BASE_LENGTH_MM, gpuModelId, ratio, scaleOrUndefined } from "./models3d";
+import { classifyMonitor, monitorModelFields } from "./monitor-class";
 import { type Params3d, SPEC_LIST_MAX, SPEC_TEXT_MAX, type SpecValue } from "./product";
 import type {
   RawBase,
@@ -261,7 +256,12 @@ export function mapPcCase(raw: RawPcCase): Draft | Filtered {
   };
 }
 
-export function mapMonitor(raw: RawMonitor): Draft | Filtered {
+/**
+ * Proporção pela resolução, curvo pelo nome ou pela linha de produto e o
+ * modelo da família que segue os dois, com a escala sobre a tela dele
+ * (monitor-class.ts).
+ */
+export function mapMonitor(raw: RawMonitor, name: string): Draft | Filtered {
   if (raw.screen_size < MONITOR_SIZE_IN.min || raw.screen_size > MONITOR_SIZE_IN.max) {
     return filtered(`tela fora de ${MONITOR_SIZE_IN.min} a ${MONITOR_SIZE_IN.max} polegadas`);
   }
@@ -269,23 +269,22 @@ export function mapMonitor(raw: RawMonitor): Draft | Filtered {
     return filtered(`abaixo de ${MONITOR_MIN_REFRESH_HZ} Hz`);
   }
   const { horizontalRes, verticalRes } = raw.resolution;
-  const color = colorFromNames(raw.color);
-  return {
-    specs: {
-      tamanho_pol: raw.screen_size,
-      resolucao: `${horizontalRes}x${verticalRes}`,
-      taxa_hz: raw.refresh_rate,
-      painel: text(raw.panel_type),
-      proporcao: text(raw.aspect_ratio),
-      tempo_resposta_ms: positive(raw.response_time),
-    },
-    modelo_3d_id: "monitor_27_flat",
-    params_3d: params3d(color, {
-      escala: scaleOrUndefined(
-        monitorScale(raw.screen_size, { width: horizontalRes, height: verticalRes }),
-      ),
-    }),
+  const { proporcao, curvo } = classifyMonitor({
+    name,
+    resolution: { width: horizontalRes, height: verticalRes },
+    declaredProportion: text(raw.aspect_ratio),
+  });
+  const specs = {
+    tamanho_pol: raw.screen_size,
+    resolucao: `${horizontalRes}x${verticalRes}`,
+    taxa_hz: raw.refresh_rate,
+    painel: text(raw.panel_type),
+    proporcao,
+    curvo,
+    tempo_resposta_ms: positive(raw.response_time),
   };
+  const { modelo_3d_id, escala } = monitorModelFields(specs);
+  return { specs, modelo_3d_id, params_3d: params3d(colorFromNames(raw.color), { escala }) };
 }
 
 const NOT_GAMING_REASON = "sem linha gamer no nome nem dados técnicos";

@@ -2,6 +2,7 @@ import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { SCALE_MAX, SCALE_MIN } from "@/lib/models/contract";
 import type { ModelEntry, ModelManifest } from "@/lib/models/manifest";
+import { monitorModelOf } from "@/lib/models/monitor-models";
 import {
   acceptsColor,
   resolvePartVisibility,
@@ -98,12 +99,24 @@ const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
 /**
  * Painel do `monitor_27_flat` sem escala (a malha `monitor_27_flat_body`):
  * altura e folga da borda de baixo sobre a mesa. A largura é a do modelo.
+ * Só ele vai para retrato (`allowsPortrait`), então só ele usa estas medidas.
  */
 export const MONITOR_PANEL = { height: 0.3607, lift: 0.105 } as const;
 
 /** Medidas da caixa da categoria sem escala, para a peça que ainda não existe. */
 export function boxSizeOf(categoria: DrawnCategory): Vec3 {
   return BOX_SIZES[categoria];
+}
+
+/**
+ * Caixa do monitor sem escala: a largura e a altura do modelo da família
+ * (a escala do catálogo vale sobre a tela nominal dele), para a caixa decidir
+ * igual ao modelo; sem modelo da família, a da categoria.
+ */
+export function monitorBoxSize(modelId: string | null | undefined): Vec3 {
+  const model = monitorModelOf(modelId);
+  const [, , depth] = BOX_SIZES.monitor;
+  return model ? [model.width, model.height, depth] : BOX_SIZES.monitor;
 }
 
 /** Largura, altura e profundidade já escaladas. */
@@ -173,7 +186,8 @@ export function resolveBody(
   manifest: ModelManifest | null,
 ): ItemBody {
   const boxScale = categoria === "keyboard" ? scaleOnBase(modelId, params.escala) : params.escala;
-  const box = genericBox(categoria, boxScale);
+  const base = categoria === "monitor" ? monitorBoxSize(modelId) : BOX_SIZES[categoria];
+  const box = genericBox(categoria, base, boxScale);
   const resolved = resolveModel(manifest, modelId, params.escala);
   if (!resolved || resolved.model.category !== categoria) {
     return box;
@@ -192,11 +206,11 @@ export function resolveBody(
 }
 
 /**
- * Caixa da categoria, na cor da categoria, com a escala do catálogo em todos
- * os eixos (sem `scale_axes`, não há eixo proibido).
+ * Caixa da categoria (nas medidas `base`), na cor da categoria, com a escala
+ * do catálogo em todos os eixos (sem `scale_axes`, não há eixo proibido).
  */
-function genericBox(categoria: DrawnCategory, escala: ModelParams["escala"]): BoxBody {
-  const [width, height, depth] = BOX_SIZES[categoria];
+function genericBox(categoria: DrawnCategory, base: Vec3, escala: ModelParams["escala"]): BoxBody {
+  const [width, height, depth] = base;
   const size: Vec3 = [
     width * clampScale(escala?.x),
     height * clampScale(escala?.y),

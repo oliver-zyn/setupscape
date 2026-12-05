@@ -4,7 +4,13 @@ import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } fr
 import { Button } from "@/components/ui/Button";
 import type { PublicProduct } from "@/lib/catalog/api";
 import * as edit from "@/lib/scene/edit";
-import { allowsPortrait, monitorItems, type MonitorIndex, type MonitorItem } from "@/lib/scene/monitors";
+import {
+  monitorItems,
+  portraitBlock,
+  type MonitorIndex,
+  type MonitorItem,
+  type PortraitBlock,
+} from "@/lib/scene/monitors";
 import type { MonitorOrientation } from "@/lib/scene/slots";
 import { placeMonitor } from "@/store/scene-store";
 import { useSceneStore } from "@/store/SceneStoreProvider";
@@ -17,7 +23,10 @@ interface MonitorCardsProps {
   productsLoading: boolean;
 }
 
-const ULTRAWIDE_REASON = "Monitor ultrawide não fica em retrato.";
+const PORTRAIT_REASONS: Readonly<Record<PortraitBlock, string>> = {
+  ultrawide: "Monitor ultrawide não fica em retrato.",
+  curvo: "Monitor curvo não fica em retrato.",
+};
 const PAIR_REASON = "Os dois monitores não cabem lado a lado nesta mesa.";
 const SECOND_REASON = "Um segundo monitor igual não cabe ao lado nesta mesa.";
 const SECOND_HIDDEN =
@@ -148,8 +157,9 @@ function MonitorCard({
 
   function blockedOrientations(current: MonitorItem): Partial<Record<MonitorOrientation, string>> {
     const other: MonitorOrientation = current.orientacao === "paisagem" ? "retrato" : "paisagem";
-    if (other === "retrato" && product && !allowsPortrait(product.params_3d)) {
-      return { retrato: ULTRAWIDE_REASON };
+    const block = other === "retrato" && product ? portraitBlock(product) : null;
+    if (block) {
+      return { retrato: PORTRAIT_REASONS[block] };
     }
     return fits(edit.setMonitorOrientation(scene, index, other)) ? {} : { [other]: PAIR_REASON };
   }

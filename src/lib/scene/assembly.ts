@@ -30,7 +30,7 @@ export { sizeOf } from "./assembly-body";
 export { DESK_EXTRA_GAP } from "./assembly-extras";
 export {
   MONITOR_GAP,
-  MONITOR_STAND_WIDTH,
+  monitorStandWidth,
   monitorsFit,
   shownMonitors,
 } from "./assembly-monitors";

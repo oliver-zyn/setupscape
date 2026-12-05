@@ -9,11 +9,11 @@ import { buildPartsList } from "@/lib/parts/parts-list";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { DESK_ANCHORS, ROOM } from "./anchors";
 import { assembleScene, monitorsFit, shownMonitors, sizeOf, type AssembledItem } from "./assembly";
-import { MONITOR_GAP, MONITOR_STAND_WIDTH } from "./assembly-monitors";
+import { MONITOR_GAP, monitorStandWidth } from "./assembly-monitors";
 import { MONITOR_PANEL } from "./assembly-body";
 import { DESK_MODEL_IDS, type DeskModelId } from "./desks";
 import { addSecondMonitor, setDeskModel, setMonitorOrientation } from "./edit";
-import { allowsPortrait } from "./monitors";
+import { allowsPortrait, portraitBlock } from "./monitors";
 import { createEmptyScene, parseScene, type Scene, type SceneItem } from "./schema";
 import type { MonitorOrientation } from "./slots";
 
@@ -24,14 +24,18 @@ const MANIFEST: ModelManifest = (() => {
   return result.manifest;
 })();
 
-function monitorProduct(id: string, escala: { x?: number; y?: number } | undefined): PublicProduct {
+function monitorProduct(
+  id: string,
+  escala: { x?: number; y?: number } | undefined,
+  modelo = "monitor_27_flat",
+): PublicProduct {
   return {
     id,
     categoria: "monitor",
     nome: id,
     marca: "Marca",
     specs: {},
-    modelo_3d_id: "monitor_27_flat",
+    modelo_3d_id: modelo,
     params_3d: escala ? { escala } : {},
   } as unknown as PublicProduct;
 }
@@ -42,6 +46,12 @@ const PRODUCTS = {
   m34: monitorProduct("m34", { x: 1.33, y: 0.99 }),
   m43: monitorProduct("m43", { x: 1.59, y: 1.59 }),
   m49: monitorProduct("m49", { x: 2 }),
+  // A família da T98: a escala vale sobre a tela nominal de cada modelo.
+  m27c: monitorProduct("m27c", undefined, "monitor_27_curved"),
+  m34f: monitorProduct("m34f", undefined, "monitor_ultrawide_flat"),
+  m34c: monitorProduct("m34c", undefined, "monitor_ultrawide_curved"),
+  m45c: monitorProduct("m45c", { x: 1.31, y: 1.31 }, "monitor_ultrawide_curved"),
+  m49s: monitorProduct("m49s", undefined, "monitor_superwide_curved"),
 };
 const lookup = (id: string) => Object.values(PRODUCTS).find((product) => product.id === id);
 
@@ -88,11 +98,31 @@ describe("retrato", () => {
   });
 
   it("ultrawide não fica em retrato: uma cena vinda de fora desenha em paisagem", () => {
-    expect(allowsPortrait(PRODUCTS.m34.params_3d)).toBe(false);
-    expect(allowsPortrait(PRODUCTS.m49.params_3d)).toBe(false);
-    expect(allowsPortrait(PRODUCTS.m43.params_3d)).toBe(true);
+    expect(allowsPortrait(PRODUCTS.m34)).toBe(false);
+    expect(allowsPortrait(PRODUCTS.m49)).toBe(false);
+    expect(allowsPortrait(PRODUCTS.m43)).toBe(true);
     const [drawn] = monitorsOf(sceneOn("desk_120", monitor("m34", "retrato")));
     expect(drawn?.body.kind === "model" && drawn.body.portrait).toBe(false);
+  });
+
+  it("pelo modelo: só o 27\" plano vai para retrato; ultrawide, superwide e curvo não", () => {
+    expect(portraitBlock(PRODUCTS.m27)).toBeNull();
+    expect(portraitBlock(PRODUCTS.m34f)).toBe("ultrawide");
+    expect(portraitBlock(PRODUCTS.m34c)).toBe("ultrawide");
+    expect(portraitBlock(PRODUCTS.m49s)).toBe("ultrawide");
+    expect(portraitBlock(PRODUCTS.m27c)).toBe("curvo");
+    // Sem modelo da família, a regra antiga da razão da escala.
+    expect(portraitBlock({ modelo_3d_id: null, params_3d: { escala: { x: 2 } } })).toBe("ultrawide");
+    expect(portraitBlock({ modelo_3d_id: null, params_3d: {} })).toBeNull();
+  });
+
+  it.each([null, MANIFEST])("cena salva com o curvo em retrato abre em paisagem, sem erro (manifesto %#)", (manifest) => {
+    const saved = parseScene(JSON.parse(JSON.stringify(sceneOn("desk_120", monitor("m27c", "retrato")))));
+    if (!saved.ok) throw new Error(saved.error);
+    const [drawn] = monitorsOf(saved.scene, manifest);
+    const [width] = drawn ? sizeOf(drawn.body) : [0];
+    expect(width).toBeCloseTo(0.617, 9);
+    expect(shownMonitors(saved.scene, lookup)[0]?.portrait).toBe(false);
   });
 
   it("virar retrato é troca para a animação, e cada monitor tem a própria peça", () => {
@@ -138,10 +168,30 @@ describe("dois monitores lado a lado", () => {
     const [only] = drawn;
     if (!only) throw new Error("sem monitor");
     const { top } = DESK_ANCHORS[desk];
-    const standHalf = (MONITOR_STAND_WIDTH * 2) / 2;
+    const standHalf = (monitorStandWidth("monitor_27_flat") * 2) / 2;
     expect(only.position[0] - standHalf).toBeGreaterThanOrEqual(top.minX - 1e-9);
     expect(only.position[0] + standHalf).toBeLessThanOrEqual(top.maxX + 1e-9);
     expect(edges(only).left).toBeGreaterThanOrEqual(ROOM.leftWallX);
+  });
+
+  it("a largura do pé é a do modelo (0,26 nos 27\", 0,30 no ultrawide, 0,38 no superwide), vezes a escala x", () => {
+    expect(monitorStandWidth("monitor_27_flat")).toBe(0.26);
+    expect(monitorStandWidth("monitor_27_curved")).toBe(0.26);
+    expect(monitorStandWidth("monitor_ultrawide_flat")).toBe(0.3);
+    expect(monitorStandWidth("monitor_ultrawide_curved")).toBe(0.3);
+    expect(monitorStandWidth("monitor_superwide_curved")).toBe(0.38);
+    expect(monitorStandWidth(null)).toBe(0.26);
+    // O superwide sozinho na desk_120: o pé de 0,38 cabe no tampo, centrado no encaixe.
+    const [only] = monitorsOf(sceneOn("desk_120", monitor("m49s")));
+    expect(only?.position[0]).toBeCloseTo(DESK_ANCHORS.desk_120.monitor.position[0], 9);
+    expect(only ? sizeOf(only.body)[0] : 0).toBeCloseTo(1.159, 9);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: dois superwide (49\" 32:9) nunca cabem, com ou sem o manifesto", (desk) => {
+    const scene = sceneOn(desk, monitor("m49s"), monitor("m49s"));
+    expect(monitorsFit(scene, lookup, MANIFEST)).toBe(false);
+    expect(monitorsFit(scene, lookup, null)).toBe(false);
+    expect(monitorsOf(scene).map((item) => item.key)).toEqual(["monitor-0"]);
   });
 
   it.each(DESK_MODEL_IDS)("%s: todo par que cabe tem os pés no tampo e as telas entre as paredes", (desk) => {
@@ -155,7 +205,7 @@ describe("dois monitores lado a lado", () => {
           const { top } = DESK_ANCHORS[desk];
           for (const item of drawn) {
             const product = lookup(item.key === "monitor-0" ? a : b);
-            const standHalf = (MONITOR_STAND_WIDTH * (product?.params_3d.escala?.x ?? 1)) / 2;
+            const standHalf = (monitorStandWidth(product?.modelo_3d_id) * (product?.params_3d.escala?.x ?? 1)) / 2;
             expect(item.position[0] - standHalf).toBeGreaterThanOrEqual(top.minX - 1e-9);
             expect(item.position[0] + standHalf).toBeLessThanOrEqual(top.maxX + 1e-9);
             expect(edges(item).left).toBeGreaterThanOrEqual(ROOM.leftWallX - 1e-9);

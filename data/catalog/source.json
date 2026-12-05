@@ -7,7 +7,7 @@
     "url": "https://opendatacommons.org/licenses/by/1-0/"
   },
   "atribuicao": "Dados de peças da buildcores-open-db (https://github.com/buildcores/buildcores-open-db), commit 2ec9462, licença ODC-By 1.0 (https://opendatacommons.org/licenses/by/1-0/). Base modificada: veja mudancas.",
-  "importado_em": "2026-12-04",
+  "importado_em": "2026-12-05",
   "mudancas": [
     "Só as categorias usadas pelo site: gabinete, CPU, GPU, RAM, armazenamento, fonte, monitor, teclado, mouse, cadeira e headset.",
     "Filtro por categoria para manter o catálogo pequeno e atual (veja filtros).",
@@ -19,6 +19,7 @@
     "Parâmetros 3D (modelo-base, cor, escala, painel de vidro) derivados dos dados da peça.",
     "Formato do teclado (layout 60, 65, 75, TKL ou completo) pelo campo de tamanho da base ou, sem ele, por regras sobre o nome, depois pela linha de produto (Keychron, Ducky One SF, HyperX Alloy Origins Core, Razer Huntsman Tournament Edition, Corsair K63 e K65 PLUS) e por fim por Mini no nome (60%); sem pista, o teclado fica sem layout e cai no completo.",
     "Tipo da cadeira (gamer ou ergonômica, que escolhe o modelo 3D) por regras sobre o nome (gaming, racing ou e-sports é gamer; ergonomic, office ou task chair é ergonômica), depois pela linha de produto (Razer Iskur, BLACKLYTE Kraken, séries Ace, Footrest, Music e Pro da GTPLAYER, Fractal Refine) e por fim por mesh, swivel ou conference no nome (ergonômica); sem pista, a cadeira fica sem tipo e usa o modelo gamer.",
+    "Classe do monitor: proporção (16:9, 16:10, 21:9 ou 32:9) calculada pela resolução, com a declarada pela base só fora dessas faixas; curvo por Curved, Curve ou Curvo, raio solto (1500R) ou código com CUR no nome, depois por uma tabela de linhas de ultrawide (Samsung Odyssey G9 e C49J890, Alienware AW3821DW, LG 38GN950 e UltraWide UC, entre outras; Gigabyte M34WQ e outras planas); sem pista, plano. O modelo 3D segue a classe (27\" plano ou curvo, ultrawide plano ou curvo, superwide curvo em todo 32:9), com a escala sobre a tela nominal de cada modelo.",
     "Correções manuais de data/catalog/overrides.json aplicadas por cima."
   ],
   "filtros": {
@@ -149,7 +150,7 @@
       "importados": 1523,
       "filtrados": 1910,
       "invalidos": 418,
-      "corrigidos": 0,
+      "corrigidos": 1,
       "excluidos": 0,
       "motivos_filtro": {
         "abaixo de 144 Hz": 1538,

@@ -1,3 +1,5 @@
+import { nameTokens } from "./name-tokens";
+
 /**
  * Auditoria do catálogo (T93): funções puras que medem o que a
  * buildcores-open-db traz de fato para monitores e gabinetes (campos,
@@ -157,41 +159,10 @@ export function quantile(sorted: readonly number[], q: number): number | undefin
   return sorted[index];
 }
 
-// --- Monitores: proporção e tamanho ---------------------------------------------
-
-export const ASPECT_CLASSES = ["16:9", "16:10", "21:9", "32:9", "outra"] as const;
-export type AspectClass = (typeof ASPECT_CLASSES)[number];
-
-/**
- * Faixas da razão largura/altura. O 21:9 vai de 2,3 a 2,5 e inclui
- * 2560x1080 (2,37), 3440x1440 (2,39) e 3840x1600 (2,4, o "24:10"); o 16:10
- * (1,6) fica longe do 16:9 (1,78).
- */
-const ASPECT_BANDS: ReadonlyArray<{ classe: AspectClass; min: number; max: number }> = [
-  { classe: "16:10", min: 1.55, max: 1.65 },
-  { classe: "16:9", min: 1.74, max: 1.82 },
-  { classe: "21:9", min: 2.3, max: 2.5 },
-  { classe: "32:9", min: 3.4, max: 3.7 },
-];
-
-export function aspectClassOfRatio(ratio: number): AspectClass {
-  return ASPECT_BANDS.find((band) => ratio >= band.min && ratio <= band.max)?.classe ?? "outra";
-}
-
-/** Proporção pela resolução; tela em pé conta como deitada. */
-export function aspectClass(width: number, height: number): AspectClass {
-  return aspectClassOfRatio(Math.max(width, height) / Math.min(width, height));
-}
-
-/** "16:9", "64:27" ou "12:5" viram a razão; texto sem os dois números dá `undefined`. */
-export function parseDeclaredRatio(text: string): number | undefined {
-  const match = /^\s*(\d+(?:\.\d+)?)\s*[:x/]\s*(\d+(?:\.\d+)?)\s*$/i.exec(text);
-  if (!match) return undefined;
-  const width = Number(match[1]);
-  const height = Number(match[2]);
-  if (width <= 0 || height <= 0) return undefined;
-  return Math.max(width, height) / Math.min(width, height);
-}
+// --- Monitores: tamanho e nome ------------------------------------------------
+//
+// Proporção (`aspectClass`) e pistas de curvo (`curvedHints`) ficam em
+// monitor-class.ts, a mesma regra que o importador usa.
 
 /** Faixas de polegada, do menor ao maior; `ate` é exclusivo. */
 export const SIZE_BANDS: ReadonlyArray<{ rotulo: string; ate: number }> = [
@@ -210,72 +181,9 @@ export function sizeBand(inches: number): string {
   return band?.rotulo ?? "";
 }
 
-// --- Monitores: curvatura -------------------------------------------------------
-
-export const CURVED_HINTS = ["nome", "raio", "codigo_cur", "serie_raio"] as const;
-export type CurvedHint = (typeof CURVED_HINTS)[number];
-
-/** "Curved", "Curve", "Curvo", "Curvature". */
-const CURVE_WORD = /\bcurv(?:e|ed|o|a|ature)\b/i;
-
-/** Raio em milímetros solto no nome ("1500R"), sem letra, ponto ou hífen colados antes. */
-const RADIUS_TOKEN = /(?<![\w.-])(\d{3,4})R(?![\w-])/gi;
-
-/** Raio colado a um código ("U275W-4000R", "EX3415R"): parece raio, mas é o modelo. */
-const GLUED_RADIUS = /[A-Za-z-](\d{3,4})R$/i;
-
-/** Raios que existem em monitor: de 700R a 4000R. */
-const RADIUS_RANGE = { min: 700, max: 4000 } as const;
-
-/** Código de modelo com "CUR" (Acer 34HC5CUR, CB382CUR): maiúsculas e algum algarismo. */
-const CUR_CODE = /^(?=[A-Z0-9-]*\d)[A-Z0-9-]*CUR[A-Z0-9-]*$/;
-
+/** "Ultrawide", "UWQHD", "WFHD", "DQHD", "Dual QHD", "21:9" ou "32:9" no nome. */
 export const ULTRAWIDE_WORD =
   /\bultra[\s-]?wide\b|\buw(?:q|f)hd\b|\bwfhd\b|\bdqhd\b|\bdual\s+(?:q|f)hd\b|\b(?:21|32):9\b/i;
-
-export const FLAT_WORD = /\bflat\b/i;
-
-function isRadius(value: number): boolean {
-  return value >= RADIUS_RANGE.min && value <= RADIUS_RANGE.max;
-}
-
-/** O nome dividido em palavras, sem a pontuação das pontas: "(Black)," vira "Black". */
-export function nameTokens(name: string): string[] {
-  return name
-    .split(/\s+/u)
-    .map((token) => token.replace(/^[("'[{,;:—–-]+|[)"'\]},;:.!?—–-]+$/gu, ""))
-    .filter((token) => token !== "");
-}
-
-function hasRadiusToken(text: string): boolean {
-  return [...text.matchAll(RADIUS_TOKEN)].some((match) => isRadius(Number(match[1])));
-}
-
-/** Pistas de tela curva no nome e na série (`metadata.series`), sem repetição. */
-export function curvedHints(name: string, series?: string): CurvedHint[] {
-  const hints: CurvedHint[] = [];
-  if (CURVE_WORD.test(name)) hints.push("nome");
-  if (hasRadiusToken(name)) hints.push("raio");
-  if (nameTokens(name).some((token) => CUR_CODE.test(token))) hints.push("codigo_cur");
-  const seriesRadius = /^(\d{3,4})R$/i.exec(series?.trim() ?? "");
-  if (seriesRadius && isRadius(Number(seriesRadius[1]))) hints.push("serie_raio");
-  return hints;
-}
-
-/** Palavras com "cur" que não contam como pista ("Secure", "Mercury"). */
-export function curLookalikes(name: string): string[] {
-  return nameTokens(name).filter(
-    (token) => /cur/i.test(token) && !CURVE_WORD.test(token) && !CUR_CODE.test(token),
-  );
-}
-
-/** Códigos que terminam como um raio, mas colados ao modelo ("U275W-4000R", "EX3415R"). */
-export function radiusLookalikes(name: string): string[] {
-  return nameTokens(name).filter((token) => {
-    const match = GLUED_RADIUS.exec(token);
-    return match !== null && isRadius(Number(match[1]));
-  });
-}
 
 // --- Gabinetes ------------------------------------------------------------------
 

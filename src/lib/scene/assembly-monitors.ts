@@ -1,8 +1,9 @@
 import type { ModelManifest } from "@/lib/models/manifest";
+import { BASE_MONITOR_MODEL, MONITOR_MODELS, monitorModelOf } from "@/lib/models/monitor-models";
 import { DESK_ANCHORS, ROOM, type DeskAnchors, type SlotAnchor } from "./anchors";
 import {
-  boxSizeOf,
   inPortrait,
+  monitorBoxSize,
   placed,
   productOf,
   resolveBody,
@@ -20,10 +21,14 @@ import type { Scene } from "./schema";
 export const MONITOR_GAP = 0.02;
 
 /**
- * Largura da base do pé do `monitor_27_flat` sem escala: cresce com a
- * largura do monitor (escala x) e não gira no retrato.
+ * Largura da base do pé sem escala, pelo modelo da família (0,26 m nos 27",
+ * 0,30 m nos ultrawide, 0,38 m no superwide; sem modelo da família, a do
+ * `monitor_27_flat`): cresce com a largura do monitor (escala x) e não gira
+ * no retrato.
  */
-export const MONITOR_STAND_WIDTH = 0.26;
+export function monitorStandWidth(modelId: string | null | undefined): number {
+  return (monitorModelOf(modelId) ?? MONITOR_MODELS[BASE_MONITOR_MODEL]).standWidth;
+}
 
 /** Plano da parede da direita (o quarto acaba ali, aberto para a câmera). */
 const RIGHT_WALL_X = ROOM.leftWallX + ROOM.width;
@@ -53,6 +58,17 @@ interface MonitorBody {
   width: number;
   /** Metade da largura da base do pé. */
   standHalf: number;
+  /** O 49" 32:9 (`monitor_superwide_curved`): dois deles nunca dividem a mesa. */
+  superwide: boolean;
+}
+
+/**
+ * Dois superwide passam de 2,3 m de tela: mesmo com os pés no tampo da mesa
+ * de 1,60 m, ficam sobrando para os lados. Como antes da família (T38), o
+ * par não cabe em nenhuma mesa e só o principal aparece.
+ */
+function pairAllowed(bodies: readonly MonitorBody[]): boolean {
+  return bodies.filter((entry) => entry.superwide).length < 2;
 }
 
 /**
@@ -62,7 +78,7 @@ interface MonitorBody {
  * direita). Mais largo que o tampo, o conjunto fica centrado nele. Se assim
  * um pé sai do tampo ou uma tela passa das paredes, o conjunto anda o mínimo
  * para caber; se nem assim cabe (dois 49"), só o principal aparece.
- * Ultrawide em retrato (cena vinda de fora) fica em paisagem.
+ * Ultrawide ou curvo em retrato (cena vinda de fora) fica em paisagem.
  */
 export function assembleMonitors(
   scene: Scene,
@@ -76,22 +92,23 @@ export function assembleMonitors(
       return [];
     }
     const landscape = resolveBody("monitor", product.modelo_3d_id, product.params_3d, manifest);
-    const portrait = item.orientacao === "retrato" && allowsPortrait(product.params_3d);
+    const portrait = item.orientacao === "retrato" && allowsPortrait(product);
     const body = portrait ? inPortrait(landscape) : landscape;
-    const scaleX = sizeOf(landscape)[0] / boxSizeOf("monitor")[0];
+    const scaleX = sizeOf(landscape)[0] / monitorBoxSize(product.modelo_3d_id)[0];
     return [
       {
         key: `monitor-${index}`,
         body,
         width: sizeOf(body)[0],
-        standHalf: (MONITOR_STAND_WIDTH * scaleX) / 2,
+        standHalf: (monitorStandWidth(product.modelo_3d_id) * scaleX) / 2,
+        superwide: product.modelo_3d_id === "monitor_superwide_curved",
       },
     ];
   });
   if (bodies.length === 0) {
     return { items: [], anchor: anchors.monitor, fits: true };
   }
-  const all = placeSet(bodies, anchors);
+  const all = pairAllowed(bodies) ? placeSet(bodies, anchors) : null;
   if (all) {
     return { ...all, fits: true };
   }
@@ -116,7 +133,7 @@ export function monitorsFit(
 
 /**
  * Os monitores da cena como a montagem os desenha: o segundo que não cabe
- * ao lado do principal não aparece, e o ultrawide fica em paisagem. A lista
+ * ao lado do principal não aparece, e o ultrawide e o curvo ficam em paisagem. A lista
  * de peças, o card e o marcador contam a partir daqui.
  */
 export function shownMonitors(scene: Scene, lookup: ProductLookup): ShownMonitor[] {
@@ -124,7 +141,7 @@ export function shownMonitors(scene: Scene, lookup: ProductLookup): ShownMonitor
   return monitorItems(scene).map((item, index) => {
     const product = productOf(lookup, item.produto_id, "monitor");
     const portrait =
-      item.orientacao === "retrato" && (product === undefined || allowsPortrait(product.params_3d));
+      item.orientacao === "retrato" && (product === undefined || allowsPortrait(product));
     return { item, portrait, shown: fits || index === 0 };
   });
 }

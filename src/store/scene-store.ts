@@ -155,7 +155,7 @@ function placeProduct(
 
 /** O monitor no lugar `index`, em paisagem se a peça não fica em retrato. */
 export function placeMonitor(scene: Scene, index: MonitorIndex, product: PublicProduct): Scene {
-  const orientacao = allowsPortrait(product.params_3d) ? undefined : "paisagem";
+  const orientacao = allowsPortrait(product) ? undefined : "paisagem";
   return edit.setMonitorProduct(scene, index, product.id, orientacao);
 }
 

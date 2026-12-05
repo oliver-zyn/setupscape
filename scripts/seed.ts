@@ -14,6 +14,7 @@ import {
 } from "../src/lib/catalog/files";
 import { FILTER_DESCRIPTION } from "../src/lib/catalog/filters";
 import { formatSurvey, surveyKeyboardLayouts } from "../src/lib/catalog/keyboard-layout";
+import { formatMonitorSurvey, surveyMonitorClasses } from "../src/lib/catalog/monitor-class";
 import {
   type CatalogSource,
   GENERATED_FILE_NOTE,
@@ -59,6 +60,7 @@ export const CHANGES: readonly string[] = [
   "Parâmetros 3D (modelo-base, cor, escala, painel de vidro) derivados dos dados da peça.",
   "Formato do teclado (layout 60, 65, 75, TKL ou completo) pelo campo de tamanho da base ou, sem ele, por regras sobre o nome, depois pela linha de produto (Keychron, Ducky One SF, HyperX Alloy Origins Core, Razer Huntsman Tournament Edition, Corsair K63 e K65 PLUS) e por fim por Mini no nome (60%); sem pista, o teclado fica sem layout e cai no completo.",
   "Tipo da cadeira (gamer ou ergonômica, que escolhe o modelo 3D) por regras sobre o nome (gaming, racing ou e-sports é gamer; ergonomic, office ou task chair é ergonômica), depois pela linha de produto (Razer Iskur, BLACKLYTE Kraken, séries Ace, Footrest, Music e Pro da GTPLAYER, Fractal Refine) e por fim por mesh, swivel ou conference no nome (ergonômica); sem pista, a cadeira fica sem tipo e usa o modelo gamer.",
+  "Classe do monitor: proporção (16:9, 16:10, 21:9 ou 32:9) calculada pela resolução, com a declarada pela base só fora dessas faixas; curvo por Curved, Curve ou Curvo, raio solto (1500R) ou código com CUR no nome, depois por uma tabela de linhas de ultrawide (Samsung Odyssey G9 e C49J890, Alienware AW3821DW, LG 38GN950 e UltraWide UC, entre outras; Gigabyte M34WQ e outras planas); sem pista, plano. O modelo 3D segue a classe (27\" plano ou curvo, ultrawide plano ou curvo, superwide curvo em todo 32:9), com a escala sobre a tela nominal de cada modelo.",
   "Correções manuais de data/catalog/overrides.json aplicadas por cima.",
 ];
 
@@ -213,6 +215,8 @@ export function runSeed({
   logger.info(`Teclados por layout: ${formatSurvey(survey)} (lista: npx tsx scripts/keyboard-layouts.ts).`);
   const chairs = surveyChairTypes(corrected.products);
   logger.info(`Cadeiras por tipo: ${formatChairSurvey(chairs)} (lista: npx tsx scripts/chair-types.ts).`);
+  const monitors = surveyMonitorClasses(corrected.products);
+  logger.info(`Monitores por classe: ${formatMonitorSurvey(monitors)} (lista: npx tsx scripts/monitor-classes.ts).`);
 
   const source = sourceFile(counts);
   writeFileSync(path.join(catalogPath, SOURCE_FILE), source);
