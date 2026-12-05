@@ -10,8 +10,8 @@ import { SLOTS } from "@/lib/scene/slots";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ExtraItem } from "./ExtraItem";
 import panel from "./panel.module.css";
+import { usePartPicker } from "./PartPicker";
 import { ProductSearch } from "./ProductSearch";
-import { useSearchToggle } from "./useSearchToggle";
 
 const EXTRA_CATEGORIES = searchCategoriesForSlot("extra").filter(isExtraCategory);
 
@@ -19,21 +19,21 @@ interface ExtrasCardProps {
   productsLoading: boolean;
 }
 
-/** Os extras da cena (cada um com cor e remover) e a busca para adicionar. */
+/** Os extras da cena (cada um com cor e remover) e o seletor para adicionar. */
 export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
   const headingId = useId();
   const scene = useSceneStore((state) => state.scene);
   const products = useSceneStore((state) => state.products);
   const chooseProduct = useSceneStore((state) => state.chooseProduct);
   const removeExtra = useSceneStore((state) => state.removeExtra);
-  const { open, triggerRef, fieldRef, openSearch, closeSearch, focusAfterChange } =
-    useSearchToggle();
+  const { open, triggerRef, fieldRef, controls, zone, toggle, close, focusAfterChange, portal } =
+    usePartPicker("extras");
   const extras = sceneExtras(scene, products);
   const initialCategory = firstFreeExtraCategory(EXTRA_CATEGORIES, extras);
 
   function remove(produtoId: string) {
     removeExtra(produtoId);
-    // O foco vai para "Adicionar extra" (ou para a busca, se aberta).
+    // O foco vai para "Adicionar extra".
     focusAfterChange();
   }
 
@@ -65,24 +65,31 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
           ))}
         </ul>
       )}
-      {open && initialCategory ? (
-        <ProductSearch
-          title="Adicionar extra"
-          categories={EXTRA_CATEGORIES}
-          initialCategory={initialCategory}
-          chosenIds={new Set(extras.map((extra) => extra.produtoId))}
-          fieldRef={fieldRef}
-          noticeFor={noticeFor}
-          onChoose={chooseProduct}
-          onClose={closeSearch}
-        />
-      ) : (
-        <div className={panel.actions}>
-          <Button ref={triggerRef} variant="secondary" onClick={openSearch}>
-            Adicionar extra
-          </Button>
-        </div>
-      )}
+      <div className={panel.actions}>
+        <Button
+          ref={triggerRef}
+          variant="secondary"
+          aria-expanded={open}
+          aria-controls={open ? controls : undefined}
+          onClick={toggle}
+        >
+          Adicionar extra
+        </Button>
+      </div>
+      {initialCategory &&
+        portal(
+          <ProductSearch
+            title="Adicionar extra"
+            zone={zone}
+            categories={EXTRA_CATEGORIES}
+            initialCategory={initialCategory}
+            chosenIds={new Set(extras.map((extra) => extra.produtoId))}
+            fieldRef={fieldRef}
+            noticeFor={noticeFor}
+            onChoose={chooseProduct}
+            onClose={close}
+          />,
+        )}
     </section>
   );
 }

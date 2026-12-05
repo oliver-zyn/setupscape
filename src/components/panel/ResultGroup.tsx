@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { ProductGroup, ProductOption } from "@/lib/catalog/display";
+import { isMeasure } from "@/lib/ui/measure";
 import panel from "./panel.module.css";
 import styles from "./ProductSearch.module.css";
 
@@ -24,14 +25,14 @@ export function ResultGroup({ group, chosenIds, describedBy, onChoose }: ResultG
     return (
       <button
         type="button"
-        data-result
+        data-result="peca"
         className={styles.result}
         aria-disabled={chosen || undefined}
         aria-describedby={chosen ? undefined : describedBy}
         onClick={chosen ? undefined : () => onChoose(single.product)}
       >
         <span className={styles.resultName}>{group.name}</span>
-        <span className={styles.resultDetails}>{group.line.join(" · ")}</span>
+        <ResultDetails parts={group.line} />
         {chosen && <span className={styles.badge}>Atual</span>}
       </button>
     );
@@ -56,16 +57,16 @@ function OptionsDisclosure({ group, chosenIds, describedBy, onChoose }: ResultGr
     <div className={styles.group}>
       <button
         type="button"
-        data-result
+        data-result="peca"
         className={styles.result}
         aria-expanded={open}
         aria-controls={optionsId}
         onClick={() => setOpen((value) => !value)}
       >
         <span className={styles.resultName}>{group.name}</span>
-        <span className={styles.resultDetails}>{group.line.join(" · ")}</span>
+        <ResultDetails parts={group.line} />
         <span className={styles.groupHint} aria-hidden="true">
-          {open ? "Esconder opções" : "Ver opções"}
+          {open ? "Esconder opções" : `Ver ${group.options.length} opções`}
         </span>
         {hasChosen && <span className={styles.badge}>Atual</span>}
       </button>
@@ -105,17 +106,37 @@ function OptionButton({ option, groupName, chosen, describedBy, onChoose }: Opti
   return (
     <button
       type="button"
+      data-result="opcao"
       className={`${styles.result} ${styles.option}`}
       aria-disabled={chosen || undefined}
       aria-describedby={chosen ? undefined : describedBy}
       onClick={chosen ? undefined : () => onChoose(option.product)}
     >
       <span className={styles.resultName}>
-        {option.label}
+        {option.label.split(" · ").join(", ")}
         <span className={panel.visuallyHidden}>, {groupName}</span>
       </span>
-      {details.length > 0 && <span className={styles.resultDetails}>{details.join(" · ")}</span>}
+      <ResultDetails parts={details} />
       {chosen && <span className={styles.badge}>Atual</span>}
     </button>
+  );
+}
+
+/**
+ * A segunda linha do resultado: cada spec separado por espaço (nunca por
+ * ponto do meio), as medidas na mono. Para o leitor de tela, uma vírgula
+ * entre elas.
+ */
+function ResultDetails({ parts }: { parts: readonly string[] }) {
+  if (parts.length === 0) return null;
+  return (
+    <span className={styles.resultDetails}>
+      {parts.map((part, index) => (
+        <span key={`${index}:${part}`} className={isMeasure(part) ? styles.measure : undefined}>
+          {part}
+          {index < parts.length - 1 && <span className={panel.visuallyHidden}>,</span>}
+        </span>
+      ))}
+    </span>
   );
 }

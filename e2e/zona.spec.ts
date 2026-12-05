@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { QUALITY_KEY, openPanel, sceneRegion, scenePanel, setupPanel } from "./helpers";
+import { QUALITY_KEY, openPanel, partPicker, sceneRegion, scenePanel, setupPanel } from "./helpers";
 
 /** A casca do editor: o elemento com a zona (`data-accent`) que envolve o cabeçalho. */
 function shell(page: Page): Locator {
@@ -80,22 +80,38 @@ test.describe("luz por zona no editor", () => {
     await expect(row).toBeFocused();
   });
 
-  test("a linha de um grupo no painel abre e fecha o grupo e acende a zona", async ({ page, isMobile }) => {
+  test("a linha de um grupo vazio abre o grupo e o seletor e acende a zona", async ({ page, isMobile }) => {
     await page.goto("/");
     const panel = await openPanel(page, "Peças");
-    const row = panel.getByRole("button", { name: "Cadeira", exact: true, includeHidden: true });
+    // No celular, com o seletor aberto, o painel inteiro dá lugar a ele: a linha é achada mesmo assim.
+    const row = page
+      .getByRole("complementary", { name: "Painel do setup", includeHidden: true })
+      .getByRole("button", { name: "Cadeira", exact: true, includeHidden: true });
+    await expect(row).toHaveAccessibleDescription("Nenhuma peça escolhida.");
     await (isMobile ? row.tap() : row.click());
     await expect(row).toHaveAttribute("aria-pressed", "true");
-    await expect(panel.getByRole("region", { name: "Cadeira", exact: true })).toBeVisible();
     await expectZone(page, "cadeira");
+    // O grupo vazio já abre o seletor da cadeira, com o foco na busca.
+    const picker = partPicker(page, "Escolher cadeira");
+    await expect(picker.getByRole("searchbox")).toBeFocused();
 
     if (isMobile) {
+      // No celular o seletor ocupa a gaveta; "Fechar" volta ao grupo e ao botão que escolhe.
+      await expect(panel).toBeHidden();
+      await picker.getByRole("button", { name: "Fechar", exact: true }).tap();
+      await expect(picker).toBeHidden();
+      const card = panel.getByRole("region", { name: "Cadeira", exact: true });
+      await expect(card).toBeVisible();
+      await expect(card.getByRole("button", { name: "Escolher cadeira" })).toBeFocused();
       // A gaveta é baixa: com um grupo aberto, só ele; "Fechar grupo" volta à lista.
       await expect(row).toBeHidden();
       await panel.getByRole("button", { name: "Fechar grupo" }).tap();
     } else {
-      // No computador a lista fica, e a linha aberta fecha o grupo.
+      // No computador o seletor é uma coluna ao lado: o detalhe continua à mostra.
+      await expect(panel.getByRole("region", { name: "Cadeira", exact: true })).toBeVisible();
+      // A linha aberta fecha o grupo, e o seletor fecha junto.
       await row.click();
+      await expect(picker).toBeHidden();
     }
     await expect(row).toBeVisible();
     await expect(row).toHaveAttribute("aria-pressed", "false");

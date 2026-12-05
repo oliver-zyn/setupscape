@@ -68,4 +68,11 @@ describe("EditorShell e a luz por zona", () => {
     expect(label).toContain('data-cheio="false"');
     expect(label).toContain("Cena");
   });
+
+  it("a coluna do seletor de peça fica entre o painel de peças e o da cena, vazia na primeira pintura", () => {
+    const left = html.indexOf('aria-label="Painel do setup"');
+    const right = html.indexOf('aria-label="Cena"');
+    const between = html.slice(html.indexOf("</aside>", left), right);
+    expect(between).toMatch(/<\/aside><div id="[^"]+" class="[^"]+"><\/div><aside\b/);
+  });
 });

@@ -1,4 +1,8 @@
-/* Grupos de opções do painel: cores, mesa e orientação dos monitores. */
+/*
+ * Grupos de opções do painel: cores, formato do teclado, orientação dos
+ * monitores, tamanho do tapete e mesa. As opções de rádio são pílulas (o
+ * rádio nativo fica escondido, mas é ele que recebe o foco e as setas).
+ */
 
 .picker {
   min-width: 0;
@@ -6,134 +10,173 @@
 }
 
 .legend {
-  margin-bottom: var(--space-1);
-  font-size: var(--text-ui);
+  margin-bottom: var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
   font-weight: 600;
+  line-height: var(--leading-ui);
 }
 
 .options {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-xs);
 }
 
 /* O anel de escolhido acende em vez de saltar. */
 .swatch,
 .colorInput {
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
+  width: var(--control-height-s);
+  height: var(--control-height-s);
+  border-radius: var(--radius-pill);
   cursor: pointer;
-  transition: box-shadow var(--motion-fast) var(--motion-ease);
+  transition: box-shadow var(--dur-fast) var(--ease-standard);
 }
 
 /* Contorno interno: a branca (ou a preta, no escuro) aparece no painel. */
 .swatch {
   border: 0;
   background: var(--swatch);
-  box-shadow: inset 0 0 0 1px var(--color-swatch-outline);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
 }
 
+/* Escolhida: o mesmo anel do foco (2 px no acento, afastado 2 px). */
 .swatch[aria-pressed="true"],
-.custom[data-active="true"] .colorInput,
-.original[aria-pressed="true"] {
-  box-shadow:
-    0 0 0 2px var(--color-surface),
-    0 0 0 4px var(--color-accent);
+.custom[data-active="true"] .colorInput {
+  box-shadow: var(--focus-ring);
 }
 
 /* O anel de escolhido fica colado; o foco passa por fora dele. */
 .swatch:focus-visible,
-.colorInput:focus-visible,
-.original:focus-visible {
+.colorInput:focus-visible {
   outline-offset: 4px;
-}
-
-.choice:has(:focus-visible) {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-.choice input:focus-visible {
-  outline: none;
 }
 
 .custom {
   display: inline-flex;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
 }
 
 .colorInput {
   padding: 0;
-  border: 1px dashed var(--color-text-muted);
-  background: var(--color-surface);
+  border: 1px dashed var(--color-line-strong);
+  background: var(--color-hover);
 }
 
 .colorInput::-webkit-color-swatch-wrapper {
-  padding: 3px;
+  padding: var(--space-2xs);
 }
 
 .colorInput::-webkit-color-swatch {
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
 }
 
 .colorInput::-moz-color-swatch {
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
 }
 
+/*
+ * "Cor original": pílula no fundo do hover; ativa, na tinta forte do acento
+ * (como o botão secundário), com o texto mais pesado.
+ */
 .original {
-  min-height: var(--control-height-compact);
-  padding: var(--button-padding-compact);
-  border: 1px solid var(--color-border);
+  min-height: var(--control-height-s);
+  padding: 0 var(--space-m);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-accent);
+  background: var(--color-hover);
+  color: var(--color-text);
   font: inherit;
   font-size: var(--text-ui);
-  font-weight: 600;
+  font-weight: 500;
   line-height: var(--leading-tight);
   cursor: pointer;
-  transition:
-    background-color var(--motion-fast) var(--motion-ease),
-    box-shadow var(--motion-fast) var(--motion-ease);
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .original:hover {
-  background: var(--color-bg);
+  background: var(--color-press);
+}
+
+.original[aria-pressed="true"] {
+  background: var(--accent-tint-strong);
+  font-weight: 650;
+}
+
+/*
+ * Pílulas segmentadas (rádios): um trilho no fundo do hover com as opções
+ * dentro; o pressionado na opção sob o ponteiro e a escolhida na superfície
+ * elevada, com o texto no acento. Com muitas opções, o trilho quebra linha.
+ */
+.options:has(> .choice) {
+  width: fit-content;
+  max-width: 100%;
+  gap: var(--space-2xs);
+  padding: var(--space-2xs);
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
 }
 
 .choice {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
-  min-height: var(--control-height-compact);
-  padding: var(--button-padding-compact);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+  min-height: var(--control-height-s);
+  padding: 0 var(--space-m);
+  border-radius: calc(var(--radius-control) - var(--space-2xs));
+  color: var(--color-text);
   font-size: var(--text-ui);
+  font-weight: 500;
+  line-height: var(--leading-tight);
   cursor: pointer;
-  transition: border-color var(--motion-fast) var(--motion-ease);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.choice:hover {
+  background: var(--color-press);
 }
 
 .choice:has(input:checked) {
-  border-color: var(--color-accent);
+  background: var(--color-raised);
+  color: var(--accent);
+  font-weight: 650;
 }
 
+/*
+ * O rádio nativo fica transparente sobre a pílula inteira: é nele que o
+ * clique, o foco e as setas caem; o anel de foco aparece na pílula.
+ */
 .choice input {
-  accent-color: var(--color-accent);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
 }
 
-/* Opção bloqueada (retrato num ultrawide): o motivo vem logo abaixo, em texto. */
+.choice:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Opção bloqueada (retrato num ultrawide): apagada; o motivo vem logo abaixo, em texto. */
 .choice[data-disabled] {
-  color: var(--color-text-muted);
-  border-style: dashed;
+  opacity: var(--disabled-opacity);
   cursor: not-allowed;
 }
 
-/* Medida na mono (o tamanho do tapete), um pouco condensada como nos chips. */
+.choice[data-disabled]:hover {
+  background: transparent;
+}
+
+/* Medida na mono (o tamanho do tapete), um pouco condensada como nos specs. */
 .measure {
   font-family: var(--font-mono);
   font-size: var(--text-meta);
@@ -141,13 +184,25 @@
 }
 
 .reason {
-  margin-top: var(--space-1);
+  margin-top: var(--space-xs);
   color: var(--color-text-muted);
   font-size: var(--text-meta);
+  line-height: var(--leading-ui);
 }
 
 @media (forced-colors: active) {
   .swatch {
     forced-color-adjust: none;
+  }
+
+  .original,
+  .choice {
+    border: 1px solid ButtonText;
+  }
+
+  .original[aria-pressed="true"],
+  .choice:has(input:checked) {
+    border-color: Highlight;
+    outline: 1px solid Highlight;
   }
 }

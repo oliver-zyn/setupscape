@@ -88,6 +88,9 @@ export function EditorShell({
 
   const leftId = useId();
   const rightId = useId();
+  const pickerId = useId();
+  /** A coluna do seletor de peça, ao lado do painel de peças (na gaveta, no lugar dele). */
+  const [pickerHost, setPickerHost] = useState<HTMLDivElement | null>(null);
   const panelIds = { pecas: leftId, cena: rightId };
   const toggleRef = useRef<HTMLButtonElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
@@ -119,7 +122,11 @@ export function EditorShell({
   /** Mostra ou esconde, com a câmera indo junto na mesma duração e curva. */
   function reveal(open: boolean, apply: () => void) {
     if (!open) {
-      returnFocusFromPanels(drawerMode ? handleRef : toggleRef, [leftPanel, rightPanel]);
+      returnFocusFromPanels(drawerMode ? handleRef : toggleRef, [
+        leftPanel.current,
+        rightPanel.current,
+        pickerHost,
+      ]);
     }
     setMotion(panelMotion(open));
     apply();
@@ -244,9 +251,11 @@ export function EditorShell({
             onPointerDown={() => setArea("pecas")}
           >
             <ModelManifestContext value={manifest}>
-              <SlotPanel selectedGroup={selectedGroup} products={products} />
+              <SlotPanel selectedGroup={selectedGroup} products={products} pickerHost={pickerHost} />
             </ModelManifestContext>
           </aside>
+          {/* O seletor de peça aberto chega aqui por portal; vazia, a coluna não aparece. */}
+          <div ref={setPickerHost} id={pickerId} className={styles.picker} />
           <aside
             ref={rightPanel}
             id={rightId}
@@ -293,13 +302,13 @@ function useLowQuality(): boolean {
   );
 }
 
-/** O foco num painel que vai sumir passa para o botão que o esconde. */
+/** O foco num painel (ou no seletor ao lado) que vai sumir passa para o botão que o esconde. */
 function returnFocusFromPanels(
   target: RefObject<HTMLButtonElement | null>,
-  panels: readonly RefObject<HTMLElement | null>[],
+  panels: readonly (HTMLElement | null)[],
 ) {
   const active = document.activeElement;
-  if (active && panels.some((panel) => panel.current?.contains(active))) {
+  if (active && panels.some((panel) => panel?.contains(active))) {
     target.current?.focus();
   }
 }

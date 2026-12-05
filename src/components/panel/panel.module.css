@@ -1,100 +1,103 @@
-/* Peças comuns do painel: cartões, resumo da peça e mensagens (os botões são o `Button`). */
+/*
+ * Peças comuns do detalhe: cartões, resumo da peça e mensagens (os botões são
+ * o `Button`). Sem caixas nem divisórias entre os cartões: a separação vem do
+ * espaço e do peso.
+ */
 
 .cards {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-xl);
 }
 
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-}
-
-.card + .card {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
+  gap: var(--space-s);
 }
 
 .cardTitle {
-  font-size: var(--text-body);
+  color: var(--color-text-muted);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  line-height: var(--leading-ui);
 }
 
 .muted {
   color: var(--color-text-muted);
   font-size: var(--text-ui);
+  line-height: var(--leading-ui);
 }
 
 .summary {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-xs);
 }
 
+/* Nome da peça: grande na principal do cartão, do tamanho da lista nas de dentro. */
 .itemName {
-  font-weight: 500;
+  font-size: var(--text-lead);
   font-stretch: var(--stretch-condensed);
-  line-height: var(--leading-ui);
+  font-weight: 700;
+  line-height: var(--leading-tight);
   overflow-wrap: anywhere;
 }
 
+.itemName[data-size="ui"] {
+  font-size: var(--text-ui);
+  font-weight: 550;
+  line-height: var(--leading-ui);
+}
+
+/* Specs curtos lado a lado, sem caixa; as medidas na mono. */
 .specs {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
-  margin-top: var(--space-1);
+  column-gap: var(--space-s);
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
   list-style: none;
 }
 
-.specs li {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-pill);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: var(--text-meta);
-}
-
 /*
- * Medidas na mono, entre os chips de texto, um pouco condensada: na largura
- * normal ela pesa mais que a Archivo do lado.
+ * Medidas na mono, um pouco condensada: na largura normal ela pesa mais que
+ * a Archivo do lado.
  */
 .measure {
   font-family: var(--font-mono);
   font-stretch: var(--stretch-condensed);
 }
 
+/* O que a peça é na lista (Luminária, Unidade 1), acima do nome. */
 .tag {
   color: var(--color-text-muted);
-  font-size: var(--text-label);
-  font-weight: 650;
-  font-stretch: var(--stretch-wide);
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  line-height: var(--leading-ui);
 }
 
 .itemList {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-l);
   list-style: none;
 }
 
 .itemBox {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
+  gap: var(--space-s);
 }
 
-/* Os botões voltam acendendo quando a busca fecha. */
+/* Os botões voltam acendendo quando o conteúdo muda. */
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  animation: fade-in var(--motion-base) var(--motion-ease-out);
+  align-items: center;
+  gap: var(--space-s);
+  animation: fade-in var(--dur-base) var(--ease-standard);
 }
 
 @keyframes fade-in {
@@ -103,27 +106,42 @@
   }
 }
 
+/* Aviso: o triângulo âmbar (o mesmo do ponto da linha) e o fundo de aviso. */
 .notice {
-  padding: var(--space-2);
-  border-left: 3px solid var(--color-warning);
-  border-radius: 4px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-s);
+  padding: var(--space-s) var(--space-m);
+  border-radius: var(--radius-control);
   background: var(--color-warning-bg);
   color: var(--color-text);
-  font-size: var(--text-ui);
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+}
+
+.notice::before {
+  content: "";
+  width: calc(var(--dot-size) + var(--space-xs));
+  height: calc(var(--dot-size) + var(--space-2xs));
+  background-color: var(--color-warning);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
 .error {
   color: var(--color-error);
   font-size: var(--text-ui);
+  line-height: var(--leading-ui);
 }
 
 .errorBox {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-s);
   color: var(--color-error);
   font-size: var(--text-ui);
+  line-height: var(--leading-ui);
 }
 
 .visuallyHidden {
@@ -133,4 +151,15 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .notice {
+    border: 1px solid CanvasText;
+  }
+
+  .notice::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
 }

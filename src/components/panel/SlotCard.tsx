@@ -57,6 +57,7 @@ function SingleSlotCard({
   return (
     <ChoiceCard
       categoria={categoria}
+      pickerKey={`slot:${slot}`}
       hideLabel={CATEGORIES[categoria].label === groupLabel}
       produtoId={item?.produto_id}
       productsLoading={productsLoading}

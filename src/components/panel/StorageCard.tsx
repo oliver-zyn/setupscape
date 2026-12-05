@@ -7,9 +7,9 @@ import { categoryName } from "@/lib/panel/categories";
 import { storageDrives, storageStatus } from "@/lib/panel/pc-config";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import panel from "./panel.module.css";
+import { usePartPicker } from "./PartPicker";
 import { ProductSearch } from "./ProductSearch";
 import { StorageDriveItem } from "./StorageDriveItem";
-import { useSearchToggle } from "./useSearchToggle";
 
 interface StorageCardProps {
   /** Ids das unidades no `config` do PC, na ordem; o mesmo id pode repetir. */
@@ -20,19 +20,19 @@ interface StorageCardProps {
 const LABEL = CATEGORIES.storage.label;
 const NAME = categoryName("storage");
 
-/** As unidades de armazenamento do PC, com a contagem e "adicionar" até o limite. */
+/** As unidades de armazenamento do PC, com a contagem e "adicionar" (no seletor) até o limite. */
 export function StorageCard({ drives, productsLoading }: StorageCardProps) {
   const headingId = useId();
   const countId = useId();
   const chooseProduct = useSceneStore((state) => state.chooseProduct);
   const removePcStorage = useSceneStore((state) => state.removePcStorage);
-  const { open, triggerRef, fieldRef, openSearch, closeSearch, focusAfterChange } =
-    useSearchToggle();
+  const { open, triggerRef, fieldRef, controls, zone, toggle, close, focusAfterChange, portal } =
+    usePartPicker("pc:armazenamento");
   const status = storageStatus(drives.length);
 
   function remove(index: number) {
     removePcStorage(index);
-    // A linha some: o foco vai para "Adicionar" (ou para a busca, se aberta).
+    // A linha some: o foco vai para "Adicionar".
     focusAfterChange();
   }
 
@@ -57,30 +57,32 @@ export function StorageCard({ drives, productsLoading }: StorageCardProps) {
           ))}
         </ul>
       )}
-      {open ? (
+      <div className={panel.actions}>
+        {/* `aria-disabled` em vez de `disabled`: o foco que volta do seletor não se perde. */}
+        <Button
+          ref={triggerRef}
+          variant="secondary"
+          aria-disabled={!status.canAdd || undefined}
+          aria-describedby={countId}
+          aria-expanded={open}
+          aria-controls={open ? controls : undefined}
+          onClick={status.canAdd || open ? toggle : undefined}
+        >
+          Adicionar
+          <span className={panel.visuallyHidden}> {NAME}</span>
+        </Button>
+      </div>
+      {portal(
         // Sem `chosenIds`: a mesma unidade pode entrar de novo.
         <ProductSearch
           title={`Adicionar ${NAME}`}
+          zone={zone}
           categories={["storage"]}
           initialCategory="storage"
           fieldRef={fieldRef}
           onChoose={chooseProduct}
-          onClose={closeSearch}
-        />
-      ) : (
-        <div className={panel.actions}>
-          {/* `aria-disabled` em vez de `disabled`: o foco que volta da busca não se perde. */}
-          <Button
-            ref={triggerRef}
-            variant="secondary"
-            aria-disabled={!status.canAdd || undefined}
-            aria-describedby={countId}
-            onClick={status.canAdd ? openSearch : undefined}
-          >
-            Adicionar
-            <span className={panel.visuallyHidden}> {NAME}</span>
-          </Button>
-        </div>
+          onClose={close}
+        />,
       )}
     </section>
   );

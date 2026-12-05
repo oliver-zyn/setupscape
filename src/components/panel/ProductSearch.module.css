@@ -1,200 +1,263 @@
 /*
- * A busca abre no lugar dos botões do cartão, subindo poucos pixels e
- * acendendo. O campo recebe o foco na hora: a animação é só de pintura.
+ * O seletor de peça ocupa a coluna inteira (a casca põe o vidro forte, a
+ * posição e as margens): título, abas e campo ficam no topo, e só os
+ * resultados rolam. A zona é a do grupo que abriu (`data-accent`).
  */
 .search {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
-  background: var(--color-bg);
-  animation: rise-in var(--motion-base) var(--motion-ease-out);
-}
-
-@keyframes rise-in {
-  from {
-    opacity: 0;
-    translate: 0 var(--motion-shift);
-  }
+  gap: var(--space-m);
+  height: 100%;
+  min-height: 0;
 }
 
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-s);
 }
 
 .title {
-  font-size: var(--text-ui);
+  font-size: var(--text-lead);
+  font-weight: 700;
+  line-height: var(--leading-tight);
 }
 
-/* Grade: com 4 abas no painel estreito, ficam 2 por linha. */
+/* Abas de categoria (extras): pílulas lado a lado, a escolhida na superfície elevada. */
 .tabs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--color-border);
-  border-radius: calc(var(--radius-small) + 2px);
-  background: var(--color-surface);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+  padding: var(--space-2xs);
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
 }
 
 .tab {
-  min-height: var(--control-height-compact);
-  padding: var(--space-1) var(--space-2);
+  flex: 1 1 auto;
+  min-height: var(--control-height-s);
+  padding: 0 var(--space-s);
   border: 0;
-  border-radius: var(--radius-small);
+  border-radius: calc(var(--radius-control) - var(--space-2xs));
   background: transparent;
   color: var(--color-text);
   font: inherit;
   font-size: var(--text-ui);
-  font-weight: 600;
+  font-weight: 500;
+  line-height: var(--leading-tight);
   cursor: pointer;
   transition:
-    background-color var(--motion-fast) var(--motion-ease),
-    color var(--motion-fast) var(--motion-ease);
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
 }
 
 .tab:hover {
-  background: var(--color-bg);
+  background: var(--color-press);
 }
 
 .tab[aria-selected="true"] {
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  background: var(--color-raised);
+  color: var(--accent);
+  font-weight: 650;
 }
 
 .body {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-m);
+  min-height: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
 }
 
 .label {
-  font-size: var(--text-ui);
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
   font-weight: 600;
+  line-height: var(--leading-ui);
 }
 
-/* O mesmo campo do formulário de entrar. */
+/* Campo: fundo do hover, contorno forte; no foco, o contorno e o anel no acento. */
 .input {
   width: 100%;
   min-height: var(--control-height);
-  padding: var(--space-2) 0.75rem;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-small);
-  background: var(--color-surface);
+  padding: 0 var(--space-m);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
   color: var(--color-text);
   font: inherit;
+  font-size: var(--text-ui);
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.input:hover {
+  border-color: var(--color-text-muted);
+}
+
+.input:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
 }
 
 .input::placeholder {
   color: var(--color-text-muted);
 }
 
+/*
+ * Só os resultados rolam. Um respiro em volta para o anel de foco dos itens
+ * não ser cortado pela borda da rolagem.
+ */
 .results {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-s);
+  min-height: 0;
+  margin: 0 calc(-1 * var(--space-xs));
+  padding: var(--space-xs);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .status {
   color: var(--color-text-muted);
   font-size: var(--text-meta);
+  line-height: var(--leading-ui);
 }
 
 .status:empty {
   display: none;
 }
 
+.hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+}
+
+/* A lista anterior fica à mostra, apagada, enquanto a busca nova chega. */
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2xs);
   list-style: none;
-}
-
-/* A lista anterior fica visível, mais apagada, enquanto a busca nova chega. */
-.list {
-  transition: opacity var(--motion-fast) var(--motion-ease);
+  transition: opacity var(--dur-fast) var(--ease-standard);
 }
 
 .list[data-stale="true"] {
   opacity: 0.75;
 }
 
+/* Item de lista: transparente, o hover e o pressionado por cima; a peça atual na tinta. */
 .result {
   position: relative;
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2xs);
   width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-small);
-  background: var(--color-surface);
+  min-height: var(--row-height);
+  padding: var(--space-s);
+  border: 0;
+  border-radius: var(--radius-control);
+  background-color: transparent;
   color: var(--color-text);
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
-  transition: border-color var(--motion-fast) var(--motion-ease);
+  transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
-.result:hover {
-  border-color: var(--color-accent);
+/* Só com ponteiro de verdade: no toque, o hover ficaria preso no item tocado. */
+@media (hover: hover) {
+  .result:hover {
+    background-color: var(--color-hover);
+  }
+}
+
+.result:active:not([aria-disabled="true"]) {
+  background-color: var(--color-press);
 }
 
 .result[aria-disabled="true"] {
-  border-color: var(--color-accent);
+  background-color: var(--accent-tint);
   cursor: default;
 }
 
 .resultName {
   font-size: var(--text-ui);
-  font-weight: 500;
   font-stretch: var(--stretch-condensed);
+  font-weight: 550;
   line-height: var(--leading-ui);
   overflow-wrap: anywhere;
 }
 
 .resultDetails {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-s);
   color: var(--color-text-muted);
   font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+}
+
+/* No pressionado, só o texto principal (o secundário não passa ali). */
+.result:active:not([aria-disabled="true"]) .resultDetails {
+  color: var(--color-text);
+}
+
+.measure {
+  font-family: var(--font-mono);
+  font-stretch: var(--stretch-condensed);
 }
 
 .badge {
-  align-self: flex-start;
-  margin-top: var(--space-1);
-  padding: 0 var(--space-2);
+  position: absolute;
+  top: var(--space-s);
+  right: var(--space-s);
+  padding: 0 var(--space-s);
   border-radius: var(--radius-pill);
-  background: var(--color-accent);
+  background: var(--accent);
   color: var(--color-on-accent);
   font-size: var(--text-meta);
-  font-weight: 600;
+  font-weight: 650;
+  line-height: var(--leading-ui);
+}
+
+/* O nome não passa por baixo da etiqueta "Atual". */
+.result:has(.badge) .resultName {
+  padding-right: calc(var(--space-3xl) + var(--space-s));
 }
 
 /* Grupo de variantes: o item e, ao abrir, as opções recuadas logo abaixo. */
 .group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2xs);
 }
 
 .groupHint {
-  margin-top: var(--space-1);
-  color: var(--color-accent);
+  color: var(--accent);
   font-size: var(--text-meta);
   font-weight: 600;
+  line-height: var(--leading-ui);
 }
 
 .options {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  margin-left: var(--space-3);
-  padding-left: var(--space-2);
-  border-left: 2px solid var(--color-border);
+  gap: var(--space-2xs);
+  margin-left: var(--space-l);
   list-style: none;
 }
 
@@ -204,31 +267,36 @@
  * suporta; nos outros, somem na hora).
  */
 .options:not([hidden]) {
-  animation: drop-in var(--motion-base) var(--motion-ease-out);
+  animation: drop-in var(--dur-base) var(--ease-out);
 }
 
 .options {
   transition:
-    opacity var(--motion-fast) var(--motion-ease),
-    translate var(--motion-fast) var(--motion-ease),
-    display var(--motion-fast) allow-discrete;
+    opacity var(--dur-fast) var(--ease-standard),
+    translate var(--dur-fast) var(--ease-standard),
+    display var(--dur-fast) allow-discrete;
 }
 
 .options[hidden] {
   display: none;
   opacity: 0;
-  translate: 0 calc(-1 * var(--motion-shift));
+  translate: 0 calc(-1 * var(--shift));
 }
 
 @keyframes drop-in {
   from {
     opacity: 0;
-    translate: 0 calc(-1 * var(--motion-shift));
+    translate: 0 calc(-1 * var(--shift));
   }
 }
 
 .option {
-  padding-block: var(--space-1);
+  min-height: var(--control-height);
+  padding-block: var(--space-xs);
+}
+
+.more {
+  align-self: flex-start;
 }
 
 @media (forced-colors: active) {
@@ -236,5 +304,9 @@
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;
+  }
+
+  .result[aria-disabled="true"] {
+    outline: 1px solid Highlight;
   }
 }

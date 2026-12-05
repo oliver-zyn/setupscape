@@ -33,6 +33,8 @@ export function PcConfig({ productsLoading }: PcConfigProps) {
       <ChoiceCard
         key={key}
         categoria={categoria}
+        pickerKey={`pc:${key}`}
+        size="ui"
         produtoId={config[key]}
         productsLoading={productsLoading}
         onRemove={() => setPcPart(key, null)}

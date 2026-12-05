@@ -217,20 +217,29 @@ export async function waitForSceneDrawn(page: Page): Promise<CanvasStats> {
   return last!;
 }
 
-/** Primeiro resultado da busca (peça ou grupo de variantes). */
-function firstResult(search: Locator): Locator {
-  return search.getByRole("list").first().getByRole("button").first();
+/**
+ * O seletor de peça aberto, pelo título ("Escolher monitor", "Adicionar
+ * extra"): uma coluna ao lado do painel de peças (no celular, no lugar dele,
+ * dentro da gaveta), fora do cartão que o abriu.
+ */
+export function partPicker(page: Page, title: string): Locator {
+  return page.getByRole("region", { name: title, exact: true });
 }
 
-/** Escolhe o primeiro resultado da busca; se for um grupo de variantes, a primeira opção. */
-async function chooseFirstResult(search: Locator): Promise<void> {
-  const first = firstResult(search);
+/** Primeiro resultado do seletor (peça ou grupo de variantes). */
+export function firstResult(picker: Locator): Locator {
+  return picker.getByRole("list").first().getByRole("button").first();
+}
+
+/** Escolhe o primeiro resultado do seletor; se for um grupo de variantes, a primeira opção. */
+async function chooseFirstResult(picker: Locator): Promise<void> {
+  const first = firstResult(picker);
   if ((await first.getAttribute("aria-expanded")) === null) {
     await first.click();
     return;
   }
   if ((await first.getAttribute("aria-expanded")) === "false") await first.click();
-  await search.getByRole("list", { name: /^Opções de / }).getByRole("button").first().click();
+  await picker.getByRole("list", { name: /^Opções de / }).getByRole("button").first().click();
 }
 
 interface PickOptions {
@@ -238,7 +247,7 @@ interface PickOptions {
   marker?: string;
   /** Cartão do painel, como "Monitor" ou "Placa de vídeo". */
   card: string;
-  /** Texto do botão que abre a busca, como "Escolher monitor". */
+  /** Texto do botão que abre o seletor (e título dele), como "Escolher monitor". */
   chooser: string;
   /** Texto a buscar; o primeiro resultado precisa contê-lo. */
   query?: string;
@@ -246,7 +255,8 @@ interface PickOptions {
 
 /**
  * Escolhe uma peça pelo painel, como uma pessoa faria: marcador, "Escolher",
- * busca e primeiro resultado. Devolve o nome da peça mostrado no cartão.
+ * busca no seletor e primeiro resultado. Devolve o nome da peça mostrado no
+ * cartão.
  */
 export async function pickProduct(page: Page, options: PickOptions): Promise<string> {
   if (options.marker) {
@@ -254,15 +264,15 @@ export async function pickProduct(page: Page, options: PickOptions): Promise<str
   }
   const card = setupPanel(page).getByRole("region", { name: options.card, exact: true });
   await card.getByRole("button", { name: options.chooser, exact: true }).click();
-  const search = card.getByRole("region", { name: options.chooser, exact: true });
+  const picker = partPicker(page, options.chooser);
   if (options.query) {
-    await search.getByRole("searchbox").fill(options.query);
-    await expect(firstResult(search)).toContainText(options.query, { ignoreCase: true });
+    await picker.getByRole("searchbox").fill(options.query);
+    await expect(firstResult(picker)).toContainText(options.query, { ignoreCase: true });
   } else {
-    await expect(firstResult(search)).toBeVisible();
+    await expect(firstResult(picker)).toBeVisible();
   }
-  await chooseFirstResult(search);
-  await expect(search).toBeHidden();
+  await chooseFirstResult(picker);
+  await expect(picker).toBeHidden();
   const name = card.getByRole("paragraph").first();
   await expect(name).not.toHaveText("Nenhuma peça escolhida.");
   return (await name.innerText()).trim();

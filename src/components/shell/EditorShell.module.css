@@ -84,6 +84,20 @@
   backdrop-filter: var(--glass-filter);
 }
 
+/*
+ * Coluna do seletor de peça: o seletor aberto chega por portal; vazia, não
+ * aparece. Ela rola por dentro (só os resultados).
+ */
+.picker {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.picker:empty {
+  display: none;
+}
+
 .footer {
   position: absolute;
   bottom: 0;
@@ -151,6 +165,41 @@
     transform: translateX(-100%);
   }
 
+  /*
+   * O seletor abre como coluna de vidro forte ao lado do painel de peças,
+   * sobre o palco (não é modal: a cena continua à mostra). Com ele aberto, o
+   * rodapé, o aviso e as mensagens da cena se afastam dele; a câmera não se
+   * desloca (a coluna é passageira). Escondendo os painéis, ele sai junto.
+   */
+  .picker {
+    position: absolute;
+    top: calc(var(--header-height) - var(--space-s));
+    bottom: 0;
+    left: var(--panel-left-width);
+    z-index: var(--z-panels);
+    width: var(--picker-width);
+    padding: calc(var(--space-s) + var(--space-l)) var(--space-l) var(--space-l);
+    background: var(--color-glass-strong);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
+    animation: picker-in var(--dur-base) var(--ease-out);
+    transition:
+      opacity var(--dur-panel) var(--panel-ease),
+      visibility 0s linear;
+  }
+
+  .shell[data-panels="abertos"]:has(.picker:not(:empty)) {
+    --stage-inset-left: calc(var(--panel-left-width) + var(--picker-width));
+  }
+
+  .shell[data-panels="escondidos"] .picker {
+    visibility: hidden;
+    opacity: 0;
+    transition:
+      opacity var(--dur-panel) var(--panel-ease),
+      visibility 0s linear var(--dur-panel);
+  }
+
   .shell[data-panels="escondidos"] .right {
     transform: translateX(100%);
   }
@@ -214,8 +263,26 @@
   }
 
   .shell[data-tab="pecas"] .right,
-  .shell[data-tab="cena"] .left {
+  .shell[data-tab="cena"] .left,
+  .shell[data-tab="cena"] .picker {
     display: none;
+  }
+
+  /* O seletor ocupa a própria gaveta, no lugar do painel de peças. */
+  .picker {
+    flex: 1;
+    padding: var(--space-m) var(--space-l) var(--space-l);
+    animation: picker-in var(--dur-base) var(--ease-out);
+    transition: visibility 0s linear;
+  }
+
+  .drawer:has(> .picker:not(:empty)) > .left {
+    display: none;
+  }
+
+  .shell[data-drawer="recolhida"] .picker {
+    visibility: hidden;
+    transition: visibility 0s linear var(--dur-panel);
   }
 
   .footer {
@@ -224,5 +291,12 @@
     left: 0;
     transform: translateY(var(--drawer-shift));
     transition: transform var(--dur-panel) var(--panel-ease);
+  }
+}
+
+@keyframes picker-in {
+  from {
+    opacity: 0;
+    translate: calc(-1 * var(--shift)) 0;
   }
 }

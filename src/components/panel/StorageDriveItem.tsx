@@ -19,7 +19,7 @@ export function StorageDriveItem({ drive, productsLoading, onRemove }: StorageDr
   return (
     <div className={panel.itemBox}>
       <p className={panel.tag}>{drive.label}</p>
-      <ItemSummary product={product} loading={productsLoading} />
+      <ItemSummary product={product} loading={productsLoading} size="ui" />
       <div className={panel.actions}>
         <Button variant="ghost" onClick={() => onRemove(drive.index)}>
           Remover

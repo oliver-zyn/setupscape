@@ -7,6 +7,12 @@ import styles from "./ProductSearch.module.css";
 import { ResultGroup } from "./ResultGroup";
 import type { CatalogSearch } from "./useCatalogSearch";
 
+/**
+ * Marca os botões da lista que as setas percorrem: `peca` (uma peça ou um
+ * grupo de variantes) e `opcao` (uma variante dentro do grupo aberto).
+ */
+export const RESULT_ATTRIBUTE = "data-result";
+
 interface SearchResultsProps {
   search: CatalogSearch;
   /** Peças que já estão no lugar: aparecem como atuais, sem escolher de novo. */
@@ -29,7 +35,10 @@ function statusText(search: CatalogSearch): string {
   }
 }
 
-/** Status, lista de peças (variantes juntas num item) e "carregar mais" da busca. */
+/**
+ * Status, lista de peças (variantes juntas num item) e "carregar mais" da
+ * busca, numa área que rola sozinha sob o campo.
+ */
 export function SearchResults({ search, chosenIds, describedBy, onChoose }: SearchResultsProps) {
   const listRef = useRef<HTMLUListElement>(null);
   /** Depois de "carregar mais", o foco vai para a primeira peça nova. */
@@ -40,7 +49,7 @@ export function SearchResults({ search, chosenIds, describedBy, onChoose }: Sear
     const index = focusIndex.current;
     if (index === null || count <= index) return;
     focusIndex.current = null;
-    listRef.current?.querySelectorAll<HTMLButtonElement>("[data-result]")[index]?.focus();
+    listRef.current?.querySelectorAll<HTMLButtonElement>(`[${RESULT_ATTRIBUTE}="peca"]`)[index]?.focus();
   }, [count]);
 
   function loadMore() {
@@ -53,6 +62,7 @@ export function SearchResults({ search, chosenIds, describedBy, onChoose }: Sear
       <p className={styles.status} role="status">
         {statusText(search)}
       </p>
+      {search.status === "empty" && <p className={styles.hint}>Busque por outro nome ou pela marca.</p>}
       {search.error && (
         <div className={panel.errorBox}>
           <p role="alert">{search.error}</p>
@@ -78,6 +88,7 @@ export function SearchResults({ search, chosenIds, describedBy, onChoose }: Sear
       {search.hasMore && (
         <Button
           variant="secondary"
+          className={styles.more}
           loading={search.loadingMore}
           loadingText="Carregando…"
           onClick={loadMore}

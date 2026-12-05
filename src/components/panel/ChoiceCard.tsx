@@ -6,26 +6,30 @@ import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { categoryName } from "@/lib/panel/categories";
 import { useSceneStore } from "@/store/SceneStoreProvider";
-import { ItemSummary } from "./ItemSummary";
+import { ItemSummary, type SummarySize } from "./ItemSummary";
 import panel from "./panel.module.css";
+import { usePartPicker, type PickerKey } from "./PartPicker";
 import { ProductSearch } from "./ProductSearch";
-import { useSearchToggle } from "./useSearchToggle";
 
 interface ChoiceCardProps {
   /** O que o cartão escolhe: dá o título, o nome nos botões e a busca. */
   categoria: CategoryId;
+  /** Qual seletor é o deste cartão (a linha de um grupo vazio abre o primeiro). */
+  pickerKey: PickerKey;
   /** Título no lugar do nome da categoria ("Monitor 2"). */
   title?: string;
   /** Título só para leitores de tela, quando o grupo já tem o mesmo nome. */
   hideLabel?: boolean;
+  /** A peça principal do grupo tem o nome grande; as de dentro do PC, o da lista. */
+  size?: SummarySize;
   /** A peça escolhida, se houver. */
   produtoId: string | undefined;
   productsLoading: boolean;
   /** Texto do cartão sem peça. */
   emptyText?: string;
   /**
-   * A peça escolhida na busca; sem ele, `chooseProduct` do store. Um
-   * `SceneEditError` lançado aqui aparece na busca, que fica aberta.
+   * A peça escolhida no seletor; sem ele, `chooseProduct` do store. Um
+   * `SceneEditError` lançado aqui aparece no seletor, que fica aberto.
    */
   onChoose?: (product: PublicProduct) => void;
   onRemove: () => void;
@@ -37,15 +41,21 @@ interface ChoiceCardProps {
   cardNotice?: string | null;
   /** O cartão, para quem precisa pôr o foco nele depois de criá-lo. */
   sectionRef?: Ref<HTMLElement>;
-  /** Ajustes da peça escolhida (cor, orientação), com a busca fechada. */
+  /** Ajustes da peça escolhida (formato, orientação, cor). */
   children?: ReactNode;
 }
 
-/** Um lugar de peça única: título, resumo e escolher, trocar e remover. */
+/**
+ * Um lugar de peça única no detalhe do grupo: título, resumo, escolher ou
+ * trocar (que abre o seletor na coluna ao lado), remover e os ajustes. O
+ * cartão continua à mostra com o seletor aberto.
+ */
 export function ChoiceCard({
   categoria,
+  pickerKey,
   title = CATEGORIES[categoria].label,
   hideLabel = false,
+  size = "lead",
   produtoId,
   productsLoading,
   emptyText = "Nenhuma peça escolhida.",
@@ -64,8 +74,8 @@ export function ChoiceCard({
     produtoId === undefined ? undefined : state.products.get(produtoId),
   );
   const chooseProduct = useSceneStore((state) => state.chooseProduct);
-  const { open, triggerRef, fieldRef, openSearch, closeSearch, focusAfterChange } =
-    useSearchToggle();
+  const { open, triggerRef, fieldRef, controls, zone, toggle, close, focusAfterChange, portal } =
+    usePartPicker(pickerKey);
   const name = categoryName(categoria);
   const action = produtoId === undefined ? "Escolher" : "Trocar";
 
@@ -88,52 +98,56 @@ export function ChoiceCard({
       {produtoId === undefined ? (
         <p className={panel.muted}>{emptyText}</p>
       ) : (
-        <ItemSummary product={product} loading={productsLoading} />
+        <ItemSummary product={product} loading={productsLoading} size={size} />
       )}
       {cardNotice && (
         <p id={cardNoticeId} className={panel.notice}>
           {cardNotice}
         </p>
       )}
-      {open ? (
+      <div className={panel.actions}>
+        <Button
+          ref={triggerRef}
+          variant="secondary"
+          aria-expanded={open}
+          aria-controls={open ? controls : undefined}
+          onClick={toggle}
+        >
+          {action}
+          <span className={panel.visuallyHidden}> {name}</span>
+        </Button>
+        {produtoId !== undefined && (
+          <Button
+            variant="ghost"
+            aria-describedby={removeNotice ? noticeId : undefined}
+            onClick={remove}
+          >
+            {removeLabel ?? (
+              <>
+                Remover
+                <span className={panel.visuallyHidden}> {name}</span>
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+      {produtoId !== undefined && removeNotice && (
+        <p id={noticeId} className={panel.notice}>
+          {removeNotice}
+        </p>
+      )}
+      {children}
+      {portal(
         <ProductSearch
           title={`${action} ${name}`}
+          zone={zone}
           categories={[categoria]}
           initialCategory={categoria}
           chosenIds={produtoId === undefined ? undefined : new Set([produtoId])}
           fieldRef={fieldRef}
           onChoose={onChoose ?? chooseProduct}
-          onClose={closeSearch}
-        />
-      ) : (
-        <>
-          <div className={panel.actions}>
-            <Button ref={triggerRef} variant="secondary" onClick={openSearch}>
-              {action}
-              <span className={panel.visuallyHidden}> {name}</span>
-            </Button>
-            {produtoId !== undefined && (
-              <Button
-                variant="ghost"
-                aria-describedby={removeNotice ? noticeId : undefined}
-                onClick={remove}
-              >
-                {removeLabel ?? (
-                  <>
-                    Remover
-                    <span className={panel.visuallyHidden}> {name}</span>
-                  </>
-                )}
-              </Button>
-            )}
-          </div>
-          {produtoId !== undefined && removeNotice && (
-            <p id={noticeId} className={panel.notice}>
-              {removeNotice}
-            </p>
-          )}
-          {children}
-        </>
+          onClose={close}
+        />,
       )}
     </section>
   );

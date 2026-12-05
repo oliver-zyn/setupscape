@@ -157,6 +157,7 @@ function MonitorCard({
   return (
     <ChoiceCard
       categoria="monitor"
+      pickerKey={`monitor:${index}`}
       title={label}
       hideLabel={!paired}
       produtoId={item?.produto_id}

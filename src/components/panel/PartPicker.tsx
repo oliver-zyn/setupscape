@@ -1,0 +1,155 @@
+"use client";
+
+import {
+  createContext,
+  use,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import type { ColorableSlotId, PcPartKey } from "@/lib/scene/edit";
+import type { MonitorIndex } from "@/lib/scene/monitors";
+import type { SlotGroupId } from "@/lib/scene/slots";
+import { zoneOfGroup, type AccentZone } from "@/store/accent-zone";
+import { useSceneStore, useSceneStoreApi } from "@/store/SceneStoreProvider";
+
+/** Quem escolhe peça no painel: um slot, um monitor, uma peça do PC ou os extras. */
+export type PickerKey =
+  | `slot:${ColorableSlotId}`
+  | `monitor:${MonitorIndex}`
+  | `pc:${PcPartKey | "armazenamento"}`
+  | "extras";
+
+/** O que a linha de um grupo vazio abre direto: a primeira escolha do grupo. */
+export const FIRST_PICKER_OF_GROUP: Readonly<Record<SlotGroupId, PickerKey>> = {
+  pc: "slot:pc",
+  monitor: "monitor:0",
+  perifericos: "slot:teclado",
+  cadeira: "slot:cadeira",
+  extras: "extras",
+};
+
+interface ActivePicker {
+  key: PickerKey;
+  /** O grupo aberto quando o seletor abriu: trocar de grupo o fecha. */
+  group: SlotGroupId;
+  /** A linha ou o botão que abriu: recebe o foco de volta. */
+  opener: HTMLElement | null;
+}
+
+interface PartPickerContextValue {
+  /** A coluna onde o seletor aberto aparece (uma só, ao lado do painel de peças). */
+  host: HTMLElement | null;
+  active: ActivePicker | null;
+  open(key: PickerKey, opener: HTMLElement | null): void;
+  close(): void;
+}
+
+const NO_PICKER: PartPickerContextValue = {
+  host: null,
+  active: null,
+  open: () => {},
+  close: () => {},
+};
+
+const PartPickerContext = createContext<PartPickerContextValue>(NO_PICKER);
+
+interface PartPickerProviderProps {
+  /** O elemento da coluna, posto pela casca do editor ao lado do painel de peças. */
+  host: HTMLElement | null;
+  children: ReactNode;
+}
+
+/**
+ * Um seletor de peça por vez. Quem escolhe (um cartão do painel) abre o seu
+ * e o desenha na coluna (`host`) com um portal: a busca fica ao lado do
+ * painel, sobre o palco, e o cartão continua à mostra. Trocar de grupo (outra
+ * linha, um marcador, "Fechar grupo") fecha o seletor do grupo anterior.
+ */
+export function PartPickerProvider({ host, children }: PartPickerProviderProps) {
+  const store = useSceneStoreApi();
+  const selectedGroup = useSceneStore((state) => state.selectedGroup);
+  const [active, setActive] = useState<ActivePicker | null>(null);
+
+  // O grupo mudou: o seletor dele fecha, sem mexer no foco (a pessoa já está em outro lugar).
+  if (active !== null && active.group !== selectedGroup) {
+    setActive(null);
+  }
+
+  const value = useMemo<PartPickerContextValue>(
+    () => ({
+      host,
+      active,
+      open: (key, opener) => {
+        const group = store.getState().selectedGroup;
+        if (group !== null) {
+          setActive({ key, group, opener });
+        }
+      },
+      close: () => setActive(null),
+    }),
+    [host, active, store],
+  );
+
+  return <PartPickerContext value={value}>{children}</PartPickerContext>;
+}
+
+/** Abre o seletor de um grupo pela linha dele (que recebe o foco de volta). */
+export function useOpenPicker(): PartPickerContextValue["open"] {
+  return use(PartPickerContext).open;
+}
+
+/** Pedido de foco depois que o React aplica a mudança; um objeto novo a cada pedido. */
+interface FocusRequest {
+  opener: HTMLElement | null;
+}
+
+/**
+ * O seletor de um cartão: abrir, fechar, o portal para a coluna e o foco.
+ * Ao fechar (Esc, "Fechar" ou depois de escolher), o foco volta a quem abriu
+ * (a linha do grupo ou o botão do cartão) se ele ainda estiver à mostra; senão
+ * (a linha some na gaveta do celular com um grupo aberto), ao botão do cartão.
+ * Depois de remover uma peça, o foco vai ao botão do cartão, que mudou de nome.
+ */
+export function usePartPicker(key: PickerKey) {
+  const { host, active, open, close } = use(PartPickerContext);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const isOpen = host !== null && active?.key === key;
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    const target = [focusRequest.opener, triggerRef.current].find(isShown);
+    target?.focus();
+  }, [focusRequest]);
+
+  function closePicker() {
+    setFocusRequest({ opener: active?.opener ?? null });
+    close();
+  }
+
+  return {
+    open: isOpen,
+    triggerRef,
+    fieldRef,
+    /** Id da coluna, para o `aria-controls` do botão que a abre. */
+    controls: host?.id,
+    /** A zona do grupo que abriu: a busca acende na cor dele. */
+    zone: (active ? zoneOfGroup(active.group) : "neutro") satisfies AccentZone,
+    /** O botão do cartão: abre o seletor, ou fecha o que já está aberto. */
+    toggle: () => (isOpen ? closePicker() : open(key, triggerRef.current)),
+    close: closePicker,
+    focusAfterChange: () => setFocusRequest({ opener: null }),
+    /** O conteúdo do seletor na coluna, só quando é o deste cartão. */
+    portal: (content: ReactNode) => (isOpen && host ? createPortal(content, host) : null),
+  };
+}
+
+/** Ainda na página e desenhado (não está dentro de algo escondido com `display: none`). */
+function isShown(element: HTMLElement | null): element is HTMLElement {
+  return element !== null && element.isConnected && element.getClientRects().length > 0;
+}

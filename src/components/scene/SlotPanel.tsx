@@ -1,7 +1,10 @@
-import { useId, useRef } from "react";
+import { useRef } from "react";
 import { flushSync } from "react-dom";
 import { GroupPanel } from "@/components/panel/GroupPanel";
+import { GroupRows } from "@/components/panel/GroupRows";
+import { PartPickerProvider } from "@/components/panel/PartPicker";
 import type { SceneProductsLoad } from "@/components/panel/useSceneProducts";
+import { Button } from "@/components/ui/Button";
 import { SLOT_GROUPS, type SlotGroupId } from "@/lib/scene/slots";
 import { zoneOfGroup } from "@/store/accent-zone";
 import { useSceneStore } from "@/store/SceneStoreProvider";
@@ -11,22 +14,24 @@ interface SlotPanelProps {
   selectedGroup: SlotGroupId | null;
   /** Carga das peças da cena inicial (nome e specs dos itens). */
   products: SceneProductsLoad;
+  /** A coluna do seletor de peça, posta pela casca ao lado do painel; sem ela, o seletor não abre. */
+  pickerHost: HTMLElement | null;
 }
 
 /**
- * Conteúdo do painel esquerdo: a lista dos grupos de peças e, abaixo dela, o
- * grupo aberto (pela lista ou por um marcador da cena) ou o convite para
- * abrir um. A mesa e o quarto ficam no painel da cena, à direita.
+ * Conteúdo do painel esquerdo: a lista "Peças" (um grupo por linha) e,
+ * depois da única divisória do painel, o detalhe do grupo aberto (pela linha
+ * ou por um marcador da cena): cada peça com trocar, remover, os ajustes e os
+ * avisos. Escolher ou trocar abre o seletor na coluna ao lado. A mesa e o
+ * quarto ficam no painel da cena, à direita.
  *
- * Cada linha mora na zona do próprio grupo (`data-accent`): o ponto de estado
- * é sempre da cor dela, e a linha aberta ganha a tinta e o ponto cheio. Na
- * gaveta do celular, com um grupo aberto, só ele aparece (o título leva o
+ * Na gaveta do celular, com um grupo aberto, só ele aparece (o título leva o
  * ponto da zona) e "Fechar grupo" volta à lista.
  */
-export function SlotPanel({ selectedGroup, products }: SlotPanelProps) {
+export function SlotPanel({ selectedGroup, products, pickerHost }: SlotPanelProps) {
   const group = SLOT_GROUPS.find((candidate) => candidate.id === selectedGroup);
   const selectGroup = useSceneStore((state) => state.selectGroup);
-  const headingId = useId();
+  const sceneIsEmpty = useSceneStore((state) => state.scene.itens.length === 0);
   const rows = useRef(new Map<SlotGroupId, HTMLButtonElement>());
 
   function closeGroup(groupId: SlotGroupId) {
@@ -37,73 +42,50 @@ export function SlotPanel({ selectedGroup, products }: SlotPanelProps) {
   }
 
   return (
-    <div className={group ? `${styles.panel} ${styles.withGroup}` : styles.panel}>
-      <div className={styles.groups}>
-        <h2 id={headingId} className={styles.label}>
-          Peças
-        </h2>
-        <ul className={styles.groupList} aria-labelledby={headingId}>
-          {SLOT_GROUPS.map(({ id, label }) => (
-            <li key={id}>
-              <button
-                ref={(element) => {
-                  if (element) {
-                    rows.current.set(id, element);
-                  } else {
-                    rows.current.delete(id);
-                  }
-                }}
-                type="button"
-                className={styles.row}
-                data-accent={zoneOfGroup(id)}
-                aria-pressed={id === selectedGroup}
-                onClick={() => selectGroup(id === selectedGroup ? null : id)}
-              >
+    <PartPickerProvider host={pickerHost}>
+      <div className={group ? `${styles.panel} ${styles.withGroup}` : styles.panel}>
+        <GroupRows
+          selectedGroup={selectedGroup}
+          productsReady={products.status === "ready"}
+          rowsRef={rows}
+        />
+        <div className={styles.detail}>
+          {group && (
+            <div className={styles.header}>
+              <h2 className={styles.title} data-accent={zoneOfGroup(group.id)}>
                 <span className={styles.dot} aria-hidden="true" />
-                {label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className={styles.detail}>
-        {group && (
-          <div className={styles.header}>
-            <h2 className={styles.panelTitle} data-accent={zoneOfGroup(group.id)}>
-              <span className={styles.dot} aria-hidden="true" />
-              {group.label}
-            </h2>
-            <button
-              type="button"
-              className={styles.backButton}
-              onClick={() => closeGroup(group.id)}
-            >
-              Fechar grupo
-            </button>
-          </div>
-        )}
-        <p className={styles.status} role="status">
-          {group ? `Painel mostrando: ${group.label}` : ""}
-        </p>
-        {products.status === "error" && (
-          <div className={styles.loadError}>
-            <p role="alert">{products.error}</p>
-            <button type="button" className={styles.backButton} onClick={products.retry}>
-              Tentar de novo
-            </button>
-          </div>
-        )}
-        {/* Outra chave a cada grupo: o conteúdo novo entra com a transição curta do CSS. */}
-        <div key={group?.id ?? "nenhum"} className={styles.content}>
-          {group ? (
-            <GroupPanel group={group} productsLoading={products.status === "loading"} />
-          ) : (
-            <p className={styles.hint}>
-              Abra um grupo acima ou um marcador da cena para escolher as peças.
-            </p>
+                {group.label}
+              </h2>
+              <Button variant="ghost" size="compact" onClick={() => closeGroup(group.id)}>
+                Fechar grupo
+              </Button>
+            </div>
           )}
+          <p className={styles.status} role="status">
+            {group ? `Painel mostrando: ${group.label}` : ""}
+          </p>
+          {products.status === "error" && (
+            <div className={styles.loadError}>
+              <p role="alert">{products.error}</p>
+              <Button variant="secondary" size="compact" onClick={products.retry}>
+                Tentar de novo
+              </Button>
+            </div>
+          )}
+          {/* Outra chave a cada grupo: o conteúdo novo entra com a transição curta do CSS. */}
+          <div key={group?.id ?? "nenhum"} className={styles.content}>
+            {group ? (
+              <GroupPanel group={group} productsLoading={products.status === "loading"} />
+            ) : (
+              <p className={styles.hint}>
+                {sceneIsEmpty
+                  ? "Nenhuma peça ainda. Escolha um grupo para começar."
+                  : "Abra um grupo para trocar as peças ou mudar a cor."}
+              </p>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </PartPickerProvider>
   );
 }

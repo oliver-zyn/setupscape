@@ -28,7 +28,7 @@ export function ExtraItem({ produtoId, productsLoading, onRemove }: ExtraItemPro
   return (
     <div className={panel.itemBox}>
       {product && <p className={panel.tag}>{CATEGORIES[product.categoria].label}</p>}
-      <ItemSummary product={product} loading={productsLoading} />
+      <ItemSummary product={product} loading={productsLoading} size="ui" />
       <ColorPicker
         legend={
           <>

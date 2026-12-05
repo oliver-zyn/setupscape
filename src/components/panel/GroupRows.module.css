@@ -1,0 +1,151 @@
+/* A lista "Peças" do painel esquerdo. */
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+/* Rótulo de seção: caixa alta, largo e espaçado. */
+.label {
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+  font-stretch: var(--stretch-wide);
+  font-weight: 650;
+  letter-spacing: var(--label-tracking);
+  line-height: var(--leading-ui);
+  text-transform: uppercase;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  list-style: none;
+}
+
+/*
+ * Item de lista: transparente, com o hover e o pressionado por cima. Ponto,
+ * rótulo e medida na primeira linha; os nomes das peças, condensados, na
+ * segunda, alinhados ao rótulo. A linha mora na zona do próprio grupo
+ * (`data-accent`): o ponto, a tinta da linha aberta e o anel de foco são da
+ * cor dela.
+ */
+.row {
+  display: grid;
+  grid-template-areas:
+    "dot name meta"
+    ".   summary summary";
+  grid-template-columns: var(--dot-size) minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  column-gap: var(--space-s);
+  width: 100%;
+  min-height: var(--row-height);
+  padding: var(--space-xs) var(--space-s);
+  border: 0;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+/* Só com ponteiro de verdade: no toque, o hover ficaria preso na linha tocada. */
+@media (hover: hover) {
+  .row:hover {
+    background-image: linear-gradient(var(--color-hover), var(--color-hover));
+  }
+}
+
+.row:active {
+  background-image: linear-gradient(var(--color-press), var(--color-press));
+}
+
+.row[aria-pressed="true"] {
+  background-color: var(--accent-tint);
+}
+
+.name {
+  grid-area: name;
+  font-weight: 550;
+}
+
+.row[aria-pressed="true"] .name {
+  font-weight: 650;
+}
+
+/* Contagem ou medida ("2×", 27", "2/3"), em mono, alinhada à direita. */
+.meta {
+  grid-area: meta;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-stretch: var(--stretch-condensed);
+}
+
+/* Os nomes curtos das peças: uma linha só, condensada; o resto no detalhe. */
+.summary {
+  grid-area: summary;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+  font-stretch: var(--stretch-condensed);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* No pressionado, todo texto na cor principal (o secundário não passa ali). */
+.row:active .meta,
+.row:active .summary {
+  color: var(--color-text);
+}
+
+/* Ponto de estado: anel vazio na cor da zona; cheio com peça ou com a linha aberta. */
+.dot {
+  grid-area: dot;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 var(--dot-ring) var(--accent);
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.row[data-estado="escolhido"] .dot,
+.row[aria-pressed="true"] .dot {
+  background-color: var(--accent);
+}
+
+/* Aviso: um triângulo âmbar no lugar do ponto, um pouco maior para ler como triângulo. */
+.row[data-estado="aviso"] .dot {
+  width: calc(var(--dot-size) + var(--space-xs));
+  height: calc(var(--dot-size) + var(--space-xs));
+  margin-inline: calc(-1 * var(--space-2xs));
+  border-radius: 0;
+  background-color: var(--color-warning);
+  box-shadow: none;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+/* Gaveta do celular: área de toque de pelo menos `--hit-min` em cada linha. */
+@media (width < 900px) {
+  .row {
+    min-height: max(var(--row-height), var(--hit-min));
+  }
+}
+
+@media (forced-colors: active) {
+  .dot {
+    forced-color-adjust: none;
+    box-shadow: inset 0 0 0 var(--dot-ring) CanvasText;
+  }
+
+  .row[data-estado="escolhido"] .dot,
+  .row[aria-pressed="true"] .dot,
+  .row[data-estado="aviso"] .dot {
+    background-color: CanvasText;
+  }
+}
