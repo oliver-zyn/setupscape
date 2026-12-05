@@ -4,7 +4,7 @@ A especificação do produto está em `planejamento.md`. Leia inteira antes de c
 
 ## Escopo desta rodada (rodada 3a)
 
-Estado em 05/12/2026: rodada 3a em andamento (T69 a T78). A próxima rodada substitui esta seção; as regras de design (tokens de `docs/UI_DIRECTION.md`, fontes locais, sem biblioteca de componentes, acessibilidade) continuam valendo.
+Estado em 05/12/2026: rodada 3a entregue (T69 a T78, relatório em `RELATORIO_RODADA3A.md`), à espera da conferência do dono. Antes da rodada 3b, ler as decisões pendentes desse relatório. A próxima rodada substitui esta seção; as regras de design (tokens de `docs/UI_DIRECTION.md`, fontes locais, sem biblioteca de componentes, acessibilidade) continuam valendo.
 
 A rodada 2.5 redesenhou a interface e foi conferida pelo dono. A rodada 3a é curta e só de acabamento: o card de compartilhar no visual novo, a página pública, as respostas do dono às decisões pendentes do `RELATORIO_RODADA2_5.md` e a limpeza das sugestões das revisões. As tarefas estão no `BACKLOG.md`, com a ordem e as prioridades do `BACKLOG_RODADA3A.md`:
 

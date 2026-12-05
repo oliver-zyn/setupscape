@@ -5,8 +5,8 @@ Monte o setup dos sonhos num quarto 3D, escolha as peças de um catálogo real e
 O que esta versão faz:
 
 - Cena 3D com quarto, mesa e 5 grupos de lugares (PC, monitor, teclado e mouse, cadeira, extras), com duas câmeras fixas (frente e 3/4).
-- A cena ocupa a janela inteira, como um palco. À esquerda, o painel PEÇAS lista os grupos (com o nome curto da peça escolhida) e abre o detalhe do grupo: cores, configuração do PC (processador, placa de vídeo, memória, até 4 unidades de armazenamento e fonte), formato do teclado, orientação dos monitores, tapete e extras. O seletor de peça abre numa coluna ao lado, com busca e navegação por teclado. À direita, o painel CENA tem vista, luz, qualidade, mesa e cores do quarto.
-- Os dois painéis se escondem pelo botão de menu ou pela tecla `\` (a escolha fica num cookie); escondidos, vista e luz vão para o cabeçalho. Atalhos `V` (Frente ou 3/4) e `L` (Dia ou Noite), ignorados em campos de texto, com modificadores e com um diálogo aberto. No celular (abaixo de 900 px), os painéis viram uma gaveta com as abas Peças e Cena.
+- A cena ocupa a janela inteira, como um palco. À esquerda, o painel PEÇAS lista os grupos (com o nome curto da peça escolhida) e abre o detalhe do grupo: cores, configuração do PC (processador, placa de vídeo, memória, até 4 unidades de armazenamento e fonte), formato do teclado, orientação dos monitores, tapete e extras. O seletor de peça abre numa coluna ao lado, com busca e navegação por teclado, e a câmera recentra a mesa no espaço que sobra. Clicar num marcador da cena abre o grupo e o seletor da primeira peça dele; clicar numa peça 3D abre o seletor dela. À direita, o painel CENA tem vista, luz, qualidade, mesa e cores do quarto.
+- Os dois painéis se escondem pelo botão de menu ou pela tecla `\` (a escolha fica num cookie); escondidos, vista e luz vão para o cabeçalho. Atalhos `V` (Frente ou 3/4) e `L` (Dia ou Noite). Os três atalhos só valem com o foco no palco (a cena é focável), nos painéis ou no cabeçalho, e são ignorados em campos de texto, com modificadores e com um diálogo aberto. No celular (abaixo de 900 px), os painéis viram uma gaveta com as abas Peças e Cena.
 - A interface acende na cor do grupo que está sendo mexido (PC, monitor, periféricos, cadeira, extras, ambiente). Fontes Archivo e Martian Mono, servidas do próprio site.
 - Cinco mesas, com a cor da estrutura: `desk_120` (120 × 60 cm), `desk_140` (140 × 70 cm), `desk_160` (160 × 70 cm), `desk_120_drawers` (120 × 60 cm com gaveteiro) e `desk_l` (em L, 160 cm, com braço à esquerda). As peças vão para os encaixes da mesa escolhida.
 - Teclado no formato da peça: 60%, 65%, 75%, TKL, 96% e completo.
@@ -18,9 +18,9 @@ O que esta versão faz:
 - Tema claro e escuro do site, separado do dia/noite da cena: segue o sistema e pode ser trocado no cabeçalho.
 - Animações na entrada e na troca das peças, nos marcadores e nos painéis. Enquanto a cena carrega, o wordmark pulsa no palco, e a cena só aparece quando o primeiro quadro está pronto. Com `prefers-reduced-motion` ou na qualidade Baixa, nada anima e as peças trocam direto.
 - Catálogo agrupado: as variações de uma mesma peça (OC, cor, tamanho) aparecem como um item só, com opções.
-- Salvar e compartilhar: link público `/s/<slug>` só de leitura, com a lista das peças e o botão "Montar o meu", que abre uma cópia no editor. Sem conta, o link expira em 7 dias; com conta, fica salvo. O setup pode ter um título opcional (até 60 caracteres), mostrado no card, na página pública e na prévia do link.
+- Salvar e compartilhar: link público `/s/<slug>` só de leitura, com a lista das peças e o botão "Montar o meu", que abre uma cópia no editor. Na página pública, vista e luz ficam no cabeçalho e a qualidade no painel da lista, que se esconde; no celular a lista fica numa gaveta, fechada ao abrir. Sem conta, o link expira em 7 dias; com conta, fica salvo. O setup pode ter um título opcional (até 60 caracteres), mostrado no card, na página pública e na prévia do link.
 - Login por link mágico: o "Entrar" do cabeçalho abre um diálogo sobre a cena (sem JavaScript, leva a `/entrar`), e no desenvolvimento o link aparece no console. A tela de confirmação mostra o e-mail mascarado (`fulano@example.com` aparece como `fu***@ex***.com`).
-- Card de imagem para redes sociais (story e feed) e imagem de prévia (Open Graph) dos links.
+- Card de imagem para redes sociais (story e feed) e imagem de prévia (Open Graph) dos links, no visual escuro do site, com a cena enquadrada pelas peças principais (mesa, cadeira, monitores e gabinete). A prévia do link usa a cena capturada ao salvar; um setup salvo antes disso mostra o card só com o texto.
 
 Fora desta versão: preços, links de loja, afiliados, LLM dentro do site, arrastar e soltar livre, galeria pública, comentários, vídeo/GIF e verificação completa de compatibilidade. Ficam para a próxima rodada:
 
@@ -48,7 +48,7 @@ Ficam em `.env.local`, que o git ignora. O `.env.example` explica cada uma.
 | Variável | Para quê |
 | --- | --- |
 | `APP_URL` | URL pública do site (só a origem conta), usada nos links compartilháveis, nos links de login e nas imagens de prévia. Sem ela, no desenvolvimento, a página do setup usa o endereço aberto no navegador e o resto usa `http://localhost:3000`. Em produção é obrigatória: sem ela, o site recusa mandar links de login e a página do setup dá erro em vez de mostrar um link com localhost. |
-| `DATA_DIR` | Pasta dos dados gravados pelos adaptadores em arquivo (setups, contas, tokens, sessões e a caixa de saída de e-mail). Padrão `.data`, já ignorada pelo git. Precisa ficar dentro do projeto. |
+| `DATA_DIR` | Pasta dos dados gravados pelos adaptadores em arquivo (setups, contas, tokens, sessões, a caixa de saída de e-mail e, em `setup-images/`, as imagens da cena para a prévia dos links). Padrão `.data`, já ignorada pelo git. Precisa ficar dentro do projeto. |
 | `DEV_MAIL_IN_PRODUCTION` | Só para testar o build localmente: com `1`, o e-mail de desenvolvimento funciona em produção. Nunca defina num servidor de verdade. |
 
 Os testes de ponta a ponta leem também `E2E_PORT` (a porta do servidor dos testes, padrão 3210), passada na linha de comando, e não no `.env.local` (veja "Testes de ponta a ponta").
@@ -71,7 +71,7 @@ Não há envio de e-mail nesta versão. Ao pedir o link em `/entrar`, ele aparec
 | `npm run seed:vitrines` | Grava no `DATA_DIR` as vitrines que o e2e abre (`/s/Vitrine001` e `/s/Vitrine002`), se faltarem |
 | `npm run fetch:opendb` | Baixa a buildcores-open-db, no commit fixado, para `.data/opendb/` |
 | `npm run seed:catalog` | Gera `data/catalog/` a partir da base baixada |
-| `npm run limpar:expirados` | Apaga setups sem dono expirados, tokens de login e sessões vencidos (para agendar no servidor) |
+| `npm run limpar:expirados` | Apaga setups sem dono expirados (com a imagem de prévia), imagens de prévia órfãs, tokens de login e sessões vencidos (para agendar no servidor) |
 
 ## Como cadastrar peças
 
@@ -129,6 +129,7 @@ Toda cena vinda de fora (link público, "Montar o meu", o que vai ser gravado) p
 
 - A cena atual tem `versao: 2`: até dois monitores, cada um com `orientacao` (`paisagem` ou `retrato`).
 - A versão 1 (um item de monitor com `quantidade` 1 ou 2) é migrada ao ler, em `src/lib/scene/migrate.ts`: `quantidade: 2` vira dois monitores iguais em paisagem, e o resto passa como está.
+- A cor da parede fica gravada em cada cena (`quarto.cor_parede`, obrigatória ao ler). Cenas novas abrem com a parede `#41485d`; as salvas, inclusive v1, abrem com a cor que guardaram.
 - Ler não regrava: abrir um link ou copiar uma cena antiga não muda o arquivo. Salvar grava sempre a v2. No adaptador em arquivo, cada gravação reescreve o `setups.json` inteiro, então, depois de qualquer salvamento, os registros v1 que estavam lá também ficam na v2 e abrem igual.
 - Links antigos continuam abrindo, com as peças nos mesmos lugares. O `src/lib/scene/v1-compat.test.ts` compara a montagem de 165 cenas v1 com a que foi guardada antes do schema 2; o e2e abre a `/s/Vitrine001`, gravada na v1. Só mudam, de propósito, os pares de monitores de 49" (32:9), cuja tela entrava na parede da esquerda.
 - Se o par de monitores não cabe lado a lado na mesa (link antigo ou mesa trocada), a cena mostra só o principal, o primeiro da lista, e a lista de peças mostra o outro com "(não coube na mesa)". A cena continua guardando os dois: numa mesa maior, o segundo volta.
@@ -287,7 +288,7 @@ As bibliotecas do site, da cena e dos testes de ponta a ponta, com a licença de
 
 Zlib e ISC são licenças permissivas, como a MIT: permitem uso comercial e só pedem que o aviso de licença não seja removido do código.
 
-As fontes Archivo e Martian Mono (licença SIL Open Font License 1.1) ficam em `src/app/fonts/`, com a licença de cada uma ao lado do arquivo. Os `.woff2` vieram dos pacotes `@fontsource-variable/archivo` e `@fontsource-variable/martian-mono` 5.3.0, sem dependência instalada; o site as carrega com `next/font/local`, sem CDN.
+As fontes Archivo e Martian Mono (licença SIL Open Font License 1.1) ficam em `src/app/fonts/`, com a licença de cada uma ao lado do arquivo. Os `.woff2` vieram dos pacotes `@fontsource-variable/archivo` e `@fontsource-variable/martian-mono` 5.3.0, sem dependência instalada; o site as carrega com `next/font/local`, sem CDN. A imagem de prévia dos links (`next/og`) não lê fontes variáveis: usa quatro instâncias estáticas `.ttf` da mesma Archivo, na mesma pasta, geradas pelo `tools/fonts/archivo-instancias.py` (origem e somas em `src/app/fonts/ORIGEM.md`).
 
 ## Dados de peças
 
