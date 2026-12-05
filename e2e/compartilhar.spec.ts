@@ -7,9 +7,9 @@ function setupPartsPanel(page: Page): Locator {
   return page.getByRole("complementary", { name: "Peças do setup" });
 }
 
-/** Linha de peça do painel (o botão que abre o detalhe). */
+/** Linha de peça do painel: a definição focável com o nome curto (a dica traz o nome completo). */
 function partRow(panel: Locator, name: RegExp): Locator {
-  return panel.getByRole("button", { name });
+  return panel.getByRole("definition").filter({ hasText: name });
 }
 
 test.describe("link compartilhado", () => {
@@ -26,19 +26,20 @@ test.describe("link compartilhado", () => {
     await waitForSceneDrawn(page);
   });
 
-  test("a vitrine v1 com dois monitores lista o nome curto, a medida e abre o detalhe", async ({ page }) => {
+  test("a vitrine v1 com dois monitores lista o nome curto e a medida, e a dica traz o nome completo", async ({ page }) => {
     await page.goto("/s/Vitrine002");
     const panel = setupPartsPanel(page);
     const row = partRow(panel, /^2× LG 27GN950-B UltraGear/);
-    await expect(row).toHaveAttribute("title", 'LG 27GN950-B UltraGear Gaming Monitor 27" 144Hz 4K');
     await expect(row).toContainText('27"');
-    await expect(row).toHaveAttribute("aria-expanded", "false");
-    await row.click();
-    await expect(row).toHaveAttribute("aria-expanded", "true");
-    const detail = page.locator(`[id="${await row.getAttribute("aria-controls")}"]`);
-    await expect(detail).toBeVisible();
-    await expect(detail).toContainText("Gaming Monitor 27\" 144Hz 4K");
-    await expect(detail.getByRole("list", { name: "Especificações" })).toContainText("3840 × 2160");
+    await expect(row).not.toHaveAttribute("title");
+    await expect(row).toHaveAccessibleDescription(/LG 27GN950-B UltraGear Gaming Monitor 27" 144Hz 4K/);
+    const tip = panel.getByRole("tooltip").filter({ hasText: "Gaming Monitor" });
+    await row.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(row).toBeFocused();
+    await expect(tip).toBeVisible();
+    await expect(tip.getByRole("list", { name: "Especificações" })).toContainText("3840 × 2160");
   });
 
   test("\"Copiar link\" copia o endereço do setup e vira \"Link copiado\"", async ({ page, context, baseURL }) => {

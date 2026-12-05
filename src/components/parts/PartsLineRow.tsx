@@ -1,6 +1,4 @@
-"use client";
-
-import { useId, useState } from "react";
+import { useId } from "react";
 import { LOADING_TEXT, type PartsLine } from "@/lib/parts/parts-list";
 import { isMeasure } from "@/lib/ui/measure";
 import styles from "./PartsList.module.css";
@@ -8,13 +6,13 @@ import styles from "./PartsList.module.css";
 /**
  * Uma peça na lista da página do setup: a categoria e, à direita, a medida
  * principal na mono ("27\"", "12 GB GDDR6X"); embaixo, o nome curto em
- * largura condensada, com o "2×" na frente quando há mais de uma. A linha
- * inteira é um botão que abre o detalhe: o nome completo (também no `title`),
- * as especificações e a cor escolhida.
+ * largura condensada, com o "2×" na frente quando há mais de uma. A linha não
+ * é um controle: ao passar o mouse ou focar com o teclado, uma dica mostra o
+ * nome completo, as especificações e a cor escolhida (e o leitor de tela as lê
+ * como descrição da linha).
  */
 export function PartsLineRow({ line }: { line: PartsLine }) {
-  const [open, setOpen] = useState(false);
-  const detailId = useId();
+  const tipId = useId();
 
   if (line.status === "loading") {
     return (
@@ -27,28 +25,16 @@ export function PartsLineRow({ line }: { line: PartsLine }) {
 
   const measure = line.specs.find(isMeasure);
   return (
-    <div className={styles.line} data-aberta={open}>
+    <div className={styles.line}>
       <dt className={styles.category}>{line.categoryLabel}</dt>
-      <dd>
-        <button
-          type="button"
-          className={styles.row}
-          aria-expanded={open}
-          aria-controls={detailId}
-          title={line.fullName}
-          onClick={() => setOpen((current) => !current)}
-        >
-          <span className={styles.name}>
-            {line.quantity > 1 && <span className={styles.quantity}>{line.quantity}× </span>}
-            {line.shortName}
-          </span>
-          {measure !== undefined && <span className={styles.measure}>{measure}</span>}
-          <span className={styles.chevron} aria-hidden="true">
-            <ChevronIcon />
-          </span>
-        </button>
+      <dd className={styles.row} tabIndex={0} aria-describedby={tipId}>
+        <span className={styles.name}>
+          {line.quantity > 1 && <span className={styles.quantity}>{line.quantity}× </span>}
+          {line.shortName}
+        </span>
+        {measure !== undefined && <span className={styles.measure}>{measure}</span>}
       </dd>
-      <dd id={detailId} className={styles.detail} hidden={!open}>
+      <dd id={tipId} role="tooltip" className={styles.tip}>
         <p className={styles.fullName}>{line.fullName}</p>
         {line.specs.length > 0 && (
           <ul className={styles.specs} aria-label="Especificações">
@@ -67,23 +53,5 @@ export function PartsLineRow({ line }: { line: PartsLine }) {
         )}
       </dd>
     </div>
-  );
-}
-
-function ChevronIcon() {
-  return (
-    <svg
-      width={14}
-      height={14}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      focusable="false"
-    >
-      <path d="m6 9 6 6 6-6" />
-    </svg>
   );
 }

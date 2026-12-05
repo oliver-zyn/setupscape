@@ -41,9 +41,9 @@
 }
 
 /*
- * Item de lista: transparente, com o hover por cima; aberta, a tinta da
- * zona. O botão da linha estica por cima dela inteira (`::after`), então
- * a categoria e a medida também abrem o detalhe; o detalhe fica por cima.
+ * Item de lista: transparente, com o hover por cima. Não é um controle: o
+ * hover e o foco (a linha é focável) só acendem a dica com o nome completo,
+ * as especificações e a cor, logo abaixo da linha.
  */
 .line {
   position: relative;
@@ -63,10 +63,6 @@
   }
 }
 
-.line[data-aberta="true"] {
-  background-color: var(--accent-tint);
-}
-
 .category {
   color: var(--color-text-muted);
   font-size: var(--text-meta);
@@ -78,17 +74,13 @@
   align-items: center;
   gap: var(--space-s);
   width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
   color: var(--color-text);
-  font: inherit;
   font-size: var(--text-ui);
   line-height: var(--leading-ui);
   text-align: start;
-  cursor: pointer;
 }
 
+/* O anel de foco e o hover cobrem a linha inteira, categoria e medida incluídas. */
 .row::after {
   content: "";
   position: absolute;
@@ -105,10 +97,6 @@
 .row:focus-visible::after {
   outline: 2px solid transparent;
   box-shadow: var(--focus-ring);
-}
-
-.row:active::after {
-  background-color: var(--color-press);
 }
 
 /* Nome curto, um pouco condensado: as colunas são estreitas e os nomes, longos. */
@@ -148,36 +136,51 @@
   white-space: nowrap;
 }
 
-.chevron {
-  display: inline-flex;
-  flex: none;
-  color: var(--color-text-muted);
-  transition: rotate var(--dur-fast) var(--ease-standard);
-}
-
-.chevron > svg {
-  display: block;
-}
-
-.row[aria-expanded="true"] .chevron {
-  rotate: 180deg;
-}
-
-/* Detalhe da linha aberta: o nome completo, as especificações e a cor. */
-.detail {
-  position: relative;
-  z-index: 1;
+/*
+ * Dica da linha (hover ou foco): fica por cima da lista, logo abaixo da
+ * linha, na superfície elevada. Sempre no DOM, para o leitor de tela ler
+ * como descrição da linha.
+ */
+.tip {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  z-index: var(--z-popover);
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
-  margin-top: var(--space-s);
+  padding: var(--space-s);
+  border-radius: var(--radius-control);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
   color: var(--color-text-muted);
   font-size: var(--text-meta);
   line-height: var(--leading-ui);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-fast) var(--ease-standard),
+    visibility var(--dur-fast) var(--ease-standard);
 }
 
-.detail[hidden] {
-  display: none;
+@media (hover: hover) {
+  .line:hover .tip {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+.row:focus-visible + .tip {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    transition: none;
+  }
 }
 
 .fullName {

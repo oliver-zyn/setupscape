@@ -3,7 +3,7 @@ import type { ComponentProps, ComponentPropsWithRef, MouseEvent, ReactNode } fro
 import styles from "./Button.module.css";
 
 /**
- * primary: a ação principal da tela, no acento e com brilho (uma por tela).
+ * primary: a ação principal da tela, no ciano da marca e com brilho (uma por tela).
  * secondary: as outras ações, na tinta forte do acento. ghost: as discretas,
  * sem fundo (Entrar, Remover, Cancelar, os ícones do cabeçalho).
  */

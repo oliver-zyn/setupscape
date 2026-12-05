@@ -104,22 +104,23 @@ describe("PartsList na página do setup", () => {
     expect(openingTag(html, /data-accent="monitor"/)).toMatch(/^<section\b/);
   });
 
-  it("a linha mostra o nome curto com o 2× e a medida, e guarda o nome completo no title", () => {
-    const row = openingTag(html, /aria-expanded="false"[^>]*title=/);
-    expect(attribute(row, "title")).toBe(
-      "LG 27GN950-B UltraGear Gaming Monitor 27&quot; 144Hz 4K",
-    );
-    const label = html.slice(html.indexOf(row), html.indexOf("</button>", html.indexOf(row)));
+  it("a linha mostra o nome curto com o 2× e a medida, sem botão nem seta de expansão", () => {
+    const row = openingTag(html, /aria-describedby="[^"]*"/);
+    expect(row).toMatch(/^<dd\b/);
+    expect(row).toContain('tabindex="0"');
+    expect(row).not.toContain("title=");
+    const label = html.slice(html.indexOf(row), html.indexOf("</dd>", html.indexOf(row)));
     expect(label).toContain("2× </span>LG 27GN950-B UltraGear");
     expect(label).toContain("27&quot;</span>");
+    expect(label).not.toContain("<svg");
   });
 
-  it("o detalhe começa fechado, no termo e definição da lista, com o nome completo e as specs", () => {
-    const row = openingTag(html, /aria-expanded="false"[^>]*title=/);
-    const detail = openingTag(html, new RegExp(`id="${attribute(row, "aria-controls")}"`));
-    expect(detail).toMatch(/^<dd\b/);
-    expect(detail).toContain("hidden");
-    const content = html.slice(html.indexOf(detail), html.indexOf("</dd>", html.indexOf(detail)));
+  it("a dica com o nome completo e as specs descreve a linha (hover e foco)", () => {
+    const row = openingTag(html, /aria-describedby="[^"]*"/);
+    const tip = openingTag(html, new RegExp(`id="${attribute(row, "aria-describedby")}"`));
+    expect(tip).toMatch(/^<dd\b/);
+    expect(tip).toContain('role="tooltip"');
+    const content = html.slice(html.indexOf(tip), html.indexOf("</dd>", html.indexOf(tip)));
     expect(content).toContain("LG 27GN950-B UltraGear Gaming Monitor 27&quot; 144Hz 4K");
     expect(content).toContain('aria-label="Especificações"');
     expect(html).toMatch(/<dt\b[^>]*>Monitor<\/dt>/);

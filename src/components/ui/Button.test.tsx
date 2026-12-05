@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { MouseEvent, ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -158,5 +159,22 @@ describe("buttonClassName", () => {
       styles.ghost,
       styles.iconOnly,
     ]);
+  });
+});
+
+describe("primário único", () => {
+  const css = readFileSync(new URL("./Button.module.css", import.meta.url), "utf8");
+  const primary = (/\.primary \{[^}]*\}/.exec(css) ?? [""])[0];
+
+  it("usa sempre o ciano da marca, e não o acento da zona (a /s não tem zona)", () => {
+    expect(primary).toContain("--primary: var(--color-zone-monitor)");
+    expect(primary).toContain("background-color: var(--primary)");
+    expect(primary).not.toMatch(/var\(--accent/);
+  });
+
+  it("o brilho, o hover e o pressionado saem da mesma cor", () => {
+    expect(css).toContain("--button-glow: var(--primary-glow), var(--primary-glow)");
+    expect(css).toMatch(/--button-glow: var\(--glow-primary-shape\) color-mix\(in srgb, var\(--primary\)/);
+    expect(css).not.toContain("--glow-primary-hover");
   });
 });

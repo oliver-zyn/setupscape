@@ -61,11 +61,18 @@
   display: block;
 }
 
-/* Principal: o acento com brilho; o hover acende mais, o clique afunda 1 px e apaga. */
+/*
+ * Principal: um só em todo o site, sempre no ciano da marca (a zona Monitor),
+ * em qualquer tela e zona (a /s não tem zona, e o neutro sairia claro). O
+ * foco e o secundário seguem o acento da zona. O brilho acende mais no hover;
+ * o clique afunda 1 px e apaga.
+ */
 .primary {
-  --button-glow: var(--glow-primary);
+  --primary: var(--color-zone-monitor);
+  --primary-glow: var(--glow-primary-shape) color-mix(in srgb, var(--primary) 55%, transparent);
+  --button-glow: var(--primary-glow);
 
-  background-color: var(--accent);
+  background-color: var(--primary);
   color: var(--color-on-accent);
   font-weight: 650;
 }
@@ -82,7 +89,7 @@
 
 @media (hover: hover) {
   .primary:hover:not(:disabled, [aria-disabled="true"]) {
-    --button-glow: var(--glow-primary-hover);
+    --button-glow: var(--primary-glow), var(--primary-glow);
   }
 
   .secondary:hover:not(:disabled, [aria-disabled="true"]) {
@@ -96,7 +103,7 @@
 }
 
 .primary:active:not(:disabled, [aria-disabled="true"]) {
-  --button-glow: var(--glow-primary-press);
+  --button-glow: var(--glow-primary-shape) color-mix(in srgb, var(--primary) var(--tint-amount-strong), transparent);
 
   translate: 0 1px;
 }
