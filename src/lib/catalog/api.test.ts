@@ -35,6 +35,10 @@ describe("query da busca", () => {
     expect(search("categoria=geladeira")).toEqual({ ok: false, error: "categoria inválida" });
   });
 
+  it("recusa a categoria do braço do monitor: ele entra pelo suporte, nunca pela busca", () => {
+    expect(search("categoria=monitor_arm")).toEqual({ ok: false, error: "categoria inválida" });
+  });
+
   it("limita o texto a 80 caracteres", () => {
     const ok = search(`categoria=gpu&texto=${"a".repeat(MAX_SEARCH_QUERY_LENGTH)}`);
     expect(ok.ok).toBe(true);

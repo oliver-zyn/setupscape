@@ -143,7 +143,8 @@ export function sameBodyInPlace(before: AssembledItem, after: AssembledItem): bo
 /**
  * O que identifica o corpo desenhado, sem a cor. As peças presas (a GPU no
  * gabinete) ficam de fora: trocar a placa de vídeo não faz o gabinete
- * inteiro sair e voltar. O monitor que vira retrato (ou paisagem) é troca.
+ * inteiro sair e voltar. O monitor que vira retrato (ou paisagem) é troca,
+ * como o braço que muda de pose (as juntas não deslizam).
  */
 export function bodySignature(body: ItemBody): string {
   if (body.kind === "box") {
@@ -154,6 +155,7 @@ export function bodySignature(body: ItemBody): string {
     body.scale,
     Object.entries(body.parts).sort(([a], [b]) => a.localeCompare(b)),
     body.portrait,
+    body.pose?.joints ?? null,
   ]);
 }
 

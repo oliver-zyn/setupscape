@@ -1,6 +1,6 @@
 import * as z from "zod";
 import { ModelIdSchema, ProductIdSchema } from "../scene/schema";
-import { CATEGORY_IDS, type CategoryId } from "./categories";
+import { CATEGORIES, CATEGORY_IDS, type CategoryId } from "./categories";
 import { displayName } from "./display";
 import {
   DEFAULT_SEARCH_ORDER,
@@ -91,9 +91,12 @@ export const CatalogErrorResponseSchema = z.object({ erro: z.string() });
 export type CatalogErrorResponse = z.infer<typeof CatalogErrorResponseSchema>;
 
 const SearchParamsSchema = z.object({
-  categoria: z.enum(CATEGORY_IDS, {
-    error: (issue) => (issue.input === undefined ? "informe a categoria" : "categoria inválida"),
-  }),
+  categoria: z
+    .enum(CATEGORY_IDS, {
+      error: (issue) => (issue.input === undefined ? "informe a categoria" : "categoria inválida"),
+    })
+    // O braço do monitor entra pela escolha do suporte, nunca pela busca.
+    .refine((categoria) => CATEGORIES[categoria].hidden !== true, "categoria inválida"),
   texto: z
     .string()
     .max(

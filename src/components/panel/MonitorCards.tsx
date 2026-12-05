@@ -17,6 +17,7 @@ import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ChoiceCard } from "./ChoiceCard";
 import { useMonitorFit, useSecondMonitorHidden } from "./monitor-fit";
 import { MonitorOrientationPicker } from "./MonitorOrientationPicker";
+import { MonitorStandPicker } from "./MonitorStandPicker";
 import panel from "./panel.module.css";
 
 interface MonitorCardsProps {
@@ -39,7 +40,8 @@ type FocusTarget = "second" | "add";
 
 /**
  * O monitor principal e, com ele, "Adicionar segundo monitor"; com dois, os
- * cartões "Monitor 1" e "Monitor 2". Cada um escolhe a peça e a orientação.
+ * cartões "Monitor 1" e "Monitor 2". Cada um escolhe a peça e a orientação;
+ * o suporte (pé ou braço) fica no primeiro cartão e vale para os dois.
  * As edições que deixariam um monitor fora do tampo ficam bloqueadas com o
  * motivo. Um par que já chega sem caber (a mesa trocada ou um link antigo)
  * fica na cena só com o principal, e o cartão "Monitor 2" avisa.
@@ -47,6 +49,7 @@ type FocusTarget = "second" | "add";
 export function MonitorCards({ productsLoading }: MonitorCardsProps) {
   const scene = useSceneStore((state) => state.scene);
   const addSecondMonitor = useSceneStore((state) => state.addSecondMonitor);
+  const setStand = useSceneStore((state) => state.setMonitorStand);
   const { fits, known } = useMonitorFit();
   const reasonId = useId();
   const addRef = useRef<HTMLButtonElement>(null);
@@ -76,6 +79,9 @@ export function MonitorCards({ productsLoading }: MonitorCardsProps) {
   return (
     <>
       <MonitorCard index={0} item={first} paired={second !== undefined} productsLoading={productsLoading}>
+        {first && (
+          <MonitorStandPicker value={first.suporte ?? "pe"} paired={second !== undefined} onChange={setStand} />
+        )}
         {first && !second && (
           <div className={panel.actions}>
             <Button

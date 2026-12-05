@@ -221,6 +221,8 @@ const SHORT_SPECS: Readonly<Record<CategoryId, readonly ShortSpec[]>> = {
   lamp: [plain("tipo"), withUnit("altura_cm", "cm")],
   plant: [prefixed("porte", "porte"), withUnit("altura_cm", "cm")],
   poster: [plain("formato"), prefixed("moldura", "moldura")],
+  // Simples ou duplo já está no nome ("Braço articulado duplo").
+  monitor_arm: [],
 };
 
 /**

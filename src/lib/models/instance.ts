@@ -157,6 +157,36 @@ export function applyPartVisibility(
   }
 }
 
+/**
+ * Pose de um nó do GLB pelo nome: as juntas do braço do monitor. Só dados
+ * (sem three.js), para a montagem da cena calcular e guardar.
+ */
+export interface JointPose {
+  node: string;
+  /** Translação no pai; sem ela, a do GLB. */
+  position?: readonly [number, number, number];
+  /** Giro em radianos em X, Y e Z, na ordem `order` do three.js. */
+  rotation: readonly [number, number, number];
+  order: "XYZ" | "YXZ";
+}
+
+/**
+ * Posa os nós pelo nome (`JointPose`); nome ausente é ignorado. Cada pose
+ * substitui a anterior do nó: a translação só muda quando vem na pose.
+ */
+export function applyJointPoses(root: Object3D, joints: readonly JointPose[]): void {
+  for (const { node, position, rotation, order } of joints) {
+    const object = root.getObjectByName(node);
+    if (!object) {
+      continue;
+    }
+    if (position) {
+      object.position.set(...position);
+    }
+    object.rotation.set(rotation[0], rotation[1], rotation[2], order);
+  }
+}
+
 /** A pose do painel no GLB, guardada antes do primeiro retrato. */
 interface NodePose {
   position: Vector3;

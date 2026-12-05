@@ -142,9 +142,15 @@ export function deskmatAnchor(
  * Sobe pela espessura do tapete (a altura do modelo ou da caixa, já
  * escalada) tudo o que se apoia no tampo, em `topY`, e cujo contorno cruza o
  * do tapete: teclado, mouse, base do monitor, gabinete e extra da mesa. O que
- * não encosta no tapete, ou fica no chão e na parede, não muda.
+ * não encosta no tapete, ou fica no chão e na parede, não muda; nem o que
+ * está em `fixedKeys` (o braço do monitor, preso na borda, e os monitores
+ * que ele segura no ar).
  */
-export function raiseOverDeskmat(items: readonly AssembledItem[], topY: number): AssembledItem[] {
+export function raiseOverDeskmat(
+  items: readonly AssembledItem[],
+  topY: number,
+  fixedKeys: ReadonlySet<string> = new Set(),
+): AssembledItem[] {
   const deskmat = items.find((item) => item.slot === "tapete");
   if (!deskmat) {
     return [...items];
@@ -154,7 +160,7 @@ export function raiseOverDeskmat(items: readonly AssembledItem[], topY: number):
   return items.map((item) => {
     const [x, y, z] = item.position;
     const onTop = Math.abs(y - topY) < EPSILON;
-    if (item === deskmat || !onTop || !overlaps(footprint(item), area)) {
+    if (item === deskmat || !onTop || fixedKeys.has(item.key) || !overlaps(footprint(item), area)) {
       return item;
     }
     return { ...item, position: [x, y + thickness, z] };

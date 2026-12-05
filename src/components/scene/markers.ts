@@ -6,8 +6,8 @@ import {
   type Vec3,
 } from "@/lib/scene/anchors";
 import {
+  localBoxOf,
   shownMonitors,
-  sizeOf,
   type AssembledItem,
   type AssembledScene,
   type ProductLookup,
@@ -169,7 +169,10 @@ const CHAIR_SHAPE = { backOffset: 0.1, seatTop: 0.55, backrestDepth: 0.3 } as co
  */
 export function itemBoxes(item: AssembledItem): Box3D[] {
   const { body } = item;
-  const [width, height, depth] = sizeOf(body);
+  const {
+    center: [cx, cy, cz],
+    size: [width, height, depth],
+  } = localBoxOf(body);
   const halfWidth = width / 2;
   if (body.kind === "model" && body.model.category === "chair") {
     const back = -depth / 2 - CHAIR_SHAPE.backOffset * depth;
@@ -179,7 +182,6 @@ export function itemBoxes(item: AssembledItem): Box3D[] {
       placedBox(item, [-halfWidth, seatTop, back], [halfWidth, height, back + CHAIR_SHAPE.backrestDepth * depth]),
     ];
   }
-  const [cx, cy, cz] = body.kind === "box" ? body.center : [0, height / 2, 0];
   return [
     placedBox(
       item,

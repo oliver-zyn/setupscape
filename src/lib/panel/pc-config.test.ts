@@ -119,6 +119,7 @@ describe("nome da categoria no meio da frase", () => {
     lamp: "luminária",
     plant: "planta",
     poster: "pôster",
+    monitor_arm: "suporte do monitor",
   };
 
   it.each(CATEGORY_IDS)("%s: só a primeira letra fica minúscula, com acento e sigla", (id) => {

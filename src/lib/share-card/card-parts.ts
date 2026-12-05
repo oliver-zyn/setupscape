@@ -1,7 +1,8 @@
 import { CATEGORIES } from "@/lib/catalog/categories";
 import { cardName } from "@/lib/catalog/display";
 import type { ProductLookup } from "@/lib/parts/parts-list";
-import { shownMonitors } from "@/lib/scene/assembly";
+import { monitorArmOf, shownMonitors } from "@/lib/scene/assembly";
+import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { monitorLines } from "@/lib/scene/monitors";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
 import {
@@ -40,21 +41,23 @@ const PRIORITY = {
   gpu: 0,
   cpu: 1,
   monitor: 2,
-  teclado: 3,
-  mouse: 4,
-  cadeira: 5,
-  gabinete: 6,
-  ram: 7,
-  armazenamento: 8,
-  fonte: 9,
-  extra: 10,
+  braco: 3,
+  teclado: 4,
+  mouse: 5,
+  cadeira: 6,
+  gabinete: 7,
+  ram: 8,
+  armazenamento: 9,
+  fonte: 10,
+  extra: 11,
 } as const;
 
 type ItemOf<S extends SceneItem["slot"]> = Extract<SceneItem, { slot: S }>;
 
 /**
  * As peças que mais dizem sobre o setup: placa de vídeo, processador,
- * monitor, teclado, mouse e, para completar quando faltar alguma, cadeira,
+ * monitor (e o braço dele, se houver), teclado, mouse e, para completar
+ * quando faltar alguma, cadeira,
  * gabinete, memória, armazenamento, fonte e extras. No card elas saem na
  * ordem da lista de peças da página (`buildPartsList`: gabinete, processador,
  * placa de vídeo, memória, armazenamento, fonte, monitor, teclado, mouse,
@@ -85,6 +88,8 @@ export function cardParts(
     ...monitorLines(shownMonitors(scene, lookup), { byOrientation: false })
       .filter((line) => line.shown)
       .map(({ produtoId, quantity }) => ({ produtoId, quantity, priority: PRIORITY.monitor })),
+    // O braço que a cena monta, logo depois dos monitores, no grupo deles.
+    ...armCandidate(scene, lookup),
     { produtoId: findItem(scene, "teclado")?.produto_id, quantity: 1, priority: PRIORITY.teclado },
     { produtoId: findItem(scene, "mouse")?.produto_id, quantity: 1, priority: PRIORITY.mouse },
     { produtoId: findItem(scene, "cadeira")?.produto_id, quantity: 1, priority: PRIORITY.cadeira },
@@ -110,6 +115,11 @@ export function cardParts(
     [...available].sort((a, b) => a.priority - b.priority).slice(0, Math.max(0, max)),
   );
   return available.filter((entry) => chosen.has(entry)).map((entry) => entry.part);
+}
+
+function armCandidate(scene: Scene, lookup: ProductLookup): Candidate[] {
+  const arm = monitorArmOf(scene, lookup);
+  return arm ? [{ produtoId: MONITOR_ARM_PRODUCT_IDS[arm], quantity: 1, priority: PRIORITY.braco }] : [];
 }
 
 /** O grupo do painel que mostra o slot (o tapete fica em "Teclado e mouse"). */

@@ -3,6 +3,7 @@ import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { SCALE_MAX, SCALE_MIN } from "@/lib/models/contract";
 import type { ModelEntry, ModelManifest } from "@/lib/models/manifest";
 import { caseModelOf } from "@/lib/models/case-models";
+import type { JointPose } from "@/lib/models/instance";
 import { monitorModelOf } from "@/lib/models/monitor-models";
 import {
   acceptsColor,
@@ -48,6 +49,18 @@ export interface ModelBody {
    * da tela e sobe até a borda de baixo ficar na folga de sempre sobre o pé.
    */
   portrait: boolean;
+  /** Modelo articulado (o braço do monitor): a pose das juntas e a caixa que ela ocupa. */
+  pose?: ModelPose;
+}
+
+/** Pose de um modelo articulado, aplicada na instância pelos nomes dos nós. */
+export interface ModelPose {
+  joints: readonly JointPose[];
+  /**
+   * Caixa da peça posada, em relação à origem dela: vale no lugar das
+   * medidas do manifesto, que são as da pose de repouso.
+   */
+  box: { center: Vec3; size: Vec3 };
 }
 
 export type ItemBody = ModelBody | BoxBody;
@@ -95,6 +108,8 @@ const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
   lamp: [0.197, 0.45, 0.155],
   plant: [0.24, 0.24, 0.24],
   poster: [0.3, 0.42, 0.02],
+  // Só o poste com o grampo: os braços dependem da pose.
+  monitor_arm: [0.07, 0.5, 0.07],
 };
 
 /**
@@ -142,12 +157,27 @@ export function sizeOf(body: ItemBody): Vec3 {
   if (body.kind === "box") {
     return body.size;
   }
+  if (body.pose) {
+    return body.pose.box.size;
+  }
   const { x, y, z } = body.model.dimensions_m;
   const [scaleX, scaleY, scaleZ] = body.scale;
   if (body.portrait) {
     return [MONITOR_PANEL.height * scaleY, MONITOR_PANEL.lift * scaleY + x * scaleX, z * scaleZ];
   }
   return [x * scaleX, y * scaleY, z * scaleZ];
+}
+
+/**
+ * Centro e medidas da peça em relação à origem dela: a caixa genérica e a
+ * pose do modelo articulado dizem o centro; o modelo comum tem a origem no
+ * centro da base.
+ */
+export function localBoxOf(body: ItemBody): { center: Vec3; size: Vec3 } {
+  if (body.kind === "box") return { center: body.center, size: body.size };
+  if (body.pose) return body.pose.box;
+  const size = sizeOf(body);
+  return { center: [0, size[1] / 2, 0], size };
 }
 
 /**

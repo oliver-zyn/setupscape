@@ -1,5 +1,5 @@
 import type { Vec3 } from "./anchors";
-import { sizeOf, type AssembledItem, type ItemBody } from "./assembly-body";
+import { localBoxOf, type AssembledItem } from "./assembly-body";
 import { DESK_LAYOUTS, DESK_TOP_Y, mainTopRect, type DeskModelId, type TopRect } from "./desks";
 import type { SlotId } from "./slots";
 
@@ -27,8 +27,8 @@ export const SUBJECT_PADDING = 0.05;
 /**
  * As caixas do que o enquadramento do card mostra inteiro: a mesa (com o
  * braço da L) e as peças principais já montadas, com a posição, o giro, o
- * espelho e a escala de cada uma (o monitor em retrato fica de pé), mais a
- * folga de `SUBJECT_PADDING`.
+ * espelho e a escala de cada uma (o monitor em retrato fica de pé, o braço
+ * do monitor na pose dele), mais a folga de `SUBJECT_PADDING`.
  */
 export function framingBoxes(items: readonly AssembledItem[], desk: DeskModelId): SubjectBox[] {
   return [
@@ -68,7 +68,7 @@ function deskBox(desk: DeskModelId): SubjectBox {
 
 /** A caixa da peça como a cena a desenha: espelho em X, giro em Y e, por fim, a posição. */
 function itemBox({ position, rotationY, mirrorX, body }: AssembledItem): SubjectBox {
-  const { center, size } = localBox(body);
+  const { center, size } = localBoxOf(body);
   const cos = Math.cos(rotationY);
   const sin = Math.sin(rotationY);
   const corners = boxCorners({
@@ -79,13 +79,6 @@ function itemBox({ position, rotationY, mirrorX, body }: AssembledItem): Subject
     return [position[0] + x * cos + z * sin, position[1] + y, position[2] - x * sin + z * cos];
   });
   return boundsOf(corners);
-}
-
-/** Centro e medidas em relação à origem da peça; o modelo fica com a origem no centro da base. */
-function localBox(body: ItemBody): { center: Vec3; size: Vec3 } {
-  if (body.kind === "box") return { center: body.center, size: body.size };
-  const size = sizeOf(body);
-  return { center: [0, size[1] / 2, 0], size };
 }
 
 function boundsOf(points: readonly Vec3[]): SubjectBox {

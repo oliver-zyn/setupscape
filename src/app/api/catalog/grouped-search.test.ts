@@ -9,7 +9,7 @@ import {
   type CatalogSearchResponse,
   type PublicProduct,
 } from "@/lib/catalog/api";
-import { CATEGORY_IDS, type CategoryId } from "@/lib/catalog/categories";
+import { CATEGORY_IDS, SEARCHABLE_CATEGORY_IDS, type CategoryId } from "@/lib/catalog/categories";
 import {
   DEFAULT_OPTION_LABEL,
   describeProduct,
@@ -172,9 +172,14 @@ describe("busca agrupada: o nome do grupo é o da peça escolhida", () => {
 describe("busca agrupada: tapete, luminária, planta e pôster", () => {
   const extras = ["deskmat", "lamp", "plant", "poster"] as const;
 
-  it("o manual.json só tem essas categorias e elas não vêm da base", () => {
-    expect(new Set(MANUAL.map((item) => item.categoria))).toEqual(new Set(extras));
+  it("o manual.json só tem essas categorias (e o braço do monitor, fora da busca) e elas não vêm da base", () => {
+    expect(new Set(MANUAL.map((item) => item.categoria))).toEqual(new Set([...extras, "monitor_arm"]));
     expect(MANUAL.every((item) => item.fonte === "manual")).toBe(true);
+  });
+
+  it("a busca recusa a categoria do braço do monitor, que entra pelo suporte", async () => {
+    const response = await search(new Request("http://localhost/api/catalog/search?categoria=monitor_arm"));
+    expect(response.status).toBe(400);
   });
 
   it.each(extras)("%s: cada peça do manual é um grupo, com o nome inteiro", async (categoria) => {
@@ -228,7 +233,7 @@ describe("busca agrupada: tapete, luminária, planta e pôster", () => {
 });
 
 describe("busca agrupada: o mesmo agrupamento no servidor e no navegador", () => {
-  const categories = CATEGORY_IDS.filter((categoria) =>
+  const categories = SEARCHABLE_CATEGORY_IDS.filter((categoria) =>
     PRODUCTS.some((item) => item.categoria === categoria),
   );
 

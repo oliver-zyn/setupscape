@@ -190,6 +190,26 @@
       "modelo_3d_id": "deskmat",
       "params_3d": { "cor": "#2f5fd0", "escala": { "x": 1.333, "z": 1.5 } },
       "fonte": "manual"
+    },
+    {
+      "id": "braco-articulado-simples",
+      "categoria": "monitor_arm",
+      "nome": "Braço articulado simples",
+      "marca": "Genérica",
+      "specs": { "monitores": 1, "fixacao": "grampo" },
+      "modelo_3d_id": "monitor_arm_single",
+      "params_3d": { "cor": "#1e1f24" },
+      "fonte": "manual"
+    },
+    {
+      "id": "braco-articulado-duplo",
+      "categoria": "monitor_arm",
+      "nome": "Braço articulado duplo",
+      "marca": "Genérica",
+      "specs": { "monitores": 2, "fixacao": "grampo" },
+      "modelo_3d_id": "monitor_arm_double",
+      "params_3d": { "cor": "#1e1f24" },
+      "fonte": "manual"
     }
   ]
 }

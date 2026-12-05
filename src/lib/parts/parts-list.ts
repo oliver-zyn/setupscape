@@ -2,7 +2,8 @@ import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { cardName, displayName, officialName, productLine } from "@/lib/catalog/display";
 import { keyboardFormatSpecs, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
-import { shownMonitors } from "@/lib/scene/assembly";
+import { monitorArmOf, shownMonitors } from "@/lib/scene/assembly";
+import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { monitorLines } from "@/lib/scene/monitors";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
 import { SLOTS } from "@/lib/scene/slots";
@@ -195,17 +196,24 @@ function pcPartEntry(categoria: CategoryId, produtoId: string | undefined): Part
 /**
  * Os monitores como aparecem na cena: dois iguais desenhados numa linha com
  * "2×"; diferentes (peça ou orientação), um por linha. O que não coube na
- * mesa fica numa linha própria, avisando.
+ * mesa fica numa linha própria, avisando. Depois deles, o braço que a cena
+ * monta ("Braço articulado duplo").
  */
 function monitorEntries(scene: Scene, lookup: ProductLookup): PartEntry[] {
   const lines = monitorLines(shownMonitors(scene, lookup), { byOrientation: true });
-  return lines.map(({ produtoId, portrait, quantity, shown }, index) => ({
-    key: index === 0 ? "monitor" : `monitor:${index}`,
-    produtoId,
-    expected: "monitor",
-    quantity,
-    ...monitorNote(portrait, shown),
-  }));
+  const arm = monitorArmOf(scene, lookup);
+  return [
+    ...lines.map(({ produtoId, portrait, quantity, shown }, index) => ({
+      key: index === 0 ? "monitor" : `monitor:${index}`,
+      produtoId,
+      expected: "monitor" as const,
+      quantity,
+      ...monitorNote(portrait, shown),
+    })),
+    ...(arm
+      ? [{ key: "monitor:braco", produtoId: MONITOR_ARM_PRODUCT_IDS[arm], expected: "monitor_arm" as const, quantity: 1 }]
+      : []),
+  ];
 }
 
 function monitorNote(portrait: boolean, shown: boolean): Pick<PartEntry, "note"> {

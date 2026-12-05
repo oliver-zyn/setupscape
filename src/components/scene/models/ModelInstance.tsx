@@ -9,12 +9,14 @@ import {
   type ReactNode,
 } from "react";
 import {
+  applyJointPoses,
   applyPaintColor,
   applyPanelPose,
   applyPartVisibility,
   createModelInstance,
   disposeModelInstance,
   FIXED_LUMINANCE_FLOOR,
+  type JointPose,
 } from "@/lib/models/instance";
 import type { ModelEntry } from "@/lib/models/manifest";
 import { acceptsColor, modelUrl } from "@/lib/models/params";
@@ -33,6 +35,8 @@ export interface ModelInstanceProps {
   parts?: Readonly<Record<string, boolean>>;
   /** Monitor em retrato: o painel fica de pé sobre o mesmo pé (`applyPanelPose`). */
   portrait?: boolean;
+  /** Pose das juntas pelos nomes dos nós (o braço do monitor, `applyJointPoses`). */
+  joints?: readonly JointPose[];
   /** Aparece sem modelo, enquanto o GLB carrega e se ele falhar. */
   fallback: ReactNode;
   /** Falso para peças que só recebem sombra, como o quarto. */
@@ -56,6 +60,7 @@ export function ModelInstance({
   scale = UNIT_SCALE,
   parts = NO_PARTS,
   portrait = false,
+  joints = NO_JOINTS,
   fallback,
   castShadow = true,
   children,
@@ -77,6 +82,7 @@ export function ModelInstance({
           scale={scale}
           parts={parts}
           portrait={portrait}
+          joints={joints}
           castShadow={castShadow}
         >
           {children}
@@ -88,6 +94,7 @@ export function ModelInstance({
 
 const UNIT_SCALE: Vec3 = [1, 1, 1];
 const NO_PARTS: Readonly<Record<string, boolean>> = {};
+const NO_JOINTS: readonly JointPose[] = [];
 
 interface LoadedModelProps {
   model: ModelEntry;
@@ -95,6 +102,7 @@ interface LoadedModelProps {
   scale: Vec3;
   parts: Readonly<Record<string, boolean>>;
   portrait: boolean;
+  joints: readonly JointPose[];
   castShadow: boolean;
   children: ReactNode;
 }
@@ -105,6 +113,7 @@ function LoadedModel({
   scale,
   parts,
   portrait,
+  joints,
   castShadow,
   children,
 }: LoadedModelProps) {
@@ -130,6 +139,11 @@ function LoadedModel({
     applyPanelPose(instance.root, model.id, portrait, scaleX, scaleY);
     invalidate();
   }, [instance, model.id, portrait, scaleX, scaleY, invalidate]);
+
+  useLayoutEffect(() => {
+    applyJointPoses(instance.root, joints);
+    invalidate();
+  }, [instance, joints, invalidate]);
 
   return (
     <>

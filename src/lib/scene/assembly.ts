@@ -12,7 +12,7 @@ import {
   type ProductLookup,
 } from "./assembly-body";
 import { assembleExtras } from "./assembly-extras";
-import { assembleMonitors } from "./assembly-monitors";
+import { assembleMonitors, MONITOR_ARM_KEY } from "./assembly-monitors";
 import { assemblePc } from "./assembly-pc";
 import { assemblePeripherals, footprint, raiseOverDeskmat } from "./assembly-peripherals";
 import { resolveDeskModel, type TopRect } from "./desks";
@@ -24,12 +24,15 @@ export type {
   BoxBody,
   ItemBody,
   ModelBody,
+  ModelPose,
   ProductLookup,
 } from "./assembly-body";
-export { sizeOf } from "./assembly-body";
+export { localBoxOf, sizeOf } from "./assembly-body";
 export { DESK_EXTRA_GAP } from "./assembly-extras";
 export {
+  MONITOR_ARM_KEY,
   MONITOR_GAP,
+  monitorArmOf,
   monitorStandWidth,
   monitorsFit,
   shownMonitors,
@@ -39,8 +42,10 @@ export { KEYBOARD_MOUSE_GAP, MOUSEPAD_MAX_WIDTH } from "./assembly-peripherals";
 
 export interface AssembledScene {
   /**
-   * PC, monitor(es), teclado, mouse, tapete, cadeira e extras (mesa, chão,
-   * parede). O que se apoia no tampo e cruza o tapete já subiu a espessura dele.
+   * PC, monitor(es) e o braço deles, teclado, mouse, tapete, cadeira e
+   * extras (mesa, chão, parede). O que se apoia no tampo e cruza o tapete já
+   * subiu a espessura dele; o braço, preso na borda, e os monitores que ele
+   * segura não sobem.
    */
   items: readonly AssembledItem[];
   /**
@@ -51,7 +56,7 @@ export interface AssembledScene {
   slotAnchors: Readonly<Record<SlotId, SlotAnchor>>;
   /** Superfícies com um extra desenhado. */
   usedExtraSurfaces: ReadonlySet<AnchorSurface>;
-  /** Altura (y) do topo do monitor desenhado; `null` sem monitor. */
+  /** Altura (y) do topo do monitor desenhado (sem o braço); `null` sem monitor. */
   monitorTop: number | null;
   /** Altura (y) do topo do gabinete desenhado, na mesa ou no chão; `null` sem gabinete. */
   pcTop: number | null;
@@ -81,11 +86,13 @@ export function assembleScene(
     [
       ...pc.items,
       ...monitors.items,
+      ...(monitors.arm ? [monitors.arm] : []),
       ...peripherals.items,
       ...assembleChair(findItem(scene, "cadeira"), lookup, manifest, anchors.cadeira),
       ...extras.items,
     ],
     anchors.topY,
+    new Set([...monitors.onArm, MONITOR_ARM_KEY]),
   );
   return {
     items,
@@ -97,7 +104,10 @@ export function assembleScene(
       extra: extras.nextAnchor,
     },
     usedExtraSurfaces: extras.surfaces,
-    monitorTop: topOf(items, "monitor"),
+    monitorTop: topOf(
+      items.filter((item) => item.key !== MONITOR_ARM_KEY),
+      "monitor",
+    ),
     pcTop: topOf(items, "pc"),
   };
 }

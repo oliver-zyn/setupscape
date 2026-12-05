@@ -16,6 +16,7 @@ import {
   removeMonitor,
   setMonitorOrientation,
   setMonitorProduct,
+  setMonitorStand,
   setDeskmatSize,
   setPcPart,
   setSlotColor,
@@ -777,5 +778,71 @@ describe("chamadas vindas de JS sem tipos", () => {
     expect(() => removeSlotItem(comExtra, loose("extra"))).toThrow(SceneEditError);
     expect(() => setSlotColor(scene, loose("monitor"), "#000000")).toThrow(SceneEditError);
     expect(() => setPcPart(scene, loose("armazenamento"), "ssd")).toThrow(SceneEditError);
+  });
+});
+
+describe("suporte do monitor (T82)", () => {
+  const twoMonitors = () =>
+    sceneWith([
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
+      { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato" },
+    ]);
+
+  it("braço grava o suporte em todos os monitores; pé tira o campo e a cena volta a ser a antiga", () => {
+    const before = twoMonitors();
+    const armed = expectValid(setMonitorStand(before, "braco"));
+    expect(armed.itens).toEqual([
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", suporte: "braco" },
+      { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato", suporte: "braco" },
+    ]);
+    const back = expectValid(setMonitorStand(armed, "pe"));
+    expect(back).toEqual(before);
+    expect(back.itens.some((item) => "suporte" in item)).toBe(false);
+  });
+
+  it("repetir o suporte não muda nada; sem monitor ou com valor inválido, avisa", () => {
+    const before = twoMonitors();
+    expect(setMonitorStand(before, "pe")).toBe(before);
+    const armed = setMonitorStand(before, "braco");
+    expect(setMonitorStand(armed, "braco")).toBe(armed);
+    expect(() => setMonitorStand(sceneWith([]), "braco")).toThrow(SceneEditError);
+    expect(() => setMonitorStand(before, "parede" as never)).toThrow(SceneEditError);
+  });
+
+  it("um \"pe\" explícito (link feito à mão) também sai com o pé", () => {
+    const scene = sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", suporte: "pe" }]);
+    expect(setMonitorStand(scene, "pe").itens).toEqual([
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
+    ]);
+  });
+
+  it("o segundo monitor herda o suporte do primeiro", () => {
+    const armed = setMonitorStand(sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" }]), "braco");
+    expect(expectValid(addSecondMonitor(armed)).itens).toEqual([
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "retrato", suporte: "braco" },
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", suporte: "braco" },
+    ]);
+    const onStand = addSecondMonitor(sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }]));
+    expect(onStand.itens.some((item) => "suporte" in item)).toBe(false);
+  });
+
+  it("trocar o produto mantém o suporte e a orientação, pelo slot e pelo índice", () => {
+    const armed = setMonitorStand(twoMonitors(), "braco");
+    expect(expectValid(setSlotItem(armed, "monitor", "monitor-c")).itens[0]).toEqual({
+      slot: "monitor",
+      produto_id: "monitor-c",
+      orientacao: "paisagem",
+      suporte: "braco",
+    });
+    expect(expectValid(setMonitorProduct(armed, 1, "monitor-c")).itens[1]).toEqual({
+      slot: "monitor",
+      produto_id: "monitor-c",
+      orientacao: "retrato",
+      suporte: "braco",
+    });
+  });
+
+  it("o braço não se escolhe no painel: a categoria não tem lugar na cena", () => {
+    expect(() => placementOf("monitor_arm")).toThrow(SceneEditError);
   });
 });

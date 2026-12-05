@@ -10,9 +10,11 @@ import { monitorItems, type MonitorIndex, type MonitorItem } from "./monitors";
 import { ProductIdSchema, type Scene, type SceneItem } from "./schema";
 import {
   MONITOR_ORIENTATIONS,
+  MONITOR_STANDS,
   PC_MAX_STORAGE_DRIVES,
   SLOTS,
   type MonitorOrientation,
+  type MonitorStand,
   type SlotId,
 } from "./slots";
 
@@ -76,7 +78,11 @@ export function placementOf(categoria: CategoryId): CategoryPlacement {
   if (isExtraCategory(categoria)) {
     return { kind: "extra", surface: EXTRA_SURFACES[categoria] };
   }
-  const { slot, pcConfigKey } = CATEGORIES[categoria];
+  const { slot, pcConfigKey, hidden } = CATEGORIES[categoria];
+  if (hidden) {
+    // O braço do monitor entra pelo suporte do monitor, nunca como peça escolhida.
+    throw new SceneEditError(`a categoria "${categoria}" não se escolhe no painel`);
+  }
   if (pcConfigKey) {
     return { kind: "pc_config", key: pcConfigKey };
   }
@@ -90,8 +96,8 @@ export function placementOf(categoria: CategoryId): CategoryPlacement {
  * Põe o produto no slot, no lugar do anterior. Trocar o produto apaga a cor
  * escolhida (volta à cor do produto) e, no teclado, o formato (volta ao
  * "Auto" da peça nova); o PC mantém as peças do `config`. No monitor, troca o
- * principal (o segundo fica) e mantém a orientação dele. O mesmo produto de
- * novo não muda nada.
+ * principal (o segundo fica) e mantém a orientação e o suporte dele. O mesmo
+ * produto de novo não muda nada.
  */
 export function setSlotItem(scene: Scene, slot: MainSlotId, produtoId: string): Scene {
   checkOneOf(slot, MAIN_SLOT_IDS, "slot inválido");
@@ -283,7 +289,8 @@ export function setMonitorProduct(
 
 /**
  * O segundo monitor entra logo depois do principal, como uma cópia dele em
- * paisagem. Com dois, não muda nada.
+ * paisagem, no mesmo suporte (no braço, o principal e ele dividem o duplo).
+ * Com dois, não muda nada.
  */
 export function addSecondMonitor(scene: Scene): Scene {
   const monitors = monitorItems(scene);
@@ -294,7 +301,12 @@ export function addSecondMonitor(scene: Scene): Scene {
   if (monitors.length > 1) {
     return scene;
   }
-  const second: SceneItem = { slot: "monitor", produto_id: first.produto_id, orientacao: "paisagem" };
+  const second: SceneItem = {
+    slot: "monitor",
+    produto_id: first.produto_id,
+    orientacao: "paisagem",
+    ...standOf(first),
+  };
   const at = scene.itens.indexOf(first) + 1;
   return { ...scene, itens: [...scene.itens.slice(0, at), second, ...scene.itens.slice(at)] };
 }
@@ -319,6 +331,36 @@ export function setMonitorOrientation(
   return monitor.orientacao === orientacao
     ? scene
     : replaceItem(scene, monitor, { ...monitor, orientacao });
+}
+
+/**
+ * Pé ou braço para todos os monitores da cena (o suporte vale para o grupo).
+ * "pe" tira o campo: a cena fica igual à de antes do braço.
+ */
+export function setMonitorStand(scene: Scene, suporte: MonitorStand): Scene {
+  checkOneOf(suporte, MONITOR_STANDS, "suporte inválido");
+  const monitors = monitorItems(scene);
+  if (monitors.length === 0) {
+    throw new SceneEditError("escolha o monitor antes do suporte");
+  }
+  const changed = monitors.filter((monitor) => monitor.suporte !== (suporte === "pe" ? undefined : suporte));
+  if (changed.length === 0) {
+    return scene;
+  }
+  return {
+    ...scene,
+    itens: scene.itens.map((item) => {
+      if (item.slot !== "monitor" || !changed.includes(item)) return item;
+      const next: MonitorItem = { ...item };
+      delete next.suporte;
+      return suporte === "pe" ? next : { ...next, suporte };
+    }),
+  };
+}
+
+/** O suporte do monitor para copiar num item novo: só o campo que existe. */
+function standOf(monitor: MonitorItem): Pick<MonitorItem, "suporte"> {
+  return monitor.suporte === undefined ? {} : { suporte: monitor.suporte };
 }
 
 /** Processador, placa de vídeo, memória ou fonte do PC (`null` remove). */
@@ -403,11 +445,9 @@ function newMainItem(
         config: previous?.slot === "pc" ? withColor(previous.config, null) : {},
       };
     case "monitor":
-      return {
-        slot,
-        produto_id: produtoId,
-        orientacao: previous?.slot === "monitor" ? previous.orientacao : "paisagem",
-      };
+      return previous?.slot === "monitor"
+        ? { slot, produto_id: produtoId, orientacao: previous.orientacao, ...standOf(previous) }
+        : { slot, produto_id: produtoId, orientacao: "paisagem" };
     default:
       return { slot, produto_id: produtoId };
   }

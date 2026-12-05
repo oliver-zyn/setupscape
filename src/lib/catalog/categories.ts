@@ -14,6 +14,7 @@ export const CATEGORY_IDS = [
   "lamp",
   "plant",
   "poster",
+  "monitor_arm",
 ] as const;
 
 export type CategoryId = (typeof CATEGORY_IDS)[number];
@@ -31,6 +32,11 @@ export interface CategoryInfo {
   pcConfigKey?: PcConfigKey;
   /** Cor da caixa genérica usada quando a peça não tem modelo 3D. */
   boxColor: string;
+  /**
+   * Peça que a montagem põe sozinha (o braço do monitor, pelo `suporte` do
+   * monitor): fica fora dos seletores e da busca do catálogo.
+   */
+  hidden?: true;
 }
 
 export const CATEGORIES: Readonly<Record<CategoryId, Readonly<CategoryInfo>>> = {
@@ -54,7 +60,13 @@ export const CATEGORIES: Readonly<Record<CategoryId, Readonly<CategoryInfo>>> = 
   lamp: { label: "Luminária", slot: "extra", boxColor: "#ffd166" },
   plant: { label: "Planta", slot: "extra", boxColor: "#52b788" },
   poster: { label: "Pôster", slot: "extra", boxColor: "#c9ada7" },
+  monitor_arm: { label: "Suporte do monitor", slot: "monitor", boxColor: "#5c5f6e", hidden: true },
 };
+
+/** Categorias que os seletores e a busca oferecem (todas, menos as `hidden`). */
+export const SEARCHABLE_CATEGORY_IDS: readonly CategoryId[] = CATEGORY_IDS.filter(
+  (id) => CATEGORIES[id].hidden !== true,
+);
 
 /** Categorias importadas da buildcores-open-db. As demais são só manuais. */
 export const IMPORTED_CATEGORY_IDS = [
