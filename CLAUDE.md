@@ -4,6 +4,8 @@ A especificação do produto está em `planejamento.md`. Leia inteira antes de c
 
 ## Escopo desta rodada (rodada 2.5)
 
+Estado em 05/12/2026: rodada 2.5 entregue (T51 a T68 na `main`). O que ficou para decidir está no `RELATORIO_RODADA2_5.md`. A próxima rodada substitui esta seção; as regras de design (tokens de `docs/UI_DIRECTION.md`, fontes locais, sem biblioteca de componentes, acessibilidade) continuam valendo.
+
 A rodada 2 entregou a luz da cena, os modelos novos e os testes de ponta a ponta. A rodada 2.5 corrige os defeitos apontados pelo dono (T51 a T58) e redesenha a interface (T59 a T68), que estava genérica. As tarefas estão no `BACKLOG.md`, com a ordem e as prioridades do `BACKLOG_RODADA2_5.md`:
 
 - Correções da cena: quina branca no canto, contraste da cadeira e da parede de dia, bloom e telas à noite.

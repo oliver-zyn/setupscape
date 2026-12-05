@@ -5,19 +5,21 @@ Monte o setup dos sonhos num quarto 3D, escolha as peças de um catálogo real e
 O que esta versão faz:
 
 - Cena 3D com quarto, mesa e 5 grupos de lugares (PC, monitor, teclado e mouse, cadeira, extras), com duas câmeras fixas (frente e 3/4).
-- Escolha de peças por grupo no painel lateral, cores e configuração do PC (processador, placa de vídeo, memória, até 4 unidades de armazenamento e fonte).
+- A cena ocupa a janela inteira, como um palco. À esquerda, o painel PEÇAS lista os grupos (com o nome curto da peça escolhida) e abre o detalhe do grupo: cores, configuração do PC (processador, placa de vídeo, memória, até 4 unidades de armazenamento e fonte), formato do teclado, orientação dos monitores, tapete e extras. O seletor de peça abre numa coluna ao lado, com busca e navegação por teclado. À direita, o painel CENA tem vista, luz, qualidade, mesa e cores do quarto.
+- Os dois painéis se escondem pelo botão de menu ou pela tecla `\` (a escolha fica num cookie); escondidos, vista e luz vão para o cabeçalho. Atalhos `V` (Frente ou 3/4) e `L` (Dia ou Noite), ignorados em campos de texto, com modificadores e com um diálogo aberto. No celular (abaixo de 900 px), os painéis viram uma gaveta com as abas Peças e Cena.
+- A interface acende na cor do grupo que está sendo mexido (PC, monitor, periféricos, cadeira, extras, ambiente). Fontes Archivo e Martian Mono, servidas do próprio site.
 - Cinco mesas, com a cor da estrutura: `desk_120` (120 × 60 cm), `desk_140` (140 × 70 cm), `desk_160` (160 × 70 cm), `desk_120_drawers` (120 × 60 cm com gaveteiro) e `desk_l` (em L, 160 cm, com braço à esquerda). As peças vão para os encaixes da mesa escolhida.
 - Teclado no formato da peça: 60%, 65%, 75%, TKL, 96% e completo.
 - Mousepad (25 × 21 cm) ou desk mat (80 × 30, 90 × 40 ou 120 × 60 cm), em preto, cinza ou azul, no grupo "Teclado e mouse". O mousepad fica sob o mouse; o desk mat, sob o teclado e o mouse.
 - Cadeira gamer ou ergonômica: o modelo 3D segue o tipo da cadeira escolhida no catálogo.
 - Até dois monitores, cada um em paisagem ou retrato (o ultrawide só em paisagem). Quando o par não cabe lado a lado na mesa, o painel avisa.
-- Iluminação de dia e de noite (botão Dia/Noite no editor e no `/s`), com sombras e bloom nas telas, no RGB e na lâmpada.
+- Iluminação de dia e de noite (no painel da cena do editor e no `/s`), com sombras e bloom nas telas, no RGB e na lâmpada.
 - Três níveis de qualidade da cena (alta, média e baixa), escolhidos pelo aparelho e trocáveis pela pessoa (veja "Desempenho").
 - Tema claro e escuro do site, separado do dia/noite da cena: segue o sistema e pode ser trocado no cabeçalho.
-- Animações na entrada e na troca das peças, nos marcadores e no painel. Com `prefers-reduced-motion`, as peças trocam direto.
+- Animações na entrada e na troca das peças, nos marcadores e nos painéis. Enquanto a cena carrega, o wordmark pulsa no palco, e a cena só aparece quando o primeiro quadro está pronto. Com `prefers-reduced-motion` ou na qualidade Baixa, nada anima e as peças trocam direto.
 - Catálogo agrupado: as variações de uma mesma peça (OC, cor, tamanho) aparecem como um item só, com opções.
 - Salvar e compartilhar: link público `/s/<slug>` só de leitura, com a lista das peças e o botão "Montar o meu", que abre uma cópia no editor. Sem conta, o link expira em 7 dias; com conta, fica salvo. O setup pode ter um título opcional (até 60 caracteres), mostrado no card, na página pública e na prévia do link.
-- Login por link mágico (no desenvolvimento, o link aparece no console). A tela de confirmação mostra o e-mail mascarado (`fulano@example.com` aparece como `fu***@ex***.com`).
+- Login por link mágico: o "Entrar" do cabeçalho abre um diálogo sobre a cena (sem JavaScript, leva a `/entrar`), e no desenvolvimento o link aparece no console. A tela de confirmação mostra o e-mail mascarado (`fulano@example.com` aparece como `fu***@ex***.com`).
 - Card de imagem para redes sociais (story e feed) e imagem de prévia (Open Graph) dos links.
 
 Fora desta versão: preços, links de loja, afiliados, LLM dentro do site, arrastar e soltar livre, galeria pública, comentários, vídeo/GIF e verificação completa de compatibilidade. Ficam para a próxima rodada:
@@ -182,7 +184,7 @@ Alguns pontos valem para todos os níveis:
 
 O que o navegador não informa não pesa na escolha. `prefers-reduced-motion` não muda o nível: só tira as animações.
 
-**Seletor.** A engrenagem abaixo de Dia/Noite abre "Qualidade: Automática / Alta / Média / Baixa", no editor e no `/s`. A opção Automática mostra o nível escolhido entre parênteses. A preferência fica no `localStorage` (`setupscape:qualidade-da-cena`).
+**Seletor.** No editor, a seção QUALIDADE do painel da cena tem Auto, Alta, Média e Baixa, com o nível que o automático escolheu escrito embaixo. No `/s`, a engrenagem abaixo de Dia/Noite abre "Qualidade: Automática / Alta / Média / Baixa", e a opção Automática mostra o nível escolhido entre parênteses. A preferência fica no `localStorage` (`setupscape:qualidade-da-cena`).
 
 **Queda para a Baixa.** Se o navegador não desenha em alvos de ponto flutuante, a cena cai para a Baixa ao criar o canvas. Se a cena lança um erro ao montar com efeitos ligados (WebGL ou criação do compositor), o `SceneErrorBoundary` cai para a Baixa e monta a cena de novo. Só se a cena falhar também na Baixa aparece o aviso. Um erro dentro do laço de desenho (`useFrame`, `composer.render`) não chega ao boundary, porque o R3F roda o laço fora do React. A queda vale até a pessoa escolher outro nível no seletor.
 
@@ -215,6 +217,7 @@ O que o navegador não informa não pesa na escolha. `prefers-reduced-motion` n�
 - o login;
 - salvar e compartilhar;
 - o painel e a lista de peças;
+- a interface: painéis e atalhos, abas da gaveta, linhas e seletor de peças, menu do card, diálogo de login e e-mail mascarado para leitor de tela;
 - o card de imagem;
 - a luz da cena, os níveis de qualidade e o tema do site.
 
@@ -242,12 +245,14 @@ npx playwright test --project=desktop   # um projeto só
 | Pasta | Conteúdo |
 | --- | --- |
 | `src/app` | Rotas do Next.js (App Router): editor (`/`), link público (`/s/[slug]`, com a imagem de prévia), login (`/entrar` e `/entrar/confirmar`) e API do catálogo |
-| `src/components/scene` | Cena 3D (React Three Fiber): quarto, mesa, peças e animações, marcadores, câmera, luzes e efeitos, e os botões de vista, Dia/Noite e qualidade |
-| `src/components/panel` | Painel lateral: mesa, escolha de peças por grupo, monitores, tapete e configuração do PC |
+| `src/components/scene` | Cena 3D (React Three Fiber): quarto, mesa, peças e animações, marcadores, câmera, luzes e efeitos, e os botões de vista, Dia/Noite e qualidade da página pública |
+| `src/components/panel` | Painéis do editor: lista de peças por grupo, seletor de peça em coluna, monitores, tapete, configuração do PC e o painel da cena (vista, luz, qualidade, mesa e quarto) |
+| `src/components/shell` | Casca do editor: palco, painéis recolhíveis, gaveta do celular e controles do cabeçalho |
+| `src/components/setup-page` | Casca da página pública `/s/[slug]` |
 | `src/components/share` | Salvar, página pública, botões de copiar e o card de imagem |
 | `src/components/parts` | Lista das peças escolhidas |
-| `src/components/auth` | Cabeçalho, formulários de entrar e sair |
-| `src/components/ui` | Rodapé com a atribuição, botão do tema e utilidades de interface |
+| `src/components/auth` | Conta no cabeçalho, diálogo de login, formulários de entrar e sair, e-mail mascarado |
+| `src/components/ui` | Cabeçalho, wordmark, botões, pílulas segmentadas, rodapé com a atribuição, botão do tema e utilidades de interface |
 | `src/lib/scene` | Schema Zod da cena e migração da v1, mesas e encaixes, montagem da cena a partir das peças, luz e níveis de qualidade |
 | `src/lib/scene/fixtures` | Montagens de 165 cenas da versão 1, guardadas antes do schema 2 para o teste de compatibilidade |
 | `src/lib/catalog` | Tipos, importação, formato do teclado, tipo da cadeira e `CatalogRepository`; em `display/`, nome curto e grupos do catálogo |
@@ -256,6 +261,7 @@ npx playwright test --project=desktop   # um projeto só
 | `src/lib/models` | Leitura do manifesto e parâmetros 3D |
 | `src/lib/panel`, `src/lib/parts`, `src/lib/share-card` | Regras puras do painel, da lista de peças e do card |
 | `src/lib/theme` | Tema claro e escuro do site |
+| `src/lib/ui` | Regras da interface: painéis e atalhos, insets do palco, tempos de movimento, medidas |
 | `src/lib/server` | Fábricas dos adaptadores e limpeza dos expirados |
 | `src/store` | Estado no navegador (Zustand): a cena e as preferências de luz e qualidade |
 | `scripts` | Scripts de linha de comando (importação do catálogo, varreduras de teclados e cadeiras, limpeza, vitrines do e2e) |
