@@ -8,7 +8,8 @@ import { categoryName } from "@/lib/panel/categories";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ItemSummary, type SummarySize } from "./ItemSummary";
 import panel from "./panel.module.css";
-import { usePartPicker, type PickerKey } from "./PartPicker";
+import { usePartPicker } from "./PartPicker";
+import type { PickerKey } from "./picker-keys";
 import { ProductSearch } from "./ProductSearch";
 
 interface ChoiceCardProps {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { Button } from "@/components/ui/Button";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { CategoryId } from "@/lib/catalog/categories";
@@ -10,6 +10,7 @@ import { editErrorMessage } from "@/lib/panel/errors";
 import type { AccentZone } from "@/store/accent-zone";
 import { CategoryTabs, categoryTabId } from "./CategoryTabs";
 import { listTarget } from "./list-keys";
+import { usePickerOpenFocus } from "./PartPicker";
 import panel from "./panel.module.css";
 import styles from "./ProductSearch.module.css";
 import { RESULT_ATTRIBUTE, SearchResults } from "./SearchResults";
@@ -64,9 +65,13 @@ export function ProductSearch({
   const notice = noticeFor?.(categoria) ?? null;
   const ids = { title: `${id}-titulo`, panel: `${id}-painel`, input: `${id}-campo`, notice: `${id}-aviso` };
 
+  // Aberto da cena no celular, o foco vai ao título, sem subir o teclado virtual (`sceneOpenFocus`).
+  const focusOnOpen = usePickerOpenFocus();
+  const [openFocus] = useState(focusOnOpen);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    fieldRef.current?.focus();
-  }, [fieldRef]);
+    (openFocus === "titulo" ? titleRef : fieldRef).current?.focus();
+  }, [fieldRef, openFocus]);
 
   function choose(product: PublicProduct) {
     try {
@@ -119,7 +124,7 @@ export function ProductSearch({
       onKeyDown={handleKeyDown}
     >
       <div className={styles.header}>
-        <h2 id={ids.title} className={styles.title}>
+        <h2 ref={titleRef} id={ids.title} className={styles.title} tabIndex={-1}>
           {title}
         </h2>
         <Button variant="ghost" size="compact" onClick={onClose}>

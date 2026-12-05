@@ -116,13 +116,16 @@ const CANVAS_SIZES = [
 ];
 /**
  * O editor com a interface por cima do palco (tokens do `globals.css`):
- * painéis abertos no computador e na tela larga, gaveta recolhida e aberta no
- * celular. Cabeçalho, rodapé e gaveta com a altura de verdade.
+ * painéis abertos no computador e na tela larga (também com o seletor de
+ * peça aberto ao lado), gaveta recolhida e aberta no celular. Cabeçalho, rodapé e gaveta com a altura de verdade.
  */
 const STAGE_LAYOUTS = [
   { name: "1280 com painéis", size: { width: 1280, height: 800 }, insets: { top: 52, right: 268, bottom: 26, left: 300 } },
   { name: "900 com painéis", size: { width: 900, height: 700 }, insets: { top: 52, right: 268, bottom: 44, left: 300 } },
   { name: "1920 com painéis", size: { width: 1920, height: 1080 }, insets: { top: 52, right: 300, bottom: 26, left: 340 } },
+  // Com o seletor de peça aberto, a coluna dele (340 px) soma ao painel de peças.
+  { name: "1280 com o seletor", size: { width: 1280, height: 800 }, insets: { top: 52, right: 268, bottom: 26, left: 300 + 340 } },
+  { name: "1920 com o seletor", size: { width: 1920, height: 1080 }, insets: { top: 52, right: 300, bottom: 26, left: 340 + 340 } },
   { name: "celular com a gaveta recolhida", size: { width: 390, height: 844 }, insets: { top: 44, right: 0, bottom: 88 + 26, left: 0 } },
   { name: "celular com a gaveta aberta", size: { width: 390, height: 844 }, insets: { top: 44, right: 0, bottom: 464 + 26, left: 0 } },
 ];
@@ -335,6 +338,43 @@ describe("poseInStage: a vista centrada no espaço livre entre os painéis", () 
     expect(interpolatePose(closed, open, 1)).toEqual(open);
     // Sem deslocamento de nenhum lado, a pose não ganha um.
     expect(interpolatePose(poseForView(FRONTAL, 1.6), poseForView(THREE_QUARTER, 1.6), 0.5).shift).toBeUndefined();
+  });
+
+  describe("com o seletor de peça aberto ao lado do painel de peças", () => {
+    /** A coluna do seletor (340 px) soma ao painel de peças: sobram 372 px de palco em 1280. */
+    const WITH_PICKER = { ...PANELS, left: 300 + 340 };
+    const pickerFree = { left: 640, right: 1280 - 268 };
+    const deskCorners: Vec3[] = [-1, 1].flatMap((sx) =>
+      [-1, 1].map((sz): Vec3 => [
+        (sx * DESK_LAYOUTS.desk_120.top.width) / 2,
+        DESK_TOP_Y,
+        (sz * DESK_LAYOUTS.desk_120.top.depth) / 2,
+      ]),
+    );
+
+    it.each(ALL_VIEWS)("na vista $id, o alvo anda para o centro do palco que sobra", (cameraView) => {
+      const point = projectToScreen(cameraView.target, stageCamera(cameraView, WITH_PICKER), size);
+      expect(point.x).toBeCloseTo((pickerFree.left + pickerFree.right) / 2, -0.5);
+      expect(point.y).toBeCloseTo(freeCenter.y, -0.5);
+    });
+
+    it.each(ALL_VIEWS)("na vista $id, o tampo inteiro cabe no palco que sobra sem ficar minúsculo", (cameraView) => {
+      const camera = stageCamera(cameraView, WITH_PICKER);
+      const xs = deskCorners.map((corner) => projectToScreen(corner, camera, size).x);
+      expect(Math.min(...xs)).toBeGreaterThanOrEqual(pickerFree.left);
+      expect(Math.max(...xs)).toBeLessThanOrEqual(pickerFree.right);
+      // O tampo ocupa ao menos metade da largura que sobra.
+      expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan((pickerFree.right - pickerFree.left) / 2);
+    });
+
+    it("abrir e fechar a coluna anda o deslocamento e o campo juntos, sem pulo", () => {
+      const closed = poseInStage(THREE_QUARTER, size, PANELS);
+      const open = poseInStage(THREE_QUARTER, size, WITH_PICKER);
+      expect(open.shift!.x).toBeGreaterThan(closed.shift!.x);
+      expect(open.fov).toBeGreaterThan(closed.fov);
+      expect(interpolatePose(closed, open, 0)).toEqual(closed);
+      expect(interpolatePose(closed, open, 1)).toEqual(open);
+    });
   });
 
   it("timedProgress segue a duração e a curva, e para em 1", () => {

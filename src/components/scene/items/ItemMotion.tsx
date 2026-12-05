@@ -1,6 +1,6 @@
 "use client";
 
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useLayoutEffect, useRef, type Ref } from "react";
 import type { Group } from "three";
 import type { Vec3 } from "@/lib/scene/anchors";
@@ -33,12 +33,21 @@ const MIN_SCALE = 1e-3;
  */
 const ITEM_MOTION_PRIORITY = -0.75;
 
+/** O que a peça faz com o ponteiro, no editor. */
+export interface ItemPointer {
+  onSelect: (item: AssembledItem) => void;
+  /** O ponteiro entrou ou saiu da peça (pela chave da montagem). */
+  onHoverChange: (key: string, hovered: boolean) => void;
+}
+
 interface ItemMotionProps {
   entry: ItemEntry;
   /** A última montagem veio de quem edita: peça que muda de lugar desliza. */
   animateMoves: boolean;
   /** A peça terminou de sair e pode deixar a cena. */
   onExited: (id: string) => void;
+  /** Editor: a peça é clicável. Sem ele, não reage ao ponteiro. */
+  pointer?: ItemPointer;
 }
 
 /**
@@ -46,7 +55,7 @@ interface ItemMotionProps {
  * e o deslize quando muda de lugar. Com `frameloop="demand"`, pede um quadro
  * por vez só enquanto algo anda e para no fim.
  */
-export function ItemMotion({ entry, animateMoves, onExited }: ItemMotionProps) {
+export function ItemMotion({ entry, animateMoves, onExited, pointer }: ItemMotionProps) {
   const { id, item, motion } = entry;
   const { slot } = item;
   const [x, y, z] = item.position;
@@ -117,7 +126,7 @@ export function ItemMotion({ entry, animateMoves, onExited }: ItemMotionProps) {
     if (moving) invalidate();
   }, ITEM_MOTION_PRIORITY);
 
-  return <PlacedItem item={item} motionRef={motionRef} />;
+  return <PlacedItem item={item} motionRef={motionRef} pointer={pointer} />;
 }
 
 function applyMotion(group: Group | null, pose: ItemPose, offset: Vec3): void {
@@ -131,12 +140,28 @@ interface PlacedItemProps {
   item: AssembledItem;
   /** Grupo entre o lugar e o giro, que a animação move e escala. */
   motionRef?: Ref<Group>;
+  pointer?: ItemPointer;
 }
 
-/** A peça no lugar e no giro da montagem; o gabinete com a GPU vem espelhado em X. */
-export function PlacedItem({ item, motionRef }: PlacedItemProps) {
+/**
+ * A peça no lugar e no giro da montagem; o gabinete com a GPU vem espelhado
+ * em X. Clicável, o clique e o ponteiro param nela: a parede e o que está
+ * atrás não recebem.
+ */
+export function PlacedItem({ item, motionRef, pointer }: PlacedItemProps) {
+  const handlers = pointer && {
+    onClick: (event: ThreeEvent<MouseEvent>) => {
+      event.stopPropagation();
+      pointer.onSelect(item);
+    },
+    onPointerOver: (event: ThreeEvent<PointerEvent>) => {
+      event.stopPropagation();
+      pointer.onHoverChange(item.key, true);
+    },
+    onPointerOut: () => pointer.onHoverChange(item.key, false),
+  };
   return (
-    <group position={item.position}>
+    <group position={item.position} {...handlers}>
       <group ref={motionRef}>
         <group rotation-y={item.rotationY} scale={item.mirrorX ? MIRROR_X : UNIT_SCALE}>
           <ItemBodyView body={item.body} />

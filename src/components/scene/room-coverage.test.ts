@@ -64,7 +64,7 @@ interface StageLayout {
 /**
  * O editor com a interface por cima, com os tamanhos do `globals.css`:
  * janelas da mesa (900 a 2560 px de largura) com os painéis abertos e
- * escondidos; celular, tablet em pé e celular deitado com a gaveta recolhida
+ * escondidos e com o seletor de peça aberto ao lado; celular, tablet em pé e celular deitado com a gaveta recolhida
  * e aberta; com e sem o aviso de cópia.
  */
 function stageLayouts(): StageLayout[] {
@@ -91,6 +91,7 @@ function stageLayouts(): StageLayout[] {
         footer: FOOTER.desk,
         leftPanel: tokenPx("--panel-left-width", size.height, wide),
         rightPanel: tokenPx("--panel-right-width", size.height, wide),
+        picker: tokenPx("--picker-width", size.height),
         drawerPeek: 0,
         drawerOpen: 0,
       };
@@ -101,6 +102,11 @@ function stageLayouts(): StageLayout[] {
           insets: stageInsets(sizes, { drawerMode: false, panelsOpen, drawerOpen: false }),
         });
       }
+      layouts.push({
+        name: `${size.width}×${size.height} com o seletor de peça${notice ? " e aviso" : ""}`,
+        size,
+        insets: stageInsets(sizes, { drawerMode: false, panelsOpen: true, drawerOpen: false, pickerOpen: true }),
+      });
     }
     for (const size of drawer) {
       const sizes = {
@@ -109,6 +115,7 @@ function stageLayouts(): StageLayout[] {
         footer: FOOTER.drawer,
         leftPanel: 0,
         rightPanel: 0,
+        picker: 0,
         drawerPeek: tokenPx("--drawer-peek", size.height),
         drawerOpen: tokenPx("--drawer-open", size.height),
       };

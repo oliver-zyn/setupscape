@@ -23,6 +23,8 @@ export interface ChromeSizes {
   footer: number;
   leftPanel: number;
   rightPanel: number;
+  /** Coluna do seletor de peça, ao lado do painel de peças; 0 onde não há coluna. */
+  picker: number;
   /** Gaveta recolhida: só a alça e as abas. */
   drawerPeek: number;
   /** Gaveta aberta. */
@@ -35,6 +37,7 @@ export const NO_CHROME: ChromeSizes = {
   footer: 0,
   leftPanel: 0,
   rightPanel: 0,
+  picker: 0,
   drawerPeek: 0,
   drawerOpen: 0,
 };
@@ -65,6 +68,17 @@ export interface ShellLayout {
   panelsOpen: boolean;
   /** Gaveta aberta (só no modo gaveta). */
   drawerOpen: boolean;
+  /** Um seletor de peça aberto na coluna ao lado do painel de peças (só no editor). */
+  pickerOpen?: boolean;
+}
+
+/**
+ * A coluna do seletor de peça tira espaço do palco: no computador, com os
+ * painéis à mostra e um seletor aberto. No celular, o seletor ocupa a própria
+ * gaveta, que já entra na conta pela altura dela.
+ */
+export function pickerColumnShown(layout: ShellLayout): boolean {
+  return !layout.drawerMode && layout.panelsOpen && layout.pickerOpen === true;
 }
 
 /** As faixas do canvas cobertas pela interface no estado dado. */
@@ -75,12 +89,32 @@ export function stageInsets(sizes: ChromeSizes, layout: ShellLayout): StageInset
     return { top, right: 0, bottom: drawer + sizes.footer, left: 0 };
   }
   const sides = layout.panelsOpen;
+  const picker = pickerColumnShown(layout) ? sizes.picker : 0;
   return {
     top,
     right: sides ? sizes.rightPanel : 0,
     bottom: sizes.footer,
-    left: sides ? sizes.leftPanel : 0,
+    left: sides ? sizes.leftPanel + picker : 0,
   };
+}
+
+/**
+ * A coluna do seletor abriu ou fechou com os painéis parados: a câmera
+ * recentra no passo da coluna. Se os painéis abriram ou fecharam junto (um
+ * marcador da cena com os painéis escondidos, esconder os painéis com o
+ * seletor aberto), a transição é a deles; no celular, a coluna não muda o
+ * palco. Sem troca, `null`.
+ */
+export function pickerColumnChange(before: ShellLayout, after: ShellLayout): "abriu" | "fechou" | null {
+  if (before.drawerMode !== after.drawerMode || before.panelsOpen !== after.panelsOpen) {
+    return null;
+  }
+  const was = pickerColumnShown(before);
+  const is = pickerColumnShown(after);
+  if (was === is) {
+    return null;
+  }
+  return is ? "abriu" : "fechou";
 }
 
 export function sameInsets(a: StageInsets, b: StageInsets): boolean {
@@ -98,14 +132,30 @@ export interface StageSize {
 
 /** O retângulo livre do canvas, em px; nunca menor que um quarto de cada lado. */
 export function freeArea(size: StageSize, insets: StageInsets) {
-  const width = Math.max(size.width - insets.left - insets.right, size.width * MIN_FREE_SHARE);
-  const height = Math.max(size.height - insets.top - insets.bottom, size.height * MIN_FREE_SHARE);
+  const horizontal = freeSpan(size.width, insets.left, insets.right);
+  const vertical = freeSpan(size.height, insets.top, insets.bottom);
   return {
-    width,
-    height,
-    centerX: insets.left + (size.width - insets.left - insets.right) / 2,
-    centerY: insets.top + (size.height - insets.top - insets.bottom) / 2,
+    width: horizontal.length,
+    height: vertical.length,
+    centerX: horizontal.center,
+    centerY: vertical.center,
   };
+}
+
+/**
+ * O trecho livre de um lado do canvas, entre as faixas das duas pontas. Se
+ * sobrar menos que `MIN_FREE_SHARE` (a coluna do seletor numa janela
+ * estreita), ele cresce até esse mínimo por baixo da faixa mais larga e fica
+ * encostado na mais estreita, sem sair do canvas.
+ */
+function freeSpan(length: number, start: number, end: number): { length: number; center: number } {
+  const free = length - start - end;
+  const least = length * MIN_FREE_SHARE;
+  if (free >= least) {
+    return { length: free, center: start + free / 2 };
+  }
+  const center = start >= end ? length - end - least / 2 : start + least / 2;
+  return { length: least, center: Math.min(Math.max(center, least / 2), length - least / 2) };
 }
 
 /**

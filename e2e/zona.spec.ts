@@ -1,6 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { QUALITY_KEY, openPanel, partPicker, sceneRegion, scenePanel, setupPanel } from "./helpers";
+import {
+  QUALITY_KEY,
+  expectPickerFromScene,
+  openPanel,
+  partPicker,
+  sceneRegion,
+  scenePanel,
+  setupPanel,
+} from "./helpers";
 
 /** A casca do editor: o elemento com a zona (`data-accent`) que envolve o cabeçalho. */
 function shell(page: Page): Locator {
@@ -55,6 +63,10 @@ test.describe("luz por zona no editor", () => {
 
     const marker = sceneRegion(page).getByRole("button", { name: "Adicionar monitor", exact: true });
     await (isMobile ? marker.tap() : marker.click());
+    await expectZone(page, "monitor");
+    // O marcador abre também o seletor do monitor, que no celular cobre o painel na gaveta: Esc o fecha.
+    await expectPickerFromScene(page);
+    await page.keyboard.press("Escape");
     await expectZone(page, "monitor");
     // No celular, com o grupo aberto, a lista fica escondida: a linha é achada mesmo assim.
     const row = setupPanel(page).getByRole("button", { name: "Monitor", exact: true, includeHidden: true });

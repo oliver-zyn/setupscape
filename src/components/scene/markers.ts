@@ -312,14 +312,14 @@ export function isMarkerActive(
   );
 }
 
-/** Entrar põe o grupo em destaque; sair só limpa se o destaque ainda era dele. */
-export function nextHighlight(
-  current: SlotGroupId | null,
-  groupId: SlotGroupId,
+/** Entrar põe o grupo (ou a peça) em destaque; sair só limpa se o destaque ainda era dele. */
+export function nextHighlight<Id extends string>(
+  current: Id | null,
+  id: Id,
   entering: boolean,
-): SlotGroupId | null {
+): Id | null {
   if (entering) {
-    return groupId;
+    return id;
   }
-  return current === groupId ? null : current;
+  return current === id ? null : current;
 }

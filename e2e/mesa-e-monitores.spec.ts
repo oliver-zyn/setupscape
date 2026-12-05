@@ -1,11 +1,11 @@
 import { expect, test } from "./fixtures";
 import {
   filledMarkerNames,
+  openGroupByMarker,
   openPanel,
   partsList,
   pickProduct,
   saveSetup,
-  sceneRegion,
   setupPanel,
   waitForSceneDrawn,
 } from "./helpers";
@@ -93,7 +93,7 @@ test.describe("mesa e monitores", () => {
     await page.getByRole("link", { name: "Montar o meu" }).click();
     await page.waitForURL(/\/\?base=/);
     await waitForSceneDrawn(page);
-    await sceneRegion(page).getByRole("button", { name: /^Monitor: / }).click();
+    await openGroupByMarker(page, /^Monitor: /);
     await expect(
       setupPanel(page).getByRole("group", { name: "Orientação do monitor 2" }).getByRole("radio", { name: "Retrato" }),
     ).toBeChecked();
@@ -131,7 +131,7 @@ test.describe("mesa e monitores", () => {
     await expect.poll(monitorMarker).toMatch(/^Monitor: (?!2×).*Predator X45/);
     await waitForSceneDrawn(page);
 
-    await sceneRegion(page).getByRole("button", { name: /^Monitor: / }).click();
+    await openGroupByMarker(page, /^Monitor: /);
     await expect(panel.getByRole("region", { name: "Monitor 2", exact: true })).toContainText(SECOND_HIDDEN_CARD);
 
     await saveSetup(page);

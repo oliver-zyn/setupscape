@@ -297,18 +297,41 @@ interface PickOptions {
   query?: string;
 }
 
+/** Abaixo desta largura, os painéis viram a gaveta (`BREAKPOINTS.desk` do site). */
+const DRAWER_BELOW = 900;
+
+/**
+ * Espera o seletor aberto por um clique na cena com o foco dentro: na busca,
+ * no computador; no título, na gaveta do celular (o teclado virtual não sobe
+ * sobre a cena). Esc fecha de qualquer um dos dois.
+ */
+export async function expectPickerFromScene(page: Page): Promise<void> {
+  const picker = page.getByRole("region").filter({ has: page.getByRole("searchbox") });
+  const drawer = (page.viewportSize()?.width ?? DRAWER_BELOW) < DRAWER_BELOW;
+  await expect(drawer ? picker.getByRole("heading").first() : picker.getByRole("searchbox")).toBeFocused();
+}
+
 /**
  * Escolhe uma peça pelo painel, como uma pessoa faria: marcador, "Escolher",
- * busca no seletor e primeiro resultado. Devolve o nome da peça mostrado no
- * cartão.
+ * busca no seletor e primeiro resultado. O marcador já abre o seletor da
+ * primeira peça do grupo; se a peça é outra (o mouse em "Teclado e mouse"),
+ * Esc fecha aquele e o botão do cartão abre o dela. Devolve o nome da peça
+ * mostrado no cartão.
  */
 export async function pickProduct(page: Page, options: PickOptions): Promise<string> {
+  const card = setupPanel(page).getByRole("region", { name: options.card, exact: true });
+  const picker = partPicker(page, options.chooser);
   if (options.marker) {
     await sceneRegion(page).getByRole("button", { name: options.marker, exact: true }).click();
+    await expectPickerFromScene(page);
+    if (!(await picker.isVisible())) {
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("searchbox")).toHaveCount(0);
+    }
   }
-  const card = setupPanel(page).getByRole("region", { name: options.card, exact: true });
-  await card.getByRole("button", { name: options.chooser, exact: true }).click();
-  const picker = partPicker(page, options.chooser);
+  if (!(await picker.isVisible())) {
+    await card.getByRole("button", { name: options.chooser, exact: true }).click();
+  }
   if (options.query) {
     await picker.getByRole("searchbox").fill(options.query);
     await expect(firstResult(picker)).toContainText(options.query, { ignoreCase: true });
@@ -320,6 +343,18 @@ export async function pickProduct(page: Page, options: PickOptions): Promise<str
   const name = card.getByRole("paragraph").first();
   await expect(name).not.toHaveText("Nenhuma peça escolhida.");
   return (await name.innerText()).trim();
+}
+
+/**
+ * Abre um grupo pelo marcador da cena e fecha (Esc) o seletor que abre junto:
+ * fica o grupo no painel (no celular, o seletor cobria o painel na gaveta).
+ */
+export async function openGroupByMarker(page: Page, marker: string | RegExp): Promise<void> {
+  const name = typeof marker === "string" ? { name: marker, exact: true } : { name: marker };
+  await sceneRegion(page).getByRole("button", name).click();
+  await expectPickerFromScene(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
 }
 
 /** Nomes dos marcadores de slot cheio ("Monitor: LG ..."), na ordem da cena. */

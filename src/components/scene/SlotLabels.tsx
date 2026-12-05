@@ -72,7 +72,8 @@ interface SlotLabelsProps {
   isActive: (groupId: SlotGroupId) => boolean;
   onHoverChange: (groupId: SlotGroupId, hovered: boolean) => void;
   onFocusChange: (groupId: SlotGroupId, focused: boolean) => void;
-  onSelect: (groupId: SlotGroupId) => void;
+  /** O rótulo clicado vai junto: recebe o foco de volta quando o seletor fecha. */
+  onSelect: (groupId: SlotGroupId, opener: HTMLElement) => void;
 }
 
 /**
@@ -170,7 +171,8 @@ export function SlotLabels({
           }
           const end = { x: spot.x + shift.x, y: spot.y + shift.y };
           return (
-            <g key={marker.groupId} data-active={active}>
+            // O começo da haste é o encaixe projetado pela câmera: os testes de ponta a ponta o leem.
+            <g key={marker.groupId} data-active={active} data-testid={`haste-${marker.groupId}`}>
               <line className={styles.leaderShade} x1={base.x} y1={base.y} x2={end.x} y2={end.y} />
               <line className={styles.leader} x1={base.x} y1={base.y} x2={end.x} y2={end.y} />
             </g>
@@ -197,7 +199,7 @@ export function SlotLabels({
             aria-label={accessibleNames.get(groupId)}
             aria-current={groupId === selectedGroup ? "true" : undefined}
             aria-controls={panelId}
-            onClick={() => onSelect(groupId)}
+            onClick={(event) => onSelect(groupId, event.currentTarget)}
             onPointerEnter={() => onHoverChange(groupId, true)}
             onPointerLeave={() => onHoverChange(groupId, false)}
             onFocus={handleFocus}

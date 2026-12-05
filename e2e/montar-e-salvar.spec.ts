@@ -79,9 +79,9 @@ test.describe("montar um setup do zero", () => {
       query: "RTX 4070",
     });
 
+    // O marcador abre o grupo e, junto, o seletor dos extras.
     await sceneRegion(page).getByRole("button", { name: "Adicionar extra", exact: true }).click();
     const extras = panel.getByRole("region", { name: "Extras", exact: true });
-    await extras.getByRole("button", { name: "Adicionar extra", exact: true }).click();
     const extraSearch = partPicker(page, "Adicionar extra");
     await extraSearch.getByRole("tab", { name: "Planta" }).click();
     const plant = extraSearch.getByRole("tabpanel", { name: "Planta" }).getByRole("list").getByRole("button").first();

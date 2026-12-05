@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { pickProduct, saveSetup, sceneRegion, setupPanel, waitForSceneDrawn } from "./helpers";
+import { openGroupByMarker, pickProduct, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
 
 /** Um teclado que o catálogo infere como completo. */
 const KEYBOARD = {
@@ -44,7 +44,7 @@ test.describe("formato do teclado", () => {
     await page.waitForURL(/\/\?base=/);
     await waitForSceneDrawn(page);
 
-    await sceneRegion(page).getByRole("button", { name: /^Teclado e mouse: / }).click();
+    await openGroupByMarker(page, /^Teclado e mouse: /);
     const reopened = formatGroup(page);
     await expect(reopened.getByRole("radio", { name: "60%", exact: true })).toBeChecked();
     await expect(reopened.getByRole("radio", { name: "Auto: completo", exact: true })).not.toBeChecked();

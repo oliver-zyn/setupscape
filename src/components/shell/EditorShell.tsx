@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useId,
   useMemo,
   useRef,
@@ -10,6 +11,13 @@ import {
   type RefObject,
 } from "react";
 import { ModelManifestContext } from "@/components/panel/manifest-context";
+import { PartPickerProvider, usePartPickerState } from "@/components/panel/PartPicker";
+import {
+  pickerOfGroup,
+  pickerOfItem,
+  sceneOpenFocus,
+  type PickerTarget,
+} from "@/components/panel/picker-keys";
 import { ScenePanel } from "@/components/panel/ScenePanel";
 import { useSceneProducts } from "@/components/panel/useSceneProducts";
 import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "@/components/scene/camera";
@@ -24,6 +32,7 @@ import { SaveSetupPopover } from "@/components/share/SaveSetupPopover";
 import { HeaderBar } from "@/components/ui/HeaderBar";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import type { AssembledItem } from "@/lib/scene/assembly";
 import type { SlotGroupId } from "@/lib/scene/slots";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { BaseScene } from "@/lib/setups/shared-setup";
@@ -32,7 +41,12 @@ import { MEDIA } from "@/lib/ui/breakpoints";
 import { readMotionTiming, type MotionTiming } from "@/lib/ui/motion-tokens";
 import { panelShown, type PanelsLayout, type PanelTab } from "@/lib/ui/panel-visibility";
 import { panelsCookie, panelsStateOf, type PanelsState } from "@/lib/ui/panels";
-import { stageInsets, type StageFrame } from "@/lib/ui/stage-insets";
+import {
+  pickerColumnChange,
+  stageInsets,
+  type ShellLayout,
+  type StageFrame,
+} from "@/lib/ui/stage-insets";
 import { accentZone, type WorkArea } from "@/store/accent-zone";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { DrawerBar, DrawerTabPanel } from "./DrawerBar";
@@ -67,6 +81,11 @@ interface EditorShellProps {
  * A casca acende na zona de onde a pessoa está mexendo (`data-accent`, veja
  * `accentZone`): o grupo aberto, o `ambiente` no painel da cena ou o
  * `neutro`. Cabeçalho, popover de salvar, painéis e gaveta ficam dentro dela.
+ *
+ * O seletor de peça mora aqui (`usePartPickerState`): aberto na coluna ao
+ * lado do painel de peças, ele também tira espaço do palco, e a câmera
+ * recentra o setup no que sobra, no passo da coluna. Clicar numa peça ou num
+ * marcador da cena abre o grupo e o seletor dela.
  */
 export function EditorShell({
   initialPanels,
@@ -99,6 +118,11 @@ export function EditorShell({
   };
   /** A coluna do seletor de peça, ao lado do painel de peças (na gaveta, no lugar dele). */
   const [pickerHost, setPickerHost] = useState<HTMLDivElement | null>(null);
+  const picker = useRef<HTMLDivElement | null>(null);
+  const pickerRef = useCallback((element: HTMLDivElement | null) => {
+    picker.current = element;
+    setPickerHost(element);
+  }, []);
   const panelIds = { pecas: leftId, cena: rightId };
   const toggleRef = useRef<HTMLButtonElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
@@ -111,18 +135,37 @@ export function EditorShell({
   const drawerBar = useRef<HTMLDivElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
   const elements = useMemo<ChromeElements>(
-    () => ({ header, notice, footer, leftPanel, rightPanel, drawerBar, drawer }),
+    () => ({ header, notice, footer, leftPanel, rightPanel, picker, drawerBar, drawer }),
     [],
   );
 
+  const layout: PanelsLayout = { drawerMode, panelsOpen, drawerOpen, tab };
+  // Sem o painel de peças à mostra, sem coluna: o seletor aberto fecha.
+  const partPicker = usePartPickerState(panelShown(layout, "pecas") ? pickerHost : null);
+  const pickerOpen = partPicker.active !== null;
+  const shellLayout: ShellLayout = { drawerMode, panelsOpen, drawerOpen, pickerOpen };
+
+  // A coluna do seletor abriu ou fechou: a câmera vai junto, no passo dela.
+  const [seenLayout, setSeenLayout] = useState(shellLayout);
+  if (
+    seenLayout.drawerMode !== drawerMode ||
+    seenLayout.panelsOpen !== panelsOpen ||
+    seenLayout.pickerOpen !== pickerOpen
+  ) {
+    setSeenLayout(shellLayout);
+    const change = pickerColumnChange(seenLayout, shellLayout);
+    if (change !== null) {
+      setMotion(pickerMotion(change === "abriu"));
+    }
+  }
+
   const { sizes, framed } = useChromeSizes(elements, drawerMode);
   const insets = useMemo(
-    () => stageInsets(sizes, { drawerMode, panelsOpen, drawerOpen }),
-    [sizes, drawerMode, panelsOpen, drawerOpen],
+    () => stageInsets(sizes, { drawerMode, panelsOpen, drawerOpen, pickerOpen }),
+    [sizes, drawerMode, panelsOpen, drawerOpen, pickerOpen],
   );
   const frame = useMemo<StageFrame>(() => ({ insets, motion }), [insets, motion]);
   const expanded = drawerMode ? drawerOpen : panelsOpen;
-  const layout: PanelsLayout = { drawerMode, panelsOpen, drawerOpen, tab };
   const zone = accentZone({
     group: selectedGroup,
     area,
@@ -162,9 +205,15 @@ export function EditorShell({
     }
   }
 
-  /** Marcador clicado: o grupo abre no painel de peças, que aparece se estava escondido. */
-  function showGroup(groupId: SlotGroupId) {
-    selectGroup(groupId);
+  /**
+   * Clique na cena: o grupo abre no painel de peças, que aparece se estava
+   * escondido, e o seletor da peça abre na coluna ao lado (na gaveta, no
+   * lugar do painel, com o foco no título: sem teclado virtual sobre a cena).
+   * Esc ou "Fechar" devolvem o foco a quem abriu (o rótulo do marcador) ou,
+   * sem ele (o disco ou a peça 3D), ao botão do cartão.
+   */
+  function openFromScene({ group, key }: PickerTarget, opener: HTMLElement | null) {
+    selectGroup(group);
     setArea("pecas");
     if (drawerMode) {
       setTab("pecas");
@@ -174,6 +223,7 @@ export function EditorShell({
     } else if (!panelsOpen) {
       setPanels(true);
     }
+    partPicker.open(key, opener, sceneOpenFocus(drawerMode));
   }
 
   function chooseTab(next: PanelTab) {
@@ -236,8 +286,11 @@ export function EditorShell({
                   manifest={manifest}
                   selectedGroup={selectedGroup}
                   frame={frame}
-                  panelId={leftId}
-                  onSlotSelect={showGroup}
+                  panelId={`${leftId} ${pickerId}`}
+                  onSlotSelect={(groupId: SlotGroupId, opener: HTMLElement | null) =>
+                    openFromScene(pickerOfGroup(groupId), opener)
+                  }
+                  onItemSelect={(item: AssembledItem) => openFromScene(pickerOfItem(item), null)}
                   onReady={onReady}
                   waiting={products.status === "loading"}
                 />
@@ -266,17 +319,14 @@ export function EditorShell({
           >
             <DrawerTabPanel ids={tabIds.pecas} inDrawer={drawerMode}>
               <ModelManifestContext value={manifest}>
-                {/* Sem o painel de peças à mostra, sem coluna: o seletor aberto fecha. */}
-                <SlotPanel
-                  selectedGroup={selectedGroup}
-                  products={products}
-                  pickerHost={panelShown(layout, "pecas") ? pickerHost : null}
-                />
+                <PartPickerProvider picker={partPicker}>
+                  <SlotPanel selectedGroup={selectedGroup} products={products} />
+                </PartPickerProvider>
               </ModelManifestContext>
             </DrawerTabPanel>
           </aside>
           {/* O seletor de peça aberto chega aqui por portal; vazia, a coluna não aparece. */}
-          <div ref={setPickerHost} id={pickerId} className={styles.picker} />
+          <div ref={pickerRef} id={pickerId} className={styles.picker} />
           <aside
             ref={rightPanel}
             id={rightId}
@@ -305,6 +355,18 @@ function panelMotion(open: boolean): MotionTiming | null {
   return readMotionTiming(
     getComputedStyle(document.documentElement),
     "--dur-panel",
+    open ? "--ease-out" : "--ease-in",
+  );
+}
+
+/**
+ * A coluna do seletor entra (`--ease-out`) ou sai (`--ease-in`) em
+ * `--dur-base`, como a animação dela no CSS: a câmera recentra no mesmo passo.
+ */
+function pickerMotion(open: boolean): MotionTiming | null {
+  return readMotionTiming(
+    getComputedStyle(document.documentElement),
+    "--dur-base",
     open ? "--ease-out" : "--ease-in",
   );
 }

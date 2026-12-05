@@ -168,8 +168,9 @@
   /*
    * O seletor abre como coluna de vidro forte ao lado do painel de peças,
    * sobre o palco (não é modal: a cena continua à mostra). Com ele aberto, o
-   * rodapé, o aviso e as mensagens da cena se afastam dele; a câmera não se
-   * desloca (a coluna é passageira). Escondendo os painéis, ele sai junto.
+   * rodapé, o aviso e as mensagens da cena se afastam dele, e a câmera
+   * recentra o setup no palco que sobra, no passo da coluna (`--dur-base`).
+   * Escondendo os painéis, ele sai junto.
    */
   .picker {
     position: absolute;

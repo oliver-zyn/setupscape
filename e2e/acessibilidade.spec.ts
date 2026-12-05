@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { sceneRegion, setupPanel, waitForSceneDrawn } from "./helpers";
+import { expectPickerFromScene, sceneRegion, setupPanel, waitForSceneDrawn } from "./helpers";
 
 const MAX_TABS = 30;
 
@@ -8,7 +8,9 @@ function escapeRegExp(text: string): string {
 }
 
 test.describe("acessibilidade básica", () => {
-  test("o editor chega por teclado ao primeiro marcador e abre o painel com Enter", async ({ page }) => {
+  test("o editor chega por teclado ao primeiro marcador, abre o grupo e o seletor com Enter e volta com Esc", async ({
+    page,
+  }) => {
     await page.goto("/");
     await waitForSceneDrawn(page);
     const firstMarker = sceneRegion(page).getByRole("button", { name: /^Adicionar / }).first();
@@ -26,6 +28,10 @@ test.describe("acessibilidade básica", () => {
       .replace(/^Adicionar /, "")
       .trim();
     await page.keyboard.press("Enter");
+    // O seletor da primeira peça do grupo abre com o foco dentro; Esc o fecha e devolve o foco ao marcador.
+    await expectPickerFromScene(page);
+    await page.keyboard.press("Escape");
+    await expect(firstMarker).toBeFocused();
     const status = setupPanel(page).getByRole("status").first();
     await expect(status).toHaveText(new RegExp(`Painel mostrando: ${escapeRegExp(group)}`, "i"));
   });

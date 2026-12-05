@@ -10,27 +10,10 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import type { ColorableSlotId, PcPartKey } from "@/lib/scene/edit";
-import type { MonitorIndex } from "@/lib/scene/monitors";
 import type { SlotGroupId } from "@/lib/scene/slots";
 import { zoneOfGroup, type AccentZone } from "@/store/accent-zone";
 import { useSceneStore, useSceneStoreApi } from "@/store/SceneStoreProvider";
-
-/** Quem escolhe peça no painel: um slot, um monitor, uma peça do PC ou os extras. */
-export type PickerKey =
-  | `slot:${ColorableSlotId}`
-  | `monitor:${MonitorIndex}`
-  | `pc:${PcPartKey | "armazenamento"}`
-  | "extras";
-
-/** O que a linha de um grupo vazio abre direto: a primeira escolha do grupo. */
-export const FIRST_PICKER_OF_GROUP: Readonly<Record<SlotGroupId, PickerKey>> = {
-  pc: "slot:pc",
-  monitor: "monitor:0",
-  perifericos: "slot:teclado",
-  cadeira: "slot:cadeira",
-  extras: "extras",
-};
+import type { PickerFocus, PickerKey } from "./picker-keys";
 
 interface ActivePicker {
   key: PickerKey;
@@ -38,13 +21,16 @@ interface ActivePicker {
   group: SlotGroupId;
   /** A linha ou o botão que abriu: recebe o foco de volta. */
   opener: HTMLElement | null;
+  /** Para onde vai o foco ao abrir (veja `sceneOpenFocus`). */
+  focus: PickerFocus;
 }
 
-interface PartPickerContextValue {
+export interface PartPickerContextValue {
   /** A coluna onde o seletor aberto aparece (uma só, ao lado do painel de peças). */
   host: HTMLElement | null;
   active: ActivePicker | null;
-  open(key: PickerKey, opener: HTMLElement | null): void;
+  /** Sem `focus`, o foco vai à busca. */
+  open(key: PickerKey, opener: HTMLElement | null, focus?: PickerFocus): void;
   close(): void;
 }
 
@@ -76,23 +62,19 @@ export function pickerStaysOpen(
   return host !== null && active.group === selectedGroup;
 }
 
-interface PartPickerProviderProps {
-  /**
-   * O elemento da coluna, posto pela casca do editor ao lado do painel de
-   * peças; `null` enquanto o painel de peças não está à mostra.
-   */
-  host: HTMLElement | null;
-  children: ReactNode;
-}
-
 /**
- * Um seletor de peça por vez. Quem escolhe (um cartão do painel) abre o seu
- * e o desenha na coluna (`host`) com um portal: a busca fica ao lado do
- * painel, sobre o palco, e o cartão continua à mostra. Trocar de grupo (outra
- * linha, um marcador, "Fechar grupo") fecha o seletor do grupo anterior, e
- * esconder o painel de peças também (veja `pickerStaysOpen`).
+ * Um seletor de peça por vez, na casca do editor: ela sabe se a coluna está
+ * aberta (a câmera abre espaço para ela) e abre o seletor da peça clicada na
+ * cena. Quem escolhe (um cartão do painel) abre o seu e o desenha na coluna
+ * (`host`) com um portal: a busca fica ao lado do painel, sobre o palco, e o
+ * cartão continua à mostra. Trocar de grupo (outra linha, um marcador,
+ * "Fechar grupo") fecha o seletor do grupo anterior, e esconder o painel de
+ * peças também (veja `pickerStaysOpen`).
+ *
+ * `host` é o elemento da coluna, posto pela casca ao lado do painel de peças;
+ * `null` enquanto o painel de peças não está à mostra.
  */
-export function PartPickerProvider({ host, children }: PartPickerProviderProps) {
+export function usePartPickerState(host: HTMLElement | null): PartPickerContextValue {
   const store = useSceneStoreApi();
   const selectedGroup = useSceneStore((state) => state.selectedGroup);
   const [active, setActive] = useState<ActivePicker | null>(null);
@@ -102,27 +84,41 @@ export function PartPickerProvider({ host, children }: PartPickerProviderProps) 
     setActive(null);
   }
 
-  const value = useMemo<PartPickerContextValue>(
+  return useMemo<PartPickerContextValue>(
     () => ({
       host,
       active,
-      open: (key, opener) => {
+      open: (key, opener, focus = "busca") => {
         const group = store.getState().selectedGroup;
         if (group !== null) {
-          setActive({ key, group, opener });
+          setActive({ key, group, opener, focus });
         }
       },
       close: () => setActive(null),
     }),
     [host, active, store],
   );
+}
 
-  return <PartPickerContext value={value}>{children}</PartPickerContext>;
+interface PartPickerProviderProps {
+  /** O estado da casca (`usePartPickerState`). */
+  picker: PartPickerContextValue;
+  children: ReactNode;
+}
+
+/** Leva o seletor da casca aos cartões do painel de peças. */
+export function PartPickerProvider({ picker, children }: PartPickerProviderProps) {
+  return <PartPickerContext value={picker}>{children}</PartPickerContext>;
 }
 
 /** Abre o seletor de um grupo pela linha dele (que recebe o foco de volta). */
 export function useOpenPicker(): PartPickerContextValue["open"] {
   return use(PartPickerContext).open;
+}
+
+/** Para onde vai o foco quando o seletor aberto aparece: a busca, ou o título. */
+export function usePickerOpenFocus(): PickerFocus {
+  return use(PartPickerContext).active?.focus ?? "busca";
 }
 
 /** Pedido de foco depois que o React aplica a mudança; um objeto novo a cada pedido. */

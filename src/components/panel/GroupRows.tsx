@@ -7,7 +7,8 @@ import { useSceneStore } from "@/store/SceneStoreProvider";
 import styles from "./GroupRows.module.css";
 import { listTarget } from "./list-keys";
 import { useSecondMonitorHidden } from "./monitor-fit";
-import { FIRST_PICKER_OF_GROUP, useOpenPicker } from "./PartPicker";
+import { useOpenPicker } from "./PartPicker";
+import { FIRST_PICKER_OF_GROUP } from "./picker-keys";
 import { describeRow, slotRows, type SlotRowModel } from "./slot-rows";
 
 interface GroupRowsProps {

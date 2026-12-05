@@ -26,7 +26,6 @@ function render(
       <SlotPanel
         selectedGroup={selectedGroup}
         products={{ status: "ready", error: null, retry: () => {} }}
-        pickerHost={null}
       />
     </SceneStoreProvider>,
   );

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useOptionalShareCard } from "@/components/share/ShareCardProvider";
 import type { ModelManifest } from "@/lib/models/manifest";
-import { assembleScene } from "@/lib/scene/assembly";
+import { assembleScene, type AssembledItem } from "@/lib/scene/assembly";
 import { resolveDeskModel } from "@/lib/scene/desks";
 import type { Scene } from "@/lib/scene/schema";
 import type { SlotGroupId } from "@/lib/scene/slots";
@@ -32,9 +32,12 @@ export interface EditableSceneProps {
   frame?: StageFrame;
   manifest: ModelManifest | null;
   selectedGroup: SlotGroupId | null;
-  /** Id do painel que mostra o grupo escolhido, para o `aria-controls`. */
+  /** Ids do painel que mostra o grupo escolhido e da coluna do seletor, para o `aria-controls`. */
   panelId: string;
-  onSlotSelect: (groupId: SlotGroupId) => void;
+  /** Marcador clicado: o rótulo vai junto, para receber o foco de volta; o disco 3D, não. */
+  onSlotSelect: (groupId: SlotGroupId, opener: HTMLElement | null) => void;
+  /** Peça clicada na cena. */
+  onItemSelect: (item: AssembledItem) => void;
   /** Primeiro quadro com a cena inteira (`SceneCanvas`): o palco tira o carregamento. */
   onReady?: () => void;
   /** Peças da cena ainda chegando do catálogo: a cena só aparece com elas. */
@@ -43,7 +46,8 @@ export interface EditableSceneProps {
 
 /**
  * A cena com a camada de edição por cima: discos, hastes e rótulos dos
- * slots, e nada mais sobre o palco (vista, luz e qualidade ficam no painel da
+ * slots, e as peças clicáveis (o ponteiro vira a mãozinha sobre elas). Nada
+ * mais sobre o palco (vista, luz e qualidade ficam no painel da
  * cena e no cabeçalho). As peças vêm do cache do store (o painel carrega as
  * da cena); peça ainda não carregada não aparece. Na qualidade Baixa, a
  * câmera recentraliza direto quando um painel abre ou fecha. Com o
@@ -58,6 +62,7 @@ export function EditableScene({
   selectedGroup,
   panelId,
   onSlotSelect,
+  onItemSelect,
   onReady,
   waiting,
 }: EditableSceneProps) {
@@ -109,6 +114,7 @@ export function EditableScene({
         onEffectsUnsupported={markEffectsFailed}
         manifest={manifest}
         items={assembled.items}
+        onItemSelect={onItemSelect}
         onReady={onReady}
         waiting={waiting}
       >
@@ -118,7 +124,7 @@ export function EditableScene({
             isActive={isActive}
             pointerOverSlot={hoveredGroup !== null}
             onHoverChange={handleHoverChange}
-            onSelect={onSlotSelect}
+            onSelect={(groupId) => onSlotSelect(groupId, null)}
           />
         </group>
         <LabelProjector markers={markers} onProject={setMarkerProjections} />

@@ -52,6 +52,8 @@ export interface SceneCanvasProps {
   manifest: ModelManifest | null;
   /** Peças escolhidas, montadas por `assembleScene` com o mesmo manifesto. */
   items: readonly AssembledItem[];
+  /** Editor: clicar numa peça a escolhe. Sem ele (link público), as peças não reagem ao ponteiro. */
+  onItemSelect?: (item: AssembledItem) => void;
   /**
    * Chamado uma vez, logo depois do primeiro quadro com a cena inteira (nada
    * baixando nem esperando o catálogo): até lá, o palco mostra o carregamento.
@@ -81,6 +83,7 @@ export function SceneCanvas({
   onEffectsUnsupported,
   manifest,
   items,
+  onItemSelect,
   onReady,
   waiting = false,
   children,
@@ -141,7 +144,7 @@ export function SceneCanvas({
         )}
         <Room model={roomModel} wallColor={scene.quarto.cor_parede} />
         <Desk layout={deskLayout} model={deskModel} frameColor={scene.mesa.cor} />
-        <SceneItems items={items} />
+        <SceneItems items={items} onSelect={onItemSelect} />
         <SceneEffects settings={quality.composer} composerRef={composerRef} bloomRef={bloomRef} />
         <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>
         {onReady && <ReadyProbe waiting={waiting} onReady={onReady} />}

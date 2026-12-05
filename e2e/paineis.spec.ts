@@ -214,7 +214,7 @@ test.describe("painéis do editor no computador", () => {
     await expect.poll(() => panelsCookie(page)).toBe("abertos");
   });
 
-  test("com os painéis escondidos, o marcador os mostra no grupo certo", async ({ page }) => {
+  test("com os painéis escondidos, o marcador os mostra no grupo certo, com o seletor ao lado", async ({ page }) => {
     await page.goto("/");
     await waitForSceneDrawn(page);
     await menuButton(page).click();
@@ -223,6 +223,7 @@ test.describe("painéis do editor no computador", () => {
     await sceneRegion(page).getByRole("button", { name: "Adicionar monitor", exact: true }).click();
     await expect(setupPanel(page)).toBeVisible();
     await expect(setupPanel(page).getByRole("region", { name: "Monitor", exact: true })).toBeVisible();
+    await expect(partPicker(page, "Escolher monitor").getByRole("searchbox")).toBeFocused();
   });
 });
 
@@ -318,7 +319,7 @@ test.describe("gaveta do editor no celular", () => {
     await expect(menu).toHaveAttribute("aria-expanded", "true");
   });
 
-  test("tocar num marcador abre a gaveta na aba Peças, no grupo certo", async ({ page }) => {
+  test("tocar num marcador abre a gaveta na aba Peças, no seletor do grupo certo", async ({ page }) => {
     await page.goto("/");
     await waitForSceneDrawn(page);
     // Começa na aba Cena, recolhida: o marcador precisa trazer a de peças.
@@ -329,6 +330,10 @@ test.describe("gaveta do editor no celular", () => {
     await sceneRegion(page).getByRole("button", { name: "Adicionar monitor", exact: true }).tap();
     await expect(drawerHandle(page)).toHaveAccessibleName("Recolher painel");
     await expect(page.getByRole("tab", { name: "Peças" })).toHaveAttribute("aria-selected", "true");
+    // O seletor ocupa a gaveta no lugar do painel; fechá-lo mostra o grupo.
+    const picker = partPicker(page, "Escolher monitor");
+    await expect(picker).toBeVisible();
+    await picker.getByRole("button", { name: "Fechar", exact: true }).tap();
     await expect(setupPanel(page)).toBeVisible();
     await expect(setupPanel(page).getByRole("region", { name: "Monitor", exact: true })).toBeVisible();
     await expect(setupPanel(page).getByRole("status").first()).toHaveText(/Painel mostrando: monitor/i);
