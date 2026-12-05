@@ -63,6 +63,15 @@ describe("isSameOriginRequest", () => {
     ).toBe(false);
   });
 
+  it("sem Origin, com Referer do próprio site: recusa (o Referer não substitui o Origin)", () => {
+    const headers = request({
+      host: "setupscape.example",
+      referer: `${APP_URL}/entrar`,
+      "sec-fetch-site": "same-origin",
+    });
+    expect(isSameOriginRequest(headers, WITH_APP_URL)).toBe(false);
+  });
+
   it.each(["cross-site", "same-site", "none", ""])(
     "Sec-Fetch-Site %j: recusa, mesmo com Origin certo",
     (site) => {

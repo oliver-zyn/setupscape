@@ -8,6 +8,8 @@ interface CookieRecord {
 }
 
 const jar = vi.hoisted(() => new Map<string, CookieRecord>());
+/** O que cada `cookies().delete` recebeu: só o nome ou o objeto com Secure e Path. */
+const deletions = vi.hoisted(() => [] as Record<string, unknown>[]);
 
 /** Cabeçalhos do POST da action: por padrão, um clique na própria página do site. */
 const request = vi.hoisted(() => ({ headers: {} as Record<string, string> }));
@@ -24,8 +26,10 @@ vi.mock("next/headers", () => ({
     set: (name: string, value: string, options?: Record<string, unknown>) => {
       jar.set(name, { value, options });
     },
-    delete: (name: string) => {
-      jar.delete(name);
+    delete: (cookie: string | { name: string }) => {
+      const deletion = typeof cookie === "string" ? { name: cookie } : cookie;
+      deletions.push(deletion);
+      jar.delete(deletion.name);
     },
   }),
 }));
@@ -57,6 +61,8 @@ const { createEmptyScene } = await import("@/lib/scene/schema");
 
 const ADAPTERS_KEY = Symbol.for("setupscape.adapters");
 const EDIT_PREFIX = "setupscape_edicao_";
+/** Em produção com APP_URL https, o cookie de edição ganha `__Host-` (T76). */
+const HOST_EDIT_PREFIX = `__Host-${EDIT_PREFIX}`;
 const SAME_ORIGIN_POST = {
   host: "localhost:3000",
   origin: "http://localhost:3000",
@@ -119,6 +125,7 @@ beforeEach(async () => {
   vi.stubEnv("DATA_DIR", path.relative(process.cwd(), dir));
   resetAdapters();
   jar.clear();
+  deletions.length = 0;
   request.headers = { ...SAME_ORIGIN_POST };
 });
 
@@ -214,6 +221,30 @@ describe("saveSetupAction sem sessão", () => {
     for (const name of old) jar.set(name, { value: "s".repeat(43) });
     const slug = await saveAndGetSlug();
     expect(editCookies().map(([name]) => name)).toEqual([...old, `${EDIT_PREFIX}${slug}`]);
+  });
+
+  it("em produção com APP_URL https: cookie __Host-, e o limite de 20 apaga com Secure e Path=/ (T76)", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_URL", "https://setupscape.example");
+    const old = Array.from(
+      { length: 20 },
+      (_, index) => `${HOST_EDIT_PREFIX}Old${String(index).padStart(7, "0")}`,
+    );
+    for (const name of old) jar.set(name, { value: "s".repeat(43) });
+    // Sem o prefixo, não é deste ambiente: não conta no limite nem sai.
+    jar.set(`${EDIT_PREFIX}Legado0000`, { value: "s".repeat(43) });
+
+    const slug = await saveAndGetSlug();
+    const names = [...jar.keys()].filter((name) => name.startsWith(HOST_EDIT_PREFIX));
+    expect(names).toEqual([...old.slice(1), `${HOST_EDIT_PREFIX}${slug}`]);
+    expect(deletions).toEqual([{ name: old[0], path: "/", secure: true }]);
+    expect(jar.get(`${HOST_EDIT_PREFIX}${slug}`)?.options).toMatchObject({
+      secure: true,
+      httpOnly: true,
+      path: "/",
+    });
+    expect(jar.has(`${EDIT_PREFIX}Legado0000`)).toBe(true);
+    expect(jar.has(`${EDIT_PREFIX}${slug}`)).toBe(false);
   });
 });
 
@@ -436,6 +467,22 @@ describe("claimSetupAction", () => {
     expect(jar.get(cookie)?.value).toBe(secret);
     expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
     expect((await getSetupRepository().listByOwner(userId)).total).toBe(0);
+  });
+
+  it("em produção com APP_URL https: lê o cookie __Host- e o apaga com Secure e Path=/ (T76)", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("APP_URL", "https://setupscape.example");
+    const slug = await saveAndGetSlug();
+    const cookie = `${HOST_EDIT_PREFIX}${slug}`;
+    expect(jar.has(cookie)).toBe(true);
+    const user = await getUserRepository().findOrCreateByEmail("dono@example.com");
+    const session = await getSessionRepository().create(user.id);
+    jar.set(`__Host-${SESSION_COOKIE_NAME}`, { value: session.token });
+
+    expect(await claimSetupAction(slug)).toEqual({ status: "claimed" });
+    expect(jar.has(cookie)).toBe(false);
+    expect(deletions).toEqual([{ name: cookie, path: "/", secure: true }]);
+    expect((await getSetupRepository().listByOwner(user.id)).total).toBe(1);
   });
 });
 

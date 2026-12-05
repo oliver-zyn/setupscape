@@ -1,3 +1,4 @@
+import type { CookieEnv } from "@/lib/auth/cookie-name";
 import { isSameLoginBrowser, readLoginBrowserKey } from "@/lib/auth/login-browser";
 import { maskEmail } from "@/lib/auth/mask-email";
 import type { LoginTokenRepository, LoginTokenRequest } from "@/lib/auth/repository";
@@ -22,6 +23,8 @@ export interface ConfirmPageDeps {
   /** Cookies deste navegador: a chave do pedido de login e o segredo de edição do setup. */
   jar: Pick<EditCookieJar, "get">;
   setups: Pick<SetupRepository, "getBySlug">;
+  /** Ambiente do servidor: decide o nome do cookie da chave do pedido (veja `cookieName`). */
+  env: CookieEnv;
 }
 
 /**
@@ -54,11 +57,12 @@ export async function loadConfirmPageData(
  */
 async function canOfferClaim(
   request: LoginTokenRequest,
-  deps: Pick<ConfirmPageDeps, "jar" | "setups">,
+  deps: Pick<ConfirmPageDeps, "jar" | "setups" | "env">,
 ): Promise<boolean> {
-  if (!isSameLoginBrowser(readLoginBrowserKey(deps.jar), request.navegador_hash)) return false;
+  const browserKey = readLoginBrowserKey(deps.jar, deps.env);
+  if (!isSameLoginBrowser(browserKey, request.navegador_hash)) return false;
   const slug = slugFromSetupPath(request.retorno);
-  if (slug === null || readEditSecret(deps.jar, slug) === null) return false;
+  if (slug === null || readEditSecret(deps.jar, slug, deps.env) === null) return false;
   const setup = await deps.setups.getBySlug(slug);
   return setup !== null && setup.expira_em !== null;
 }

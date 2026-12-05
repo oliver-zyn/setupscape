@@ -60,7 +60,7 @@ export default async function SharedSetupPage({ params }: PageProps<"/s/[slug]">
   const lookup = (id: string) => byId.get(id);
   const groups = withoutUnavailableParts(buildPartsList(setup.cena, lookup));
   const expiresLabel = expirationLabel(setup.expira_em);
-  const savedHere = readEditSecret(jar, setup.slug) !== null;
+  const savedHere = readEditSecret(jar, setup.slug, process.env) !== null;
   const claimMode: ClaimMode =
     setup.expira_em === null || !savedHere ? "none" : user ? "button" : "login";
 

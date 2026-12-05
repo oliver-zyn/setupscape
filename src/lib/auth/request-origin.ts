@@ -8,9 +8,10 @@ export interface RequestHeaders {
 }
 
 /**
- * O POST veio de uma página deste site? Vale para as actions que abrem sessão
- * ou dão dono a um setup, por cima da proteção do Next, que compara `Origin`
- * com o host mas deixa passar pedido sem `Origin`. Aqui, falha fechado:
+ * O POST veio de uma página deste site? Vale para as actions que pedem o link
+ * de login, abrem sessão ou dão dono a um setup, por cima da proteção do
+ * Next, que compara `Origin` com o host mas deixa passar pedido sem `Origin`.
+ * Aqui, falha fechado:
  *
  * - `Sec-Fetch-Site`, quando vem, precisa ser `same-origin` (`same-site` não
  *   serve: outro subdomínio não é este site);
@@ -19,6 +20,8 @@ export interface RequestHeaders {
  *   sem ela, a mesma origem padrão dos links do site).
  *
  * Sem `Origin`, com `Origin: null` ou com qualquer valor estranho: recusa.
+ * O `Referer` não substitui o `Origin`, nem quando aponta para o site: todo
+ * navegador atual manda `Origin` num POST, então a falta dele já é suspeita.
  * Os navegadores atuais mandam `Origin` no `fetch` das actions e no POST de
  * formulário, mas um POST de formulário sai com `Origin: null` quando a
  * página usa a política de referrer `no-referrer` (por isso as páginas com

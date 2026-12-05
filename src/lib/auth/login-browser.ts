@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { cookieDeletion, cookieName, type CookieDeletion, type CookieEnv } from "./cookie-name";
 import { LOGIN_TOKEN_TTL_MS } from "./repository";
 import { TOKEN_HASH_PATTERN, generateToken, hashToken, isTokenFormat } from "./token";
 
@@ -8,14 +9,26 @@ import { TOKEN_HASH_PATTERN, generateToken, hashToken, isTokenFormat } from "./t
  * (`navegador_hash`). Na confirmação, a pergunta "Guardar este setup na
  * conta…?" e o guardar só valem se este navegador tiver a chave do pedido:
  * um link pedido em outro navegador (por outra pessoa, por exemplo) só entra.
+ * Nome base: o gravado e lido vem de `loginBrowserCookieName` (em produção
+ * com APP_URL https, `__Host-setupscape_pedido_login`).
  */
 export const LOGIN_BROWSER_COOKIE = "setupscape_pedido_login";
+
+/** Nome do cookie da chave do pedido neste ambiente (veja `cookieName`). */
+export function loginBrowserCookieName(env: CookieEnv): string {
+  return cookieName(LOGIN_BROWSER_COOKIE, env);
+}
+
+/** Para `cookies().delete`: apaga a chave do pedido também com o prefixo `__Host-`. */
+export function loginBrowserCookieDeletion(env: CookieEnv): CookieDeletion {
+  return cookieDeletion(LOGIN_BROWSER_COOKIE, env);
+}
 
 /** O pedaço de `cookies()` que estas funções usam (o mesmo do Next). */
 export interface LoginBrowserCookieJar {
   get(name: string): { value: string } | undefined;
   set(name: string, value: string, options: LoginBrowserCookieOptions): void;
-  delete(name: string): void;
+  delete(cookie: CookieDeletion): void;
 }
 
 export interface LoginBrowserCookieOptions {
@@ -29,7 +42,8 @@ export interface LoginBrowserCookieOptions {
 /**
  * httpOnly, SameSite=Lax, Secure em produção e a mesma vida do link (15
  * minutos a partir do pedido). Caminho /: o pedido pode sair de qualquer
- * página, e a confirmação fica em /entrar/confirmar.
+ * página, e a confirmação fica em /entrar/confirmar (e o prefixo `__Host-`
+ * exige Path=/ e nenhum Domain).
  */
 export function loginBrowserCookieOptions(
   requestedAt: Date,
@@ -45,8 +59,11 @@ export function loginBrowserCookieOptions(
 }
 
 /** Chave guardada neste navegador, ou null (ausente ou fora do formato). */
-export function readLoginBrowserKey(jar: Pick<LoginBrowserCookieJar, "get">): string | null {
-  const value = jar.get(LOGIN_BROWSER_COOKIE)?.value;
+export function readLoginBrowserKey(
+  jar: Pick<LoginBrowserCookieJar, "get">,
+  env: CookieEnv,
+): string | null {
+  const value = jar.get(loginBrowserCookieName(env))?.value;
   return isTokenFormat(value) ? value : null;
 }
 
@@ -54,8 +71,8 @@ export function readLoginBrowserKey(jar: Pick<LoginBrowserCookieJar, "get">): st
  * A chave do pedido de login deste navegador: a que já está no cookie (os
  * links pedidos antes, ainda válidos, continuam valendo aqui) ou uma nova.
  */
-export function loginBrowserKeyFor(jar: Pick<LoginBrowserCookieJar, "get">): string {
-  return readLoginBrowserKey(jar) ?? generateToken();
+export function loginBrowserKeyFor(jar: Pick<LoginBrowserCookieJar, "get">, env: CookieEnv): string {
+  return readLoginBrowserKey(jar, env) ?? generateToken();
 }
 
 /**

@@ -58,9 +58,11 @@ vi.mock("next/headers", async () => {
       set: (name: string, value: string, options: Record<string, unknown> = {}) => {
         store(stringifyCookie({ name, value, path: "/", ...options }));
       },
-      // Como o ResponseCookies do Next: valor vazio, Expires em 1970 e Path=/.
-      delete: (name: string) => {
-        store(stringifyCookie({ name, value: "", path: "/", expires: new Date(0) }));
+      // Como o ResponseCookies do Next: valor vazio, Expires em 1970 e Path=/
+      // (com o objeto, os atributos dele, como Secure, vão junto).
+      delete: (cookie: string | { name: string }) => {
+        const options = typeof cookie === "string" ? { name: cookie } : cookie;
+        store(stringifyCookie({ path: "/", ...options, value: "", expires: new Date(0) }));
       },
     }),
   };

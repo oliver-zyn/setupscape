@@ -8,6 +8,8 @@ interface CookieRecord {
 }
 
 const jar = vi.hoisted(() => new Map<string, CookieRecord>());
+/** O que cada `cookies().delete` recebeu: só o nome ou o objeto com Secure e Path. */
+const deletions = vi.hoisted(() => [] as Record<string, unknown>[]);
 
 /** Cabeçalhos do POST da action: por padrão, um clique na própria página do site. */
 const request = vi.hoisted(() => ({ headers: {} as Record<string, string> }));
@@ -22,8 +24,10 @@ vi.mock("next/headers", () => ({
     set: (name: string, value: string, options?: Record<string, unknown>) => {
       jar.set(name, { value, options });
     },
-    delete: (name: string) => {
-      jar.delete(name);
+    delete: (cookie: string | { name: string }) => {
+      const deletion = typeof cookie === "string" ? { name: cookie } : cookie;
+      deletions.push(deletion);
+      jar.delete(deletion.name);
     },
   }),
 }));
@@ -110,6 +114,7 @@ beforeEach(async () => {
   vi.stubEnv("APP_URL", APP_URL);
   resetGlobals();
   jar.clear();
+  deletions.length = 0;
   request.headers = { ...SAME_ORIGIN_POST };
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
@@ -166,6 +171,55 @@ describe("requestLoginAction", () => {
   });
 });
 
+describe("requestLoginAction: pedido que não vem de uma página do site (T76)", () => {
+  it.each([
+    ["Origin de outro site", { host: "setupscape.example", origin: "https://evil.example" }],
+    ["sem Origin", { host: "setupscape.example" }],
+    [
+      "sem Origin, com Referer do próprio site",
+      { host: "setupscape.example", referer: `${APP_URL}/entrar`, "sec-fetch-site": "same-origin" },
+    ],
+    ["Origin null", { host: "setupscape.example", origin: "null" }],
+    [
+      "Sec-Fetch-Site cross-site, mesmo com o Origin de APP_URL",
+      { host: "setupscape.example", origin: APP_URL, "sec-fetch-site": "cross-site" },
+    ],
+    [
+      "outro subdomínio (same-site)",
+      { host: "setupscape.example", origin: "https://app.setupscape.example", "sec-fetch-site": "same-site" },
+    ],
+  ])("%s: o erro curto do formulário, sem token, sem cookie e sem gastar o limite", async (_, headers) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    request.headers = headers;
+    const state = await requestLoginAction(
+      INITIAL_LOGIN_REQUEST_STATE,
+      form({ email: "dono@example.com", returnTo: "/s/abc" }),
+    );
+    expect(state).toEqual({ status: "send_failed", email: "dono@example.com" });
+    expect(warn).toHaveBeenCalledOnce();
+    expect(jar.size).toBe(0);
+    await expect(readFile(path.join(dir, MAIL_OUTBOX_FILE), "utf8")).rejects.toThrow();
+    await expect(readFile(path.join(dir, "login-tokens.json"), "utf8")).rejects.toThrow();
+
+    // O limite de pedidos não contou: da página do site, o mesmo e-mail recebe o link na hora.
+    request.headers = { ...SAME_ORIGIN_POST };
+    await requestToken("dono@example.com");
+    expect(await outboxLinks()).toHaveLength(1);
+  });
+
+  it("no desenvolvimento sem APP_URL, o POST da própria página segue mandando o link", async () => {
+    vi.stubEnv("APP_URL", "");
+    request.headers = {
+      host: "localhost:3000",
+      origin: "http://localhost:3000",
+      "sec-fetch-site": "same-origin",
+    };
+    const state = await requestLoginAction(INITIAL_LOGIN_REQUEST_STATE, form({ email: "a@example.com" }));
+    expect(state).toEqual({ status: "accepted", email: "a@example.com" });
+    expect(jar.has(LOGIN_BROWSER_COOKIE)).toBe(true);
+  });
+});
+
 describe("confirmLoginAction", () => {
   it("abre a sessão, grava o cookie seguro e volta para o returnTo", async () => {
     const token = await requestToken("dono@example.com", "/s/abc?x=1#y");
@@ -215,11 +269,14 @@ describe("confirmLoginAction", () => {
     expect(resolved.pathname.startsWith("//")).toBe(false);
   });
 
-  it("em produção, o cookie sai com Secure", async () => {
+  it("em produção, o cookie de sessão sai com Secure (com APP_URL https, também com __Host-)", async () => {
     const token = await requestToken("a@example.com");
     vi.stubEnv("NODE_ENV", "production");
     await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
-    expect(jar.get(SESSION_COOKIE_NAME)?.options).toMatchObject({ secure: true, httpOnly: true });
+    expect(jar.get(`__Host-${SESSION_COOKIE_NAME}`)?.options).toMatchObject({
+      secure: true,
+      httpOnly: true,
+    });
   });
 
   it("apaga a sessão anterior deste navegador ao entrar de novo", async () => {
@@ -655,12 +712,15 @@ describe("requestLoginAction grava a chave do pedido neste navegador (T57)", () 
     expect(file).not.toContain(cookie?.value);
   });
 
-  it("em produção, o cookie sai com Secure", async () => {
+  it("em produção, o cookie da chave do pedido sai com Secure (com APP_URL https, também com __Host-)", async () => {
     vi.stubEnv("NODE_ENV", "production");
     // Em produção só o e-mail de desenvolvimento explícito grava a caixa de saída.
     vi.stubEnv("DEV_MAIL_IN_PRODUCTION", "1");
     await requestToken("dono@example.com");
-    expect(jar.get(LOGIN_BROWSER_COOKIE)?.options).toMatchObject({ secure: true, httpOnly: true });
+    expect(jar.get(`__Host-${LOGIN_BROWSER_COOKIE}`)?.options).toMatchObject({
+      secure: true,
+      httpOnly: true,
+    });
   });
 
   it("um segundo pedido deste navegador reaproveita a chave: os dois links valem aqui", async () => {
@@ -703,6 +763,10 @@ describe("confirmLoginAction: pedido que não vem de uma página do site (T57)",
       "outro subdomínio (same-site)",
       { host: "setupscape.example", origin: "https://app.setupscape.example", "sec-fetch-site": "same-site" },
     ],
+    [
+      "sem Origin, com Referer do próprio site",
+      { host: "setupscape.example", referer: `${APP_URL}/entrar/confirmar`, "sec-fetch-site": "same-origin" },
+    ],
   ])("%s: recusa sem abrir sessão, sem gastar o token e sem mover o setup", async (_, headers) => {
     const { setup, segredo } = await getSetupRepository().create({ cena: SCENE, dono_id: null });
     const cookie = `setupscape_edicao_${setup.slug}`;
@@ -731,10 +795,62 @@ describe("confirmLoginAction: pedido que não vem de uma página do site (T57)",
 
   it("sem APP_URL no desenvolvimento: Origin com o host do pedido entra", async () => {
     vi.stubEnv("APP_URL", "");
-    const token = await requestToken("a@example.com");
+    // O pedido do link sai da mesma página: sem APP_URL, vale o host do pedido.
     request.headers = { host: "localhost:3210", origin: "http://localhost:3210" };
+    const token = await requestToken("a@example.com");
     expect(await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })))).toEqual({
       redirect: "/",
     });
+  });
+});
+
+describe("em produção com APP_URL https, os cookies do login levam __Host- (T76)", () => {
+  const LOGIN_COOKIE = `__Host-${LOGIN_BROWSER_COOKIE}`;
+  const SESSION_COOKIE = `__Host-${SESSION_COOKIE_NAME}`;
+
+  beforeEach(() => {
+    vi.stubEnv("NODE_ENV", "production");
+    // Em produção só o e-mail de desenvolvimento explícito grava a caixa de saída.
+    vi.stubEnv("DEV_MAIL_IN_PRODUCTION", "1");
+  });
+
+  it("pedir, entrar e sair usam o mesmo nome, e apagam com Secure e Path=/", async () => {
+    const token = await requestToken("dono@example.com");
+    expect([...jar.keys()]).toEqual([LOGIN_COOKIE]);
+    expect(jar.get(LOGIN_COOKIE)?.options).toMatchObject({ secure: true, path: "/" });
+
+    await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
+    expect([...jar.keys()]).toEqual([SESSION_COOKIE]);
+    expect(jar.get(SESSION_COOKIE)?.options).toMatchObject({ secure: true, httpOnly: true, path: "/" });
+    expect(deletions).toEqual([{ name: LOGIN_COOKIE, path: "/", secure: true }]);
+
+    const session = jar.get(SESSION_COOKIE)?.value ?? "";
+    expect(await getSessionRepository().getUserId(session)).not.toBeNull();
+    expect(await settle(signOutAction())).toEqual({ redirect: "/" });
+    expect(jar.size).toBe(0);
+    expect(deletions.at(-1)).toEqual({ name: SESSION_COOKIE, path: "/", secure: true });
+    expect(await getSessionRepository().getUserId(session)).toBeNull();
+  });
+
+  it("um cookie de sessão com o nome sem prefixo não é lido: entrar não mexe naquela sessão", async () => {
+    const planted = await getSessionRepository().create(
+      (await getUserRepository().findOrCreateByEmail("outro@example.com")).id,
+    );
+    jar.set(SESSION_COOKIE_NAME, { value: planted.token });
+    const token = await requestToken("dono@example.com");
+    await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
+    expect(await getSessionRepository().getUserId(planted.token)).not.toBeNull();
+    const userId = await getSessionRepository().getUserId(jar.get(SESSION_COOKIE)?.value ?? "");
+    expect((await getUserRepository().getById(userId ?? ""))?.email).toBe("dono@example.com");
+  });
+
+  it("com APP_URL http (build testado localmente), os nomes ficam os de sempre", async () => {
+    vi.stubEnv("APP_URL", "http://localhost:3000");
+    request.headers = { host: "localhost:3000", origin: "http://localhost:3000" };
+    const token = await requestToken("dono@example.com");
+    expect([...jar.keys()]).toEqual([LOGIN_BROWSER_COOKIE]);
+    await settle(confirmLoginAction(INITIAL_CONFIRM_LOGIN_STATE, form({ token })));
+    expect([...jar.keys()]).toEqual([SESSION_COOKIE_NAME]);
+    expect(deletions).toEqual([{ name: LOGIN_BROWSER_COOKIE, path: "/", secure: true }]);
   });
 });

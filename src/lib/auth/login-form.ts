@@ -1,5 +1,10 @@
 /** Estados e textos dos formulários de /entrar e /entrar/confirmar. */
 
+/**
+ * `send_failed` também responde ao pedido recusado por não vir de uma página
+ * do site (veja `isSameOriginRequest`): nada foi enviado, e o motivo fica no
+ * log do servidor.
+ */
 export type LoginRequestStatus = "idle" | "accepted" | "invalid_email" | "send_failed";
 
 export interface LoginRequestState {

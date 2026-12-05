@@ -6,7 +6,7 @@ import { cache } from "react";
 import { getSessionRepository, getUserRepository } from "../server/repositories";
 import { resolveSessionUser } from "./magic-link";
 import type { User } from "./repository";
-import { SESSION_COOKIE_NAME } from "./session-cookie";
+import { sessionCookieName } from "./session-cookie";
 import { isTokenFormat } from "./token";
 
 /**
@@ -16,7 +16,7 @@ import { isTokenFormat } from "./token";
  * podem chamar sem ler o disco duas vezes).
  */
 export const getCurrentUser = cache(async (): Promise<User | null> => {
-  const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  const token = (await cookies()).get(sessionCookieName(process.env))?.value;
   if (!isTokenFormat(token)) return null;
   return resolveSessionUser(token, {
     sessions: getSessionRepository(),

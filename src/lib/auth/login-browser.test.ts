@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   LOGIN_BROWSER_COOKIE,
   isSameLoginBrowser,
+  loginBrowserCookieDeletion,
+  loginBrowserCookieName,
   loginBrowserCookieOptions,
   loginBrowserKeyFor,
   readLoginBrowserKey,
@@ -9,9 +11,13 @@ import {
 import { LOGIN_TOKEN_TTL_MS } from "./repository";
 import { TOKEN_PATTERN, generateToken, hashToken } from "./token";
 
-function jarWith(value?: string) {
+/** Desenvolvimento: os nomes de sempre, sem `__Host-`. */
+const DEV_ENV = { NODE_ENV: "development" };
+const HTTPS_PRODUCTION = { NODE_ENV: "production", APP_URL: "https://setupscape.example" };
+
+function jarWith(value?: string, name: string = LOGIN_BROWSER_COOKIE) {
   return {
-    get: (name: string) => (name === LOGIN_BROWSER_COOKIE && value !== undefined ? { value } : undefined),
+    get: (cookie: string) => (cookie === name && value !== undefined ? { value } : undefined),
   };
 }
 
@@ -32,8 +38,8 @@ describe("loginBrowserCookieOptions", () => {
 describe("readLoginBrowserKey e loginBrowserKeyFor", () => {
   it("chave no formato: lida e reaproveitada (os links pedidos antes continuam valendo)", () => {
     const key = generateToken();
-    expect(readLoginBrowserKey(jarWith(key))).toBe(key);
-    expect(loginBrowserKeyFor(jarWith(key))).toBe(key);
+    expect(readLoginBrowserKey(jarWith(key), DEV_ENV)).toBe(key);
+    expect(loginBrowserKeyFor(jarWith(key), DEV_ENV)).toBe(key);
   });
 
   it.each([
@@ -42,10 +48,30 @@ describe("readLoginBrowserKey e loginBrowserKeyFor", () => {
     ["curta", "abc"],
     ["com caractere fora do base64url", `${"A".repeat(42)}=`],
   ])("chave %s: null na leitura e uma nova, aleatória, no pedido", (_, value) => {
-    expect(readLoginBrowserKey(jarWith(value))).toBeNull();
-    const first = loginBrowserKeyFor(jarWith(value));
+    expect(readLoginBrowserKey(jarWith(value), DEV_ENV)).toBeNull();
+    const first = loginBrowserKeyFor(jarWith(value), DEV_ENV);
     expect(first).toMatch(TOKEN_PATTERN);
-    expect(loginBrowserKeyFor(jarWith(value))).not.toBe(first);
+    expect(loginBrowserKeyFor(jarWith(value), DEV_ENV)).not.toBe(first);
+  });
+});
+
+describe("nome do cookie da chave do pedido (T76)", () => {
+  it("no desenvolvimento, o de sempre; em produção com APP_URL https, com __Host-", () => {
+    expect(loginBrowserCookieName(DEV_ENV)).toBe("setupscape_pedido_login");
+    expect(loginBrowserCookieName(HTTPS_PRODUCTION)).toBe("__Host-setupscape_pedido_login");
+    expect(loginBrowserCookieDeletion(HTTPS_PRODUCTION)).toEqual({
+      name: "__Host-setupscape_pedido_login",
+      path: "/",
+      secure: true,
+    });
+  });
+
+  it("em produção com https, lê só o cookie com __Host-: o nome sem prefixo não conta", () => {
+    const key = generateToken();
+    expect(readLoginBrowserKey(jarWith(key, "__Host-setupscape_pedido_login"), HTTPS_PRODUCTION)).toBe(key);
+    expect(readLoginBrowserKey(jarWith(key), HTTPS_PRODUCTION)).toBeNull();
+    expect(loginBrowserKeyFor(jarWith(key), HTTPS_PRODUCTION)).not.toBe(key);
+    expect(readLoginBrowserKey(jarWith(key, "__Host-setupscape_pedido_login"), DEV_ENV)).toBeNull();
   });
 });
 

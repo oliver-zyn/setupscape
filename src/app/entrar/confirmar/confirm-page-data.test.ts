@@ -32,7 +32,9 @@ function deps(overrides: Partial<ConfirmPageDeps> = {}): ConfirmPageDeps {
   const jar = {
     get: (name: string) => (cookies.has(name) ? { value: cookies.get(name) ?? "" } : undefined),
   };
-  return { tokens: tokens(), jar, setups: setups(), ...overrides };
+  // Desenvolvimento: os cookies têm os nomes de sempre, sem `__Host-`.
+  const env = { NODE_ENV: "development" };
+  return { tokens: tokens(), jar, setups: setups(), env, ...overrides };
 }
 
 async function issue(): Promise<string> {
@@ -255,5 +257,21 @@ describe("loadConfirmPageData: guardar o setup do retorno (T57)", () => {
     const data = await loadConfirmPageData(token, deps({ setups: { getBySlug } }));
     expect(data).toMatchObject({ status: "ready", offerClaim: false });
     expect(getBySlug).not.toHaveBeenCalled();
+  });
+
+  it("em produção com APP_URL https, a chave do pedido e o segredo vêm dos cookies __Host- (T76)", async () => {
+    const { slug, secret, cookie } = await savedHere();
+    const env = { NODE_ENV: "production", APP_URL: "https://setupscape.example" };
+    const { token } = await tokens().create({
+      email: EMAIL,
+      retorno: `/s/${slug}`,
+      navegador_hash: hashToken(BROWSER_KEY),
+    });
+    // Só os nomes sem prefixo (plantados por um subdomínio, por exemplo): não contam.
+    expect(await loadConfirmPageData(token, deps({ env }))).toMatchObject({ offerClaim: false });
+    cookies.set(`__Host-${LOGIN_BROWSER_COOKIE}`, BROWSER_KEY);
+    expect(await loadConfirmPageData(token, deps({ env }))).toMatchObject({ offerClaim: false });
+    cookies.set(`__Host-${cookie}`, secret);
+    expect(await loadConfirmPageData(token, deps({ env }))).toMatchObject({ offerClaim: true });
   });
 });

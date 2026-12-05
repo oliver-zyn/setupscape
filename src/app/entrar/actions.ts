@@ -10,8 +10,9 @@ import {
   type LoginRequestState,
 } from "@/lib/auth/login-form";
 import {
-  LOGIN_BROWSER_COOKIE,
   isSameLoginBrowser,
+  loginBrowserCookieDeletion,
+  loginBrowserCookieName,
   loginBrowserCookieOptions,
   loginBrowserKeyFor,
   readLoginBrowserKey,
@@ -20,7 +21,11 @@ import { confirmMagicLink, requestMagicLink } from "@/lib/auth/magic-link";
 import { getLoginRequestLimiter } from "@/lib/auth/rate-limit";
 import { isSameOriginRequest } from "@/lib/auth/request-origin";
 import { EMAIL_MAX_LENGTH } from "@/lib/auth/email";
-import { SESSION_COOKIE_NAME, sessionCookieOptions } from "@/lib/auth/session-cookie";
+import {
+  sessionCookieDeletion,
+  sessionCookieName,
+  sessionCookieOptions,
+} from "@/lib/auth/session-cookie";
 import { hashToken } from "@/lib/auth/token";
 import {
   getLoginTokenRepository,
@@ -39,15 +44,26 @@ import { slugFromSetupPath } from "@/lib/setups/share-path";
  * servidor (a pessoa vê a página de erro). O token guarda o hash da chave
  * deste navegador, que vai para um cookie httpOnly (veja login-browser.ts):
  * só aqui a confirmação vai oferecer guardar o setup do retorno.
+ *
+ * Pedido que não vem de uma página do site (a mesma regra da confirmação, em
+ * `isSameOriginRequest`, sem depender da checagem do Next) é recusado antes
+ * de criar token, gravar a chave ou contar no limite de pedidos. A resposta é
+ * o erro curto que o formulário já mostra ("Não deu para enviar o link
+ * agora"), e o motivo vai para o log do servidor.
  */
 export async function requestLoginAction(
   _previous: LoginRequestState,
   formData: FormData,
 ): Promise<LoginRequestState> {
   const appUrl = resolveAppUrl(process.env);
-  const store = await cookies();
-  const browserKey = loginBrowserKeyFor(store);
   const email = formData.get("email");
+  const typed = typeof email === "string" ? email.slice(0, EMAIL_MAX_LENGTH) : "";
+  if (!isSameOriginRequest(await headers(), process.env)) {
+    console.warn("[login] pedido do link recusado: o pedido não veio de uma página do site");
+    return { status: "send_failed", email: typed };
+  }
+  const store = await cookies();
+  const browserKey = loginBrowserKeyFor(store, process.env);
   const result = await requestMagicLink(
     { email, returnTo: formData.get("returnTo"), browserKeyHash: hashToken(browserKey) },
     {
@@ -59,12 +75,11 @@ export async function requestLoginAction(
   );
   if (result.status === "accepted") {
     store.set(
-      LOGIN_BROWSER_COOKIE,
+      loginBrowserCookieName(process.env),
       browserKey,
       loginBrowserCookieOptions(new Date(), process.env.NODE_ENV),
     );
   }
-  const typed = typeof email === "string" ? email.slice(0, EMAIL_MAX_LENGTH) : "";
   return { status: result.status, email: typed };
 }
 
@@ -100,12 +115,15 @@ export async function confirmLoginAction(
   if (!result.ok) return { status: "invalid_token" };
 
   const store = await cookies();
-  const browserKey = readLoginBrowserKey(store);
-  if (store.get(LOGIN_BROWSER_COOKIE)) store.delete(LOGIN_BROWSER_COOKIE);
-  const previousToken = store.get(SESSION_COOKIE_NAME)?.value;
+  const browserKey = readLoginBrowserKey(store, process.env);
+  if (store.get(loginBrowserCookieName(process.env))) {
+    store.delete(loginBrowserCookieDeletion(process.env));
+  }
+  const sessionCookie = sessionCookieName(process.env);
+  const previousToken = store.get(sessionCookie)?.value;
   if (previousToken) await sessions.delete(previousToken);
   store.set(
-    SESSION_COOKIE_NAME,
+    sessionCookie,
     result.session.token,
     sessionCookieOptions(result.session.expira_em, process.env.NODE_ENV),
   );
@@ -132,7 +150,13 @@ async function claimSetupFromReturnTo(
   const slug = slugFromSetupPath(returnTo);
   if (slug === null) return;
   try {
-    await claimWithEditCookie({ jar: store, slug, donoId, setups: getSetupRepository() });
+    await claimWithEditCookie({
+      jar: store,
+      slug,
+      donoId,
+      setups: getSetupRepository(),
+      env: process.env,
+    });
   } catch (error) {
     console.error("[setups] não deu para guardar o setup na conta ao entrar", error);
   }
@@ -141,8 +165,8 @@ async function claimSetupFromReturnTo(
 /** Botão "Sair" do cabeçalho: apaga a sessão no servidor e o cookie. */
 export async function signOutAction(): Promise<void> {
   const store = await cookies();
-  const token = store.get(SESSION_COOKIE_NAME)?.value;
+  const token = store.get(sessionCookieName(process.env))?.value;
   if (token) await getSessionRepository().delete(token);
-  store.delete(SESSION_COOKIE_NAME);
+  store.delete(sessionCookieDeletion(process.env));
   redirect("/");
 }

@@ -66,12 +66,11 @@ export async function saveSetupAction(
       titulo: title.titulo,
     });
     slug = setup.slug;
-    const cookieName = editCookieName(slug);
+    const cookieName = editCookieName(slug, process.env);
     if (segredo !== null && setup.expira_em !== null && cookieName !== null) {
       const jar = await cookies();
-      for (const name of editCookiesToDrop(jar.getAll().map((cookie) => cookie.name))) {
-        jar.delete(name);
-      }
+      const names = jar.getAll().map((cookie) => cookie.name);
+      for (const old of editCookiesToDrop(names, process.env)) jar.delete(old);
       jar.set(cookieName, segredo, editCookieOptions(setup.expira_em, process.env.NODE_ENV));
     }
   } catch (error) {
@@ -112,6 +111,7 @@ export async function claimSetupAction(slug: string): Promise<ClaimSetupState> {
       slug,
       donoId: user.id,
       setups: getSetupRepository(),
+      env: process.env,
     });
     return { status };
   } catch (error) {

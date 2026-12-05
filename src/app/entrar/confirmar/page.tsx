@@ -23,6 +23,7 @@ export default async function ConfirmLoginPage({ searchParams }: PageProps<"/ent
     tokens: getLoginTokenRepository(),
     jar,
     setups: getSetupRepository(),
+    env: process.env,
   });
 
   return (
