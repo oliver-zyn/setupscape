@@ -137,6 +137,14 @@
   overscroll-behavior: contain;
 }
 
+/* A contagem e, ao lado, a ordem da lista. */
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
 .status {
   color: var(--color-text-muted);
   font-size: var(--text-meta);
@@ -312,11 +320,198 @@
   align-self: flex-start;
 }
 
+/*
+ * Chips de filtro sob o campo: quebram linha no computador; no celular,
+ * uma linha que rola de lado, com "Limpar filtros" fixo ao lado.
+ */
+.filters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+/* Pílula de alternância: contorno forte (3:1); ligada, a tinta e o contorno da zona e um visto. */
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--control-height-s);
+  padding: 0 var(--space-m);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: 500;
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .chip:hover:not([aria-disabled="true"]) {
+    background-color: var(--color-hover);
+  }
+}
+
+.chip:active:not([aria-disabled="true"]) {
+  background-color: var(--color-press);
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background-color: var(--accent-tint);
+  font-weight: 650;
+}
+
+/*
+ * Apagado sem zero no Tab: a opacidade vai no texto e no contorno, não no
+ * botão, para o anel de foco continuar inteiro quando o chip recebe o foco.
+ */
+.chip[aria-disabled="true"] {
+  border-color: color-mix(
+    in srgb,
+    var(--color-line-strong) calc(var(--disabled-opacity) * 100%),
+    transparent
+  );
+  cursor: not-allowed;
+}
+
+.chip[aria-disabled="true"] > * {
+  opacity: var(--disabled-opacity);
+}
+
+.chipCheck {
+  width: var(--text-meta);
+  height: var(--text-meta);
+  color: var(--accent);
+}
+
+.chipCount {
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  font-weight: 450;
+}
+
+/* No pressionado, só o texto principal (o secundário não passa ali). */
+.chip:active:not([aria-disabled="true"]) .chipCount {
+  color: var(--color-text);
+}
+
+.clearFilters {
+  flex: none;
+}
+
+/* Ordem da lista: um campo pequeno, na altura das pílulas. */
+.sortField {
+  flex: none;
+}
+
+.sort {
+  min-height: var(--control-height-s);
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  background-color: var(--color-hover);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-meta);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .sort:hover {
+    border-color: var(--color-text-muted);
+  }
+}
+
+.sort:focus-visible {
+  border-color: var(--accent);
+}
+
+.sort option {
+  background-color: var(--color-raised);
+  color: var(--color-text);
+}
+
+/* 1 com chips escondidos à direita, 0 no fim da rolagem (ou sem rolagem). */
+@property --chips-fade {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes chips-fade {
+  from {
+    --chips-fade: 1;
+  }
+
+  to {
+    --chips-fade: 0;
+  }
+}
+
+@media (width < 900px) {
+  .filters {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  /*
+   * Uma linha que rola de lado; o respiro guarda o anel de foco da borda. A
+   * borda direita se apaga enquanto há chips à direita (a máscara só lê o
+   * alfa: `--color-text` é um opaco qualquer). Sem nada para rolar, a linha
+   * do tempo da rolagem fica inativa e o `--chips-fade` fica em 0.
+   */
+  .chips {
+    flex: 1;
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin: calc(-1 * var(--space-xs));
+    padding: var(--space-xs);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    mask-image: linear-gradient(
+      to right,
+      var(--color-text) calc(100% - var(--space-xl) * var(--chips-fade)),
+      transparent
+    );
+    animation: chips-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+
+  .chip,
+  .sort {
+    min-height: var(--hit-min);
+  }
+}
+
 @media (forced-colors: active) {
-  .tab[aria-selected="true"] {
+  .tab[aria-selected="true"],
+  .chip[aria-pressed="true"] {
     background: Highlight;
     color: HighlightText;
     forced-color-adjust: none;
+  }
+
+  .chip[aria-pressed="true"] .chipCheck,
+  .chip[aria-pressed="true"] .chipCount {
+    color: HighlightText;
   }
 
   .result[aria-disabled="true"] {

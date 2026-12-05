@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import type { PublicProduct } from "@/lib/catalog/api";
 import { describeResults } from "@/lib/panel/search";
@@ -19,6 +19,10 @@ interface SearchResultsProps {
   chosenIds: ReadonlySet<string>;
   /** Aviso ligado a cada botão de escolha (ex.: substituição de extra). */
   describedBy: string | undefined;
+  /** Algum chip ligado: a dica da lista vazia fala dos filtros. */
+  filtered?: boolean;
+  /** Controle ao lado da contagem (a ordem da lista). */
+  controls?: ReactNode;
   onChoose: (product: PublicProduct) => void;
 }
 
@@ -39,7 +43,14 @@ function statusText(search: CatalogSearch): string {
  * Status, lista de peças (variantes juntas num item) e "carregar mais" da
  * busca, numa área que rola sozinha sob o campo.
  */
-export function SearchResults({ search, chosenIds, describedBy, onChoose }: SearchResultsProps) {
+export function SearchResults({
+  search,
+  chosenIds,
+  describedBy,
+  filtered = false,
+  controls,
+  onChoose,
+}: SearchResultsProps) {
   const listRef = useRef<HTMLUListElement>(null);
   /** Depois de "carregar mais", o foco vai para a primeira peça nova. */
   const focusIndex = useRef<number | null>(null);
@@ -59,10 +70,17 @@ export function SearchResults({ search, chosenIds, describedBy, onChoose }: Sear
 
   return (
     <div className={styles.results} aria-busy={search.status === "loading"}>
-      <p className={styles.status} role="status">
-        {statusText(search)}
-      </p>
-      {search.status === "empty" && <p className={styles.hint}>Busque por outro nome ou pela marca.</p>}
+      <div className={styles.statusRow}>
+        <p className={styles.status} role="status">
+          {statusText(search)}
+        </p>
+        {controls}
+      </div>
+      {search.status === "empty" && (
+        <p className={styles.hint}>
+          {filtered ? "Desligue um filtro ou busque por outro nome." : "Busque por outro nome ou pela marca."}
+        </p>
+      )}
       {search.error && (
         <div className={panel.errorBox}>
           <p role="alert">{search.error}</p>

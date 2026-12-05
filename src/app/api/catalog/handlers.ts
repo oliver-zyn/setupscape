@@ -17,20 +17,29 @@ type RepositoryFactory = () => CatalogRepository;
 /** O catálogo só muda com deploy: o navegador e a CDN podem guardar alguns minutos. */
 export const CATALOG_CACHE_CONTROL = "public, max-age=300, s-maxage=300";
 
-/** GET /api/catalog/search?categoria=&texto=&offset= — uma página de 20 peças. */
+/**
+ * GET /api/catalog/search?categoria=&texto=&offset=&filtros=&ordem= — uma
+ * página de 20 grupos e, nas categorias com chips, a contagem de cada chip.
+ */
 export function createSearchHandler(getRepository: RepositoryFactory): RouteHandler {
   return async (request) => {
     const query = parseSearchParams(new URL(request.url).searchParams);
     if (!query.ok) {
       return errorResponse(query.error, 400);
     }
+    const { filtros, ...rest } = query.value;
     return withCatalog(async () => {
-      const result = await getRepository().search({ ...query.value, limite: CATALOG_PAGE_SIZE });
+      const result = await getRepository().search({
+        ...rest,
+        facetas: filtros,
+        limite: CATALOG_PAGE_SIZE,
+      });
       const body: CatalogSearchResponse = {
         produtos: result.produtos.map(toPublicProduct),
         total: result.total,
         limite: result.limite,
         offset: result.offset,
+        ...(result.facetas.length > 0 && { facetas: result.facetas }),
       };
       return cachedJson(body);
     });

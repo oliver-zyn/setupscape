@@ -1,5 +1,6 @@
 import type { CategoryId } from "./categories";
 import { describeProduct, registerGroupNames } from "./display";
+import { facetsFor, matchesQueryFilter, productSize } from "./facets";
 import type { Product } from "./product";
 import {
   foldSearchText,
@@ -7,6 +8,7 @@ import {
   type CatalogRepository,
   type CatalogSearchQuery,
   type CatalogSearchResult,
+  type NormalizedSearchQuery,
 } from "./repository";
 
 /**
@@ -16,11 +18,23 @@ import {
 interface SearchableText {
   compact: string;
   wordStarts: number[];
+  /** Onde começa ou acaba alguma palavra (inclui o fim do texto). */
+  boundaries: ReadonlySet<number>;
 }
 
 interface IndexedProduct {
   product: Product;
   text: SearchableText;
+  /** Os chips da categoria em que a peça entra. */
+  facets: ReadonlySet<string>;
+  /** A medida da ordem "tamanho", se a categoria tem uma. */
+  size: number | undefined;
+}
+
+/** Um grupo que casa com a busca e as peças dele que casam. */
+interface GroupMatch {
+  members: IndexedProduct[];
+  size: number;
 }
 
 /** Variantes da mesma peça (veja `catalog/display`): a busca pagina por grupo. */
@@ -38,12 +52,20 @@ function toSearchableText(text: string): SearchableText {
     wordStarts.push(compact.length);
     compact += word;
   }
-  return { compact, wordStarts };
+  return { compact, wordStarts, boundaries: new Set([...wordStarts, compact.length]) };
 }
 
 /** A palavra da busca casa se começar no início de alguma palavra da peça. */
 function matchesToken({ compact, wordStarts }: SearchableText, token: string): boolean {
   return wordStarts.some((start) => compact.startsWith(token, start));
+}
+
+/** Palavras inteiras, em sequência: "240hz" casa com "240Hz", "mesh" não casa com "Meshify". */
+function matchesWholeWords({ compact, wordStarts, boundaries }: SearchableText, words: string): boolean {
+  return (
+    words.length > 0 &&
+    wordStarts.some((start) => compact.startsWith(words, start) && boundaries.has(start + words.length))
+  );
 }
 
 const nameCollator = new Intl.Collator("pt-BR", { numeric: true, sensitivity: "base" });
@@ -58,6 +80,57 @@ function compareProducts(a: Product, b: Product): number {
 
 function compareGroups(a: IndexedGroup, b: IndexedGroup): number {
   return nameCollator.compare(a.name, b.name) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+}
+
+function indexProduct(product: Product): IndexedProduct {
+  const facets = facetsFor(product.categoria).filter((facet) => facet.matches(product));
+  return {
+    product,
+    text: toSearchableText(`${product.nome} ${product.marca}`),
+    facets: new Set(facets.map((facet) => facet.id)),
+    size: productSize(product.categoria, product),
+  };
+}
+
+/** A maior medida entre as peças; sem medida, fica atrás de todas. */
+function groupSize(members: readonly IndexedProduct[]): number {
+  return Math.max(...members.map(({ size }) => size ?? Number.NEGATIVE_INFINITY));
+}
+
+/**
+ * Filtra os grupos da categoria e conta os chips na mesma passada. A peça
+ * precisa casar com o texto, os termos lidos do texto (filtro ou as mesmas
+ * palavras inteiras no nome) e os chips ligados (só o filtro); o
+ * chip conta os grupos com alguma dessas peças que também entra nele.
+ */
+function matchGroups(
+  groups: readonly IndexedGroup[],
+  query: NormalizedSearchQuery,
+): { matches: GroupMatch[]; counts: Map<string, number> } {
+  const { categoria, tokens, termos, facetas } = query;
+  const counts = new Map(facetsFor(categoria).map((facet) => [facet.id, 0]));
+  const matches: GroupMatch[] = [];
+  const matchesQuery = ({ text, facets, product }: IndexedProduct) =>
+    tokens.every((token) => matchesToken(text, token)) &&
+    facetas.every((id) => facets.has(id)) &&
+    termos.every(
+      ({ filtro, palavra }) =>
+        matchesQueryFilter(categoria, filtro, product) || matchesWholeWords(text, palavra),
+    );
+
+  for (const { members } of groups) {
+    const found = members.filter(matchesQuery);
+    if (found.length === 0) continue;
+    matches.push({ members: found, size: groupSize(found) });
+    for (const [id, count] of counts) {
+      if (found.some(({ facets }) => facets.has(id))) counts.set(id, count + 1);
+    }
+  }
+  if (query.ordem === "tamanho") {
+    // `sort` é estável: no empate (e entre os sem medida), fica a ordem do nome.
+    matches.sort((a, b) => (a.size === b.size ? 0 : b.size - a.size));
+  }
+  return { matches, counts };
 }
 
 /**
@@ -93,7 +166,7 @@ export function createMemoryCatalogRepository(products: readonly Product[]): Cat
     deepFreeze(product);
     byId.set(product.id, product);
     const list = byCategory.get(product.categoria) ?? [];
-    list.push({ product, text: toSearchableText(`${product.nome} ${product.marca}`) });
+    list.push(indexProduct(product));
     byCategory.set(product.categoria, list);
   }
 
@@ -116,20 +189,17 @@ export function createMemoryCatalogRepository(products: readonly Product[]): Cat
     },
 
     async search(query: CatalogSearchQuery): Promise<CatalogSearchResult> {
-      const { categoria, tokens, limite, offset } = normalizeSearchQuery(query);
-      const matches: IndexedProduct[][] = [];
-      for (const { members } of groupsByCategory.get(categoria) ?? []) {
-        const found =
-          tokens.length === 0
-            ? members
-            : members.filter(({ text }) => tokens.every((token) => matchesToken(text, token)));
-        if (found.length > 0) matches.push(found);
-      }
+      const normalized = normalizeSearchQuery(query);
+      const { categoria, limite, offset } = normalized;
+      const { matches, counts } = matchGroups(groupsByCategory.get(categoria) ?? [], normalized);
       return {
-        produtos: matches.slice(offset, offset + limite).flat().map(({ product }) => product),
+        produtos: matches
+          .slice(offset, offset + limite)
+          .flatMap(({ members }) => members.map(({ product }) => product)),
         total: matches.length,
         limite,
         offset,
+        facetas: [...counts].map(([id, total]) => ({ id, total })),
       };
     },
   };

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject 
 import { Button } from "@/components/ui/Button";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { CategoryId } from "@/lib/catalog/categories";
+import { DEFAULT_SEARCH_ORDER, type SearchOrder } from "@/lib/catalog/facets";
 import { MAX_SEARCH_TEXT_LENGTH } from "@/lib/catalog/repository";
 import { categoryName } from "@/lib/panel/categories";
 import { editErrorMessage } from "@/lib/panel/errors";
@@ -13,6 +14,8 @@ import { listTarget } from "./list-keys";
 import { usePickerOpenFocus } from "./PartPicker";
 import panel from "./panel.module.css";
 import styles from "./ProductSearch.module.css";
+import { ProductSearchFilters } from "./ProductSearchFilters";
+import { ProductSearchSort } from "./ProductSearchSort";
 import { RESULT_ATTRIBUTE, SearchResults } from "./SearchResults";
 import { useCatalogSearch } from "./useCatalogSearch";
 
@@ -43,7 +46,8 @@ const NO_IDS: ReadonlySet<string> = new Set();
  * no campo. Do campo, a seta para baixo entra na lista; nela, as setas, Home
  * e End passam de um resultado a outro (e a seta para cima no primeiro volta
  * ao campo); Enter escolhe. Esc limpa o texto e, com o campo vazio ou fora
- * dele, fecha.
+ * dele, fecha. Nos monitores e gabinetes, chips de filtro sob o campo e a
+ * ordem ao lado da contagem; trocar de categoria desliga os dois.
  */
 export function ProductSearch({
   title,
@@ -59,8 +63,10 @@ export function ProductSearch({
   const id = useId();
   const [categoria, setCategoria] = useState(initialCategory);
   const [texto, setTexto] = useState("");
+  const [filtros, setFiltros] = useState<readonly string[]>([]);
+  const [ordem, setOrdem] = useState<SearchOrder>(DEFAULT_SEARCH_ORDER);
   const [editError, setEditError] = useState<string | null>(null);
-  const search = useCatalogSearch(categoria, texto);
+  const search = useCatalogSearch(categoria, texto, { filtros, ordem });
   const hasTabs = categories.length > 1;
   const notice = noticeFor?.(categoria) ?? null;
   const ids = { title: `${id}-titulo`, panel: `${id}-painel`, input: `${id}-campo`, notice: `${id}-aviso` };
@@ -113,7 +119,15 @@ export function ProductSearch({
 
   function changeCategory(next: CategoryId) {
     setCategoria(next);
+    setFiltros([]);
+    setOrdem(DEFAULT_SEARCH_ORDER);
     setEditError(null);
+  }
+
+  function toggleFilter(facetId: string) {
+    setFiltros((current) =>
+      current.includes(facetId) ? current.filter((value) => value !== facetId) : [...current, facetId],
+    );
   }
 
   return (
@@ -163,6 +177,13 @@ export function ProductSearch({
             onChange={(event) => setTexto(event.target.value)}
           />
         </div>
+        <ProductSearchFilters
+          categoria={categoria}
+          active={filtros}
+          counts={search.facetas}
+          onToggle={toggleFilter}
+          onClear={() => setFiltros([])}
+        />
         {notice && (
           <p id={ids.notice} className={panel.notice}>
             {notice}
@@ -177,6 +198,8 @@ export function ProductSearch({
           search={search}
           chosenIds={chosenIds}
           describedBy={notice ? ids.notice : undefined}
+          filtered={filtros.length > 0}
+          controls={<ProductSearchSort categoria={categoria} value={ordem} onChange={setOrdem} />}
           onChoose={choose}
         />
       </div>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { CategoryId } from "@/lib/catalog/categories";
 import { groupProducts, type ProductGroup } from "@/lib/catalog/display";
+import { DEFAULT_SEARCH_ORDER, orderFacetIds, type SearchOrder } from "@/lib/catalog/facets";
 import { catalogErrorMessage } from "@/lib/panel/errors";
 import {
   appendPage,
@@ -21,6 +22,8 @@ interface SearchResult {
   categoria: CategoryId;
   produtos: readonly PublicProduct[];
   total: number;
+  /** Contagem de cada chip; vazio nas categorias sem chips. */
+  facetas: ReadonlyMap<string, number>;
   error: string | null;
   loadingMore: boolean;
   moreError: string | null;
@@ -32,6 +35,12 @@ export interface CatalogSearch {
   grupos: readonly ProductGroup<PublicProduct>[];
   /** Total de grupos que casam. */
   total: number;
+  /**
+   * Quantos grupos cada chip daria junto dos ligados. Enquanto a busca nova
+   * chega, ficam as contagens da anterior (da mesma categoria); `null` antes
+   * da primeira resposta e depois de um erro.
+   */
+  facetas: ReadonlyMap<string, number> | null;
   /** Erro da primeira página. */
   error: string | null;
   loadingMore: boolean;
@@ -43,16 +52,36 @@ export interface CatalogSearch {
 }
 
 const MORE_ACTION = "carregar mais peças";
+const NO_COUNTS: ReadonlyMap<string, number> = new Map();
+
+/** Chips ligados e ordem da lista. */
+export interface SearchRefinement {
+  filtros: readonly string[];
+  ordem: SearchOrder;
+}
+
+const NO_REFINEMENT: SearchRefinement = { filtros: [], ordem: DEFAULT_SEARCH_ORDER };
+
+function countsOf(facetas: readonly { id: string; total: number }[] | undefined): ReadonlyMap<string, number> {
+  return facetas ? new Map(facetas.map(({ id, total }) => [id, total])) : NO_COUNTS;
+}
 
 /**
- * Busca no catálogo com espera de 250 ms depois da última tecla. Cada busca
- * nova cancela a anterior (e o "carregar mais" dela) com AbortController; o
- * cancelamento não vira erro.
+ * Busca no catálogo com espera de 250 ms depois da última tecla (ou do
+ * último chip). Cada busca nova cancela a anterior (e o "carregar mais"
+ * dela) com AbortController; o cancelamento não vira erro.
  */
-export function useCatalogSearch(categoria: CategoryId, texto: string): CatalogSearch {
+export function useCatalogSearch(
+  categoria: CategoryId,
+  texto: string,
+  refinement: SearchRefinement = NO_REFINEMENT,
+): CatalogSearch {
   const store = useSceneStoreApi();
   const query = normalizeSearchText(texto);
-  const key = searchKey(categoria, query);
+  const { ordem } = refinement;
+  // Texto estável para as dependências: os chips na ordem da tela.
+  const filterIds = orderFacetIds(categoria, refinement.filtros).join(",");
+  const key = `${searchKey(categoria, query)}|${filterIds}|${ordem}`;
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<SearchResult | null>(null);
   /** Controller da busca atual, também usado pelo "carregar mais". */
@@ -62,23 +91,30 @@ export function useCatalogSearch(categoria: CategoryId, texto: string): CatalogS
     const controller = new AbortController();
     controllerRef.current = controller;
     const base = { key, attempt, categoria, loadingMore: false, moreError: null };
+    const request = { categoria, texto: query || undefined, filtros: splitIds(filterIds), ordem };
     const timer = setTimeout(() => {
-      searchCatalog(store, { categoria, texto: query || undefined }, { signal: controller.signal })
+      searchCatalog(store, request, { signal: controller.signal })
         .then((page) => {
           if (controller.signal.aborted) return;
-          setResult({ ...base, produtos: page.produtos, total: page.total, error: null });
+          setResult({
+            ...base,
+            produtos: page.produtos,
+            total: page.total,
+            facetas: countsOf(page.facetas),
+            error: null,
+          });
         })
         .catch((error: unknown) => {
           const message = catalogErrorMessage(error, "buscar as peças");
           if (message === null || controller.signal.aborted) return;
-          setResult({ ...base, produtos: [], total: 0, error: message });
+          setResult({ ...base, produtos: [], total: 0, facetas: NO_COUNTS, error: message });
         });
     }, SEARCH_DEBOUNCE_MS);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [store, categoria, query, key, attempt]);
+  }, [store, categoria, query, filterIds, ordem, key, attempt]);
 
   const current = result?.key === key && result.attempt === attempt ? result : null;
   // Enquanto o texto muda, a lista anterior da mesma categoria fica visível.
@@ -94,7 +130,7 @@ export function useCatalogSearch(categoria: CategoryId, texto: string): CatalogS
     update({ loadingMore: true, moreError: null });
     searchCatalog(
       store,
-      { categoria, texto: query || undefined, offset: grupos.length },
+      { categoria, texto: query || undefined, filtros: splitIds(filterIds), ordem, offset: grupos.length },
       { signal: controller.signal },
     )
       .then((page) => {
@@ -125,6 +161,7 @@ export function useCatalogSearch(categoria: CategoryId, texto: string): CatalogS
     status: !current ? "loading" : current.error ? "error" : grupos.length === 0 ? "empty" : "ready",
     grupos,
     total: shown?.total ?? 0,
+    facetas: shown && !shown.error ? shown.facetas : null,
     error: current?.error ?? null,
     loadingMore: current?.loadingMore ?? false,
     moreError: current?.moreError ?? null,
@@ -132,4 +169,8 @@ export function useCatalogSearch(categoria: CategoryId, texto: string): CatalogS
     loadMore,
     retry: () => setAttempt((value) => value + 1),
   };
+}
+
+function splitIds(ids: string): string[] {
+  return ids === "" ? [] : ids.split(",");
 }

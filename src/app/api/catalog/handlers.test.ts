@@ -335,3 +335,64 @@ describe("GET /api/catalog/search: páginas de grupos de variantes", () => {
     expect(result.produtos.every((item) => item.id.endsWith("-oc"))).toBe(true);
   });
 });
+
+describe("GET /api/catalog/search: chips e ordem", () => {
+  function monitor(id: string, tamanho_pol: number, proporcao: string, curvo: boolean): Product {
+    return {
+      ...product(id, "monitor", `Monitor ${id}`),
+      specs: { tamanho_pol, proporcao, curvo, resolucao: "2560x1440", taxa_hz: 165 },
+    };
+  }
+
+  const monitors = createMemoryCatalogRepository([
+    monitor("a", 34, "21:9", true),
+    monitor("b", 27, "16:9", false),
+    monitor("c", 49, "32:9", true),
+    monitor("d", 24, "16:9", true),
+    product("placa", "gpu", "Placa"),
+  ]);
+  const searchMonitors = createSearchHandler(() => monitors);
+
+  it("filtra pelos chips, ordena por tamanho e devolve a contagem de cada chip", async () => {
+    const response = await get(
+      searchMonitors,
+      "/api/catalog/search?categoria=monitor&filtros=curvo&ordem=tamanho",
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe(CATALOG_CACHE_CONTROL);
+    const body = CatalogSearchResponseSchema.parse(await response.json());
+    expect(body.produtos.map((p) => p.id)).toEqual(["c", "a", "d"]);
+    expect(body.total).toBe(3);
+    expect(body.facetas).toEqual([
+      { id: "ultrawide", total: 2 },
+      { id: "curvo", total: 3 },
+      { id: "4k", total: 0 },
+      { id: "qhd", total: 3 },
+      { id: "240hz", total: 0 },
+      { id: "27pol", total: 2 },
+    ]);
+  });
+
+  it("lê características no texto", async () => {
+    const body = await (await get(searchMonitors, "/api/catalog/search?categoria=monitor&texto=curvo%2034")).json();
+    expect(body.produtos.map((p: Product) => p.id)).toEqual(["a"]);
+  });
+
+  it("categoria sem chips não manda contagens", async () => {
+    const body = await (await get(searchMonitors, "/api/catalog/search?categoria=gpu")).json();
+    expect(body).not.toHaveProperty("facetas");
+  });
+
+  it("400 sem tocar no repositório para chip ou ordem inválidos", async () => {
+    const getRepository = vi.fn(() => monitors);
+    const handler = createSearchHandler(getRepository);
+    for (const query of ["filtros=malha", "filtros=curvo,,4k", "ordem=preco", "filtros=curvo&ordem=maior"]) {
+      const response = await get(handler, `/api/catalog/search?categoria=monitor&${query}`);
+      expect(response.status, query).toBe(400);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+    }
+    const gpu = await get(handler, "/api/catalog/search?categoria=gpu&ordem=tamanho");
+    expect(gpu.status).toBe(400);
+    expect(getRepository).not.toHaveBeenCalled();
+  });
+});

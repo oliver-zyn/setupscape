@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  catalogSearchParams,
   MAX_PRODUCT_IDS_PER_REQUEST,
   MAX_SEARCH_QUERY_LENGTH,
   parseProductIdsParams,
@@ -220,5 +221,65 @@ describe("peça pública, casos de borda", () => {
       fonte: "manual",
     };
     expect(PublicProductSchema.parse(toPublicProduct(product)).modelo_3d_id).toBeNull();
+  });
+});
+
+describe("filtros e ordem da busca", () => {
+  it("aceita os chips da categoria e a ordem", () => {
+    expect(search("categoria=monitor&filtros=ultrawide,curvo&ordem=tamanho")).toEqual({
+      ok: true,
+      value: { categoria: "monitor", filtros: ["ultrawide", "curvo"], ordem: "tamanho" },
+    });
+    expect(search("categoria=pc_case&filtros=malha,branco&ordem=relevancia")).toEqual({
+      ok: true,
+      value: { categoria: "pc_case", filtros: ["malha", "branco"], ordem: "relevancia" },
+    });
+    expect(search("categoria=monitor&filtros=&ordem=")).toEqual({ ok: true, value: { categoria: "monitor" } });
+  });
+
+  it("recusa chip de outra categoria, desconhecido ou malformado", () => {
+    expect(search("categoria=monitor&filtros=malha")).toEqual({
+      ok: false,
+      error: "filtro desconhecido nesta categoria: malha",
+    });
+    expect(search("categoria=gpu&filtros=curvo")).toEqual({
+      ok: false,
+      error: "filtro desconhecido nesta categoria: curvo",
+    });
+    expect(search("categoria=monitor&filtros=curvo,")).toMatchObject({ ok: false });
+    expect(search("categoria=monitor&filtros=Curvo")).toMatchObject({ ok: false });
+    expect(search(`categoria=monitor&filtros=${"x".repeat(30)}`)).toMatchObject({ ok: false });
+    const many = Array.from({ length: 13 }, () => "curvo").join(",");
+    expect(search(`categoria=monitor&filtros=${many}`)).toEqual({
+      ok: false,
+      error: "use no máximo 12 filtros",
+    });
+  });
+
+  it("recusa ordem desconhecida ou que a categoria não oferece", () => {
+    expect(search("categoria=monitor&ordem=preco")).toEqual({
+      ok: false,
+      error: "ordem inválida: use relevancia ou tamanho",
+    });
+    expect(search("categoria=pc_case&ordem=tamanho")).toEqual({
+      ok: false,
+      error: "ordem indisponível nesta categoria: tamanho",
+    });
+  });
+
+  it("monta a mesma URL para a mesma busca: chips na ordem da tela e sem a ordem padrão", () => {
+    const params = (query: Parameters<typeof catalogSearchParams>[0]) => catalogSearchParams(query).toString();
+    expect(params({ categoria: "gpu", texto: "rtx 4070", offset: 20 })).toBe(
+      "categoria=gpu&texto=rtx+4070&offset=20",
+    );
+    expect(params({ categoria: "monitor", filtros: ["curvo", "ultrawide", "curvo"], ordem: "tamanho" })).toBe(
+      "categoria=monitor&filtros=ultrawide%2Ccurvo&ordem=tamanho",
+    );
+    expect(params({ categoria: "monitor", filtros: [], ordem: "relevancia" })).toBe("categoria=monitor");
+    const roundTrip = search(params({ categoria: "monitor", texto: "27 4k", filtros: ["qhd", "curvo"] }));
+    expect(roundTrip).toEqual({
+      ok: true,
+      value: { categoria: "monitor", texto: "27 4k", filtros: ["curvo", "qhd"] },
+    });
   });
 });

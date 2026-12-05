@@ -1,4 +1,12 @@
 import type { CategoryId } from "./categories";
+import {
+  DEFAULT_SEARCH_ORDER,
+  orderFacetIds,
+  ordersFor,
+  parseSearchText,
+  type QueryFilter,
+  type SearchOrder,
+} from "./facets";
 import type { Product } from "./product";
 import { clampInteger } from "@/lib/pagination";
 
@@ -38,8 +46,17 @@ export interface CatalogSearchQuery {
    * qualquer ordem. Letras e números contam como palavras separadas e a
    * pontuação é ignorada: "rtx4070" casa com "RTX 4070" e "4070" com
    * "RTX4070", mas "rtx" não casa com "Displayport XFX". Vazio lista tudo.
+   * Nas categorias com chips, as palavras que são característica ("27",
+   * "4k", "curvo", "malha") viram filtros (veja `parseSearchText`).
    */
   texto?: string;
+  /**
+   * Chips ligados (ids de `facetsFor(categoria)`), combinados com E entre si
+   * e com o texto. Ids que a categoria não tem são ignorados.
+   */
+  facetas?: readonly string[];
+  /** Padrão "relevancia"; "tamanho" (maior primeiro) só onde a categoria tem medida. */
+  ordem?: SearchOrder;
   /** Grupos por página. Padrão 20, máximo 50. */
   limite?: number;
   /** Quantos grupos pular, para paginar. Padrão 0. */
@@ -51,7 +68,8 @@ export interface CatalogSearchResult {
    * As peças que casam dos grupos da página, cada grupo em sequência. Os
    * grupos seguem o nome curto (pt-BR, números em ordem numérica: "RTX 4060"
    * antes de "RTX 4070") e a chave; as peças do grupo, o nome, a marca e o
-   * id. A ordem é estável entre páginas.
+   * id. Na ordem "tamanho", o grupo com a maior medida vem antes e o empate
+   * mantém a ordem do nome. A ordem é estável entre páginas.
    */
   produtos: Product[];
   /** Total de grupos que casam, para a paginação. */
@@ -59,6 +77,17 @@ export interface CatalogSearchResult {
   /** Limite e offset efetivamente aplicados, em grupos. */
   limite: number;
   offset: number;
+  /**
+   * Cada chip da categoria, na ordem da tela (vazia sem chips), com o total
+   * de grupos que a busca teria com ele ligado junto dos que já estão: num
+   * chip ligado, o próprio `total`.
+   */
+  facetas: FacetCount[];
+}
+
+export interface FacetCount {
+  id: string;
+  total: number;
 }
 
 export const DEFAULT_SEARCH_LIMIT = 20;
@@ -72,19 +101,39 @@ const MAX_SEARCH_TOKENS = 8;
 
 export interface NormalizedSearchQuery {
   categoria: CategoryId;
+  /** As palavras da busca que não viraram filtro. */
   tokens: string[];
+  /**
+   * Características lidas do texto ("27", "4k"): a peça casa com o filtro
+   * ou com `palavra` (as palavras de onde veio, coladas e dobradas como os
+   * tokens) inteira no nome.
+   */
+  termos: { filtro: QueryFilter; palavra: string }[];
+  /** Chips ligados, na ordem da tela. */
+  facetas: string[];
+  ordem: SearchOrder;
   limite: number;
   offset: number;
 }
 
 /**
  * Aplica padrões e limites à busca: todo adaptador usa a mesma regra. Limite
- * fora de 1..50 é ajustado para a faixa; offset negativo vira 0.
+ * fora de 1..50 é ajustado para a faixa; offset negativo vira 0; chips que a
+ * categoria não tem saem e uma ordem que ela não oferece vira "relevancia".
  */
 export function normalizeSearchQuery(query: CatalogSearchQuery): NormalizedSearchQuery {
+  const { categoria } = query;
+  const parsed = parseSearchText(categoria, (query.texto ?? "").slice(0, MAX_SEARCH_TEXT_LENGTH));
+  const ordem = query.ordem ?? DEFAULT_SEARCH_ORDER;
   return {
-    categoria: query.categoria,
-    tokens: searchTokens(query.texto ?? ""),
+    categoria,
+    tokens: searchTokens(parsed.texto),
+    termos: parsed.termos.map(({ filtro, palavras }) => ({
+      filtro,
+      palavra: searchTokens(palavras).join(""),
+    })),
+    facetas: orderFacetIds(categoria, query.facetas ?? []),
+    ordem: ordersFor(categoria).includes(ordem) ? ordem : DEFAULT_SEARCH_ORDER,
     limite: clampInteger(query.limite, DEFAULT_SEARCH_LIMIT, 1, MAX_SEARCH_LIMIT),
     offset: clampInteger(query.offset, 0, 0, Number.MAX_SAFE_INTEGER),
   };

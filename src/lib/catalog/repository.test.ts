@@ -43,9 +43,40 @@ describe("normalizeSearchQuery", () => {
     expect(normalizeSearchQuery({ categoria: "gpu" })).toEqual({
       categoria: "gpu",
       tokens: [],
+      termos: [],
+      facetas: [],
+      ordem: "relevancia",
       limite: DEFAULT_SEARCH_LIMIT,
       offset: 0,
     });
+  });
+
+  it("separa as características do texto só nas categorias com chips", () => {
+    expect(normalizeSearchQuery({ categoria: "monitor", texto: "LG 27 4k" })).toMatchObject({
+      tokens: ["lg"],
+      termos: [
+        { filtro: { tipo: "tamanho", min: 26.5, max: 27.9 }, palavra: "27" },
+        { filtro: { tipo: "faceta", id: "4k" }, palavra: "4k" },
+      ],
+    });
+    expect(normalizeSearchQuery({ categoria: "monitor", texto: '240 Hz 27"' }).termos).toEqual([
+      { filtro: { tipo: "taxa", hz: 240 }, palavra: "240hz" },
+      { filtro: { tipo: "tamanho", min: 26.5, max: 27.9 }, palavra: "27" },
+    ]);
+    expect(normalizeSearchQuery({ categoria: "gpu", texto: "LG 27 4k" })).toMatchObject({
+      tokens: ["lg", "27", "4k"],
+      termos: [],
+    });
+  });
+
+  it("chips na ordem da tela, sem os de outra categoria; ordem indisponível vira relevância", () => {
+    const monitor = normalizeSearchQuery({
+      categoria: "monitor",
+      facetas: ["curvo", "malha", "ultrawide", "curvo"],
+      ordem: "tamanho",
+    });
+    expect(monitor).toMatchObject({ facetas: ["ultrawide", "curvo"], ordem: "tamanho" });
+    expect(normalizeSearchQuery({ categoria: "pc_case", ordem: "tamanho" }).ordem).toBe("relevancia");
   });
 
   it.each([

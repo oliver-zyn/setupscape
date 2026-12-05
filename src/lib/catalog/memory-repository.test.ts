@@ -250,3 +250,162 @@ describe("integridade", () => {
     expect(() => createMemoryCatalogRepository(twice)).toThrow(/repetido no catálogo: a/);
   });
 });
+
+describe("filtros por característica", () => {
+  function monitor(id: string, nome: string, specs: Product["specs"]): Product {
+    return { ...product(id, "monitor", nome, "Marca"), specs };
+  }
+
+  function pcCase(id: string, nome: string, specs: Product["specs"], cor?: string): Product {
+    return { ...product(id, "pc_case", nome, "Marca"), specs, params_3d: cor ? { cor } : {} };
+  }
+
+  const ultrawide = { proporcao: "21:9", resolucao: "3440x1440", curvo: true };
+  const MONITORS = [
+    monitor("uw-34-curvo", "Alfa 34 Curvo", { tamanho_pol: 34, taxa_hz: 165, ...ultrawide }),
+    monitor("uw-34-plano", "Beta 34 Plano", { tamanho_pol: 34, taxa_hz: 144, ...ultrawide, curvo: false }),
+    monitor("sw-49", "Gama 49", { tamanho_pol: 49, taxa_hz: 240, proporcao: "32:9", resolucao: "5120x1440", curvo: true }),
+    monitor("4k-27", "Delta 27 4K", { tamanho_pol: 27, taxa_hz: 144, proporcao: "16:9", resolucao: "3840x2160", curvo: false }),
+    monitor("4k-26", "Delta 26.5 4K", { tamanho_pol: 26.5, taxa_hz: 240, proporcao: "16:9", resolucao: "3840x2160", curvo: false }),
+    monitor("4k-32", "Eta 32 4K", { tamanho_pol: 32, taxa_hz: 144, proporcao: "16:9", resolucao: "3840x2160", curvo: false }),
+    monitor("qhd-27", "XG27AQM", { tamanho_pol: 27, taxa_hz: 270, proporcao: "16:9", resolucao: "2560x1440", curvo: false }),
+    monitor("fhd-24", "Zeta 24", { tamanho_pol: 24, taxa_hz: 165, proporcao: "16:9", resolucao: "1920x1080", curvo: false }),
+    monitor("sem-specs", "Omega", {}),
+  ];
+  const CASES = [
+    pcCase("pano-branco", "Aquario", { tipo: "panoramico" }, "#f1f1f1"),
+    pcCase("malha-preto", "Fluxo", { tipo: "torre_media_malha" }, "#1e1f24"),
+    pcCase("itx-preto", "Mini", { tipo: "compacto", frente: "malha" }, "#1e1f24"),
+    pcCase("vidro-branco", "Vitrine", { tipo: "torre_media_vidro" }, "#f1f1f1"),
+    pcCase("completa-cinza", "Gigante", { tipo: "torre_completa" }, "#8a8d93"),
+  ];
+  const catalog = createMemoryCatalogRepository([...MONITORS, ...CASES, ...CATALOG]);
+
+  async function search(query: Omit<Parameters<typeof catalog.search>[0], "categoria">, categoria: CategoryId = "monitor") {
+    const result = await catalog.search({ categoria, limite: 50, ...query });
+    return { ...result, ids: result.produtos.map((p) => p.id) };
+  }
+
+  const counts = (result: { facetas: { id: string; total: number }[] }) =>
+    Object.fromEntries(result.facetas.map(({ id, total }) => [id, total]));
+
+  it("sem filtro, conta cada chip na categoria inteira", async () => {
+    const result = await search({});
+    expect(result.total).toBe(9);
+    expect(counts(result)).toEqual({ ultrawide: 3, curvo: 2, "4k": 3, qhd: 1, "240hz": 3, "27pol": 7 });
+  });
+
+  it("combina chips com E, e cada contagem é a de ligar o chip junto dos ligados", async () => {
+    const result = await search({ facetas: ["ultrawide", "curvo"] });
+    expect(result.ids.sort()).toEqual(["sw-49", "uw-34-curvo"]);
+    expect(result.total).toBe(2);
+    expect(counts(result)).toEqual({ ultrawide: 2, curvo: 2, "4k": 0, qhd: 0, "240hz": 1, "27pol": 2 });
+  });
+
+  it("combina chips com a busca de texto e com as características lidas dela", async () => {
+    expect((await search({ texto: "27 4k" })).ids.sort()).toEqual(["4k-26", "4k-27"]);
+    expect((await search({ texto: "curvo 34" })).ids).toEqual(["uw-34-curvo"]);
+    expect((await search({ texto: "delta", facetas: ["240hz"] })).ids).toEqual(["4k-26"]);
+    expect((await search({ texto: "27 4k", facetas: ["240hz"] })).ids).toEqual(["4k-26"]);
+    const typed = await search({ texto: "4k" });
+    expect(counts(typed)["4k"]).toBe(3);
+    expect(counts(typed).qhd).toBe(0);
+  });
+
+  it("um código de modelo continua busca por nome", async () => {
+    expect((await search({ texto: "XG27AQM" })).ids).toEqual(["qhd-27"]);
+  });
+
+  it("ordena por tamanho, maior primeiro, com o nome no empate e os sem medida no fim", async () => {
+    const result = await search({ ordem: "tamanho" });
+    expect(result.ids).toEqual([
+      "sw-49",
+      "uw-34-curvo",
+      "uw-34-plano",
+      "4k-32",
+      "4k-27",
+      "qhd-27",
+      "4k-26",
+      "fhd-24",
+      "sem-specs",
+    ]);
+  });
+
+  it("pagina com filtros e ordem sem repetir nem pular grupos", async () => {
+    const all = await search({ facetas: ["27pol"], ordem: "tamanho" });
+    const pages = [0, 3, 6].map((offset) => search({ facetas: ["27pol"], ordem: "tamanho", limite: 3, offset }));
+    const ids = (await Promise.all(pages)).flatMap((page) => page.ids);
+    expect(ids).toEqual(all.ids);
+    expect(all.total).toBe(7);
+  });
+
+  it("ignora chips de outra categoria", async () => {
+    const result = await search({ facetas: ["malha"] });
+    expect(result.total).toBe(9);
+  });
+
+  it("gabinetes por tipo, frente e cor", async () => {
+    const base = await search({}, "pc_case");
+    expect(counts(base)).toEqual({
+      panoramico: 1,
+      malha: 2,
+      compacto: 1,
+      mini_torre: 0,
+      torre_media: 2,
+      torre_completa: 1,
+      branco: 2,
+      preto: 2,
+    });
+    expect((await search({ facetas: ["malha", "preto"] }, "pc_case")).ids.sort()).toEqual([
+      "itx-preto",
+      "malha-preto",
+    ]);
+    expect((await search({ texto: "branco panorâmico" }, "pc_case")).ids).toEqual(["pano-branco"]);
+  });
+
+  it("categoria sem chips não tem contagens", async () => {
+    expect((await search({}, "gpu")).facetas).toEqual([]);
+  });
+});
+
+describe("característica lida da busca também casa com a palavra no nome", () => {
+  function item(id: string, categoria: CategoryId, nome: string, specs: Product["specs"]): Product {
+    return { ...product(id, categoria, nome, "Marca"), specs };
+  }
+
+  const catalog = createMemoryCatalogRepository([
+    item("malha", "pc_case", "Fluxo Mid Tower", { tipo: "torre_media_malha" }),
+    item("azza", "pc_case", "Azza Aero ATX Mid Tower Black Mesh Side Panel", { tipo: "torre_media" }),
+    item("meshify", "pc_case", "Meshify Tower", { tipo: "torre_media", frente: "vidro" }),
+    item("itx-torre", "pc_case", "Torre Mini-ITX Tower", { tipo: "mini_torre" }),
+    item("sansui", "monitor", "SANSUI 24 Curved, Ultrawide", { tamanho_pol: 24, proporcao: "16:9", curvo: true }),
+    item("plano", "monitor", "Plano 24", { tamanho_pol: 24, proporcao: "16:9", curvo: false }),
+    item("hz", "monitor", "Rapido 240Hz", { tamanho_pol: 24, taxa_hz: 144 }),
+  ]);
+
+  async function search(categoria: CategoryId, texto: string, facetas: string[] = []) {
+    const result = await catalog.search({ categoria, texto, facetas });
+    return {
+      ids: result.produtos.map((p) => p.id).sort(),
+      total: result.total,
+      counts: Object.fromEntries(result.facetas.map(({ id, total }) => [id, total])),
+    };
+  }
+
+  it('"mesh" acha a frente de malha e o "Mesh Side Panel", mas não "Meshify"', async () => {
+    const mesh = await search("pc_case", "mesh");
+    expect(mesh.ids).toEqual(["azza", "malha"]);
+    // O chip continua estrito, e a contagem dele é a de ligá-lo nesta busca.
+    expect(mesh.counts.malha).toBe(1);
+    expect((await search("pc_case", "mesh", ["malha"])).ids).toEqual(["malha"]);
+  });
+
+  it('"itx", "ultrawide" e "240hz" também acham a palavra no nome', async () => {
+    expect((await search("pc_case", "itx")).ids).toEqual(["itx-torre"]);
+    const ultrawide = await search("monitor", "ultrawide");
+    expect(ultrawide.ids).toEqual(["sansui"]);
+    expect(ultrawide.counts.ultrawide).toBe(0);
+    expect((await search("monitor", "240hz")).ids).toEqual(["hz"]);
+    expect((await search("monitor", "240 hz")).ids).toEqual(["hz"]);
+  });
+});

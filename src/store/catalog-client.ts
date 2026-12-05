@@ -4,6 +4,7 @@ import {
   CatalogErrorResponseSchema,
   CatalogProductsResponseSchema,
   CatalogSearchResponseSchema,
+  catalogSearchParams,
   MAX_PRODUCT_IDS_PER_REQUEST,
   type CatalogSearchRequest,
   type CatalogSearchResponse,
@@ -29,9 +30,7 @@ export async function searchCatalog(
   query: CatalogSearchRequest,
   options: CatalogRequestOptions = {},
 ): Promise<CatalogSearchResponse> {
-  const params = new URLSearchParams({ categoria: query.categoria });
-  if (query.texto) params.set("texto", query.texto);
-  if (query.offset) params.set("offset", String(query.offset));
+  const params = catalogSearchParams(query);
   const result = await getJson(
     `${CATALOG_API.search}?${params}`,
     CatalogSearchResponseSchema,

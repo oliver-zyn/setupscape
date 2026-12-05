@@ -7,9 +7,13 @@ import {
   CATALOG_PRODUCT_FILES,
   CatalogLoadError,
   createFileCatalogRepository,
+  loadCatalogProducts,
 } from "./file-repository";
 import { CATALOG_DIR, MANUAL_FILE } from "./files";
-import { groupProducts } from "./display";
+import { describeProduct, groupProducts } from "./display";
+import { facetsFor } from "./facets";
+import type { Product } from "./product";
+import type { CatalogRepository, CatalogSearchQuery } from "./repository";
 
 const GPU_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -120,5 +124,84 @@ describe("catálogo real em data/catalog", () => {
   it("acha peças manuais por id", async () => {
     const [first] = await repo.getByIds(["luminaria-articulada-preta"]);
     expect(first?.fonte).toBe("manual");
+  });
+});
+
+describe("filtros no catálogo real de monitores", () => {
+  const realDir = path.resolve(fileURLToPath(new URL("../../../", import.meta.url)), CATALOG_DIR);
+  const repo = createFileCatalogRepository({ dir: realDir });
+  const monitorsPromise = loadCatalogProducts(realDir).then((products) =>
+    products.filter((product) => product.categoria === "monitor"),
+  );
+
+  /** Todas as páginas da busca, em grupos de 50. */
+  async function everything(repository: CatalogRepository, query: CatalogSearchQuery): Promise<Product[]> {
+    const found: Product[] = [];
+    for (let offset = 0; ; offset += 50) {
+      const page = await repository.search({ ...query, limite: 50, offset });
+      found.push(...page.produtos);
+      if (offset + 50 >= page.total) return found;
+    }
+  }
+
+  const groupCount = (products: readonly Product[]) =>
+    new Set(products.map((product) => describeProduct(product).groupKey)).size;
+  const ids = (products: readonly Product[]) => products.map((product) => product.id).sort();
+  const ultrawideCurved = (product: Product) =>
+    ["21:9", "32:9"].includes(String(product.specs.proporcao)) && product.specs.curvo === true;
+
+  it("Ultrawide + Curvo dá exatamente os monitores 21:9 ou 32:9 curvos", async () => {
+    const expected = (await monitorsPromise).filter(ultrawideCurved);
+    expect(expected.length).toBeGreaterThan(100);
+    const result = await repo.search({ categoria: "monitor", facetas: ["ultrawide", "curvo"] });
+    expect(result.total).toBe(groupCount(expected));
+    const counts = new Map(result.facetas.map(({ id, total }) => [id, total]));
+    expect(counts.get("ultrawide")).toBe(result.total);
+    expect(counts.get("curvo")).toBe(result.total);
+    const found = await everything(repo, { categoria: "monitor", facetas: ["ultrawide", "curvo"] });
+    expect(ids(found)).toEqual(ids(expected));
+  });
+
+  it("cada chip conta os grupos com alguma peça que entra nele", async () => {
+    const monitors = await monitorsPromise;
+    const result = await repo.search({ categoria: "monitor" });
+    expect(result.total).toBe(groupCount(monitors));
+    for (const facet of facetsFor("monitor")) {
+      const count = result.facetas.find(({ id }) => id === facet.id)?.total;
+      expect(count, facet.id).toBe(groupCount(monitors.filter((product) => facet.matches(product))));
+      expect(count, facet.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('"27 4k" lista os 4K de 26,5" a 27,9"', async () => {
+    const found = await everything(repo, { categoria: "monitor", texto: "27 4k" });
+    const expected = (await monitorsPromise).filter(
+      ({ specs }) =>
+        typeof specs.tamanho_pol === "number" &&
+        specs.tamanho_pol >= 26.5 &&
+        specs.tamanho_pol <= 27.9 &&
+        specs.resolucao === "3840x2160",
+    );
+    expect(expected.length).toBeGreaterThan(0);
+    expect(ids(found)).toEqual(ids(expected));
+  });
+
+  it('"mesh" acha a frente de malha e também "Mesh" no nome; o chip Malha segue estrito', async () => {
+    const mesh = await everything(repo, { categoria: "pc_case", texto: "mesh" });
+    expect(mesh.map((product) => product.nome)).toContain("Azza Aero ATX Mid Tower Black Mesh Side Panel");
+    const result = await repo.search({ categoria: "pc_case", texto: "mesh" });
+    const malha = await repo.search({ categoria: "pc_case", facetas: ["malha"] });
+    expect(result.total).toBeGreaterThan(malha.total);
+    expect(result.facetas.find(({ id }) => id === "malha")?.total).toBe(malha.total);
+    const both = await repo.search({ categoria: "pc_case", texto: "mesh", facetas: ["malha"] });
+    expect(both.total).toBe(malha.total);
+  });
+
+  it("códigos de modelo continuam busca por nome", async () => {
+    const lg = await repo.search({ categoria: "monitor", texto: "27GN950" });
+    expect(lg.produtos.map((product) => product.nome)).toContainEqual(expect.stringContaining("27GN950"));
+    const asus = await everything(repo, { categoria: "monitor", texto: "XG27AQM" });
+    expect(asus.length).toBeGreaterThan(0);
+    for (const product of asus) expect(product.nome).toContain("XG27AQM");
   });
 });
