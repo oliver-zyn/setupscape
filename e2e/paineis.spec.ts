@@ -80,6 +80,43 @@ test.describe("painéis do editor no computador", () => {
     await expect(menu).toBeFocused();
   });
 
+  test("V, L e \ só agem com o foco no palco, nos painéis ou no cabeçalho", async ({ page }) => {
+    await page.goto("/");
+    await waitForSceneDrawn(page);
+    const panel = await openPanel(page, "Cena");
+    const front = panel
+      .getByRole("group", { name: "Vista", exact: true })
+      .getByRole("radio", { name: "Frente", exact: true });
+    const footerLink = page.getByRole("contentinfo").getByRole("link").first();
+    await expect(front).not.toBeChecked();
+
+    // Foco fora (rodapé) e foco no body: a tecla não faz nada.
+    await footerLink.focus();
+    await page.keyboard.press("v");
+    await page.keyboard.press("\\");
+    await expect(front).not.toBeChecked();
+    await expect(setupPanel(page)).toBeVisible();
+    await footerLink.evaluate((link) => (link as HTMLElement).blur());
+    await page.keyboard.press("v");
+    await expect(front).not.toBeChecked();
+
+    // No palco (clique na cena) a tecla age.
+    const box = await canvasBox(page);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.95);
+    await page.keyboard.press("v");
+    await expect(front).toBeChecked();
+
+    // Num painel também.
+    await panel.getByRole("group", { name: "Luz", exact: true }).getByRole("radio").first().focus();
+    await page.keyboard.press("v");
+    await expect(front).not.toBeChecked();
+
+    // E o botão de menu, no cabeçalho, esconde os painéis.
+    await menuButton(page).focus();
+    await page.keyboard.press("\\");
+    await expect(setupPanel(page)).toBeHidden();
+  });
+
   test("com os painéis escondidos, vista e luz vão ao cabeçalho e o palco fica só com os marcadores", async ({
     page,
   }) => {

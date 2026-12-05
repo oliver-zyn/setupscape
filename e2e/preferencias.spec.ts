@@ -143,6 +143,8 @@ test.describe("atalhos da cena", () => {
     await expect(threeQuarters).toBeChecked();
     const announcement = page.getByRole("status").filter({ hasText: /^(Vista|Luz): / });
 
+    // O atalho vale com o foco no painel (ou no palco, ou no cabeçalho).
+    await threeQuarters.focus();
     await page.keyboard.press("v");
     await expect(front).toBeChecked();
     await expect(announcement).toHaveText("Vista: Frente");

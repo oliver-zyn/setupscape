@@ -113,6 +113,11 @@ export function SceneCanvas({
         gl={withComposer ? GL_WITH_COMPOSER : GL_DIRECT}
         resize={RESIZE_OPTIONS}
         style={CANVAS_STYLE}
+        tabIndex={0}
+        role="img"
+        aria-label="Cena 3D: V troca a vista, L troca a luz"
+        aria-keyshortcuts="V L"
+        className={styles.canvas}
         onCreated={
           withComposer
             ? (state: RootState) => {

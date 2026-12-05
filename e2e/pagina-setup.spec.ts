@@ -104,6 +104,27 @@ test.describe("controles da cena na /s", () => {
     await expectNothingOverScene(page);
   });
 
+  test("V, L e \ com o foco fora do palco e dos painéis não fazem nada", async ({ page, isMobile }) => {
+    test.skip(isMobile, "no celular, vista e luz ficam na gaveta");
+    await page.goto("/s/Vitrine002");
+    const banner = page.getByRole("banner");
+    const night = sceneGroup(banner, "Luz").getByRole("radio", { name: "Noite", exact: true });
+    const day = sceneGroup(banner, "Luz").getByRole("radio", { name: "Dia", exact: true });
+    const before = (await night.isChecked()) ? night : day;
+    const footerLink = page.getByRole("contentinfo").getByRole("link").first();
+    await footerLink.focus();
+    await page.keyboard.press("l");
+    await page.keyboard.press("\\");
+    await expect(before).toBeChecked();
+    await expect(page.getByRole("button", { name: "Esconder painéis" })).toBeVisible();
+
+    const box = await sceneCanvas(page).boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height * 0.95);
+    await page.keyboard.press("l");
+    await expect(before).not.toBeChecked();
+  });
+
   test("no computador, o cabeçalho troca vista e luz, e V e L também, com o anúncio", async ({ page, isMobile }) => {
     test.skip(isMobile, "no celular, vista e luz ficam na gaveta");
     await page.goto("/s/Vitrine002");

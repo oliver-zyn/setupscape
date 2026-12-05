@@ -49,7 +49,7 @@ export function SharedSetupScene({
   const { setSnapshot, markSceneFailed } = useShareCard();
   return (
     <SceneStoreProvider key={slug} scene={scene} products={products}>
-      <section className={styles.stage} aria-label="Cena 3D do setup">
+      <section className={styles.stage} aria-label="Cena 3D do setup" data-shortcut-scope="">
         <SceneErrorBoundary onError={markSceneFailed}>
           <SceneReveal framed={framed}>
             {(onReady) => (

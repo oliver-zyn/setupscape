@@ -226,7 +226,7 @@ export function EditorShell({
         <div ref={notice} className={styles.notice}>
           <BaseSceneNotice status={baseStatus} />
         </div>
-        <section className={styles.stage} aria-label="Cena 3D do setup">
+        <section className={styles.stage} aria-label="Cena 3D do setup" data-shortcut-scope="">
           <SceneErrorBoundary>
             <SceneReveal framed={framed}>
               {(onReady) => (
@@ -245,7 +245,7 @@ export function EditorShell({
             </SceneReveal>
           </SceneErrorBoundary>
         </section>
-        <div ref={drawer} className={styles.drawer}>
+        <div ref={drawer} className={styles.drawer} data-shortcut-scope="">
           <DrawerBar
             ref={drawerBar}
             handleRef={handleRef}
