@@ -30,7 +30,7 @@ test.describe("link compartilhado", () => {
     await page.goto("/s/Vitrine002");
     await openSetupDrawer(page);
     const panel = setupPartsPanel(page);
-    const row = partRow(panel, /^2× LG 27GN950-B UltraGear/);
+    const row = partRow(panel, /^2× LG 27GN950 UltraGear/);
     await expect(row).toContainText('27"');
     await expect(row).not.toHaveAttribute("title");
     await expect(row).toHaveAccessibleDescription(/LG 27GN950-B UltraGear Gaming Monitor 27" 144Hz 4K/);
@@ -40,7 +40,7 @@ test.describe("link compartilhado", () => {
     await page.keyboard.press("Tab");
     await expect(row).toBeFocused();
     await expect(tip).toBeVisible();
-    await expect(tip.getByRole("list", { name: "Especificações" })).toContainText("3840 × 2160");
+    await expect(tip.getByRole("list", { name: "Especificações" })).toContainText("4K");
   });
 
   test("\"Copiar link\" copia o endereço do setup e vira \"Link copiado\"", async ({ page, context, baseURL }) => {
@@ -138,7 +138,7 @@ test.describe("painel \"Peças do setup\"", () => {
     test.skip(!isMobile, "a gaveta só existe na tela estreita");
     await page.goto("/s/Vitrine002");
     const panel = setupPartsPanel(page);
-    const row = partRow(panel, /^2× LG 27GN950-B UltraGear/);
+    const row = partRow(panel, /^2× LG 27GN950 UltraGear/);
     await expect(row).toBeHidden();
     await expect(panel.getByRole("heading", { name: "Peças do setup", level: 2 })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Copiar lista" })).toBeVisible();

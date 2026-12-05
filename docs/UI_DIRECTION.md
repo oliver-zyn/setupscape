@@ -284,7 +284,7 @@ O texto secundário (`--color-text-muted`) só vai sobre superfície lisa (vidro
 - A mesma ação tem o mesmo nome do começo ao fim: o botão "Copiar link" vira "Link copiado".
 - Erro diz o que houve e o que fazer, sem pedir desculpa.
 - Vazio convida a agir: "Nenhuma peça ainda. Escolha um grupo para começar."
-- Nada de seta no fim do botão, nada de texto unido por ponto do meio, nada de travessão em rótulo.
+- Nada de seta no fim do botão, nada de texto unido por ponto do meio, nada de travessão em rótulo. A única exceção é a linha de características de uma peça (`27" · Full HD · 165 Hz · IPS`, rodada 3c): ali o ponto do meio separa medidas, é só visual (`aria-hidden`) e o leitor de tela lê os itens separados.
 
 ## O que não fazer
 

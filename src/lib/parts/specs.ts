@@ -5,8 +5,11 @@ type Specs = Readonly<Record<string, SpecValue>>;
 /** Um spec curto pronto para mostrar, ou `null` quando a peça não tem o dado. */
 type ShortSpec = (specs: Specs) => string | null;
 
-/** Specs por linha da lista de peças. */
-export const MAX_SHORT_SPECS = 3;
+/**
+ * Specs por linha da lista de peças: o monitor mostra até 5 (tamanho,
+ * resolução, taxa, painel e "curvo"); as outras categorias, até 3.
+ */
+export const MAX_SHORT_SPECS = 5;
 
 const decimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 });
 const oneDecimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
@@ -142,15 +145,39 @@ export function capacityText(specs: Specs): string | null {
   return gb >= GB_PER_TB ? `${oneDecimal.format(gb / GB_PER_TB)} TB` : `${decimal.format(gb)} GB`;
 }
 
-const screenSize: ShortSpec = (specs) => {
+/** O tamanho da tela em polegadas, em pt-BR ("27\"", "24,5\""), ou `null` sem o dado. */
+export function screenSizeText(specs: Specs): string | null {
   const inches = numberOf(specs, "tamanho_pol");
   return inches === null ? null : `${decimal.format(inches)}"`;
+}
+
+const screenSize: ShortSpec = screenSizeText;
+
+/** Nome que a resolução tem na caixa e nas lojas ("2560x1440" é "QHD"). */
+const RESOLUTION_NAMES: Readonly<Record<string, string>> = {
+  "1920x1080": "Full HD",
+  "1920x1200": "WUXGA",
+  "2560x1080": "UW-FHD",
+  "2560x1440": "QHD",
+  "2560x1600": "WQXGA",
+  "3440x1440": "UWQHD",
+  "3840x1600": "UW4K",
+  "3840x2160": "4K",
+  "5120x1440": "DQHD",
 };
 
+/** A resolução pelo nome; sem nome conhecido, largura × altura ("5120 × 2160"). */
 const resolution: ShortSpec = (specs) => {
   const value = textOf(specs, "resolucao");
-  return value === null ? null : value.replace(/(\d)\s*x\s*(\d)/i, "$1 × $2");
+  if (value === null) return null;
+  const [, width, height] = /^(\d+)\s*x\s*(\d+)$/i.exec(value) ?? [];
+  const key = `${width ?? ""}x${height ?? ""}`;
+  const name = Object.hasOwn(RESOLUTION_NAMES, key) ? RESOLUTION_NAMES[key] : undefined;
+  return name ?? value.replace(/(\d)\s*x\s*(\d)/i, "$1 × $2");
 };
+
+/** "curvo" só quando o catálogo diz que é (`specs.curvo`, da T99); sem o dado, nada. */
+const curved: ShortSpec = (specs) => (specs.curvo === true ? "curvo" : null);
 
 /**
  * Resume a lista de conexões da base em com fio, sem fio ou os dois. Só
@@ -180,7 +207,7 @@ const SHORT_SPECS: Readonly<Record<CategoryId, readonly ShortSpec[]>> = {
   ram: [ramCapacity, withUnit("velocidade_mts", "MT/s"), ramLatency],
   storage: [capacityText, plain("tipo"), plain("interface")],
   psu: [withUnit("potencia_w", "W"), plain("eficiencia"), translated("modular", PSU_MODULAR, "modular:")],
-  monitor: [screenSize, resolution, withUnit("taxa_hz", "Hz")],
+  monitor: [screenSize, resolution, withUnit("taxa_hz", "Hz"), plain("painel"), curved],
   keyboard: [
     translated("formato", KEYBOARD_LAYOUTS, "formato"),
     translated("switch", KEYBOARD_SWITCHES, "switch"),
@@ -197,12 +224,19 @@ const SHORT_SPECS: Readonly<Record<CategoryId, readonly ShortSpec[]>> = {
 };
 
 /**
- * Até 3 specs curtos da peça, em pt-BR. Só usa o que está em `specs`: dado
- * ausente ou de tipo inesperado fica de fora, sem valor inventado.
+ * Os specs curtos da peça, cada um no seu lugar, com `null` onde a peça não
+ * tem o dado: o monitor sempre tem tamanho, resolução, taxa, painel e
+ * curvatura nessa ordem. Serve para comparar variantes campo a campo.
+ */
+export function shortSpecSlots(product: { categoria: CategoryId; specs: Specs }): (string | null)[] {
+  return SHORT_SPECS[product.categoria].map((spec) => spec(product.specs)).slice(0, MAX_SHORT_SPECS);
+}
+
+/**
+ * Os specs curtos da peça, em pt-BR: até 5 no monitor, até 3 nas outras. Só
+ * usa o que está em `specs`: dado ausente ou de tipo inesperado fica de
+ * fora, sem valor inventado.
  */
 export function shortSpecs(product: { categoria: CategoryId; specs: Specs }): string[] {
-  return SHORT_SPECS[product.categoria]
-    .map((spec) => spec(product.specs))
-    .filter((spec): spec is string => spec !== null)
-    .slice(0, MAX_SHORT_SPECS);
+  return shortSpecSlots(product).filter((spec): spec is string => spec !== null);
 }

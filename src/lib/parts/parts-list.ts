@@ -1,6 +1,6 @@
 import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
-import { cardName, displayName, productLine } from "@/lib/catalog/display";
+import { cardName, displayName, officialName, productLine } from "@/lib/catalog/display";
 import { keyboardFormatSpecs, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import { shownMonitors } from "@/lib/scene/assembly";
 import { monitorLines } from "@/lib/scene/monitors";
@@ -29,6 +29,12 @@ export interface ReadyPartsLine extends PartsLineBase {
   shortName: string;
   /** Nome inteiro, como está no catálogo, com a mesma nota: o detalhe e o `title` da linha. */
   fullName: string;
+  /**
+   * Nome oficial do catálogo, com o código do fabricante, no monitor e no
+   * gabinete (onde o nome curto tira os códigos); `null` nas outras peças.
+   * Vai no fim da linha de "Copiar lista", entre parênteses.
+   */
+  officialName: string | null;
   /** Segunda linha: variante (OC, cor) e até 3 specs curtos, já em pt-BR. */
   specs: readonly string[];
   /** Cor escolhida na cena (`#rrggbb`), ou `null` se ficou a do produto. */
@@ -52,6 +58,9 @@ export interface PartsGroup {
 export type ProductLookup = (produtoId: string) => PublicProduct | undefined;
 
 export const LOADING_TEXT = "carregando…";
+
+/** Categorias cujo nome curto tira códigos de fabricante: o texto copiado leva o oficial. */
+const WITH_OFFICIAL_NAME: ReadonlySet<CategoryId> = new Set(["monitor", "pc_case"]);
 
 /** Uma peça da cena antes de olhar o catálogo. */
 interface PartEntry {
@@ -101,8 +110,9 @@ export function buildPartsList(scene: Scene, lookup: ProductLookup): PartsGroup[
 }
 
 /**
- * A lista em texto simples, um grupo por bloco e uma peça por linha:
- * "- Monitor: 2× Marca Série · 27\" · 2560 × 1440 · 165 Hz". Cena vazia
+ * A lista em texto simples, um grupo por bloco e uma peça por linha, com o
+ * nome oficial no fim: "- Monitor: 2× Acer ED270R · 27\" · Full HD · 165 Hz
+ * · VA (Acer ED270R Sbiipx 27\" 1080p 165Hz VA Curved Monitor)". Cena vazia
  * devolve "".
  */
 export function partsListAsText(groups: readonly PartsGroup[]): string {
@@ -118,7 +128,8 @@ function lineAsText(line: PartsLine): string {
   const quantity = line.quantity > 1 ? `${line.quantity}× ` : "";
   const color = line.color ? [`cor ${line.color}`] : [];
   const details = [...line.specs, ...color];
-  return `${line.categoryLabel}: ${quantity}${[line.name, ...details].join(" · ")}`;
+  const official = line.officialName === null ? "" : ` (${line.officialName})`;
+  return `${line.categoryLabel}: ${quantity}${[line.name, ...details].join(" · ")}${official}`;
 }
 
 function toLine(entry: PartEntry, lookup: ProductLookup): PartsLine {
@@ -137,6 +148,7 @@ function toLine(entry: PartEntry, lookup: ProductLookup): PartsLine {
     name: `${displayName(product)}${note}`,
     shortName: `${cardName(product)}${note}`,
     fullName: `${product.nome.trim() || displayName(product)}${note}`,
+    officialName: WITH_OFFICIAL_NAME.has(product.categoria) ? (officialName(product) ?? null) : null,
     specs: productLine(inChosenFormat(product, entry.keyboardFormat)),
     color: entry.color ?? null,
   };

@@ -1,6 +1,6 @@
-import type { CategoryId } from "../categories";
+import { CATEGORIES, type CategoryId } from "../categories";
 import type { SpecValue } from "../product";
-import { shortSpecs } from "@/lib/parts/specs";
+import { shortSpecSlots, shortSpecs } from "@/lib/parts/specs";
 import { colorLabel, foldWord, keyWord } from "./colors";
 import { pickGroupName, registeredGroupName, setGroupNames } from "./names";
 import { parseProductName } from "./parse";
@@ -41,6 +41,9 @@ export interface ProductDisplay {
 }
 
 const MANUAL_CATEGORIES: ReadonlySet<CategoryId> = new Set(["deskmat", "lamp", "plant", "poster"]);
+
+/** Categorias cujo nome sem modelo só repete a linha de características. */
+const DESCRIBED_BY_SPECS: ReadonlySet<CategoryId> = new Set(["monitor", "pc_case"]);
 
 /** Itens feitos à mão (tapete, luminária, planta, pôster): o nome já é curto e descritivo. */
 export function isHandmade(categoria: CategoryId): boolean {
@@ -105,6 +108,17 @@ export function displayName(product: DisplayableProduct): string {
   return describeProduct(product).name;
 }
 
+/**
+ * O nome oficial, como está no catálogo ("Acer ED270R Sbiipx 27\" 1080p
+ * 165Hz VA Curved Monitor"), quando diz algo além do nome curto: os detalhes
+ * da peça mostram embaixo dele, com o código do fabricante. `undefined` se
+ * os dois são iguais (os itens feitos à mão).
+ */
+export function officialName(product: DisplayableProduct): string | undefined {
+  const name = product.nome.trim();
+  return name === "" || name === displayName(product) ? undefined : name;
+}
+
 /** A segunda linha da peça: etiquetas da variante e specs que o nome não diz. */
 export function productLine(product: DisplayableProduct): string[] {
   const { tags, details } = describeProduct(product);
@@ -142,15 +156,42 @@ function describeImported(product: DisplayableProduct): ProductDisplay {
   };
 }
 
-/** Nome sem a marca, quando as regras tiraram tudo (o nome era só descrição). */
+/**
+ * Quando as regras tiraram tudo (o nome era só descrição): o monitor e o
+ * gabinete ficam com o nome da categoria ("KTC Monitor"), porque o resto do
+ * nome só repete a linha de características, e as peças da marca sem modelo
+ * viram opções de um grupo; as outras categorias ficam com o nome sem a marca.
+ */
 function fallbackSeries(product: DisplayableProduct): string[] {
+  const withoutBrand = nameWithoutBrand(product);
+  if (isDescriptionOnly(product, withoutBrand)) return [CATEGORIES[product.categoria].label];
+  return withoutBrand.length > 0 ? withoutBrand : product.nome.trim().split(/\s+/u);
+}
+
+function nameWithoutBrand(product: DisplayableProduct): string[] {
   const words = product.nome.trim().split(/\s+/u);
   const brandWords = product.marca.trim().split(/\s+/u).length;
-  const withoutBrand =
-    foldWord(words.slice(0, brandWords).join("")) === foldWord(product.marca)
-      ? words.slice(brandWords)
-      : words;
-  return withoutBrand.length > 0 ? withoutBrand : words;
+  return foldWord(words.slice(0, brandWords).join("")) === foldWord(product.marca)
+    ? words.slice(brandWords)
+    : words;
+}
+
+/** Só símbolos ("✨") não é descrição: fica como veio, e o card e a imagem do link o pulam. */
+function isDescriptionOnly(product: DisplayableProduct, withoutBrand: readonly string[]): boolean {
+  return DESCRIBED_BY_SPECS.has(product.categoria) && withoutBrand.some((word) => foldWord(word) !== "");
+}
+
+/**
+ * Monitor ou gabinete sem modelo no nome, que ficou com o nome genérico da
+ * categoria ("KTC Monitor"). O card acrescenta o tamanho do monitor, para
+ * dois genéricos da mesma marca não saírem iguais.
+ */
+export function hasGenericName(product: DisplayableProduct): boolean {
+  if (isHandmade(product.categoria) || product.nome.trim() === "") return false;
+  const parsed = parseProductName(product);
+  return (
+    parsed.series.length === 0 && parsed.chip === undefined && isDescriptionOnly(product, nameWithoutBrand(product))
+  );
 }
 
 interface ParsedVariant {
@@ -161,16 +202,20 @@ interface ParsedVariant {
 
 /**
  * Atributos de variante por categoria, na ordem em que entram no rótulo da
- * opção: placa de vídeo por OC e memória, monitor por tamanho, memória RAM
- * por capacidade e velocidade, gabinete por cor e lateral.
+ * opção: placa de vídeo por OC e memória, monitor por tamanho, resolução,
+ * taxa, painel e curvatura, memória RAM por capacidade e velocidade,
+ * gabinete por cor e lateral. Cada spec fica no seu lugar mesmo quando
+ * outro falta: um monitor sem tamanho não compara a resolução dele com o
+ * tamanho de outro.
  */
 function variantOf(product: DisplayableProduct, parsed: ParsedVariant): (string | undefined)[] {
-  const [first, second, third] = shortSpecs(product);
+  const [first, second, third, fourth, fifth] = shortSpecSlots(product).map((spec) => spec ?? undefined);
   switch (product.categoria) {
     case "gpu":
       return [parsed.oc, first, parsed.color, parsed.extras];
-    case "ram":
     case "monitor":
+      return [first, second, third, fourth, fifth, parsed.color, parsed.extras];
+    case "ram":
       return [first, second, third, parsed.color, parsed.extras];
     case "pc_case":
       return [parsed.color, second, first, parsed.extras];

@@ -122,17 +122,22 @@ function OptionButton({ option, groupName, chosen, describedBy, onChoose }: Opti
 }
 
 /**
- * A segunda linha do resultado: cada spec separado por espaço (nunca por
- * ponto do meio), as medidas na mono. Para o leitor de tela, uma vírgula
- * entre elas.
+ * A linha de características do resultado (`27" · Full HD · 165 Hz · IPS`):
+ * cada spec separado por um ponto, as medidas na mono. O ponto é só visual;
+ * para o leitor de tela, uma vírgula entre elas.
  */
 function ResultDetails({ parts }: { parts: readonly string[] }) {
   if (parts.length === 0) return null;
   return (
     <span className={styles.resultDetails}>
       {parts.map((part, index) => (
-        <span key={`${index}:${part}`} className={isMeasure(part) ? styles.measure : undefined}>
-          {part}
+        <span key={`${index}:${part}`}>
+          {index > 0 && (
+            <span className={styles.separator} aria-hidden="true">
+              ·
+            </span>
+          )}
+          <span className={isMeasure(part) ? styles.measure : undefined}>{part}</span>
           {index < parts.length - 1 && <span className="visually-hidden">,</span>}
         </span>
       ))}

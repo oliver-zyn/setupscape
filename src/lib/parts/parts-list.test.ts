@@ -139,7 +139,7 @@ describe("buildPartsList", () => {
   it("leva a quantidade do monitor", () => {
     const monitor = ready(group(buildPartsList(FULL_SCENE, lookupAll), "monitor").lines[0]);
     expect(monitor.quantity).toBe(2);
-    expect(monitor.specs).toEqual(['27"', "2560 × 1440", "165 Hz"]);
+    expect(monitor.specs).toEqual(['27"', "QHD", "165 Hz"]);
   });
 
   it("preenche nome curto (com a marca), rótulo e specs curtos da peça", () => {
@@ -152,6 +152,7 @@ describe("buildPartsList", () => {
       name: "Marca cpu Peça",
       shortName: "Marca cpu Peça",
       fullName: "Peça cpu",
+      officialName: null,
       quantity: 1,
       specs: ["8 núcleos/16 threads", "até 5,1 GHz", "AM5"],
       color: null,
@@ -183,6 +184,12 @@ describe("buildPartsList", () => {
     const monitor = ready(group(groups, "monitor").lines[0]);
     expect(monitor.shortName).toMatch(/Predator X45.* \(retrato\)$/);
     expect(monitor.fullName).toBe('Acer Predator X45 bmiiphuzx 44.5" OLED Monitor (retrato)');
+    // T94: o nome curto sai sem o sufixo de recursos da Acer; o oficial, sem a nota, guarda o código.
+    expect(monitor.name).toBe("Acer Predator X45 (retrato)");
+    expect(monitor.officialName).toBe('Acer Predator X45 bmiiphuzx 44.5" OLED Monitor');
+    expect(partsListAsText(groups)).toContain(
+      '- Monitor: Acer Predator X45 (retrato) · 44,5" (Acer Predator X45 bmiiphuzx 44.5" OLED Monitor)',
+    );
   });
 
   it("peça sem nome no catálogo: o nome inteiro cai no curto, sem ficar vazio", () => {
@@ -289,7 +296,8 @@ describe("partsListAsText", () => {
     expect(partsListAsText(buildPartsList(FULL_SCENE, lookup))).toBe(
       [
         "PC",
-        "- Gabinete: Marca gabinete Peça gabinete · ATX Mid Tower · lateral de vidro temperado · cor #1e1f24",
+        // T94: o nome oficial vai no fim, entre parênteses, só no monitor e no gabinete.
+        "- Gabinete: Marca gabinete Peça gabinete · ATX Mid Tower · lateral de vidro temperado · cor #1e1f24 (Peça gabinete)",
         "- Processador: Marca cpu Peça · 8 núcleos/16 threads · até 5,1 GHz · AM5",
         "- Placa de vídeo: Marca gpu Peça RTX 4070 · 12 GB GDDR6X",
         "- Memória RAM: Marca ram Peça DDR5 · 32 GB (2 × 16 GB) · 6.000 MT/s · CL30",
@@ -298,7 +306,7 @@ describe("partsListAsText", () => {
         "- Fonte: carregando…",
         "",
         "Monitor",
-        '- Monitor: 2× Marca monitor Peça · 27" · 2560 × 1440 · 165 Hz',
+        '- Monitor: 2× Marca monitor Peça · 27" · QHD · 165 Hz (Peça monitor)',
         "",
         "Periféricos",
         "- Teclado: Marca teclado Peça teclado · formato TKL · switch tátil · com fio",
@@ -379,7 +387,7 @@ describe("buildPartsList: ordem e quantidades", () => {
     const groups = buildPartsList(sceneWith([{ slot: "monitor", produto_id: "monitor" }]), lookupAll);
     expect(ready(group(groups, "monitor").lines[0]).quantity).toBe(1);
     expect(partsListAsText(groups)).toBe(
-      'Monitor\n- Monitor: Marca monitor Peça · 27" · 2560 × 1440 · 165 Hz',
+      'Monitor\n- Monitor: Marca monitor Peça · 27" · QHD · 165 Hz (Peça monitor)',
     );
   });
 

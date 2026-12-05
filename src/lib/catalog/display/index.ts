@@ -7,6 +7,7 @@ export { cardName } from "./card-name";
 export {
   describeProduct,
   displayName,
+  officialName,
   productLine,
   registerGroupNames,
   type DisplayableProduct,

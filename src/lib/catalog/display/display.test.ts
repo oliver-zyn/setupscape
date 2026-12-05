@@ -51,9 +51,11 @@ describe("nome curto: marca + série + chip", () => {
     [item("gpu", "Zotac", "Zotac Twin Edge RTX4070 12GB", { chipset: "GeForce RTX 4070" }), "Zotac Twin Edge RTX 4070"],
     [item("monitor", "ASUS", 'Asus ROG Strix XG27AQM 27" 1440p 270Hz IPS Monitor'), "ASUS ROG Strix XG27AQM"],
     [item("monitor", "Samsung", "Samsung 27-inch Odyssey OLED G6 G60SF QHD 500Hz Gaming Monitor (LS27FG602SNXZA)"), "Samsung Odyssey OLED G6 G60SF"],
-    [item("monitor", "Alienware", 'Alienware AW2725DF 26.7" 1440p 360Hz QD-OLED Monitor'), "Alienware AW2725DF QD-OLED"],
+    // T94: o painel depois do código sai do nome (fica na linha de características).
+    [item("monitor", "Alienware", 'Alienware AW2725DF 26.7" 1440p 360Hz QD-OLED Monitor'), "Alienware AW2725DF"],
     [item("monitor", "KOORUI", "KOORUI G2511XC 24.5-inch FHD 240Hz Monitor Curved, FreeSync Premium"), "KOORUI G2511XC"],
-    [item("monitor", "LG", 'LG 34WP65C-B 34" 3440x1440 160Hz VA Curved Monitor'), "LG 34WP65C-B"],
+    // T94: a cor colada ao código ("-B") sai do nome.
+    [item("monitor", "LG", 'LG 34WP65C-B 34" 3440x1440 160Hz VA Curved Monitor'), "LG 34WP65C"],
     [item("pc_case", "Fractal Design", "Fractal Design North XL ATX Full Tower Black (Mesh)"), "Fractal Design North XL"],
     [item("pc_case", "DeepCool", "Deepcool CH270 DIGITAL MicroATX Mini Tower White Tempered Glass Side Panel"), "DeepCool CH270 DIGITAL"],
     [item("pc_case", "Corsair", "5000D Tempered Glass Mid-Tower ATX PC Case — White"), "Corsair 5000D"],
@@ -125,7 +127,8 @@ describe("segunda linha: o que diferencia, sem repetir o nome", () => {
       resolucao: "2560x1440",
       taxa_hz: 165,
     });
-    expect(productLine(monitor)).toEqual(['27"', "2560 × 1440", "165 Hz"]);
+    // T94: a resolução sai pelo nome ("QHD"), como na caixa.
+    expect(productLine(monitor)).toEqual(['27"', "QHD", "165 Hz"]);
   });
 });
 
@@ -223,7 +226,7 @@ describe("grupos de variantes", () => {
     expect(rest).toEqual([]);
     expect(group?.name).toBe("Samsung Odyssey G5 G50F");
     expect(group?.options.map((option) => option.label)).toEqual(['27"', '32"']);
-    expect(group?.line).toEqual(["2560 × 1440", "180 Hz", "2 opções"]);
+    expect(group?.line).toEqual(["QHD", "180 Hz", "2 opções"]);
   });
 
   it("fonte: as potências viram opções, em ordem numérica", () => {

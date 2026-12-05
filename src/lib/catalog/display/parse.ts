@@ -1,4 +1,8 @@
 import type { CategoryId } from "../categories";
+import {
+  isLongCode, isModelCode, isShortSuffixCode, isSuffixCode, isVariantLetter, withoutColorSuffix,
+  withoutPartNumbers,
+} from "./codes";
 import { colorWord, foldWord, isColorModifier } from "./colors";
 
 /**
@@ -162,14 +166,34 @@ const ramClassifier: Classifier = (tokens, index) => {
 
 // --- Monitor --------------------------------------------------------------
 
-// OLED, QD-OLED e WOLED ficam no nome curto: "Odyssey OLED G5" não é a "Odyssey G5".
+/**
+ * O que a linha de características já diz (tamanho, resolução, taxa, painel,
+ * curvatura) e descrição genérica ("Monitor", "Gaming"). OLED, QD-OLED e
+ * WOLED antes do código são linha de produto ("Odyssey OLED G5" não é a
+ * "Odyssey G5") e ficam; depois do código, saem (`cleanMonitorWords`).
+ */
 const MONITOR_NOISE = new Set([
   "monitor", "curved", "flat", "display", "led", "lcd", "ips", "va", "tn", "miniled", "fhd",
-  "qhd", "uhd", "wqhd", "uwqhd", "hd", "fullhd", "2k", "4k", "5k",
-  "freesync", "gsync", "adaptivesync", "compatible", "hdr", "hdr10", "hdr400", "hdr600", "hdr1000",
+  "qhd", "uhd", "wqhd", "uwqhd", "dqhd", "wfhd", "uwfhd", "wuxga", "wqxga", "hd", "fullhd", "2k",
+  "4k", "5k", "8k", "freesync", "gsync", "adaptivesync", "compatible", "hdr", "hdr10", "hdr400",
+  "hdr600", "hdr1000", "gaming", "ultrawide",
 ]);
+/** Duas palavras que repetem a linha: "Mini LED", "Nano IPS", "Full HD", "Dual QHD", "Adaptive Sync". */
+const MONITOR_NOISE_PAIRS: Readonly<Record<string, ReadonlySet<string>>> = {
+  mini: new Set(["led"]),
+  nano: new Set(["ips"]),
+  full: new Set(["hd"]),
+  ultra: new Set(["hd", "wide", "fhd", "qhd", "wqhd", "uwqhd"]),
+  quad: new Set(["hd"]),
+  dual: new Set(["fhd", "qhd", "uhd"]),
+  adaptive: new Set(["sync"]),
+};
 const MONITOR_UNITS = new Set(["hz", "inch", "in", "ms"]);
 const SCREEN_SIZE = /^\d+(?:[.,]\d+)?(?:"|”|''|-?inch(?:es)?|-?in)$/iu;
+/** Painéis que a linha de características já diz, quando vêm depois do código ("AW2725DF QD-OLED"). */
+const MONITOR_PANELS = new Set([
+  "oled", "qdoled", "woled", "amoled", "ips", "va", "tn", "ahva", "pls", "qdva", "qdips",
+]);
 
 const monitorClassifier: Classifier = (tokens, index) => {
   const token = tokens[index] as Token;
@@ -177,17 +201,80 @@ const monitorClassifier: Classifier = (tokens, index) => {
   if (isPunctuation(token) || MONITOR_NOISE.has(fold) || SCREEN_SIZE.test(token.text)) {
     return one("drop");
   }
+  if (MONITOR_NOISE_PAIRS[fold]?.has(tokens[index + 1]?.fold ?? "")) return { kind: "drop", span: 2 };
   if (/^\d{3,4}p$/.test(fold) || /^\d{3,4}x\d{3,4}$/.test(fold) || /^\d+(?:hz|ms)$/.test(fold)) {
     return one("drop");
   }
-  if (/^\d+(?:[.,]\d+)?ms$/iu.test(token.text)) return one("drop");
+  // O raio da curvatura ("1500R", "1000R") é da linha de características ("curvo").
+  if (/^\d{3,4}r$/.test(fold) || /^\d+(?:[.,]\d+)?ms$/iu.test(token.text)) return one("drop");
   if (numberWithUnit(tokens, index, MONITOR_UNITS)) return { kind: "drop", span: 2 };
   if (isNumber(token) && tokens[index + 1]?.fold === "x" && isNumber(tokens[index + 2])) {
     return { kind: "drop", span: 3 };
   }
-  if (fold === "gaming" && tokens[index + 1]?.fold === "monitor") return one("drop");
   return colorStep(token) ?? one("series");
 };
+
+/**
+ * Do que sobrou do nome do monitor, tira os códigos de fábrica e deixa o
+ * modelo central: sem o sufixo de recursos da Acer ("ED270R Sbiipx" vira
+ * "ED270R"), sem cor ou região colada ("27GN950-B" vira "27GN950"), sem
+ * palavra repetida, sem o painel no fim, sem a letra de variante ("ED270R
+ * S3") e sem o part number quando há outro identificador. A letra e o
+ * sufixo continuam no nome oficial e separam as opções do grupo quando as
+ * características empatam (`groups.ts`). Se só sobra o painel, a série fica
+ * vazia e o nome é o da categoria (`describe.ts`).
+ */
+function cleanMonitorWords(words: readonly string[], specs: SpecsLike, nome: string): string[] {
+  const withoutSuffixes = words.filter(
+    (word, index) => !isSuffixCode(word) && !isShortSuffixCode(word, words[index - 1]),
+  );
+  const codes = withoutRepeatedWords(withoutSuffixes.map(withoutColorSuffix));
+  const kept = withoutTrailingPanels(withoutTrailingSize(codes, specs.tamanho_pol, nome));
+  const withoutVariants = kept.filter((word, index) => !isVariantLetter(word, kept[index - 1]));
+  return withoutPartNumbers(withoutVariants);
+}
+
+/**
+ * O tamanho sem as aspas no fim do nome, logo depois do código ("VG27VQM 27",
+ * "X28 27" de 26,5"). Se o nome também traz o tamanho com as aspas ("HP OMEN
+ * X 27 27\""), o número solto é do modelo e fica (as aspas já saíram).
+ */
+function withoutTrailingSize(words: readonly string[], size: unknown, nome: string): string[] {
+  const last = words.at(-1);
+  if (typeof size !== "number" || last === undefined || !/^\d{2}$/.test(last)) return [...words];
+  if (Number(last) !== Math.round(size) || !isModelCode(words.at(-2) ?? "")) return [...words];
+  const withInches = new RegExp(`(?:^|\\s)${last}(?:[.,]\\d+)?(?:"|”|''|-?inch)`, "iu");
+  return withInches.test(nome) ? [...words] : words.slice(0, -1);
+}
+
+function isPanelWord(word: string): boolean {
+  return MONITOR_PANELS.has(foldWord(word));
+}
+
+/** "QD-OLED QD-OLED": a mesma palavra duas vezes fica uma. */
+function withoutRepeatedWords(words: readonly string[]): string[] {
+  const seen = new Set<string>();
+  return words.filter((word) => {
+    const key = foldWord(word);
+    if (key !== "" && seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * O painel depois do último código sai ("27GR95QE OLED"); sem código, sai o
+ * painel do fim ("XENEON FLEX OLED"). Antes do código ele é linha de produto
+ * e fica ("Odyssey OLED G5"). Só painel não é nome: vira série vazia.
+ */
+function withoutTrailingPanels(words: readonly string[]): string[] {
+  const lastCode = words.map((word) => isModelCode(word) || isLongCode(word)).lastIndexOf(true);
+  if (lastCode >= 0) return words.filter((word, index) => index < lastCode || !isPanelWord(word));
+  if (words.every(isPanelWord)) return [];
+  const kept = [...words];
+  while (kept.length > 1 && isPanelWord(kept.at(-1) ?? "")) kept.pop();
+  return kept;
+}
 
 // --- Gabinete -------------------------------------------------------------
 
@@ -197,17 +284,36 @@ const CASE_FORMATS = new Set([
 ]);
 const CASE_SIZE_WORDS = new Set(["micro", "mini", "mid", "full", "super", "ultra"]);
 const CASE_SIZE_NEXT = new Set(["atx", "itx", "tower"]);
-const CASE_NOISE = new Set(["case", "chassis", "tempered", "glass", "side", "panel", "computer"]);
+const CASE_NOISE = new Set(["case", "cases", "chassis", "tempered", "glass", "side", "panel", "computer"]);
+/** O que vem junto do "USB" nas portas: "USB 3.2 Gen 2 Type-C". */
+const USB_DETAIL = /^(?:\d+(?:\.\d+)?|gen\d*|type[-‑]?[ac]?|[ac])$/iu;
 
-function isCaseFormatStart(tokens: readonly Token[], index: number): boolean {
-  const fold = tokens[index]?.fold ?? "";
+/** Onde começa a descrição do gabinete: o formato ("ATX Mid Tower") ou a fonte inclusa ("w/300 W"). */
+function isCaseDescriptionStart(tokens: readonly Token[], index: number): boolean {
+  const token = tokens[index];
+  const fold = token?.fold ?? "";
   const next = tokens[index + 1]?.fold ?? "";
+  if (token !== undefined && /^w\//iu.test(token.text)) return true;
   return CASE_FORMATS.has(fold) || (CASE_SIZE_WORDS.has(fold) && CASE_SIZE_NEXT.has(next));
+}
+
+/** "USB" e o que vem com ele ("3.2", "Gen 2", "Type-C"), ou "Type-C" sozinho. */
+function usbSpan(tokens: readonly Token[], index: number): number {
+  const token = tokens[index] as Token;
+  if (/^type[-‑]?c$/iu.test(token.text)) return 1;
+  if (!token.fold.startsWith("usb")) return 0;
+  let end = index + 1;
+  while (end < tokens.length && USB_DETAIL.test(tokens[end]?.text ?? "")) end += 1;
+  return end - index;
 }
 
 const caseClassifier: Classifier = (tokens, index) => {
   const token = tokens[index] as Token;
   if (isPunctuation(token) || CASE_NOISE.has(token.fold)) return one("drop");
+  // "PC Case": o "PC" só descreve. "PC-O11" e "LanCool PC-K57" ficam (o código tem algarismo).
+  if (token.fold === "pc" && CASE_NOISE.has(tokens[index + 1]?.fold ?? "")) return one("drop");
+  const usb = usbSpan(tokens, index);
+  if (usb > 0) return { kind: "drop", span: usb };
   return colorStep(token) ?? one("series");
 };
 
@@ -351,10 +457,25 @@ function parseInside(inside: readonly string[], classify: Classifier | null) {
   return result;
 }
 
+/** Categorias em que o part number sai quando o nome tem outro identificador. */
+const PART_NUMBER_CATEGORIES: ReadonlySet<CategoryId> = new Set(["pc_case", "ram", "storage", "psu"]);
+
+/** Os códigos de fábrica que saem da série, depois das regras da categoria. */
+function cleanCodes(
+  category: CategoryId,
+  words: readonly string[],
+  product: { nome: string; specs: SpecsLike },
+): string[] {
+  if (category === "monitor") return cleanMonitorWords(words, product.specs, product.nome);
+  return PART_NUMBER_CATEGORIES.has(category) ? withoutPartNumbers(words) : [...words];
+}
+
 /**
  * Separa o nome em série, chip e variante. Monitores perdem o que vem depois
- * da vírgula ("…, FreeSync Premium"); gabinetes, o que vem a partir do
- * formato ("ATX Mid Tower…"), exceto as cores.
+ * da vírgula ("…, FreeSync Premium") e os códigos de fábrica; gabinetes, o
+ * que vem a partir do formato ("ATX Mid Tower…") ou da fonte inclusa
+ * ("w/300 W…"), exceto as cores. Gabinete, memória, armazenamento e fonte
+ * perdem o part number quando têm outro identificador.
  */
 export function parseProductName(product: {
   categoria: CategoryId;
@@ -374,7 +495,7 @@ export function parseProductName(product: {
   if (classify === null) {
     parsed = parseGeneric(categoria, tokens);
   } else if (categoria === "pc_case") {
-    const index = tokens.findIndex((_, position) => position > 0 && isCaseFormatStart(tokens, position));
+    const index = tokens.findIndex((_, position) => position > 0 && isCaseDescriptionStart(tokens, position));
     const cut = index > 0 ? index : tokens.length;
     const head = classifyAll(tokens.slice(0, cut), classify);
     const tailColorWords = tokens.slice(cut).filter((token) => colorWord(token.text));
@@ -389,7 +510,7 @@ export function parseProductName(product: {
   }
 
   return {
-    series: parsed.series,
+    series: cleanCodes(categoria, parsed.series, product),
     chip,
     oc: parsed.oc || fromInside.oc,
     colors: [...parsed.colors, ...fromInside.colors],

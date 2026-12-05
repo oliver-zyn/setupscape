@@ -155,7 +155,7 @@ describe("PartsList na página do setup", () => {
     expect(row).toContain('tabindex="0"');
     expect(row).not.toContain("title=");
     const label = html.slice(html.indexOf(row), html.indexOf("</dd>", html.indexOf(row)));
-    expect(label).toContain("2× </span>LG 27GN950-B UltraGear");
+    expect(label).toContain("2× </span>LG 27GN950 UltraGear");
     expect(label).toContain("27&quot;</span>");
     expect(label).not.toContain("<svg");
   });

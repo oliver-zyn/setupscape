@@ -188,11 +188,17 @@
   overflow-wrap: anywhere;
 }
 
+/* A linha de características da dica, separada por ponto (`27" · Full HD · 165 Hz`). */
 .specs {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2xs) var(--space-m);
+  gap: var(--space-2xs) var(--space-xs);
   list-style: none;
+}
+
+/* O ponto entre dois specs: só visual (o leitor de tela lê a lista). */
+.separator {
+  margin-inline-end: var(--space-xs);
 }
 
 .color {

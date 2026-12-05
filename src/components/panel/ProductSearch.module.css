@@ -213,7 +213,7 @@
 .resultDetails {
   display: flex;
   flex-wrap: wrap;
-  column-gap: var(--space-s);
+  column-gap: var(--space-xs);
   color: var(--color-text-muted);
   font-size: var(--text-meta);
   line-height: var(--leading-ui);
@@ -227,6 +227,11 @@
 .measure {
   font-family: var(--font-mono);
   font-stretch: var(--stretch-condensed);
+}
+
+/* O ponto entre dois specs da linha de características: só visual. */
+.separator {
+  margin-inline-end: var(--space-xs);
 }
 
 .badge {

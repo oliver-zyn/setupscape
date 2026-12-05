@@ -39,8 +39,13 @@ export function PartsLineRow({ line }: { line: PartsLine }) {
         {line.specs.length > 0 && (
           <ul className={styles.specs} aria-label="Especificações">
             {line.specs.map((spec, index) => (
-              <li key={`${index}:${spec}`} className={isMeasure(spec) ? styles.mono : undefined}>
-                {spec}
+              <li key={`${index}:${spec}`}>
+                {index > 0 && (
+                  <span className={styles.separator} aria-hidden="true">
+                    ·
+                  </span>
+                )}
+                <span className={isMeasure(spec) ? styles.mono : undefined}>{spec}</span>
               </li>
             ))}
           </ul>

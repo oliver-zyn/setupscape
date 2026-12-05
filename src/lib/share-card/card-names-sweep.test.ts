@@ -5,10 +5,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { CATEGORIES } from "@/lib/catalog/categories";
 import { cardName, describeProduct, displayName, registerGroupNames } from "@/lib/catalog/display";
 import { visualLength } from "@/lib/catalog/display/card-name-words";
+import { hasGenericName } from "@/lib/catalog/display/describe";
 import { colorWord, foldWord, isColorModifier } from "@/lib/catalog/display/colors";
 import { CATALOG_DIR } from "@/lib/catalog/files";
 import { CATALOG_PRODUCT_FILES } from "@/lib/catalog/file-repository";
 import { CatalogFileSchema, type Product } from "@/lib/catalog/product";
+import { screenSizeText } from "@/lib/parts/specs";
 import { PC_MAX_STORAGE_DRIVES, SLOTS } from "@/lib/scene/slots";
 import { CARD_TYPEFACES, parseCardFont } from "./card-style";
 import { readFontMetrics, textWidth } from "./font-metrics";
@@ -83,11 +85,14 @@ describe("nomes do card com o catálogo inteiro", () => {
     expect(changed.length).toBeLessThan(onCard.length / 2);
   });
 
-  it("o nome do card nunca é vazio nem mais longo que o nome curto", () => {
+  it("o nome do card nunca é vazio nem mais longo que o nome curto (o monitor genérico ganha só o tamanho)", () => {
     const problems = onCard.flatMap((product) => {
       const name = cardName(product);
       if (name.trim() === "") return [`${product.id}: vazio`];
-      return visualLength(name) > visualLength(displayName(product))
+      // T94: "KTC Monitor" vira "KTC Monitor 27\"" no card, para dois genéricos não saírem iguais.
+      const size = hasGenericName(product) ? screenSizeText(product.specs) : null;
+      const allowed = size === null ? displayName(product) : `${displayName(product)} ${size}`;
+      return visualLength(name) > visualLength(allowed)
         ? [`${product.id}: "${name}" mais longo que "${displayName(product)}"`]
         : [];
     });

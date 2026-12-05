@@ -163,7 +163,7 @@ test.describe("gaveta da /s no celular", () => {
     await page.goto("/s/Vitrine002");
     const panel = setupPartsPanel(page);
     const handle = setupDrawerHandle(page);
-    const row = panel.getByRole("definition").filter({ hasText: /^2× LG 27GN950-B UltraGear/ });
+    const row = panel.getByRole("definition").filter({ hasText: /^2× LG 27GN950 UltraGear/ });
     await expect(handle).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("button", { name: "Mostrar painéis" })).toHaveAttribute("aria-expanded", "false");
     await expect(row).toBeHidden();

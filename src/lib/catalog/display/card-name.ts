@@ -1,4 +1,4 @@
-import { capacityText } from "@/lib/parts/specs";
+import { capacityText, screenSizeText } from "@/lib/parts/specs";
 import type { CategoryId } from "../categories";
 import {
   COMPANY_WORDS, FINISH_WORDS, KEYBOARD_FEATURES, MIDDLE_WORDS, SPEC_PHRASES, SPEC_WORDS, codeParts,
@@ -7,7 +7,7 @@ import {
   isSlash, isSwitch, repeatKey, tailWords, toWord, toWords, visualLength, type Word,
 } from "./card-name-words";
 import { foldWord, isColorModifier } from "./colors";
-import { displayName, isHandmade, type DisplayableProduct } from "./describe";
+import { displayName, hasGenericName, isHandmade, type DisplayableProduct } from "./describe";
 import { parseProductName } from "./parse";
 
 /**
@@ -48,6 +48,8 @@ import { parseProductName } from "./parse";
 export function cardName(product: DisplayableProduct, options: CardNameOptions = {}): string {
   const name = displayName(product);
   if (isHandmade(product.categoria)) return name;
+  // Monitor sem modelo ("KTC Monitor"): o tamanho no fim separa um do outro no card.
+  if (hasGenericName(product)) return [name, ...genericSize(product)].join(" ");
   const { brand, rest } = splitBrand(toWords(name), product.marca);
   const { series, chip } = splitChip(rest, chipOf(product));
   const capacity = options.capacity ? capacityOf(product) : [];
@@ -131,6 +133,12 @@ function withoutCompany(brand: readonly Word[]): Word[] {
 function chipOf(product: DisplayableProduct): Word[] {
   if (product.categoria !== "gpu" && product.categoria !== "ram") return [];
   return toWords(parseProductName(product).chip ?? "");
+}
+
+/** O tamanho do monitor genérico ("27\""); o gabinete genérico não tem medida curta. */
+function genericSize(product: DisplayableProduct): string[] {
+  const size = product.categoria === "monitor" ? screenSizeText(product.specs) : null;
+  return size === null ? [] : [size];
 }
 
 /** A capacidade total dos specs, em palavras ("32", "GB"); vazio fora do SSD e da memória. */

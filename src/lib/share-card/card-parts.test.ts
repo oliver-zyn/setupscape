@@ -70,7 +70,7 @@ describe("cardParts", () => {
       { label: "Processador", group: "pc", name: "AMD Ryzen 7 7800X3D" },
       // Só o nome curto: marca + série + chip, sem memória nem "OC Edition".
       { label: "Placa de vídeo", group: "pc", name: "ASUS TUF Gaming RTX 4070" },
-      { label: "Monitor", group: "monitor", name: "2× LG UltraGear 27GP850-B" },
+      { label: "Monitor", group: "monitor", name: "2× LG UltraGear 27GP850" },
       { label: "Teclado", group: "perifericos", name: "Marca teclado-1" },
       { label: "Mouse", group: "perifericos", name: "Marca mouse-1" },
     ]);
@@ -171,8 +171,8 @@ describe("cardParts: casos de borda", () => {
   it("um monitor sai sem prefixo; dois saem com 2×", () => {
     const one = sceneWith([{ slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }]);
     const two = sceneWith([{ slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }]);
-    expect(cardParts(one, lookup)).toEqual([{ label: "Monitor", group: "monitor", name: "LG UltraGear 27GP850-B" }]);
-    expect(cardParts(two, lookup)).toEqual([{ label: "Monitor", group: "monitor", name: "2× LG UltraGear 27GP850-B" }]);
+    expect(cardParts(one, lookup)).toEqual([{ label: "Monitor", group: "monitor", name: "LG UltraGear 27GP850" }]);
+    expect(cardParts(two, lookup)).toEqual([{ label: "Monitor", group: "monitor", name: "2× LG UltraGear 27GP850" }]);
   });
 
   it("dois monitores fora do catálogo saem da lista e o 2× não vai para outra peça", () => {
@@ -226,7 +226,7 @@ describe("cardParts: casos de borda", () => {
     expect(labels(cardParts(FULL, lookup, 3, sumir))).toEqual(["Processador", "Placa de vídeo", "Teclado"]);
     const scene = sceneWith([{ slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }]);
     expect(cardParts(scene, lookup, 5, (name) => name.toUpperCase())).toEqual([
-      { label: "Monitor", group: "monitor", name: "2× LG ULTRAGEAR 27GP850-B" },
+      { label: "Monitor", group: "monitor", name: "2× LG ULTRAGEAR 27GP850" },
     ]);
     expect(cardParts(scene, lookup, 5, () => "")).toEqual([]);
   });

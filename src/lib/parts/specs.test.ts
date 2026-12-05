@@ -24,10 +24,33 @@ function expectClean(specs: readonly string[]) {
 }
 
 describe("shortSpecs", () => {
-  it("formata números em pt-BR e usa até 3 specs", () => {
+  it("formata números em pt-BR; o monitor mostra tamanho, resolução pelo nome, taxa e painel", () => {
     expect(
       shortSpecs({ categoria: "monitor", specs: { tamanho_pol: 23.6, resolucao: "1920x1080", taxa_hz: 144, painel: "VA" } }),
-    ).toEqual(['23,6"', "1920 × 1080", "144 Hz"]);
+    ).toEqual(['23,6"', "Full HD", "144 Hz", "VA"]);
+  });
+
+  it("monitor curvo termina em 'curvo' só quando specs.curvo é true (T94)", () => {
+    const specs = { tamanho_pol: 34, resolucao: "3440x1440", taxa_hz: 180, painel: "IPS" };
+    expect(specsOf("monitor", { ...specs, curvo: true })).toEqual(['34"', "UWQHD", "180 Hz", "IPS", "curvo"]);
+    expect(specsOf("monitor", { ...specs, curvo: false })).toEqual(['34"', "UWQHD", "180 Hz", "IPS"]);
+    expect(specsOf("monitor", specs)).toEqual(['34"', "UWQHD", "180 Hz", "IPS"]);
+  });
+
+  it.each([
+    ["1920x1080", "Full HD"],
+    ["2560x1440", "QHD"],
+    ["3840x2160", "4K"],
+    ["2560x1080", "UW-FHD"],
+    ["3440x1440", "UWQHD"],
+    ["3840x1600", "UW4K"],
+    ["5120x1440", "DQHD"],
+    ["1920x1200", "WUXGA"],
+    ["2560x1600", "WQXGA"],
+    ["5120x2160", "5120 × 2160"],
+    ["1980x1080", "1980 × 1080"],
+  ])("resolução %s sai como %s (sem nome conhecido, largura × altura)", (resolucao, expected) => {
+    expect(specsOf("monitor", { resolucao })).toEqual([expected]);
   });
 
   it("ignora spec de tipo inesperado e traduz valores conhecidos da base", () => {
@@ -127,10 +150,10 @@ describe("shortSpecs por categoria: completo e parcial", () => {
   it("monitor: tamanho, resolução e taxa", () => {
     expect(specsOf("monitor", { tamanho_pol: 34, resolucao: "3440 x 1440", taxa_hz: 59.94 })).toEqual([
       '34"',
-      "3440 × 1440",
+      "UWQHD",
       "59,94 Hz",
     ]);
-    expect(specsOf("monitor", { resolucao: "3840X2160" })).toEqual(["3840 × 2160"]);
+    expect(specsOf("monitor", { resolucao: "3840X2160" })).toEqual(["4K"]);
     expect(specsOf("monitor", { taxa_hz: 240 })).toEqual(["240 Hz"]);
   });
 
@@ -272,9 +295,10 @@ describe("shortSpecs: formatação pt-BR", () => {
     expect(specsOf("storage", { capacidade_gb })).toEqual([expected]);
   });
 
-  it("resolução com x maiúsculo ou espaços vira o sinal ×", () => {
-    expect(specsOf("monitor", { resolucao: "2560 X 1440" })).toEqual(["2560 × 1440"]);
-    expect(specsOf("monitor", { resolucao: "5120x1440" })).toEqual(["5120 × 1440"]);
+  it("resolução com x maiúsculo ou espaços: pelo nome, ou com o sinal × se não tem nome", () => {
+    expect(specsOf("monitor", { resolucao: "2560 X 1440" })).toEqual(["QHD"]);
+    expect(specsOf("monitor", { resolucao: "5120 X 2160" })).toEqual(["5120 × 2160"]);
+    expect(specsOf("monitor", { resolucao: "3840x1080" })).toEqual(["3840 × 1080"]);
   });
 });
 
@@ -403,7 +427,7 @@ const REAL_PRODUCTS: readonly [string, CategoryId, Specs, string[]][] = [
     "Acer AOpen 24HC1QR",
     "monitor",
     { tamanho_pol: 23.6, resolucao: "1920x1080", taxa_hz: 144, painel: "VA", proporcao: "16:9" },
-    ['23,6"', "1920 × 1080", "144 Hz"],
+    ['23,6"', "Full HD", "144 Hz", "VA"],
   ],
   [
     "Amazon Basics Wired QWERTY",

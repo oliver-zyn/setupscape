@@ -62,16 +62,31 @@ describe("cardName: tira cor, material e descrição", () => {
   });
 
   it("gabinetes: lateral de vidro, tinta e código de fábrica saem", () => {
-    // "Corsair Crystal Series 570X RGB CC-9011098-WW Steel / Tempered Glass ATX Mid Tower Case"
-    expect(nameOf("81ad8bbc-6b65-4232-84c0-4691ed19a1ec")).toBe("Corsair Crystal 570X RGB");
+    // "Corsair Crystal Series 570X RGB CC-9011098-WW Steel / Tempered Glass ATX Mid Tower Case":
+    // desde a T94 o nome curto já sai sem o part number; sem ele cabe numa linha e "Series" fica.
+    expect(nameOf("81ad8bbc-6b65-4232-84c0-4691ed19a1ec")).toBe("Corsair Crystal Series 570X RGB");
     expect(nameOfNamed("Fractal Design Meshify 3 White TG Clear Tint")).toBe(
       "Fractal Design Meshify 3",
     );
   });
 
-  it("monitores: o que vem depois da vírgula sai e o tamanho em polegadas fica", () => {
-    // "KOORUI Curved 27-inch QHD Monitor, 180Hz, HDR10, VESA Adaptive-Sync"
-    expect(nameOf("5226aeba-3c98-4451-8480-9a9ca8909453")).toBe("KOORUI Curved 27-inch QHD");
+  it("monitores sem modelo no nome ficam com a marca, a categoria e o tamanho (T94)", () => {
+    // "KOORUI Curved 27-inch QHD Monitor, 180Hz, HDR10, VESA Adaptive-Sync": o resto só
+    // repete a linha de características (27" · QHD · 180 Hz · curvo).
+    const koorui = byId.get("5226aeba-3c98-4451-8480-9a9ca8909453");
+    expect(koorui && displayName(koorui)).toBe("KOORUI Monitor");
+    expect(nameOf("5226aeba-3c98-4451-8480-9a9ca8909453")).toBe('KOORUI Monitor 27"');
+    // Dois KTC genéricos de tamanhos diferentes não saem iguais no card.
+    expect(nameOfNamed("KTC 24-inch FHD IPS Monitor, 240Hz, VESA Adaptive-Sync")).toBe('KTC Monitor 24"');
+    expect(nameOfNamed("KTC 24.5-inch FHD IPS Monitor, 240Hz, FreeSync")).toBe('KTC Monitor 24,5"');
+  });
+
+  it("monitores: nenhum código de sufixo da Acer chega ao card (T94)", () => {
+    expect(nameOfNamed('Acer ED270R Sbiipx 27" 1080p 165Hz VA Curved Monitor')).toBe("Acer ED270R");
+    expect(nameOfNamed('Acer AOPEN 34HC5CUR Pbmiiphx 34" 3440x1440 144Hz VA Curved Monitor')).toBe(
+      "Acer AOPEN 34HC5CUR",
+    );
+    expect(cardNameOf("8a8391dd-aa50-4970-bfe5-64bfbe81517e")).toBe("Acer AOPEN 25XV2Q");
   });
 
   it("periféricos: switch, conexão, acessório e marca repetida saem", () => {
@@ -98,7 +113,8 @@ describe("cardName: o que não muda", () => {
     ["0955b58d-7aec-40de-93c6-16c35224d97c", "ASUS ROG Astral BTF RTX 5090"],
     ["dd420741-832c-4a73-9dd2-893aac9ae124", "ASUS ROG Astral BTF RTX 5090"],
     ["687a65ed-557d-4774-99e6-8ef308c9a1ba", "Lian Li LANCOOL 216"],
-    ["8a4fc066-57bd-4bf0-ba02-25a109877e39", "LG 27GR95QE-B OLED"],
+    // T94: sem a cor colada ao código ("-B") e sem o painel, que vai na linha de características.
+    ["8a4fc066-57bd-4bf0-ba02-25a109877e39", "LG 27GR95QE"],
     ["96a56703-3f5b-4115-b3f9-b72525fb9c9a", "Samsung 990 Pro"],
     ["4dcfffec-423b-4052-8aca-db6c0f84bb43", "AMD Ryzen 7 7800X3D"],
     ["3982a815-8d4f-4963-b217-05e38b449545", "AULA V9 +"],
