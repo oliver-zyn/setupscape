@@ -176,6 +176,40 @@ describe("nomes do card com o catálogo inteiro", () => {
     expect(problems).toEqual([]);
   });
 
+  it("mouse, cadeira e fone: o tamanho do nome curto (Mini, Medium, Large…) fica no card", () => {
+    const size = /^(?:mini|small|medium|large|xs|xl|xxl)$/iu;
+    const sized = onCard.filter(
+      (product) =>
+        ["mouse", "chair", "headset"].includes(product.categoria) &&
+        displayName(product).split(/\s+/u).some((word) => size.test(word)),
+    );
+    const problems = sized.flatMap((product) => {
+      const kept = new Set(cardName(product).toLowerCase().split(/\s+/u));
+      const lost = displayName(product)
+        .split(/\s+/u)
+        .filter((word) => size.test(word) && !kept.has(word.toLowerCase()));
+      return lost.length > 0 ? [`"${displayName(product)}" -> "${cardName(product)}"`] : [];
+    });
+    expect(sized.length).toBeGreaterThan(100);
+    expect(problems).toEqual([]);
+  });
+
+  it("SSD e memória: o card termina na capacidade dos specs, escrita uma vez", () => {
+    const withCapacity = onCard.filter(
+      (product) =>
+        (product.categoria === "storage" || product.categoria === "ram") &&
+        typeof product.specs.capacidade_gb === "number",
+    );
+    const problems = withCapacity.flatMap((product) => {
+      const name = cardName(product, { capacity: true });
+      const [, amount, unit] = /\s(\d+(?:,\d)?) (GB|TB)$/u.exec(name) ?? [];
+      const written = name.split(/\s+/u).filter((word) => /^\d+(?:gb?|tb)$/iu.test(word));
+      return amount === undefined || unit === undefined || written.length > 0 ? [`${product.id}: "${name}"`] : [];
+    });
+    expect(withCapacity.length).toBeGreaterThan(1_000);
+    expect(problems).toEqual([]);
+  });
+
   it("o primeiro código de modelo do nome curto sobrevive no nome do card", () => {
     let withCode = 0;
     const problems = onCard.flatMap((product) => {
@@ -193,6 +227,8 @@ describe("nomes do card com o catálogo inteiro", () => {
   });
 
   const FORMATS: CardFormat[] = [SHARE_CARD_FORMATS.story, SHARE_CARD_FORMATS.feed, OG_CARD_FORMAT];
+  /** Cada formato monta mais de 10 mil cards: uns 2 s sozinho, bem mais com a suíte em paralelo. */
+  const LAYOUT_SWEEP_TIMEOUT_MS = 30_000;
 
   it.each(FORMATS)("$id: nenhum nome nem rótulo termina em reticências", (format) => {
     const problems: string[] = [];
@@ -200,7 +236,8 @@ describe("nomes do card com o catálogo inteiro", () => {
     const filler = { label: widestLabel, group: "pc" as const, name: "Ryzen 5" };
     const others = format.id === "og" ? MAX_OG_PARTS - 1 : 4;
     for (const product of onCard) {
-      const name = withQuantity(product, cardName(product));
+      // Como `cardParts` monta: com a capacidade do SSD e da memória no fim.
+      const name = withQuantity(product, cardName(product, { capacity: true }));
       const layout = layoutShareCard(
         format,
         {
@@ -218,7 +255,7 @@ describe("nomes do card com o catálogo inteiro", () => {
       if (shownNames < others + 1) problems.push(`${product.id}: peças a menos (${shownNames})`);
     }
     expect(problems).toEqual([]);
-  });
+  }, LAYOUT_SWEEP_TIMEOUT_MS);
 });
 
 // --- Variante e modelo, lidos do nome curto -----------------------------------
@@ -237,9 +274,11 @@ describe("nomes do card com o catálogo inteiro", () => {
  *   "Office chair 28");
  * - parceiro ou dona antes da marca repetida ("HyperX HP HyperX Cloud",
  *   "Ducky PowerColor x Ducky One 2");
- * - cor, material, vidro, embalagem, descrição genérica e tipo da peça
- *   (`VARIANT_WORDS`), listas de conexões ("Wired/Wireless/Bluetooth"; uma
- *   conexão sozinha separa modelos), specs e códigos de fábrica;
+ * - cor, material, vidro, embalagem, descrição genérica e os recursos da
+ *   peça que a base escreve como descrição (`VARIANT_WORDS`), listas de
+ *   conexões ("Wired/Wireless/Bluetooth"; uma conexão sozinha separa
+ *   modelos), specs e códigos de fábrica. A latência ("C16") não é spec
+ *   aqui: quando está no nome curto, separa grupos e fica no card;
  * - palavras repetidas e as que estão no próprio nome do card.
  */
 const VARIANT_WORDS: ReadonlySet<string> = new Set([
@@ -250,13 +289,12 @@ const VARIANT_WORDS: ReadonlySet<string> = new Set([
   "fabric", "leather", "leatherette", "pu", "velvet", "suede", "faux", "vegan", "matte", "glossy",
   "frosted", "tg", "tempered", "glass", "tint", "tinted", "clear", "light", "dark", "steel",
   "window", "panel", "oem", "tray", "box", "boxed", "copper", "graphite", "multicolor", "charcoal",
-  // tipo e recursos da peça
-  "mechanical", "membrane", "optical", "hybrid", "backlit", "led", "low", "profile", "standard",
-  "switch", "switches", "tactile", "linear", "clicky", "hotswap", "hotswappable", "qmk", "via",
-  "laser", "ergonomic", "ambidextrous", "pc", "closed", "closedback", "open", "openback",
-  "semiopen", "stereo", "surround", "usb", "multiplatform", "mesh", "office", "racing", "recliner",
-  "curved", "flat", "ultrawide", "nvme", "sata", "internal", "heatsink", "processor", "cpu",
-  "desktop", "graphics", "video", "card", "cards", "dram", "overclocked",
+  // recursos que a base escreve como descrição ("Mechanical Gaming Keyboard", "Closed-Back
+  // Gaming Headset", "Optical White"). Só os que de fato separam grupos com o mesmo nome no
+  // card: "Mesh", "Office", "Racing", "Curved" e afins muitas vezes são o modelo e não entram.
+  "mechanical", "optical", "backlit", "led", "low", "profile", "standard", "tactile", "linear",
+  "clicky", "hotswap", "hotswappable", "ergonomic", "ambidextrous", "pc", "closed", "closedback",
+  "nvme", "overclocked",
 ]);
 
 const CATEGORY_WORDS: Partial<Record<Product["categoria"], readonly string[]>> = {
@@ -281,9 +319,9 @@ const CONNECTIONS: ReadonlySet<string> = new Set(["wired", "wireless", "bluetoot
 /** Specs em mais de uma palavra: "DLSS 3", "288 Pin", "PCIe 4.0 x4". */
 const SPEC_PHRASES =
   /\bdlss\s*\d\b|\b288[- ]?pin\b|\bpci(?:e|\s*express)\s*(?:gen\s*)?\d(?:\.\d)?(?:\s*x\d+)?/giu;
-/** Specs numa palavra: unidades, latência, kit, interface, soquete, plataforma. */
+/** Specs numa palavra: unidades, kit, interface, soquete, plataforma. */
 const SPEC =
-  /^(?:\d+(?:\.\d+)?(?:k?hz|mhz|ghz|gb|tb|g|w|mm|dpi|ms|mt\/s|-?inch|-?pin|-core)|mt\/s|cl?\d{2}|x\d{1,2}|ps\d|xb1|pcie\d?|pci|express|gen\d?|m\.2(?:-\d{4})?|\d\.\d|\d+gx\d+|ddr\d|am[45]|lga\d*|2230|2242|2260|2280|80\+?|dlss)$/iu;
+  /^(?:\d+(?:\.\d+)?(?:k?hz|mhz|ghz|gb|tb|g|w|mm|dpi|ms|mt\/s|-?inch|-?pin|-core)|mt\/s|x\d{1,2}|ps\d|xb1|pcie\d?|pci|express|gen\d?|m\.2(?:-\d{4})?|\d\.\d|\d+gx\d+|ddr\d|am[45]|lga\d*|2230|2242|2260|2280|80\+?|dlss)$/iu;
 /** Medida depois de um número: fração, marca de polegada, unidade. */
 const MEASURE = /^(?:\d+\/\d+["\\″]?|["\\″]+|inch(?:es)?|in|cm|mm|channel)$/iu;
 

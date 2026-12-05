@@ -18,7 +18,13 @@ export const SCENE_VERSION = 2;
 
 const DEFAULT_ROOM_MODEL = "room_basic";
 const DEFAULT_DESK_MODEL = "desk_120";
-const DEFAULT_WALL_COLOR = "#2b2d42";
+/**
+ * Parede da cena nova ("Ardósia", um passo mais clara que o azul-noite
+ * `#2b2d42` das primeiras rodadas). Só a cena nova usa: a cena salva guarda a
+ * própria cor (`quarto.cor_parede` é obrigatória ao ler, sem padrão), então
+ * links e setups antigos abrem com a parede de sempre.
+ */
+export const NEW_SCENE_WALL_COLOR = "#41485d";
 const DEFAULT_DESK_COLOR = "#f1f1f1";
 
 const MAX_ISSUES_IN_MESSAGE = 5;
@@ -239,7 +245,7 @@ function versionOf(input: unknown): unknown {
 export function createEmptyScene(): Scene {
   return {
     versao: SCENE_VERSION,
-    quarto: { modelo: DEFAULT_ROOM_MODEL, cor_parede: DEFAULT_WALL_COLOR },
+    quarto: { modelo: DEFAULT_ROOM_MODEL, cor_parede: NEW_SCENE_WALL_COLOR },
     mesa: { modelo: DEFAULT_DESK_MODEL, cor: DEFAULT_DESK_COLOR },
     itens: [],
   };

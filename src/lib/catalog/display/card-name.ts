@@ -1,9 +1,10 @@
+import { capacityText } from "@/lib/parts/specs";
 import type { CategoryId } from "../categories";
 import {
   COMPANY_WORDS, FINISH_WORDS, KEYBOARD_FEATURES, MIDDLE_WORDS, SPEC_PHRASES, SPEC_WORDS, codeParts,
-  hasDigit, isCategoryNoun, isClauseStart, isCode, isColorWord, isConnectionList, isDangling,
-  isDescription, isListed, isLoosePunctuation, isModelNumber, isSeparator, isSlash, isSwitch,
-  repeatKey, tailWords, toWord, toWords, visualLength, type Word,
+  hasDigit, isCapacityWord, isCategoryNoun, isClauseStart, isCode, isColorWord, isConnectionList,
+  isDangling, isDescription, isListed, isLoosePunctuation, isModelNumber, isSeparator, isSizeWord,
+  isSlash, isSwitch, repeatKey, tailWords, toWord, toWords, visualLength, type Word,
 } from "./card-name-words";
 import { foldWord, isColorModifier } from "./colors";
 import { displayName, isHandmade, type DisplayableProduct } from "./describe";
@@ -30,29 +31,46 @@ import { parseProductName } from "./parse";
  * - saem a marca repetida, o nome da empresa ("SilverStone Technology"),
  *   palavras repetidas, o chip colado ("RTX3080") e specs de interface
  *   ("PCIe 4.0", "M.2-2280");
- * - saem do fim cores, materiais, acabamentos e descrições da categoria.
+ * - saem do fim cores, materiais, acabamentos e descrições da categoria;
+ * - o tamanho que o corte tirou volta no fim ("Pulsar ZywOo The Chosen
+ *   Mouse Gen.2 - Mini" vira "… Gen.2 Mini").
+ *
+ * Com `capacity`, o SSD e a memória saem com a capacidade total da peça no
+ * fim ("32 GB", "1 TB"), lida dos specs, e a capacidade ou o kit escritos no
+ * nome saem ("KINGBANK Soarblade RGB 16GX2 DDR5" vira "… DDR5 32 GB"). O card
+ * de imagem usa; a lista de peças, que mostra a capacidade ao lado, não.
  *
  * Se o nome ainda passa de `CARD_NAME_BUDGET`, saem também do meio as
  * descrições genéricas ("Gaming", "Edition"), cores, specs de memória e os
  * códigos de fábrica que vêm depois do modelo ("Crystal 570X RGB
  * CC-9011098-WW"). A série nunca é cortada no fim.
  */
-export function cardName(product: DisplayableProduct): string {
+export function cardName(product: DisplayableProduct, options: CardNameOptions = {}): string {
   const name = displayName(product);
   if (isHandmade(product.categoria)) return name;
   const { brand, rest } = splitBrand(toWords(name), product.marca);
   const { series, chip } = splitChip(rest, chipOf(product));
-  if (series.length === 0) return name;
+  const capacity = options.capacity ? capacityOf(product) : [];
+  if (series.length === 0) return [name, ...capacity.map((word) => word.text)].join(" ");
   const frame: Frame = {
     category: product.categoria,
     brand: withoutCompany(brand),
     chip,
+    capacity,
     budget: CARD_NAME_BUDGET - (REPEATABLE.has(product.categoria) ? QUANTITY_RESERVE : 0),
   };
   return shorten(frame, series)
     .map((word) => word.text)
     .join(" ");
 }
+
+export interface CardNameOptions {
+  /** Põe no fim a capacidade do SSD ou da memória ("1 TB", "32 GB"). */
+  capacity?: boolean;
+}
+
+/** Só o SSD e a memória têm capacidade no nome do card. */
+const WITH_CAPACITY: ReadonlySet<CategoryId> = new Set(["storage", "ram"]);
 
 /**
  * Até onde o nome fica só com as regras de sempre, medido por
@@ -64,17 +82,19 @@ const CARD_NAME_BUDGET = 40;
 const REPEATABLE: ReadonlySet<CategoryId> = new Set(["monitor", "storage"]);
 const QUANTITY_RESERVE = 3;
 
-/** O que fica em volta da série: a marca no começo e o chip no fim. */
+/** O que fica em volta da série: a marca no começo, o chip e a capacidade no fim. */
 interface Frame {
   category: CategoryId;
   brand: readonly Word[];
   chip: readonly Word[];
+  /** "32 GB", "1 TB", só com a opção `capacity`. */
+  capacity: readonly Word[];
   /** `CARD_NAME_BUDGET`, menos o espaço do "2× " nas peças que se repetem. */
   budget: number;
 }
 
 function fullName(frame: Frame, series: readonly Word[]): Word[] {
-  return [...frame.brand, ...series, ...frame.chip];
+  return [...frame.brand, ...series, ...frame.chip, ...frame.capacity];
 }
 
 function fits(frame: Frame, series: readonly Word[]): boolean {
@@ -113,6 +133,12 @@ function chipOf(product: DisplayableProduct): Word[] {
   return toWords(parseProductName(product).chip ?? "");
 }
 
+/** A capacidade total dos specs, em palavras ("32", "GB"); vazio fora do SSD e da memória. */
+function capacityOf(product: DisplayableProduct): Word[] {
+  if (!WITH_CAPACITY.has(product.categoria)) return [];
+  return toWords(capacityText(product.specs) ?? "");
+}
+
 function splitChip(words: readonly Word[], chip: readonly Word[]): { series: Word[]; chip: Word[] } {
   const start = words.length - chip.length;
   const endsWithChip =
@@ -136,18 +162,23 @@ function isGluedChip(word: Word, chip: readonly Word[]): boolean {
 
 // --- As regras, em ordem ------------------------------------------------------
 
-/** O nome inteiro (marca, série e chip) depois das regras. */
+/** O nome inteiro (marca, série, chip e capacidade) depois das regras. */
 function shorten(frame: Frame, series: readonly Word[]): Word[] {
   let words = dropCompanyWords(dropRepeatedBrand(series, frame.brand));
   words = withoutPhrases(words)
     .filter((word) => !isSlash(word))
     .flatMap((word) => splitDescribedCode(frame.category, word))
     .filter((word) => !isGluedChip(word, frame.chip));
+  const listed = words;
   words = cutAtSeparator(words);
+  const sizes = droppedSizes(listed, words);
   words = cutAt(words, (word, index, all) => isClauseStart(word, all[index + 1]));
+  const named = words;
   words = cutAt(words, (_, index, all) => isNounCut(frame.category, all, index));
+  sizes.push(...droppedSizes(named, words));
   words = cutAt(words, (word) => isSameBrand(word, frame.brand) || isSwitch(frame.category, word));
   words = stripTail(withoutRepeats(frame, words), frame.category);
+  words = [...withoutWrittenCapacity(frame, words), ...sizes];
   if (fits(frame, words)) return fullName(frame, words);
   words = compact(frame, words);
   if (fits(frame, words) || frame.brand.length < 3) return fullName(frame, words);
@@ -235,6 +266,27 @@ function isNounCut(category: CategoryId, words: readonly Word[], index: number):
   const before = words.slice(0, index);
   if (before.every((other) => isDescription(category, other))) return false;
   return before.some(hasDigit) || !isModelNumber(words[index + 1], words[index + 2]);
+}
+
+/**
+ * Com a capacidade dos specs no fim, a escrita no nome sai ("Inland 1TB
+ * Performance", "Soarblade RGB 16GX2"; "Silicon Power 1TB" vira "Silicon
+ * Power 1 TB"). Sem marca, o nome nunca fica só com a capacidade.
+ */
+function withoutWrittenCapacity(frame: Frame, words: readonly Word[]): Word[] {
+  if (frame.capacity.length === 0) return [...words];
+  const kept = words.filter((word) => !isCapacityWord(word));
+  return kept.length > 0 || frame.brand.length > 0 ? kept : [...words];
+}
+
+/** As palavras de tamanho que um corte tirou ("Mouse - Medium"), uma vez cada. */
+function droppedSizes(before: readonly Word[], after: readonly Word[]): Word[] {
+  const kept = new Set(after.map((word) => word.fold));
+  return before.filter((word) => {
+    if (!isSizeWord(word) || kept.has(word.fold)) return false;
+    kept.add(word.fold);
+    return true;
+  });
 }
 
 /** Palavra repetida ("QD-OLED QD-OLED", "1TB Performance 1TB"), também a marca. */

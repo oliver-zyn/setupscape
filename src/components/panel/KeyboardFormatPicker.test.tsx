@@ -4,7 +4,12 @@ import type { PublicProduct } from "@/lib/catalog/api";
 import { KEYBOARD_FORMATS, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import { createEmptyScene, type SceneItem } from "@/lib/scene/schema";
 import { SceneStoreProvider } from "@/store/SceneStoreProvider";
-import { autoFormatLabel, KeyboardFormatPicker } from "./KeyboardFormatPicker";
+import {
+  autoFormatHint,
+  autoFormatLabel,
+  KeyboardFormatPicker,
+  UNKNOWN_FORMAT_HINT,
+} from "./KeyboardFormatPicker";
 import { SlotCard } from "./SlotCard";
 
 function keyboard(id: string, specs: PublicProduct["specs"]): PublicProduct {
@@ -78,6 +83,29 @@ describe("KeyboardFormatPicker", () => {
   ])("o Auto diz o formato da peça: %s", (_label, product, expected) => {
     expect(autoFormatLabel(product)).toBe(expected);
     expect(labels(render(undefined, product))[0]).toBe(expected);
+  });
+
+  it("formato desconhecido: a dica aparece em texto e descreve o Auto", () => {
+    const html = render(undefined, UNCLASSIFIED);
+    expect(autoFormatHint(UNCLASSIFIED)).toBe(UNKNOWN_FORMAT_HINT);
+    const hintId = new RegExp(`<p id="([^"]+)"[^>]*>${UNKNOWN_FORMAT_HINT}</p>`).exec(html)?.[1];
+    expect(hintId).toBeDefined();
+    const described = radios(html).filter((tag) => tag.includes(`aria-describedby="${hintId}"`));
+    expect(described).toHaveLength(1);
+    expect(described[0]).toContain('value="auto"');
+    // Com outro formato escolhido, a dica continua: o catálogo segue sem saber.
+    expect(render("60", UNCLASSIFIED)).toContain(UNKNOWN_FORMAT_HINT);
+  });
+
+  it.each<[string, PublicProduct | undefined]>([
+    ["inferido como completo", FULL],
+    ["inferido como 65%", SIXTY_FIVE],
+    ["ainda não carregado", undefined],
+  ])("sem dica quando o formato é %s", (_label, product) => {
+    expect(autoFormatHint(product)).toBeNull();
+    const html = render(undefined, product);
+    expect(html).not.toContain(UNKNOWN_FORMAT_HINT);
+    expect(html).not.toContain("aria-describedby");
   });
 
   it("aparece no cartão do teclado, antes da cor, e não no do mouse", () => {

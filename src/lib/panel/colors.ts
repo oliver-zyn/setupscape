@@ -1,4 +1,5 @@
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
+import { NEW_SCENE_WALL_COLOR } from "@/lib/scene/schema";
 
 export interface ColorSwatch {
   label: string;
@@ -17,7 +18,9 @@ export const ITEM_SWATCHES: readonly ColorSwatch[] = [
   { label: "Rosa", hex: "#ec8fb0" },
 ];
 
+/** A primeira é a da cena nova; o azul-noite segue para as cenas salvas com ele. */
 export const WALL_SWATCHES: readonly ColorSwatch[] = [
+  { label: "Ardósia", hex: NEW_SCENE_WALL_COLOR },
   { label: "Azul-noite", hex: "#2b2d42" },
   { label: "Branco", hex: "#f1f1f1" },
   { label: "Areia", hex: "#d6d1c7" },

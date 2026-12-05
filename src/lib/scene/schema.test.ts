@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
+import { WALL_SWATCHES } from "@/lib/panel/colors";
 import {
   createEmptyScene,
   ModelIdSchema,
+  NEW_SCENE_WALL_COLOR,
   parseScene,
   ProductIdSchema,
   SceneSchema,
@@ -640,11 +644,17 @@ describe("createEmptyScene", () => {
     const scene = createEmptyScene();
     expect(scene).toEqual({
       versao: 2,
-      quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
+      quarto: { modelo: "room_basic", cor_parede: "#41485d" },
       mesa: { modelo: "desk_120", cor: "#f1f1f1" },
       itens: [],
     });
     expect(expectScene(scene)).toEqual(scene);
+  });
+
+  it("a parede da cena nova é a Ardósia, a primeira da paleta; o Azul-noite continua nela", () => {
+    expect(createEmptyScene().quarto.cor_parede).toBe(NEW_SCENE_WALL_COLOR);
+    expect(WALL_SWATCHES[0]).toEqual({ label: "Ardósia", hex: NEW_SCENE_WALL_COLOR });
+    expect(WALL_SWATCHES).toContainEqual({ label: "Azul-noite", hex: "#2b2d42" });
   });
 
   it("devolve um objeto novo a cada chamada", () => {
@@ -725,5 +735,37 @@ describe("tipos da cena", () => {
     expectTypeOf<
       Extract<SceneItem, { slot: "monitor" }>["orientacao"]
     >().toEqualTypeOf<"paisagem" | "retrato">();
+  });
+});
+
+describe("parede de cenas salvas: a cor nova não muda nada", () => {
+  /** Cenas da versão 1 guardadas antes do schema 2 (Vitrine001, Vitrine002 e outras). */
+  const fixtures = (
+    JSON.parse(
+      readFileSync(path.join(process.cwd(), "src/lib/scene/fixtures/v1-assemblies.json"), "utf8"),
+    ) as { cases: { scene: { quarto: { cor_parede: string } } }[] }
+  ).cases;
+
+  it("cenas v1 dos links antigos abrem com a parede que gravaram", () => {
+    expect(fixtures.length).toBeGreaterThan(0);
+    for (const { scene } of fixtures) {
+      expect(expectScene(scene).quarto.cor_parede).toBe(scene.quarto.cor_parede.toLowerCase());
+    }
+  });
+
+  it.each([1, 2])("cena v%i com o azul-noite antigo continua azul-noite", (versao) => {
+    const scene = expectScene({
+      versao,
+      quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
+      mesa: { modelo: "desk_120", cor: "#f1f1f1" },
+      itens: [],
+    });
+    expect(scene.quarto.cor_parede).toBe("#2b2d42");
+  });
+
+  it.each([1, 2])("cena v%i sem cor de parede é recusada, sem ganhar a cor nova", (versao) => {
+    expect(
+      expectError({ versao, quarto: { modelo: "room_basic" }, mesa: { cor: "#f1f1f1" }, itens: [] }),
+    ).toMatch(/^quarto\.cor_parede: /);
   });
 });

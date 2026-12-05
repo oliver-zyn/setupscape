@@ -19,7 +19,8 @@ export interface CardPart {
   group: SlotGroupId;
   /**
    * Nome da peça no card (`cardName`: o nome curto sem cor, material nem
-   * descrição), com "2× " na frente quando há mais de uma.
+   * descrição, com a capacidade do SSD e da memória), com "2× " na frente
+   * quando há mais de uma.
    */
   name: string;
 }
@@ -93,7 +94,7 @@ export function cardParts(
   ];
   const available = candidates.flatMap(({ produtoId, quantity, priority }) => {
     const product = produtoId === undefined ? undefined : lookup(produtoId);
-    const name = product ? cleanName(cardName(product)) : "";
+    const name = product ? cleanName(cardName(product, { capacity: true })) : "";
     if (!product || name === "") return [];
     const prefix = quantity > 1 ? `${quantity}× ` : "";
     const category = CATEGORIES[product.categoria];

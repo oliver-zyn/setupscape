@@ -29,6 +29,13 @@ function nameOfNamed(nome: string): string {
   return cardName(product);
 }
 
+/** O nome como o card de imagem mostra (`cardParts`): com a capacidade do SSD e da memória. */
+function cardNameOf(id: string): string {
+  const product = byId.get(id);
+  if (!product) throw new Error(`peça ${id} saiu do catálogo`);
+  return cardName(product, { capacity: true });
+}
+
 describe("cardName: tira cor, material e descrição", () => {
   it("cadeiras: o que vem depois do ' - ' e 'Gaming Chair' saem", () => {
     expect(
@@ -126,7 +133,8 @@ describe("cardName: o modelo nunca sai", () => {
 
   it("número curto depois do nome da categoria é modelo; dois algarismos são polegadas", () => {
     expect(nameOfNamed("Xiaomi Wireless Mouse 3")).toBe("Xiaomi Wireless Mouse 3");
-    expect(nameOf("8f4d7433-ded7-47e6-bfdf-fd805f8bfbc4")).toBe("Pulsar ZywOo The Chosen Mouse Gen.2");
+    // "Pulsar ZywOo The Chosen Mouse Gen.2 - Medium": o tamanho volta depois do " - ".
+    expect(nameOf("8f4d7433-ded7-47e6-bfdf-fd805f8bfbc4")).toBe("Pulsar ZywOo The Chosen Mouse Gen.2 Medium");
     expect(nameOf("653163c1-7eaa-4550-a5b0-f51d625962ff")).toBe("IKEA FLINTAN"); // Office chair 28
     expect(nameOf("6c65cdba-daab-4d95-9d21-6561b708e98f")).toBe("IKEA MARKUS"); // Office chair 23 5/8
   });
@@ -223,5 +231,89 @@ describe("cardName: o que separa uma peça da outra fica", () => {
 
   it("separador logo depois da marca só sai: 'WD - BLACK SN750'", () => {
     expect(nameOf("db38921a-fda3-4a6d-b2aa-fdffa12e0945")).toBe("WD BLACK SN750");
+  });
+});
+
+describe("cardName: tamanho, capacidade e latência ficam; só cor e acabamento saem", () => {
+  it("Pulsar ZywOo: Mini e Medium voltam depois do ' - ' e separam os dois", () => {
+    expect(
+      [
+        "734a28b3-8a4f-435b-9d3d-c292b1f21b41", // Pulsar ZywOo The Chosen Mouse - Medium
+        "8f4d7433-ded7-47e6-bfdf-fd805f8bfbc4", // Pulsar ZywOo The Chosen Mouse Gen.2 - Medium
+        "a1f541ed-0981-4149-b71e-6d5b487d9ef5", // Pulsar ZywOo The Chosen Mouse Gen.2 - Mini
+      ].map(nameOf),
+    ).toEqual([
+      "Pulsar ZywOo The Chosen Medium",
+      "Pulsar ZywOo The Chosen Mouse Gen.2 Medium",
+      "Pulsar ZywOo The Chosen Mouse Gen.2 Mini",
+    ]);
+  });
+
+  it("KINGBANK Soarblade RGB: o kit de 2 × 16 GB e o de 64 GB saem com a capacidade no card", () => {
+    // "… UDIMM 6400MHz-16GX2 White" (32 GB no total) e "… 6000MHz-64GB(32GBx2) WHITE".
+    const kit16 = "7259411e-34c7-4947-bf0a-01470c219446";
+    const kit64 = "5692c51f-4b21-4cac-9744-ffb63ca96ff6";
+    expect([kit16, kit64].map(cardNameOf)).toEqual([
+      "KINGBANK Soarblade RGB DDR5 32 GB",
+      "KINGBANK Soarblade RGB DDR5 64 GB",
+    ]);
+    // "16GX2" escrito no nome sai: a capacidade vem dos specs, uma vez só.
+    expect(cardNameOf("af9264e9-a2bf-4d4a-9e46-ec76cc6515a6")).toBe("KINGBANK Soarblade RGB DDR5 32 GB");
+    // Sem a opção (lista de peças e painel, que já mostram a capacidade ao lado), não entra.
+    expect([kit16, kit64].map(nameOf)).toEqual(["KINGBANK Soarblade RGB DDR5", "KINGBANK Soarblade RGB DDR5"]);
+  });
+
+  it("Vengeance RGB PRO: C16 e C18 ficam, porque é o que separa os dois grupos; a cor sai", () => {
+    const c16Black = "c9b24fb1-7687-4327-939f-8673509a6951"; // 16GB … 3200MHz C16 Memory Kit — Black
+    const c16White = "bfa61c70-b6b6-4e15-a44f-c9386226c941"; // 32GB … 3200MHz C16 Memory Kit — White
+    const c18Black = "da30d622-e868-4a70-a1a1-a2fa5b9dc157"; // 32GB … 3600MHz C18 Memory Kit — Black
+    expect([c16Black, c16White, c18Black].map(nameOf)).toEqual([
+      "Corsair VENGEANCE RGB PRO C16 DDR4",
+      "Corsair VENGEANCE RGB PRO C16 DDR4",
+      "Corsair VENGEANCE RGB PRO C18 DDR4",
+    ]);
+    expect([c16Black, c16White, c18Black].map(cardNameOf)).toEqual([
+      "Corsair VENGEANCE RGB PRO C16 DDR4 16 GB",
+      "Corsair VENGEANCE RGB PRO C16 DDR4 32 GB",
+      "Corsair VENGEANCE RGB PRO C18 DDR4 32 GB",
+    ]);
+  });
+
+  it("SSD: a capacidade dos specs vai para o fim, no lugar da escrita no nome", () => {
+    expect(
+      [
+        "705c0135-a16e-4564-85db-ffbb8ee50544", // Acer FA100 1TB SSD M.2-2280 PCIe 3.0 X4 NVMe
+        "ac796918-a85d-4e4b-afdf-1912d047cc61", // Acer FA100 2TB SSD M.2 PCIe 3.0 NVMe
+        "bb22078b-59e4-4d01-b2d3-feed050a1e78", // Inland 1TB Performance 1TB SSD …
+        "ae5a3d21-ec52-433b-85da-d67ecb82faac", // Silicon Power 1TB NVMe … (1.024 GB)
+        "fd9a6658-af22-4d1e-a5e1-631cb3fbb6c1", // Western Digital Black 1TB M.2 SSD …
+      ].map(cardNameOf),
+    ).toEqual([
+      "Acer FA100 1 TB",
+      "Acer FA100 2 TB",
+      "Inland Performance 1 TB",
+      "Silicon Power 1 TB",
+      "Western Digital Black 1 TB",
+    ]);
+  });
+
+  it("a capacidade só entra no SSD e na memória", () => {
+    for (const id of [
+      "8f4d7433-ded7-47e6-bfdf-fd805f8bfbc4", // mouse
+      "d0353240-c4df-441f-90d0-2fdd51be3227", // placa de vídeo com 20 GB
+      "6c0ac2b9-20b2-40f8-b206-06877dc8f047", // processador
+    ]) {
+      expect(cardNameOf(id)).toBe(nameOf(id));
+    }
+  });
+
+  it("'Mesh' do modelo fica na cadeira; 'Office chair' de descrição sai", () => {
+    expect(
+      [
+        "c4688068-5e9b-4936-9181-16c978eb5e24", // ThunderX3 CORE Mesh Mesh Black Gaming Chair
+        "d6a38c71-3cb6-441b-861c-bf85c58d1081", // ThunderX3 CORE Racer Black Gaming Chair
+        "653163c1-7eaa-4550-a5b0-f51d625962ff", // IKEA FLINTAN Office chair 28
+      ].map(nameOf),
+    ).toEqual(["ThunderX3 CORE Mesh", "ThunderX3 CORE Racer", "IKEA FLINTAN"]);
   });
 });

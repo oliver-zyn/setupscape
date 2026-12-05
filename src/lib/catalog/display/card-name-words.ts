@@ -118,7 +118,9 @@ const TAIL_WORDS: Partial<Record<CategoryId, ReadonlySet<string>>> = {
     ...COMMON_TAIL, "closed", "closedback", "open", "openback", "semiopen", "stereo", "surround",
     "usb", "multiplatform",
   ]),
-  chair: new Set([...COMMON_TAIL, "mesh", "office", "ergonomic", "racing", "recliner"]),
+  // "Mesh" e "Racing" ficam: muitas vezes são o modelo ("ThunderX3 CORE Mesh", ao lado do
+  // CORE Racer). "Office" sai: na base é sempre "Office chair" ("IKEA FLINTAN Office chair 28").
+  chair: new Set([...COMMON_TAIL, "office", "ergonomic", "recliner"]),
   monitor: new Set([...COMMON_TAIL, "curved", "flat", "ultrawide"]),
   pc_case: new Set([
     ...COMMON_TAIL, "glass", "tempered", "panel", "window", "light", "clear", "dark", "steel",
@@ -158,12 +160,31 @@ export const KEYBOARD_FEATURES: ReadonlySet<string> = new Set([
 /** Tipos de conexão: juntos numa palavra ("Wired/Wireless/Bluetooth") só listam as conexões. */
 const CONNECTIONS: ReadonlySet<string> = new Set(["wired", "wireless", "bluetooth"]);
 
-/** Specs que o card não precisa: polling ("8KHz"), latência, velocidade e kit da memória. */
+/**
+ * Specs que o card não precisa: polling ("8KHz"), velocidade e kit da
+ * memória. A latência fica: quando ainda está no nome curto, é ela que
+ * separa os grupos ("VENGEANCE RGB PRO DRAM C16" e "C18").
+ */
 export const SPEC_WORDS: Partial<Record<CategoryId, RegExp>> = {
   mouse: /^\d+k?hz$/u,
   keyboard: /^\d+k?hz$/u,
-  ram: /^(?:c\d{2}|\d+mhz.*|mt\/?s|\d+gx\d|\d+gb)$/u,
+  ram: /^(?:\d+mhz.*|mt\/?s|\d+gx\d|\d+gb)$/u,
 };
+
+/**
+ * Tamanho da peça, que separa modelos ("Pulsar ZywOo The Chosen Mouse Gen.2 -
+ * Mini" e "- Medium"): volta ao nome mesmo depois do separador.
+ */
+const SIZE_WORDS: ReadonlySet<string> = new Set([
+  "mini", "small", "medium", "large", "xs", "xl", "xxl",
+]);
+
+/**
+ * Capacidade ou kit escritos no nome, já sem pontuação: "1TB", "32GB",
+ * "16GX2", "32GB(16x2)", "64GB(32GBx2)", "2x16GB". Saem quando o card põe a
+ * capacidade da peça no fim.
+ */
+const CAPACITY_FOLD = /^(?:\d+x)?\d+(?:gb?|tb)(?:\d*(?:gb?)?x\d+)?$/u;
 
 // --- Testes de uma palavra ----------------------------------------------------
 
@@ -271,6 +292,14 @@ export function isModelNumber(word: Word | undefined, next: Word | undefined): b
   if (/\p{L}/u.test(word.text)) return true;
   if (!/^(?:\d|\d{3,})$/u.test(word.text)) return false;
   return !next || !MEASURE_AFTER_NUMBER.test(next.text);
+}
+
+export function isSizeWord(word: Word): boolean {
+  return SIZE_WORDS.has(word.fold);
+}
+
+export function isCapacityWord(word: Word): boolean {
+  return CAPACITY_FOLD.test(word.fold);
 }
 
 export function isSwitch(category: CategoryId, word: Word): boolean {

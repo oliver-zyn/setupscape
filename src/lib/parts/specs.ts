@@ -132,12 +132,15 @@ const ramLatency: ShortSpec = (specs) => {
   return cas === null ? null : `CL${decimal.format(cas)}`;
 };
 
-/** A partir de 1.000 GB vira TB (1.024 GB sai "1 TB", como na caixa). */
-const storageCapacity: ShortSpec = (specs) => {
+/**
+ * A capacidade total (`capacidade_gb`) do SSD ou do kit de memória. A partir
+ * de 1.000 GB vira TB (1.024 GB sai "1 TB", como na caixa).
+ */
+export function capacityText(specs: Specs): string | null {
   const gb = numberOf(specs, "capacidade_gb");
   if (gb === null) return null;
   return gb >= GB_PER_TB ? `${oneDecimal.format(gb / GB_PER_TB)} TB` : `${decimal.format(gb)} GB`;
-};
+}
 
 const screenSize: ShortSpec = (specs) => {
   const inches = numberOf(specs, "tamanho_pol");
@@ -175,7 +178,7 @@ const SHORT_SPECS: Readonly<Record<CategoryId, readonly ShortSpec[]>> = {
   // O chip e o tipo de memória já estão no nome curto (veja catalog/display).
   gpu: [amountWithType("memoria_gb", "GB", "tipo_memoria"), withUnit("comprimento_mm", "mm"), gpuSlots],
   ram: [ramCapacity, withUnit("velocidade_mts", "MT/s"), ramLatency],
-  storage: [storageCapacity, plain("tipo"), plain("interface")],
+  storage: [capacityText, plain("tipo"), plain("interface")],
   psu: [withUnit("potencia_w", "W"), plain("eficiencia"), translated("modular", PSU_MODULAR, "modular:")],
   monitor: [screenSize, resolution, withUnit("taxa_hz", "Hz")],
   keyboard: [
