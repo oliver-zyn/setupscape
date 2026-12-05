@@ -54,6 +54,7 @@ function product(id: string, categoria: string, modelo: string, escala?: { x?: n
 
 const PRODUCTS = [
   product("gabinete", "pc_case", "pc_case_mid"),
+  product("torre", "pc_case", "case_full"),
   product("gpu", "gpu", "gpu_3fan"),
   product("m27", "monitor", "monitor_27_flat"),
   product("m32", "monitor", "monitor_27_flat", { x: 1.19, y: 1.19 }),
@@ -67,6 +68,8 @@ const PRODUCTS = [
 const lookup = (id: string) => PRODUCTS.find((entry) => entry.id === id);
 
 const pc: SceneItem = { slot: "pc", produto_id: "gabinete", config: { gpu: "gpu" } };
+/** A torre completa (`case_full`, 0,58 m de altura), a maior da família. */
+const tower: SceneItem = { slot: "pc", produto_id: "torre", config: { gpu: "gpu" } };
 const chair: SceneItem = { slot: "cadeira", produto_id: "cadeira" };
 const monitor = (produto_id: string, orientacao: "paisagem" | "retrato"): SceneItem => ({
   slot: "monitor",
@@ -87,6 +90,8 @@ const SETUPS = {
     { slot: "extra", produto_id: "luminaria" },
   ],
   "ultrawide e cadeira ergonômica": [pc, monitor("m34", "paisagem"), { slot: "cadeira", produto_id: "ergonomica" }],
+  "torre completa no chão": [tower, monitor("m27", "paisagem"), monitor("m27", "paisagem"), chair],
+  "torre completa na mesa": [tower, monitor("m27", "paisagem"), chair],
   "só a mesa": [],
 } as const satisfies Readonly<Record<string, readonly SceneItem[]>>;
 

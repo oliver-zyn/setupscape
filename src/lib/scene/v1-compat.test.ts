@@ -7,6 +7,7 @@ import { CATALOG_DIR, MANUAL_FILE, importedFileName } from "@/lib/catalog/files"
 import { monitorScale, scaleOrUndefined } from "@/lib/catalog/models3d";
 import { parseResolution } from "@/lib/catalog/monitor-class";
 import { CatalogFileSchema } from "@/lib/catalog/product";
+import { BASE_CASE_MODEL, CASE_MODEL_IDS } from "@/lib/models/case-models";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { BASE_MONITOR_MODEL } from "@/lib/models/monitor-models";
 import { assembleScene, sizeOf } from "./assembly";
@@ -90,9 +91,21 @@ function beforeMonitorFamily(product: PublicProduct): PublicProduct {
   return { ...product, modelo_3d_id: BASE_MONITOR_MODEL, params_3d: escala ? { ...params_3d, escala } : params_3d };
 }
 
+/**
+ * O gabinete como era antes da família de gabinetes (T96 e T97): todo
+ * gabinete no `pc_case_mid`, sem escala. As partes que só os tipos novos têm
+ * (ventoinhas, frente de madeira) não existem no `pc_case_mid` e não contam.
+ */
+function beforeCaseFamily(product: PublicProduct): PublicProduct {
+  if (product.categoria !== "pc_case" || product.modelo_3d_id === BASE_CASE_MODEL) return product;
+  const params_3d = { ...product.params_3d };
+  delete params_3d.escala;
+  return { ...product, modelo_3d_id: BASE_CASE_MODEL, params_3d };
+}
+
 const lookupBefore = (id: string) => {
   const product = BY_ID.get(id);
-  return product && beforeMonitorFamily(product);
+  return product && beforeCaseFamily(beforeMonitorFamily(product));
 };
 
 function assembledNow(scene: unknown, lookup = lookupBefore) {
@@ -182,7 +195,11 @@ describe("monitores que mudaram de modelo (T99)", () => {
       .filter(({ scene }) => monitorIds(scene).some((id) => Object.hasOwn(CHANGED_MONITORS, id)))
       .map((entry) => [entry.label, entry] as const),
   )("%s: abre com o modelo novo; o resto das peças no mesmo lugar", (_label, { scene, assembled }) => {
-    const now = assembledNow(scene, (id) => BY_ID.get(id));
+    // Os gabinetes como antes da família: aqui só os monitores mudam.
+    const now = assembledNow(scene, (id) => {
+      const product = BY_ID.get(id);
+      return product && beforeCaseFamily(product);
+    });
     const expected = assembled as ReturnType<typeof assembledNow>;
     const models = new Set(now.items.filter((item) => item.slot === "monitor").map((item) => item.model));
     expect([...models].every((model) => Object.values(CHANGED_MONITORS).includes(model))).toBe(true);
@@ -190,4 +207,63 @@ describe("monitores que mudaram de modelo (T99)", () => {
       items.filter((item) => item.slot !== "monitor");
     expect(others(now.items)).toEqual(others(expected.items));
   });
+});
+
+describe("gabinete de outro tipo (T96 e T97)", () => {
+  /** Só o gabinete (e o mousepad, que se afasta dele na mesa) depende do modelo do gabinete. */
+  const DEPENDS_ON_CASE = new Set(["pc", "tapete"]);
+  const withPc = FIXTURE.cases.filter(
+    ({ label, scene }) =>
+      !CHANGED_ON_PURPOSE.test(label) &&
+      removedSlots(scene).length === 0 &&
+      parsed(scene).itens.some((item) => item.slot === "pc"),
+  );
+  const others = (state: ReturnType<typeof assembledNow>) => ({
+    items: state.items.filter((item) => !DEPENDS_ON_CASE.has(item.slot)),
+    slotAnchors: Object.entries(state.slotAnchors).filter(([slot]) => !DEPENDS_ON_CASE.has(slot)),
+    monitorTop: state.monitorTop,
+  });
+
+  it("com o gabinete do catálogo de hoje, cada referência abre com um modelo da família e o resto igual", () => {
+    const lookupToday = (id: string) => {
+      const product = BY_ID.get(id);
+      return product && beforeMonitorFamily(product);
+    };
+    const problems = withPc.flatMap(({ label, scene, assembled }) => {
+      const now = assembledNow(scene, lookupToday);
+      const model = now.items.find((item) => item.slot === "pc")?.model ?? "";
+      const expected = assembled as ReturnType<typeof assembledNow>;
+      return [
+        ...((CASE_MODEL_IDS as readonly string[]).includes(model) ? [] : [`${label}: gabinete em ${model}`]),
+        ...(JSON.stringify(others(now)) === JSON.stringify(others(expected)) ? [] : [`${label}: o resto mudou`]),
+      ];
+    });
+    expect(problems.slice(0, 10)).toEqual([]);
+  });
+
+  it("há referências com gabinete nas cinco mesas", () => {
+    const desks = new Set(withPc.map(({ scene }) => parsed(scene).mesa.modelo));
+    expect(desks.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it.each(CASE_MODEL_IDS.filter((id) => id !== BASE_CASE_MODEL))(
+    "com o gabinete trocado pelo %s, o resto das peças e dos marcadores fica igual",
+    (modelId) => {
+      const problems = withPc.flatMap(({ label, scene }) => {
+        const pcId = parsed(scene).itens.find((item) => item.slot === "pc")?.produto_id;
+        const swapped = (id: string) => {
+          const product = lookupBefore(id);
+          return product && id === pcId ? { ...product, modelo_3d_id: modelId } : product;
+        };
+        const now = assembledNow(scene, swapped);
+        const before = assembledNow(scene);
+        const model = now.items.find((item) => item.slot === "pc")?.model;
+        return [
+          ...(model === modelId ? [] : [`${label}: gabinete em ${String(model)}`]),
+          ...(JSON.stringify(others(now)) === JSON.stringify(others(before)) ? [] : [`${label}: o resto mudou`]),
+        ];
+      });
+      expect(problems.slice(0, 10)).toEqual([]);
+    },
+  );
 });

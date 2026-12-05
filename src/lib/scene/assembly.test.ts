@@ -28,6 +28,7 @@ import {
   type ModelBody,
   type ProductLookup,
 } from "./assembly";
+import { PC_LEG_GAP } from "./assembly-pc";
 import { createEmptyScene, type Scene, type SceneItem } from "./schema";
 
 type Dimensions = ModelEntry["dimensions_m"];
@@ -472,7 +473,7 @@ describe("assembleScene: gabinete na mesa ou no chão", () => {
     ["um 34\"", monitor("monitor-34")],
     ["dois 27\"", monitor("monitor-27", 2)],
   ])("desce para o chão, embaixo da mesa, com %s", (_label, monitorItems) => {
-    const drawn = pcWith([pc("gabinete", { gpu: "gpu" }), ...monitorItems]);
+    const drawn = pcWith([pc("gabinete-fechado", { gpu: "gpu" }), ...monitorItems]);
     expect(drawn.position).toEqual(DESK_ANCHORS.desk_120.pcFloor.position);
     expectPosition(drawn.position, [0.4, 0, -0.05]);
     expect(drawn.rotationY).toBe(0);
@@ -510,14 +511,24 @@ describe("assembleScene: gabinete na mesa ou no chão", () => {
     expect(pcWith([pc("gabinete-fechado"), ...monitor(monitor115.id)], [monitor115]).position).toEqual(
       DESK_ANCHORS.desk_120.pcFloor.position,
     );
-    // 0,273 m de largura: não cabe nem ao lado do 27".
-    expect(pcWith([pc(wide.id), ...monitor("monitor-27")], [wide]).position).toEqual(DESK_ANCHORS.desk_120.pcFloor.position);
+    // 0,273 m de largura: não cabe nem ao lado do 27" e, no chão, anda para a esquerda até ficar longe da perna.
+    expectPosition(pcWith([pc(wide.id), ...monitor("monitor-27")], [wide]).position, [
+      0.525 - PC_LEG_GAP - (0.21 * 1.3) / 2,
+      0,
+      -0.05,
+    ]);
+  });
+
+  it("no chão, o gabinete mais largo que o lugar do contrato anda para a esquerda, longe da perna", () => {
+    // 0,231 m de largura (escala 1,1): a face direita ficaria a 0,95 cm da perna em x = 0,40.
+    const drawn = pcWith([pc("gabinete"), ...monitor("monitor-27", 2)]);
+    expectPosition(drawn.position, [0.525 - PC_LEG_GAP - (0.21 * 1.1) / 2, 0, -0.05]);
   });
 
   it("usa a largura da caixa do monitor sem modelo", () => {
     const wideBox = monitorScaled(1.19, null);
-    expect(pcWith([pc("gabinete"), ...monitor("monitor-sem-modelo")]).position).toEqual(DESK_PC.position);
-    expect(pcWith([pc("gabinete"), ...monitor(wideBox.id)], [wideBox]).position).toEqual(
+    expect(pcWith([pc("gabinete-fechado"), ...monitor("monitor-sem-modelo")]).position).toEqual(DESK_PC.position);
+    expect(pcWith([pc("gabinete-fechado"), ...monitor(wideBox.id)], [wideBox]).position).toEqual(
       DESK_ANCHORS.desk_120.pcFloor.position,
     );
   });
@@ -525,9 +536,11 @@ describe("assembleScene: gabinete na mesa ou no chão", () => {
   it("usa a largura da caixa do gabinete sem modelo", () => {
     const wideBox = caseScaled(1.3, null);
     expect(pcWith([pc("gabinete-sem-modelo"), ...monitor("monitor-27")]).position).toEqual(DESK_PC.position);
-    expect(pcWith([pc(wideBox.id), ...monitor("monitor-27")], [wideBox]).position).toEqual(
-      DESK_ANCHORS.desk_120.pcFloor.position,
-    );
+    expectPosition(pcWith([pc(wideBox.id), ...monitor("monitor-27")], [wideBox]).position, [
+      0.525 - PC_LEG_GAP - (0.21 * 1.3) / 2,
+      0,
+      -0.05,
+    ]);
   });
 
   it("informa o topo do gabinete desenhado, na mesa ou no chão", () => {
@@ -565,9 +578,13 @@ describe("assembleScene: onde cada slot põe a peça (para os marcadores)", () =
   it("aponta o PC onde o gabinete está de fato", () => {
     const onDesk = assemble(sceneWith(pc("gabinete"), ...monitor("monitor-27")));
     expect(onDesk.slotAnchors.pc).toBe(DESK_ANCHORS.desk_120.pc);
-    const onFloor = assemble(sceneWith(pc("gabinete"), ...monitor("monitor-27", 2)));
+    const onFloor = assemble(sceneWith(pc("gabinete-fechado"), ...monitor("monitor-27", 2)));
     expect(onFloor.slotAnchors.pc).toBe(DESK_ANCHORS.desk_120.pcFloor);
     expect(itemByKey(onFloor, "pc").position).toEqual(onFloor.slotAnchors.pc.position);
+    // O mais largo anda para a esquerda no chão: o marcador vai junto.
+    const wider = assemble(sceneWith(pc("gabinete"), ...monitor("monitor-27", 2)));
+    expect(wider.slotAnchors.pc.surface).toBe("floor");
+    expect(itemByKey(wider, "pc").position).toEqual(wider.slotAnchors.pc.position);
   });
 
   it("sem PC escolhido, aponta onde o gabinete padrão entraria", () => {

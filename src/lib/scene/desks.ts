@@ -43,8 +43,14 @@ export interface DeskLayout {
   top: { width: number; depth: number };
   /** Encaixes relativos à origem, como no contrato. */
   sockets: Readonly<Record<DeskSocket, Vec3>>;
-  /** Gabinete no chão, embaixo do lado direito, relativo à origem. */
+  /**
+   * Gabinete no chão, embaixo do lado direito, relativo à origem: o lugar do
+   * `pc_case_mid`. Um gabinete mais largo anda para a esquerda até ficar
+   * longe da perna (`rightLegInnerX`).
+   */
   pcFloor: Vec3;
+  /** Face interna das pernas da direita (x), relativa à origem: o gabinete no chão não passa dela. */
+  rightLegInnerX: number;
   /** Extra da mesa que não cabe ao lado dos monitores, relativo à origem. */
   extraFront: Vec3;
   /** Extra no chão (planta), à direita da mesa, relativo à origem. */
@@ -70,6 +76,7 @@ const DESK_120: DeskLayout = {
     chair: onFloor(0, 0.55),
   },
   pcFloor: onFloor(0.4, -0.05),
+  rightLegInnerX: 0.525,
   extraFront: at(-0.48, 0.12),
   extraFloor: onFloor(0.85, -0.1),
   arm: null,
@@ -79,12 +86,13 @@ interface DeepDesk {
   width: number;
   pcX: number;
   pcFloorX: number;
+  legInnerX: number;
   extraX: number;
   plantX: number;
 }
 
 /** Mesas de 70 cm de fundo: a origem anda 5 cm para a frente. */
-function deep({ width, pcX, pcFloorX, extraX, plantX }: DeepDesk): DeskLayout {
+function deep({ width, pcX, pcFloorX, legInnerX, extraX, plantX }: DeepDesk): DeskLayout {
   return {
     origin: [0, 0, 0.05],
     top: { width, depth: 0.7 },
@@ -98,6 +106,7 @@ function deep({ width, pcX, pcFloorX, extraX, plantX }: DeepDesk): DeskLayout {
       chair: onFloor(0, 0.6),
     },
     pcFloor: onFloor(pcFloorX, -0.08),
+    rightLegInnerX: legInnerX,
     extraFront: at(extraX, 0.18),
     // A planta fica em z = -0,10 no sistema do site, como nas outras mesas.
     extraFloor: onFloor(plantX, -0.15),
@@ -108,8 +117,8 @@ function deep({ width, pcX, pcFloorX, extraX, plantX }: DeepDesk): DeskLayout {
 export const DESK_LAYOUTS: Readonly<Record<DeskModelId, DeskLayout>> = {
   desk_120: DESK_120,
   desk_120_drawers: DESK_120,
-  desk_140: deep({ width: 1.4, pcX: 0.55, pcFloorX: 0.48, extraX: -0.55, plantX: 0.95 }),
-  desk_160: deep({ width: 1.6, pcX: 0.65, pcFloorX: 0.58, extraX: -0.65, plantX: 1.05 }),
+  desk_140: deep({ width: 1.4, pcX: 0.55, pcFloorX: 0.48, legInnerX: 0.625, extraX: -0.55, plantX: 0.95 }),
+  desk_160: deep({ width: 1.6, pcX: 0.65, pcFloorX: 0.58, legInnerX: 0.725, extraX: -0.65, plantX: 1.05 }),
   desk_l: {
     origin: [0, 0, 0],
     top: { width: 1.6, depth: 0.6 },
@@ -124,6 +133,7 @@ export const DESK_LAYOUTS: Readonly<Record<DeskModelId, DeskLayout>> = {
       chair: onFloor(0.1, 0.55),
     },
     pcFloor: onFloor(0.58, -0.05),
+    rightLegInnerX: 0.725,
     // O extra já fica no braço, longe dos monitores: não há para onde ir.
     extraFront: at(-0.55, 0.35),
     extraFloor: onFloor(1.05, -0.1),
@@ -166,7 +176,8 @@ export function onDeskRounded(desk: DeskLayout, point: Vec3): Vec3 {
   return [toNanometer(x), toNanometer(y), toNanometer(z)];
 }
 
-function toNanometer(value: number): number {
+/** Arredondado ao nanômetro: tira o resto de ponto flutuante de uma soma de medidas. */
+export function toNanometer(value: number): number {
   return Math.round(value * 1e9) / 1e9;
 }
 

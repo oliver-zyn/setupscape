@@ -2,6 +2,7 @@ import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { SCALE_MAX, SCALE_MIN } from "@/lib/models/contract";
 import type { ModelEntry, ModelManifest } from "@/lib/models/manifest";
+import { caseModelOf } from "@/lib/models/case-models";
 import { monitorModelOf } from "@/lib/models/monitor-models";
 import {
   acceptsColor,
@@ -119,6 +120,23 @@ export function monitorBoxSize(modelId: string | null | undefined): Vec3 {
   return model ? [model.width, model.height, depth] : BOX_SIZES.monitor;
 }
 
+/**
+ * Caixa do gabinete sem escala: as medidas do modelo da família, para a
+ * caixa decidir igual ao modelo (mesa ou chão); sem modelo da família, a da
+ * categoria (a do `pc_case_mid`).
+ */
+function caseBoxSize(modelId: string | null | undefined): Vec3 {
+  const model = caseModelOf(modelId);
+  return model ? [model.width, model.height, model.depth] : BOX_SIZES.pc_case;
+}
+
+/** Caixa da categoria sem escala; monitor e gabinete nas medidas do modelo da família. */
+function baseBoxSize(categoria: DrawnCategory, modelId: string | null): Vec3 {
+  if (categoria === "monitor") return monitorBoxSize(modelId);
+  if (categoria === "pc_case") return caseBoxSize(modelId);
+  return BOX_SIZES[categoria];
+}
+
 /** Largura, altura e profundidade já escaladas. */
 export function sizeOf(body: ItemBody): Vec3 {
   if (body.kind === "box") {
@@ -186,8 +204,7 @@ export function resolveBody(
   manifest: ModelManifest | null,
 ): ItemBody {
   const boxScale = categoria === "keyboard" ? scaleOnBase(modelId, params.escala) : params.escala;
-  const base = categoria === "monitor" ? monitorBoxSize(modelId) : BOX_SIZES[categoria];
-  const box = genericBox(categoria, base, boxScale);
+  const box = genericBox(categoria, baseBoxSize(categoria, modelId), boxScale);
   const resolved = resolveModel(manifest, modelId, params.escala);
   if (!resolved || resolved.model.category !== categoria) {
     return box;

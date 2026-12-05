@@ -69,13 +69,16 @@ export interface DeskAnchors {
   mouse: SlotAnchor;
   /** `socket_deskmat`: o desk mat; o mousepad vai para baixo do mouse. */
   deskmat: SlotAnchor;
-  /** `socket_pc`, quando o gabinete cabe à direita do(s) monitor(es). */
+  /** `socket_pc`, quando o gabinete cabe no tampo, à direita do(s) monitor(es) e do mouse. */
   pc: SlotAnchor;
   /**
    * Gabinete que não cabe na mesa: no chão, embaixo do lado direito, no
-   * espaço livre do contrato. A GPU vai junto, no mesmo encaixe do gabinete.
+   * espaço livre do contrato (o lugar do `pc_case_mid`; o mais largo anda
+   * para a esquerda). A GPU vai junto, no mesmo encaixe do gabinete.
    */
   pcFloor: SlotAnchor;
+  /** Face interna das pernas da direita (x): o gabinete no chão não passa dela. */
+  rightLegInnerX: number;
   /** `socket_chair`, de frente para a mesa. */
   cadeira: SlotAnchor;
   /**
@@ -103,6 +106,7 @@ function anchorsOf(desk: DeskLayout): DeskAnchors {
     deskmat: onTop(deskSocket(desk, "deskmat")),
     pc: onTop(deskSocket(desk, "pc")),
     pcFloor: { position: onDesk(desk, desk.pcFloor), rotationY: 0, surface: "floor" },
+    rightLegInnerX: desk.origin[0] + desk.rightLegInnerX,
     cadeira: { position: deskSocket(desk, "chair"), rotationY: Math.PI, surface: "floor" },
     extras: {
       desk: onTop(deskSocket(desk, "extra")),

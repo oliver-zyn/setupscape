@@ -150,13 +150,23 @@ const SOCKETS: Readonly<Record<DeskModelId, Readonly<Record<DeskSocket, Vec3>>>>
   };
 })();
 
-/** Posições que o site calcula: gabinete no chão e extra na frente (relativos), planta (absoluta). */
-const COMPUTED: Readonly<Record<DeskModelId, { pcFloor: Vec3; extraFront: Vec3; plant: Vec3 }>> = {
-  desk_120: { pcFloor: [0.4, 0, -0.05], extraFront: [-0.48, 0.75, 0.12], plant: [0.85, 0, -0.1] },
-  desk_120_drawers: { pcFloor: [0.4, 0, -0.05], extraFront: [-0.48, 0.75, 0.12], plant: [0.85, 0, -0.1] },
-  desk_140: { pcFloor: [0.48, 0, -0.08], extraFront: [-0.55, 0.75, 0.18], plant: [0.95, 0, -0.15] },
-  desk_160: { pcFloor: [0.58, 0, -0.08], extraFront: [-0.65, 0.75, 0.18], plant: [1.05, 0, -0.15] },
-  desk_l: { pcFloor: [0.58, 0, -0.05], extraFront: [-0.55, 0.75, 0.35], plant: [1.05, 0, -0.1] },
+/**
+ * Posições que o site calcula: gabinete no chão, face interna das pernas da
+ * direita e extra na frente (relativos), planta (absoluta).
+ */
+const COMPUTED: Readonly<
+  Record<DeskModelId, { pcFloor: Vec3; rightLegInnerX: number; extraFront: Vec3; plant: Vec3 }>
+> = {
+  desk_120: { pcFloor: [0.4, 0, -0.05], rightLegInnerX: 0.525, extraFront: [-0.48, 0.75, 0.12], plant: [0.85, 0, -0.1] },
+  desk_120_drawers: {
+    pcFloor: [0.4, 0, -0.05],
+    rightLegInnerX: 0.525,
+    extraFront: [-0.48, 0.75, 0.12],
+    plant: [0.85, 0, -0.1],
+  },
+  desk_140: { pcFloor: [0.48, 0, -0.08], rightLegInnerX: 0.625, extraFront: [-0.55, 0.75, 0.18], plant: [0.95, 0, -0.15] },
+  desk_160: { pcFloor: [0.58, 0, -0.08], rightLegInnerX: 0.725, extraFront: [-0.65, 0.75, 0.18], plant: [1.05, 0, -0.15] },
+  desk_l: { pcFloor: [0.58, 0, -0.05], rightLegInnerX: 0.725, extraFront: [-0.55, 0.75, 0.35], plant: [1.05, 0, -0.1] },
 };
 
 describe("encaixes de cada mesa", () => {
@@ -164,9 +174,9 @@ describe("encaixes de cada mesa", () => {
     expect(DESK_LAYOUTS[id].sockets).toEqual(SOCKETS[id]);
   });
 
-  it.each(DESK_MODEL_IDS)("%s: gabinete no chão, extra na frente e planta da tabela", (id) => {
-    const { pcFloor, extraFront, extraFloor } = DESK_LAYOUTS[id];
-    expect({ pcFloor, extraFront, plant: extraFloor }).toEqual(COMPUTED[id]);
+  it.each(DESK_MODEL_IDS)("%s: gabinete no chão, perna da direita, extra na frente e planta da tabela", (id) => {
+    const { pcFloor, rightLegInnerX, extraFront, extraFloor } = DESK_LAYOUTS[id];
+    expect({ pcFloor, rightLegInnerX, extraFront, plant: extraFloor }).toEqual(COMPUTED[id]);
   });
 
   it.each(DESK_MODEL_IDS)("%s: DESK_ANCHORS põe cada encaixe na origem da mesa", (id) => {
@@ -177,6 +187,7 @@ describe("encaixes de cada mesa", () => {
     expect(anchors.monitor).toEqual({ position: deskSocket(desk, "monitor"), rotationY: 0, surface: "desk" });
     expect(anchors.pc).toEqual({ position: deskSocket(desk, "pc"), rotationY: 0, surface: "desk" });
     expect(anchors.pcFloor).toEqual({ position: onDesk(desk, COMPUTED[id].pcFloor), rotationY: 0, surface: "floor" });
+    expect(anchors.rightLegInnerX).toBe(desk.origin[0] + COMPUTED[id].rightLegInnerX);
     expect(anchors.cadeira).toEqual({ position: deskSocket(desk, "chair"), rotationY: Math.PI, surface: "floor" });
     expect(anchors.extras.desk.position).toEqual(deskSocket(desk, "extra"));
     expect(anchors.extraFront.position).toEqual(onDesk(desk, COMPUTED[id].extraFront));
