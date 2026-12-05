@@ -157,16 +157,23 @@ export interface CanvasEdges {
 /** Atributo que `hideEditorChrome` põe no que escondeu, para mostrar de volta. */
 const HIDDEN_BY_TEST = "data-e2e-escondido";
 
+/** A vinheta do palco, por cima do canvas (decoração, sem papel acessível). */
+export function stageVignette(page: Page): Locator {
+  return page.getByTestId("vinheta-do-palco");
+}
+
 /**
- * Esconde a casca do editor (cabeçalho, painéis e rodapé) sem mudar o estado
- * dela: a câmera continua deslocada como se ela estivesse lá, e o canvas
- * aparece inteiro, inclusive sob o vidro. Devolve quem mostra de volta.
+ * Esconde a casca do editor (cabeçalho, painéis e rodapé) e a vinheta do
+ * palco sem mudar o estado dela: a câmera continua deslocada como se ela
+ * estivesse lá, e o canvas aparece inteiro, inclusive sob o vidro, com as
+ * cores do quarto como o three.js desenhou. Devolve quem mostra de volta.
  */
 export async function hideEditorChrome(page: Page): Promise<() => Promise<void>> {
   await page
     .getByRole("banner")
     .or(page.getByRole("complementary"))
     .or(page.getByRole("contentinfo"))
+    .or(stageVignette(page))
     .evaluateAll((elements, attribute) => {
       for (const element of elements as HTMLElement[]) {
         element.setAttribute(attribute, "");

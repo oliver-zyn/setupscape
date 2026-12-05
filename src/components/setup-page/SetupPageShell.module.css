@@ -11,7 +11,7 @@
  */
 .shell {
   --panel-ease: var(--ease-out);
-  --stage-inset-top: calc(var(--header-height) - var(--space-s) + var(--band-height, 0px));
+  --stage-inset-top: calc(var(--panel-top) + var(--band-height, 0px));
   --stage-inset-right: 0px;
   --stage-inset-bottom: 0px;
   --stage-inset-left: 0px;
@@ -45,7 +45,7 @@
  */
 .band {
   position: absolute;
-  top: calc(var(--header-height) - var(--space-s));
+  top: var(--panel-top);
   right: 0;
   left: var(--stage-inset-left);
   z-index: var(--z-panels);
@@ -153,7 +153,7 @@
 
   .panel {
     position: absolute;
-    top: calc(var(--header-height) - var(--space-s));
+    top: var(--panel-top);
     bottom: 0;
     left: 0;
     z-index: var(--z-panels);

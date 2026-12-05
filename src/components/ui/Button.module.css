@@ -1,7 +1,9 @@
 /*
  * O botão do site (veja "Componentes" em `docs/UI_DIRECTION.md`). A sombra
  * junta o anel de foco e o brilho do principal: cada estado troca só a sua
- * parte (`--button-ring`, `--button-glow`), e o foco nunca some no hover.
+ * parte (`--button-ring`, `--button-glow`), e o foco nunca some no hover. O
+ * hover só vale com ponteiro de verdade (no toque, ele ficaria preso no botão
+ * tocado); o pressionado vale nos dois.
  */
 .button {
   --button-ring: 0 0 transparent;
@@ -68,27 +70,9 @@
   font-weight: 650;
 }
 
-.primary:hover:not(:disabled, [aria-disabled="true"]) {
-  --button-glow: var(--glow-primary), var(--glow-primary);
-}
-
-.primary:active:not(:disabled, [aria-disabled="true"]) {
-  --button-glow: var(--glow-primary-shape) var(--accent-tint-strong);
-
-  translate: 0 1px;
-}
-
 /* Secundário: tinta forte do acento, com o hover e o pressionado por cima. */
 .secondary {
   background-color: var(--accent-tint-strong);
-}
-
-.secondary:hover:not(:disabled, [aria-disabled="true"]) {
-  background-image: linear-gradient(var(--color-hover), var(--color-hover));
-}
-
-.secondary:active:not(:disabled, [aria-disabled="true"]) {
-  background-image: linear-gradient(var(--color-press), var(--color-press));
 }
 
 /* Fantasma: sem fundo e com o texto secundário, que acende no hover. */
@@ -96,9 +80,29 @@
   color: var(--color-text-muted);
 }
 
-.ghost:hover:not(:disabled, [aria-disabled="true"]) {
-  background-color: var(--color-hover);
-  color: var(--color-text);
+@media (hover: hover) {
+  .primary:hover:not(:disabled, [aria-disabled="true"]) {
+    --button-glow: var(--glow-primary-hover);
+  }
+
+  .secondary:hover:not(:disabled, [aria-disabled="true"]) {
+    background-image: linear-gradient(var(--color-hover), var(--color-hover));
+  }
+
+  .ghost:hover:not(:disabled, [aria-disabled="true"]) {
+    background-color: var(--color-hover);
+    color: var(--color-text);
+  }
+}
+
+.primary:active:not(:disabled, [aria-disabled="true"]) {
+  --button-glow: var(--glow-primary-press);
+
+  translate: 0 1px;
+}
+
+.secondary:active:not(:disabled, [aria-disabled="true"]) {
+  background-image: linear-gradient(var(--color-press), var(--color-press));
 }
 
 .ghost:active:not(:disabled, [aria-disabled="true"]) {

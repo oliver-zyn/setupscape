@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import { deviceQualityLevel } from "@/lib/scene/device-profile";
 import { DEFAULT_LIGHTING_MODE, type LightingMode } from "@/lib/scene/lighting";
 import {
@@ -10,6 +10,7 @@ import {
   type QualityPreference,
 } from "@/lib/scene/quality";
 import { useViewStore, type ViewState } from "@/store/view-store";
+import { disableMotion } from "./scene-quality";
 
 /** O que `deviceQualityLevel` dá no servidor, onde não há aparelho para medir. */
 const SERVER_DEVICE_LEVEL: QualityLevel = "medium";
@@ -59,4 +60,23 @@ export function useQualityChoice(): QualityChoice {
     level: resolveQualityLevel(preference, deviceLevel, effectsFailed),
     effectsFailed,
   };
+}
+
+/**
+ * Na qualidade Baixa nada anima: a casca chama este hook, que zera os tokens
+ * de movimento no <html> pelo mesmo caminho do vidro (`disableMotion`, como
+ * `disableGlass`), já depois da hidratação, antes de a cena carregar (o pulso
+ * do carregamento também para). Diz se o movimento está desligado.
+ */
+export function useQualityMotion(): boolean {
+  const direct = useQualityChoice().level === "low";
+
+  useLayoutEffect(() => {
+    if (!direct) {
+      return;
+    }
+    return disableMotion(document.documentElement.style);
+  }, [direct]);
+
+  return direct;
 }

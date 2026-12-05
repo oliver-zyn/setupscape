@@ -5,8 +5,8 @@
     var(--stage-inset-left, 0px);
   display: grid;
   place-items: center;
-  padding: var(--space-3);
+  padding: var(--space-l);
   color: var(--color-text-muted);
-  font-size: var(--font-size-small);
+  font-size: var(--text-ui);
   text-align: center;
 }

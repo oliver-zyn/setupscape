@@ -1,0 +1,27 @@
+/*
+ * A vinheta do palco: escurece as bordas do espaço livre, como um holofote
+ * na mesa. Fica por cima do canvas e por baixo dos marcadores e dos
+ * controles da cena; do topo da janela (sob a faixa do cabeçalho, que a
+ * cobre quase toda) até a gaveta, entre os painéis (`--stage-inset-*`, da
+ * casca), que ela nunca escurece. Acompanha os painéis no passo deles.
+ */
+.vignette {
+  position: absolute;
+  top: 0;
+  right: var(--stage-inset-right, 0px);
+  bottom: var(--stage-inset-bottom, 0px);
+  left: var(--stage-inset-left, 0px);
+  background: var(--stage-vignette);
+  pointer-events: none;
+  transition:
+    left var(--dur-panel) var(--panel-ease, var(--ease-standard)),
+    right var(--dur-panel) var(--panel-ease, var(--ease-standard)),
+    bottom var(--dur-panel) var(--panel-ease, var(--ease-standard));
+}
+
+/* No alto contraste do sistema, a cena fica sem a sombra decorativa. */
+@media (forced-colors: active) {
+  .vignette {
+    display: none;
+  }
+}

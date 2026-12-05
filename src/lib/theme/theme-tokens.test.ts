@@ -113,16 +113,6 @@ function contrast(a: Rgba, b: Rgba): number {
   return (light! + 0.05) / (dark! + 0.05);
 }
 
-/** Fração do acento numa mistura do bloco do acento (ex.: o hover antigo a 85%). */
-function accentShare(css: string, token: string): number {
-  const value = declarations(blockBody(css, ACCENT_BLOCK)).get(token) ?? "";
-  const share = /var\(--accent\) (\d+)%/.exec(value)?.[1];
-  if (share === undefined) {
-    throw new Error(`${token} não mistura o --accent`);
-  }
-  return Number(share) / 100;
-}
-
 /** Quanto do acento entra numa tinta (`--tint-amount`, por tema). */
 function tintAmount(tokens: Tokens, name: string): number {
   const amount = /^(\d+)%$/.exec(tokens.get(name) ?? "")?.[1];
@@ -218,7 +208,7 @@ interface Pair {
 }
 
 /** Os pares de contraste da direção, em grupos; 4,5:1 para texto e 3:1 para contornos. */
-function contrastGroups(palette: Palette, css: string): Record<string, Pair[]> {
+function contrastGroups(palette: Palette): Record<string, Pair[]> {
   const { color, surfaces, zones, tint, tintStrong } = palette;
   const pair = (fg: string, front: Rgba, bg: string, back: Rgba, minimum: number): Pair => ({
     fg,
@@ -229,7 +219,6 @@ function contrastGroups(palette: Palette, css: string): Record<string, Pair[]> {
   const against = (fg: string, layers: Layer[], minimum = 4.5) =>
     layers.map(([name, layer]) => pair(fg, color(fg), name, layer, minimum));
   const layers = surfaces.map((surface) => surfaceLayers(palette, surface));
-  const hover = accentShare(css, "--color-accent-hover");
   const onAccent = color("on-accent");
   const warningSurfaces: [string, Rgba][] = [...surfaces, ["warning-bg", color("warning-bg")]];
   const stageFade = STAGE_UNDERLAYS.map(([name, under]): Layer => [
@@ -250,10 +239,9 @@ function contrastGroups(palette: Palette, css: string): Record<string, Pair[]> {
     "acento de cada zona como texto a 4,5:1": surfaces.flatMap(([name, surface]) =>
       zones.map(([zone, accent]) => pair(zone, accent, name, surface, 4.5)),
     ),
-    "texto sobre o acento a 4,5:1": zones.flatMap(([zone, accent]) => [
+    "texto sobre o acento a 4,5:1": zones.map(([zone, accent]) =>
       pair("on-accent", onAccent, zone, accent, 4.5),
-      pair("on-accent", onAccent, `${zone} no hover`, over(accent, color("bg"), hover), 4.5),
-    ]),
+    ),
     "acento sobre a própria tinta a 3:1": surfaces.flatMap(([name, surface]) =>
       zones.flatMap(([zone, accent]) => [
         pair(zone, accent, `tinta de ${zone} sobre ${name}`, over(accent, surface, tint), 3),
@@ -458,7 +446,7 @@ function problems(globals: string): string[] {
     ["escuro", dark],
   ] as const) {
     try {
-      const groups = contrastGroups(themePalette(light, overrides), globals);
+      const groups = contrastGroups(themePalette(light, overrides));
       found.push(...Object.values(groups).flatMap((pairs) => failures(pairs, theme)));
     } catch (error) {
       found.push(`${theme}: ${String(error)}`);
@@ -493,8 +481,8 @@ const darkTokens = declarations(blockBody(GLOBALS, DARK));
 const systemDarkTokens = declarations(blockBody(GLOBALS, SYSTEM_DARK));
 
 const THEMES = {
-  claro: contrastGroups(themePalette(lightTokens, new Map()), GLOBALS),
-  escuro: contrastGroups(themePalette(lightTokens, darkTokens), GLOBALS),
+  claro: contrastGroups(themePalette(lightTokens, new Map())),
+  escuro: contrastGroups(themePalette(lightTokens, darkTokens)),
 };
 
 describe("tokens do tema", () => {
@@ -553,6 +541,32 @@ describe("tokens do tema", () => {
 
   it("com menos movimento, durações e deslocamentos vão a zero", () => {
     expect(reducedMotionProblems(GLOBALS, lightTokens)).toEqual([]);
+  });
+
+  it("os apelidos da rodada 2 que nenhuma tela usa mais saíram do globals.css", () => {
+    const removed = [
+      "--font-size-xs",
+      "--font-size-small",
+      "--font-size-body",
+      "--font-size-base",
+      "--font-size-heading",
+      "--font-size-title",
+      "--color-hover-tint",
+      "--color-swatch-outline",
+      "--control-height-compact",
+      "--motion-shift",
+      "--motion-ease-out",
+      "--color-accent-hover",
+    ];
+    const defined = new Set(definedNames(GLOBALS));
+    expect(removed.filter((name) => defined.has(name))).toEqual([]);
+  });
+
+  it("os brilhos do botão principal e do filete de LED moram no bloco do acento", () => {
+    const block = declarations(blockBody(GLOBALS, ACCENT_BLOCK));
+    for (const name of ["--glow-primary-hover", "--glow-primary-press", "--glow-led"]) {
+      expect(block.get(name), name).toMatch(/var\(--(accent|glow-primary)/);
+    }
   });
 
   it("o botão de tema mostra só o ícone do tema da vez", () => {

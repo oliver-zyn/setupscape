@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { disableGlass } from "./scene-quality";
+import { disableGlass, disableMotion } from "./scene-quality";
 
 const GLOBALS = readFileSync(fileURLToPath(new URL("../../app/globals.css", import.meta.url)), "utf8");
 
@@ -45,6 +45,36 @@ describe("vidro fosco no nível baixo", () => {
   it("desfazer devolve o vidro do tema", () => {
     const style = inlineStyle();
     const restore = disableGlass(style);
+    restore();
+    expect(style.properties.size).toBe(0);
+  });
+});
+
+describe("movimento no nível baixo", () => {
+  /** Corpo do `:root` dentro do `prefers-reduced-motion` do globals.css. */
+  function reducedMotionTokens(): Map<string, string> {
+    const start = GLOBALS.indexOf("@media (prefers-reduced-motion: reduce)");
+    const open = GLOBALS.indexOf("{", GLOBALS.indexOf(":root", start));
+    const body = GLOBALS.slice(open + 1, GLOBALS.indexOf("}", open));
+    return new Map(
+      [...body.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name ?? "", value ?? ""]),
+    );
+  }
+
+  it("zera os mesmos tokens que o globals.css zera com menos movimento, o pulso junto", () => {
+    const style = inlineStyle();
+    disableMotion(style);
+    const reduced = reducedMotionTokens();
+    expect(reduced.size).toBeGreaterThan(4);
+    expect(Object.fromEntries(style.properties)).toEqual(Object.fromEntries(reduced));
+    expect(style.properties.get("--dur-pulse")).toBe("0ms");
+    expect(style.properties.get("--dur-panel")).toBe("0ms");
+    expect(style.properties.get("--shift")).toBe("0px");
+  });
+
+  it("desfazer devolve o movimento do tema", () => {
+    const style = inlineStyle();
+    const restore = disableMotion(style);
     restore();
     expect(style.properties.size).toBe(0);
   });

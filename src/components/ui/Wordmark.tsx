@@ -10,10 +10,25 @@ import styles from "./Wordmark.module.css";
 export function Wordmark() {
   return (
     <Link href="/" className={styles.wordmark} aria-label={SITE_NAME}>
-      <span className={styles.name}>
-        {SITE_NAME.toLowerCase()}
-        <span className={styles.led} aria-hidden="true" />
-      </span>
+      <WordmarkName />
     </Link>
+  );
+}
+
+interface WordmarkNameProps {
+  /**
+   * No palco, enquanto a cena carrega: maior, com o filete pulsando (parado
+   * com menos movimento e na qualidade Baixa).
+   */
+  loading?: boolean;
+}
+
+/** O desenho da marca: o nome inclinado e o filete de LED embaixo. */
+export function WordmarkName({ loading = false }: WordmarkNameProps) {
+  return (
+    <span className={styles.name} data-carregando={loading || undefined}>
+      {SITE_NAME.toLowerCase()}
+      <span className={styles.led} aria-hidden="true" />
+    </span>
   );
 }

@@ -127,8 +127,17 @@
   --leading-body: 1.5;
   /* Espaçamento do rótulo de seção em caixa alta. */
   --label-tracking: 0.14em;
-  /* Wordmark no cabeçalho: 19 px. */
+  /*
+   * Wordmark: 19 px no cabeçalho, 16 px no cabeçalho do celular e 28 px no
+   * palco enquanto a cena carrega; inclinado, com o filete de LED embaixo.
+   */
   --wordmark-size: 1.1875rem;
+  --wordmark-size-mobile: 1rem;
+  --wordmark-size-stage: 1.75rem;
+  --wordmark-skew: -9deg;
+  --led-height: 2px;
+  /* O ponto mais apagado do filete pulsando (carregamento da cena). */
+  --pulse-opacity: 0.35;
 
   /* Espaço: 2, 4, 8, 12, 16, 24, 32 e 48 px. */
   --space-2xs: 0.125rem;
@@ -142,6 +151,8 @@
 
   --radius-pill: 999px;
   --radius-control: 8px;
+  /* Opção dentro de um trilho segmentado de raio `--radius-control` (2 px de folga). */
+  --radius-segment: 6px;
   --radius-pop: 12px;
   /* Diálogo e gaveta (na gaveta, só nos cantos de cima). */
   --radius-dialog: 18px;
@@ -155,6 +166,8 @@
   --dur-base: 220ms;
   --dur-panel: 320ms;
   --dur-accent: 450ms;
+  /* Meia volta do pulso do filete enquanto a cena carrega (vai e volta). */
+  --dur-pulse: 1100ms;
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
@@ -193,24 +206,35 @@
   /* Ponto de estado na cor da zona: anel em repouso, cheio no escolhido. */
   --dot-size: 8px;
   --dot-ring: 1.5px;
+  /* Triângulo âmbar de aviso, no lugar do ponto: maior, para ler como triângulo. */
+  --dot-warning: 12px;
+  /*
+   * Onde painéis e faixas do palco começam: sob o fim transparente da faixa
+   * do cabeçalho, para as duas se emendarem.
+   */
+  --panel-top: calc(var(--header-height) - var(--space-s));
 
   /*
-   * Apelidos da rodada 2, para as telas atuais funcionarem até serem refeitas
-   * (T60 a T67). Onde o valor antigo não tem token igual, ele fica.
+   * Fundo do palco: a vinheta escurece as bordas do espaço livre, como um
+   * holofote na mesa (por cima do canvas, sob os marcadores e os painéis), e
+   * vale também no carregamento e no /entrar. Sem imagem: só o gradiente.
+   */
+  --stage-vignette: radial-gradient(
+    farthest-corner at 50% 45%,
+    transparent 40%,
+    var(--color-vignette)
+  );
+
+  /*
+   * Apelidos da rodada 2 que as telas ainda não refeitas usam (vista, luz e
+   * qualidade da cena do /s, marcadores, 404). Onde o valor antigo não tem
+   * token igual, ele fica.
    */
   --color-surface: var(--color-raised);
   --color-border: var(--color-line);
   --color-border-strong: var(--color-line-strong);
-  --color-swatch-outline: var(--color-line-strong);
-  --color-hover-tint: var(--color-hover);
   --color-overlay: var(--color-glass);
   --color-overlay-border: var(--color-line);
-  --font-size-xs: var(--text-meta);
-  --font-size-small: 0.8125rem;
-  --font-size-body: 0.9375rem;
-  --font-size-base: var(--text-body);
-  --font-size-heading: 1.125rem;
-  --font-size-title: 1.5rem;
   --space-1: var(--space-xs);
   --space-2: var(--space-s);
   --space-3: var(--space-l);
@@ -219,14 +243,11 @@
   --gutter: var(--space-l);
   --radius: var(--radius-pop);
   --radius-small: var(--radius-control);
-  --control-height-compact: 2rem;
   --button-padding: var(--space-s) var(--space-xl);
   --button-padding-compact: var(--space-xs) 0.875rem;
   --motion-fast: 120ms;
   --motion-base: 180ms;
-  --motion-shift: 4px;
   --motion-ease: var(--ease-standard);
-  --motion-ease-out: var(--ease-out);
 }
 
 /*
@@ -330,14 +351,21 @@
   --accent-tint: color-mix(in srgb, var(--accent) var(--tint-amount), transparent);
   --accent-tint-strong: color-mix(in srgb, var(--accent) var(--tint-amount-strong), transparent);
   --accent-glow: color-mix(in srgb, var(--accent) 55%, transparent);
+  /*
+   * Brilho do botão principal: em repouso, mais aceso no hover (o brilho
+   * dobrado) e quase apagado no pressionado (a tinta forte no lugar do
+   * brilho). E o do filete de LED sob o wordmark.
+   */
   --glow-primary: var(--glow-primary-shape) var(--accent-glow);
+  --glow-primary-hover: var(--glow-primary), var(--glow-primary);
+  --glow-primary-press: var(--glow-primary-shape) var(--accent-tint-strong);
+  --glow-led: 0 0 var(--space-s) var(--accent-glow);
   /* Anel de 2 px no acento, afastado 2 px, onde o contorno não serve. */
   --focus-ring:
     0 0 0 2px var(--color-raised),
     0 0 0 4px var(--accent);
-  /* Apelidos da rodada 2. */
+  /* Apelido da rodada 2 (vista, luz e qualidade da cena do /s). */
   --color-accent: var(--accent);
-  --color-accent-hover: color-mix(in srgb, var(--accent) 85%, var(--color-bg));
 }
 
 [data-accent="pc"] {
@@ -408,17 +436,21 @@
   }
 }
 
-/* Menos movimento: transições e entradas viram troca direta, sem deslocar. */
+/*
+ * Menos movimento: transições e entradas viram troca direta, sem deslocar, e
+ * o pulso do carregamento fica parado. A qualidade Baixa zera os mesmos
+ * tokens no <html> (`disableMotion`, em `scene-quality.ts`).
+ */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;
     --dur-base: 0ms;
     --dur-panel: 0ms;
     --dur-accent: 0ms;
+    --dur-pulse: 0ms;
     --shift: 0px;
     --motion-fast: 0ms;
     --motion-base: 0ms;
-    --motion-shift: 0px;
   }
 }
 

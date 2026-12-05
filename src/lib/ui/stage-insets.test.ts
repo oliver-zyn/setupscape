@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { freeArea, NO_INSETS, sameInsets, stageInsets, type ChromeSizes } from "./stage-insets";
+import {
+  chromeFramed,
+  freeArea,
+  NO_INSETS,
+  sameInsets,
+  stageInsets,
+  type ChromeSizes,
+} from "./stage-insets";
 
 const SIZES: ChromeSizes = {
   header: 52,
@@ -82,5 +89,25 @@ describe("sameInsets", () => {
   it("compara os quatro lados", () => {
     expect(sameInsets(NO_INSETS, { top: 0, right: 0, bottom: 0, left: 0 })).toBe(true);
     expect(sameInsets(NO_INSETS, { top: 0, right: 0, bottom: 1, left: 0 })).toBe(false);
+  });
+});
+
+describe("chromeFramed", () => {
+  it("antes da primeira medida, a câmera ainda não pode enquadrar", () => {
+    expect(chromeFramed(null, false)).toBe(false);
+    expect(chromeFramed(null, true)).toBe(false);
+  });
+
+  it("no celular, a medida da gaveta não vale enquanto a hidratação ainda acha que é computador", () => {
+    const drawerMeasure = { sizes: SIZES, drawerMode: true };
+    // Na hidratação o estado começa como computador (o servidor não sabe a largura).
+    expect(chromeFramed(drawerMeasure, false)).toBe(false);
+    // Depois da hidratação, o estado vira gaveta e a mesma medida passa a valer.
+    expect(chromeFramed(drawerMeasure, true)).toBe(true);
+  });
+
+  it("no computador, a medida vale logo, com o estado e o CSS no mesmo modo", () => {
+    expect(chromeFramed({ sizes: SIZES, drawerMode: false }, false)).toBe(true);
+    expect(chromeFramed({ sizes: SIZES, drawerMode: false }, true)).toBe(false);
   });
 });

@@ -21,7 +21,7 @@
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(farthest-corner at 50% 45%, transparent 35%, var(--color-vignette));
+  background: var(--stage-vignette);
   pointer-events: none;
 }
 
@@ -155,8 +155,10 @@
     box-shadow var(--dur-fast) var(--ease-standard);
 }
 
-.input:hover {
-  border-color: var(--color-text-muted);
+@media (hover: hover) {
+  .input:hover {
+    border-color: var(--color-text-muted);
+  }
 }
 
 .input:focus-visible {

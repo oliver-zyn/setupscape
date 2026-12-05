@@ -31,6 +31,10 @@ export interface EditableSceneProps {
   /** Id do painel que mostra o grupo escolhido, para o `aria-controls`. */
   panelId: string;
   onSlotSelect: (groupId: SlotGroupId) => void;
+  /** Primeiro quadro com a cena inteira (`SceneCanvas`): o palco tira o carregamento. */
+  onReady?: () => void;
+  /** Peças da cena ainda chegando do catálogo: a cena só aparece com elas. */
+  waiting?: boolean;
 }
 
 /**
@@ -48,6 +52,8 @@ export function EditableScene({
   selectedGroup,
   panelId,
   onSlotSelect,
+  onReady,
+  waiting,
 }: EditableSceneProps) {
   const products = useSceneStore((state) => state.products);
   const lighting = useViewStore((state) => state.lighting);
@@ -95,6 +101,8 @@ export function EditableScene({
         onEffectsUnsupported={markEffectsFailed}
         manifest={manifest}
         items={assembled.items}
+        onReady={onReady}
+        waiting={waiting}
       >
         <SlotMarkers
           markers={markers}

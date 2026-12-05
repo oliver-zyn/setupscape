@@ -5,6 +5,7 @@ import type { ModelManifest } from "@/lib/models/manifest";
 import type { Scene } from "@/lib/scene/schema";
 import type { StageFrame } from "@/lib/ui/stage-insets";
 import { SceneErrorBoundary } from "@/components/scene/SceneErrorBoundary";
+import { SceneReveal } from "@/components/scene/SceneReveal";
 import { ReadOnlySceneView } from "@/components/scene/SceneView";
 import { SceneStoreProvider } from "@/store/SceneStoreProvider";
 import { useShareCard } from "./ShareCardProvider";
@@ -22,21 +23,39 @@ export interface SharedSetupSceneData {
 interface SharedSetupSceneProps extends SharedSetupSceneData {
   /** A interface por cima do palco: a câmera centra o setup no espaço livre. */
   frame: StageFrame;
+  /** A interface já foi medida no modo certo: a cena pode montar (`SceneReveal`). */
+  framed: boolean;
 }
 
 /**
  * A cena 3D do link público, só leitura, ocupando o palco inteiro. O store
  * nasce com as peças vindas do servidor (nada de buscar o catálogo no
  * navegador) e é refeito para cada slug. A captura da cena vai para o menu
- * do card de imagem.
+ * do card de imagem. Até o primeiro quadro completo, o carregamento.
  */
-export function SharedSetupScene({ slug, scene, products, manifest, frame }: SharedSetupSceneProps) {
+export function SharedSetupScene({
+  slug,
+  scene,
+  products,
+  manifest,
+  frame,
+  framed,
+}: SharedSetupSceneProps) {
   const { setSnapshot, markSceneFailed } = useShareCard();
   return (
     <SceneStoreProvider key={slug} scene={scene} products={products}>
       <section className={styles.stage} aria-label="Cena 3D do setup">
         <SceneErrorBoundary onError={markSceneFailed}>
-          <ReadOnlySceneView manifest={manifest} onSnapshotReady={setSnapshot} frame={frame} />
+          <SceneReveal framed={framed}>
+            {(onReady) => (
+              <ReadOnlySceneView
+                manifest={manifest}
+                onSnapshotReady={setSnapshot}
+                frame={frame}
+                onReady={onReady}
+              />
+            )}
+          </SceneReveal>
         </SceneErrorBoundary>
       </section>
     </SceneStoreProvider>

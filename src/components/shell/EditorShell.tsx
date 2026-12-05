@@ -22,9 +22,10 @@ import {
 } from "@/components/scene/camera";
 import { useMediaQuery } from "@/components/scene/marker-hooks";
 import { SceneErrorBoundary } from "@/components/scene/SceneErrorBoundary";
+import { SceneReveal } from "@/components/scene/SceneReveal";
 import { EditableSceneView } from "@/components/scene/SceneView";
 import { SlotPanel } from "@/components/scene/SlotPanel";
-import { useQualityChoice } from "@/components/scene/useViewPreferences";
+import { useQualityMotion } from "@/components/scene/useViewPreferences";
 import { BaseSceneNotice } from "@/components/share/BaseSceneNotice";
 import { SaveSetupPopover } from "@/components/share/SaveSetupPopover";
 import { HeaderBar } from "@/components/ui/HeaderBar";
@@ -97,8 +98,8 @@ export function EditorShell({
   const [area, setArea] = useState<WorkArea>("pecas");
   /** O que os atalhos `V` e `L` acabaram de trocar, para o leitor de tela. */
   const [announcement, setAnnouncement] = useState("");
-  // Na Baixa, a troca de zona fica direta, como a câmera. Na hidratação vale falso.
-  const directMotion = useQualityChoice().level === "low";
+  // Na Baixa, nada anima (a troca de zona, os painéis, a câmera). Na hidratação vale falso.
+  const directMotion = useQualityMotion();
 
   const leftId = useId();
   const rightId = useId();
@@ -125,7 +126,7 @@ export function EditorShell({
     [],
   );
 
-  const sizes = useChromeSizes(elements, drawerMode);
+  const { sizes, framed } = useChromeSizes(elements, drawerMode);
   const insets = useMemo(
     () => stageInsets(sizes, { drawerMode, panelsOpen, drawerOpen }),
     [sizes, drawerMode, panelsOpen, drawerOpen],
@@ -267,15 +268,21 @@ export function EditorShell({
         </div>
         <section className={styles.stage} aria-label="Cena 3D do setup">
           <SceneErrorBoundary>
-            <EditableSceneView
-              scene={scene}
-              view={view}
-              manifest={manifest}
-              selectedGroup={selectedGroup}
-              frame={frame}
-              panelId={leftId}
-              onSlotSelect={showGroup}
-            />
+            <SceneReveal framed={framed}>
+              {(onReady) => (
+                <EditableSceneView
+                  scene={scene}
+                  view={view}
+                  manifest={manifest}
+                  selectedGroup={selectedGroup}
+                  frame={frame}
+                  panelId={leftId}
+                  onSlotSelect={showGroup}
+                  onReady={onReady}
+                  waiting={products.status === "loading"}
+                />
+              )}
+            </SceneReveal>
           </SceneErrorBoundary>
         </section>
         <div ref={drawer} className={styles.drawer}>

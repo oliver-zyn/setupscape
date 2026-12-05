@@ -1,0 +1,64 @@
+/*
+ * O carregamento: o wordmark no meio do espaço livre (entre a interface,
+ * `--stage-inset-*`, da casca), sobre a mesma vinheta da cena. Quando a
+ * cena aparece, ele apaga por baixo dela e sai da tela.
+ */
+.loading {
+  position: absolute;
+  top: 0;
+  right: var(--stage-inset-right, 0px);
+  bottom: var(--stage-inset-bottom, 0px);
+  left: var(--stage-inset-left, 0px);
+  display: grid;
+  place-items: center;
+  padding-top: var(--stage-inset-top, 0px);
+  background: var(--stage-vignette);
+  color: var(--color-text);
+  pointer-events: none;
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    visibility 0s linear,
+    left var(--dur-panel) var(--panel-ease, var(--ease-standard)),
+    right var(--dur-panel) var(--panel-ease, var(--ease-standard)),
+    bottom var(--dur-panel) var(--panel-ease, var(--ease-standard));
+}
+
+.loading[data-pronta="true"] {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-base) var(--ease-standard),
+    visibility 0s linear var(--dur-base);
+}
+
+/*
+ * A cena (canvas, vinheta e o que vai por cima: marcadores, controles) fica
+ * escondida, mas desenhando, até o primeiro quadro completo; então acende.
+ */
+.scene {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.scene[data-pronta="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--dur-base) var(--ease-standard);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .loading {
+    background: none;
+  }
+}

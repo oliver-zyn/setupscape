@@ -121,9 +121,9 @@
 
 /* Aviso: um triângulo âmbar no lugar do ponto, um pouco maior para ler como triângulo. */
 .row[data-estado="aviso"] .dot {
-  width: calc(var(--dot-size) + var(--space-xs));
-  height: calc(var(--dot-size) + var(--space-xs));
-  margin-inline: calc(-1 * var(--space-2xs));
+  width: var(--dot-warning);
+  height: var(--dot-warning);
+  margin-inline: calc((var(--dot-size) - var(--dot-warning)) / 2);
   border-radius: 0;
   background-color: var(--color-warning);
   box-shadow: none;

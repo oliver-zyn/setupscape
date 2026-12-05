@@ -17,6 +17,8 @@
   text-underline-offset: 2px;
 }
 
-.footer a:hover {
-  text-decoration-color: currentcolor;
+@media (hover: hover) {
+  .footer a:hover {
+    text-decoration-color: currentcolor;
+  }
 }

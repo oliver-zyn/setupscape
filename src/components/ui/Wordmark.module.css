@@ -18,26 +18,53 @@
   font-weight: 900;
   line-height: var(--leading-tight);
   white-space: nowrap;
-  transform: skewX(-9deg);
+  transform: skewX(var(--wordmark-skew));
 }
 
 /* Celular: o cabeçalho é mais baixo e divide a linha com mais botões. */
 @media (width < 900px) {
   .name {
-    font-size: var(--text-body);
+    font-size: var(--wordmark-size-mobile);
   }
 }
 
-/* A fita de LED: 2 px por 40% da largura, à esquerda, acesa no acento. */
+/* A fita de LED: `--led-height` por 40% da largura, à esquerda, acesa no acento. */
 .led {
   position: absolute;
   top: 100%;
   left: 0;
   width: 40%;
-  height: var(--space-2xs);
+  height: var(--led-height);
   border-radius: var(--radius-pill);
   background: var(--accent);
-  box-shadow: 0 0 var(--space-s) var(--accent-glow);
+  box-shadow: var(--glow-led);
+}
+
+/*
+ * No palco, enquanto a cena carrega: maior, e o filete pulsa devagar, entre
+ * apagado e aceso (vai e volta). O único movimento sem ação do site. Com
+ * menos movimento e na qualidade Baixa, `--dur-pulse` é zero: o filete fica
+ * parado, aceso.
+ */
+.name[data-carregando] {
+  font-size: var(--wordmark-size-stage);
+}
+
+.name[data-carregando] .led {
+  animation: led-pulse var(--dur-pulse) var(--ease-standard) infinite alternate;
+}
+
+@keyframes led-pulse {
+  from {
+    box-shadow: none;
+    opacity: var(--pulse-opacity);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .name[data-carregando] .led {
+    animation: none;
+  }
 }
 
 @media (forced-colors: active) {

@@ -39,6 +39,24 @@ export const NO_CHROME: ChromeSizes = {
   drawerOpen: 0,
 };
 
+/**
+ * Uma medida da interface e o modo em que o CSS a desenhou (gaveta ou
+ * painéis, pela media query), que pode ainda não ser o do estado da casca.
+ */
+export interface ChromeMeasure {
+  sizes: ChromeSizes;
+  drawerMode: boolean;
+}
+
+/**
+ * A câmera já pode enquadrar: há medida e ela é do modo do estado. Na
+ * hidratação o celular começa como computador (o servidor não sabe a
+ * largura): a medida da gaveta só vale quando o estado também for gaveta.
+ */
+export function chromeFramed(measure: ChromeMeasure | null, drawerMode: boolean): boolean {
+  return measure !== null && measure.drawerMode === drawerMode;
+}
+
 /** Como a interface está agora. */
 export interface ShellLayout {
   /** Janela estreita: os painéis viram a gaveta inferior. */

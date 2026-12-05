@@ -19,9 +19,11 @@ import { Desk } from "./Desk";
 import { FixedCamera } from "./FixedCamera";
 import { SceneItems } from "./items/SceneItems";
 import { preloadModels } from "./models/gltf";
+import { ReadyProbe } from "./ReadyProbe";
 import { Room } from "./Room";
 import { applyBloom, SceneComposerContext, SceneEffects } from "./SceneEffects";
 import { SceneLighting } from "./SceneLighting";
+import styles from "./SceneCanvas.module.css";
 
 /**
  * Tom neutro: preserva as cores escolhidas na cena. Com o pós-processamento,
@@ -50,6 +52,13 @@ export interface SceneCanvasProps {
   manifest: ModelManifest | null;
   /** Peças escolhidas, montadas por `assembleScene` com o mesmo manifesto. */
   items: readonly AssembledItem[];
+  /**
+   * Chamado uma vez, logo depois do primeiro quadro com a cena inteira (nada
+   * baixando nem esperando o catálogo): até lá, o palco mostra o carregamento.
+   */
+  onReady?: () => void;
+  /** Peças da cena ainda chegando do catálogo (o editor busca no navegador). */
+  waiting?: boolean;
   /** Camadas extras dentro do canvas, como os marcadores da edição ou a captura do card. */
   children?: ReactNode;
 }
@@ -60,6 +69,8 @@ export interface SceneCanvasProps {
  * qualidade (sombras, oclusão ambiente, bloom). Os marcadores da edição e a
  * captura do card entram por `children`. Ligar ou desligar o compositor
  * refaz o canvas: o antisserrilhado do contexto WebGL só se escolhe ao criar.
+ * Por cima do canvas (e por baixo do que vem depois, como os marcadores), a
+ * vinheta do palco: CSS, fora da captura do card.
  */
 export function SceneCanvas({
   scene,
@@ -70,6 +81,8 @@ export function SceneCanvas({
   onEffectsUnsupported,
   manifest,
   items,
+  onReady,
+  waiting = false,
   children,
 }: SceneCanvasProps) {
   const roomModel = findModel(manifest, scene.quarto.modelo);
@@ -91,41 +104,45 @@ export function SceneCanvas({
   }, [roomModel, deskModel]);
 
   return (
-    <Canvas
-      key={withComposer ? "compositor" : "direto"}
-      frameloop="demand"
-      shadows={quality.shadowMapSize > 0 ? "percentage" : false}
-      dpr={quality.dpr}
-      gl={withComposer ? GL_WITH_COMPOSER : GL_DIRECT}
-      resize={RESIZE_OPTIONS}
-      style={CANVAS_STYLE}
-      onCreated={
-        withComposer
-          ? (state: RootState) => {
-              if (!supportsComposer(state.gl)) onEffectsUnsupported();
-            }
-          : undefined
-      }
-    >
-      <FixedCamera view={cameraViewFor(view, deskId)} frame={frame} />
-      <SceneLighting
-        mode={lighting}
-        shadowMapSize={quality.shadowMapSize}
-        onApply={followLighting}
-      />
-      {(quality.contactShadows || quality.shadowMapSize > 0) && (
-        <ContactShadowLayer
-          contactShadows={quality.contactShadows}
+    <>
+      <Canvas
+        key={withComposer ? "compositor" : "direto"}
+        frameloop="demand"
+        shadows={quality.shadowMapSize > 0 ? "percentage" : false}
+        dpr={quality.dpr}
+        gl={withComposer ? GL_WITH_COMPOSER : GL_DIRECT}
+        resize={RESIZE_OPTIONS}
+        style={CANVAS_STYLE}
+        onCreated={
+          withComposer
+            ? (state: RootState) => {
+                if (!supportsComposer(state.gl)) onEffectsUnsupported();
+              }
+            : undefined
+        }
+      >
+        <FixedCamera view={cameraViewFor(view, deskId)} frame={frame} />
+        <SceneLighting
+          mode={lighting}
           shadowMapSize={quality.shadowMapSize}
-          deskTop={deskTop}
+          onApply={followLighting}
         />
-      )}
-      <Room model={roomModel} wallColor={scene.quarto.cor_parede} />
-      <Desk layout={deskLayout} model={deskModel} frameColor={scene.mesa.cor} />
-      <SceneItems items={items} />
-      <SceneEffects settings={quality.composer} composerRef={composerRef} bloomRef={bloomRef} />
-      <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>
-    </Canvas>
+        {(quality.contactShadows || quality.shadowMapSize > 0) && (
+          <ContactShadowLayer
+            contactShadows={quality.contactShadows}
+            shadowMapSize={quality.shadowMapSize}
+            deskTop={deskTop}
+          />
+        )}
+        <Room model={roomModel} wallColor={scene.quarto.cor_parede} />
+        <Desk layout={deskLayout} model={deskModel} frameColor={scene.mesa.cor} />
+        <SceneItems items={items} />
+        <SceneEffects settings={quality.composer} composerRef={composerRef} bloomRef={bloomRef} />
+        <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>
+        {onReady && <ReadyProbe waiting={waiting} onReady={onReady} />}
+      </Canvas>
+      <div className={styles.vignette} aria-hidden="true" data-testid="vinheta-do-palco" />
+    </>
   );
 }
 

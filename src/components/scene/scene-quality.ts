@@ -70,6 +70,38 @@ export function disableGlass(style: InlineStyle): () => void {
 }
 
 /**
+ * Os tokens de movimento que o `globals.css` zera com menos movimento: as
+ * durações (o pulso do carregamento junto) e os deslocamentos.
+ */
+const MOTION_TOKENS = {
+  "--dur-fast": "0ms",
+  "--dur-base": "0ms",
+  "--dur-panel": "0ms",
+  "--dur-accent": "0ms",
+  "--dur-pulse": "0ms",
+  "--shift": "0px",
+  "--motion-fast": "0ms",
+  "--motion-base": "0ms",
+} as const;
+
+/**
+ * Tira o movimento do site como o `globals.css` faz com menos movimento:
+ * painéis, gaveta e seletor aparecem e somem sem transição, a troca de cor
+ * da zona é imediata e o pulso do carregamento fica parado. A câmera, que lê
+ * a duração dos painéis do <html>, recentra direto. Devolve a função que desfaz.
+ */
+export function disableMotion(style: InlineStyle): () => void {
+  for (const [name, value] of Object.entries(MOTION_TOKENS)) {
+    style.setProperty(name, value);
+  }
+  return () => {
+    for (const name of Object.keys(MOTION_TOKENS)) {
+      style.removeProperty(name);
+    }
+  };
+}
+
+/**
  * Depois de uma falha da cena ao montar, cai para o baixo (sem compositor).
  * Diz se mudou algo: se a cena já estava no baixo, não há para onde cair.
  */

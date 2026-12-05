@@ -39,7 +39,7 @@
   min-height: var(--control-height-s);
   padding: 0 var(--space-s);
   border: 0;
-  border-radius: calc(var(--radius-control) - var(--space-2xs));
+  border-radius: var(--radius-segment);
   background: transparent;
   color: var(--color-text);
   font: inherit;
@@ -52,7 +52,13 @@
     color var(--dur-fast) var(--ease-standard);
 }
 
-.tab:hover {
+@media (hover: hover) {
+  .tab:hover {
+    background: var(--color-press);
+  }
+}
+
+.tab:active {
   background: var(--color-press);
 }
 
@@ -99,8 +105,10 @@
     box-shadow var(--dur-fast) var(--ease-standard);
 }
 
-.input:hover {
-  border-color: var(--color-text-muted);
+@media (hover: hover) {
+  .input:hover {
+    border-color: var(--color-text-muted);
+  }
 }
 
 .input:focus-visible {

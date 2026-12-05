@@ -27,6 +27,8 @@ export interface ReadOnlySceneProps {
    * no espaço livre. Sem ele, no centro do canvas.
    */
   frame?: StageFrame;
+  /** Primeiro quadro com a cena inteira (`SceneCanvas`): o palco tira o carregamento. */
+  onReady?: () => void;
 }
 
 /**
@@ -35,7 +37,7 @@ export interface ReadOnlySceneProps {
  * navegador). As peças vêm do cache do store; peça que o catálogo não tem
  * não aparece.
  */
-export function ReadOnlyScene({ manifest, onSnapshotReady, frame }: ReadOnlySceneProps) {
+export function ReadOnlyScene({ manifest, onSnapshotReady, frame, onReady }: ReadOnlySceneProps) {
   const scene = useSceneStore((state) => state.scene);
   const products = useSceneStore((state) => state.products);
   const [view, setView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
@@ -60,6 +62,7 @@ export function ReadOnlyScene({ manifest, onSnapshotReady, frame }: ReadOnlyScen
         manifest={manifest}
         items={assembled.items}
         frame={frame}
+        onReady={onReady}
       >
         {onSnapshotReady && (
           // A mesma vista da tela: a 3/4 própria da mesa, se ela tiver uma.

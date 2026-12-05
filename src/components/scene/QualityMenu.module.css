@@ -1,10 +1,11 @@
 /*
  * Abaixo dos botões de vista e de luz, no mesmo canto: duas linhas de
- * botões compactos (altura, recheio de 2 px e borda de 1 px de cada lado),
- * cada uma seguida de um respiro.
+ * pílulas (altura, recheio `--space-2xs` e borda de 1 px de cada lado),
+ * cada uma seguida de um respiro. A engrenagem tem a altura de uma linha.
  */
 .root {
-  --toggle-row: calc(var(--control-height-compact) + 6px + var(--space-2));
+  --toggle-height: calc(var(--control-height-s) + 2 * var(--space-2xs) + 2px);
+  --toggle-row: calc(var(--toggle-height) + var(--space-2));
 
   position: absolute;
   top: calc(var(--stage-inset-top, 0px) + var(--space-3) + 2 * var(--toggle-row));
@@ -18,8 +19,8 @@
   position: relative;
   display: inline-grid;
   place-items: center;
-  width: calc(var(--control-height-compact) + 6px);
-  height: calc(var(--control-height-compact) + 6px);
+  width: var(--toggle-height);
+  height: var(--toggle-height);
   padding: 0;
   border: 1px solid var(--color-overlay-border);
   border-radius: var(--radius-pill);
@@ -39,9 +40,14 @@
   inset: -6px;
 }
 
-.trigger:hover,
 .trigger[aria-expanded="true"] {
-  background: var(--color-hover-tint);
+  background: var(--color-hover);
+}
+
+@media (hover: hover) {
+  .trigger:hover {
+    background: var(--color-hover);
+  }
 }
 
 .trigger:focus-visible,
@@ -71,7 +77,7 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-overlay);
   color: var(--color-text);
-  font-size: var(--font-size-small);
+  font-size: var(--text-ui);
 }
 
 .panel[hidden] {
@@ -101,8 +107,10 @@
   cursor: pointer;
 }
 
-.option:hover {
-  background: var(--color-hover-tint);
+@media (hover: hover) {
+  .option:hover {
+    background: var(--color-hover);
+  }
 }
 
 /* Toque: cada opção com 44 px de altura. */
@@ -125,7 +133,7 @@
   max-width: 13rem;
   margin: var(--space-2) var(--space-2) 0;
   color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
+  font-size: var(--text-meta);
 }
 
 @media (prefers-reduced-motion: reduce) {

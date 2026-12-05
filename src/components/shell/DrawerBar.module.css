@@ -59,7 +59,14 @@
     color var(--dur-fast) var(--ease-standard);
 }
 
-.tab:hover {
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--color-text);
+  }
+}
+
+.tab:active:not([aria-selected="true"]) {
+  background: var(--color-press);
   color: var(--color-text);
 }
 

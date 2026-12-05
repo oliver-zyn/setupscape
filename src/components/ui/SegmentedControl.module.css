@@ -56,7 +56,15 @@
   padding: 0 var(--space-xs);
 }
 
-.option:hover {
+/* Hover só com ponteiro de verdade; no toque, o pressionado dá a resposta. */
+@media (hover: hover) {
+  .option:hover {
+    background: var(--color-press);
+    color: var(--color-text);
+  }
+}
+
+.option:active {
   background: var(--color-press);
   color: var(--color-text);
 }

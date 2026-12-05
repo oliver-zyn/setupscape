@@ -1,7 +1,13 @@
 "use client";
 
 import { useLayoutEffect, useState, type RefObject } from "react";
-import { NO_CHROME, type ChromeSizes } from "@/lib/ui/stage-insets";
+import { MEDIA } from "@/lib/ui/breakpoints";
+import {
+  chromeFramed,
+  NO_CHROME,
+  type ChromeMeasure,
+  type ChromeSizes,
+} from "@/lib/ui/stage-insets";
 
 /** Os elementos da interface por cima do palco, medidos para a câmera. */
 export interface ChromeElements {
@@ -15,31 +21,45 @@ export interface ChromeElements {
   drawer: RefObject<HTMLElement | null>;
 }
 
+export interface ChromeSizesState {
+  /** A última medida (antes da primeira, tudo zero). */
+  sizes: ChromeSizes;
+  /**
+   * A medida é do modo do estado (gaveta ou painéis): só então a cena monta,
+   * para o primeiro quadro já sair no enquadramento certo.
+   */
+  framed: boolean;
+}
+
 /**
  * Larguras dos painéis e alturas do resto, lidas do DOM (o CSS manda nelas,
  * pelos tokens) e acompanhadas por `ResizeObserver`. As medidas de layout não
  * mudam com o `transform` dos painéis entrando e saindo: quem diz se cada um
  * está à mostra é o estado da interface. Mede de novo ao trocar de modo
- * (painéis ou gaveta), quando os elementos mudam de caixa.
+ * (painéis ou gaveta), quando os elementos mudam de caixa. Cada medida guarda
+ * o modo que o CSS desenhou (`chromeFramed`).
  */
-export function useChromeSizes(elements: ChromeElements, drawerMode: boolean): ChromeSizes {
-  const [sizes, setSizes] = useState<ChromeSizes>(NO_CHROME);
+export function useChromeSizes(elements: ChromeElements, drawerMode: boolean): ChromeSizesState {
+  const [measure, setMeasure] = useState<ChromeMeasure | null>(null);
 
   useLayoutEffect(() => {
     const height = (ref: RefObject<HTMLElement | null>) => ref.current?.offsetHeight ?? 0;
     const width = (ref: RefObject<HTMLElement | null>) => ref.current?.offsetWidth ?? 0;
     // O primeiro aviso do observador vem antes da primeira pintura: nada pula.
     const observer = new ResizeObserver(() => {
-      const next: ChromeSizes = {
-        header: height(elements.header),
-        notice: height(elements.notice),
-        footer: height(elements.footer),
-        leftPanel: width(elements.leftPanel),
-        rightPanel: width(elements.rightPanel),
-        drawerPeek: height(elements.drawerBar),
-        drawerOpen: height(elements.drawer),
+      const next: ChromeMeasure = {
+        sizes: {
+          header: height(elements.header),
+          notice: height(elements.notice),
+          footer: height(elements.footer),
+          leftPanel: width(elements.leftPanel),
+          rightPanel: width(elements.rightPanel),
+          drawerPeek: height(elements.drawerBar),
+          drawerOpen: height(elements.drawer),
+        },
+        drawerMode: window.matchMedia(MEDIA.drawer).matches,
       };
-      setSizes((current) => (sameSizes(current, next) ? current : next));
+      setMeasure((current) => (current && sameMeasure(current, next) ? current : next));
     });
     for (const ref of Object.values(elements)) {
       if (ref.current) {
@@ -49,9 +69,15 @@ export function useChromeSizes(elements: ChromeElements, drawerMode: boolean): C
     return () => observer.disconnect();
   }, [elements, drawerMode]);
 
-  return sizes;
+  return {
+    sizes: measure?.sizes ?? NO_CHROME,
+    framed: chromeFramed(measure, drawerMode),
+  };
 }
 
-function sameSizes(a: ChromeSizes, b: ChromeSizes): boolean {
-  return (Object.keys(a) as (keyof ChromeSizes)[]).every((key) => a[key] === b[key]);
+function sameMeasure(a: ChromeMeasure, b: ChromeMeasure): boolean {
+  return (
+    a.drawerMode === b.drawerMode &&
+    (Object.keys(a.sizes) as (keyof ChromeSizes)[]).every((key) => a.sizes[key] === b.sizes[key])
+  );
 }

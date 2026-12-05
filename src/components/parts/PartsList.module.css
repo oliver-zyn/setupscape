@@ -56,8 +56,11 @@
   transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
-.line:hover {
-  background-image: linear-gradient(var(--color-hover), var(--color-hover));
+/* Só com ponteiro de verdade: no toque, o hover ficaria preso na linha tocada. */
+@media (hover: hover) {
+  .line:hover {
+    background-image: linear-gradient(var(--color-hover), var(--color-hover));
+  }
 }
 
 .line[data-aberta="true"] {

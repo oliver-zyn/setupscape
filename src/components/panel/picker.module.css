@@ -47,6 +47,33 @@
   box-shadow: var(--focus-ring);
 }
 
+/*
+ * Hover (só com ponteiro): um anel no contorno forte, no lugar do anel do
+ * acento da escolhida; pressionado, a amostra afunda 1 px, como o botão
+ * principal (parada com menos movimento).
+ */
+@media (hover: hover) {
+  .swatch:not([aria-pressed="true"]):hover,
+  .custom:not([data-active="true"]) .colorInput:hover {
+    box-shadow:
+      inset 0 0 0 1px var(--color-line-strong),
+      0 0 0 2px var(--color-raised),
+      0 0 0 4px var(--color-line-strong);
+  }
+}
+
+.swatch:active,
+.colorInput:active {
+  translate: 0 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swatch:active,
+  .colorInput:active {
+    translate: none;
+  }
+}
+
 /* O anel de escolhido fica colado; o foco passa por fora dele. */
 .swatch:focus-visible,
 .colorInput:focus-visible {
@@ -97,7 +124,13 @@
   transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
-.original:hover {
+@media (hover: hover) {
+  .original:hover {
+    background: var(--color-press);
+  }
+}
+
+.original:active {
   background: var(--color-press);
 }
 
@@ -126,7 +159,7 @@
   align-items: center;
   min-height: var(--control-height-s);
   padding: 0 var(--space-m);
-  border-radius: calc(var(--radius-control) - var(--space-2xs));
+  border-radius: var(--radius-segment);
   color: var(--color-text);
   font-size: var(--text-ui);
   font-weight: 500;
@@ -137,7 +170,13 @@
     color var(--dur-fast) var(--ease-standard);
 }
 
-.choice:hover {
+@media (hover: hover) {
+  .choice:hover {
+    background: var(--color-press);
+  }
+}
+
+.choice:active {
   background: var(--color-press);
 }
 
@@ -172,7 +211,8 @@
   cursor: not-allowed;
 }
 
-.choice[data-disabled]:hover {
+.choice[data-disabled]:hover,
+.choice[data-disabled]:active {
   background: transparent;
 }
 

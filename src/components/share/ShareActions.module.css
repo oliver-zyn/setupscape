@@ -111,9 +111,14 @@
   transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
-.menuItem:hover,
 .menuItem:focus {
   background-color: var(--color-hover);
+}
+
+@media (hover: hover) {
+  .menuItem:hover {
+    background-color: var(--color-hover);
+  }
 }
 
 .menuItem:focus-visible {

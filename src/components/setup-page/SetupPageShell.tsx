@@ -12,6 +12,7 @@ import {
   type RefObject,
 } from "react";
 import { useMediaQuery } from "@/components/scene/marker-hooks";
+import { useQualityMotion } from "@/components/scene/useViewPreferences";
 import { SharedSetupScene, type SharedSetupSceneData } from "@/components/share/SharedSetupScene";
 import { PanelsToggle } from "@/components/shell/PanelsToggle";
 import { useChromeSizes, type ChromeElements } from "@/components/shell/useChromeSizes";
@@ -73,6 +74,8 @@ export function SetupPageShell({
 }: SetupPageShellProps) {
   const drawerMode = useMediaQuery(MEDIA.drawer);
   const [open, setOpen] = useState(initialPanels === "abertos");
+  // Na Baixa, nada anima: o painel, a gaveta e a câmera trocam direto.
+  useQualityMotion();
   const [motion, setMotion] = useState<MotionTiming | null>(null);
 
   const panelId = useId();
@@ -100,7 +103,7 @@ export function SetupPageShell({
     [],
   );
 
-  const sizes = useChromeSizes(elements, drawerMode);
+  const { sizes, framed } = useChromeSizes(elements, drawerMode);
   const insets = useMemo(
     () => stageInsets(sizes, { drawerMode, panelsOpen: open, drawerOpen: open }),
     [sizes, drawerMode, open],
@@ -163,7 +166,7 @@ export function SetupPageShell({
             <div className={styles.actions}>{actions}</div>
           </div>
         </div>
-        <SharedSetupScene {...scene} frame={frame} />
+        <SharedSetupScene {...scene} frame={frame} framed={framed} />
         <aside
           ref={panelRef}
           id={panelId}

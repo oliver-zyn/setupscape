@@ -39,7 +39,7 @@ O que faz os dois serem o mesmo cômodo:
 | `--color-hover` | `rgb(255 255 255 / 0.06)` | `rgb(28 30 64 / 0.06)` | fundo no hover de item e botão fantasma |
 | `--color-press` | `rgb(255 255 255 / 0.09)` | `rgb(28 30 64 / 0.1)` | fundo pressionado |
 | `--color-scrim` | `rgb(8 8 14 / 0.62)` | `rgb(22 24 48 / 0.42)` | atrás do diálogo (cena escurecida) |
-| `--color-vignette` | `rgb(8 8 14 / 0.6)` | `rgb(22 24 48 / 0.32)` | bordas do palco |
+| `--color-vignette` | `rgb(8 8 14 / 0.6)` | `rgb(22 24 48 / 0.32)` | bordas do palco (pela `--stage-vignette`) |
 | `--color-stage-fade` | `rgb(20 21 31 / 0.88)` | `rgb(226 226 236 / 0.88)` | faixa sob o texto direto sobre o palco (rodapé, título e aviso do /s) |
 | `--color-error` | `#ff9a8f` | `#ad241c` | erro (texto, 4,5:1) |
 | `--color-success` | `#7fd69b` | `#1e6a34` | confirmação |
@@ -48,6 +48,7 @@ O que faz os dois serem o mesmo cômodo:
 
 - Os módulos usam o vidro por `--color-glass` e `--color-glass-strong`. Os `-tint` são internos: sem `backdrop-filter`, com transparência reduzida ou na qualidade Baixa, o vidro vira a superfície lisa (`--color-raised`) trocando só esses dois.
 - O texto secundário só vai sobre superfície lisa (vidro, superfície elevada, fundo), hover e a tinta da seleção. Sobre o pressionado e sobre o botão secundário (tinta forte), só `--color-text`.
+- **Fundo do palco**: a `--stage-vignette` (gradiente radial, transparente até 40% e `--color-vignette` nos cantos) escurece as bordas do espaço livre, como um holofote na mesa. Fica por cima do canvas e por baixo dos marcadores e dos controles da cena, entre os painéis (nunca os escurece) e do topo da janela até a gaveta; acompanha os painéis no passo deles. A mesma vinheta fica atrás do carregamento e do /entrar. Só CSS: fica fora da captura do card. No alto contraste do sistema, some.
 - Texto direto sobre o palco (rodapé da atribuição, título e aviso do /s) só sobre vidro ou sobre uma faixa de `--color-stage-fade`, por exemplo um gradiente dele para o transparente, com o texto na parte opaca. Ela passa 4,5:1 sobre o branco, o preto, a parede padrão e o chão do quarto.
 
 ### Luz por zona (acento)
@@ -75,7 +76,7 @@ O que faz os dois serem o mesmo cômodo:
 - A casca do editor (o elemento que envolve cabeçalho, popover de salvar, painéis, gaveta e rodapé) põe a zona ativa em `data-accent`. A regra está em `src/store/accent-zone.ts`, e a lista de zonas de lá é a mesma que o teste dos tokens confere.
 - A zona é a do grupo aberto no painel de peças, aberto pela linha da lista ou por um marcador da cena. Quando a pessoa mexe no painel da cena (foco ou toque nele, ou a aba "Cena" da gaveta) e ele está à mostra, a zona vira `ambiente`. Sem nada disso, `neutro`.
 - Volta ao `neutro` ao fechar o grupo ("Fechar grupo" ou de novo a linha aberta), ao sair do painel da cena sem grupo aberto (foco ou toque no painel de peças, um marcador, a aba "Peças") e ao esconder o painel da cena sem grupo aberto. Mostrar o painel da cena de novo devolve o `ambiente` a quem estava nele. A zona nunca muda sozinha, por tempo; o cabeçalho (tema, conta, salvar) não muda a zona.
-- A troca anima o `--accent` na casca em `--dur-accent` com `--ease-standard`, e tudo o que usa o acento (botão principal, LED do wordmark, tintas, foco) vai junto. Com menos movimento, `--dur-accent` é zero; na qualidade Baixa, a casca ganha `data-movimento="direto"` e a troca também é direta.
+- A troca anima o `--accent` na casca em `--dur-accent` com `--ease-standard`, e tudo o que usa o acento (botão principal, LED do wordmark, tintas, foco) vai junto. Com menos movimento, `--dur-accent` é zero; na qualidade Baixa, a casca ganha `data-movimento="direto"` e os tokens de movimento vão a zero no `<html>` (veja "Movimento"): a troca também é direta.
 - Cada linha do painel de peças mora na zona do próprio grupo (`data-accent` na linha): o ponto, a tinta da linha aberta e o anel de foco são da cor dela, seja qual for a zona da casca. A linha aberta tem `aria-pressed="true"`, `--accent-tint` e o ponto cheio. O rótulo "Cena" do painel da direita tem o ponto da zona `ambiente`, cheio quando a casca acende nela.
 
 ## Tipografia
@@ -112,7 +113,9 @@ Caixa alta com espaçamento existe só no rótulo de seção. Nada de caixa alta
 
 ### Wordmark
 
-"setupscape" em minúsculas, Archivo peso 900, largura 125%, inclinado (`skewX(-9deg)`, não itálico sintético), tamanho `--wordmark-size` (19 px) no cabeçalho. Logo abaixo, um filete de 2 px por 40% da largura, à esquerda, na cor `--accent` com brilho (`--accent-glow`): é a fita de LED sob a mesa. Ao carregar a cena, o filete pulsa (T67). Sem ícone ao lado.
+"setupscape" em minúsculas, Archivo peso 900, largura 125%, inclinado (`skewX` de `--wordmark-skew`, -9deg, não itálico sintético), tamanho `--wordmark-size` (19 px) no cabeçalho e `--wordmark-size-mobile` (16 px) no do celular. Logo abaixo, um filete de `--led-height` (2 px) por 40% da largura, à esquerda, na cor `--accent` com o brilho `--glow-led` (feito do `--accent-glow`): é a fita de LED sob a mesa. Sem ícone ao lado.
+
+Enquanto a cena carrega, o palco mostra o wordmark em `--wordmark-size-stage` (28 px) no meio do espaço livre, sobre a vinheta, com o filete pulsando entre `--pulse-opacity` (apagado, sem brilho) e aceso, em `--dur-pulse` para cada lado. Um status "Carregando a cena" (uma vez) diz o mesmo ao leitor de tela. A cena monta quando a interface está medida no modo de tela certo (o primeiro quadro já sai no enquadramento final, também no celular) e fica escondida até o primeiro quadro sem nenhum modelo baixando nem peça esperando o catálogo; então acende por cima do carregamento em `--dur-base`. A espera tem limite: 12 s depois de o palco abrir, a cena monta (se a medida não chegou) e aparece com o que tiver.
 
 ## Espaço
 
@@ -133,10 +136,11 @@ Ritmo, para nada ficar com o mesmo espaço em tudo: dentro de uma linha, `s`; en
 
 - `--radius-pill` (999 px): pílulas e controles segmentados.
 - `--radius-control` (8 px): botões, campos, itens de lista.
+- `--radius-segment` (6 px): opção dentro de um trilho segmentado de raio `--radius-control` (as abas do seletor, as pílulas de formato e de mesa).
 - `--radius-pop` (12 px): popover e menu.
 - `--radius-dialog` (18 px): diálogo e gaveta (só nos cantos de cima).
 - Painéis presos à borda não têm raio nem borda.
-- Sombras quase não existem. Só o que flutua acima de tudo tem sombra: `--shadow-pop` (popover, menu, diálogo). O botão principal tem brilho, não sombra: `--glow-primary`.
+- Sombras quase não existem. Só o que flutua acima de tudo tem sombra: `--shadow-pop` (popover, menu, diálogo). O botão principal tem brilho, não sombra: `--glow-primary` em repouso, `--glow-primary-hover` no hover e `--glow-primary-press` no pressionado.
 - Divisória (`--color-line`) só entre a lista de peças e o detalhe da peça, e entre seções do diálogo. Nunca em volta.
 
 ## Movimento
@@ -147,12 +151,16 @@ Ritmo, para nada ficar com o mesmo espaço em tudo: dentro de uma linha, `s`; en
 | `--dur-base` | 220 ms | abrir seletor, trocar conteúdo do painel |
 | `--dur-panel` | 320 ms | painéis entrando e saindo, gaveta, recentralizar a cena |
 | `--dur-accent` | 450 ms | troca da cor de destaque |
+| `--dur-pulse` | 1100 ms | meia volta do pulso do filete enquanto a cena carrega |
 | `--ease-standard` | `cubic-bezier(0.2, 0, 0, 1)` | cor e opacidade |
 | `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | o que chega (painel abrindo) |
 | `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | o que sai (painel fechando) |
 | `--shift` | 8 px | deslocamento de quem entra |
 
-Com `prefers-reduced-motion: reduce` (e na qualidade Baixa, onde fizer sentido), todas as durações vão a 0 e `--shift` a 0: troca direta, sem animação. O movimento responde a uma ação; o único movimento sem ação é o pulso do wordmark enquanto a cena carrega.
+Com `prefers-reduced-motion: reduce` e na qualidade Baixa, todas as durações vão a 0 (o `--dur-pulse` também) e `--shift` a 0: troca direta, sem animação, e o filete do carregamento fica parado, aceso. Na Baixa, quem zera é a casca (editor e /s), no `<html>`, pelo mesmo caminho que tira o vidro (`disableMotion`, ao lado do `disableGlass`), logo depois da hidratação. O movimento responde a uma ação; o único movimento sem ação é o pulso do wordmark enquanto a cena carrega.
+
+- Painéis e gaveta entram com `--ease-out` e saem com `--ease-in`, em `--dur-panel`, com a câmera recentrando no mesmo passo. O seletor de peça entra subindo `--shift` em `--dur-base`; ao fechar, a coluna apaga em `--dur-base` (no computador).
+- Hover só com ponteiro de verdade (`@media (hover: hover)`): no toque, ele ficaria preso. O pressionado vale nos dois e é a resposta do toque.
 
 ## Camadas
 
@@ -175,10 +183,14 @@ Com `prefers-reduced-motion: reduce` (e na qualidade Baixa, onde fizer sentido),
 | `--handle-width`, `--handle-height` | 36 px × 4 px (alça da gaveta) |
 | `--dialog-width` | 400 px (largura máxima do diálogo) |
 | `--popover-width` | 320 px (largura do popover e do menu presos a um botão; no celular, a janela menos `--space-s` de cada lado) |
-| `--wordmark-size` | 19 px |
+| `--wordmark-size` | 19 px (`--wordmark-size-mobile`, 16 px, no celular) |
+| `--wordmark-size-stage` | 28 px (wordmark do carregamento) |
+| `--led-height` | 2 px (filete de LED) |
+| `--panel-top` | `--header-height` menos `--space-s`: onde painéis e faixas do palco começam, sob o fim transparente da faixa do cabeçalho |
 | `--disabled-opacity` | 0.45 |
 | `--dot-size` | 8 px (ponto de estado na cor da zona) |
 | `--dot-ring` | 1,5 px (anel do ponto vazio) |
+| `--dot-warning` | 12 px (triângulo âmbar de aviso, no lugar do ponto e nos avisos do detalhe) |
 
 ## Pontos de quebra
 
@@ -285,25 +297,25 @@ O texto secundário (`--color-text-muted`) só vai sobre superfície lisa (vidro
 
 ## Do token antigo para o novo
 
-Os tokens da rodada 2 continuam no `globals.css` como apelidos dos novos até as telas serem refeitas (T60 a T67). A T67 apaga os apelidos que ninguém usa mais.
+Os tokens da rodada 2 continuam no `globals.css` como apelidos dos novos só onde uma tela ainda não refeita usa (vista, luz e qualidade da cena do /s, marcadores, 404). A T67 apagou os que ninguém usava mais: `--font-size-*`, `--color-hover-tint`, `--color-swatch-outline`, `--control-height-compact`, `--motion-shift`, `--motion-ease-out` e `--color-accent-hover` (os usos foram trocados pelos tokens novos).
 
 | Antigo | Novo |
 | --- | --- |
 | `--color-surface` | `--color-raised` |
 | `--color-border` | `--color-line` |
-| `--color-border-strong`, `--color-swatch-outline` | `--color-line-strong` |
+| `--color-border-strong` | `--color-line-strong` (o `--color-swatch-outline` saiu) |
 | `--color-accent` | `--accent` |
-| `--color-accent-hover` | sem equivalente: 85% do `--accent` sobre o `--color-bg` (o botão principal novo ganha brilho no hover) |
-| `--color-hover-tint` | `--color-hover` |
+| `--color-accent-hover` | saiu: o botão principal ganha brilho no hover (`--glow-primary-hover`) |
+| `--color-hover-tint` | saiu: `--color-hover` |
 | `--color-overlay` | `--color-glass` |
 | `--color-overlay-border` | `--color-line` |
 | `--color-bg-glow` | sem equivalente: brilho do fundo das telas atuais, por tema (luz índigo de LED nos dois) |
 | `--shadow-overlay` | sem equivalente: valor por tema, com a tinta índigo no claro (o novo só tem `--shadow-pop`) |
-| `--font-size-*` | `--text-*`: `-xs` e `-base` apontam para `--text-meta` e `--text-body` (mesmo valor); `-small`, `-body`, `-heading` e `-title` mantêm o valor antigo |
+| `--font-size-*` | saíram: `-xs` virou `--text-meta`, `-small` virou `--text-ui` e `-title` (404) virou `--text-lead` |
 | `--space-1` a `--space-5` | `--space-xs`, `--space-s`, `--space-l`, `--space-xl`; `--space-5` mantém 2.5rem (o `--space-3xl` é 3rem) |
 | `--gutter` | `--space-l` |
 | `--radius`, `--radius-small` | `--radius-pop`, `--radius-control` |
 | `--control-height` | mesmo nome, agora 36 px (era 40 px) |
-| `--control-height-compact` | sem equivalente: mantém 2rem (o `--control-height-s` é 28 px) |
+| `--control-height-compact` | saiu: `--control-height-s` (as pílulas de vista e luz do /s ficaram com 28 px) |
 | `--button-padding`, `--button-padding-compact` | `--space-s` e `--space-xl`; `--space-xs` e 0.875rem |
-| `--motion-*` | `--motion-ease` e `--motion-ease-out` apontam para `--ease-standard` e `--ease-out`; `--motion-fast`, `--motion-base` e `--motion-shift` mantêm 120 ms, 180 ms e 4 px (e vão a zero com menos movimento) |
+| `--motion-*` | `--motion-ease` aponta para `--ease-standard`; `--motion-fast` e `--motion-base` mantêm 120 ms e 180 ms (e vão a zero com menos movimento e na Baixa); `--motion-shift` e `--motion-ease-out` saíram |

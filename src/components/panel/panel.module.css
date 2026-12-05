@@ -122,8 +122,8 @@
 
 .notice::before {
   content: "";
-  width: calc(var(--dot-size) + var(--space-xs));
-  height: calc(var(--dot-size) + var(--space-2xs));
+  width: var(--dot-warning);
+  height: var(--dot-warning);
   background-color: var(--color-warning);
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
