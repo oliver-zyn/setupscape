@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  useEffect,
-  useEffectEvent,
   useId,
   useMemo,
   useRef,
@@ -14,12 +12,7 @@ import {
 import { ModelManifestContext } from "@/components/panel/manifest-context";
 import { ScenePanel } from "@/components/panel/ScenePanel";
 import { useSceneProducts } from "@/components/panel/useSceneProducts";
-import {
-  CAMERA_VIEW_IDS,
-  CAMERA_VIEWS,
-  DEFAULT_CAMERA_VIEW,
-  type CameraViewId,
-} from "@/components/scene/camera";
+import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "@/components/scene/camera";
 import { useMediaQuery } from "@/components/scene/marker-hooks";
 import { SceneErrorBoundary } from "@/components/scene/SceneErrorBoundary";
 import { SceneReveal } from "@/components/scene/SceneReveal";
@@ -31,7 +24,6 @@ import { SaveSetupPopover } from "@/components/share/SaveSetupPopover";
 import { HeaderBar } from "@/components/ui/HeaderBar";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import { LIGHTING_LABELS, LIGHTING_MODES } from "@/lib/scene/lighting";
 import type { SlotGroupId } from "@/lib/scene/slots";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { BaseScene } from "@/lib/setups/shared-setup";
@@ -39,16 +31,15 @@ import { SITE_NAME } from "@/lib/site";
 import { MEDIA } from "@/lib/ui/breakpoints";
 import { readMotionTiming, type MotionTiming } from "@/lib/ui/motion-tokens";
 import { panelShown, type PanelsLayout, type PanelTab } from "@/lib/ui/panel-visibility";
-import { isPanelsShortcut, panelsCookie, panelsStateOf, type PanelsState } from "@/lib/ui/panels";
-import { nextOption, sceneShortcutOf } from "@/lib/ui/scene-shortcuts";
+import { panelsCookie, panelsStateOf, type PanelsState } from "@/lib/ui/panels";
 import { stageInsets, type StageFrame } from "@/lib/ui/stage-insets";
 import { accentZone, type WorkArea } from "@/store/accent-zone";
 import { useSceneStore } from "@/store/SceneStoreProvider";
-import { useViewStore } from "@/store/view-store";
 import { DrawerBar, DrawerTabPanel } from "./DrawerBar";
 import { HeaderSceneControls } from "./HeaderSceneControls";
 import { PanelsToggle } from "./PanelsToggle";
 import { useChromeSizes, type ChromeElements } from "./useChromeSizes";
+import { useShellShortcuts } from "./useShellShortcuts";
 import styles from "./EditorShell.module.css";
 
 interface EditorShellProps {
@@ -96,8 +87,6 @@ export function EditorShell({
   const [tab, setTab] = useState<PanelTab>("pecas");
   const [motion, setMotion] = useState<MotionTiming | null>(null);
   const [area, setArea] = useState<WorkArea>("pecas");
-  /** O que os atalhos `V` e `L` acabaram de trocar, para o leitor de tela. */
-  const [announcement, setAnnouncement] = useState("");
   // Na Baixa, nada anima (a troca de zona, os painéis, a câmera). Na hidratação vale falso.
   const directMotion = useQualityMotion();
 
@@ -195,37 +184,8 @@ export function EditorShell({
     }
   }
 
-  /** `V` e `L`: a vista e a luz trocam, e o leitor de tela ouve a escolha nova. */
-  function runSceneShortcut(shortcut: "vista" | "luz") {
-    if (shortcut === "vista") {
-      const next = nextOption(CAMERA_VIEW_IDS, view);
-      setView(next);
-      setAnnouncement(`Vista: ${CAMERA_VIEWS[next].spokenHint ?? CAMERA_VIEWS[next].label}`);
-      return;
-    }
-    const { lighting, setLighting } = useViewStore.getState();
-    const next = nextOption(LIGHTING_MODES, lighting);
-    setLighting(next);
-    setAnnouncement(`Luz: ${LIGHTING_LABELS[next]}`);
-  }
-
-  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (isPanelsShortcut(event)) {
-      event.preventDefault();
-      toggle();
-      return;
-    }
-    const shortcut = sceneShortcutOf(event);
-    if (shortcut !== null) {
-      event.preventDefault();
-      runSceneShortcut(shortcut);
-    }
-  });
-
-  useEffect(() => {
-    window.addEventListener("keydown", onShortcut);
-    return () => window.removeEventListener("keydown", onShortcut);
-  }, []);
+  /** O que os atalhos `V` e `L` acabaram de trocar, para o leitor de tela. */
+  const announcement = useShellShortcuts({ onTogglePanels: toggle, view, onViewChange: setView });
 
   const noticeStyle = { "--notice-height": `${sizes.notice}px` } as CSSProperties;
 

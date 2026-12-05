@@ -10,10 +10,12 @@ interface HeaderSceneControlsProps {
 }
 
 /**
- * Vista e luz no cabeçalho, à direita e antes do tema, só com os painéis
- * escondidos: a cena fica limpa e os dois controles continuam a um clique
- * (e nos atalhos `V` e `L`). A qualidade fica só no painel. No celular não
- * aparecem: lá a aba "Cena" da gaveta está sempre à mostra.
+ * Vista e luz no cabeçalho, à direita e antes do tema: a cena fica limpa e
+ * os dois controles continuam a um clique (e nos atalhos `V` e `L`). No
+ * editor, só com os painéis escondidos (com eles à mostra, estão no painel
+ * da cena); na página do setup, sempre. A qualidade fica só no painel. No
+ * celular não aparecem: lá vão para a gaveta, que o cabeçalho de 390 px não
+ * tem lugar.
  */
 export function HeaderSceneControls({ view, onViewChange, ref }: HeaderSceneControlsProps) {
   return (

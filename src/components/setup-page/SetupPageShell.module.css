@@ -1,13 +1,14 @@
 /*
  * A página do setup no mesmo palco do editor: a cena é a janela inteira e
  * cabeçalho, faixa do título, painel (ou a gaveta) e rodapé ficam por cima,
- * nas bordas. O canvas nunca muda de tamanho. O estado vem no atributo
- * (posto pelo servidor a partir do cookie), então a primeira pintura já sai
- * certa, sem JavaScript.
+ * nas bordas. O canvas nunca muda de tamanho. O estado vem nos atributos:
+ * `data-panels` (computador, do cookie, posto pelo servidor) e
+ * `data-drawer` (celular, sempre recolhida no servidor), então a primeira
+ * pintura já sai certa, sem JavaScript.
  *
- * As faixas cobertas ficam em `--stage-inset-*`, para os controles da cena
- * (vista, luz, qualidade) se afastarem da interface; a de cima soma a faixa
- * do título, medida. Entrada com `--ease-out`, saída com `--ease-in`.
+ * As faixas cobertas ficam em `--stage-inset-*`, para a vinheta e o
+ * carregamento da cena ficarem no espaço livre; a de cima soma a faixa do
+ * título, medida. Entrada com `--ease-out`, saída com `--ease-in`.
  */
 .shell {
   --panel-ease: var(--ease-out);
@@ -114,8 +115,9 @@
   min-height: var(--control-height-s);
 }
 
-/* Rótulo de seção: caixa alta, largo e espaçado. */
-.panelTitle {
+/* Rótulo de seção: caixa alta, largo e espaçado (o título do painel e as legendas dos ajustes). */
+.panelTitle,
+.label {
   color: var(--color-text-muted);
   font-size: var(--text-label);
   font-stretch: var(--stretch-wide);
@@ -125,13 +127,57 @@
   text-transform: uppercase;
 }
 
-/* A lista rola sozinha; o cabeçalho do painel fica sempre à mostra. */
+/* A lista e, embaixo, os ajustes da cena; o cabeçalho do painel fica sempre à mostra. */
+.panelContent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* No computador, a lista rola sozinha, entre o cabeçalho e os ajustes. */
 .panelBody {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: var(--space-s) var(--space-l) var(--space-l);
+}
+
+/*
+ * Os ajustes da cena depois da única divisória do painel: a qualidade e, só
+ * na gaveta, vista e luz. Seções em coluna, separadas pelo espaço, como no
+ * painel da cena do editor.
+ */
+.settings {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-xl);
+  margin: 0 var(--space-l);
+  padding: var(--space-l) 0;
+  border-top: 1px solid var(--color-line);
+}
+
+/* No computador, vista e luz ficam no cabeçalho. */
+.drawerSettings {
+  display: none;
+}
+
+/* Legenda da seção (VISTA, LUZ, QUALIDADE), com o controle logo abaixo. */
+.label {
+  margin-bottom: var(--space-s);
+  padding: 0;
+}
+
+/* O anúncio dos atalhos `V` e `L`, só para o leitor de tela. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .footer {
@@ -188,9 +234,11 @@
 
 /*
  * Celular e tablet em pé: o título um passo menor, as ações compactas numa
- * linha embaixo dele, e o painel numa gaveta inferior com alça. Recolhida,
- * ela mostra só `--drawer-peek` (a alça e o cabeçalho do painel, com
- * "Copiar lista"); aberta, `--drawer-open`. O rodapé vai junto, logo acima.
+ * linha embaixo dele, e o painel numa gaveta inferior com a alça "Peças".
+ * Recolhida (o começo de toda visita), ela mostra só `--drawer-peek` (a
+ * alça e o cabeçalho do painel, com "Copiar lista"); aberta, `--drawer-open`,
+ * com a lista e, no fim, vista, luz e qualidade, tudo numa rolagem só. O
+ * rodapé vai junto, logo acima.
  */
 @media (width < 900px) {
   .shell {
@@ -199,7 +247,7 @@
     --stage-inset-bottom: calc(var(--drawer-open) - var(--drawer-shift));
   }
 
-  .shell[data-panels="abertos"] {
+  .shell[data-drawer="aberta"] {
     --panel-ease: var(--ease-out);
     --drawer-shift: 0px;
   }
@@ -269,13 +317,27 @@
     min-height: var(--hit-min);
   }
 
-  .panelBody {
+  .panelContent {
+    overflow-y: auto;
+    overscroll-behavior: contain;
     transition: visibility 0s linear;
   }
 
-  .shell[data-panels="escondidos"] .panelBody {
+  .shell[data-drawer="recolhida"] .panelContent {
     visibility: hidden;
     transition: visibility 0s linear var(--dur-panel);
+  }
+
+  .panelBody {
+    flex: none;
+    overflow: visible;
+  }
+
+  /* Vista e luz lado a lado, cada uma com metade da largura. */
+  .drawerSettings {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-l);
   }
 
   .footer {

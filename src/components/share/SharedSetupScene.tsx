@@ -1,5 +1,6 @@
 "use client";
 
+import type { CameraViewId } from "@/components/scene/camera";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { Scene } from "@/lib/scene/schema";
@@ -21,6 +22,8 @@ export interface SharedSetupSceneData {
 }
 
 interface SharedSetupSceneProps extends SharedSetupSceneData {
+  /** A vista da câmera, escolhida no cabeçalho da página (ou na gaveta, no celular). */
+  view: CameraViewId;
   /** A interface por cima do palco: a câmera centra o setup no espaço livre. */
   frame: StageFrame;
   /** A interface já foi medida no modo certo: a cena pode montar (`SceneReveal`). */
@@ -28,7 +31,8 @@ interface SharedSetupSceneProps extends SharedSetupSceneData {
 }
 
 /**
- * A cena 3D do link público, só leitura, ocupando o palco inteiro. O store
+ * A cena 3D do link público, só leitura, ocupando o palco inteiro, sem
+ * nenhum controle por cima (vista, luz e qualidade ficam na casca). O store
  * nasce com as peças vindas do servidor (nada de buscar o catálogo no
  * navegador) e é refeito para cada slug. A captura da cena vai para o menu
  * do card de imagem. Até o primeiro quadro completo, o carregamento.
@@ -38,6 +42,7 @@ export function SharedSetupScene({
   scene,
   products,
   manifest,
+  view,
   frame,
   framed,
 }: SharedSetupSceneProps) {
@@ -50,6 +55,7 @@ export function SharedSetupScene({
             {(onReady) => (
               <ReadOnlySceneView
                 manifest={manifest}
+                view={view}
                 onSnapshotReady={setSnapshot}
                 frame={frame}
                 onReady={onReady}

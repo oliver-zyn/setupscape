@@ -58,10 +58,9 @@ test.describe("regressão visual da cena", () => {
     );
     await useDayAndLowQuality(page);
     await page.goto("/s/Vitrine002");
-    await expect(page.getByRole("button", { name: "3/4 (três quartos)" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await expect(
+      page.getByRole("banner").getByRole("radio", { name: "3/4 (três quartos)", exact: true }),
+    ).toBeChecked();
     await waitForSceneDrawn(page);
     // Tolerância em playwright.config.ts (expect.toHaveScreenshot).
     // O canvas é a janela inteira: o título e as ações da página ficam por cima dele.

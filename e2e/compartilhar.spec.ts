@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { partsList, pngSize, waitForSceneDrawn } from "./helpers";
+import { openSetupDrawer, partsList, pngSize, setupDrawerHandle, waitForSceneDrawn } from "./helpers";
 
 /** Painel "Peças do setup" da página do setup (gaveta no celular). */
 function setupPartsPanel(page: Page): Locator {
@@ -28,6 +28,7 @@ test.describe("link compartilhado", () => {
 
   test("a vitrine v1 com dois monitores lista o nome curto e a medida, e a dica traz o nome completo", async ({ page }) => {
     await page.goto("/s/Vitrine002");
+    await openSetupDrawer(page);
     const panel = setupPartsPanel(page);
     const row = partRow(panel, /^2× LG 27GN950-B UltraGear/);
     await expect(row).toContainText('27"');
@@ -133,14 +134,11 @@ test.describe("painel \"Peças do setup\"", () => {
     await expect(setupPartsPanel(page)).toBeVisible();
   });
 
-  test("no celular, a lista é uma gaveta: a alça recolhe e abre, e \"Copiar lista\" fica à mostra", async ({ page, isMobile }) => {
+  test("no celular, a lista é uma gaveta recolhida: a alça \"Peças\" abre e recolhe, e \"Copiar lista\" fica à mostra", async ({ page, isMobile }) => {
     test.skip(!isMobile, "a gaveta só existe na tela estreita");
     await page.goto("/s/Vitrine002");
     const panel = setupPartsPanel(page);
     const row = partRow(panel, /^2× LG 27GN950-B UltraGear/);
-    await expect(row).toBeVisible();
-
-    await page.getByRole("button", { name: "Recolher painel" }).click();
     await expect(row).toBeHidden();
     await expect(panel.getByRole("heading", { name: "Peças do setup", level: 2 })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Copiar lista" })).toBeVisible();
@@ -148,7 +146,10 @@ test.describe("painel \"Peças do setup\"", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.getByRole("button", { name: "Baixar card" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Abrir painel" }).click();
+    await openSetupDrawer(page);
     await expect(row).toBeVisible();
+    await setupDrawerHandle(page).click();
+    await expect(setupDrawerHandle(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(row).toBeHidden();
   });
 });

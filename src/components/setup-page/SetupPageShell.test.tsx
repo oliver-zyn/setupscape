@@ -61,23 +61,39 @@ function attribute(tag: string, name: string): string | undefined {
   return new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1];
 }
 
+/** O trecho entre a abertura de um elemento e o fechamento dele (sem aninhar a mesma tag). */
+function element(html: string, tag: string, pattern: RegExp): string {
+  const start = html.indexOf(openingTag(html, pattern));
+  return html.slice(start, html.indexOf(`</${tag}>`, start) + tag.length + 3);
+}
+
+/** Os grupos de rádio (pela legenda) dentro de um trecho. */
+function groups(html: string): string[] {
+  return [...html.matchAll(/<fieldset\b[^>]*><legend[^>]*>([^<]+)<\/legend>/g)].map((match) => match[1]!);
+}
+
 describe("SetupPageShell: a primeira pintura segue a preferência dos painéis", () => {
   it.each([
-    ["abertos", "true", "Esconder painéis", "Recolher painel"],
-    ["escondidos", "false", "Mostrar painéis", "Abrir painel"],
-  ] as const)("painéis %s", (state, expanded, toggleName, handleName) => {
+    ["abertos", "true", "Esconder painéis"],
+    ["escondidos", "false", "Mostrar painéis"],
+  ] as const)("painel %s no computador; a gaveta do celular sempre recolhida", (state, expanded, toggleName) => {
     const html = render(state);
-    expect(html.slice(0, html.indexOf(">") + 1)).toContain(`data-panels="${state}"`);
+    const root = html.slice(0, html.indexOf(">") + 1);
+    expect(root).toContain(`data-panels="${state}"`);
+    expect(root).toContain('data-drawer="recolhida"');
 
     const toggle = openingTag(html, new RegExp(`aria-label="${toggleName}"`));
     expect(attribute(toggle, "aria-expanded")).toBe(expanded);
     const panel = openingTag(html, new RegExp(`id="${attribute(toggle, "aria-controls")}"`));
     expect(panel).toMatch(/^<aside\b/);
 
-    const handle = openingTag(html, new RegExp(`aria-label="${handleName}"`));
-    expect(attribute(handle, "aria-expanded")).toBe(expanded);
-    const body = openingTag(html, new RegExp(`id="${attribute(handle, "aria-controls")}"`));
-    expect(html.indexOf(body)).toBeGreaterThan(html.indexOf(panel));
+    // A alça tem nome próprio e não segue o cookie do editor.
+    const handle = openingTag(html, /aria-label="Peças"/);
+    expect(handle).toMatch(/^<button\b/);
+    expect(attribute(handle, "aria-expanded")).toBe("false");
+    const content = openingTag(html, new RegExp(`id="${attribute(handle, "aria-controls")}"`));
+    expect(html.indexOf(content)).toBeGreaterThan(html.indexOf(panel));
+    expect(html).not.toMatch(/(Abrir|Recolher) painel/);
   });
 
   it("o painel tem o nome do título dele, e o título do setup é o h1", () => {
@@ -94,6 +110,35 @@ describe("SetupPageShell: a primeira pintura segue a preferência dos painéis",
     for (const part of [/<header\b/, /aria-label="Cena 3D do setup"/, /<footer\b/, /<main\b/]) {
       expect(html, part.source).toMatch(part);
     }
+  });
+});
+
+describe("SetupPageShell: vista, luz e qualidade fora da cena", () => {
+  it.each(["abertos", "escondidos"] as const)(
+    "com o painel %s, vista e luz ficam no cabeçalho, antes do tema, com os atalhos",
+    (state) => {
+      const header = element(render(state), "header", /class="[^"]*header/);
+      expect(groups(header)).toEqual(["Vista", "Luz"]);
+      expect(header.indexOf("<legend")).toBeLessThan(header.indexOf("Ativar tema escuro"));
+      expect(header).toMatch(/aria-keyshortcuts="V"/);
+      expect(header).toMatch(/aria-keyshortcuts="L"/);
+    },
+  );
+
+  it("a qualidade fica no painel, depois da lista; vista e luz também, para a gaveta do celular", () => {
+    const panel = element(render("abertos"), "aside", /aria-labelledby="/);
+    expect(groups(panel)).toEqual(["Vista", "Luz", "Qualidade"]);
+    expect(panel.indexOf(">Vista<")).toBeGreaterThan(panel.indexOf("LG 27GN950-B UltraGear"));
+  });
+
+  it("nada vai para o palco no HTML do servidor: nenhum botão nem grupo por cima da cena", () => {
+    const stage = element(render("abertos"), "section", /aria-label="Cena 3D do setup"/);
+    expect(groups(stage)).toEqual([]);
+    expect(stage).not.toMatch(/<(button|input)\b/);
+  });
+
+  it("os atalhos anunciam a vista e a luz novas numa região de status, vazia de início", () => {
+    expect(render("abertos")).toMatch(/<main\b[^>]*><p role="status" class="[^"]+"><\/p>/);
   });
 });
 

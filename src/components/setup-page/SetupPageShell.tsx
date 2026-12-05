@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  useEffect,
-  useEffectEvent,
   useId,
   useMemo,
   useRef,
@@ -11,23 +9,21 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { LightingSetting, QualitySetting, ViewSetting } from "@/components/panel/SceneSettings";
+import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "@/components/scene/camera";
 import { useMediaQuery } from "@/components/scene/marker-hooks";
 import { useQualityMotion } from "@/components/scene/useViewPreferences";
 import { SharedSetupScene, type SharedSetupSceneData } from "@/components/share/SharedSetupScene";
+import { HeaderSceneControls } from "@/components/shell/HeaderSceneControls";
 import { PanelsToggle } from "@/components/shell/PanelsToggle";
 import { useChromeSizes, type ChromeElements } from "@/components/shell/useChromeSizes";
+import { useShellShortcuts } from "@/components/shell/useShellShortcuts";
 import { HeaderBar } from "@/components/ui/HeaderBar";
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { MEDIA } from "@/lib/ui/breakpoints";
 import { readMotionTiming, type MotionTiming } from "@/lib/ui/motion-tokens";
-import {
-  drawerHandleLabel,
-  isPanelsShortcut,
-  panelsCookie,
-  panelsStateOf,
-  type PanelsState,
-} from "@/lib/ui/panels";
+import { panelsCookie, panelsStateOf, type PanelsState } from "@/lib/ui/panels";
 import { stageInsets, type StageFrame } from "@/lib/ui/stage-insets";
 import { headingSize } from "./heading-size";
 import styles from "./SetupPageShell.module.css";
@@ -35,8 +31,11 @@ import styles from "./SetupPageShell.module.css";
 /** Nome do painel das peças, que também é o título dele. */
 export const SETUP_PANEL_TITLE = "Peças do setup";
 
+/** Nome da alça da gaveta do celular (o estado vai no `aria-expanded`). */
+export const SETUP_DRAWER_HANDLE = "Peças";
+
 interface SetupPageShellProps {
-  /** Preferência dos painéis lida do cookie no servidor (a mesma do editor). */
+  /** Preferência do painel no computador, lida do cookie no servidor (a mesma do editor). */
   initialPanels: PanelsState;
   /** Entrar ou a conta, renderizada no servidor. */
   account: ReactNode;
@@ -56,11 +55,17 @@ interface SetupPageShellProps {
 /**
  * A casca da página do setup, com o mesmo palco do editor: a cena ocupa a
  * janela inteira e a interface fica por cima, nas bordas. Em cima, o aviso
- * e o título grande, com as ações ao lado; à esquerda, o painel "Peças do
- * setup", que o botão de menu (ou `\`) mostra e esconde, com a preferência
- * guardada no mesmo cookie do editor. No celular, o painel é uma gaveta
- * inferior com alça. A câmera recentra o setup no espaço livre, medido do
- * DOM, no mesmo passo dos painéis.
+ * e o título grande, com as ações ao lado. Nada fica por cima da cena.
+ *
+ * No computador, vista e luz ficam no cabeçalho, sempre à mostra, no mesmo
+ * controle do editor; à esquerda, o painel "Peças do setup", com a
+ * qualidade presa à base, que o botão de menu (ou `\`) mostra e esconde,
+ * com a preferência no mesmo cookie do editor. No celular, o painel é uma
+ * gaveta inferior com a alça "Peças", que sempre começa recolhida (estado
+ * só desta visita, separado do editor); vista, luz e qualidade ficam no fim
+ * dela, porque o cabeçalho de 390 px não tem lugar. `V` e `L` alternam vista
+ * e luz em qualquer estado. A câmera recentra o setup no espaço livre,
+ * medido do DOM, no mesmo passo do painel.
  */
 export function SetupPageShell({
   initialPanels,
@@ -73,13 +78,15 @@ export function SetupPageShell({
   scene,
 }: SetupPageShellProps) {
   const drawerMode = useMediaQuery(MEDIA.drawer);
-  const [open, setOpen] = useState(initialPanels === "abertos");
+  const [panelsOpen, setPanelsOpen] = useState(initialPanels === "abertos");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [view, setView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
   // Na Baixa, nada anima: o painel, a gaveta e a câmera trocam direto.
   useQualityMotion();
   const [motion, setMotion] = useState<MotionTiming | null>(null);
 
   const panelId = useId();
-  const bodyId = useId();
+  const contentId = useId();
   const panelTitleId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
@@ -88,7 +95,7 @@ export function SetupPageShell({
   const footer = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const panelTop = useRef<HTMLDivElement>(null);
-  const panelBody = useRef<HTMLDivElement>(null);
+  const panelContent = useRef<HTMLDivElement>(null);
   const noPanel = useRef<HTMLElement>(null);
   const elements = useMemo<ChromeElements>(
     () => ({
@@ -105,58 +112,71 @@ export function SetupPageShell({
 
   const { sizes, framed } = useChromeSizes(elements, drawerMode);
   const insets = useMemo(
-    () => stageInsets(sizes, { drawerMode, panelsOpen: open, drawerOpen: open }),
-    [sizes, drawerMode, open],
+    () => stageInsets(sizes, { drawerMode, panelsOpen, drawerOpen }),
+    [sizes, drawerMode, panelsOpen, drawerOpen],
   );
   const frame = useMemo<StageFrame>(() => ({ insets, motion }), [insets, motion]);
 
-  /** Mostra ou esconde, com a câmera indo junto na mesma duração e curva. */
-  function setPanel(next: boolean) {
-    if (!next) {
-      // No celular, o cabeçalho do painel continua à mostra na gaveta recolhida.
-      returnFocus(drawerMode ? panelBody : panelRef, drawerMode ? handleRef : toggleRef);
+  /** O painel do computador, com a escolha guardada no cookie do editor. */
+  function setPanels(open: boolean) {
+    if (!open) {
+      returnFocus(panelRef, toggleRef);
     }
-    setMotion(panelMotion(next));
-    setOpen(next);
-    if (!drawerMode) {
-      document.cookie = panelsCookie(panelsStateOf(next), {
-        secure: window.location.protocol === "https:",
-      });
+    setMotion(panelMotion(open));
+    setPanelsOpen(open);
+    document.cookie = panelsCookie(panelsStateOf(open), {
+      secure: window.location.protocol === "https:",
+    });
+  }
+
+  /** A gaveta do celular: só nesta visita, sem cookie. Recolhida, o cabeçalho dela fica à mostra. */
+  function setDrawer(open: boolean) {
+    if (!open) {
+      returnFocus(panelContent, handleRef);
+    }
+    setMotion(panelMotion(open));
+    setDrawerOpen(open);
+  }
+
+  function toggle() {
+    if (drawerMode) {
+      setDrawer(!drawerOpen);
+    } else {
+      setPanels(!panelsOpen);
     }
   }
 
-  const onShortcut = useEffectEvent((event: KeyboardEvent) => {
-    if (isPanelsShortcut(event)) {
-      event.preventDefault();
-      setPanel(!open);
-    }
-  });
-
-  useEffect(() => {
-    window.addEventListener("keydown", onShortcut);
-    return () => window.removeEventListener("keydown", onShortcut);
-  }, []);
+  const announcement = useShellShortcuts({ onTogglePanels: toggle, view, onViewChange: setView });
 
   const bandStyle = { "--band-height": `${sizes.notice}px` } as CSSProperties;
 
   return (
-    <div className={styles.shell} style={bandStyle} data-panels={panelsStateOf(open)}>
+    <div
+      className={styles.shell}
+      style={bandStyle}
+      data-panels={panelsStateOf(panelsOpen)}
+      data-drawer={drawerOpen ? "aberta" : "recolhida"}
+    >
       <HeaderBar
         ref={header}
         className={styles.header}
         start={
           <PanelsToggle
             ref={toggleRef}
-            expanded={open}
+            expanded={drawerMode ? drawerOpen : panelsOpen}
             controls={panelId}
-            onToggle={() => setPanel(!open)}
+            onToggle={toggle}
           />
         }
       >
+        <HeaderSceneControls view={view} onViewChange={setView} />
         <ThemeToggle />
         {account}
       </HeaderBar>
       <main className={styles.main}>
+        <p role="status" className={styles.visuallyHidden}>
+          {announcement}
+        </p>
         <div ref={band} className={styles.band}>
           <div className={styles.notice}>{notice}</div>
           <div className={styles.heading}>
@@ -166,7 +186,7 @@ export function SetupPageShell({
             <div className={styles.actions}>{actions}</div>
           </div>
         </div>
-        <SharedSetupScene {...scene} frame={frame} framed={framed} />
+        <SharedSetupScene {...scene} view={view} frame={frame} framed={framed} />
         <aside
           ref={panelRef}
           id={panelId}
@@ -178,10 +198,10 @@ export function SetupPageShell({
               ref={handleRef}
               type="button"
               className={styles.handle}
-              aria-label={drawerHandleLabel(open)}
-              aria-expanded={open}
-              aria-controls={bodyId}
-              onClick={() => setPanel(!open)}
+              aria-label={SETUP_DRAWER_HANDLE}
+              aria-expanded={drawerOpen}
+              aria-controls={contentId}
+              onClick={() => setDrawer(!drawerOpen)}
             >
               <span className={styles.grip} aria-hidden="true" />
             </button>
@@ -192,8 +212,16 @@ export function SetupPageShell({
               {panelTools}
             </div>
           </div>
-          <div ref={panelBody} id={bodyId} className={styles.panelBody}>
-            {panel}
+          <div ref={panelContent} id={contentId} className={styles.panelContent}>
+            <div className={styles.panelBody}>{panel}</div>
+            <div className={styles.settings}>
+              {/* No computador, vista e luz moram no cabeçalho. */}
+              <div className={styles.drawerSettings}>
+                <ViewSetting legendClassName={styles.label} value={view} onChange={setView} />
+                <LightingSetting legendClassName={styles.label} />
+              </div>
+              <QualitySetting legendClassName={styles.label} />
+            </div>
           </div>
         </aside>
       </main>

@@ -40,8 +40,9 @@ export async function generateMetadata({ params }: PageProps<"/s/[slug]">): Prom
  * editor. Só `PublicSetup` e `PublicProduct` vão para o navegador; o segredo
  * de edição fica no cookie httpOnly e aqui só se confere se ele existe. O
  * link do card e do "Copiar link" vem da origem pública (APP_URL), nunca da
- * barra do navegador. Painel à mostra ou escondido vem do cookie do editor,
- * para a primeira pintura sair certa.
+ * barra do navegador. No computador, o painel à mostra ou escondido vem do
+ * cookie do editor, para a primeira pintura sair certa; no celular, a gaveta
+ * sempre começa recolhida, sem cookie.
  */
 export default async function SharedSetupPage({ params }: PageProps<"/s/[slug]">) {
   const { slug } = await params;

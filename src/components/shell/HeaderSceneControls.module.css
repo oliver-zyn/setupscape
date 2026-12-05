@@ -6,7 +6,7 @@
   margin-right: var(--space-s);
 }
 
-/* No celular, vista e luz ficam na aba "Cena" da gaveta. */
+/* No celular, vista e luz ficam na gaveta (no editor, na aba "Cena"). */
 @media (width < 900px) {
   .controls {
     display: none;

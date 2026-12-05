@@ -1,22 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { assembleScene } from "@/lib/scene/assembly";
 import { resolveDeskModel } from "@/lib/scene/desks";
 import type { StageFrame } from "@/lib/ui/stage-insets";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { useViewStore } from "@/store/view-store";
-import { cameraViewFor, DEFAULT_CAMERA_VIEW, type CameraViewId } from "./camera";
-import { CameraViewToggle } from "./CameraViewToggle";
-import { LightingToggle } from "./LightingToggle";
-import { QualityMenu } from "./QualityMenu";
+import { cameraViewFor, type CameraViewId } from "./camera";
 import { SceneCapture, type SceneSnapshot } from "./SceneCapture";
 import { SceneCanvas } from "./SceneCanvas";
 import { useSceneQuality } from "./scene-quality";
 
 export interface ReadOnlySceneProps {
   manifest: ModelManifest | null;
+  /** A vista da câmera, que mora na casca da página (o controle fica no cabeçalho). */
+  view: CameraViewId;
   /**
    * Recebe a captura da cena na vista escolhida (para o card de imagem) e
    * null quando o canvas sai.
@@ -32,18 +31,15 @@ export interface ReadOnlySceneProps {
 }
 
 /**
- * A cena do store sem a camada de edição (sem marcadores nem rótulos), só
- * com a troca de vista da câmera e de luz (dia ou noite, guardada no
- * navegador). As peças vêm do cache do store; peça que o catálogo não tem
- * não aparece.
+ * A cena do store sem a camada de edição: nada por cima do canvas. Vista,
+ * luz e qualidade são escolhidas fora, na casca da página; a luz e a
+ * qualidade chegam pelas preferências guardadas no navegador. As peças vêm
+ * do cache do store; peça que o catálogo não tem não aparece.
  */
-export function ReadOnlyScene({ manifest, onSnapshotReady, frame, onReady }: ReadOnlySceneProps) {
+export function ReadOnlyScene({ manifest, view, onSnapshotReady, frame, onReady }: ReadOnlySceneProps) {
   const scene = useSceneStore((state) => state.scene);
   const products = useSceneStore((state) => state.products);
-  const [view, setView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
   const lighting = useViewStore((state) => state.lighting);
-  const setLighting = useViewStore((state) => state.setLighting);
-  const setQuality = useViewStore((state) => state.setQuality);
   const markEffectsFailed = useViewStore((state) => state.markEffectsFailed);
   const quality = useSceneQuality();
   const assembled = useMemo(
@@ -52,35 +48,24 @@ export function ReadOnlyScene({ manifest, onSnapshotReady, frame, onReady }: Rea
   );
 
   return (
-    <>
-      <SceneCanvas
-        scene={scene}
-        view={view}
-        lighting={lighting}
-        quality={quality.settings}
-        onEffectsUnsupported={markEffectsFailed}
-        manifest={manifest}
-        items={assembled.items}
-        frame={frame}
-        onReady={onReady}
-      >
-        {onSnapshotReady && (
-          // A mesma vista da tela: a 3/4 própria da mesa, se ela tiver uma.
-          <SceneCapture
-            view={cameraViewFor(view, resolveDeskModel(scene.mesa.modelo))}
-            onReady={onSnapshotReady}
-          />
-        )}
-      </SceneCanvas>
-      <CameraViewToggle value={view} onChange={setView} />
-      <LightingToggle value={lighting} onChange={setLighting} />
-      <QualityMenu
-        preference={quality.preference}
-        level={quality.level}
-        deviceLevel={quality.deviceLevel}
-        effectsFailed={quality.effectsFailed}
-        onChange={setQuality}
-      />
-    </>
+    <SceneCanvas
+      scene={scene}
+      view={view}
+      lighting={lighting}
+      quality={quality.settings}
+      onEffectsUnsupported={markEffectsFailed}
+      manifest={manifest}
+      items={assembled.items}
+      frame={frame}
+      onReady={onReady}
+    >
+      {onSnapshotReady && (
+        // A mesma vista da tela: a 3/4 própria da mesa, se ela tiver uma.
+        <SceneCapture
+          view={cameraViewFor(view, resolveDeskModel(scene.mesa.modelo))}
+          onReady={onSnapshotReady}
+        />
+      )}
+    </SceneCanvas>
   );
 }

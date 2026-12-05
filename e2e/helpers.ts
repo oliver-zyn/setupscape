@@ -28,7 +28,7 @@ export function sceneCanvas(page: Page): Locator {
 
 /**
  * Controles HTML da cena por cima do canvas: no editor, só os marcadores; no
- * /s, também vista, luz e qualidade.
+ * /s, nenhum (vista, luz e qualidade ficam no cabeçalho e no painel).
  */
 export function sceneControls(page: Page): Locator[] {
   const region = sceneRegion(page);
@@ -53,9 +53,31 @@ export function sceneOverlays(page: Page): Locator[] {
   ];
 }
 
-/** Alça da gaveta do celular ("Abrir painel" ou "Recolher painel"). */
+/**
+ * Alça da gaveta do celular: no editor, "Abrir painel" ou "Recolher painel";
+ * no /s, "Peças", com o estado no `aria-expanded`.
+ */
 export function drawerHandle(page: Page): Locator {
-  return page.getByRole("button", { name: /^(Abrir|Recolher) painel$/ });
+  return page.getByRole("button", { name: /^((Abrir|Recolher) painel|Peças)$/ });
+}
+
+/** Alça "Peças" da gaveta do /s (só no celular; no computador, escondida). */
+export function setupDrawerHandle(page: Page): Locator {
+  return page.getByRole("button", { name: "Peças", exact: true });
+}
+
+/**
+ * No celular, abre a gaveta do /s, que começa recolhida a cada visita; no
+ * computador (sem a alça), nada. Tenta de novo se o toque chegar antes da
+ * hidratação, sem nunca fechar a gaveta já aberta.
+ */
+export async function openSetupDrawer(page: Page): Promise<void> {
+  const handle = setupDrawerHandle(page);
+  if (!(await handle.isVisible())) return;
+  await expect(async () => {
+    if ((await handle.getAttribute("aria-expanded")) === "false") await handle.click();
+    await expect(handle).toHaveAttribute("aria-expanded", "true", { timeout: 2_000 });
+  }).toPass();
 }
 
 /**
@@ -305,12 +327,17 @@ export async function filledMarkerNames(page: Page): Promise<string[]> {
   const names = await sceneRegion(page).getByRole("button").evaluateAll((buttons) =>
     buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent ?? ""),
   );
-  return names.filter((name) => /^[^:(]+: /.test(name) && !name.startsWith("Qualidade da cena"));
+  return names.filter((name) => /^[^:(]+: /.test(name));
 }
 
-/** Pares termo e descrição da lista "Peças do setup" em /s/[slug]. */
+/**
+ * Pares termo e descrição da lista "Peças do setup" em /s/[slug]. No celular,
+ * abre a gaveta antes de ler, como uma pessoa faria.
+ */
 export async function partsList(page: Page): Promise<string[]> {
   await expect(page.getByRole("heading", { name: "Peças do setup", level: 2 })).toBeVisible();
+  await openSetupDrawer(page);
+  await expect(page.getByRole("main").getByRole("term").first()).toBeVisible();
   const main = page.getByRole("main");
   return main
     .getByRole("term")
