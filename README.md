@@ -12,12 +12,15 @@ O que esta versão faz:
 - Teclado no formato da peça: 60%, 65%, 75%, TKL, 96% e completo.
 - Mousepad (25 × 21 cm) ou desk mat (80 × 30, 90 × 40 ou 120 × 60 cm), em preto, cinza ou azul, no grupo "Teclado e mouse". O mousepad fica sob o mouse; o desk mat, sob o teclado e o mouse.
 - Cadeira gamer ou ergonômica: o modelo 3D segue o tipo da cadeira escolhida no catálogo.
-- Até dois monitores, cada um em paisagem ou retrato (o ultrawide só em paisagem). Quando o par não cabe lado a lado na mesa, o painel avisa.
+- Monitores planos e curvos em 16:9, ultrawide 21:9 (plano ou curvo) e superwide 32:9 curvo: o modelo 3D segue a proporção (pela resolução) e a curvatura da peça. Até dois monitores, cada um em paisagem ou retrato (só o 16:9 plano vai para retrato; ultrawide e curvo ficam em paisagem, com o motivo no painel). Quando o par não cabe lado a lado na mesa, o painel avisa.
+- Gabinetes por tipo: torre média lisa, de malha (com frente de madeira quando a peça tem) ou de vidro com ventoinhas, panorâmico (vidro na frente e na lateral, ventoinhas no piso), compacto (Mini-ITX), mini torre (Micro-ATX) e torre completa. O gabinete fica na mesa quando cabe no tampo sem cobrir monitores nem o mouse; senão vai para o chão, embaixo do lado direito da mesa, afastado da perna pela largura dele. As ventoinhas acendem à noite.
+- Nomes legíveis: o nome da peça sai sem o código de recursos do fabricante ("Acer ED270R", e não "Acer ED270R Sbiipx") e com uma linha de características (`27" · Full HD · 165 Hz · IPS · curvo`); o nome oficial completo aparece nos detalhes da peça e no "Copiar lista".
 - Iluminação de dia e de noite (no painel da cena do editor e no `/s`), com sombras e bloom nas telas, no RGB e na lâmpada.
 - Três níveis de qualidade da cena (alta, média e baixa), escolhidos pelo aparelho e trocáveis pela pessoa (veja "Desempenho").
 - Tema claro e escuro do site, separado do dia/noite da cena: segue o sistema e pode ser trocado no cabeçalho.
 - Animações na entrada e na troca das peças, nos marcadores e nos painéis. Enquanto a cena carrega, o wordmark pulsa no palco, e a cena só aparece quando o primeiro quadro está pronto. Com `prefers-reduced-motion` ou na qualidade Baixa, nada anima e as peças trocam direto.
 - Catálogo agrupado: as variações de uma mesma peça (OC, cor, tamanho) aparecem como um item só, com opções.
+- Filtros no seletor de monitores (Ultrawide, Curvo, 4K, QHD, 240 Hz ou mais, 27" ou mais) e de gabinetes (Panorâmico, Malha, Compacto, Mini torre, Torre média, Torre completa, Branco, Preto), cada um com a contagem, combinados entre si e com a busca. A busca entende características: "27 4k", "curvo 34", "165hz", "oled", "panoramico", "itx" viram filtros e continuam achando a palavra no nome; códigos de modelo ("27GN950") continuam busca por nome. Ordem por relevância ou, nos monitores, por tamanho. Filtros e ordem vão para a API (`filtros` e `ordem`, validados) e a contagem é feita no servidor.
 - Salvar e compartilhar: link público `/s/<slug>` só de leitura, com a lista das peças e o botão "Montar o meu", que abre uma cópia no editor. Na página pública, vista e luz ficam no cabeçalho e a qualidade no painel da lista, que se esconde; no celular a lista fica numa gaveta, fechada ao abrir. Sem conta, o link expira em 7 dias; com conta, fica salvo. O setup pode ter um título opcional (até 60 caracteres), mostrado no card, na página pública e na prévia do link.
 - Login por link mágico: o "Entrar" do cabeçalho abre um diálogo sobre a cena (sem JavaScript, leva a `/entrar`), e no desenvolvimento o link aparece no console. A tela de confirmação mostra o e-mail mascarado (`fulano@example.com` aparece como `fu***@ex***.com`).
 - Card de imagem para redes sociais (story e feed) e imagem de prévia (Open Graph) dos links, no visual escuro do site, com a cena enquadrada pelas peças principais (mesa, cadeira, monitores e gabinete). A prévia do link usa a cena capturada ao salvar; um setup salvo antes disso mostra o card só com o texto.
@@ -89,12 +92,14 @@ Cada peça aponta para um modelo 3D (`modelo_3d_id`, um id do `public/models/man
 
 Peça sem modelo aparece como uma caixa na cor da categoria. Depois de qualquer mudança, `npm test` valida o catálogo inteiro contra o schema.
 
-### Formato do teclado e tipo da cadeira
+### Formato do teclado, tipo da cadeira, classe do monitor e tipo do gabinete
 
-O seed deduz o formato de cada teclado e o tipo de cada cadeira dos dados da base e do nome. Quando erra, corrija pelo id no `overrides.json`:
+O seed deduz o formato de cada teclado, o tipo de cada cadeira, a classe de cada monitor e o tipo de cada gabinete dos dados da base e do nome. Quando erra, corrija pelo id no `overrides.json`:
 
 - **Teclado:** `{ "specs": { "layout": "tkl" } }`, com `layout` `60`, `65`, `75`, `tkl` ou `full`. O seed troca junto o rótulo (`specs.formato`) e o modelo (`keyboard_<layout>`), a não ser que o próprio override traga outros. O 96% é o `full` com `"formato": "96%"` e usa o `keyboard_full` estreitado. Com `layout: null`, o teclado fica sem formato (rótulo e modelo do completo). Além dessa correção, quem monta o setup escolhe o formato no editor (Auto, 60%, 65%, 75%, TKL, 96%, Completo), gravado no campo opcional `formato` do teclado na cena v2; sem o campo, vale o "Auto" (o formato do catálogo).
 - **Cadeira:** `{ "specs": { "tipo": "ergonomica" } }`, com `tipo` `gamer` ou `ergonomica`. O seed troca junto o modelo (`chair_gaming` ou `chair_ergonomic`), a não ser que o override traga outro. Com `tipo: null`, a cadeira fica sem tipo (modelo gamer).
+- **Monitor:** a proporção sai da resolução (`specs.proporcao`: `16:9`, `21:9`, `32:9`...) e a curvatura do nome (a palavra "Curved", um raio como "1500R") ou de uma tabela fechada de linhas de ultrawide curvo (`src/lib/catalog/monitor-class.ts`). Corrija com `{ "specs": { "curvo": true } }`, `"proporcao"`, `"resolucao"` ou `"tamanho_pol"`: o seed recalcula o modelo (`monitor_27_flat`, `monitor_27_curved`, `monitor_ultrawide_flat`, `monitor_ultrawide_curved` ou `monitor_superwide_curved`) e a escala sobre a tela nominal dele. Todo 32:9 usa o superwide curvo.
+- **Gabinete:** o tipo (`specs.tipo`: `panoramico`, `compacto`, `mini_torre`, `torre_completa`, `torre_media_malha`, `torre_media_vidro` ou `torre_media`) sai do nome cru da base, das placas-mãe que o gabinete aceita e de tabelas fechadas de linhas de produto (`src/lib/catalog/case-type.ts`); a frente (`specs.frente`: `malha`, `vidro`, `solida`, `madeira`) e as ventoinhas frontais (`specs.ventoinhas_frontais`, de 0 a 4) só quando o nome diz. Corrija com `{ "specs": { "tipo": "panoramico" } }`, `"frente"` ou `"ventoinhas_frontais"`: o seed recalcula o modelo (`case_panoramic`, `case_compact`, `case_mini`, `case_full`, `case_mid_mesh`, `case_mid_glass` ou `pc_case_mid`) e as partes (ventoinhas e frente de madeira). Torre média sem pista fica no `pc_case_mid`, como antes.
 
 Cadeira no catálogo é só cadeira de mesa: sofás, futons, poltronas reclináveis, lounge chairs, a cadeira monobloco, pufes e bancos saem com `"excluir": true` no `overrides.json`. Com isso, o catálogo tem 203 cadeiras: 127 gamer, 52 ergonômicas e 24 sem tipo (17 peças excluídas).
 
@@ -103,6 +108,9 @@ Para achar o que corrigir, as varreduras contam as peças por formato ou por tip
 ```bash
 npx tsx scripts/keyboard-layouts.ts
 npx tsx scripts/chair-types.ts
+npx tsx scripts/monitor-classes.ts
+npx tsx scripts/case-types.ts
+npx tsx scripts/catalog-audit.ts   # regera docs/CATALOGO_AUDITORIA.md (precisa da base em .data/opendb)
 ```
 
 Depois de editar, rode `npm run seed:catalog` e `npm test`.
@@ -122,6 +130,8 @@ blender --background --factory-startup --python tools/blender/desk_120.py
 Cada execução grava `public/models/<id>.glb` (glTF com compressão Draco), atualiza a linha do modelo em `public/models/manifest.json` e salva uma prévia em `tools/blender/previews/`. As regras de estilo, as medidas e o contrato com o site (encaixes, partes, cor aplicável) estão em `STYLE_KIT.md`; parâmetros, variantes e o uso dentro de um Blender aberto estão em `tools/blender/README.md`. O site só lê os GLBs e o manifesto: nunca depende do Blender em tempo de execução. O decodificador Draco fica em `public/draco/`, sem CDN.
 
 Nesta rodada entraram os teclados `keyboard_60`, `keyboard_65`, `keyboard_75` e `keyboard_tkl`, o `deskmat` (um GLB só: o mousepad e os desk mats saem dele pela escala), as mesas `desk_140`, `desk_160`, `desk_120_drawers` e `desk_l` e a cadeira `chair_ergonomic`. Todas as mesas seguem o contrato da seção "Rodada 2: contrato das mesas" do `STYLE_KIT.md`: tampo a 0,75 m, os mesmos encaixes `socket_*` com a posição de cada um por mesa, e o espaço do gabinete no chão e o vão das pernas da cadeira livres. O `tools/blender/desk_set.py` monta as cinco mesas e confere que nada se cruza.
+
+Na rodada 3c entraram as famílias de monitor (`monitor_27_curved`, `monitor_ultrawide_flat`, `monitor_ultrawide_curved` e `monitor_superwide_curved`, do mesmo script parametrizado `tools/blender/monitor_27_flat.py`, conferidos juntos pelo `monitor_set.py`) e os gabinetes por tipo (`case_mid_mesh`, `case_mid_glass`, `case_panoramic`, `case_compact`, `case_mini` e `case_full`, do script `tools/blender/pc_case_mid.py` com `--kind`, conferidos nas cinco mesas pelo `case_set.py`). São genéricos, sem marca, e seguem as seções "Rodada 3c" do `STYLE_KIT.md`.
 
 ## Cenas salvas e compatibilidade
 
@@ -215,7 +225,7 @@ O que o navegador não informa não pesa na escolha. `prefers-reduced-motion` n�
 - o schema da cena e a migração da versão 1 (com as montagens guardadas em `src/lib/scene/fixtures/`);
 - a montagem da cena a partir das peças e dos modelos, nas cinco mesas;
 - a expiração dos links;
-- a importação do catálogo, o formato dos teclados, o tipo das cadeiras e os grupos do catálogo;
+- a importação do catálogo, o formato dos teclados, o tipo das cadeiras, a classe dos monitores, o tipo dos gabinetes, o nome legível, os filtros e a busca por características e os grupos do catálogo;
 - o login;
 - salvar e compartilhar;
 - o painel e a lista de peças;
@@ -257,7 +267,7 @@ npx playwright test --project=desktop   # um projeto só
 | `src/components/ui` | Cabeçalho, wordmark, botões, pílulas segmentadas, rodapé com a atribuição, botão do tema e utilidades de interface |
 | `src/lib/scene` | Schema Zod da cena e migração da v1, mesas e encaixes, montagem da cena a partir das peças, luz e níveis de qualidade |
 | `src/lib/scene/fixtures` | Montagens de 165 cenas da versão 1, guardadas antes do schema 2 para o teste de compatibilidade |
-| `src/lib/catalog` | Tipos, importação, formato do teclado, tipo da cadeira e `CatalogRepository`; em `display/`, nome curto e grupos do catálogo |
+| `src/lib/catalog` | Tipos, importação, formato do teclado, tipo da cadeira, classe do monitor, tipo do gabinete, auditoria e `CatalogRepository`; em `display/`, nome curto, nome legível sem código de fabricante e grupos do catálogo |
 | `src/lib/setups` | `SetupRepository`, slugs, título, expiração, origem pública dos links e cookie de edição |
 | `src/lib/auth` | Login por link mágico, sessões, e-mail mascarado e `MailSender` |
 | `src/lib/models` | Leitura do manifesto e parâmetros 3D |
@@ -266,7 +276,7 @@ npx playwright test --project=desktop   # um projeto só
 | `src/lib/ui` | Regras da interface: painéis e atalhos, insets do palco, tempos de movimento, medidas |
 | `src/lib/server` | Fábricas dos adaptadores e limpeza dos expirados |
 | `src/store` | Estado no navegador (Zustand): a cena e as preferências de luz e qualidade |
-| `scripts` | Scripts de linha de comando (importação do catálogo, varreduras de teclados e cadeiras, limpeza, vitrines do e2e) |
+| `scripts` | Scripts de linha de comando (importação do catálogo, auditoria do catálogo, varreduras de teclados, cadeiras, monitores e gabinetes, limpeza, vitrines do e2e) |
 | `e2e` | Testes de ponta a ponta (Playwright) e as vitrines que eles abrem |
 | `data/catalog` | Catálogo de peças em JSON e, em `licenca/`, a cópia da licença da base |
 | `public/models` | Modelos GLB e o manifesto |

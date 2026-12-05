@@ -4,7 +4,7 @@ A especificação do produto está em `planejamento.md`. Leia inteira antes de c
 
 ## Escopo desta rodada (rodada 3c)
 
-Estado em 05/12/2026: rodada 3c em andamento (T93 a T101, backlog em `BACKLOG_RODADA3C.md`). A rodada 3a foi entregue (relatório em `RELATORIO_RODADA3A.md`). A 3c roda antes da 3b: a T84 da 3b (ventoinhas RGB na frente do PC) vai usar as famílias de gabinete criadas aqui. As regras de design (tokens de `docs/UI_DIRECTION.md`, fontes locais, sem biblioteca de componentes, acessibilidade) continuam valendo.
+Estado em 05/12/2026: rodada 3c entregue (T93 a T101, backlog em `BACKLOG_RODADA3C.md`, relatório em `RELATORIO_RODADA3C.md`); a próxima é a 3b. A rodada 3a foi entregue (relatório em `RELATORIO_RODADA3A.md`). A 3c rodou antes da 3b: a T84 da 3b (ventoinhas RGB na frente do PC) usa as famílias de gabinete criadas aqui (`case_mid_glass`, `case_panoramic` e `case_full` já têm `part_fan_1..3` em `emissive_rgb`, e `specs.ventoinhas_frontais` vem do catálogo). As regras de design (tokens de `docs/UI_DIRECTION.md`, fontes locais, sem biblioteca de componentes, acessibilidade) continuam valendo.
 
 A rodada 3c é de catálogo e variedade. Resolve duas queixas do dono: nomes de peças confusos (códigos de fabricante como "Sbiipx" no nome) e falta de variedade (gabinetes de tipos diferentes, monitores curvos e ultrawide). As tarefas estão no `BACKLOG.md`, com a ordem e as prioridades do `BACKLOG_RODADA3C.md`:
 

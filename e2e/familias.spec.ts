@@ -1,0 +1,64 @@
+import type { Page, Request } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { partsList, pickProduct, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
+
+/** Ultrawide curvo de 34" 3440x1440 do catálogo (`monitor_ultrawide_curved`). */
+const ULTRAWIDE_CURVED = {
+  marker: "Adicionar monitor",
+  card: "Monitor",
+  chooser: "Escolher monitor",
+  query: "34HC5CUR",
+};
+
+/** Gabinete panorâmico do catálogo (`case_panoramic`). */
+const PANORAMIC_CASE = {
+  marker: "Adicionar PC",
+  card: "Gabinete",
+  chooser: "Escolher gabinete",
+  query: "Y60",
+};
+
+/** O próximo pedido do GLB de um modelo do manifesto (o arquivo tem o nome do id). */
+function modelRequest(page: Page, id: string): Promise<Request> {
+  return page.waitForRequest((request) => new URL(request.url()).pathname.endsWith(`/${id}.glb`), {
+    timeout: 60_000,
+  });
+}
+
+test.describe("famílias de monitor e gabinete", () => {
+  test("ultrawide curvo e gabinete panorâmico chegam à cena e ao link salvo", async ({ page, context }) => {
+    test.setTimeout(180_000);
+    await page.goto("/");
+    await waitForSceneDrawn(page);
+
+    const monitorModel = modelRequest(page, "monitor_ultrawide_curved");
+    await pickProduct(page, ULTRAWIDE_CURVED);
+    await monitorModel;
+    const orientation = setupPanel(page).getByRole("group", { name: "Orientação do monitor" });
+    await expect(orientation.getByRole("radio", { name: "Paisagem" })).toBeChecked();
+    await expect(orientation.getByRole("radio", { name: "Retrato" })).toHaveAttribute("aria-disabled", "true");
+
+    const caseModel = modelRequest(page, "case_panoramic");
+    await pickProduct(page, PANORAMIC_CASE);
+    await caseModel;
+    await waitForSceneDrawn(page);
+
+    await saveSetup(page);
+    await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
+
+    // O link numa aba nova, sem os modelos na memória da página: a cena pede os
+    // mesmos modelos de família e a lista traz as duas peças.
+    const viewer = await context.newPage();
+    const models = Promise.all([
+      modelRequest(viewer, "monitor_ultrawide_curved"),
+      modelRequest(viewer, "case_panoramic"),
+    ]);
+    await viewer.goto(page.url());
+    await models;
+    await waitForSceneDrawn(viewer);
+    const parts = (await partsList(viewer)).join("\n");
+    expect(parts).toContain("34HC5CUR");
+    expect(parts).toContain("HYTE Y60");
+    await viewer.close();
+  });
+});
