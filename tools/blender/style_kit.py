@@ -57,6 +57,8 @@ COORDENADAS
     site (x, y, z)    -> Blender (x, -z, y)
     Blender (x, y, z) -> site (x, z, -y)
     Origem no centro da base do objeto, no chão (z = 0 no Blender).
+    Hierarquia só em modelos com juntas (braço de monitor): cada filho com a origem no
+    pivô, posição relativa ao pai e sem rotação (apply_transforms).
 
 CENA DE TRABALHO
     Os modelos são montados só na cena "setupscape_build", que o kit cria, torna
@@ -169,6 +171,7 @@ CATEGORIES = (
     "plant",
     "poster",
     "deskmat",
+    "monitor_arm",
 )
 
 # Orçamento de triângulos do STYLE_KIT. publish() recusa categoria sem limite aqui.
@@ -186,6 +189,7 @@ TRIANGLE_BUDGET = {
     "plant": 1500,
     "poster": 500,
     "deskmat": 300,
+    "monitor_arm": 1500,  # braço simples (rodada 3b); o duplo tem limite próprio
 }
 # Modelos com limite próprio, acima do da categoria (STYLE_KIT). O de um modelo-base vale
 # também para as variantes dele; uma variante com limite próprio aqui usa o dela.
@@ -195,6 +199,7 @@ MODEL_BUDGET = {
     "chair_ergonomic": 5500,
     "case_panoramic": 4500,  # variantes de pc_case_mid (STYLE_KIT, "Rodada 3c: gabinetes por tipo")
     "case_full": 5000,
+    "monitor_arm_double": 2500,  # variante de monitor_arm.py (STYLE_KIT, "Rodada 3b: braço de monitor")
 }
 
 # Ids planejados no STYLE_KIT ("Contrato com o site" e "Rodada 2: modelos novos"): cada um
@@ -223,6 +228,7 @@ PLANNED_IDS = (
     "plant_small",
     "poster_frame",
     "deskmat",
+    "monitor_arm_single",  # modelo-base de monitor_arm.py (rodada 3b)
 )
 
 SNAKE_CASE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
@@ -959,11 +965,33 @@ def socket(name: str, site_position: Sequence[float], scene: bpy.types.Scene, si
 # ---------------------------------------------------------------------------
 
 
+def _is_identity(matrix: Matrix) -> bool:
+    return all(abs(matrix[i][j] - (1.0 if i == j else 0.0)) < 1e-9 for i in range(4) for j in range(4))
+
+
+def _is_translation(matrix: Matrix) -> bool:
+    return _is_identity(matrix.to_3x3().to_4x4())
+
+
 def apply_transforms(objects: Iterable[bpy.types.Object]) -> None:
-    """Grava posição, rotação e escala na malha (empties guardam só a posição)."""
+    """Grava posição, rotação e escala na malha (empties guardam só a posição).
+
+    Hierarquia (só em modelos com juntas que o site posa, como o braço de monitor): o
+    filho guarda a posição relativa ao pai, que é o pivô da junta e vira a translação do
+    nó no glTF, sem rotação nem escala. O pai precisa estar no modelo, e a raiz de uma
+    hierarquia fica na origem, sem rotação nem escala. Objeto sem pai nem filhos: como antes.
+    """
+    objects = list(objects)
+    exported = set(objects)
     for obj in objects:
         if obj.parent is not None:
-            raise RuntimeError(f"{obj.name}: o kit não usa hierarquia, deixe o objeto sem pai")
+            if obj.parent not in exported:
+                raise RuntimeError(f"{obj.name}: o pai {obj.parent.name!r} não faz parte do modelo")
+            if not (_is_identity(obj.matrix_parent_inverse) and _is_translation(obj.matrix_basis)):
+                raise RuntimeError(f"{obj.name}: filho de hierarquia só com posição (pivô), sem rotação nem escala")
+            continue
+        if obj.children and not _is_identity(obj.matrix_basis):
+            raise RuntimeError(f"{obj.name}: raiz de hierarquia precisa ficar na origem, sem rotação nem escala")
         if obj.type == "MESH":
             obj.data.transform(obj.matrix_basis)
             obj.matrix_basis = Matrix.Identity(4)

@@ -782,6 +782,47 @@
       "sockets": [
         "socket_gpu"
       ]
+    },
+    {
+      "id": "monitor_arm_single",
+      "file": "monitor_arm_single.glb",
+      "category": "monitor_arm",
+      "triangles": 778,
+      "size_kb": 9.6,
+      "dimensions_m": {
+        "x": 0.11,
+        "y": 0.568,
+        "z": 0.603
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": [
+        "socket_vesa_1"
+      ]
+    },
+    {
+      "id": "monitor_arm_double",
+      "file": "monitor_arm_double.glb",
+      "category": "monitor_arm",
+      "triangles": 1180,
+      "size_kb": 15.3,
+      "dimensions_m": {
+        "x": 0.11,
+        "y": 0.568,
+        "z": 0.603
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": [
+        "socket_vesa_1",
+        "socket_vesa_2"
+      ]
     }
   ]
 }

@@ -7,6 +7,7 @@
     "case_mini": "pc_case_mid",
     "case_panoramic": "pc_case_mid",
     "monitor_27_curved": "monitor_27_flat",
+    "monitor_arm_double": "monitor_arm_single",
     "monitor_superwide_curved": "monitor_27_flat",
     "monitor_ultrawide_curved": "monitor_27_flat",
     "monitor_ultrawide_flat": "monitor_27_flat"

@@ -18,6 +18,7 @@ export const MODEL_CATEGORIES = [
   "lamp",
   "plant",
   "poster",
+  "monitor_arm",
 ] as const;
 
 export type ModelCategory = (typeof MODEL_CATEGORIES)[number];
