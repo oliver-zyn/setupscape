@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { Ref } from "react";
+import { ButtonLink } from "@/components/ui/Button";
 import styles from "./AuthForm.module.css";
 
 interface ExpiredLinkNoticeProps {
@@ -12,9 +12,9 @@ export function ExpiredLinkNotice({ ref }: ExpiredLinkNoticeProps) {
   return (
     <div ref={ref} tabIndex={-1} className={styles.notice} role="alert">
       <p>Este link de acesso venceu, já foi usado ou está incompleto.</p>
-      <p>
-        <Link href="/entrar">Pedir um link novo</Link>
-      </p>
+      <ButtonLink href="/entrar" variant="primary">
+        Pedir um link novo
+      </ButtonLink>
     </div>
   );
 }

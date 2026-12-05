@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { HIDDEN_PART, maskEmail } from "./mask-email";
+import {
+  HIDDEN_PART,
+  SPOKEN_HIDDEN_EMAIL,
+  SPOKEN_HIDDEN_PART,
+  maskEmail,
+  spokenMaskedEmail,
+} from "./mask-email";
 
 describe("maskEmail", () => {
   it.each([
@@ -213,5 +219,54 @@ describe("maskEmail: varredura", () => {
     }
     // A varredura precisa ter olhado e-mails de verdade, não só descartes.
     expect(checked).toBeGreaterThan(2000);
+  });
+});
+
+describe("spokenMaskedEmail: o e-mail mascarado para o leitor de tela", () => {
+  it.each([
+    ["fu***@ex***.com", "f u, parte oculta, arroba e x, parte oculta, ponto com"],
+    ["jo***@ma***.com.br", "j o, parte oculta, arroba m a, parte oculta, ponto com ponto br"],
+    ["fu***@bb***.co.uk", "f u, parte oculta, arroba b b, parte oculta, ponto co ponto uk"],
+    ["e2***@ex***.test", "e 2, parte oculta, arroba e x, parte oculta, ponto test"],
+  ])("comum: %s vira \"%s\"", (masked, spoken) => {
+    expect(spokenMaskedEmail(masked)).toBe(spoken);
+  });
+
+  it.each([
+    ["usuário de 1 letra", "***@ex***.com", "parte oculta, arroba e x, parte oculta, ponto com"],
+    ["domínio de 1 letra", "do***@***.io", "d o, parte oculta, arroba parte oculta, ponto io"],
+    ["ponto no começo do usuário", "j.***@ex***.com", "j ponto, parte oculta, arroba e x, parte oculta, ponto com"],
+    ["mais no usuário", "+t***@ex***.com", "mais t, parte oculta, arroba e x, parte oculta, ponto com"],
+    ["hífen no domínio", "fu***@a-***.com", "f u, parte oculta, arroba a hífen, parte oculta, ponto com"],
+    ["sublinhado e apóstrofo", "_'***@ex***.com", "sublinhado apóstrofo, parte oculta, arroba e x, parte oculta, ponto com"],
+  ])("%s: %s vira \"%s\"", (_, masked, spoken) => {
+    expect(spokenMaskedEmail(masked)).toBe(spoken);
+  });
+
+  it("nada à mostra: diz que o endereço está oculto, sem ler asteriscos", () => {
+    expect(spokenMaskedEmail(HIDDEN_PART)).toBe(SPOKEN_HIDDEN_EMAIL);
+    expect(spokenMaskedEmail(maskEmail("não é e-mail"))).toBe(SPOKEN_HIDDEN_EMAIL);
+  });
+
+  it("nunca lê asterisco nem cola o pedaço visível numa palavra", () => {
+    const random = seeded(58);
+    let checked = 0;
+    for (let i = 0; i < 500; i += 1) {
+      const user = word(random, USER_CHARS, 1, 16);
+      const domain = word(random, LABEL_CHARS.replace("-", ""), 1, 10);
+      const masked = maskEmail(`${user}@${domain}.${pick(random, TLDS)}`);
+      if (masked === HIDDEN_PART) continue;
+      checked += 1;
+      const spoken = spokenMaskedEmail(masked);
+      expect(spoken).not.toContain("*");
+      expect(spoken.match(new RegExp(SPOKEN_HIDDEN_PART, "g"))).toHaveLength(2);
+      expect(spoken).toContain(", arroba ");
+      // Antes de cada "parte oculta", só letras soltas ou sinais por extenso.
+      const [userSide = ""] = spoken.split(", arroba ");
+      for (const token of userSide.replace(SPOKEN_HIDDEN_PART, "").split(/[\s,]+/).filter(Boolean)) {
+        expect(token.length === 1 || ["ponto", "mais", "hífen", "sublinhado", "apóstrofo"].includes(token)).toBe(true);
+      }
+    }
+    expect(checked).toBeGreaterThan(200);
   });
 });

@@ -41,3 +41,56 @@ export function maskEmail(email: string): string {
   const at = normalized.lastIndexOf("@");
   return `${keepStart(normalized.slice(0, at))}@${maskDomain(normalized.slice(at + 1))}`;
 }
+
+/** O que o leitor de tela ouve no lugar do `***`. */
+export const SPOKEN_HIDDEN_PART = "parte oculta";
+
+/** Quando nada do e-mail fica à mostra (texto que não era e-mail). */
+export const SPOKEN_HIDDEN_EMAIL = "endereço oculto";
+
+/** Os sinais que um e-mail aceito pode ter, ditos por extenso: o leitor de tela pula pontuação. */
+const SPOKEN_SIGNS: Readonly<Record<string, string>> = {
+  ".": "ponto",
+  "+": "mais",
+  "-": "hífen",
+  _: "sublinhado",
+  "'": "apóstrofo",
+};
+
+/** Letra por letra ("fu" vira "f u"): o pedaço de um nome lido como palavra não se entende. */
+function spell(text: string): string {
+  return [...text].map((char) => SPOKEN_SIGNS[char] ?? char).join(" ");
+}
+
+/** O TLD à mostra (".com.br") lido como palavras: "ponto com ponto br". */
+function speakSuffix(suffix: string): string {
+  return suffix
+    .split(".")
+    .filter(Boolean)
+    .map((label) => `${SPOKEN_SIGNS["."]} ${label}`)
+    .join(" ");
+}
+
+/** Um lado do `@`: o começo soletrado, a parte oculta e o que vem depois dela. */
+function speakSide(side: string): string {
+  const hidden = side.indexOf(HIDDEN_PART);
+  if (hidden < 0) return spell(side);
+  const start = side.slice(0, hidden);
+  const rest = side.slice(hidden + HIDDEN_PART.length);
+  return [start ? spell(start) : null, SPOKEN_HIDDEN_PART, rest ? speakSuffix(rest) : null]
+    .filter((part) => part !== null)
+    .join(", ");
+}
+
+/**
+ * O e-mail mascarado (de `maskEmail`) como o leitor de tela deve ler, já que
+ * "fu***@ex***.com" sai como "fu asterisco asterisco…" ou com o pedaço lido
+ * como palavra: `fu***@ex***.com.br` vira "f u, parte oculta, arroba e x,
+ * parte oculta, ponto com ponto br". Só usa o texto já mascarado: o e-mail
+ * inteiro nunca chega aqui. O `***` sozinho vira "endereço oculto".
+ */
+export function spokenMaskedEmail(masked: string): string {
+  const at = masked.lastIndexOf("@");
+  if (masked === HIDDEN_PART || at < 0) return SPOKEN_HIDDEN_EMAIL;
+  return `${speakSide(masked.slice(0, at))}, arroba ${speakSide(masked.slice(at + 1))}`;
+}

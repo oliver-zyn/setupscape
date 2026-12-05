@@ -10,10 +10,14 @@ export interface LoginRequestState {
 
 export const INITIAL_LOGIN_REQUEST_STATE: LoginRequestState = { status: "idle", email: "" };
 
-export const LOGIN_REQUEST_MESSAGES: Record<Exclude<LoginRequestStatus, "idle">, string> = {
-  accepted:
-    "Se o e-mail for válido, mandamos um link de acesso. Ele vale por 15 minutos. " +
-    "Não chegou? Espere um minuto e peça de novo.",
+/**
+ * Depois de "Mandamos o link para fu***@…": quanto tempo ele vale e o que
+ * fazer se não chegar (o limite de pedidos também responde "mandamos").
+ */
+export const LOGIN_SENT_HINT = "Ele vale por 15 minutos. Não chegou? Espere um minuto e peça de novo.";
+
+/** Erros do pedido: o que houve e o que fazer, sem pedir desculpa. */
+export const LOGIN_REQUEST_ERRORS: Record<Exclude<LoginRequestStatus, "idle" | "accepted">, string> = {
   invalid_email: "Digite um e-mail válido, como nome@exemplo.com.",
   send_failed: "Não deu para enviar o link agora. Tente de novo em instantes.",
 };

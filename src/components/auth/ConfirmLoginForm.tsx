@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth/login-form";
 import styles from "./AuthForm.module.css";
 import { ExpiredLinkNotice } from "./ExpiredLinkNotice";
+import { MaskedEmail } from "./MaskedEmail";
 
 interface ConfirmLoginFormProps {
   token: string;
@@ -59,7 +60,11 @@ export function ConfirmLoginForm({ token, maskedEmail, offerClaim }: ConfirmLogi
   return (
     <>
       <p className={styles.lead}>
-        Você vai entrar como <strong>{maskedEmail}</strong> neste navegador.
+        Você vai entrar como{" "}
+        <strong>
+          <MaskedEmail value={maskedEmail} />
+        </strong>{" "}
+        neste navegador.
       </p>
       <p className={styles.message}>
         Não é o seu e-mail? Não entre por este link:{" "}
@@ -74,11 +79,16 @@ export function ConfirmLoginForm({ token, maskedEmail, offerClaim }: ConfirmLogi
         {offerClaim ? (
           <ClaimChoice titleId={claimTitleId} maskedEmail={maskedEmail} pending={pending} />
         ) : (
-          <Button type="submit" variant="primary" loading={pending} loadingText="Entrando...">
+          <Button
+            type="submit"
+            variant="primary"
+            loading={pending}
+            loadingText="Entrando..."
+          >
             Entrar
           </Button>
         )}
-        <p role="alert" className={styles.message}>
+        <p role="alert" className={styles.alert}>
           {state.status === "refused" ? CONFIRM_LOGIN_REFUSED_MESSAGE : ""}
         </p>
       </form>
@@ -100,35 +110,37 @@ interface ClaimChoiceProps {
 function ClaimChoice({ titleId, maskedEmail, pending }: ClaimChoiceProps) {
   const [claiming, setClaiming] = useState(false);
   return (
-    <>
+    <div className={styles.choices}>
       <h2 id={titleId} className={styles.question}>
-        Guardar este setup na conta {maskedEmail}?
+        Guardar este setup na conta <MaskedEmail value={maskedEmail} suffix="?" />
       </h2>
       <p className={styles.message}>
         Este navegador salvou o setup sem conta. Guardado na conta, o link não expira.
       </p>
-      <Button
-        type="submit"
-        variant="primary"
-        name={CLAIM_SETUP_FIELD}
-        value={CLAIM_SETUP_VALUE}
-        disabled={pending && !claiming}
-        loading={pending && claiming}
-        loadingText="Entrando..."
-        onClick={() => setClaiming(true)}
-      >
-        Entrar e guardar o setup
-      </Button>
-      <Button
-        type="submit"
-        variant="secondary"
-        disabled={pending && claiming}
-        loading={pending && !claiming}
-        loadingText="Entrando..."
-        onClick={() => setClaiming(false)}
-      >
-        Só entrar
-      </Button>
-    </>
+      <div className={styles.answers}>
+        <Button
+          type="submit"
+          variant="primary"
+          name={CLAIM_SETUP_FIELD}
+          value={CLAIM_SETUP_VALUE}
+          disabled={pending && !claiming}
+          loading={pending && claiming}
+          loadingText="Entrando..."
+          onClick={() => setClaiming(true)}
+        >
+          Entrar e guardar o setup
+        </Button>
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={pending && claiming}
+          loading={pending && !claiming}
+          loadingText="Entrando..."
+          onClick={() => setClaiming(false)}
+        >
+          Só entrar
+        </Button>
+      </div>
+    </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   type ConfirmLoginState,
 } from "@/lib/auth/login-form";
 import { ConfirmLoginForm } from "./ConfirmLoginForm";
+import { SPACE_BEFORE_PUNCTUATION, heardText } from "./heard-text";
 
 /** Estado que a action devolveu (null: o estado inicial de verdade). */
 const actionResult = vi.hoisted(() => ({ state: null as ConfirmLoginState | null }));
@@ -26,6 +27,15 @@ afterEach(() => {
 
 const TOKEN = "t".repeat(43);
 
+/** O e-mail mascarado: na tela (escondido do leitor de tela) e o texto que ele lê no lugar, com a pontuação dentro. */
+function masked(suffix = ""): string {
+  const end = suffix.replace(/[?.]/g, "\\$&");
+  return (
+    String.raw`<span[^>]*><span aria-hidden="true">at\*\*\*@ex\*\*\*\.com\.br${end}</span>` +
+    String.raw`<span class="[^"]*">a t, parte oculta, arroba e x, parte oculta, ponto com ponto br${end}</span></span>`
+  );
+}
+
 function render(offerClaim: boolean): string {
   return renderToStaticMarkup(
     <ConfirmLoginForm token={TOKEN} maskedEmail="at***@ex***.com.br" offerClaim={offerClaim} />,
@@ -43,7 +53,9 @@ function buttons(html: string): { attributes: string; text: string }[] {
 describe("ConfirmLoginForm", () => {
   it("sem setup para guardar: um botão Entrar, que não manda o campo de guardar", () => {
     const html = render(false);
-    expect(html).toContain("Você vai entrar como <strong>at***@ex***.com.br</strong>");
+    expect(html).toMatch(
+      new RegExp(`Você vai entrar como <strong>${masked()}</strong> neste navegador\\.`),
+    );
     expect(html).toContain(`<input type="hidden" name="token" value="${TOKEN}"/>`);
     expect(buttons(html).map((button) => button.text)).toEqual(["Entrar"]);
     expect(html).not.toContain(`name="${CLAIM_SETUP_FIELD}"`);
@@ -53,9 +65,9 @@ describe("ConfirmLoginForm", () => {
 
   it("com o setup salvo aqui: a pergunta com a conta mascarada dá nome ao formulário, e um botão para cada resposta", () => {
     const html = render(true);
-    const title = /<h2 id="([^"]+)"[^>]*>Guardar este setup na conta at\*\*\*@ex\*\*\*\.com\.br\?<\/h2>/.exec(
-      html,
-    );
+    const title = new RegExp(
+      `<h2 id="([^"]+)"[^>]*>Guardar este setup na conta ${masked("?")}</h2>`,
+    ).exec(html);
     expect(title).not.toBeNull();
     expect(html).toMatch(new RegExp(`<form[^>]*aria-labelledby="${title?.[1]}"`));
 
@@ -84,6 +96,20 @@ describe("ConfirmLoginForm", () => {
       expect(html).toContain(`<input type="hidden" name="token" value="${TOKEN}"/>`);
     },
   );
+
+  it("o leitor de tela ouve o nome do formulário e a conta sem espaço antes da pontuação", () => {
+    const html = render(true);
+    const title = /<h2\b[^>]*>(.*?)<\/h2>/.exec(html)?.[1] ?? "";
+    expect(heardText(title)).toBe(
+      "Guardar este setup na conta a t, parte oculta, arroba e x, parte oculta, ponto com ponto br?",
+    );
+    const lead = /<p\b[^>]*>(Você vai entrar como .*?)<\/p>/.exec(html)?.[1] ?? "";
+    expect(heardText(lead)).toBe(
+      "Você vai entrar como a t, parte oculta, arroba e x, parte oculta, ponto com ponto br neste navegador.",
+    );
+    expect(heardText(title)).not.toMatch(SPACE_BEFORE_PUNCTUATION);
+    expect(heardText(lead)).not.toMatch(SPACE_BEFORE_PUNCTUATION);
+  });
 
   it("antes de qualquer envio, o alerta fica vazio", () => {
     expect(render(true)).not.toContain(CONFIRM_LOGIN_REFUSED_MESSAGE);

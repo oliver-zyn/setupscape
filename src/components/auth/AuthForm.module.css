@@ -1,51 +1,273 @@
-.form {
+/*
+ * O login: o diálogo do cabeçalho e as páginas de /entrar (veja "Login" em
+ * `docs/UI_DIRECTION.md`). A mesma superfície nos dois: elevada, raio do
+ * diálogo, sombra, até `--dialog-width`, texto alinhado à esquerda.
+ */
+
+/*
+ * /entrar e /entrar/confirmar: o diálogo sobre o fundo da janela, com a
+ * vinheta do palco, na mesma altura em que ele abre por cima da cena.
+ */
+.screen {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--space-3xl) var(--space-l);
+}
+
+.screen::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(farthest-corner at 50% 45%, transparent 35%, var(--color-vignette));
+  pointer-events: none;
+}
+
+.surface {
+  width: min(var(--dialog-width), 100%);
+  border: none;
+  border-radius: var(--radius-dialog);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+}
+
+/*
+ * O diálogo do cabeçalho sobre a cena escurecida, preso pelo alto (logo
+ * abaixo do cabeçalho): cresce para baixo com o estado, sem pular, e o
+ * teclado do celular não o cobre. Sem recheio próprio: o conteúdo o preenche
+ * inteiro, então só o clique no véu tem o `<dialog>` como alvo. Entra
+ * subindo `--shift` em `--dur-base`; com menos movimento, direto.
+ */
+.dialog {
+  --dialog-top: calc(var(--header-height) + var(--space-3xl));
+
+  width: min(var(--dialog-width), calc(100% - 2 * var(--space-l)));
+  max-width: none;
+  max-height: calc(100dvh - var(--dialog-top) - var(--space-l));
+  margin: var(--dialog-top) auto auto;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dialog[open] {
+  animation: dialog-in var(--dur-base) var(--ease-out);
+}
+
+.dialog::backdrop {
+  background: var(--color-scrim);
+  animation: scrim-in var(--dur-base) var(--ease-standard);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--shift);
+  }
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.sheet {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  padding: var(--space-xl);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  text-align: start;
+}
+
+/* Título e, no diálogo, o "Fechar" no canto. */
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+
+.title {
+  font-size: var(--text-lead);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+
+/* O "Fechar" encosta no canto, com o ícone alinhado ao recheio do diálogo. */
+.close {
+  margin: calc(-1 * var(--space-s)) calc(-1 * var(--space-s)) 0 0;
 }
 
 .lead {
+  margin-top: var(--space-s);
   color: var(--color-text-muted);
+  text-wrap: pretty;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  margin-top: var(--space-xl);
+}
+
+/*
+ * Estado e alerta vazios até acontecer: fora do fluxo (sem o espaço do
+ * `gap`), mas sempre na página, para a mensagem nova ser anunciada.
+ */
+.status:empty,
+.alert:empty {
+  position: absolute;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.label {
+  font-size: var(--text-ui);
+  font-weight: 550;
+  line-height: var(--leading-ui);
+}
+
+/* Campo: fundo do hover e contorno forte; no foco, o contorno e o anel no acento. */
+.input {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 var(--space-m);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
+  color: var(--color-text);
+  font: inherit;
+  /* 16 px: no celular, um campo menor faz o navegador ampliar a página no foco. */
+  font-size: var(--text-body);
+  transition:
+    border-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.input:hover {
+  border-color: var(--color-text-muted);
+}
+
+.input:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--color-error);
+}
+
+.error {
+  color: var(--color-error);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  text-wrap: pretty;
+}
+
+.status {
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+}
+
+/* O visto na cor de confirmação, e o texto ao lado dele. */
+.sent {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-s);
+  overflow-wrap: anywhere;
+}
+
+.sentIcon {
+  flex: none;
+  margin-top: var(--space-2xs);
+  color: var(--color-success);
+}
+
+.sentText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.hint {
+  color: var(--color-text-muted);
+  text-wrap: pretty;
+}
+
+/* Um e-mail longo quebra onde precisar, sem passar da borda do diálogo. */
+.maskedEmail {
+  overflow-wrap: anywhere;
+}
+
+/* /entrar/confirmar: a conta do link, o aviso e as respostas. */
+.message {
+  margin-top: var(--space-s);
+  color: var(--color-text-muted);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  text-wrap: pretty;
+}
+
+/* A pergunta de guardar o setup: no corpo do texto, só em negrito. */
+.question {
+  font-size: var(--text-body);
+  font-weight: 650;
+  line-height: var(--leading-ui);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.choices > .message {
+  margin-top: 0;
+}
+
+/* Uma resposta por linha, na largura do diálogo. */
+.answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  margin-top: var(--space-s);
+}
+
+/* Recusado: o pedido não veio de uma página do site. */
+.alert {
+  color: var(--color-error);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
   text-wrap: pretty;
 }
 
 .notice {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-l);
+  margin-top: var(--space-s);
   text-wrap: pretty;
 }
 
-.label {
-  font-size: var(--text-ui);
-  font-weight: 600;
-}
-
-/* O mesmo campo da busca de peças, com folga antes do botão. */
-.input {
-  min-height: var(--control-height);
-  margin-bottom: var(--space-2);
-  padding: var(--space-2) 0.75rem;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-small);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-}
-
-/* A pergunta de guardar o setup: no corpo do texto, só em negrito. */
-.question {
-  font-size: var(--text-body);
-  font-weight: 600;
-  text-wrap: pretty;
-  overflow-wrap: anywhere;
-}
-
-.message {
-  color: var(--color-text-muted);
-  font-size: var(--text-ui);
-}
-
-.message:empty {
-  display: none;
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

@@ -1,19 +1,54 @@
 import { randomBytes } from "node:crypto";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { readMagicLink } from "./helpers";
+
+/** Título do login (diálogo e /entrar), que dá nome ao diálogo e à região da página. */
+const LOGIN_TITLE = "Entre e guarde a sua mesa";
 
 /** E-mail novo a cada teste, num domínio reservado para testes (RFC 2606): nada sai do computador. */
 function uniqueEmail(prefix: string): string {
   return `${prefix}-${randomBytes(6).toString("hex")}@example.test`;
 }
 
-/** Pede o link na tela de /entrar já aberta e devolve o caminho do link (com o token). */
-async function requestMagicLink(page: Page, email: string): Promise<string> {
-  const form = page.getByRole("region", { name: "Entrar" });
-  await form.getByLabel("E-mail").fill(email);
-  await form.getByRole("button", { name: "Enviar link" }).click();
-  await expect(form.getByRole("status")).toHaveText(/^Se o e-mail for válido, mandamos um link de acesso\./);
+/**
+ * O e-mail mascarado como o leitor de tela ouve: o começo soletrado e as
+ * partes ocultas ditas ("do-…@example.test" vira "d o, parte oculta, …").
+ */
+function spokenMask(email: string): string {
+  const [first = "", second = ""] = email;
+  return `${first} ${second}, parte oculta, arroba e x, parte oculta, ponto test`;
+}
+
+/** O que o leitor de tela lê de um trecho da página (sem o que está em aria-hidden). */
+function heard(locator: Locator): Promise<string> {
+  return locator.ariaSnapshot();
+}
+
+/** "Você vai entrar como …": a conta do link, para o leitor de tela, sem asteriscos. */
+async function expectHeardAccount(main: Locator, email: string): Promise<void> {
+  const spoken = await heard(main);
+  expect(spoken).toMatch(/^\s*- text: Você vai entrar como$/m);
+  expect(spoken.split("\n").map((line) => line.trim())).toContain(`- strong: ${spokenMask(email)}`);
+  expect(spoken).not.toContain("***");
+}
+
+/**
+ * Pede o link no formulário de login (diálogo ou página /entrar), confere o
+ * estado "enviado" com o e-mail mascarado e devolve o caminho do link (com o
+ * token) da caixa de saída de desenvolvimento.
+ */
+async function requestMagicLink(login: Locator, email: string): Promise<string> {
+  await login.getByLabel("E-mail").fill(email);
+  await login.getByRole("button", { name: "Enviar link" }).click();
+  const status = login.getByRole("status");
+  // Na tela, o e-mail mascarado; o leitor de tela ouve o texto falado no lugar dele.
+  await expect(status).toContainText("Mandamos o link para");
+  await expect(status.getByText(`${email.slice(0, 2)}***@ex***.test.`, { exact: true })).toBeVisible();
+  const spoken = await heard(status);
+  expect(spoken).toContain(`Mandamos o link para ${spokenMask(email)}.`);
+  expect(spoken).not.toContain("***");
+  await expect(login.getByRole("button", { name: "Enviar de novo" })).toBeVisible();
 
   let link: string | null = null;
   await expect
@@ -43,25 +78,127 @@ function accountNav(page: Page) {
   return page.getByRole("navigation", { name: "Conta" });
 }
 
-test.describe("login por link mágico", () => {
-  test("pede o link, abre o link da caixa de saída de desenvolvimento e entra", async ({ page }) => {
-    const email = uniqueEmail("e2e");
-    await page.goto("/entrar");
-    const confirmPath = await requestMagicLink(page, email);
+function loginLink(page: Page) {
+  return accountNav(page).getByRole("link", { name: "Entrar" });
+}
 
-    await page.goto(confirmPath);
-    await expect(page.getByRole("heading", { name: "Confirmar acesso", level: 1 })).toBeVisible();
-    const main = page.getByRole("main");
-    await expect(main).toContainText("Você vai entrar como");
-    await expect(main).not.toContainText(email);
-    await expect(main.getByRole("button", { name: "Só entrar" })).toHaveCount(0);
+function loginDialog(page: Page) {
+  return page.getByRole("dialog", { name: LOGIN_TITLE });
+}
 
-    await main.getByRole("button", { name: "Entrar", exact: true }).click();
-    await page.waitForURL((url) => url.pathname === "/");
-    const account = accountNav(page);
-    await expect(account.getByRole("button", { name: "Sair" })).toBeVisible();
-    await expect(account).toContainText(email);
-    await expect(account.getByRole("link", { name: "Entrar" })).toHaveCount(0);
+/** Espera o React assumir o elemento: antes disso, o clique no "Entrar" navegaria para /entrar. */
+async function waitForHydration(locator: Locator): Promise<void> {
+  await expect
+    .poll(() => locator.evaluate((element) => Object.keys(element).some((key) => key.startsWith("__reactProps$"))), {
+      message: "o cabeçalho não ficou interativo",
+      timeout: 45_000,
+    })
+    .toBe(true);
+}
+
+/** Abre o diálogo pelo "Entrar" do cabeçalho, sem sair da página. */
+async function openLoginDialog(page: Page): Promise<Locator> {
+  const before = page.url();
+  await waitForHydration(loginLink(page));
+  await loginLink(page).click();
+  const dialog = loginDialog(page);
+  await expect(dialog).toBeVisible();
+  expect(page.url()).toBe(before);
+  return dialog;
+}
+
+/** Abre o link do e-mail, confirma só com "Entrar" e espera voltar para `returnTo`. */
+async function confirmAndReturn(page: Page, confirmPath: string, email: string, returnTo: string) {
+  await page.goto(confirmPath);
+  await expect(page.getByRole("heading", { name: "Confirmar acesso", level: 1 })).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main).not.toContainText(email);
+  await expectHeardAccount(main, email);
+  await expect(main.getByRole("button", { name: "Só entrar" })).toHaveCount(0);
+  await main.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.waitForURL((url) => `${url.pathname}${url.search}` === returnTo);
+  const account = accountNav(page);
+  await expect(account.getByRole("button", { name: "Sair" })).toBeVisible();
+  await expect(account).toContainText(email);
+  await expect(account.getByRole("link", { name: "Entrar" })).toHaveCount(0);
+}
+
+test.describe("login sem JavaScript, pela rota /entrar", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("o Entrar do setup leva a /entrar com o retorno; o link e a confirmação funcionam e voltam ao setup", async ({ page }) => {
+    await page.goto("/s/Vitrine002");
+    await loginLink(page).click();
+    await page.waitForURL((url) => url.pathname === "/entrar");
+    expect(new URL(page.url()).searchParams.get("voltar")).toBe("/s/Vitrine002");
+
+    const email = uniqueEmail("se");
+    const login = page.getByRole("region", { name: LOGIN_TITLE });
+    await expect(login.getByRole("heading", { level: 1, name: LOGIN_TITLE })).toBeVisible();
+    const confirmPath = await requestMagicLink(login, email);
+    await confirmAndReturn(page, confirmPath, email, "/s/Vitrine002");
+  });
+});
+
+test.describe("login pelo diálogo do cabeçalho", () => {
+  test("no editor: abre por cima sem navegar, prende o foco, fecha com Esc e com o véu, e volta para o editor", async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.goto("/?base=Vitrine001");
+    const href = await loginLink(page).getAttribute("href");
+    expect(href && new URL(href, "http://site.test").searchParams.get("voltar")).toBe("/?base=Vitrine001");
+
+    let dialog = await openLoginDialog(page);
+    const field = dialog.getByLabel("E-mail");
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(loginLink(page)).toBeFocused();
+
+    // O véu (fora do diálogo) fecha; dentro, não.
+    dialog = await openLoginDialog(page);
+    await dialog.getByRole("heading", { name: LOGIN_TITLE }).click();
+    await expect(dialog).toBeVisible();
+    const viewport = page.viewportSize()!;
+    await page.mouse.click(viewport.width - 8, viewport.height - 8);
+    await expect(dialog).toBeHidden();
+    await expect(loginLink(page)).toBeFocused();
+
+    // O foco não sai do diálogo: depois do último controle, volta ao primeiro.
+    dialog = await openLoginDialog(page);
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByRole("button", { name: "Enviar link" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(dialog.getByRole("button", { name: "Fechar" })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(dialog.getByRole("button", { name: "Enviar link" })).toBeFocused();
+
+    // E-mail recusado: a mensagem diz o que fazer e fica presa ao campo.
+    await field.fill("fulano@localhost");
+    await dialog.getByRole("button", { name: "Enviar link" }).click();
+    const error = dialog.getByRole("alert");
+    await expect(error).toHaveText("Digite um e-mail válido, como nome@exemplo.com.");
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await expect(field).toHaveAccessibleDescription("Digite um e-mail válido, como nome@exemplo.com.");
+    await expect(field).toBeFocused();
+
+    const email = uniqueEmail("ed");
+    const confirmPath = await requestMagicLink(dialog, email);
+    await expect(error).toHaveCount(0);
+    await expect(field).not.toHaveAttribute("aria-invalid", "true");
+    await dialog.getByRole("button", { name: "Fechar" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(loginLink(page)).toBeFocused();
+
+    await confirmAndReturn(page, confirmPath, email, "/?base=Vitrine001");
+  });
+
+  test("no link do setup: pede o link pelo diálogo e volta para o setup", async ({ page }) => {
+    await page.goto("/s/Vitrine002");
+    const dialog = await openLoginDialog(page);
+    const email = uniqueEmail("sd");
+    const confirmPath = await requestMagicLink(dialog, email);
+    await confirmAndReturn(page, confirmPath, email, "/s/Vitrine002");
   });
 });
 
@@ -73,10 +210,11 @@ test.describe("guardar na conta o setup salvo sem conta (T57)", () => {
     await page.waitForURL((url) => url.pathname === "/entrar");
 
     const email = uniqueEmail("dono");
-    const confirmPath = await requestMagicLink(page, email);
+    const confirmPath = await requestMagicLink(page.getByRole("region", { name: LOGIN_TITLE }), email);
     await page.goto(confirmPath);
-    const choice = page.getByRole("form", { name: "Guardar este setup na conta do***@ex***.test?" });
+    const choice = page.getByRole("form", { name: `Guardar este setup na conta ${spokenMask(email)}?` });
     await expect(choice).toBeVisible();
+    await expect(choice).toContainText("Guardar este setup na conta do***@ex***.test?");
     await expect(page.getByRole("main")).not.toContainText(email);
     await choice.getByRole("button", { name: "Entrar e guardar o setup" }).click();
 
@@ -103,7 +241,7 @@ test.describe("guardar na conta o setup salvo sem conta (T57)", () => {
     const slug = await saveWithoutAccount(page, "Vitrine001");
     await page.goto("/entrar");
     const email = uniqueEmail("botao");
-    await page.goto(await requestMagicLink(page, email));
+    await page.goto(await requestMagicLink(page.getByRole("region", { name: LOGIN_TITLE }), email));
     // Sem retorno para o setup, a confirmação não pergunta nada.
     await page.getByRole("main").getByRole("button", { name: "Entrar", exact: true }).click();
     await page.waitForURL((url) => url.pathname === "/");
@@ -127,13 +265,17 @@ test.describe("guardar na conta o setup salvo sem conta (T57)", () => {
       const attackerPage = await attacker.newPage();
       await attackerPage.goto(`/entrar?voltar=${encodeURIComponent(`/s/${slug}`)}`);
       const attackerEmail = uniqueEmail("atacante");
-      const confirmPath = await requestMagicLink(attackerPage, attackerEmail);
+      const confirmPath = await requestMagicLink(
+        attackerPage.getByRole("region", { name: LOGIN_TITLE }),
+        attackerEmail,
+      );
 
       // A vítima abre o link recebido: o link não foi pedido neste navegador, então a
       // tela só mostra a conta do link, mascarada, e o botão Entrar, sem a pergunta.
       await page.goto(confirmPath);
       const main = page.getByRole("main");
-      await expect(main).toContainText("Você vai entrar como at***@ex***.test neste navegador.");
+      await expect(main.getByText("at***@ex***.test", { exact: true })).toBeVisible();
+      await expectHeardAccount(main, attackerEmail);
       await expect(main).not.toContainText(attackerEmail);
       await expect(page.getByRole("form", { name: /^Guardar este setup/ })).toHaveCount(0);
       await expect(main.getByRole("button", { name: "Só entrar" })).toHaveCount(0);
