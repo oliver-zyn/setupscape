@@ -1,5 +1,6 @@
 import type { SceneSnapshot } from "@/components/scene/SceneCapture";
 import { CARD_COLORS } from "@/lib/share-card/card-style";
+import { sceneFade } from "@/lib/share-card/layout";
 import {
   SETUP_IMAGE_MAX_BYTES,
   SETUP_IMAGE_QUALITIES,
@@ -11,14 +12,15 @@ const DATA_URL_PREFIX = `data:${SETUP_IMAGE_TYPE};base64,`;
 
 /**
  * A cena para a prévia do link: a mesma captura do card (`snapshot`), no
- * tamanho do lugar da cena na imagem do link, em JPEG na maior qualidade de
+ * tamanho do lugar da cena na imagem do link e com as peças fora da faixa em
+ * que ela se funde no fundo, em JPEG na maior qualidade de
  * `SETUP_IMAGE_QUALITIES` que cabe no teto. Síncrona, para o formulário
  * mandar na mesma ação; qualquer falha dá null, e o setup é salvo sem ela.
  */
 export function captureSceneImage(snapshot: SceneSnapshot): Blob | null {
   try {
     const { width, height } = SETUP_IMAGE_SIZE;
-    const scene = snapshot(width, height);
+    const scene = snapshot(width, height, sceneFade("og"));
     // O JPEG não tem transparência: o que for transparente sai na cor do fundo do card.
     const canvas = document.createElement("canvas");
     canvas.width = width;

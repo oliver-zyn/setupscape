@@ -46,6 +46,7 @@ export function ReadOnlyScene({ manifest, view, onSnapshotReady, frame, onReady 
     () => assembleScene(scene, (id) => products.get(id), manifest),
     [scene, products, manifest],
   );
+  const desk = resolveDeskModel(scene.mesa.modelo);
 
   return (
     <SceneCanvas
@@ -60,9 +61,11 @@ export function ReadOnlyScene({ manifest, view, onSnapshotReady, frame, onReady 
       onReady={onReady}
     >
       {onSnapshotReady && (
-        // A mesma vista da tela: a 3/4 própria da mesa, se ela tiver uma.
+        // A direção da vista da tela: a 3/4 própria da mesa, se ela tiver uma.
         <SceneCapture
-          view={cameraViewFor(view, resolveDeskModel(scene.mesa.modelo))}
+          view={cameraViewFor(view, desk)}
+          items={assembled.items}
+          desk={desk}
           onReady={onSnapshotReady}
         />
       )}

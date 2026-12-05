@@ -60,7 +60,7 @@ export async function renderShareCard({
     },
     family,
   );
-  const scene = snapshot(layout.scene.width, layout.scene.height);
+  const scene = snapshot(layout.scene.width, layout.scene.height, layout.scene.fade);
   drawShareCard(context, layout, scene);
   return toPngBlob(canvas);
 }

@@ -277,6 +277,18 @@ export function layoutShareCard(
     : layoutSide(format, limited, { m, family, measure });
 }
 
+/**
+ * As faixas em que a cena se funde no fundo em cada formato (as de
+ * `layoutShareCard`): a imagem da cena guardada ao salvar é capturada antes
+ * do card e precisa delas para deixar as peças fora.
+ */
+export function sceneFade(format: CardFormatId): CardScene["fade"] {
+  const m = METRICS[format];
+  return m.kind === "stacked"
+    ? { top: m.sceneFade, right: 0, bottom: m.sceneFade, left: 0 }
+    : { top: 0, right: m.sceneFade, bottom: 0, left: 0 };
+}
+
 function layoutStacked(
   format: CardFormat,
   content: ShareCardContent,
@@ -311,7 +323,7 @@ function layoutStacked(
       y: sceneTop,
       width,
       height: Math.max(1, sceneBottom - sceneTop),
-      fade: { top: m.sceneFade, right: 0, bottom: m.sceneFade, left: 0 },
+      fade: sceneFade(format.id),
     },
     led: header.led,
     dots,
@@ -357,7 +369,7 @@ function layoutSide(
       y: 0,
       width: m.sceneWidth,
       height,
-      fade: { top: 0, right: m.sceneFade, bottom: 0, left: 0 },
+      fade: sceneFade(format.id),
     },
     led: header.led,
     dots,

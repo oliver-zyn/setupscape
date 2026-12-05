@@ -71,6 +71,7 @@ export function EditableScene({
     [scene, products, manifest],
   );
   const markers = useMemo(() => buildSlotMarkers(assembled), [assembled]);
+  const desk = resolveDeskModel(scene.mesa.modelo);
   const direct = quality.level === "low";
   const cameraFrame = useMemo(
     () => (direct && frame.motion ? { insets: frame.insets, motion: null } : frame),
@@ -122,9 +123,11 @@ export function EditableScene({
         </group>
         <LabelProjector markers={markers} onProject={setMarkerProjections} />
         {capture && (
-          // A vista da tela, como na página do link: a 3/4 própria da mesa, se houver.
+          // A direção da vista da tela, como na página do link: a 3/4 própria da mesa, se houver.
           <SceneCapture
-            view={cameraViewFor(view, resolveDeskModel(scene.mesa.modelo))}
+            view={cameraViewFor(view, desk)}
+            items={assembled.items}
+            desk={desk}
             onReady={capture.setSnapshot}
           />
         )}

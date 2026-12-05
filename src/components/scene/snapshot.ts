@@ -1,5 +1,7 @@
 import { Vector2, type Camera, type Object3D, type PerspectiveCamera } from "three";
+import type { Vec3 } from "@/lib/scene/anchors";
 import { applyPose, poseForView, type CameraView } from "./camera";
+import { framedPose, NO_FRAME_INSETS, type FrameInsets } from "./framing";
 
 /**
  * `userData` dos objetos que só existem para editar (os discos dos
@@ -34,9 +36,18 @@ export interface SnapshotTarget {
   composer?: SnapshotComposer | null;
 }
 
+/** O que a captura enquadra (`framedPose`): sem isso, a vista como na tela. */
+export interface SnapshotFraming {
+  /** Os pontos das peças principais (`framingSubject`). */
+  subject: readonly Vec3[];
+  /** Faixas da imagem, em pixels, em que as peças não entram. */
+  insets?: FrameInsets;
+}
+
 /**
  * Desenha a cena na vista dada em `width × height` pixels, já enquadrada para
- * esse formato e centrada (sem o deslocamento que a tela usa para fugir dos
+ * esse formato (com `framing`, as peças principais inteiras na área útil; sem
+ * ele, a vista centrada, sem o deslocamento que a tela usa para fugir dos
  * painéis), e entrega o canvas a `read` na mesma tarefa: com
  * `frameloop="demand"` e sem `preserveDrawingBuffer`, o quadro só pode ser
  * lido antes de o navegador mostrá-lo. Depois volta tamanho, densidade e
@@ -51,8 +62,12 @@ export function drawSnapshot<T>(
   width: number,
   height: number,
   read: (canvas: HTMLCanvasElement) => T,
+  framing?: SnapshotFraming,
 ): T {
   if (!isPerspective(camera)) throw new Error("A cena ainda não tem a câmera fixa.");
+  const pose = framing
+    ? framedPose(view, framing.subject, width, height, framing.insets ?? NO_FRAME_INSETS)
+    : poseForView(view, width / height);
   const pixelRatio = gl.getPixelRatio();
   const size = gl.getSize(new Vector2());
   const draw = () => {
@@ -79,7 +94,7 @@ export function drawSnapshot<T>(
     gl.setSize(width, height, false);
     composer?.setSize(width, height, false);
     camera.aspect = width / height;
-    applyPose(camera, poseForView(view, camera.aspect));
+    applyPose(camera, pose);
     draw();
     return read(gl.domElement);
   } finally {
@@ -93,6 +108,9 @@ export function drawSnapshot<T>(
     if (saved.view) {
       const { fullWidth, fullHeight, offsetX, offsetY, width: viewWidth, height: viewHeight } = saved.view;
       camera.setViewOffset(fullWidth, fullHeight, offsetX, offsetY, viewWidth, viewHeight);
+    } else {
+      // O enquadramento do card pode ter deslocado a imagem; a tela não tinha deslocamento.
+      camera.clearViewOffset();
     }
     camera.aspect = saved.aspect;
     camera.updateProjectionMatrix();

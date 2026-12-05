@@ -10,6 +10,7 @@ import {
   poseInStage,
   type CameraViewId,
 } from "./camera";
+import { framedPose } from "./framing";
 import {
   drawSnapshot,
   HIDDEN_IN_SNAPSHOT,
@@ -477,5 +478,79 @@ describe("drawSnapshot: objetos só de edição", () => {
       drawSnapshot({ gl, scene, camera: cameraOnScreen() }, CAMERA_VIEWS.frontal, 400, 300, (canvas) => canvas),
     ).toThrow("contexto perdido");
     expect(markers.visible).toBe(true);
+  });
+});
+
+describe("drawSnapshot: enquadramento das peças", () => {
+  /** Uma mesa de 1,2 m com um monitor em cima, em cantos de caixa. */
+  const SUBJECT = [
+    [-0.6, 0, -0.3],
+    [0.6, 0, -0.3],
+    [-0.6, 0.75, 0.3],
+    [0.6, 0.75, 0.3],
+    [-0.3, 1.25, -0.2],
+    [0.3, 1.25, -0.1],
+  ] as const;
+  const FADE = { top: 96, right: 0, bottom: 96, left: 0 };
+
+  it("captura na pose de framedPose, com o deslocamento dela, e a tela volta sem deslocamento", () => {
+    const camera = cameraOnScreen();
+    const before = cameraState(camera);
+    const { gl } = fakeRenderer();
+    const expected = framedPose(CAMERA_VIEWS.tres_quartos, SUBJECT, 1080, 1000, FADE);
+    const reference = new PerspectiveCamera(40, 1080 / 1000, 0.1, 30);
+    applyPose(reference, expected);
+    let atRead: { position: number[]; projection: number[]; offset: boolean | undefined } | null = null;
+    drawSnapshot(
+      { gl, scene: new Scene(), camera },
+      CAMERA_VIEWS.tres_quartos,
+      1080,
+      1000,
+      () => {
+        atRead = {
+          position: camera.position.toArray(),
+          projection: camera.projectionMatrix.toArray(),
+          offset: camera.view?.enabled,
+        };
+      },
+      { subject: SUBJECT, insets: FADE },
+    );
+
+    expect(expected.shift).toBeDefined();
+    expect(atRead).toEqual({
+      position: [...expected.position],
+      projection: reference.projectionMatrix.toArray(),
+      offset: true,
+    });
+    expect(camera.view?.enabled ?? false).toBe(false);
+    expect(cameraState(camera)).toEqual(before);
+  });
+
+  it("com os painéis abertos na tela, o deslocamento da tela volta depois da captura enquadrada", () => {
+    const camera = cameraOnScreen();
+    applyPose(camera, poseInStage(CAMERA_VIEWS.frontal, { width: 800, height: 600 }, PANELS));
+    const before = cameraState(camera);
+    const viewBefore = { ...camera.view! };
+    drawSnapshot({ gl: fakeRenderer().gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 720, 630, () => null, {
+      subject: SUBJECT,
+      insets: { top: 0, right: 120, bottom: 0, left: 0 },
+    });
+    expect({ ...camera.view }).toEqual(viewBefore);
+    expect(cameraState(camera)).toEqual(before);
+  });
+
+  it("faixas sem área para a cena: lança antes de mexer no renderer e na câmera", () => {
+    const { gl, state, renders } = fakeRenderer();
+    const camera = cameraOnScreen();
+    const before = cameraState(camera);
+    expect(() =>
+      drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 100, 100, () => null, {
+        subject: SUBJECT,
+        insets: { top: 50, right: 0, bottom: 50, left: 0 },
+      }),
+    ).toThrow("área");
+    expect(state).toEqual({ width: 800, height: 600, pixelRatio: 2 });
+    expect(renders).toHaveLength(0);
+    expect(cameraState(camera)).toEqual(before);
   });
 });
