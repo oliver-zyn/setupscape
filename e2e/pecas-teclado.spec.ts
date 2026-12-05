@@ -62,7 +62,7 @@ test.describe("montar o setup só com o teclado", () => {
     // PC: Tab até a primeira linha; Enter num grupo vazio abre o grupo e o seletor ao lado.
     await tabTo(page, row(page, "PC"));
     await page.keyboard.press("Enter");
-    await expect(row(page, "PC")).toHaveAttribute("aria-pressed", "true");
+    await expect(row(page, "PC")).toHaveAttribute("aria-expanded", "true");
     await chooseWithKeyboard(page, partPicker(page, "Escolher gabinete"), "O11 Air");
     await expect(row(page, "PC")).toBeFocused();
     await expect(row(page, "PC")).toHaveAccessibleDescription(/O11 Air/);
@@ -108,9 +108,9 @@ test.describe("montar o setup só com o teclado", () => {
     await page.keyboard.press("Escape");
     await expect(chairPicker).toBeHidden();
     await expect(row(page, "Cadeira")).toBeFocused();
-    await expect(row(page, "Cadeira")).toHaveAttribute("aria-pressed", "true");
+    await expect(row(page, "Cadeira")).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Enter");
-    await expect(row(page, "Cadeira")).toHaveAttribute("aria-pressed", "false");
+    await expect(row(page, "Cadeira")).toHaveAttribute("aria-expanded", "false");
     await page.keyboard.press("Enter");
     // Esc com texto limpa o campo; o seletor continua aberto.
     await page.keyboard.type("xyz");

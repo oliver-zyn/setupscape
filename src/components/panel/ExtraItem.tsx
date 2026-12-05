@@ -33,7 +33,7 @@ export function ExtraItem({ produtoId, productsLoading, onRemove }: ExtraItemPro
         legend={
           <>
             Cor
-            {product && <span className={panel.visuallyHidden}> de {name}</span>}
+            {product && <span className="visually-hidden"> de {name}</span>}
           </>
         }
         value={item.cor ?? null}
@@ -45,7 +45,7 @@ export function ExtraItem({ produtoId, productsLoading, onRemove }: ExtraItemPro
       <div className={panel.actions}>
         <Button variant="ghost" onClick={() => onRemove(produtoId)}>
           Remover
-          <span className={panel.visuallyHidden}> {name}</span>
+          <span className="visually-hidden"> {name}</span>
         </Button>
       </div>
     </div>

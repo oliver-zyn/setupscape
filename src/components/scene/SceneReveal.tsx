@@ -32,12 +32,19 @@ export function SceneReveal({ framed, children }: SceneRevealProps) {
   const [timedOut, setTimedOut] = useState(false);
   const [mounted, setMounted] = useState(() => sceneMounted({ framed, timedOut: false }));
   const [ready, setReady] = useState(false);
+  // O status nasce vazio e recebe o texto depois: o leitor de tela só anuncia mudança.
+  const [announced, setAnnounced] = useState(false);
   const onReady = useCallback(() => setReady(true), []);
 
   // Montada, a cena não sai mais (trocar o modo da tela não a desmonta).
   if (!mounted && sceneMounted({ framed, timedOut })) {
     setMounted(true);
   }
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAnnounced(true), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setTimedOut(true), SCENE_PATIENCE_MS);
@@ -53,8 +60,8 @@ export function SceneReveal({ framed, children }: SceneRevealProps) {
           <WordmarkName loading={!revealed} />
         </span>
         {!revealed && (
-          <p role="status" className={styles.visuallyHidden}>
-            {SCENE_LOADING_TEXT}
+          <p role="status" className="visually-hidden">
+            {announced ? SCENE_LOADING_TEXT : null}
           </p>
         )}
       </div>

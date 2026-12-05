@@ -21,7 +21,7 @@ export function MaskedEmail({ value, suffix = "" }: MaskedEmailProps) {
   return (
     <span className={styles.maskedEmail}>
       <span aria-hidden="true">{`${value}${suffix}`}</span>
-      <span className={styles.visuallyHidden}>{`${spokenMaskedEmail(value)}${suffix}`}</span>
+      <span className="visually-hidden">{`${spokenMaskedEmail(value)}${suffix}`}</span>
     </span>
   );
 }

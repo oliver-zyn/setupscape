@@ -65,7 +65,7 @@
   background-image: linear-gradient(var(--color-press), var(--color-press));
 }
 
-.row[aria-pressed="true"] {
+.row[aria-expanded="true"] {
   background-color: var(--accent-tint);
 }
 
@@ -74,7 +74,7 @@
   font-weight: 550;
 }
 
-.row[aria-pressed="true"] .name {
+.row[aria-expanded="true"] .name {
   font-weight: 650;
 }
 
@@ -115,7 +115,7 @@
 }
 
 .row[data-estado="escolhido"] .dot,
-.row[aria-pressed="true"] .dot {
+.row[aria-expanded="true"] .dot {
   background-color: var(--accent);
 }
 
@@ -144,7 +144,7 @@
   }
 
   .row[data-estado="escolhido"] .dot,
-  .row[aria-pressed="true"] .dot,
+  .row[aria-expanded="true"] .dot,
   .row[data-estado="aviso"] .dot {
     background-color: CanvasText;
   }

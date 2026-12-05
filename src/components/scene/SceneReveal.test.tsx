@@ -13,7 +13,9 @@ function render(framed: boolean): string {
 describe("SceneReveal", () => {
   it("na primeira pintura, o carregamento: o wordmark e um status, sem a cena", () => {
     const html = render(false);
-    expect(html).toContain(`<p role="status" class="${styles.visuallyHidden}">${SCENE_LOADING_TEXT}</p>`);
+    // O status nasce vazio; o texto chega depois da montagem (efeito, fora do HTML do servidor).
+    expect(html).toContain('<p role="status" class="visually-hidden"></p>');
+    expect(html).not.toContain(SCENE_LOADING_TEXT);
     expect(html).toContain("setupscape");
     expect(html).toContain("data-carregando");
     expect(html).not.toContain("data-cena");
@@ -27,6 +29,6 @@ describe("SceneReveal", () => {
   it("com a interface medida, a cena monta escondida até o primeiro quadro completo", () => {
     const html = render(true);
     expect(html).toContain(`<div class="${styles.scene}" data-pronta="false"><canvas data-cena=""></canvas></div>`);
-    expect(html).toContain(SCENE_LOADING_TEXT);
+    expect(html).toContain('role="status"');
   });
 });

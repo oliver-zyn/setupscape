@@ -126,7 +126,7 @@ test.describe("o seletor de peça e a câmera no computador", () => {
     const marker = sceneRegion(page).getByRole("button", { name: "Adicionar teclado e mouse", exact: true });
     await marker.click();
     await expect(setupPanel(page).getByRole("button", { name: "Teclado e mouse", exact: true })).toHaveAttribute(
-      "aria-pressed",
+      "aria-expanded",
       "true",
     );
     const picker = partPicker(page, "Escolher teclado");
@@ -172,7 +172,7 @@ test.describe("o seletor de peça e a câmera no computador", () => {
     // O assento, acima do encaixe no chão.
     await page.mouse.click(chairAt.x, chairAt.y - 60);
     await expect(setupPanel(page).getByRole("button", { name: "Cadeira", exact: true })).toHaveAttribute(
-      "aria-pressed",
+      "aria-expanded",
       "true",
     );
     const chairPicker = partPicker(page, "Trocar cadeira");
@@ -187,7 +187,7 @@ test.describe("o seletor de peça e a câmera no computador", () => {
     // A tela do monitor, acima do pé.
     await page.mouse.click(monitorAt.x, monitorAt.y - 100);
     await expect(setupPanel(page).getByRole("button", { name: "Monitor", exact: true })).toHaveAttribute(
-      "aria-pressed",
+      "aria-expanded",
       "true",
     );
     await expect(partPicker(page, "Trocar monitor")).toBeVisible();

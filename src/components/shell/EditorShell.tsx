@@ -269,8 +269,8 @@ export function EditorShell({
         <SaveSetupPopover signedIn={signedIn} />
       </HeaderBar>
       <main className={styles.main}>
-        <h1 className={styles.visuallyHidden}>{SITE_NAME}</h1>
-        <p role="status" className={styles.visuallyHidden}>
+        <h1 className="visually-hidden">{SITE_NAME}</h1>
+        <p role="status" className="visually-hidden">
           {announcement}
         </p>
         <div ref={notice} className={styles.notice}>

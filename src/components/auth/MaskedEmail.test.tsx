@@ -9,7 +9,7 @@ describe("MaskedEmail", () => {
     expect(renderToStaticMarkup(<MaskedEmail value="fu***@ex***.com.br" />)).toBe(
       `<span class="${styles.maskedEmail}">` +
         '<span aria-hidden="true">fu***@ex***.com.br</span>' +
-        `<span class="${styles.visuallyHidden}">f u, parte oculta, arroba e x, parte oculta, ponto com ponto br</span>` +
+        `<span class="visually-hidden">f u, parte oculta, arroba e x, parte oculta, ponto com ponto br</span>` +
         "</span>",
     );
   });

@@ -54,7 +54,7 @@ export function ExpirationNotice({
           {claimMode === "login" && (
             <Link href={loginHref} className={styles.expirationLink}>
               Entre para guardar
-              <span className={styles.visuallyHidden}> este setup na sua conta</span>
+              <span className="visually-hidden"> este setup na sua conta</span>
             </Link>
           )}
           {claimMode === "button" && (

@@ -226,8 +226,7 @@
   );
 
   /*
-   * Apelidos da rodada 2 que as telas ainda não refeitas usam (vista, luz e
-   * qualidade da cena do /s, marcadores, 404). Onde o valor antigo não tem
+   * Apelidos da rodada 2 que as telas ainda não refeitas usam (marcadores, 404). Onde o valor antigo não tem
    * token igual, ele fica.
    */
   --color-surface: var(--color-raised);
@@ -235,7 +234,6 @@
   --color-border-strong: var(--color-line-strong);
   --color-overlay: var(--color-glass);
   --color-overlay-border: var(--color-line);
-  --space-1: var(--space-xs);
   --space-2: var(--space-s);
   --space-3: var(--space-l);
   --space-4: var(--space-xl);
@@ -352,13 +350,9 @@
   --accent-tint-strong: color-mix(in srgb, var(--accent) var(--tint-amount-strong), transparent);
   --accent-glow: color-mix(in srgb, var(--accent) 55%, transparent);
   /*
-   * Brilho do botão principal: em repouso, mais aceso no hover (o brilho
-   * dobrado) e quase apagado no pressionado (a tinta forte no lugar do
-   * brilho). E o do filete de LED sob o wordmark.
+   * Brilho do filete de LED sob o wordmark (o do botão principal mora no
+   * `Button.module.css`, a partir de `--glow-primary-shape`).
    */
-  --glow-primary: var(--glow-primary-shape) var(--accent-glow);
-  --glow-primary-hover: var(--glow-primary), var(--glow-primary);
-  --glow-primary-press: var(--glow-primary-shape) var(--accent-tint-strong);
   --glow-led: 0 0 var(--space-s) var(--accent-glow);
   /* Anel de 2 px no acento, afastado 2 px, onde o contorno não serve. */
   --focus-ring:
@@ -516,4 +510,14 @@ a {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Só para leitor de tela: fora da vista, mas no fluxo de acessibilidade. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

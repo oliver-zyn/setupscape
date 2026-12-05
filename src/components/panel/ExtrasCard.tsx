@@ -26,7 +26,7 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
   const products = useSceneStore((state) => state.products);
   const chooseProduct = useSceneStore((state) => state.chooseProduct);
   const removeExtra = useSceneStore((state) => state.removeExtra);
-  const { open, triggerRef, fieldRef, controls, zone, toggle, close, focusAfterChange, portal } =
+  const { open, triggerRef, fieldRef, controls, zone, toggle, close, closeOnEscape, focusAfterChange, portal } =
     usePartPicker("extras");
   const extras = sceneExtras(scene, products);
   const initialCategory = firstFreeExtraCategory(EXTRA_CATEGORIES, extras);
@@ -44,7 +44,7 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
   return (
     <section className={panel.card} aria-labelledby={headingId}>
       {/* O grupo já se chama "Extras": o título do cartão fica para leitores de tela. */}
-      <h3 id={headingId} className={panel.visuallyHidden}>
+      <h3 id={headingId} className="visually-hidden">
         Extras
       </h3>
       <p className={panel.muted}>
@@ -72,6 +72,7 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
           aria-expanded={open}
           aria-controls={open ? controls : undefined}
           onClick={toggle}
+          onKeyDown={closeOnEscape}
         >
           Adicionar extra
         </Button>

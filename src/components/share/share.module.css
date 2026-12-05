@@ -92,15 +92,6 @@
   font-weight: 550;
 }
 
-.visuallyHidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /*
  * Aviso de cópia no editor: uma linha discreta no topo do palco, sobre a
  * faixa do palco (opaca onde está o texto, transparente na base), sem cartão.

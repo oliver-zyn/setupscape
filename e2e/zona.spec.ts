@@ -70,7 +70,7 @@ test.describe("luz por zona no editor", () => {
     await expectZone(page, "monitor");
     // No celular, com o grupo aberto, a lista fica escondida: a linha é achada mesmo assim.
     const row = setupPanel(page).getByRole("button", { name: "Monitor", exact: true, includeHidden: true });
-    await expect(row).toHaveAttribute("aria-pressed", "true");
+    await expect(row).toHaveAttribute("aria-expanded", "true");
     expect(await background(row)).not.toBe("rgba(0, 0, 0, 0)");
 
     // Mexer no painel da cena (aba Cena no celular, foco no painel no computador): ambiente.
@@ -91,7 +91,7 @@ test.describe("luz por zona no editor", () => {
     await expectZone(page, "monitor");
     await (isMobile ? close.tap() : close.click());
     await expectZone(page, "neutro");
-    await expect(row).toHaveAttribute("aria-pressed", "false");
+    await expect(row).toHaveAttribute("aria-expanded", "false");
     await expect(row).toBeFocused();
   });
 
@@ -104,7 +104,7 @@ test.describe("luz por zona no editor", () => {
       .getByRole("button", { name: "Cadeira", exact: true, includeHidden: true });
     await expect(row).toHaveAccessibleDescription("Nenhuma peça escolhida.");
     await (isMobile ? row.tap() : row.click());
-    await expect(row).toHaveAttribute("aria-pressed", "true");
+    await expect(row).toHaveAttribute("aria-expanded", "true");
     await expectZone(page, "cadeira");
     // O grupo vazio já abre o seletor da cadeira, com o foco na busca.
     const picker = partPicker(page, "Escolher cadeira");
@@ -129,7 +129,7 @@ test.describe("luz por zona no editor", () => {
       await expect(picker).toBeHidden();
     }
     await expect(row).toBeVisible();
-    await expect(row).toHaveAttribute("aria-pressed", "false");
+    await expect(row).toHaveAttribute("aria-expanded", "false");
     await expectZone(page, "neutro");
   });
 

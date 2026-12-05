@@ -35,7 +35,7 @@ function render(
 function rows(html: string): { zone: string; state: string; pressed: string }[] {
   return [
     ...html.matchAll(
-      /<button\b[^>]*data-accent="([a-z]+)"[^>]*data-estado="([a-z]+)"[^>]*aria-pressed="(true|false)"/g,
+      /<button\b[^>]*data-accent="([a-z]+)"[^>]*data-estado="([a-z]+)"[^>]*aria-expanded="(true|false)"/g,
     ),
   ].map(([, zone, state, pressed]) => ({ zone: zone ?? "", state: state ?? "", pressed: pressed ?? "" }));
 }

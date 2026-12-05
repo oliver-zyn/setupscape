@@ -22,11 +22,11 @@ export function HeaderSceneControls({ view, onViewChange, ref }: HeaderSceneCont
     <div ref={ref} className={styles.controls}>
       <ViewSetting
         layout="fit"
-        legendClassName={styles.visuallyHidden}
+        legendClassName="visually-hidden"
         value={view}
         onChange={onViewChange}
       />
-      <LightingSetting layout="fit" legendClassName={styles.visuallyHidden} />
+      <LightingSetting layout="fit" legendClassName="visually-hidden" />
     </div>
   );
 }

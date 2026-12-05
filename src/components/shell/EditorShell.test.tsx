@@ -58,7 +58,7 @@ describe("EditorShell e a luz por zona", () => {
     for (const group of SLOT_GROUPS) {
       const row = openingTag(html, new RegExp(`data-accent="${group.id}"`));
       expect(row, group.id).toMatch(/^<button\b/);
-      expect(row, group.id).toContain('aria-pressed="false"');
+      expect(row, group.id).toContain('aria-expanded="false"');
     }
   });
 

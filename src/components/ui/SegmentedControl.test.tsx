@@ -37,10 +37,10 @@ describe("SegmentedControl", () => {
 
   it("o rótulo abreviado ganha o complemento falado, e a cópia em negrito fica fora do nome", () => {
     const html = render();
-    expect(html).toMatch(/<span class="[^"]*visuallyHidden[^"]*"> \(três quartos\)<\/span><\/label>/);
+    expect(html).toMatch(/<span class="visually-hidden"> \(três quartos\)<\/span><\/label>/);
     expect(html).toMatch(/<span class="[^"]*bold[^"]*" aria-hidden="true">3\/4<\/span>/);
     // "Frente" não tem complemento.
-    expect(html.match(/visuallyHidden/g)).toHaveLength(1);
+    expect(html.match(/visually-hidden/g)).toHaveLength(1);
   });
 
   it("o atalho vai no aria-keyshortcuts e no title do grupo", () => {

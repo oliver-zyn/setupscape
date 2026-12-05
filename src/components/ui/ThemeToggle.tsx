@@ -56,10 +56,10 @@ export function ThemeToggle() {
           <circle cx="12" cy="12" r="4" />
           <path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" />
         </svg>
-        <span className={`${styles.visuallyHidden} ${styles.ifLight}`}>Ativar tema escuro</span>
-        <span className={`${styles.visuallyHidden} ${styles.ifDark}`}>Ativar tema claro</span>
+        <span className={`visually-hidden ${styles.ifLight}`}>Ativar tema escuro</span>
+        <span className={`visually-hidden ${styles.ifDark}`}>Ativar tema claro</span>
       </button>
-      <span id={THEME_STATUS_ID} role="status" aria-live="polite" className={styles.visuallyHidden} />
+      <span id={THEME_STATUS_ID} role="status" aria-live="polite" className="visually-hidden" />
     </>
   );
 }

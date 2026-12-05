@@ -174,7 +174,7 @@ export function SetupPageShell({
         {account}
       </HeaderBar>
       <main className={styles.main}>
-        <p role="status" className={styles.visuallyHidden}>
+        <p role="status" className="visually-hidden">
           {announcement}
         </p>
         <div ref={band} className={styles.band}>

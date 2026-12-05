@@ -75,7 +75,7 @@ export function ChoiceCard({
     produtoId === undefined ? undefined : state.products.get(produtoId),
   );
   const chooseProduct = useSceneStore((state) => state.chooseProduct);
-  const { open, triggerRef, fieldRef, controls, zone, toggle, close, focusAfterChange, portal } =
+  const { open, triggerRef, fieldRef, controls, zone, toggle, close, closeOnEscape, focusAfterChange, portal } =
     usePartPicker(pickerKey);
   const name = categoryName(categoria);
   const action = produtoId === undefined ? "Escolher" : "Trocar";
@@ -93,7 +93,7 @@ export function ChoiceCard({
       aria-labelledby={headingId}
       aria-describedby={cardNotice ? cardNoticeId : undefined}
     >
-      <h3 id={headingId} className={hideLabel ? panel.visuallyHidden : panel.cardTitle}>
+      <h3 id={headingId} className={hideLabel ? "visually-hidden" : panel.cardTitle}>
         {title}
       </h3>
       {produtoId === undefined ? (
@@ -113,9 +113,10 @@ export function ChoiceCard({
           aria-expanded={open}
           aria-controls={open ? controls : undefined}
           onClick={toggle}
+          onKeyDown={closeOnEscape}
         >
           {action}
-          <span className={panel.visuallyHidden}> {name}</span>
+          <span className="visually-hidden"> {name}</span>
         </Button>
         {produtoId !== undefined && (
           <Button
@@ -126,7 +127,7 @@ export function ChoiceCard({
             {removeLabel ?? (
               <>
                 Remover
-                <span className={panel.visuallyHidden}> {name}</span>
+                <span className="visually-hidden"> {name}</span>
               </>
             )}
           </Button>

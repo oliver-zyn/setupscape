@@ -71,7 +71,7 @@ export function SegmentedControl<T extends string>({
               </span>
             </span>
             {option.spokenHint && (
-              <span className={styles.visuallyHidden}>{` (${option.spokenHint})`}</span>
+              <span className="visually-hidden">{` (${option.spokenHint})`}</span>
             )}
           </label>
         ))}

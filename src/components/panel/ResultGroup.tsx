@@ -2,7 +2,6 @@ import { useId, useState } from "react";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { ProductGroup, ProductOption } from "@/lib/catalog/display";
 import { isMeasure } from "@/lib/ui/measure";
-import panel from "./panel.module.css";
 import styles from "./ProductSearch.module.css";
 
 interface ResultGroupProps {
@@ -114,7 +113,7 @@ function OptionButton({ option, groupName, chosen, describedBy, onChoose }: Opti
     >
       <span className={styles.resultName}>
         {option.label.split(" · ").join(", ")}
-        <span className={panel.visuallyHidden}>, {groupName}</span>
+        <span className="visually-hidden">, {groupName}</span>
       </span>
       <ResultDetails parts={details} />
       {chosen && <span className={styles.badge}>Atual</span>}
@@ -134,7 +133,7 @@ function ResultDetails({ parts }: { parts: readonly string[] }) {
       {parts.map((part, index) => (
         <span key={`${index}:${part}`} className={isMeasure(part) ? styles.measure : undefined}>
           {part}
-          {index < parts.length - 1 && <span className={panel.visuallyHidden}>,</span>}
+          {index < parts.length - 1 && <span className="visually-hidden">,</span>}
         </span>
       ))}
     </span>

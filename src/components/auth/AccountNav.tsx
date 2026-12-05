@@ -19,7 +19,7 @@ export async function AccountNav() {
   return (
     <nav aria-label="Conta" className={styles.account}>
       <span className={styles.email} title={user.email}>
-        <span className={styles.visuallyHidden}>Conectado como </span>
+        <span className={"visually-hidden"}>Conectado como </span>
         {user.email}
       </span>
       <form action={signOutAction}>

@@ -23,7 +23,7 @@ export function StorageDriveItem({ drive, productsLoading, onRemove }: StorageDr
       <div className={panel.actions}>
         <Button variant="ghost" onClick={() => onRemove(drive.index)}>
           Remover
-          <span className={panel.visuallyHidden}> {drive.label.toLowerCase()}</span>
+          <span className="visually-hidden"> {drive.label.toLowerCase()}</span>
         </Button>
       </div>
     </div>

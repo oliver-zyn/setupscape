@@ -562,9 +562,9 @@ describe("tokens do tema", () => {
     expect(removed.filter((name) => defined.has(name))).toEqual([]);
   });
 
-  it("os brilhos do botão principal e do filete de LED moram no bloco do acento", () => {
+  it("o brilho do filete de LED mora no bloco do acento", () => {
     const block = declarations(blockBody(GLOBALS, ACCENT_BLOCK));
-    for (const name of ["--glow-primary-hover", "--glow-primary-press", "--glow-led"]) {
+    for (const name of ["--glow-led"]) {
       expect(block.get(name), name).toMatch(/var\(--(accent|glow-primary)/);
     }
   });

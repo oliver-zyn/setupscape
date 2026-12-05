@@ -26,7 +26,7 @@ export function StorageCard({ drives, productsLoading }: StorageCardProps) {
   const countId = useId();
   const chooseProduct = useSceneStore((state) => state.chooseProduct);
   const removePcStorage = useSceneStore((state) => state.removePcStorage);
-  const { open, triggerRef, fieldRef, controls, zone, toggle, close, focusAfterChange, portal } =
+  const { open, triggerRef, fieldRef, controls, zone, toggle, close, closeOnEscape, focusAfterChange, portal } =
     usePartPicker("pc:armazenamento");
   const status = storageStatus(drives.length);
 
@@ -67,9 +67,10 @@ export function StorageCard({ drives, productsLoading }: StorageCardProps) {
           aria-expanded={open}
           aria-controls={open ? controls : undefined}
           onClick={status.canAdd || open ? toggle : undefined}
+          onKeyDown={closeOnEscape}
         >
           Adicionar
-          <span className={panel.visuallyHidden}> {NAME}</span>
+          <span className="visually-hidden"> {NAME}</span>
         </Button>
       </div>
       {portal(

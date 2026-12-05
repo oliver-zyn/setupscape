@@ -17,6 +17,8 @@ interface GroupRowsProps {
   productsReady: boolean;
   /** As linhas, por grupo, para quem precisa devolver o foco a uma delas. */
   rowsRef: RefObject<Map<SlotGroupId, HTMLButtonElement>>;
+  /** Id da região do detalhe, que a linha do grupo aberto controla. */
+  detailId: string;
 }
 
 /**
@@ -29,7 +31,7 @@ interface GroupRowsProps {
  * lado: Esc ou "Fechar" devolvem o foco à linha. As setas passam de uma
  * linha a outra.
  */
-export function GroupRows({ selectedGroup, productsReady, rowsRef }: GroupRowsProps) {
+export function GroupRows({ selectedGroup, productsReady, rowsRef, detailId }: GroupRowsProps) {
   const headingId = useId();
   const descriptionId = useId();
   const scene = useSceneStore((state) => state.scene);
@@ -83,7 +85,8 @@ export function GroupRows({ selectedGroup, productsReady, rowsRef }: GroupRowsPr
               className={styles.row}
               data-accent={zoneOfGroup(row.id)}
               data-estado={row.state}
-              aria-pressed={row.id === selectedGroup}
+              aria-expanded={row.id === selectedGroup}
+              aria-controls={row.id === selectedGroup ? detailId : undefined}
               aria-describedby={`${descriptionId}-${row.id}`}
               title={row.summary ?? undefined}
               onClick={(event) => toggle(row, event.currentTarget)}

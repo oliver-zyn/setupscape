@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { flushSync } from "react-dom";
 import { GroupPanel } from "@/components/panel/GroupPanel";
 import { GroupRows } from "@/components/panel/GroupRows";
@@ -31,6 +31,7 @@ export function SlotPanel({ selectedGroup, products }: SlotPanelProps) {
   const selectGroup = useSceneStore((state) => state.selectGroup);
   const sceneIsEmpty = useSceneStore((state) => state.scene.itens.length === 0);
   const rows = useRef(new Map<SlotGroupId, HTMLButtonElement>());
+  const detailId = useId();
 
   function closeGroup(groupId: SlotGroupId) {
     // Já renderizado, para a linha estar à mostra também na gaveta do celular.
@@ -45,6 +46,7 @@ export function SlotPanel({ selectedGroup, products }: SlotPanelProps) {
         selectedGroup={selectedGroup}
         productsReady={products.status === "ready"}
         rowsRef={rows}
+        detailId={detailId}
       />
       <div className={styles.detail}>
         {group && (
@@ -70,7 +72,7 @@ export function SlotPanel({ selectedGroup, products }: SlotPanelProps) {
           </div>
         )}
         {/* Outra chave a cada grupo: o conteúdo novo entra com a transição curta do CSS. */}
-        <div key={group?.id ?? "nenhum"} className={styles.content}>
+        <div key={group?.id ?? "nenhum"} id={detailId} className={styles.content}>
           {group ? (
             <GroupPanel group={group} productsLoading={products.status === "loading"} />
           ) : (

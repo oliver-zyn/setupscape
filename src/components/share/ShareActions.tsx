@@ -57,7 +57,7 @@ export function ShareActions({ slug, href, card }: ShareActionsProps) {
         busy={busy}
         onChoose={(format) => void download.download(format)}
       />
-      <p className={styles.visuallyHidden} role="status">
+      <p className="visually-hidden" role="status">
         {notes.join(" ")}
       </p>
       <p className={styles.error} role="alert">

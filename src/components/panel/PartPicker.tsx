@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import type { SlotGroupId } from "@/lib/scene/slots";
@@ -162,6 +163,13 @@ export function usePartPicker(key: PickerKey) {
     /** O botão do cartão: abre o seletor, ou fecha o que já está aberto. */
     toggle: () => (isOpen ? closePicker() : open(key, triggerRef.current)),
     close: closePicker,
+    /** Esc no botão do cartão fecha o seletor aberto, como dentro dele. */
+    closeOnEscape: (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key === "Escape" && isOpen) {
+        event.preventDefault();
+        closePicker();
+      }
+    },
     focusAfterChange: () => setFocusRequest({ opener: null }),
     /** O conteúdo do seletor na coluna, só quando é o deste cartão. */
     portal: (content: ReactNode) => (isOpen && host ? createPortal(content, host) : null),

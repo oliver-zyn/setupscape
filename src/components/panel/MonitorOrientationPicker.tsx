@@ -1,6 +1,5 @@
 import { useId } from "react";
 import { MONITOR_ORIENTATIONS, type MonitorOrientation } from "@/lib/scene/slots";
-import panel from "./panel.module.css";
 import styles from "./picker.module.css";
 
 const LABELS: Readonly<Record<MonitorOrientation, string>> = {
@@ -36,7 +35,7 @@ export function MonitorOrientationPicker({
   return (
     <fieldset className={styles.picker}>
       <legend className={styles.legend}>
-        Orientação<span className={panel.visuallyHidden}> do {monitorLabel.toLowerCase()}</span>
+        Orientação<span className="visually-hidden"> do {monitorLabel.toLowerCase()}</span>
       </legend>
       <div className={styles.options}>
         {MONITOR_ORIENTATIONS.map((orientacao) => {

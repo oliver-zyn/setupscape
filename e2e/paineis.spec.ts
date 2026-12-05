@@ -180,7 +180,7 @@ test.describe("painéis do editor no computador", () => {
     await page.keyboard.press("\\");
     await expect(setupPanel(page)).toBeVisible();
     // O grupo continua aberto; o seletor, não.
-    await expect(row).toHaveAttribute("aria-pressed", "true");
+    await expect(row).toHaveAttribute("aria-expanded", "true");
     await expect(setupPanel(page).getByRole("region", { name: "Cadeira", exact: true })).toBeVisible();
     await expect(picker).toHaveCount(0);
   });

@@ -25,7 +25,7 @@ export function CopyPartsButton({ text }: { text: string }) {
         {status === "copied" ? "Lista copiada" : "Copiar lista"}
       </Button>
       <p
-        className={status === "failed" ? styles.copyError : styles.visuallyHidden}
+        className={status === "failed" ? styles.copyError : "visually-hidden"}
         role="status"
       >
         {announcement}

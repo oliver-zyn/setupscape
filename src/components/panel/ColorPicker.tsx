@@ -1,6 +1,5 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
 import { colorInputValue, normalizeHexColor, type ColorSwatch } from "@/lib/panel/colors";
-import panel from "./panel.module.css";
 import styles from "./picker.module.css";
 
 interface ColorPickerProps {
@@ -48,7 +47,7 @@ export function ColorPicker({ legend, value, original, swatches, onChange, onRes
           />
         ))}
         <span className={styles.custom} data-active={isCustom}>
-          <label htmlFor={inputId} className={panel.visuallyHidden}>
+          <label htmlFor={inputId} className="visually-hidden">
             Outra cor
           </label>
           <input

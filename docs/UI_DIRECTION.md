@@ -140,7 +140,7 @@ Ritmo, para nada ficar com o mesmo espaço em tudo: dentro de uma linha, `s`; en
 - `--radius-pop` (12 px): popover e menu.
 - `--radius-dialog` (18 px): diálogo e gaveta (só nos cantos de cima).
 - Painéis presos à borda não têm raio nem borda.
-- Sombras quase não existem. Só o que flutua acima de tudo tem sombra: `--shadow-pop` (popover, menu, diálogo). O botão principal tem brilho, não sombra: `--glow-primary` em repouso, `--glow-primary-hover` no hover e `--glow-primary-press` no pressionado.
+- Sombras quase não existem. Só o que flutua acima de tudo tem sombra: `--shadow-pop` (popover, menu, diálogo). O botão principal tem brilho, não sombra: o brilho (`--glow-primary-shape` com o acento) mora no `Button.module.css`: em repouso, maior no hover e menor no pressionado.
 - Divisória (`--color-line`) só entre a lista de peças e o detalhe da peça, e entre seções do diálogo. Nunca em volta.
 
 ## Movimento
@@ -267,7 +267,7 @@ O texto secundário (`--color-text-muted`) só vai sobre superfície lisa (vidro
 
 | Componente | Repouso | Hover | Pressionado | Escolhido / ativo |
 | --- | --- | --- | --- | --- |
-| **Botão principal** | fundo `--accent`, texto `--color-on-accent`, peso 650, `--glow-primary` | brilho um pouco maior | desce 1 px, brilho menor | — |
+| **Botão principal** | fundo `--accent`, texto `--color-on-accent`, peso 650, brilho do acento | brilho um pouco maior | desce 1 px, brilho menor | — |
 | **Botão secundário** | fundo `--accent-tint-strong`, texto `--color-text` | `--color-hover` por cima | `--color-press` por cima | — |
 | **Botão fantasma** | transparente, texto `--color-text-muted` | `--color-hover`, texto `--color-text` | `--color-press`, texto `--color-text` | — |
 | **Pílula (segmentada)** | trilho `--color-hover`, opções em `--text-ui`, altura `--control-height-s` | `--color-press` na opção | — | opção em `--color-raised` com texto `--accent`, peso 650 |
@@ -297,7 +297,7 @@ O texto secundário (`--color-text-muted`) só vai sobre superfície lisa (vidro
 
 ## Do token antigo para o novo
 
-Os tokens da rodada 2 continuam no `globals.css` como apelidos dos novos só onde uma tela ainda não refeita usa (vista, luz e qualidade da cena do /s, marcadores, 404). A T67 apagou os que ninguém usava mais: `--font-size-*`, `--color-hover-tint`, `--color-swatch-outline`, `--control-height-compact`, `--motion-shift`, `--motion-ease-out` e `--color-accent-hover` (os usos foram trocados pelos tokens novos).
+Os tokens da rodada 2 continuam no `globals.css` como apelidos dos novos só onde uma tela ainda não refeita usa (marcadores, 404; a vista e a luz ficam no cabeçalho da /s e a qualidade no painel que se esconde). A T67 apagou os que ninguém usava mais: `--font-size-*`, `--color-hover-tint`, `--color-swatch-outline`, `--control-height-compact`, `--motion-shift`, `--motion-ease-out` e `--color-accent-hover` (os usos foram trocados pelos tokens novos).
 
 | Antigo | Novo |
 | --- | --- |
@@ -305,14 +305,14 @@ Os tokens da rodada 2 continuam no `globals.css` como apelidos dos novos só ond
 | `--color-border` | `--color-line` |
 | `--color-border-strong` | `--color-line-strong` (o `--color-swatch-outline` saiu) |
 | `--color-accent` | `--accent` |
-| `--color-accent-hover` | saiu: o botão principal ganha brilho no hover (`--glow-primary-hover`) |
+| `--color-accent-hover` | saiu: o botão principal ganha brilho no hover (brilho maior, no `Button.module.css`) |
 | `--color-hover-tint` | saiu: `--color-hover` |
 | `--color-overlay` | `--color-glass` |
 | `--color-overlay-border` | `--color-line` |
 | `--color-bg-glow` | sem equivalente: brilho do fundo das telas atuais, por tema (luz índigo de LED nos dois) |
 | `--shadow-overlay` | sem equivalente: valor por tema, com a tinta índigo no claro (o novo só tem `--shadow-pop`) |
 | `--font-size-*` | saíram: `-xs` virou `--text-meta`, `-small` virou `--text-ui` e `-title` (404) virou `--text-lead` |
-| `--space-1` a `--space-5` | `--space-xs`, `--space-s`, `--space-l`, `--space-xl`; `--space-5` mantém 2.5rem (o `--space-3xl` é 3rem) |
+| `--space-1` a `--space-5` | `--space-xs`, `--space-s`, `--space-l`, `--space-xl`; `--space-5` mantém 2.5rem (o `--space-3xl` é 3rem); o `--space-1` saiu, ninguém usava |
 | `--gutter` | `--space-l` |
 | `--radius`, `--radius-small` | `--radius-pop`, `--radius-control` |
 | `--control-height` | mesmo nome, agora 36 px (era 40 px) |
