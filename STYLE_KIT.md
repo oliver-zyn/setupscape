@@ -219,3 +219,22 @@ Cada modelo do manifesto foi medido no GLB (caixa envolvente no sistema do site,
 | `room_basic` | pé-direito de 2,6-2,8 m | paredes de 2,8 m, chão de 4,0 × 4,0 m (sem mudança) |
 
 Cor padrão: o `paint_main` de monitor, teclado, mouse, headset, gabinete, GPUs, cadeira e luminária sai em corpo claro (#f1f1f1). O corpo escuro (#1e1f24) e as outras cores continuam como opção: o site aplica `params_3d.cor` e o seletor de cor. Mesa (estrutura escura), quarto (parede), planta (vaso claro) e pôster (moldura escura) mantêm as cores deles. As partes fixas continuam escuras ou de acento e contrastam com o corpo claro: teclas em cinza neutro, tela, rodas, ventoinhas, miolo da cadeira, almofadas, interior e telas de ventilação do gabinete.
+
+## Rodada 3c: monitores curvos e ultrawide
+
+Uma família só, gerada pelo `tools/blender/monitor_27_flat.py` (parâmetros `--curve`, raio em mm com 0 = plano, `--base-width`, `--base-depth` e `--neck-width`). As variantes ficam na tabela `FAMILY` do script e registradas em `tools/blender/variants.json`; o `--id` de uma delas completa sozinho os parâmetros dela e recusa outros valores (ex.: `monitor_27_flat.py -- --id monitor_superwide_curved`). O `monitor_27_flat` com os parâmetros padrão sai com os mesmos bytes de antes. Prévia do conjunto: `tools/blender/monitor_set.py` gera `tools/blender/previews/monitor_set.png`.
+
+| Id | Proporção | Diagonal nominal | Curvatura | Flecha da curva | Tela (L × A, no arco) | Painel com moldura (L × A = `panel_h`) | Base (L × P) | Pescoço | Triângulos (orçamento) | GLB |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `monitor_27_flat` | 16:9 | 27" | plano | 0 | 0,598 × 0,336 m | 0,615 × 0,3607 m | 0,26 × 0,19 m | 0,065 m | 140 (2.500, o da categoria) | 3,9 KB |
+| `monitor_27_curved` | 16:9 | 27" | 1500R | 0,031 m | 0,598 × 0,336 m | 0,615 × 0,3607 m | 0,26 × 0,19 m | 0,065 m | 526 (1.500) | 5,5 KB |
+| `monitor_ultrawide_flat` | 21:9 (3440 × 1440, 43:18) | 34" | plano | 0 | 0,797 × 0,334 m | 0,814 × 0,3580 m | 0,30 × 0,20 m | 0,065 m | 140 (2.000) | 3,9 KB |
+| `monitor_ultrawide_curved` | 21:9 (3440 × 1440, 43:18) | 34" | 1800R | 0,045 m | 0,797 × 0,334 m | 0,814 × 0,3580 m | 0,30 × 0,20 m | 0,065 m | 562 (2.000) | 5,5 KB |
+| `monitor_superwide_curved` | 32:9 (5120 × 1440) | 49" | 1000R | 0,177 m | 1,198 × 0,337 m | 1,215 × 0,3615 m | 0,38 × 0,24 m | 0,08 m | 1.284 (2.500) | 6,8 KB |
+
+`dimensions_m` no manifesto (x, y, z no site): `monitor_27_curved` 0,617 × 0,466 × 0,19; `monitor_ultrawide_flat` 0,814 × 0,463 × 0,20; `monitor_ultrawide_curved` 0,813 × 0,463 × 0,20; `monitor_superwide_curved` 1,159 × 0,466 × 0,313. Num painel curvo o x é a corda (a largura vista de frente), um pouco menor que a largura no arco.
+
+- **Mesmo desenho do `monitor_27_flat`.** Moldura (BEZEL 8,5 mm, CHIN 16 mm), carcaça traseira, pescoço e base iguais; `paint_main` no painel, na carcaça e no pé; a tela inteira em `emissive_screen`. Objetos `<id>_body` (moldura, tela e carcaça) e `part_stand` (pescoço e base). Origem no centro da base, z = 0; frente para -Y no Blender (+Z no site); borda de baixo do painel no `lift` de 0,105 m em todos. `scale_axes` `["x", "y"]`, conferido de 0,8 a 1,2.
+- **Curva.** O painel curva em volta de um eixo vertical com o centro do arco R metros à frente da tela, e as bordas vêm para a frente (+Z no site). A largura da tela é medida no arco, como a diagonal de um monitor curvo real. Moldura, tela e carcaça são cortadas em gomos verticais de no máximo 2° e dobradas juntas; as faces curvas saem suaves, com aresta viva nos chanfros. A flecha é quanto o canto da frente da moldura fica à frente do centro do painel; a escala do catálogo não a muda (a profundidade não estica). O centro do painel fica onde está no plano: frente da tela a 0,017 m à frente da origem.
+- **Pé.** Pescoço e base continuam retos, atrás do centro do painel, entrando ~4 mm na carcaça; o topo do pescoço fica 4 cm acima do centro do painel e não aparece pela frente da tela. A base é mais larga e funda nos ultrawide e no superwide; a largura dela, na tabela, é a que o site usa para manter o pé dentro do tampo e para pôr dois monitores lado a lado (vezes a escala x).
+- **Tela sem UV.** A UV da tela continua sendo gerada pelo site, por projeção plana na caixa XY da malha da tela (`src/lib/scene/screen-glow.ts`). Na tela curva a projeção é pela corda, então o desenho da noite fica um pouco mais estreito perto das bordas (até ~17% no `monitor_superwide_curved`).
