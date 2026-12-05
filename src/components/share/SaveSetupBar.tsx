@@ -13,8 +13,11 @@ import {
   type SaveSetupStatus,
 } from "@/lib/setups/save-form";
 import { Button } from "@/components/ui/Button";
+import { SETUP_IMAGE_FIELD } from "@/lib/setups/setup-image";
 import { SETUP_TITLE_MAX_LENGTH } from "@/lib/setups/title";
 import { useSceneStore, useSceneStoreApi } from "@/store/SceneStoreProvider";
+import { captureSceneImage } from "./scene-image";
+import { useOptionalShareCard } from "./ShareCardProvider";
 import styles from "./share.module.css";
 
 interface SaveSetupBarProps {
@@ -29,10 +32,12 @@ const TITLE_ERRORS: readonly SaveSetupStatus[] = ["title_too_long", "title_inval
  * cena do store em JSON e o título opcional e, se der certo, a action leva
  * para o link público. Sem peças, o botão fica desativado e o texto acima diz
  * por quê. Cena grande demais ou título fora da regra nem saem do navegador
- * (a action confere de novo).
+ * (a action confere de novo). Junto vai a imagem da cena para a prévia do
+ * link, quando dá para capturar; sem ela, o setup é salvo do mesmo jeito.
  */
 export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
   const store = useSceneStoreApi();
+  const capture = useOptionalShareCard();
   const empty = useSceneStore((state) => state.scene.itens.length === 0);
   const [state, dispatch, pending] = useActionState(saveSetupAction, INITIAL_SAVE_SETUP_STATE);
   const [clientStatus, setClientStatus] = useState<SaveSetupStatus>("idle");
@@ -70,6 +75,9 @@ export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
     setClientStatus("idle");
     formData.set(TITLE_FIELD, parsedTitle.titulo ?? "");
     formData.set(SCENE_FIELD, json);
+    const image = capture?.snapshot ? captureSceneImage(capture.snapshot) : null;
+    if (image) formData.set(SETUP_IMAGE_FIELD, image, "cena.jpg");
+    else formData.delete(SETUP_IMAGE_FIELD);
     dispatch(formData);
   }
 

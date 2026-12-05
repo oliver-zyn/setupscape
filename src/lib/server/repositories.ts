@@ -11,13 +11,16 @@ import type { LoginTokenRepository, SessionRepository, UserRepository } from "..
 import { createFileCatalogRepository } from "../catalog/file-repository";
 import { CATALOG_DIR } from "../catalog/files";
 import type { CatalogRepository } from "../catalog/repository";
+import { createFileSetupImageStore } from "../setups/file-image-store";
 import { createFileSetupRepository } from "../setups/file-repository";
 import type { SetupRepository } from "../setups/repository";
+import type { SetupImageStore } from "../setups/setup-image";
 import { resolveDataDir } from "./data-dir";
 
 interface Adapters {
   catalog?: CatalogRepository;
   setups?: SetupRepository;
+  setupImages?: SetupImageStore;
   mail?: MailSender;
   users?: UserRepository;
   loginTokens?: LoginTokenRepository;
@@ -60,6 +63,16 @@ export function getSetupRepository(): SetupRepository {
   const cache = adapters();
   cache.setups ??= createFileSetupRepository({ dir: dataDir() });
   return cache.setups;
+}
+
+/**
+ * Imagens da cena para a prévia do link, em DATA_DIR/setup-images. Quando
+ * houver um armazenamento de arquivos no servidor, o adaptador dele entra aqui.
+ */
+export function getSetupImageStore(): SetupImageStore {
+  const cache = adapters();
+  cache.setupImages ??= createFileSetupImageStore({ dir: dataDir() });
+  return cache.setupImages;
 }
 
 export class MailConfigError extends Error {

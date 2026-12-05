@@ -1,3 +1,4 @@
+import { validateSetupImage, type SetupImageStore } from "@/lib/setups/setup-image";
 import { loadSharedSetup, type SharedSetupDeps } from "@/lib/setups/shared-setup";
 import { cardParts, type CardPart } from "./card-parts";
 import { toOgText } from "./og-text";
@@ -5,57 +6,46 @@ import { toOgText } from "./og-text";
 /** Linhas de peças na imagem Open Graph (1200 × 630). */
 export const MAX_OG_PARTS = 4;
 
-/**
- * Medidas da lista de peças na imagem Open Graph (`opengraph-image.tsx`),
- * desenhada na fonte padrão do `next/og` (Geist Regular). Nome que não cabe
- * numa linha quebra em duas (`nameMaxLines`); as quatro peças com nomes em
- * duas linhas ainda cabem nos 630 px de altura. O teste de varredura do
- * catálogo confere que todo nome cabe nas duas linhas.
- */
-export const OG_PARTS_LAYOUT = {
-  width: 1200,
-  paddingX: 72,
-  panelPaddingX: 36,
-  panelBorder: 1,
-  labelWidth: 230,
-  /** Espaço entre o rótulo e o nome. */
-  labelGap: 16,
-  labelSize: 26,
-  nameSize: 28,
-  nameLineHeight: 1.15,
-  nameMaxLines: 2,
-} as const;
-
-/** Largura da coluna dos nomes: a imagem menos margens, borda do painel, rótulo e o espaço depois dele. */
-export const OG_NAME_WIDTH =
-  OG_PARTS_LAYOUT.width -
-  2 * (OG_PARTS_LAYOUT.paddingX + OG_PARTS_LAYOUT.panelPaddingX + OG_PARTS_LAYOUT.panelBorder) -
-  OG_PARTS_LAYOUT.labelWidth -
-  OG_PARTS_LAYOUT.labelGap;
-
 /** Título da imagem genérica do site. */
 export const OG_GENERIC_HEADLINE = "Monte o setup dos sonhos em 3D";
 
+/** Rodapé da imagem genérica, antes do endereço do site. */
+export const OG_GENERIC_LINK_PREFIX = "Monte o seu em ";
+
+export interface OgCardDeps extends SharedSetupDeps {
+  /** Onde está a imagem da cena guardada ao salvar; sem ele, a prévia sai só com texto. */
+  images?: Pick<SetupImageStore, "get">;
+}
+
 export type OgCardContent =
-  /** `title`: o título dado ao setup, já limpo por `toOgText`; null sem título. */
-  | { kind: "setup"; title: string | null; parts: CardPart[] }
+  | {
+      kind: "setup";
+      /** O título dado ao setup, já limpo por `toOgText`; null sem título. */
+      title: string | null;
+      parts: CardPart[];
+      /** A cena em JPEG, conferida de novo (`validateSetupImage`); null sem imagem. */
+      image: Uint8Array | null;
+    }
   /** Setup inexistente, expirado ou que não deu para ler: a imagem do site. */
   | { kind: "generic" };
 
 /**
  * O que a imagem Open Graph do setup mostra. Nunca lança: se abrir os
  * repositórios (`getDeps`) ou ler o setup falhar, a prévia sai genérica em vez
- * de quebrar. Os textos já vêm só com caracteres que a fonte do `next/og`
- * desenha (veja `toOgText`); peça cujo nome fica vazio dá lugar à próxima e
- * título que fica vazio (só emoji, por exemplo) vira null.
+ * de quebrar; se a imagem da cena faltar, não passar na conferência ou der
+ * erro ao ler, a prévia sai sem ela. Os textos já vêm só com caracteres que a
+ * fonte da imagem desenha (veja `toOgText`); peça cujo nome fica vazio dá
+ * lugar à próxima e título que fica vazio (só emoji, por exemplo) vira null.
  */
 export async function loadOgCardContent(
   slug: string,
-  getDeps: () => SharedSetupDeps,
+  getDeps: () => OgCardDeps,
 ): Promise<OgCardContent> {
   let data;
+  let deps: OgCardDeps;
   try {
-    data = await loadSharedSetup(slug, getDeps());
+    deps = getDeps();
+    data = await loadSharedSetup(slug, deps);
   } catch (error) {
     console.error("Imagem Open Graph: não deu para ler o setup", error);
     return { kind: "generic" };
@@ -67,5 +57,25 @@ export async function loadOgCardContent(
     (part) => ({ ...part, label: toOgText(part.label) }),
   );
   const title = toOgText(data.setup.titulo ?? "");
-  return { kind: "setup", title: title === "" ? null : title, parts };
+  const image = await loadImage(data.setup.slug, deps.images);
+  return { kind: "setup", title: title === "" ? null : title, parts, image };
+}
+
+async function loadImage(
+  slug: string,
+  images: OgCardDeps["images"],
+): Promise<Uint8Array | null> {
+  if (!images) return null;
+  let bytes: Uint8Array | null;
+  try {
+    bytes = await images.get(slug);
+  } catch (error) {
+    console.error("Imagem Open Graph: não deu para ler a imagem da cena", error);
+    return null;
+  }
+  if (bytes === null) return null;
+  const check = validateSetupImage(bytes);
+  if (check.ok) return bytes;
+  console.warn(`Imagem Open Graph: a imagem guardada da cena não passou (${check.problem})`);
+  return null;
 }

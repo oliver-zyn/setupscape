@@ -1,30 +1,34 @@
+import { SETUP_IMAGE_SIZE } from "@/lib/setups/setup-image";
 import { MAX_CARD_PARTS, type CardPart } from "./card-parts";
-import type { ShareCardFormat, ShareCardFormatId } from "./formats";
+import {
+  CARD_COLORS,
+  CARD_FALLBACK_FAMILY,
+  CARD_LABEL_TRACKING_EM,
+  CARD_WORDMARK,
+  CARD_ZONE_COLORS,
+  cardFont,
+  type CardTypeRole,
+} from "./card-style";
+import type { CardFormat, CardFormatId } from "./formats";
 import { fitText, fitsInLines, wrapText, type MeasureText } from "./text";
 
-/** As cores do site (variáveis de `:root` em globals.css). */
-export const CARD_COLORS = {
-  background: "#f4f4f2",
-  surface: "#ffffff",
-  text: "#1d1d1f",
-  muted: "#6b6b70",
-  border: "#e2e2df",
-  accent: "#2b2d42",
-} as const;
-
-/** A mesma pilha do site: só fontes do sistema, nada baixado. */
-export const CARD_FONT_FAMILY =
-  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-
-export const CARD_BRAND = "Setupscape";
 export const CARD_LINK_PREFIX = "Veja em 3D em ";
 
-export interface CardRect {
+export interface CardBox {
   x: number;
   y: number;
   width: number;
   height: number;
-  radius: number;
+}
+
+/** Onde a cena entra, em pixels inteiros: é o tamanho em que ela é capturada. */
+export interface CardScene extends CardBox {
+  /**
+   * Faixas, em pixels, em que a cena se funde no fundo (gradiente da cor do
+   * fundo, na borda, até o transparente). O enquadramento deve deixar as
+   * peças fora delas.
+   */
+  fade: { top: number; right: number; bottom: number; left: number };
 }
 
 /** Uma linha de texto; `y` é o meio da linha (`textBaseline = "middle"`). */
@@ -32,41 +36,65 @@ export interface CardText {
   text: string;
   x: number;
   y: number;
+  role: CardTypeRole;
+  size: number;
+  /** O `font` do canvas (`cardFont`). */
   font: string;
+  /** Altura da linha, para quem posiciona caixas (a imagem do link). */
+  lineHeight: number;
   color: string;
+  /** Espaço depois de cada letra, em pixels (rótulos em caixa alta). */
+  tracking: number;
+  /** Inclinação em graus (`skewX`), em volta do meio da linha (a marca). */
+  skew: number;
+}
+
+/** Ponto da luz por zona, ao lado do rótulo da peça. */
+export interface CardDot {
+  x: number;
+  y: number;
+  radius: number;
+  color: string;
+}
+
+/** O filete de LED sob a marca, com brilho de `glow` pixels. */
+export interface CardLed extends CardBox {
+  color: string;
+  glow: number;
 }
 
 export interface ShareCardLayout {
   width: number;
   height: number;
-  /** Onde entra a cena, em pixels inteiros: é o tamanho em que ela é capturada. */
-  scene: CardRect;
-  /** Fundo branco da lista de peças; null quando não há peças. */
-  panel: CardRect | null;
+  scene: CardScene;
+  led: CardLed;
+  dots: CardDot[];
   texts: CardText[];
 }
 
 export interface ShareCardContent {
-  /** Título dado ao setup, logo abaixo da marca; null ou ausente: sem linha de título. */
+  /** Título dado ao setup; null ou ausente: sem linha de título. */
   title?: string | null;
   parts: readonly CardPart[];
-  /** Endereço curto do setup, sem protocolo (veja `shortSetupLink`). */
-  link: string;
+  /** Endereço curto do setup, sem protocolo (veja `shortSetupLink`); null: sem rodapé. */
+  link: string | null;
+  /** O que vem antes do link no rodapé. */
+  linkPrefix?: string;
+  /**
+   * Só na imagem do link sem a imagem da cena: um título grande no lugar
+   * dela (e o título não se repete na coluna).
+   */
+  heading?: string | null;
+  /** Texto no lugar da lista quando não há peças (imagem do link). */
+  description?: string | null;
 }
 
-interface Metrics {
-  /** Distância até a borda da imagem. */
-  margin: number;
-  /** Espaço entre marca, cena, lista e rodapé. */
-  gap: number;
-  radius: number;
-  brandSize: number;
-  titleSize: number;
-  titleLineHeight: number;
-  /** O story tem altura para o título em duas linhas; o feed, uma. */
-  titleMaxLines: number;
-  panelPadding: number;
+/** Medidas da lista de peças: rótulo em caixa alta em cima, nome embaixo. */
+interface ListMetrics {
   labelSize: number;
+  labelLineHeight: number;
+  /** Entre o rótulo e o nome. */
+  labelGap: number;
   /**
    * Tamanho dos nomes numa linha. Se algum não cabe, a lista toda diminui até
    * `minNameSize`; se nem assim cabe, os nomes quebram em até `nameMaxLines`
@@ -74,218 +102,514 @@ interface Metrics {
    */
   nameSize: number;
   minNameSize: number;
-  /** Altura da linha no `nameSize`; diminui na mesma proporção da fonte. */
-  nameLineHeight: number;
+  /** Altura da linha do nome em relação ao tamanho. */
+  nameLeading: number;
   nameMaxLines: number;
   rowGap: number;
-  /** Entre a coluna de categorias e a de nomes. */
+  /** Uma coluna, ou duas lado a lado (a primeira com a metade de cima). */
+  columns: 1 | 2;
   columnGap: number;
-  linkSize: number;
 }
 
-const METRICS: Readonly<Record<ShareCardFormatId, Metrics>> = {
+interface CommonMetrics extends ListMetrics {
+  /** Margem lateral do texto. */
+  margin: number;
+  top: number;
+  bottom: number;
+  wordmarkSize: number;
+  ledHeight: number;
+  /** Da marca (com o filete) ao que vem depois. */
+  headerGap: number;
+  titleSize: number;
+  titleMaxLines: number;
+  titleGap: number;
+  /** Espaço mínimo entre a lista e o rodapé. */
+  listGap: number;
+  linkSize: number;
+  sceneFade: number;
+}
+
+/** Story e feed: a marca no alto, a cena de lado a lado e, embaixo, título, peças e link. */
+interface StackedMetrics extends CommonMetrics {
+  kind: "stacked";
+  /** Da cena ao título (ou à lista). */
+  contentGap: number;
+}
+
+/** Imagem do link: a cena na esquerda inteira e uma coluna de texto à direita. */
+interface SideMetrics extends CommonMetrics {
+  kind: "side";
+  sceneWidth: number;
+  /** Da cena à coluna. */
+  gutter: number;
+  headingSize: number;
+  headingMaxLines: number;
+  /** Margem do título grande dentro do lugar da cena. */
+  headingInset: number;
+  descriptionSize: number;
+  descriptionMaxLines: number;
+}
+
+const METRICS: Readonly<Record<CardFormatId, StackedMetrics | SideMetrics>> = {
   story: {
-    margin: 64,
-    gap: 40,
-    radius: 32,
-    brandSize: 64,
+    kind: "stacked",
+    margin: 72,
+    top: 72,
+    bottom: 72,
+    wordmarkSize: 56,
+    ledHeight: 6,
+    headerGap: 40,
+    sceneFade: 96,
+    contentGap: 36,
     titleSize: 56,
-    titleLineHeight: 68,
     titleMaxLines: 2,
-    panelPadding: 44,
-    labelSize: 30,
-    nameSize: 40,
-    minNameSize: 28,
-    nameLineHeight: 52,
+    titleGap: 36,
+    labelSize: 22,
+    labelLineHeight: 28,
+    labelGap: 6,
+    nameSize: 42,
+    minNameSize: 32,
+    nameLeading: 1.15,
     nameMaxLines: 2,
-    rowGap: 24,
-    columnGap: 32,
-    linkSize: 34,
+    rowGap: 26,
+    columns: 1,
+    columnGap: 0,
+    listGap: 44,
+    linkSize: 30,
   },
   feed: {
-    margin: 56,
-    gap: 28,
-    radius: 28,
-    brandSize: 52,
-    titleSize: 42,
-    titleLineHeight: 52,
+    kind: "stacked",
+    margin: 60,
+    top: 56,
+    bottom: 52,
+    wordmarkSize: 44,
+    ledHeight: 5,
+    headerGap: 28,
+    sceneFade: 72,
+    contentGap: 28,
+    titleSize: 44,
     titleMaxLines: 1,
-    panelPadding: 32,
-    labelSize: 26,
+    titleGap: 26,
+    labelSize: 19,
+    labelLineHeight: 24,
+    labelGap: 4,
     nameSize: 34,
-    minNameSize: 28,
-    nameLineHeight: 44,
+    minNameSize: 27,
+    nameLeading: 1.15,
+    nameMaxLines: 2,
+    rowGap: 20,
+    columns: 2,
+    columnGap: 48,
+    listGap: 32,
+    linkSize: 26,
+  },
+  og: {
+    kind: "side",
+    sceneWidth: SETUP_IMAGE_SIZE.width,
+    gutter: 44,
+    margin: 48,
+    top: 46,
+    bottom: 42,
+    wordmarkSize: 34,
+    ledHeight: 4,
+    headerGap: 30,
+    sceneFade: 120,
+    titleSize: 26,
+    titleMaxLines: 2,
+    titleGap: 22,
+    labelSize: 14,
+    labelLineHeight: 18,
+    labelGap: 3,
+    nameSize: 24,
+    minNameSize: 20,
+    nameLeading: 1.18,
     nameMaxLines: 2,
     rowGap: 14,
-    columnGap: 28,
-    linkSize: 28,
+    columns: 1,
+    columnGap: 0,
+    listGap: 20,
+    linkSize: 17,
+    headingSize: 54,
+    headingMaxLines: 3,
+    headingInset: 56,
+    descriptionSize: 22,
+    descriptionMaxLines: 4,
   },
 };
 
-/** Altura de uma linha avulsa (marca, rodapé) em relação ao tamanho da fonte. */
-const LINE_HEIGHT = 1.3;
-/** A coluna de categorias nunca passa desta fração da largura do painel. */
-const MAX_LABEL_COLUMN = 0.4;
+/** Entrelinha da marca e dos títulos (`--leading-tight`). */
+const TIGHT_LEADING = 1.1;
+/** Entrelinha do rodapé e da descrição. */
+const TEXT_LEADING = 1.3;
+/** O filete fica logo abaixo da caixa da marca e brilha 0,42 do tamanho dela (8 px em 19 px no site). */
+const LED_GLOW_RATIO = 0.42;
+/** Ponto da zona: diâmetro e espaço até o rótulo, em relação ao tamanho do rótulo. */
+const DOT_DIAMETER = 0.5;
+const DOT_GAP = 0.6;
 
-export function cardFont(weight: number, size: number): string {
-  return `${weight} ${size}px ${CARD_FONT_FAMILY}`;
+interface Frame<M extends CommonMetrics = CommonMetrics> {
+  m: M;
+  family: string;
+  measure: MeasureText;
 }
 
 /**
- * Posições de tudo no card: a marca e o título do setup (se houver) no alto,
- * a cena no meio, a lista das peças num painel branco e o link no rodapé. A
- * cena fica com a altura que sobra. Nome longo diminui a fonte da lista (até
- * `minNameSize`) e, se nem assim cabe numa linha, quebra em duas; títulos
- * longos quebram de linha (story). Só o que nem assim cabe termina em "…".
+ * Posições de tudo no card, no visual do site: fundo escuro, a marca com o
+ * filete de LED, a cena grande e a lista das peças (rótulo pequeno em caixa
+ * alta com o ponto da zona, e o nome curto embaixo) e o link. No story e no
+ * feed a cena fica com a altura que sobra; na imagem do link, com a largura
+ * fixa da imagem guardada (`SETUP_IMAGE_SIZE`). Nome longo diminui a fonte
+ * da lista (até `minNameSize`) e, se nem assim cabe numa linha, quebra em
+ * duas; títulos longos quebram. Só o que nem assim cabe termina em "…".
+ * `family` é a família da Archivo na página (no canvas) ou qualquer uma
+ * (a imagem do link desenha com as instâncias estáticas).
  */
 export function layoutShareCard(
-  format: ShareCardFormat,
+  format: CardFormat,
   content: ShareCardContent,
   measure: MeasureText,
+  family: string = CARD_FALLBACK_FAMILY,
 ): ShareCardLayout {
   const m = METRICS[format.id];
+  const limited = { ...content, parts: content.parts.slice(0, MAX_CARD_PARTS) };
+  return m.kind === "stacked"
+    ? layoutStacked(format, limited, { m, family, measure })
+    : layoutSide(format, limited, { m, family, measure });
+}
+
+function layoutStacked(
+  format: CardFormat,
+  content: ShareCardContent,
+  frame: Frame<StackedMetrics>,
+): ShareCardLayout {
+  const { m } = frame;
   const { width, height } = format;
   const innerWidth = width - 2 * m.margin;
-  const texts: CardText[] = [];
+  const header = wordmark(m.margin, m.top, frame);
+  const texts: CardText[] = [header.text];
+  const dots: CardDot[] = [];
 
-  const brandHeight = Math.round(m.brandSize * LINE_HEIGHT);
-  texts.push({
-    text: CARD_BRAND,
-    x: m.margin,
-    y: m.margin + brandHeight / 2,
-    font: cardFont(700, m.brandSize),
-    color: CARD_COLORS.accent,
-  });
+  const footer = footerTexts(content, m.margin, innerWidth, height - m.bottom, frame);
+  texts.push(...footer.texts);
 
-  const title = titleTexts(content.title ?? null, m, innerWidth, m.margin + brandHeight, measure);
-  texts.push(...title.texts);
+  const list = layoutList(content.parts, innerWidth, frame);
+  const listTop = footer.top - (list.height > 0 ? m.listGap + list.height : 0);
+  texts.push(...list.texts.map((text) => ({ ...text, x: text.x + m.margin, y: text.y + listTop })));
+  dots.push(...list.dots.map((dot) => ({ ...dot, x: dot.x + m.margin, y: dot.y + listTop })));
 
-  const linkHeight = Math.round(m.linkSize * LINE_HEIGHT);
-  const footerTop = height - m.margin - linkHeight;
-  texts.push(...footerTexts(content.link, m, innerWidth, footerTop + linkHeight / 2, measure));
+  const titleBlock = titleTexts(content.title ?? null, m.titleMaxLines, innerWidth, frame);
+  const titleTop = listTop - (titleBlock.height > 0 ? titleBlock.height + m.titleGap : 0);
+  texts.push(...titleBlock.texts.map((text) => ({ ...text, x: m.margin, y: text.y + titleTop })));
 
-  const list = layoutParts(content.parts.slice(0, MAX_CARD_PARTS), m, innerWidth, measure);
-  const panelBottom = footerTop - m.gap;
-  const panel: CardRect | null =
-    list === null
-      ? null
-      : {
-          x: m.margin,
-          y: panelBottom - list.height,
-          width: innerWidth,
-          height: list.height,
-          radius: m.radius,
-        };
-  if (panel && list) {
-    texts.push(...list.texts.map((text) => ({ ...text, x: text.x + panel.x, y: text.y + panel.y })));
-  }
-
-  const sceneTop = m.margin + brandHeight + title.height + m.gap;
-  const sceneBottom = (panel ? panel.y : footerTop) - m.gap;
+  const sceneTop = Math.round(header.bottom + m.headerGap);
+  const sceneBottom = Math.round(titleTop - m.contentGap);
   return {
     width,
     height,
     scene: {
-      x: m.margin,
+      x: 0,
       y: sceneTop,
-      width: innerWidth,
+      width,
       height: Math.max(1, sceneBottom - sceneTop),
-      radius: m.radius,
+      fade: { top: m.sceneFade, right: 0, bottom: m.sceneFade, left: 0 },
     },
-    panel,
+    led: header.led,
+    dots,
     texts,
   };
 }
 
-/** As linhas do título a partir de `top`, e a altura que ocupam (0 sem título). */
+function layoutSide(
+  format: CardFormat,
+  content: ShareCardContent,
+  frame: Frame<SideMetrics>,
+): ShareCardLayout {
+  const { m } = frame;
+  const { width, height } = format;
+  const columnX = m.sceneWidth + m.gutter;
+  const columnWidth = width - columnX - m.margin;
+  const header = wordmark(columnX, m.top, frame);
+  const footer = footerTexts(content, columnX, columnWidth, height - m.bottom, frame);
+  const heading = content.heading ?? null;
+  const top = header.bottom + m.headerGap;
+  const room = footer.top - m.listGap - top;
+
+  // Sem espaço para tudo: o título fica numa linha e, se ainda faltar, saem peças do fim.
+  let parts = content.parts;
+  let titleLines = m.titleMaxLines;
+  const title = heading === null ? (content.title ?? null) : null;
+  let column = sideColumn(title, titleLines, parts, content.description ?? null, columnWidth, frame);
+  while (column.height > room && (titleLines > 1 || parts.length > 1)) {
+    if (title !== null && titleLines > 1) titleLines -= 1;
+    else parts = parts.slice(0, -1);
+    column = sideColumn(title, titleLines, parts, content.description ?? null, columnWidth, frame);
+  }
+
+  const texts: CardText[] = [header.text, ...footer.texts];
+  texts.push(...column.texts.map((text) => ({ ...text, x: text.x + columnX, y: text.y + top })));
+  const dots = column.dots.map((dot) => ({ ...dot, x: dot.x + columnX, y: dot.y + top }));
+  if (heading !== null) texts.push(...headingTexts(heading, height, frame));
+  return {
+    width,
+    height,
+    scene: {
+      x: 0,
+      y: 0,
+      width: m.sceneWidth,
+      height,
+      fade: { top: 0, right: m.sceneFade, bottom: 0, left: 0 },
+    },
+    led: header.led,
+    dots,
+    texts,
+  };
+}
+
+interface Block {
+  height: number;
+  texts: CardText[];
+  dots: CardDot[];
+}
+
+/** Título, peças (ou a descrição) da coluna da imagem do link, a partir do topo dela. */
+function sideColumn(
+  title: string | null,
+  titleLines: number,
+  parts: readonly CardPart[],
+  description: string | null,
+  columnWidth: number,
+  frame: Frame<SideMetrics>,
+): Block {
+  const { m } = frame;
+  const titleBlock = titleTexts(title, titleLines, columnWidth, frame);
+  const offset = titleBlock.height > 0 ? titleBlock.height + m.titleGap : 0;
+  const body =
+    parts.length > 0
+      ? layoutList(parts, columnWidth, frame)
+      : descriptionBlock(description, columnWidth, frame);
+  return {
+    height: offset + body.height,
+    texts: [
+      ...titleBlock.texts,
+      ...body.texts.map((text) => ({ ...text, y: text.y + offset })),
+    ],
+    dots: body.dots.map((dot) => ({ ...dot, y: dot.y + offset })),
+  };
+}
+
+function line(
+  role: CardTypeRole,
+  size: number,
+  text: string,
+  x: number,
+  y: number,
+  options: { color: string; lineHeight: number; family: string; tracking?: number; skew?: number },
+): CardText {
+  return {
+    text,
+    x,
+    y,
+    role,
+    size,
+    font: cardFont(role, size, options.family),
+    lineHeight: options.lineHeight,
+    color: options.color,
+    tracking: options.tracking ?? 0,
+    skew: options.skew ?? 0,
+  };
+}
+
+/** "setupscape" no alto, inclinado, e o filete de LED logo abaixo da caixa dele. */
+function wordmark(
+  x: number,
+  top: number,
+  { m, family, measure }: Frame,
+): { text: CardText; led: CardLed; bottom: number } {
+  const size = m.wordmarkSize;
+  const lineHeight = Math.round(size * TIGHT_LEADING);
+  const middle = top + lineHeight / 2;
+  const text = line("wordmark", size, CARD_WORDMARK.text, x, middle, {
+    color: CARD_COLORS.text,
+    lineHeight,
+    family,
+    skew: CARD_WORDMARK.skewDeg,
+  });
+  const ledTop = top + lineHeight;
+  // O filete inclina junto com a marca (`skewX` em volta do meio da linha): fica um pouco à esquerda.
+  const shift = Math.tan((CARD_WORDMARK.skewDeg * Math.PI) / 180) * (ledTop + m.ledHeight / 2 - middle);
+  const led: CardLed = {
+    x: x + shift,
+    y: ledTop,
+    width: measure(CARD_WORDMARK.text, text.font) * CARD_WORDMARK.ledWidth,
+    height: m.ledHeight,
+    color: CARD_COLORS.led,
+    glow: size * LED_GLOW_RATIO,
+  };
+  return { text, led, bottom: ledTop + m.ledHeight };
+}
+
+/** As linhas do título a partir de 0, e a altura que ocupam (0 sem título). */
 function titleTexts(
   title: string | null,
-  m: Metrics,
-  innerWidth: number,
-  top: number,
-  measure: MeasureText,
-): { height: number; texts: CardText[] } {
-  if (title === null) return { height: 0, texts: [] };
-  const font = cardFont(700, m.titleSize);
-  const lines = wrapText(title, innerWidth, m.titleMaxLines, font, measure);
-  const texts = lines.map((line, index) => ({
-    text: line,
-    x: m.margin,
-    y: top + (index + 0.5) * m.titleLineHeight,
-    font,
-    color: CARD_COLORS.text,
-  }));
-  return { height: lines.length * m.titleLineHeight, texts };
-}
-
-/** "Veja em 3D em" e o link logo depois; link longo demais termina em "…". */
-function footerTexts(
-  link: string,
-  m: Metrics,
-  innerWidth: number,
-  y: number,
-  measure: MeasureText,
-): CardText[] {
-  const prefixFont = cardFont(500, m.linkSize);
-  const linkFont = cardFont(700, m.linkSize);
-  const prefixWidth = measure(CARD_LINK_PREFIX, prefixFont);
-  return [
-    { text: CARD_LINK_PREFIX, x: m.margin, y, font: prefixFont, color: CARD_COLORS.muted },
-    {
-      text: fitText(link, innerWidth - prefixWidth, linkFont, measure),
-      x: m.margin + prefixWidth,
-      y,
-      font: linkFont,
-      color: CARD_COLORS.accent,
-    },
-  ];
-}
-
-/** As linhas do painel, com posições relativas ao canto do painel. */
-function layoutParts(
-  parts: readonly CardPart[],
-  m: Metrics,
-  panelWidth: number,
-  measure: MeasureText,
-): { height: number; texts: CardText[] } | null {
-  if (parts.length === 0) return null;
-  const labelFont = cardFont(500, m.labelSize);
-  const contentWidth = panelWidth - 2 * m.panelPadding;
-  const labelColumn = Math.min(
-    Math.max(...parts.map((part) => measure(part.label, labelFont))),
-    contentWidth * MAX_LABEL_COLUMN,
+  maxLines: number,
+  maxWidth: number,
+  { m, family, measure }: Frame,
+): Block {
+  if (title === null || title.trim() === "") return { height: 0, texts: [], dots: [] };
+  const lineHeight = Math.round(m.titleSize * TIGHT_LEADING);
+  const font = cardFont("title", m.titleSize, family);
+  const lines = wrapText(title, maxWidth, maxLines, font, measure);
+  const texts = lines.map((text, index) =>
+    line("title", m.titleSize, text, 0, (index + 0.5) * lineHeight, {
+      color: CARD_COLORS.text,
+      lineHeight,
+      family,
+    }),
   );
-  const nameX = m.panelPadding + labelColumn + m.columnGap;
-  const nameWidth = panelWidth - m.panelPadding - nameX;
-  const { size: nameSize, lines: maxLines } = fittingNames(parts, m, nameWidth, measure);
-  const nameFont = cardFont(600, nameSize);
-  const nameLineHeight = Math.round((m.nameLineHeight * nameSize) / m.nameSize);
+  return { height: lines.length * lineHeight, texts, dots: [] };
+}
 
+/** O título grande no lugar da cena (imagem do link sem a imagem guardada), rente ao pé. */
+function headingTexts(heading: string, height: number, frame: Frame<SideMetrics>): CardText[] {
+  const { m, family, measure } = frame;
+  const lineHeight = Math.round(m.headingSize * TIGHT_LEADING);
+  const font = cardFont("title", m.headingSize, family);
+  const lines = wrapText(heading, m.sceneWidth - 2 * m.headingInset, m.headingMaxLines, font, measure);
+  const top = height - m.headingInset - lines.length * lineHeight;
+  return lines.map((text, index) =>
+    line("title", m.headingSize, text, m.headingInset, top + (index + 0.5) * lineHeight, {
+      color: CARD_COLORS.text,
+      lineHeight,
+      family,
+    }),
+  );
+}
+
+function descriptionBlock(
+  description: string | null,
+  maxWidth: number,
+  { m, family, measure }: Frame<SideMetrics>,
+): Block {
+  if (description === null) return { height: 0, texts: [], dots: [] };
+  const size = m.descriptionSize;
+  const lineHeight = Math.round(size * TEXT_LEADING);
+  const lines = wrapText(description, maxWidth, m.descriptionMaxLines, cardFont("body", size, family), measure);
+  return {
+    height: lines.length * lineHeight,
+    texts: lines.map((text, index) =>
+      line("body", size, text, 0, (index + 0.5) * lineHeight, {
+        color: CARD_COLORS.muted,
+        lineHeight,
+        family,
+      }),
+    ),
+    dots: [],
+  };
+}
+
+/** "Veja em 3D em" e o link logo depois, rente a `bottom`; link longo termina em "…". */
+function footerTexts(
+  content: ShareCardContent,
+  x: number,
+  maxWidth: number,
+  bottom: number,
+  { m, family, measure }: Frame,
+): { top: number; texts: CardText[] } {
+  if (content.link === null) return { top: bottom, texts: [] };
+  const lineHeight = Math.round(m.linkSize * TEXT_LEADING);
+  const y = bottom - lineHeight / 2;
+  const font = cardFont("body", m.linkSize, family);
+  const prefix = content.linkPrefix ?? CARD_LINK_PREFIX;
+  const prefixWidth = measure(prefix, font);
+  const options = { lineHeight, family };
+  return {
+    top: bottom - lineHeight,
+    texts: [
+      line("body", m.linkSize, prefix, x, y, { ...options, color: CARD_COLORS.muted }),
+      line("body", m.linkSize, fitText(content.link, maxWidth - prefixWidth, font, measure), x + prefixWidth, y, {
+        ...options,
+        color: CARD_COLORS.text,
+      }),
+    ],
+  };
+}
+
+/** As peças em uma ou duas colunas, com posições a partir do canto da lista. */
+function layoutList(parts: readonly CardPart[], width: number, frame: Frame): Block {
+  const { m } = frame;
+  if (parts.length === 0) return { height: 0, texts: [], dots: [] };
+  const columns = m.columns === 2 && parts.length > 1 ? 2 : 1;
+  const columnWidth = columns === 2 ? (width - m.columnGap) / 2 : width;
+  const { size, lines } = fittingNames(parts, columnWidth, frame);
+  const split = Math.ceil(parts.length / columns);
+  const blocks = [parts.slice(0, split), parts.slice(split)]
+    .filter((column) => column.length > 0)
+    .map((column, index) => {
+      const block = listColumn(column, columnWidth, size, lines, frame);
+      const x = index * (columnWidth + m.columnGap);
+      return {
+        height: block.height,
+        texts: block.texts.map((text) => ({ ...text, x: text.x + x })),
+        dots: block.dots.map((dot) => ({ ...dot, x: dot.x + x })),
+      };
+    });
+  return {
+    height: Math.max(...blocks.map((block) => block.height)),
+    texts: blocks.flatMap((block) => block.texts),
+    dots: blocks.flatMap((block) => block.dots),
+  };
+}
+
+function listColumn(
+  parts: readonly CardPart[],
+  width: number,
+  nameSize: number,
+  maxLines: number,
+  { m, family, measure }: Frame,
+): Block {
+  const labelFont = cardFont("label", m.labelSize, family);
+  const tracking = m.labelSize * CARD_LABEL_TRACKING_EM;
+  const trackedMeasure: MeasureText = (text, font) =>
+    measure(text, font) + tracking * Array.from(text).length;
+  const dotDiameter = m.labelSize * DOT_DIAMETER;
+  const labelX = dotDiameter + m.labelSize * DOT_GAP;
+  const nameFont = cardFont("name", nameSize, family);
+  const nameLineHeight = Math.round(nameSize * m.nameLeading);
   const texts: CardText[] = [];
-  let y = m.panelPadding;
+  const dots: CardDot[] = [];
+  let y = 0;
   parts.forEach((part, index) => {
     if (index > 0) y += m.rowGap;
-    const firstLine = y + nameLineHeight / 2;
-    texts.push({
-      text: fitText(part.label, labelColumn, labelFont, measure),
-      x: m.panelPadding,
-      y: firstLine,
-      font: labelFont,
-      color: CARD_COLORS.muted,
-    });
-    const lines = wrapText(part.name, nameWidth, maxLines, nameFont, measure);
-    lines.forEach((line, lineIndex) => {
-      texts.push({
-        text: line,
-        x: nameX,
-        y: firstLine + lineIndex * nameLineHeight,
-        font: nameFont,
-        color: CARD_COLORS.text,
-      });
+    const labelY = y + m.labelLineHeight / 2;
+    dots.push({ x: dotDiameter / 2, y: labelY, radius: dotDiameter / 2, color: CARD_ZONE_COLORS[part.group] });
+    const label = fitText(cardLabel(part.label), width - labelX, labelFont, trackedMeasure);
+    texts.push(
+      line("label", m.labelSize, label, labelX, labelY, {
+        color: CARD_COLORS.muted,
+        lineHeight: m.labelLineHeight,
+        family,
+        tracking,
+      }),
+    );
+    y += m.labelLineHeight + m.labelGap;
+    const lines = wrapText(part.name, width, maxLines, nameFont, measure);
+    lines.forEach((text, lineIndex) => {
+      texts.push(
+        line("name", nameSize, text, 0, y + (lineIndex + 0.5) * nameLineHeight, {
+          color: CARD_COLORS.text,
+          lineHeight: nameLineHeight,
+          family,
+        }),
+      );
     });
     y += Math.max(1, lines.length) * nameLineHeight;
   });
-  return { height: y + m.panelPadding, texts };
+  return { height: y, texts, dots };
+}
+
+/** O rótulo da categoria em caixa alta, como "PEÇAS DO SETUP" no site. */
+export function cardLabel(label: string): string {
+  return label.toLocaleUpperCase("pt-BR");
 }
 
 /**
@@ -296,12 +620,11 @@ function layoutParts(
  */
 function fittingNames(
   parts: readonly CardPart[],
-  m: Metrics,
   nameWidth: number,
-  measure: MeasureText,
+  { m, family, measure }: Frame,
 ): { size: number; lines: number } {
   for (let size = m.nameSize; size >= m.minNameSize; size -= 1) {
-    const font = cardFont(600, size);
+    const font = cardFont("name", size, family);
     if (parts.every((part) => fitsInLines(part.name, nameWidth, 1, font, measure))) {
       return { size, lines: 1 };
     }

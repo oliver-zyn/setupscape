@@ -1,6 +1,6 @@
 /**
- * Apaga de fato o que venceu: setups sem dono depois dos 7 dias, tokens de
- * login e sessões vencidos. O site só deixa de mostrá-los; quem apaga é este
+ * Apaga de fato o que venceu: setups sem dono depois dos 7 dias (e a imagem
+ * da prévia deles), tokens de login e sessões vencidos. O site só deixa de mostrá-los; quem apaga é este
  * script, que deve ser agendado no servidor, por exemplo com cron uma vez
  * por dia:
  *
@@ -25,6 +25,7 @@ import { cleanupExpired, reportCleanup } from "../src/lib/server/cleanup";
 import {
   getLoginTokenRepository,
   getSessionRepository,
+  getSetupImageStore,
   getSetupRepository,
 } from "../src/lib/server/repositories";
 import { PROJECT_ROOT } from "./paths";
@@ -44,6 +45,7 @@ async function main(): Promise<number> {
   const results = await cleanupExpired(
     {
       setups: getSetupRepository(),
+      setupImages: getSetupImageStore(),
       loginTokens: getLoginTokenRepository(),
       sessions: getSessionRepository(),
     },

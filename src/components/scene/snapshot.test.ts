@@ -1,4 +1,4 @@
-import { OrthographicCamera, PerspectiveCamera, Scene } from "three";
+import { Group, Mesh, OrthographicCamera, PerspectiveCamera, Scene } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeskModelId } from "@/lib/scene/desks";
 import {
@@ -10,7 +10,12 @@ import {
   poseInStage,
   type CameraViewId,
 } from "./camera";
-import { drawSnapshot, type SnapshotComposer, type SnapshotRenderer } from "./snapshot";
+import {
+  drawSnapshot,
+  HIDDEN_IN_SNAPSHOT,
+  type SnapshotComposer,
+  type SnapshotRenderer,
+} from "./snapshot";
 
 /** Painéis abertos sobre a tela de 800 × 600: o editor desloca a imagem para o espaço livre. */
 const PANELS = { top: 52, right: 180, bottom: 26, left: 260 };
@@ -423,5 +428,54 @@ describe("drawSnapshot: câmera", () => {
       [1080, 1920, false],
       [800, 600, false],
     ]);
+  });
+});
+
+describe("drawSnapshot: objetos só de edição", () => {
+  it("esconde o que tem HIDDEN_IN_SNAPSHOT (e o que está dentro) no quadro capturado e mostra de novo", () => {
+    const visibleAtRender: boolean[][] = [];
+    const scene = new Scene();
+    const markers = new Group();
+    markers.userData = { ...HIDDEN_IN_SNAPSHOT };
+    const disc = new Mesh();
+    markers.add(disc);
+    const item = new Mesh();
+    scene.add(markers, item);
+    const { gl } = fakeRenderer(() => visibleAtRender.push([markers.visible, item.visible]));
+
+    drawSnapshot({ gl, scene, camera: cameraOnScreen() }, CAMERA_VIEWS.frontal, 400, 300, (canvas) => canvas);
+
+    // Primeiro o quadro do card (sem os discos), depois o redesenho da tela (com eles).
+    expect(visibleAtRender).toEqual([
+      [false, true],
+      [true, true],
+    ]);
+    expect(markers.visible).toBe(true);
+    expect(disc.visible).toBe(true);
+  });
+
+  it("o que já estava escondido continua escondido depois", () => {
+    const scene = new Scene();
+    const markers = new Group();
+    markers.userData = { ...HIDDEN_IN_SNAPSHOT };
+    markers.visible = false;
+    scene.add(markers);
+    const { gl } = fakeRenderer();
+    drawSnapshot({ gl, scene, camera: cameraOnScreen() }, CAMERA_VIEWS.frontal, 400, 300, (canvas) => canvas);
+    expect(markers.visible).toBe(false);
+  });
+
+  it("se o desenho lança, os objetos voltam a aparecer", () => {
+    const scene = new Scene();
+    const markers = new Group();
+    markers.userData = { ...HIDDEN_IN_SNAPSHOT };
+    scene.add(markers);
+    const { gl } = fakeRenderer((call) => {
+      if (call === 1) throw new Error("contexto perdido");
+    });
+    expect(() =>
+      drawSnapshot({ gl, scene, camera: cameraOnScreen() }, CAMERA_VIEWS.frontal, 400, 300, (canvas) => canvas),
+    ).toThrow("contexto perdido");
+    expect(markers.visible).toBe(true);
   });
 });

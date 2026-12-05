@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { ShareCardProvider } from "@/components/share/ShareCardProvider";
 import { EditorShell } from "@/components/shell/EditorShell";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { Scene } from "@/lib/scene/schema";
@@ -23,11 +24,16 @@ interface SceneWorkspaceProps {
   account: ReactNode;
 }
 
-/** O editor: a casca (cena, painéis, cabeçalho) ligada ao store da cena. */
+/**
+ * O editor: a casca (cena, painéis, cabeçalho) ligada ao store da cena e à
+ * captura da cena, que o salvar usa para a prévia do link.
+ */
 export function SceneWorkspace({ scene, ...shell }: SceneWorkspaceProps) {
   return (
     <SceneStoreProvider scene={scene}>
-      <EditorShell {...shell} />
+      <ShareCardProvider>
+        <EditorShell {...shell} />
+      </ShareCardProvider>
     </SceneStoreProvider>
   );
 }

@@ -1,6 +1,12 @@
 import { Vector2, type Camera, type Object3D, type PerspectiveCamera } from "three";
 import { applyPose, poseForView, type CameraView } from "./camera";
 
+/**
+ * `userData` dos objetos que só existem para editar (os discos dos
+ * encaixes vazios): a captura os esconde e mostra de novo depois.
+ */
+export const HIDDEN_IN_SNAPSHOT = { hiddenInSnapshot: true } as const;
+
 /** O que a captura usa do `WebGLRenderer` (os testes passam um falso). */
 export interface SnapshotRenderer {
   domElement: HTMLCanvasElement;
@@ -35,8 +41,9 @@ export interface SnapshotTarget {
  * `frameloop="demand"` e sem `preserveDrawingBuffer`, o quadro só pode ser
  * lido antes de o navegador mostrá-lo. Depois volta tamanho, densidade e
  * câmera (inclusive o deslocamento) como estavam e redesenha, para a tela não
- * piscar. Se algo lança, o erro original sobe mesmo que o redesenho de volta
- * também falhe.
+ * piscar. Objetos marcados com `HIDDEN_IN_SNAPSHOT` (e o que está dentro
+ * deles) ficam fora do quadro capturado. Se algo lança, o erro original sobe
+ * mesmo que o redesenho de volta também falhe.
  */
 export function drawSnapshot<T>(
   { gl, scene, camera, composer = null }: SnapshotTarget,
@@ -62,7 +69,12 @@ export function drawSnapshot<T>(
     aspect: camera.aspect,
     view: camera.view?.enabled ? { ...camera.view } : null,
   };
+  const hidden: Object3D[] = [];
+  scene.traverseVisible((object) => {
+    if (object.userData.hiddenInSnapshot === true) hidden.push(object);
+  });
   try {
+    for (const object of hidden) object.visible = false;
     gl.setPixelRatio(1);
     gl.setSize(width, height, false);
     composer?.setSize(width, height, false);
@@ -71,6 +83,7 @@ export function drawSnapshot<T>(
     draw();
     return read(gl.domElement);
   } finally {
+    for (const object of hidden) object.visible = true;
     gl.setSize(size.x, size.y, false);
     gl.setPixelRatio(pixelRatio);
     composer?.setSize(size.x, size.y, false);

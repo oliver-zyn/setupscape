@@ -15,8 +15,9 @@ interface ShareCardContextValue {
 const ShareCardContext = createContext<ShareCardContextValue | null>(null);
 
 /**
- * Liga a cena 3D (coluna da esquerda) aos botões do card (coluna da
- * direita) na página do link público.
+ * Liga a cena 3D à captura dela: na página do link público, aos botões do
+ * card; no editor, ao "Salvar e compartilhar", que manda a imagem da cena
+ * para a prévia do link.
  */
 export function ShareCardProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshotState] = useState<SceneSnapshot | null>(null);
@@ -35,7 +36,12 @@ export function ShareCardProvider({ children }: { children: ReactNode }) {
 }
 
 export function useShareCard(): ShareCardContextValue {
-  const value = use(ShareCardContext);
+  const value = useOptionalShareCard();
   if (value === null) throw new Error("useShareCard precisa de um ShareCardProvider em volta.");
   return value;
+}
+
+/** Como `useShareCard`, mas null sem o provider em volta (a captura é opcional ali). */
+export function useOptionalShareCard(): ShareCardContextValue | null {
+  return use(ShareCardContext);
 }

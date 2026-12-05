@@ -119,7 +119,7 @@ describe("setup salvo com peça que hoje está num grupo", () => {
   it("card: a placa de vídeo sai com o nome curto, sem a variante", async () => {
     const { scene, lookup } = await reopen();
     const parts = cardParts(scene, lookup);
-    expect(parts[1]).toEqual({ label: "Placa de vídeo", name: BTF_NAME });
+    expect(parts[1]).toEqual({ label: "Placa de vídeo", group: "pc", name: BTF_NAME });
     expect(parts.map((part) => part.label)).toEqual(["Gabinete", "Placa de vídeo", "Luminária"]);
   });
 
@@ -128,6 +128,6 @@ describe("setup salvo com peça que hoje está num grupo", () => {
     const content = await loadOgCardContent(slug, () => ({ setups, catalog }));
     expect(content.kind).toBe("setup");
     if (content.kind !== "setup") return;
-    expect(content.parts[1]).toEqual({ label: "Placa de vídeo", name: BTF_NAME });
+    expect(content.parts[1]).toEqual({ label: "Placa de vídeo", group: "pc", name: BTF_NAME });
   });
 });

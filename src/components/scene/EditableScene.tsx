@@ -1,14 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useOptionalShareCard } from "@/components/share/ShareCardProvider";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { assembleScene } from "@/lib/scene/assembly";
+import { resolveDeskModel } from "@/lib/scene/desks";
 import type { Scene } from "@/lib/scene/schema";
 import type { SlotGroupId } from "@/lib/scene/slots";
 import { FULL_STAGE, type StageFrame } from "@/lib/ui/stage-insets";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { useViewStore } from "@/store/view-store";
-import type { CameraViewId } from "./camera";
+import { cameraViewFor, type CameraViewId } from "./camera";
 import { LabelProjector } from "./LabelProjector";
 import {
   buildSlotMarkers,
@@ -16,10 +18,12 @@ import {
   nextHighlight,
   type MarkerProjections,
 } from "./markers";
+import { SceneCapture } from "./SceneCapture";
 import { SceneCanvas } from "./SceneCanvas";
 import { useSceneQuality } from "./scene-quality";
 import { SlotLabels } from "./SlotLabels";
 import { SlotMarkers } from "./SlotMarkers";
+import { HIDDEN_IN_SNAPSHOT } from "./snapshot";
 
 export interface EditableSceneProps {
   scene: Scene;
@@ -42,7 +46,9 @@ export interface EditableSceneProps {
  * slots, e nada mais sobre o palco (vista, luz e qualidade ficam no painel da
  * cena e no cabeçalho). As peças vêm do cache do store (o painel carrega as
  * da cena); peça ainda não carregada não aparece. Na qualidade Baixa, a
- * câmera recentraliza direto quando um painel abre ou fecha.
+ * câmera recentraliza direto quando um painel abre ou fecha. Com o
+ * `ShareCardProvider` em volta, oferece a captura da cena (sem os discos dos
+ * encaixes) para o salvar mandar a imagem da prévia do link.
  */
 export function EditableScene({
   scene,
@@ -56,6 +62,7 @@ export function EditableScene({
   waiting,
 }: EditableSceneProps) {
   const products = useSceneStore((state) => state.products);
+  const capture = useOptionalShareCard();
   const lighting = useViewStore((state) => state.lighting);
   const markEffectsFailed = useViewStore((state) => state.markEffectsFailed);
   const quality = useSceneQuality();
@@ -104,14 +111,23 @@ export function EditableScene({
         onReady={onReady}
         waiting={waiting}
       >
-        <SlotMarkers
-          markers={markers}
-          isActive={isActive}
-          pointerOverSlot={hoveredGroup !== null}
-          onHoverChange={handleHoverChange}
-          onSelect={onSlotSelect}
-        />
+        <group userData={HIDDEN_IN_SNAPSHOT}>
+          <SlotMarkers
+            markers={markers}
+            isActive={isActive}
+            pointerOverSlot={hoveredGroup !== null}
+            onHoverChange={handleHoverChange}
+            onSelect={onSlotSelect}
+          />
+        </group>
         <LabelProjector markers={markers} onProject={setMarkerProjections} />
+        {capture && (
+          // A vista da tela, como na página do link: a 3/4 própria da mesa, se houver.
+          <SceneCapture
+            view={cameraViewFor(view, resolveDeskModel(scene.mesa.modelo))}
+            onReady={capture.setSnapshot}
+          />
+        )}
       </SceneCanvas>
       <SlotLabels
         markers={markers}

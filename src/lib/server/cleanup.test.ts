@@ -11,7 +11,9 @@ import { LOGIN_TOKEN_TTL_MS, SESSION_TTL_MS } from "../auth/repository";
 import { hashToken } from "../auth/token";
 import { createEmptyScene } from "../scene/schema";
 import { ANONYMOUS_SETUP_TTL_MS } from "../setups/expiration";
+import { createFileSetupImageStore } from "../setups/file-image-store";
 import { SETUPS_FILE, createFileSetupRepository } from "../setups/file-repository";
+import { fakeJpeg } from "@/test/jpeg";
 import { cleanupExpired, reportCleanup, type CleanupTargets } from "./cleanup";
 
 const AGORA = new Date("2026-12-11T12:00:00.000Z");
@@ -25,6 +27,7 @@ function repositories(dataDir = dir) {
   const options = { dir: dataDir, now: () => clock, logger: { warn: () => {} } };
   return {
     setups: createFileSetupRepository(options),
+    setupImages: createFileSetupImageStore(options),
     loginTokens: createFileLoginTokenRepository(options),
     sessions: createFileSessionRepository(options),
   };
@@ -83,6 +86,7 @@ describe("cleanupExpired", () => {
 
     expect(await cleanupExpired(repos, AGORA)).toEqual([
       { target: "setups", ok: true, removed: 1 },
+      { target: "setupImages", ok: true, removed: 0 },
       { target: "loginTokens", ok: true, removed: 1 },
       { target: "sessions", ok: true, removed: 1 },
     ]);
@@ -95,6 +99,7 @@ describe("cleanupExpired", () => {
     const oneMsLater = new Date(AGORA.getTime() + 1);
     expect(await cleanupExpired(repos, oneMsLater)).toEqual([
       { target: "setups", ok: true, removed: 1 },
+      { target: "setupImages", ok: true, removed: 0 },
       { target: "loginTokens", ok: true, removed: 1 },
       { target: "sessions", ok: true, removed: 1 },
     ]);
@@ -107,6 +112,7 @@ describe("cleanupExpired", () => {
 
     expect(await cleanupExpired(repositories(missingDir), AGORA)).toEqual([
       { target: "setups", ok: true, removed: 0 },
+      { target: "setupImages", ok: true, removed: 0 },
       { target: "loginTokens", ok: true, removed: 0 },
       { target: "sessions", ok: true, removed: 0 },
     ]);
@@ -125,6 +131,7 @@ describe("cleanupExpired", () => {
     const results = await cleanupExpired(repos, AGORA);
     expect(results[0]).toMatchObject({ target: "setups", ok: false, error: expect.any(String) });
     expect(results.slice(1)).toEqual([
+      { target: "setupImages", ok: true, removed: 0 },
       { target: "loginTokens", ok: true, removed: 1 },
       { target: "sessions", ok: true, removed: 1 },
     ]);
@@ -135,6 +142,7 @@ describe("cleanupExpired", () => {
     expect(reportCleanup(results, log)).toBe(1);
     expect(log.error).toHaveBeenCalledWith(expect.stringMatching(/^Erro ao limpar os setups sem dono: /));
     expect(log.info.mock.calls).toEqual([
+      ["Imagens de prévia órfãs apagadas: 0"],
       ["Tokens de login vencidos apagados: 1"],
       ["Sessões vencidas apagadas: 1"],
     ]);
@@ -142,7 +150,8 @@ describe("cleanupExpired", () => {
 
   it("segura erros lançados fora da promessa e passa o mesmo instante a todos", async () => {
     const targets = {
-      setups: { deleteExpired: vi.fn(async () => 3) },
+      setups: { deleteExpired: vi.fn(async () => 3), getBySlug: vi.fn(async () => null) },
+      setupImages: { listSlugs: vi.fn(async () => []), delete: vi.fn(async () => {}) },
       loginTokens: {
         deleteExpired: vi.fn((): Promise<number> => {
           throw new Error("banco fora do ar");
@@ -153,12 +162,51 @@ describe("cleanupExpired", () => {
 
     expect(await cleanupExpired(targets, AGORA)).toEqual([
       { target: "setups", ok: true, removed: 3 },
+      { target: "setupImages", ok: true, removed: 0 },
       { target: "loginTokens", ok: false, error: "banco fora do ar" },
       { target: "sessions", ok: true, removed: 2 },
     ]);
-    for (const target of Object.values(targets)) {
+    for (const target of [targets.setups, targets.loginTokens, targets.sessions]) {
       expect(target.deleteExpired).toHaveBeenCalledExactlyOnceWith(AGORA);
     }
+  });
+
+  it("a imagem da prévia some junto com o setup expirado; a dos que abrem fica", async () => {
+    const repos = repositories();
+    expiringAt(ANONYMOUS_SETUP_TTL_MS);
+    const expired = (await repos.setups.create({ cena: createEmptyScene(), dono_id: null })).setup;
+    const owned = (await repos.setups.create({ cena: createEmptyScene(), dono_id: USER_ID })).setup;
+    expiringAt(ANONYMOUS_SETUP_TTL_MS, 1);
+    const valid = (await repos.setups.create({ cena: createEmptyScene(), dono_id: null })).setup;
+    for (const slug of [expired.slug, owned.slug, valid.slug, "Zz9zZ9zZ9z"]) {
+      await repos.setupImages.save(slug, fakeJpeg());
+    }
+
+    const results = await cleanupExpired(repos, AGORA);
+    // A do setup expirado e a que nem tinha setup (sobra de uma gravação que falhou).
+    expect(results[1]).toEqual({ target: "setupImages", ok: true, removed: 2 });
+    expect((await repos.setupImages.listSlugs()).sort()).toEqual([owned.slug, valid.slug].sort());
+    expect(await repos.setupImages.get(valid.slug)).toEqual(fakeJpeg());
+  });
+
+  it("erro ao apagar uma imagem vira um resultado com erro, sem parar os outros", async () => {
+    const targets = {
+      setups: { deleteExpired: vi.fn(async () => 0), getBySlug: vi.fn(async () => null) },
+      setupImages: {
+        listSlugs: vi.fn(async () => ["Ab3dE9xYz1"]),
+        delete: vi.fn(async (): Promise<void> => {
+          throw new Error("disco travado");
+        }),
+      },
+      loginTokens: { deleteExpired: vi.fn(async () => 0) },
+      sessions: { deleteExpired: vi.fn(async () => 0) },
+    } satisfies CleanupTargets;
+    const results = await cleanupExpired(targets, AGORA);
+    expect(results[1]).toEqual({ target: "setupImages", ok: false, error: "disco travado" });
+    expect(results.map((result) => result.target)).toEqual(["setups", "setupImages", "loginTokens", "sessions"]);
+    const log = logger();
+    expect(reportCleanup(results, log)).toBe(1);
+    expect(log.error).toHaveBeenCalledWith("Erro ao limpar as imagens dos setups: disco travado");
   });
 });
 

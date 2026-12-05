@@ -1,13 +1,14 @@
 import { collapseSpaces } from "./text";
 
 /**
- * Caracteres que a fonte padrão do `next/og` (Geist Regular) desenha: latim
- * básico, Latin-1 (ç, ã, é, ×, ·), boa parte do Latin Extended-A e a
- * pontuação tipográfica comum. Com qualquer outro, o `ImageResponse` tentaria
- * baixar uma fonte do Google Fonts na hora: o site não baixa nada.
+ * Caracteres que as fontes da imagem Open Graph desenham: as instâncias
+ * estáticas da Archivo em `src/app/fonts/` (subconjunto latino: latim
+ * básico, Latin-1 com ç, ã, é, ×, ·, e a pontuação tipográfica comum). Com
+ * qualquer outro, o `ImageResponse` tentaria baixar uma fonte do Google Fonts
+ * na hora: o site não baixa nada. O hífen suave (U+00AD), invisível, fica de fora.
  */
 const SUPPORTED_CHAR =
-  /[\u0020-\u007E\u00A0-\u00AC\u00AE-\u0113\u0116-\u012B\u012E-\u0137\u0139-\u013E\u0141-\u0148\u014A-\u014D\u0150-\u017E\u2013\u2014\u2018-\u201A\u201C-\u201E\u2020-\u2022\u2026\u2030\u2032\u2033\u2039\u203A\u2122]/u;
+  /[\u0020-\u007E\u00A0-\u00AC\u00AE-\u00FF\u0102\u0131\u0152\u0153\u02BC\u02C6\u02DA\u02DC\u2013\u2014\u2018-\u201A\u201C-\u201E\u2022\u2026\u2032\u2033\u2039\u203A\u2044\u20AC\u2122\u2191\u2193\u2212\u2215]/u;
 
 /** Marcas que a decomposição NFKD separa da letra (acentos combinados). */
 const COMBINING_MARK = /\p{M}/u;

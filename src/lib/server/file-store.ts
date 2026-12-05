@@ -58,12 +58,13 @@ export async function readTextIfExists(filePath: string): Promise<string | null>
  * Grava num arquivo temporário na mesma pasta e troca pelo definitivo com
  * rename: quem lê vê o conteúdo antigo ou o novo, nunca um arquivo pela metade.
  */
-export async function writeFileAtomic(filePath: string, content: string): Promise<void> {
+export async function writeFileAtomic(filePath: string, content: string | Uint8Array): Promise<void> {
   await mkdir(path.dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.${randomUUID()}.tmp`;
   try {
     const handle = await open(tempPath, "wx");
     try {
+      // A codificação só vale para texto; bytes vão como estão.
       await handle.writeFile(content, "utf8");
       await handle.sync();
     } finally {

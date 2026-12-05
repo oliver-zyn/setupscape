@@ -11,9 +11,16 @@ import { createFileSetupRepository } from "@/lib/setups/file-repository";
 import type { SetupRepository } from "@/lib/setups/repository";
 import type { PublicSetup } from "@/lib/setups/setup";
 import { SITE_DESCRIPTION } from "@/lib/site";
-import { CARD_BRAND } from "./layout";
+import { fakeJpeg } from "@/test/jpeg";
+import { CARD_WORDMARK } from "./card-style";
+import { CARD_LINK_PREFIX } from "./layout";
 import { SHARED_SETUP_TITLE } from "./metadata";
-import { loadOgCardContent, MAX_OG_PARTS, OG_GENERIC_HEADLINE } from "./og-card";
+import {
+  loadOgCardContent,
+  MAX_OG_PARTS,
+  OG_GENERIC_HEADLINE,
+  OG_GENERIC_LINK_PREFIX,
+} from "./og-card";
 import { toOgText } from "./og-text";
 
 /**
@@ -76,11 +83,12 @@ describe("loadOgCardContent", () => {
       kind: "setup",
       title: null,
       parts: [
-        { label: "Processador", name: "Ryzen 7 7800X3D" },
-        { label: "Placa de vídeo", name: "GeForce RTX 4070" },
-        { label: "Monitor", name: "Monitor de 27″ com ção" },
-        { label: "Teclado", name: "Teclado mecânico" },
+        { label: "Processador", group: "pc", name: "Ryzen 7 7800X3D" },
+        { label: "Placa de vídeo", group: "pc", name: "GeForce RTX 4070" },
+        { label: "Monitor", group: "monitor", name: "Monitor de 27″ com ção" },
+        { label: "Teclado", group: "perifericos", name: "Teclado mecânico" },
       ],
+      image: null,
     });
   });
 
@@ -105,9 +113,10 @@ describe("loadOgCardContent", () => {
       kind: "setup",
       title: null,
       parts: [
-        { label: "Gabinete", name: "Lian Li O11 Dynamic" },
-        { label: "Memória RAM", name: "TEAMGROUP T-Force DELTA RGB" },
+        { label: "Gabinete", group: "pc", name: "Lian Li O11 Dynamic" },
+        { label: "Memória RAM", group: "pc", name: "TEAMGROUP T-Force DELTA RGB" },
       ],
+      image: null,
     });
   });
 
@@ -117,7 +126,7 @@ describe("loadOgCardContent", () => {
       itens: [{ slot: "cadeira", produto_id: "cadeira-que-saiu" }],
     };
     const content = await loadOgCardContent("Ab3dE9xYz1", () => ({ setups: found(scene), catalog }));
-    expect(content).toEqual({ kind: "setup", title: null, parts: [] });
+    expect(content).toEqual({ kind: "setup", title: null, parts: [], image: null });
   });
 
   it("setup inexistente ou expirado dá a imagem genérica", async () => {
@@ -259,9 +268,12 @@ describe("loadOgCardContent: nomes e repositórios", () => {
 });
 
 describe("textos fixos da imagem Open Graph", () => {
-  it("passam por toOgText sem mudar: a fonte padrão desenha todos", () => {
+  it("passam por toOgText sem mudar: as fontes da imagem desenham todos", () => {
     const fixed = [
-      CARD_BRAND,
+      CARD_WORDMARK.text,
+      // Os começos do rodapé terminam em espaço, que o toOgText tira.
+      CARD_LINK_PREFIX.trim(),
+      OG_GENERIC_LINK_PREFIX.trim(),
       SHARED_SETUP_TITLE,
       OG_GENERIC_HEADLINE,
       SITE_DESCRIPTION,
@@ -333,11 +345,12 @@ describe("loadOgCardContent: nomes vazios, limite e getDeps", () => {
       kind: "setup",
       title: null,
       parts: [
-        { label: "Gabinete", name: "Lian Li O11 Dynamic" },
-        { label: "Monitor", name: "LG UltraGear 27" },
-        { label: "Mouse", name: "Logitech G Pro" },
-        { label: "Cadeira", name: "Cadeira gamer" },
+        { label: "Gabinete", group: "pc", name: "Lian Li O11 Dynamic" },
+        { label: "Monitor", group: "monitor", name: "LG UltraGear 27" },
+        { label: "Mouse", group: "perifericos", name: "Logitech G Pro" },
+        { label: "Cadeira", group: "cadeira", name: "Cadeira gamer" },
       ],
+      image: null,
     });
   });
 
@@ -377,6 +390,7 @@ describe("loadOgCardContent: nomes vazios, limite e getDeps", () => {
       kind: "setup",
       title: null,
       parts: [],
+      image: null,
     });
   });
 
@@ -394,6 +408,7 @@ describe("loadOgCardContent: nomes vazios, limite e getDeps", () => {
     const content = await load(sceneWith({ monitor: "monitor", quantidade: 2 }));
     expect(content.kind === "setup" && content.parts.find((part) => part.label === "Monitor")).toEqual({
       label: "Monitor",
+      group: "monitor",
       name: "2× LG UltraGear 27",
     });
   });
@@ -441,5 +456,70 @@ describe("loadOgCardContent: título com HTML, emoji e acentos combinados", () =
   it("título no limite (60 caracteres) cabe inteiro, sem reticências", async () => {
     const max = "á".repeat(60);
     expect(await load(max)).toMatchObject({ title: max });
+  });
+});
+
+describe("loadOgCardContent: a imagem da cena", () => {
+  let warn: MockInstance<typeof console.warn>;
+  let error: MockInstance<typeof console.error>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    error = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    warn.mockRestore();
+    error.mockRestore();
+  });
+
+  const withImages = (get: (slug: string) => Promise<Uint8Array | null>) => () => ({
+    setups: found(SCENE),
+    catalog,
+    images: { get: vi.fn(get) },
+  });
+
+  it("traz a imagem guardada do setup, pelo slug dele", async () => {
+    const image = fakeJpeg();
+    const deps = withImages(async () => image);
+    const content = await loadOgCardContent("Ab3dE9xYz1", deps);
+    expect(content.kind === "setup" && content.image).toEqual(image);
+  });
+
+  it("sem imagem guardada, ou sem o repositório de imagens, a prévia sai sem ela", async () => {
+    const none = await loadOgCardContent("Ab3dE9xYz1", withImages(async () => null));
+    expect(none.kind === "setup" && none.image).toBeNull();
+    const noStore = await loadOgCardContent("Ab3dE9xYz1", () => ({ setups: found(SCENE), catalog }));
+    expect(noStore.kind === "setup" && noStore.image).toBeNull();
+  });
+
+  it("imagem guardada que não passa na conferência fica de fora, com aviso", async () => {
+    const content = await loadOgCardContent(
+      "Ab3dE9xYz1",
+      withImages(async () => new TextEncoder().encode("<svg onload=alert(1)>")),
+    );
+    expect(content).toMatchObject({ kind: "setup", image: null });
+    expect(content.kind === "setup" && content.parts.length).toBe(MAX_OG_PARTS);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it("erro ao ler a imagem não derruba a prévia: sai com as peças e sem imagem", async () => {
+    const content = await loadOgCardContent(
+      "Ab3dE9xYz1",
+      withImages(async () => {
+        throw new Error("disco fora do ar");
+      }),
+    );
+    expect(content).toMatchObject({ kind: "setup", image: null });
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it("setup expirado ou inexistente nem procura a imagem", async () => {
+    const get = vi.fn(async () => fakeJpeg());
+    const content = await loadOgCardContent("Ab3dE9xYz1", () => ({
+      setups: { getBySlug: vi.fn(async () => null) },
+      catalog,
+      images: { get },
+    }));
+    expect(content).toEqual({ kind: "generic" });
+    expect(get).not.toHaveBeenCalled();
   });
 });

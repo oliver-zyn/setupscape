@@ -4,11 +4,19 @@ import type { ProductLookup } from "@/lib/parts/parts-list";
 import { shownMonitors } from "@/lib/scene/assembly";
 import { monitorLines } from "@/lib/scene/monitors";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
+import {
+  GROUP_OPTIONAL_SLOTS,
+  SLOT_GROUPS,
+  type SlotGroupId,
+  type SlotId,
+} from "@/lib/scene/slots";
 
 /** Uma linha curta do card: a categoria e o nome da peça. */
 export interface CardPart {
   /** Rótulo da categoria, de `CATEGORIES` ("Placa de vídeo"). */
   label: string;
+  /** Grupo da peça no painel do site: dá a cor do ponto ao lado do rótulo. */
+  group: SlotGroupId;
   /**
    * Nome da peça no card (`cardName`: o nome curto sem cor, material nem
    * descrição), com "2× " na frente quando há mais de uma.
@@ -88,7 +96,12 @@ export function cardParts(
     const name = product ? cleanName(cardName(product)) : "";
     if (!product || name === "") return [];
     const prefix = quantity > 1 ? `${quantity}× ` : "";
-    const part: CardPart = { label: CATEGORIES[product.categoria].label, name: `${prefix}${name}` };
+    const category = CATEGORIES[product.categoria];
+    const part: CardPart = {
+      label: category.label,
+      group: groupOfSlot(category.slot),
+      name: `${prefix}${name}`,
+    };
     return [{ part, priority }];
   });
   // O sort é estável: entre prioridades iguais (extras, armazenamentos) vale a ordem da lista.
@@ -96,6 +109,17 @@ export function cardParts(
     [...available].sort((a, b) => a.priority - b.priority).slice(0, Math.max(0, max)),
   );
   return available.filter((entry) => chosen.has(entry)).map((entry) => entry.part);
+}
+
+/** O grupo do painel que mostra o slot (o tapete fica em "Teclado e mouse"). */
+function groupOfSlot(slot: SlotId): SlotGroupId {
+  const group = SLOT_GROUPS.find(
+    (candidate) =>
+      (candidate.slots as readonly SlotId[]).includes(slot) ||
+      (GROUP_OPTIONAL_SLOTS[candidate.id] ?? []).includes(slot),
+  );
+  if (!group) throw new Error(`slot sem grupo: ${slot}`);
+  return group.id;
 }
 
 function findItem<S extends SceneItem["slot"]>(scene: Scene, slot: S): ItemOf<S> | undefined {

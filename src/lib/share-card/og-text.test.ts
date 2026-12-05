@@ -1,8 +1,12 @@
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { CARD_TYPEFACES } from "./card-style";
+import { readFontMetrics } from "./font-metrics";
 import { MAX_OG_TEXT_LENGTH, toOgText } from "./og-text";
+
+const FONTS_DIR = fileURLToPath(new URL("../../app/fonts/", import.meta.url));
 
 describe("toOgText", () => {
   it("mantém os acentos do português e a pontuação comum", () => {
@@ -34,62 +38,21 @@ describe("toOgText", () => {
     expect(result.endsWith("…")).toBe(true);
   });
 
-  it("só deixa passar caracteres que a fonte padrão do next/og tem", () => {
-    const font = readFileSync(defaultOgFontPath());
-    const covered = cmapCodePoints(font);
+  it("só deixa passar caracteres que todas as fontes da imagem do link têm", () => {
+    const fonts = CARD_TYPEFACES.map(
+      (face) => readFontMetrics(readFileSync(path.join(FONTS_DIR, face.ogFile))).codePoints,
+    );
     const kept: number[] = [];
     for (let codePoint = 0x20; codePoint <= 0x2fff; codePoint += 1) {
       const char = String.fromCodePoint(codePoint);
       if (toOgText(`a${char}a`) === `a${char}a`) kept.push(codePoint);
     }
-    expect(kept.length).toBeGreaterThan(300);
-    expect(kept.filter((codePoint) => !covered.has(codePoint))).toEqual([]);
+    expect(kept.length).toBeGreaterThan(200);
+    for (const covered of fonts) {
+      expect(kept.filter((codePoint) => !covered.has(codePoint))).toEqual([]);
+    }
   });
 });
-
-/** A fonte que o `ImageResponse` usa quando não recebe outra. */
-function defaultOgFontPath(): string {
-  const require = createRequire(import.meta.url);
-  const nextDir = path.dirname(require.resolve("next/package.json"));
-  return path.join(nextDir, "dist/compiled/@vercel/og/Geist-Regular.ttf");
-}
-
-/** Code points da tabela `cmap` da fonte (subtabelas de formato 4 e 12). */
-function cmapCodePoints(font: Buffer): Set<number> {
-  const tableCount = font.readUInt16BE(4);
-  let cmap = -1;
-  for (let index = 0; index < tableCount; index += 1) {
-    const record = 12 + index * 16;
-    if (font.toString("ascii", record, record + 4) === "cmap") cmap = font.readUInt32BE(record + 8);
-  }
-  if (cmap < 0) throw new Error("fonte sem tabela cmap");
-  const codePoints = new Set<number>();
-  const subtables = font.readUInt16BE(cmap + 2);
-  for (let index = 0; index < subtables; index += 1) {
-    const table = cmap + font.readUInt32BE(cmap + 4 + index * 8 + 4);
-    const format = font.readUInt16BE(table);
-    if (format === 4) {
-      const segments = font.readUInt16BE(table + 6) / 2;
-      const ends = table + 14;
-      const starts = ends + segments * 2 + 2;
-      for (let segment = 0; segment < segments; segment += 1) {
-        const end = font.readUInt16BE(ends + segment * 2);
-        const start = font.readUInt16BE(starts + segment * 2);
-        for (let codePoint = start; codePoint <= end && codePoint < 0xffff; codePoint += 1) {
-          codePoints.add(codePoint);
-        }
-      }
-    } else if (format === 12) {
-      const groups = font.readUInt32BE(table + 12);
-      for (let group = 0; group < groups; group += 1) {
-        const start = font.readUInt32BE(table + 16 + group * 12);
-        const end = font.readUInt32BE(table + 20 + group * 12);
-        for (let codePoint = start; codePoint <= end; codePoint += 1) codePoints.add(codePoint);
-      }
-    }
-  }
-  return codePoints;
-}
 
 describe("toOgText: casos de borda", () => {
   it("mantém todas as letras acentuadas do português e o ç", () => {

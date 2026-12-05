@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { isSameOriginRequest } from "@/lib/auth/request-origin";
-import { getSetupRepository } from "@/lib/server/repositories";
+import { getSetupImageStore, getSetupRepository } from "@/lib/server/repositories";
 import {
   claimWithEditCookie,
   editCookieName,
@@ -20,6 +20,7 @@ import {
   type SaveSetupState,
 } from "@/lib/setups/save-form";
 import { validateSceneForStorage } from "@/lib/setups/setup";
+import { SETUP_IMAGE_FIELD, readSetupImageField } from "@/lib/setups/setup-image";
 import { setupPath } from "@/lib/setups/share-path";
 
 /**
@@ -30,6 +31,8 @@ import { setupPath } from "@/lib/setups/share-path";
  * setup é da conta e não expira; sem sessão, expira em 7 dias e o segredo de
  * edição vai para um cookie httpOnly deste navegador (nunca na URL nem no HTML).
  * O navegador guarda no máximo MAX_EDIT_COOKIES segredos: os mais antigos saem.
+ * A imagem da cena para a prévia do link é opcional: ausente, inválida ou
+ * sem conseguir gravar, o setup é salvo sem ela (a prévia sai só com texto).
  */
 export async function saveSetupAction(
   _previous: SaveSetupState,
@@ -50,6 +53,9 @@ export async function saveSetupAction(
   const parsed = validateSceneForStorage(input);
   if (!parsed.ok) return { status: "invalid" };
   if (parsed.scene.itens.length === 0) return { status: "empty" };
+  const image = await readSetupImageField(formData.get(SETUP_IMAGE_FIELD), (problem) =>
+    console.warn(`[setups] imagem da prévia recusada (${problem}): o setup é salvo sem ela`),
+  );
 
   const user = await getCurrentUser();
   let slug: string;
@@ -72,7 +78,17 @@ export async function saveSetupAction(
     console.error("[setups] não deu para salvar o setup", error);
     return { status: "failed" };
   }
+  if (image !== null) await saveSetupImage(slug, image);
   redirect(setupPath(slug));
+}
+
+/** Guarda a imagem da prévia; se falhar, o setup já salvo fica sem ela. */
+async function saveSetupImage(slug: string, image: Uint8Array): Promise<void> {
+  try {
+    await getSetupImageStore().save(slug, image);
+  } catch (error) {
+    console.error("[setups] não deu para guardar a imagem da prévia", error);
+  }
 }
 
 /**

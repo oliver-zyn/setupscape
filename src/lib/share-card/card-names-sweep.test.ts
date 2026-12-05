@@ -10,52 +10,45 @@ import { CATALOG_DIR } from "@/lib/catalog/files";
 import { CATALOG_PRODUCT_FILES } from "@/lib/catalog/file-repository";
 import { CatalogFileSchema, type Product } from "@/lib/catalog/product";
 import { PC_MAX_STORAGE_DRIVES, SLOTS } from "@/lib/scene/slots";
-import { SHARE_CARD_FORMAT_IDS, SHARE_CARD_FORMATS } from "./formats";
-import { layoutShareCard } from "./layout";
-import { OG_NAME_WIDTH, OG_PARTS_LAYOUT } from "./og-card";
-import { ELLIPSIS, fitsInLines, type MeasureText } from "./text";
+import { CARD_TYPEFACES, parseCardFont } from "./card-style";
+import { readFontMetrics, textWidth } from "./font-metrics";
+import { OG_CARD_FORMAT, SHARE_CARD_FORMATS, type CardFormat } from "./formats";
+import { cardLabel, layoutShareCard } from "./layout";
+import { MAX_OG_PARTS } from "./og-card";
+import { ELLIPSIS, type MeasureText } from "./text";
 
 /**
  * Varre o catálogo inteiro (data/catalog, já com os overrides aplicados pelo
  * seed): o nome de cada peça sai inteiro no card story, no card feed e na
  * imagem do link, e peças de grupos diferentes não viram o mesmo nome.
  *
- * Hipótese da medida: o card usa a fonte do sistema (Segoe UI, SF Pro,
- * Roboto) e a imagem do link, a Geist do `next/og`; o teste não tem nenhuma
- * delas. A medida abaixo é por classe de caractere, em ems. No Chromium do
- * Windows, o `measureText` em Segoe UI Semibold dá minúsculas 0,51 em,
- * maiúsculas 0,63, algarismos 0,54, espaço 0,27 e pontuação 0,42 em média;
- * nos nomes do catálogo esta medida fica de 9% a 31% acima da real. Na Geist
- * Regular, nomes de maiúsculas largas ("GameMax GM") ficam até 7% acima dela.
- *
- * Folga real: o card diminui a fonte até o nome caber numa linha, então o
- * pior nome fica encostado na medida; a margem de 9% sobre a Segoe UI não
- * sobra ali. Quem garante é o que sobra no tamanho mínimo, em duas linhas:
- * os testes de reticências medem com uma fonte 10% mais larga que a medida
- * (`FONT_SLACK`). Com a medida pura, a fonte dos nomes ainda poderia crescer
- * 36% no feed, 21% no story e 38% na imagem do link antes de algum nome do
- * catálogo terminar em "…".
+ * A medida é a das próprias fontes: as instâncias estáticas da Archivo em
+ * `src/app/fonts/` (as que a imagem do link desenha e mede, nas mesmas
+ * larguras e pesos que o canvas do card usa na fonte variável), pela soma
+ * dos avanços, sem kerning (que na Archivo só aperta). Os testes de
+ * reticências medem com uma fonte `FONT_SLACK` mais larga, para sobrar
+ * espaço para diferenças de desenho entre o canvas e o servidor.
  */
-const EM = { upper: 0.72, lower: 0.58, digit: 0.64, space: 0.3, other: 0.6 } as const;
-const FONT_SLACK = 1.1;
+const FONT_SLACK = 1.05;
 
-function charEm(char: string): number {
-  if (/\s/u.test(char)) return EM.space;
-  if (/\p{Lu}/u.test(char)) return EM.upper;
-  if (/\p{Ll}/u.test(char)) return EM.lower;
-  if (/\p{N}/u.test(char)) return EM.digit;
-  return EM.other;
-}
+const projectRoot = fileURLToPath(new URL("../../../", import.meta.url));
+const metricsByFile = new Map(
+  CARD_TYPEFACES.map((face) => [
+    face.ogFile,
+    readFontMetrics(readFileSync(path.join(projectRoot, "src/app/fonts", face.ogFile))),
+  ]),
+);
 
 const measure: MeasureText = (text, font) => {
-  const size = Number(/(\d+)px/u.exec(font)?.[1]);
-  return Array.from(text).reduce((total, char) => total + charEm(char), 0) * size;
+  const parsed = parseCardFont(font);
+  const metrics = parsed && metricsByFile.get(parsed.face.ogFile);
+  if (!parsed || !metrics) throw new Error(`fonte sem instância: ${font}`);
+  return textWidth(metrics, text, parsed.size);
 };
 
 /** Uma fonte `FONT_SLACK` mais larga que a medida. */
 const wideMeasure: MeasureText = (text, font) => measure(text, font) * FONT_SLACK;
 
-const projectRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const dir = path.resolve(projectRoot, CATALOG_DIR);
 const products: Product[] = CATALOG_PRODUCT_FILES.flatMap(
   (name) => CatalogFileSchema.parse(JSON.parse(readFileSync(path.join(dir, name), "utf8"))).produtos,
@@ -63,12 +56,14 @@ const products: Product[] = CATALOG_PRODUCT_FILES.flatMap(
 /** O card não mostra o tapete; mostra todas as outras categorias. */
 const onCard = products.filter((product) => CATEGORIES[product.categoria].slot !== "tapete");
 
-/** O rótulo mais largo que o card pode ter: deixa a coluna dos nomes no mínimo. */
+/** O rótulo mais largo que o card pode ter (em caixa alta): deixa a coluna dos nomes no mínimo. */
 const widestLabel = Object.values(CATEGORIES)
   .filter((category) => category.slot !== "tapete")
   .map((category) => category.label)
   .reduce((widest, label) =>
-    measure(label, "500 26px") > measure(widest, "500 26px") ? label : widest,
+    measure(cardLabel(label), "semi-expanded 650 20px x") > measure(cardLabel(widest), "semi-expanded 650 20px x")
+      ? label
+      : widest,
   );
 
 /** Com quantidade, o nome sai com "2× " (monitor) ou "4× " (armazenamento) na frente. */
@@ -197,30 +192,31 @@ describe("nomes do card com o catálogo inteiro", () => {
     expect(problems).toEqual([]);
   });
 
-  it.each(SHARE_CARD_FORMAT_IDS)("card %s: nenhum nome termina em reticências", (format) => {
+  const FORMATS: CardFormat[] = [SHARE_CARD_FORMATS.story, SHARE_CARD_FORMATS.feed, OG_CARD_FORMAT];
+
+  it.each(FORMATS)("$id: nenhum nome nem rótulo termina em reticências", (format) => {
     const problems: string[] = [];
+    // A lista toda diminui pelo nome mais longo: cada nome com outros curtos e com o rótulo mais largo.
+    const filler = { label: widestLabel, group: "pc" as const, name: "Ryzen 5" };
+    const others = format.id === "og" ? MAX_OG_PARTS - 1 : 4;
     for (const product of onCard) {
       const name = withQuantity(product, cardName(product));
       const layout = layoutShareCard(
-        SHARE_CARD_FORMATS[format],
-        { parts: [{ label: widestLabel, name }], link: "setupscape.app/s/Ab3dE9xYz1" },
+        format,
+        {
+          title: "Meu canto de jogo com luz roxa",
+          parts: [{ label: widestLabel, group: "pc", name }, ...Array.from({ length: others }, () => filler)],
+          link: "setupscape.app/s/Ab3dE9xYz1",
+        },
         wideMeasure,
       );
-      const names = layout.texts.filter((text) => text.font.startsWith("600 "));
-      if (names.some((text) => text.text.endsWith(ELLIPSIS))) problems.push(`${product.id}: ${name}`);
-    }
-    expect(problems).toEqual([]);
-  });
-
-  it("imagem do link: todo nome cabe nas linhas da coluna dos nomes", () => {
-    const font = `400 ${OG_PARTS_LAYOUT.nameSize}px sans-serif`;
-    const labelFont = `400 ${OG_PARTS_LAYOUT.labelSize}px sans-serif`;
-    expect(wideMeasure(widestLabel, labelFont)).toBeLessThan(OG_PARTS_LAYOUT.labelWidth);
-    const problems = onCard
-      .map((product) => withQuantity(product, cardName(product)))
-      .filter(
-        (name) => !fitsInLines(name, OG_NAME_WIDTH, OG_PARTS_LAYOUT.nameMaxLines, font, wideMeasure),
+      const cut = layout.texts.filter(
+        (text) => (text.role === "name" || text.role === "label") && text.text.endsWith(ELLIPSIS),
       );
+      if (cut.length > 0) problems.push(`${product.id}: ${name}`);
+      const shownNames = layout.texts.filter((text) => text.role === "name").length;
+      if (shownNames < others + 1) problems.push(`${product.id}: peças a menos (${shownNames})`);
+    }
     expect(problems).toEqual([]);
   });
 });
