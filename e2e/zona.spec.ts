@@ -25,11 +25,14 @@ function background(locator: Locator): Promise<string> {
   return locator.evaluate((element) => getComputedStyle(element).backgroundColor);
 }
 
-/** A zona da casca e a cor do botão principal chegam juntas à da zona (depois da transição). */
+/**
+ * A zona chega à casca (`data-accent`); o botão principal fica sempre no ciano
+ * da marca (a cor da zona Monitor), em qualquer zona (T71: um só primário).
+ */
 async function expectZone(page: Page, zone: string): Promise<void> {
   await expect(shell(page)).toHaveAttribute("data-accent", zone);
-  const color = await zoneColor(page, zone);
-  await expect.poll(() => background(saveButton(page)), { message: `botão principal em ${zone}` }).toBe(color);
+  const brand = await zoneColor(page, "monitor");
+  await expect.poll(() => background(saveButton(page)), { message: `botão principal em ${zone}` }).toBe(brand);
 }
 
 function transition(locator: Locator): Promise<string> {
@@ -40,7 +43,7 @@ function transition(locator: Locator): Promise<string> {
 }
 
 test.describe("luz por zona no editor", () => {
-  test("abrir um grupo acende a zona dele na casca e no botão principal; o painel da cena acende o ambiente", async ({
+  test("abrir um grupo acende a zona dele na casca, com o primário fixo; o painel da cena acende o ambiente", async ({
     page,
     isMobile,
   }) => {
