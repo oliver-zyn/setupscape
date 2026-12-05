@@ -2,34 +2,37 @@
 
 A especificação do produto está em `planejamento.md`. Leia inteira antes de começar e siga a seção "Instruções para a IA que vai desenvolver". Este arquivo define COMO trabalhar. Se os dois divergirem sobre escopo, vale o `planejamento.md`; sobre processo, vale este arquivo.
 
-## Escopo desta rodada (rodada 3a)
+## Escopo desta rodada (rodada 3c)
 
-Estado em 05/12/2026: rodada 3a entregue (T69 a T78, relatório em `RELATORIO_RODADA3A.md`), à espera da conferência do dono. Antes da rodada 3b, ler as decisões pendentes desse relatório. A próxima rodada substitui esta seção; as regras de design (tokens de `docs/UI_DIRECTION.md`, fontes locais, sem biblioteca de componentes, acessibilidade) continuam valendo.
+Estado em 05/12/2026: rodada 3c em andamento (T93 a T101, backlog em `BACKLOG_RODADA3C.md`). A rodada 3a foi entregue (relatório em `RELATORIO_RODADA3A.md`). A 3c roda antes da 3b: a T84 da 3b (ventoinhas RGB na frente do PC) vai usar as famílias de gabinete criadas aqui. As regras de design (tokens de `docs/UI_DIRECTION.md`, fontes locais, sem biblioteca de componentes, acessibilidade) continuam valendo.
 
-A rodada 2.5 redesenhou a interface e foi conferida pelo dono. A rodada 3a é curta e só de acabamento: o card de compartilhar no visual novo, a página pública, as respostas do dono às decisões pendentes do `RELATORIO_RODADA2_5.md` e a limpeza das sugestões das revisões. As tarefas estão no `BACKLOG.md`, com a ordem e as prioridades do `BACKLOG_RODADA3A.md`:
+A rodada 3c é de catálogo e variedade. Resolve duas queixas do dono: nomes de peças confusos (códigos de fabricante como "Sbiipx" no nome) e falta de variedade (gabinetes de tipos diferentes, monitores curvos e ultrawide). As tarefas estão no `BACKLOG.md`, com a ordem e as prioridades do `BACKLOG_RODADA3C.md`:
 
-- Card e página pública: card de compartilhar (story, feed e OG) escuro, com o wordmark novo e a cena grande; enquadramento do card e do OG calculado pela caixa dos itens; um só botão primário no site; lista da `/s` sem controles que não fazem nada; vista e luz no cabeçalho da `/s`, qualidade no painel que se esconde e gaveta fechada no celular, com estado próprio.
-- Editor: atalhos `V`, `L` e `\` só com o foco no palco ou nos painéis; a câmera se desloca para o espaço livre quando o seletor de peça abre; clicar numa peça ou num marcador da cena abre o grupo certo.
-- Padrões e textos: parede padrão um passo mais clara (só em cenas novas), dica no "Auto: completo" e nome curto do card que mantém tamanho e capacidade.
-- Login: `isSameOriginRequest` em `requestLoginAction` e cookie com prefixo `__Host-` em produção com HTTPS.
+- Auditoria do catálogo (T93): campos reais de monitores e gabinetes, cobertura e nomes confusos em `docs/CATALOGO_AUDITORIA.md`; orienta as tarefas seguintes.
+- Nomes e filtros (T94, T95): nome de exibição legível, sem sufixo de código de fabricante, com uma linha de características (`27" · Full HD · 165 Hz · IPS`), e o nome oficial nos detalhes; chips de filtro com contagem, busca que entende tamanho e resolução e ordenação no seletor de peças.
+- Monitores (T99, T98): proporção pela resolução, curvo por campo, nome ou linha de produto, painel; modelos 3D 16:9 plano e curvo, 21:9 plano e curvo e 32:9 curvo.
+- Gabinetes (T96, T97): tipo (`torre_media_malha`, `torre_media_vidro`, `panoramico`, `compacto`, `mini_torre`, `torre_completa`), frente e ventoinhas frontais; modelos 3D por tipo.
+- Lacunas (T100): peças genéricas em `data/catalog/manual.json` só se a base não cobrir um tipo.
 
 Regras desta rodada:
 
-- Nada de conteúdo novo: braço de monitor, decoração, presets e luz ambiente ficam na rodada 3b.
-- Nenhuma cor ou tamanho solto: tudo pelas variáveis de `docs/UI_DIRECTION.md`. Nada de biblioteca de componentes pronta (nem shadcn, nem Material, nem Radix estilizado): CSS Modules e variáveis.
-- Fontes só locais (`next/font` no site; os mesmos arquivos no render do card e do OG). Nada de recurso externo em tempo de execução: nenhum HDRI, fonte de CDN nem preset do `Environment` do drei.
+- Classificação orientada a dados: campos da base no commit fixado, depois regras por nome e tabelas fechadas de linhas de produto, com correção por `specs.*` em `data/catalog/overrides.json`. Nunca atualizar o commit fixado da buildcores-open-db. Cada classificação tem um script `npx tsx scripts/...` com a contagem por classe e a lista de peças sem pista.
+- Modelos 3D genéricos, com nomes neutros (`case_panoramic`, `monitor_ultrawide_curved`), sem marca e sem copiar o desenho de um produto real. Seguem o `STYLE_KIT.md` (`paint_main`, `part_*`, `socket_*`, `emissive_*`) e os orçamentos de triângulos do backlog.
+- Setups salvos e links antigos abrem iguais. Peças que mudam de tipo ou de modelo 3D mantêm o produto; um card antigo pode mostrar o modelo novo. Se o schema da cena mudar, subir `versao` e escrever a migração, com testes.
+- As regras de encaixe e os avisos de espaço da T38 continuam valendo: monitor que não cabe é recusado com explicação, e ultrawide nunca vai para retrato.
+- Nada da rodada 3b: luz ambiente, fitas de LED, braço de monitor, decoração, presets, conteúdo nas telas.
+- Nenhuma cor ou tamanho solto: tudo pelas variáveis de `docs/UI_DIRECTION.md`. Nada de biblioteca de componentes pronta: CSS Modules e variáveis. Fontes só locais. Nada de recurso externo em tempo de execução.
 - Nenhuma funcionalidade some: catálogo agrupado, regras e avisos de monitor, seletor de mesa, tema do site, dia/noite, qualidade, marcadores, salvar, card, login e links antigos.
-- Setups salvos, links já criados e cenas v1 e v2 continuam abrindo iguais. A parede nova vale só para cenas novas: cenas salvas guardam a própria cor. Se o schema da cena mudar, subir `versao` e escrever a migração, com testes.
-- Acessibilidade: texto com contraste 4,5:1, contornos de controle 3:1 quando o controle depende deles, foco visível, navegação por teclado nos painéis e no seletor de peças, `prefers-reduced-motion` respeitado.
+- Acessibilidade: contraste 4,5:1 no texto, contornos de controle 3:1, foco visível, teclado e leitor de tela nos filtros e no seletor de peças, `prefers-reduced-motion` respeitado.
 - Os testes de ponta a ponta usam papéis e rótulos acessíveis (ou `data-testid`), nunca classes de CSS.
 - Reiniciar o servidor de desenvolvimento antes de conferir login ou salvar: ele guarda os repositórios no `globalThis` e pode servir código velho.
-- Conferir o celular em 390 px e o computador em 1280 e 1920 px. Desempenho como na rodada 2: cena abaixo de ~100 mil triângulos e três níveis de qualidade.
+- Conferir o celular em 390 px e o computador em 1280 e 1920 px. Cena abaixo de ~100 mil triângulos e três níveis de qualidade.
 
 Fora do escopo (não implementar):
 
 - O que já estava fora: preços, links de loja, afiliados, LLM dentro do site, arrastar e soltar livre, galeria pública, comentários, vídeo/GIF, verificação completa de compatibilidade.
 - Rodada 3b: luz ambiente colorida, fitas de LED, barra de luz do monitor, braço de monitor, gabinete sobre a mesa, prateleira e painel hexagonal, vários extras por superfície (schema v3), acessórios, conteúdo nas telas, quarto vestido, desk mat temático e presets de um clique.
-- Rodada 3c: nomes de exibição por característica, filtros e busca por característica, famílias de gabinete, monitores curvos e ultrawide e peças genéricas para as lacunas.
+- Desta rodada: gabinetes de estrutura aberta elaborados, monitores 16:10 e touch, placas de vídeo com modelos por fabricante, fotos reais das peças.
 
 ## Orquestração
 
@@ -116,4 +119,4 @@ Não há chaves de Supabase, e-mail ou outros serviços nesta rodada. Portanto:
 
 ## Ao terminar
 
-Escrever o relatório da rodada na raiz (`RELATORIO_RODADA3A.md` nesta rodada, mantendo os relatórios anteriores): o que foi feito, o que falhou ou ficou bloqueado, decisões que precisam do dono, como rodar, o que conferir primeiro e prints antes e depois (card story, feed e OG, `/s/Vitrine002` em 1280 e 390 e editor com o seletor aberto), em `RELATORIO_RODADA3A/`. Atualizar o `BACKLOG.md`. Se a lista acabar ou o tempo/uso apertar, escrever o relatório antes de parar.
+Escrever o relatório da rodada na raiz (`RELATORIO_RODADA3C.md` nesta rodada, mantendo os relatórios anteriores): o que foi feito, o que falhou ou ficou bloqueado, decisões que precisam do dono (com as listas de peças sem pista), como rodar, o que conferir primeiro e prints antes e depois (seletor de monitores e de gabinetes e cada família em cena), em `RELATORIO_RODADA3C/`. Atualizar o `BACKLOG.md`. Se a lista acabar ou o tempo/uso apertar, escrever o relatório antes de parar.
