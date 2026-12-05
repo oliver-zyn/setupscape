@@ -1,85 +1,53 @@
-.main {
+/* Peças do setup que saíram do catálogo: uma linha discreta no fim da lista, com o triângulo de aviso. */
+.missing {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--gutter);
+  align-items: baseline;
+  gap: var(--space-s);
+  margin-top: var(--space-l);
+  padding: 0 var(--space-s);
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
 }
 
-.title {
-  font-size: var(--font-size-title);
-  letter-spacing: -0.01em;
+.missing::before {
+  content: "";
+  flex: none;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  background: var(--color-warning);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
 /*
- * Na tela larga, a grade ocupa a altura que sobra entre cabeçalho e rodapé,
- * como no editor: a cena estica até ali e a coluna lateral rola por dentro
- * (`contain: size` impede que a lista de peças estique a linha da grade e
- * empurre o rodapé para baixo da dobra).
+ * Setup inexistente ou expirado: sem palco e sem cartão, o texto direto no
+ * fundo da janela, alinhado à esquerda, e o convite para montar um setup.
  */
-.layout {
-  display: grid;
-  flex: 1;
-  grid-template-columns: minmax(0, 1fr) 24rem;
-  gap: var(--space-3);
-}
-
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-  contain: size;
-  overflow-y: auto;
-}
-
-.missing {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-small);
-}
-
-/* Página de setup inexistente ou expirado. */
 .notFound {
   display: flex;
   flex: 1;
-  align-items: flex-start;
-  justify-content: center;
-  padding: var(--space-5) var(--gutter);
+  align-items: center;
+  padding: var(--space-3xl) var(--space-xl);
 }
 
-.card {
+.notFoundBody {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-3);
-  width: 100%;
-  max-width: 30rem;
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-glass);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
+  gap: var(--space-l);
+  max-width: 60ch;
 }
 
-.cardTitle {
-  font-size: var(--font-size-title);
-  letter-spacing: -0.01em;
+.notFoundTitle {
+  font-size: var(--text-title);
+  font-stretch: var(--stretch-expanded);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  text-wrap: balance;
 }
 
 .lead {
   color: var(--color-text-muted);
-}
-
-/* Celular: cena em cima e a coluna lateral embaixo, com a altura do conteúdo. */
-@media (max-width: 52rem) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-    align-content: start;
-  }
-
-  .side {
-    contain: none;
-    overflow-y: visible;
-  }
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
 }

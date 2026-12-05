@@ -1,4 +1,4 @@
-/* Salvar, link público e "Montar o meu". */
+/* Salvar (popover do editor), aviso de cópia, aviso de expiração e a cena do link público. */
 
 /* Formulário do popover de salvar: título, aviso de expiração, botão e erro. */
 .saveBar {
@@ -40,36 +40,7 @@
   border-color: var(--color-error);
 }
 
-.card {
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-glass);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  font-size: var(--text-ui);
-}
-
-/* Linhas vazias (mensagens que ainda não apareceram) não abrem espaço. */
-.card > * + *:not(:empty) {
-  margin-top: var(--space-2);
-}
-
-/* Título de um cartão da coluna lateral (o do card de imagem). */
-.cardTitle {
-  font-size: var(--text-body);
-  line-height: var(--leading-ui);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.hint,
-.copyStatus {
+.hint {
   color: var(--color-text-muted);
   font-size: var(--text-meta);
 }
@@ -85,13 +56,49 @@
   font-weight: 500;
 }
 
-.expires {
-  font-weight: 500;
+/*
+ * Aviso de expiração na página do setup: uma linha discreta no topo do
+ * palco, centrada no espaço livre, sem cartão (a faixa do palco vem da casca
+ * da página). As mensagens do "Guardar na minha conta" entram logo abaixo;
+ * vazias, não abrem espaço.
+ */
+.expiration {
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+  text-align: center;
+  text-wrap: balance;
 }
 
-/* Botão e aviso entram direto na linha de ações: só o aviso quebra de linha. */
-.copy {
-  display: contents;
+.expiration > * + *:not(:empty) {
+  margin-top: var(--space-2xs);
+}
+
+.expiration .success,
+.expiration .error {
+  font-size: var(--text-meta);
+}
+
+.expirationLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2xs) var(--space-s);
+  color: var(--color-text-muted);
+}
+
+.expirationLink {
+  color: var(--color-text);
+  font-weight: 550;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /*
@@ -109,23 +116,13 @@
 }
 
 /*
- * Cena do link público. Na tela larga, estica até a altura da linha da grade
- * (a que sobra entre cabeçalho e rodapé), como no editor.
+ * Cena do link público: o palco inteiro da página do setup, por baixo da
+ * interface. A câmera centra o setup no espaço livre entre ela.
  */
 .stage {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-stage);
   container-type: inline-size;
-  min-height: 28rem;
   overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-bg);
-}
-
-/* Celular: quase quadrada, com a lista de peças logo abaixo. */
-@media (max-width: 52rem) {
-  .stage {
-    height: min(115vw, 62svh);
-    min-height: 20rem;
-  }
 }

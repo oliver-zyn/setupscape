@@ -1,6 +1,6 @@
 import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
-import { displayName, productLine } from "@/lib/catalog/display";
+import { cardName, displayName, productLine } from "@/lib/catalog/display";
 import { keyboardFormatSpecs, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import { shownMonitors } from "@/lib/scene/assembly";
 import { monitorLines } from "@/lib/scene/monitors";
@@ -20,8 +20,15 @@ interface PartsLineBase {
 
 export interface ReadyPartsLine extends PartsLineBase {
   status: "ready";
-  /** Nome curto: marca + série + chip (veja `catalog/display`). */
+  /** Nome curto: marca + série + chip (veja `catalog/display`). Vai no texto de "Copiar lista". */
   name: string;
+  /**
+   * Nome da linha na página do setup: o do card (`cardName`, sem cor,
+   * material nem descrição), com a nota do monitor ("(retrato)").
+   */
+  shortName: string;
+  /** Nome inteiro, como está no catálogo, com a mesma nota: o detalhe e o `title` da linha. */
+  fullName: string;
   /** Segunda linha: variante (OC, cor) e até 3 specs curtos, já em pt-BR. */
   specs: readonly string[];
   /** Cor escolhida na cena (`#rrggbb`), ou `null` se ficou a do produto. */
@@ -121,12 +128,15 @@ function toLine(entry: PartEntry, lookup: ProductLookup): PartsLine {
     const categoryLabel = entry.expected ? CATEGORIES[entry.expected].label : SLOTS.extra.label;
     return { status: "loading", key, quantity, categoryLabel };
   }
+  const note = entry.note ?? "";
   return {
     status: "ready",
     key,
     quantity,
     categoryLabel: CATEGORIES[product.categoria].label,
-    name: `${displayName(product)}${entry.note ?? ""}`,
+    name: `${displayName(product)}${note}`,
+    shortName: `${cardName(product)}${note}`,
+    fullName: `${product.nome.trim() || displayName(product)}${note}`,
     specs: productLine(inChosenFormat(product, entry.keyboardFormat)),
     color: entry.color ?? null,
   };

@@ -1,0 +1,178 @@
+/*
+ * Ações da página do setup, compactas numa linha ao lado do título (no
+ * celular, embaixo dele). O erro sai num rótulo logo abaixo, por cima do
+ * palco: a faixa do título não muda de altura.
+ */
+.actions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-s);
+}
+
+.error {
+  position: absolute;
+  top: calc(100% + var(--space-xs));
+  right: 0;
+  z-index: var(--z-popover);
+  width: max-content;
+  max-width: min(var(--popover-width), calc(100vw - 2 * var(--space-l)));
+  color: var(--color-error);
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+}
+
+.error:not(:empty) {
+  padding: var(--space-xs) var(--space-s);
+  border-radius: var(--radius-control);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* "Baixar card": o menu fica preso à direita do botão. */
+.menuRoot {
+  position: relative;
+}
+
+.chevron {
+  display: inline-flex;
+  margin-inline-end: calc(-1 * var(--space-xs));
+}
+
+.chevron > svg {
+  display: block;
+}
+
+/* Menu na superfície elevada; entra descendo `--shift` em `--dur-base` (direto com menos movimento). */
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-s));
+  right: 0;
+  z-index: var(--z-popover);
+  display: flex;
+  flex-direction: column;
+  width: min(var(--popover-width), calc(100vw - 2 * var(--space-s)));
+  padding: var(--space-xs);
+  border-radius: var(--radius-pop);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+  animation: menu-in var(--dur-base) var(--ease-out);
+}
+
+.menu[hidden] {
+  display: none;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--shift));
+  }
+}
+
+.menuList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  list-style: none;
+}
+
+/* O item com o foco (as setas andam por eles) acende como no hover. */
+.menuItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0 var(--space-m);
+  border: 0;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: 550;
+  line-height: var(--leading-ui);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.menuItem:hover,
+.menuItem:focus {
+  background-color: var(--color-hover);
+}
+
+.menuItem:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+
+.menuItem:active:not([aria-disabled="true"]) {
+  background-color: var(--color-press);
+}
+
+.menuItem[aria-disabled="true"] {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+/* Tamanho do PNG, na mono; no pressionado, só o texto principal. */
+.measure {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-stretch: var(--stretch-condensed);
+}
+
+.menuItem:active:not([aria-disabled="true"]) .measure {
+  color: var(--color-text);
+}
+
+.menuHint {
+  padding: var(--space-s) var(--space-m) var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+}
+
+/*
+ * Celular: a linha de botões começa à esquerda, sob o título, com menos
+ * recheio para caber numa linha só em 390 px; o menu e o erro ficam presos
+ * à esquerda da linha.
+ */
+@media (width < 900px) {
+  .actions {
+    --button-padding-compact: var(--space-xs) var(--space-m);
+
+    justify-content: flex-start;
+    gap: var(--space-xs);
+  }
+
+  .error {
+    right: auto;
+    left: 0;
+  }
+
+  .menuRoot {
+    position: static;
+  }
+
+  .menu {
+    right: auto;
+    left: 0;
+  }
+}

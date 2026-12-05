@@ -150,10 +150,46 @@ describe("buildPartsList", () => {
       key: "pc:cpu",
       categoryLabel: "Processador",
       name: "Marca cpu Peça",
+      shortName: "Marca cpu Peça",
+      fullName: "Peça cpu",
       quantity: 1,
       specs: ["8 núcleos/16 threads", "até 5,1 GHz", "AM5"],
       color: null,
     });
+  });
+
+  it("nome da página: o curto do card e o inteiro do catálogo, os dois com a nota do monitor", () => {
+    // O caso real da T53, com a marca de verdade (o nome curto tira a marca repetida).
+    const chair = {
+      ...product("tc100", "chair"),
+      marca: "Corsair",
+      nome: "Corsair TC100 RELAXED Gaming Chair - Leatherette Black/Black",
+    };
+    const wide = {
+      ...product("x45", "monitor", { tamanho_pol: 44.5 }),
+      marca: "Acer",
+      nome: 'Acer Predator X45 bmiiphuzx 44.5" OLED Monitor',
+    };
+    const lookup = (id: string) => ({ tc100: chair, x45: wide })[id] ?? lookupAll(id);
+    const scene = sceneWith([
+      { slot: "cadeira", produto_id: "tc100" },
+      { slot: "monitor", produto_id: "x45", orientacao: "retrato" },
+    ]);
+    const groups = buildPartsList(scene, lookup);
+    expect(ready(group(groups, "cadeira").lines[0])).toMatchObject({
+      shortName: "Corsair TC100 RELAXED",
+      fullName: "Corsair TC100 RELAXED Gaming Chair - Leatherette Black/Black",
+    });
+    const monitor = ready(group(groups, "monitor").lines[0]);
+    expect(monitor.shortName).toMatch(/Predator X45.* \(retrato\)$/);
+    expect(monitor.fullName).toBe('Acer Predator X45 bmiiphuzx 44.5" OLED Monitor (retrato)');
+  });
+
+  it("peça sem nome no catálogo: o nome inteiro cai no curto, sem ficar vazio", () => {
+    const blank = product("sem-nome", "mouse", {}, "   ");
+    const scene = sceneWith([{ slot: "mouse", produto_id: "sem-nome" }]);
+    const line = ready(buildPartsList(scene, (id) => (id === "sem-nome" ? blank : undefined))[0]?.lines[0]);
+    expect(line.fullName).toBe(line.name);
   });
 
   it("mostra a cor escolhida no gabinete, nos periféricos, na cadeira e nos extras", () => {

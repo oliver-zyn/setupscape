@@ -90,7 +90,7 @@ vi.mock("next/navigation", () => ({
 const { claimSetupAction, saveSetupAction } = await import("./actions");
 const { default: SharedSetupPage, generateMetadata } = await import("./[slug]/page");
 const { ShareActions } = await import("@/components/share/ShareActions");
-const { ShareCardButtons } = await import("@/components/share/ShareCardButtons");
+const { SetupPageShell } = await import("@/components/setup-page/SetupPageShell");
 const { AppUrlError, DEV_APP_URL } = await import("@/lib/auth/app-url");
 const { SETUPS_FILE } = await import("@/lib/setups/file-repository");
 const { confirmLoginAction, requestLoginAction } = await import("../entrar/actions");
@@ -200,17 +200,34 @@ async function openSharedPage(slug: string): Promise<unknown> {
   }
 }
 
-function findProps<P>(node: unknown, type: unknown): P | undefined {
+/** As props do primeiro elemento do tipo dado, procurando em todas as props (os espaços da casca). */
+function findProps<P>(node: unknown, type: unknown, seen = new Set<unknown>()): P | undefined {
+  if (node === null || typeof node !== "object" || seen.has(node)) return undefined;
+  seen.add(node);
   if (Array.isArray(node)) {
     for (const child of node) {
-      const found = findProps<P>(child, type);
+      const found = findProps<P>(child, type, seen);
       if (found) return found;
     }
     return undefined;
   }
   if (!isValidElement(node)) return undefined;
   if (node.type === type) return node.props as P;
-  return findProps<P>((node.props as { children?: unknown }).children, type);
+  for (const value of Object.values(node.props as Record<string, unknown>)) {
+    const found = findProps<P>(value, type, seen);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+interface ActionsProps {
+  href: string;
+  card: { link: string; title: string | null };
+}
+
+/** O título grande da página (o h1 da casca). */
+function heading(page: unknown): string | undefined {
+  return findProps<{ heading: string }>(page, SetupPageShell)?.heading;
 }
 
 async function expirationNotice(slug: string): Promise<ExpirationNoticeProps | undefined> {
@@ -470,11 +487,11 @@ describe("links e título da página do setup", () => {
     expect(findProps<{ href: string }>(page, ShareActions)?.href).toBe(
       `https://setupscape.example/s/${slug}`,
     );
-    expect(findProps<{ link: string; title: string | null }>(page, ShareCardButtons)).toMatchObject({
+    expect(findProps<ActionsProps>(page, ShareActions)?.card).toMatchObject({
       link: `setupscape.example/s/${slug}`,
       title: "Meu canto",
     });
-    expect(findProps<{ children: unknown }>(page, "h1")?.children).toBe("Meu canto");
+    expect(heading(page)).toBe("Meu canto");
     const metadata = await metadataOf(slug);
     expect(String(metadata.metadataBase)).toBe("https://setupscape.example/");
     expect(metadata.title).toBe("Meu canto");
@@ -484,8 +501,8 @@ describe("links e título da página do setup", () => {
   it("setup sem título continua com o título padrão", async () => {
     const slug = await save();
     const page = await openSharedPage(slug);
-    expect(findProps<{ children: unknown }>(page, "h1")?.children).toBe("Setup compartilhado");
-    expect(findProps<{ title: string | null }>(page, ShareCardButtons)?.title).toBeNull();
+    expect(heading(page)).toBe("Setup compartilhado");
+    expect(findProps<ActionsProps>(page, ShareActions)?.card.title).toBeNull();
     expect((await metadataOf(slug)).title).toBe("Setup compartilhado");
   });
 
@@ -496,7 +513,7 @@ describe("links e título da página do setup", () => {
     expect(findProps<{ href: string }>(page, ShareActions)?.href).toBe(
       `http://localhost:3210/s/${slug}`,
     );
-    expect(findProps<{ link: string }>(page, ShareCardButtons)?.link).toBe(`localhost:3210/s/${slug}`);
+    expect(findProps<ActionsProps>(page, ShareActions)?.card.link).toBe(`localhost:3210/s/${slug}`);
   });
 
   it("em produção sem APP_URL, página e metadata falham em vez de mostrar localhost", async () => {
@@ -536,7 +553,7 @@ describe("links, slug e título da página do setup: bordas", () => {
     expect(findProps<{ href: string }>(page, ShareActions)?.href).toBe(
       `https://setupscape.example/s/${slug}`,
     );
-    expect(findProps<{ link: string }>(page, ShareCardButtons)?.link).toBe(
+    expect(findProps<ActionsProps>(page, ShareActions)?.card.link).toBe(
       `setupscape.example/s/${slug}`,
     );
     expect(String((await metadataOf(slug)).metadataBase)).toBe("https://setupscape.example/");
@@ -589,11 +606,11 @@ describe("links, slug e título da página do setup: bordas", () => {
     await writeFile(path.join(dir, SETUPS_FILE), JSON.stringify({ setups: [old] }), "utf8");
     const page = await openSharedPage("0OIl0OIl0O");
     expect(page).not.toBeNull();
-    expect(findProps<{ children: unknown }>(page, "h1")?.children).toBe("Setup compartilhado");
-    expect(findProps<{ href: string }>(page, ShareActions)?.href).toBe(
+    expect(heading(page)).toBe("Setup compartilhado");
+    expect(findProps<ActionsProps>(page, ShareActions)?.href).toBe(
       "https://setupscape.example/s/0OIl0OIl0O",
     );
-    expect(findProps<{ title: string | null }>(page, ShareCardButtons)?.title).toBeNull();
+    expect(findProps<ActionsProps>(page, ShareActions)?.card.title).toBeNull();
     const metadata = await metadataOf("0OIl0OIl0O");
     expect(metadata.title).toBe("Setup compartilhado");
     expect(metadata.openGraph).toMatchObject({ url: "/s/0OIl0OIl0O" });
@@ -623,8 +640,8 @@ describe("links, slug e título da página do setup: bordas", () => {
     const html = `<script>alert("x")</script> <img src=x onerror=alert(1)>`;
     const slug = await saveTitled(html);
     const page = await openSharedPage(slug);
-    expect(findProps<{ children: unknown }>(page, "h1")?.children).toBe(html);
-    expect(findProps<{ title: string | null }>(page, ShareCardButtons)?.title).toBe(html);
+    expect(heading(page)).toBe(html);
+    expect(findProps<ActionsProps>(page, ShareActions)?.card.title).toBe(html);
     expect(hasRawHtml(page)).toBe(false);
     const metadata = await metadataOf(slug);
     expect(metadata.title).toBe(html);
@@ -636,7 +653,7 @@ describe("links, slug e título da página do setup: bordas", () => {
     expect(Array.from(title)).toHaveLength(60);
     const slug = await saveTitled(title);
     const page = await openSharedPage(slug);
-    expect(findProps<{ children: unknown }>(page, "h1")?.children).toBe(title);
+    expect(heading(page)).toBe(title);
     expect((await metadataOf(slug)).title).toBe(title);
   });
 });

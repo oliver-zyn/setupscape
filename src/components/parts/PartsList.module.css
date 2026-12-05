@@ -1,25 +1,212 @@
-.parts {
+/*
+ * Lista de peças da página do setup, dentro do painel "Peças do setup" (a
+ * coluna de vidro, a rolagem e as margens vêm da casca da página).
+ */
+.groups {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-glass);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
+  gap: var(--space-l);
 }
 
-.header {
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+/* Título do grupo com o ponto cheio na cor da zona (`data-accent` do grupo). */
+.groupTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: var(--control-height-s);
+  padding: 0 var(--space-s);
+  font-size: var(--text-ui);
+  font-weight: 650;
+  line-height: var(--leading-ui);
+}
+
+.dot {
+  flex: none;
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-pill);
+  background-color: var(--accent);
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+/*
+ * Item de lista: transparente, com o hover por cima; aberta, a tinta da
+ * zona. O botão da linha estica por cima dela inteira (`::after`), então
+ * a categoria e a medida também abrem o detalhe; o detalhe fica por cima.
+ */
+.line {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: var(--row-height);
+  padding: var(--space-s);
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.line:hover {
+  background-image: linear-gradient(var(--color-hover), var(--color-hover));
+}
+
+.line[data-aberta="true"] {
+  background-color: var(--accent-tint);
+}
+
+.category {
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  text-align: start;
+  cursor: pointer;
+}
+
+.row::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-control);
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.row:focus-visible {
+  outline: none;
+}
+
+/* O anel da zona em volta da linha; o contorno transparente aparece no alto contraste. */
+.row:focus-visible::after {
+  outline: 2px solid transparent;
+  box-shadow: var(--focus-ring);
+}
+
+.row:active::after {
+  background-color: var(--color-press);
+}
+
+/* Nome curto, um pouco condensado: as colunas são estreitas e os nomes, longos. */
+.name {
+  flex: 1;
+  min-width: 0;
+  font-stretch: var(--stretch-condensed);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+/* Números e medidas na mono (contagem, medida, cor). */
+.quantity,
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-stretch: var(--stretch-condensed);
+}
+
+.quantity {
+  font-weight: 600;
+}
+
+/* Medida principal no alto da linha, à direita, na altura da categoria. */
+.measure {
+  position: absolute;
+  top: var(--space-s);
+  right: var(--space-s);
+  max-width: 55%;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  font-stretch: var(--stretch-condensed);
+  line-height: var(--leading-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-text-muted);
+  transition: rotate var(--dur-fast) var(--ease-standard);
+}
+
+.chevron > svg {
+  display: block;
+}
+
+.row[aria-expanded="true"] .chevron {
+  rotate: 180deg;
+}
+
+/* Detalhe da linha aberta: o nome completo, as especificações e a cor. */
+.detail {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-top: var(--space-s);
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+}
+
+.detail[hidden] {
+  display: none;
+}
+
+.fullName {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.specs {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-2xs) var(--space-m);
+  list-style: none;
 }
 
-.title {
-  font-size: var(--text-body);
+.color {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.swatch {
+  flex: none;
+  width: var(--space-m);
+  height: var(--space-m);
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+}
+
+.loading {
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+  font-style: italic;
 }
 
 .empty {
@@ -27,109 +214,19 @@
   font-size: var(--text-ui);
 }
 
-.group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.groupTitle {
-  color: var(--color-text-muted);
-  font-size: var(--text-label);
-  font-weight: 650;
-  font-stretch: var(--stretch-wide);
-  letter-spacing: var(--label-tracking);
-  text-transform: uppercase;
-}
-
-.lines {
-  display: flex;
-  flex-direction: column;
-}
-
-.line {
-  display: grid;
-  grid-template-columns: minmax(6.5rem, max-content) 1fr;
-  column-gap: var(--space-3);
-  padding-block: var(--space-2);
-  border-top: 1px solid var(--color-border);
-}
-
-.line:first-child {
-  border-top: none;
-}
-
-.category {
-  grid-row: span 2;
-  color: var(--color-text-muted);
+/* Falha ao copiar a lista: embaixo do cabeçalho do painel, com o que fazer. */
+.copyError {
+  flex-basis: 100%;
+  color: var(--color-error);
   font-size: var(--text-meta);
-  line-height: var(--leading-body);
+  line-height: var(--leading-ui);
 }
 
-.name {
-  grid-column: 2;
-  font-size: var(--text-ui);
-  font-stretch: var(--stretch-condensed);
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-/* A contagem ("2×") na mono, um pouco condensada como nos chips. */
-.quantity {
-  font-family: var(--font-mono);
-  font-size: var(--text-meta);
-  font-stretch: var(--stretch-condensed);
-  font-weight: 600;
-}
-
-.details,
-.loading {
-  grid-column: 2;
-  overflow-wrap: anywhere;
-  color: var(--color-text-muted);
-  font-size: var(--text-meta);
-}
-
-.loading {
-  font-style: italic;
-}
-
-.color {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-left: var(--space-2);
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.swatch {
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-}
-
-.copy {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.copyStatus {
-  color: var(--color-text-muted);
-  font-size: var(--text-meta);
-}
-
-@media (max-width: 30rem) {
-  .line {
-    grid-template-columns: 1fr;
-  }
-
-  .category,
-  .name,
-  .details,
-  .loading {
-    grid-column: 1;
-    grid-row: auto;
-  }
 }

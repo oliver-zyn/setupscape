@@ -1,0 +1,288 @@
+/*
+ * A página do setup no mesmo palco do editor: a cena é a janela inteira e
+ * cabeçalho, faixa do título, painel (ou a gaveta) e rodapé ficam por cima,
+ * nas bordas. O canvas nunca muda de tamanho. O estado vem no atributo
+ * (posto pelo servidor a partir do cookie), então a primeira pintura já sai
+ * certa, sem JavaScript.
+ *
+ * As faixas cobertas ficam em `--stage-inset-*`, para os controles da cena
+ * (vista, luz, qualidade) se afastarem da interface; a de cima soma a faixa
+ * do título, medida. Entrada com `--ease-out`, saída com `--ease-in`.
+ */
+.shell {
+  --panel-ease: var(--ease-out);
+  --stage-inset-top: calc(var(--header-height) - var(--space-s) + var(--band-height, 0px));
+  --stage-inset-right: 0px;
+  --stage-inset-bottom: 0px;
+  --stage-inset-left: 0px;
+
+  position: relative;
+  flex: 1;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.shell[data-panels="escondidos"] {
+  --panel-ease: var(--ease-in);
+}
+
+.header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: var(--z-header);
+}
+
+.main {
+  position: absolute;
+  inset: 0;
+}
+
+/*
+ * Faixa do topo do palco: o aviso numa linha discreta e, embaixo, o título
+ * com as ações ao lado. Começa sob o fim transparente da faixa do
+ * cabeçalho, para as duas se emendarem; é opaca só até o fim do conteúdo e
+ * some em `--space-s`, como a do cabeçalho.
+ */
+.band {
+  position: absolute;
+  top: calc(var(--header-height) - var(--space-s));
+  right: 0;
+  left: var(--stage-inset-left);
+  z-index: var(--z-panels);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-s) var(--space-l);
+  background: linear-gradient(var(--color-stage-fade) calc(100% - var(--space-s)), transparent);
+  transition: left var(--dur-panel) var(--panel-ease);
+}
+
+.notice:empty {
+  display: none;
+}
+
+/* Título à esquerda e ações à direita, na mesma linha, alinhados pela base. */
+.heading {
+  display: flex;
+  align-items: last baseline;
+  justify-content: space-between;
+  gap: var(--space-l);
+}
+
+/*
+ * O título do setup, largo e pesado: no computador, o passo `--text-title`
+ * (com o peso dele) em `--stretch-wide`, para "Setup compartilhado" e
+ * títulos de até ~28 caracteres caberem numa linha ao lado das ações em
+ * 1280 px (na `--stretch-expanded`, só ~25). Título longo
+ * (`data-tamanho="longo"`, veja `headingSize`) desce um passo, para nunca
+ * passar de duas linhas.
+ */
+.title {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: var(--text-title);
+  font-stretch: var(--stretch-wide);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.title[data-tamanho="longo"] {
+  font-size: var(--text-lead);
+}
+
+.actions {
+  flex: none;
+}
+
+/* Coluna de vidro: sem borda, raio nem sombra. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+}
+
+.panelHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-s);
+  min-height: var(--control-height-s);
+}
+
+/* Rótulo de seção: caixa alta, largo e espaçado. */
+.panelTitle {
+  color: var(--color-text-muted);
+  font-size: var(--text-label);
+  font-stretch: var(--stretch-wide);
+  font-weight: 650;
+  letter-spacing: var(--label-tracking);
+  line-height: var(--leading-ui);
+  text-transform: uppercase;
+}
+
+/* A lista rola sozinha; o cabeçalho do painel fica sempre à mostra. */
+.panelBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-s) var(--space-l) var(--space-l);
+}
+
+.footer {
+  position: absolute;
+  bottom: 0;
+  z-index: var(--z-panels);
+  background: linear-gradient(transparent, var(--color-stage-fade) var(--space-s));
+}
+
+/*
+ * Computador: o painel preso à esquerda, do cabeçalho à base, com o rodapé
+ * e a faixa do título no espaço livre. Escondido, sai pela borda e, no fim
+ * da saída, deixa a ordem de tabulação (`visibility` atrasada).
+ */
+@media (width >= 900px) {
+  .shell[data-panels="abertos"] {
+    --stage-inset-left: var(--panel-left-width);
+  }
+
+  .panel {
+    position: absolute;
+    top: calc(var(--header-height) - var(--space-s));
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-panels);
+    width: var(--panel-left-width);
+    transition:
+      transform var(--dur-panel) var(--panel-ease),
+      visibility 0s linear;
+  }
+
+  .shell[data-panels="escondidos"] .panel {
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform var(--dur-panel) var(--panel-ease),
+      visibility 0s linear var(--dur-panel);
+  }
+
+  .panelTop {
+    padding: calc(var(--space-s) + var(--space-l)) var(--space-l) 0;
+  }
+
+  .handle {
+    display: none;
+  }
+
+  .footer {
+    right: 0;
+    left: var(--stage-inset-left);
+    transition: left var(--dur-panel) var(--panel-ease);
+  }
+}
+
+/*
+ * Celular e tablet em pé: o título um passo menor, as ações compactas numa
+ * linha embaixo dele, e o painel numa gaveta inferior com alça. Recolhida,
+ * ela mostra só `--drawer-peek` (a alça e o cabeçalho do painel, com
+ * "Copiar lista"); aberta, `--drawer-open`. O rodapé vai junto, logo acima.
+ */
+@media (width < 900px) {
+  .shell {
+    --panel-ease: var(--ease-in);
+    --drawer-shift: calc(var(--drawer-open) - var(--drawer-peek));
+    --stage-inset-bottom: calc(var(--drawer-open) - var(--drawer-shift));
+  }
+
+  .shell[data-panels="abertos"] {
+    --panel-ease: var(--ease-out);
+    --drawer-shift: 0px;
+  }
+
+  .band {
+    padding-top: var(--space-xs);
+  }
+
+  .heading {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-s);
+  }
+
+  /* Um passo abaixo: o maior que deixa "Setup compartilhado" numa linha em 390 px. */
+  .title {
+    font-size: var(--text-lead);
+  }
+
+  .title[data-tamanho="longo"] {
+    font-size: var(--text-body);
+  }
+
+  .panel {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-drawer);
+    height: var(--drawer-open);
+    border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+    background: var(--color-glass-strong);
+    transform: translateY(var(--drawer-shift));
+    transition: transform var(--dur-panel) var(--panel-ease);
+  }
+
+  .panelTop {
+    padding: 0 var(--space-l);
+  }
+
+  /* A alça é a faixa de cima inteira: um alvo largo, com o traço no meio. */
+  .handle {
+    display: grid;
+    place-items: center;
+    width: calc(100% + 2 * var(--space-l));
+    min-height: calc(var(--drawer-peek) - var(--hit-min));
+    margin: 0 calc(-1 * var(--space-l));
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .handle:focus-visible {
+    outline-offset: calc(-1 * var(--space-xs));
+  }
+
+  .grip {
+    width: var(--handle-width);
+    height: var(--handle-height);
+    border-radius: var(--radius-pill);
+    background: var(--color-line-strong);
+  }
+
+  .panelHeader {
+    min-height: var(--hit-min);
+  }
+
+  .panelBody {
+    transition: visibility 0s linear;
+  }
+
+  .shell[data-panels="escondidos"] .panelBody {
+    visibility: hidden;
+    transition: visibility 0s linear var(--dur-panel);
+  }
+
+  .footer {
+    right: 0;
+    bottom: var(--drawer-open);
+    left: 0;
+    transform: translateY(var(--drawer-shift));
+    transition: transform var(--dur-panel) var(--panel-ease);
+  }
+}

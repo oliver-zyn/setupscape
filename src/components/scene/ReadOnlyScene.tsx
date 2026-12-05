@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { assembleScene } from "@/lib/scene/assembly";
 import { resolveDeskModel } from "@/lib/scene/desks";
+import type { StageFrame } from "@/lib/ui/stage-insets";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { useViewStore } from "@/store/view-store";
 import { cameraViewFor, DEFAULT_CAMERA_VIEW, type CameraViewId } from "./camera";
@@ -21,6 +22,11 @@ export interface ReadOnlySceneProps {
    * null quando o canvas sai.
    */
   onSnapshotReady?: (snapshot: SceneSnapshot | null) => void;
+  /**
+   * A interface por cima do palco (página do setup): a câmera centra o setup
+   * no espaço livre. Sem ele, no centro do canvas.
+   */
+  frame?: StageFrame;
 }
 
 /**
@@ -29,7 +35,7 @@ export interface ReadOnlySceneProps {
  * navegador). As peças vêm do cache do store; peça que o catálogo não tem
  * não aparece.
  */
-export function ReadOnlyScene({ manifest, onSnapshotReady }: ReadOnlySceneProps) {
+export function ReadOnlyScene({ manifest, onSnapshotReady, frame }: ReadOnlySceneProps) {
   const scene = useSceneStore((state) => state.scene);
   const products = useSceneStore((state) => state.products);
   const [view, setView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
@@ -53,6 +59,7 @@ export function ReadOnlyScene({ manifest, onSnapshotReady }: ReadOnlySceneProps)
         onEffectsUnsupported={markEffectsFailed}
         manifest={manifest}
         items={assembled.items}
+        frame={frame}
       >
         {onSnapshotReady && (
           // A mesma vista da tela: a 3/4 própria da mesa, se ela tiver uma.

@@ -64,8 +64,14 @@ test.describe("regressão visual da cena", () => {
     );
     await waitForSceneDrawn(page);
     // Tolerância em playwright.config.ts (expect.toHaveScreenshot).
+    // O canvas é a janela inteira: o título e as ações da página ficam por cima dele.
     await expect(sceneCanvas(page)).toHaveScreenshot("vitrine002-dia-3-4-baixa.png", {
-      mask: sceneOverlays(page),
+      mask: [
+        ...sceneOverlays(page),
+        page.getByRole("heading", { level: 1 }),
+        page.getByRole("link", { name: "Montar o meu" }),
+        page.getByRole("button", { name: /^(Copiar link|Link copiado|Baixar card)$/ }),
+      ],
     });
   });
 

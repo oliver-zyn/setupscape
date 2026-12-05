@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { AccountNav } from "@/components/auth/AccountNav";
+import { CopyPartsButton } from "@/components/parts/CopyPartsButton";
 import { PartsList } from "@/components/parts/PartsList";
+import { SetupPageShell } from "@/components/setup-page/SetupPageShell";
 import { ExpirationNotice, type ClaimMode } from "@/components/share/ExpirationNotice";
 import { ShareActions } from "@/components/share/ShareActions";
-import { ShareCardButtons } from "@/components/share/ShareCardButtons";
 import { ShareCardProvider } from "@/components/share/ShareCardProvider";
-import { SharedSetupScene } from "@/components/share/SharedSetupScene";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { loginHref } from "@/lib/auth/return-to";
 import { loadModelManifest } from "@/lib/models/manifest.server";
-import { buildPartsList } from "@/lib/parts/parts-list";
+import { buildPartsList, partsListAsText } from "@/lib/parts/parts-list";
 import { readEditSecret } from "@/lib/setups/edit-cookie";
 import { expirationLabel } from "@/lib/setups/expiration-label";
 import { setupPath } from "@/lib/setups/share-path";
@@ -18,6 +19,7 @@ import { withoutUnavailableParts } from "@/lib/setups/shared-setup";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { sharedSetupHeading, sharedSetupMetadata } from "@/lib/share-card/metadata";
 import { shortSetupLink } from "@/lib/share-card/short-link";
+import { PANELS_COOKIE_NAME, parsePanelsState } from "@/lib/ui/panels";
 import { claimSetupAction } from "../actions";
 import styles from "./page.module.css";
 import { getPublicOrigin, getSharedSetup } from "./shared-setup-request";
@@ -34,10 +36,12 @@ export async function generateMetadata({ params }: PageProps<"/s/[slug]">): Prom
 }
 
 /**
- * Link público do setup, só leitura e sem login. Só `PublicSetup` e
- * `PublicProduct` vão para o navegador; o segredo de edição fica no cookie
- * httpOnly e aqui só se confere se ele existe. O link do card e do "Copiar
- * link" vem da origem pública (APP_URL), nunca da barra do navegador.
+ * Link público do setup, só leitura e sem login, no palco inteiro como o
+ * editor. Só `PublicSetup` e `PublicProduct` vão para o navegador; o segredo
+ * de edição fica no cookie httpOnly e aqui só se confere se ele existe. O
+ * link do card e do "Copiar link" vem da origem pública (APP_URL), nunca da
+ * barra do navegador. Painel à mostra ou escondido vem do cookie do editor,
+ * para a primeira pintura sair certa.
  */
 export default async function SharedSetupPage({ params }: PageProps<"/s/[slug]">) {
   const { slug } = await params;
@@ -60,39 +64,42 @@ export default async function SharedSetupPage({ params }: PageProps<"/s/[slug]">
     setup.expira_em === null || !savedHere ? "none" : user ? "button" : "login";
 
   return (
-    <main className={styles.main}>
-      <h1 className={styles.title}>{sharedSetupHeading(setup.titulo)}</h1>
-      <ShareCardProvider>
-        <div className={styles.layout}>
-          <SharedSetupScene
-            slug={setup.slug}
-            scene={setup.cena}
-            products={products}
-            manifest={manifest}
+    <ShareCardProvider>
+      <SetupPageShell
+        initialPanels={parsePanelsState(jar.get(PANELS_COOKIE_NAME)?.value)}
+        account={<AccountNav />}
+        heading={sharedSetupHeading(setup.titulo)}
+        notice={
+          <ExpirationNotice
+            expiresLabel={expiresLabel}
+            claimMode={claimMode}
+            loginHref={loginHref(setupPath(setup.slug))}
+            claimAction={claimSetupAction.bind(null, setup.slug)}
           />
-          {/* Na tela larga a coluna rola por dentro: focável para rolar pelo teclado. */}
-          <div className={styles.side} role="region" aria-label="Detalhes do setup" tabIndex={0}>
-            <ExpirationNotice
-              expiresLabel={expiresLabel}
-              claimMode={claimMode}
-              loginHref={loginHref(setupPath(setup.slug))}
-              claimAction={claimSetupAction.bind(null, setup.slug)}
-            />
-            <ShareActions slug={setup.slug} href={new URL(setupPath(setup.slug), origin).href} />
-            <ShareCardButtons
-              slug={setup.slug}
-              title={setup.titulo}
-              link={shortSetupLink(origin, setup.slug)}
-              parts={cardParts(setup.cena, lookup)}
-            />
-            <PartsList groups={groups} copyable />
+        }
+        actions={
+          <ShareActions
+            slug={setup.slug}
+            href={new URL(setupPath(setup.slug), origin).href}
+            card={{
+              title: setup.titulo,
+              link: shortSetupLink(origin, setup.slug),
+              parts: cardParts(setup.cena, lookup),
+            }}
+          />
+        }
+        panelTools={groups.length > 0 && <CopyPartsButton text={partsListAsText(groups)} />}
+        panel={
+          <>
+            <PartsList groups={groups} />
             {missingProductIds.length > 0 && (
               <p className={styles.missing}>{missingPartsText(missingProductIds.length)}</p>
             )}
-          </div>
-        </div>
-      </ShareCardProvider>
-    </main>
+          </>
+        }
+        scene={{ slug: setup.slug, scene: setup.cena, products, manifest }}
+      />
+    </ShareCardProvider>
   );
 }
 

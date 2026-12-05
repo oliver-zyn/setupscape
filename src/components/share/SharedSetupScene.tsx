@@ -3,13 +3,15 @@
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { Scene } from "@/lib/scene/schema";
+import type { StageFrame } from "@/lib/ui/stage-insets";
 import { SceneErrorBoundary } from "@/components/scene/SceneErrorBoundary";
 import { ReadOnlySceneView } from "@/components/scene/SceneView";
 import { SceneStoreProvider } from "@/store/SceneStoreProvider";
 import { useShareCard } from "./ShareCardProvider";
 import styles from "./share.module.css";
 
-interface SharedSetupSceneProps {
+/** O setup do link, lido no servidor: o que a cena precisa para desenhar. */
+export interface SharedSetupSceneData {
   slug: string;
   scene: Scene;
   /** Peças da cena lidas no servidor (só os campos públicos). */
@@ -17,18 +19,24 @@ interface SharedSetupSceneProps {
   manifest: ModelManifest | null;
 }
 
+interface SharedSetupSceneProps extends SharedSetupSceneData {
+  /** A interface por cima do palco: a câmera centra o setup no espaço livre. */
+  frame: StageFrame;
+}
+
 /**
- * A cena 3D do link público, só leitura. O store nasce com as peças vindas
- * do servidor (nada de buscar o catálogo no navegador) e é refeito para cada
- * slug. A captura da cena vai para os botões do card de imagem.
+ * A cena 3D do link público, só leitura, ocupando o palco inteiro. O store
+ * nasce com as peças vindas do servidor (nada de buscar o catálogo no
+ * navegador) e é refeito para cada slug. A captura da cena vai para o menu
+ * do card de imagem.
  */
-export function SharedSetupScene({ slug, scene, products, manifest }: SharedSetupSceneProps) {
+export function SharedSetupScene({ slug, scene, products, manifest, frame }: SharedSetupSceneProps) {
   const { setSnapshot, markSceneFailed } = useShareCard();
   return (
     <SceneStoreProvider key={slug} scene={scene} products={products}>
       <section className={styles.stage} aria-label="Cena 3D do setup">
         <SceneErrorBoundary onError={markSceneFailed}>
-          <ReadOnlySceneView manifest={manifest} onSnapshotReady={setSnapshot} />
+          <ReadOnlySceneView manifest={manifest} onSnapshotReady={setSnapshot} frame={frame} />
         </SceneErrorBoundary>
       </section>
     </SceneStoreProvider>

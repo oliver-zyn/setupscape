@@ -30,9 +30,10 @@ interface ExpirationNoticeProps {
 }
 
 /**
- * "Este link expira em …" e o caminho para guardar o setup numa conta. Fica
- * montado depois do "Guardar na minha conta": a página volta sem a data de
- * expiração e a mensagem de sucesso continua aqui.
+ * Uma linha discreta no topo do palco: "Este link expira em …" e o caminho
+ * para guardar o setup numa conta ("Entre para guardar", que volta para cá,
+ * ou o botão "Guardar na minha conta"). Fica montada depois do guardar: a
+ * página volta sem a data de expiração e a mensagem de sucesso continua aqui.
  */
 export function ExpirationNotice({
   expiresLabel,
@@ -46,22 +47,30 @@ export function ExpirationNotice({
   const success = state.status === "claimed";
 
   return (
-    <div className={styles.card}>
+    <div className={styles.expiration}>
       {expiresLabel !== null && (
-        <p className={styles.expires}>Este link expira em {expiresLabel}.</p>
-      )}
-      {expiresLabel !== null && claimMode === "login" && (
-        <p>
-          <Link href={loginHref}>Entre para guardar este setup na sua conta</Link>
-          <span className={styles.hint}> (com conta, o link não expira).</span>
-        </p>
-      )}
-      {expiresLabel !== null && claimMode === "button" && (
-        <form action={dispatch}>
-          <Button type="submit" variant="secondary" loading={pending} loadingText="Guardando…">
-            Guardar na minha conta
-          </Button>
-        </form>
+        <div className={styles.expirationLine}>
+          <span>Este link expira em {expiresLabel}.</span>
+          {claimMode === "login" && (
+            <Link href={loginHref} className={styles.expirationLink}>
+              Entre para guardar
+              <span className={styles.visuallyHidden}> este setup na sua conta</span>
+            </Link>
+          )}
+          {claimMode === "button" && (
+            <form action={dispatch}>
+              <Button
+                type="submit"
+                variant="secondary"
+                size="compact"
+                loading={pending}
+                loadingText="Guardando…"
+              >
+                Guardar na minha conta
+              </Button>
+            </form>
+          )}
+        </div>
       )}
       <p className={styles.success} role="status">
         {success ? message : ""}
