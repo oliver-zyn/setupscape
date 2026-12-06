@@ -909,6 +909,188 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "clock_retro",
+      "file": "clock_retro.glb",
+      "category": "clock",
+      "triangles": 924,
+      "size_kb": 8.4,
+      "dimensions_m": {
+        "x": 0.128,
+        "y": 0.139,
+        "z": 0.054
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "lamp_small",
+      "file": "lamp_small.glb",
+      "category": "lamp",
+      "triangles": 704,
+      "size_kb": 5.1,
+      "dimensions_m": {
+        "x": 0.14,
+        "y": 0.18,
+        "z": 0.14
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "speaker",
+      "file": "speaker.glb",
+      "category": "speaker",
+      "triangles": 514,
+      "size_kb": 6.3,
+      "dimensions_m": {
+        "x": 0.1,
+        "y": 0.165,
+        "z": 0.128
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "mic_arm",
+      "file": "mic_arm.glb",
+      "category": "mic_arm",
+      "triangles": 1010,
+      "size_kb": 8.0,
+      "dimensions_m": {
+        "x": 0.072,
+        "y": 0.423,
+        "z": 0.554
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "webcam",
+      "file": "webcam.glb",
+      "category": "webcam",
+      "triangles": 524,
+      "size_kb": 6.0,
+      "dimensions_m": {
+        "x": 0.085,
+        "y": 0.079,
+        "z": 0.043
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "headset_stand",
+      "file": "headset_stand.glb",
+      "category": "headset_stand",
+      "triangles": 584,
+      "size_kb": 4.8,
+      "dimensions_m": {
+        "x": 0.12,
+        "y": 0.271,
+        "z": 0.12
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": [
+        "socket_headset"
+      ]
+    },
+    {
+      "id": "gamepad",
+      "file": "gamepad.glb",
+      "category": "gamepad",
+      "triangles": 1156,
+      "size_kb": 10.7,
+      "dimensions_m": {
+        "x": 0.156,
+        "y": 0.038,
+        "z": 0.114
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "figure",
+      "file": "figure.glb",
+      "category": "figure",
+      "triangles": 792,
+      "size_kb": 8.7,
+      "dimensions_m": {
+        "x": 0.089,
+        "y": 0.15,
+        "z": 0.072
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "plant_hanging",
+      "file": "plant_hanging.glb",
+      "category": "plant",
+      "triangles": 1449,
+      "size_kb": 14.1,
+      "dimensions_m": {
+        "x": 0.163,
+        "y": 0.472,
+        "z": 0.189
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "plant_shelf",
+      "file": "plant_shelf.glb",
+      "category": "plant",
+      "triangles": 602,
+      "size_kb": 6.5,
+      "dimensions_m": {
+        "x": 0.084,
+        "y": 0.13,
+        "z": 0.078
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }

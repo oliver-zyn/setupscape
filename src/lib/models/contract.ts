@@ -23,6 +23,13 @@ export const MODEL_CATEGORIES = [
   "monitor_light_bar",
   "wall_shelf",
   "hex_panel",
+  "clock",
+  "speaker",
+  "mic_arm",
+  "webcam",
+  "headset_stand",
+  "gamepad",
+  "figure",
 ] as const;
 
 export type ModelCategory = (typeof MODEL_CATEGORIES)[number];

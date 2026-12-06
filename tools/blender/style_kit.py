@@ -135,6 +135,9 @@ EMISSIVE = {
     "emissive_strip": ("screen_off", "led_warm"),  # lente da fita de LED (rodada 3b)
     "emissive_bar": ("screen_off", "led_warm"),  # face de luz da barra do monitor (rodada 3b)
     "emissive_hex": ("screen_off", "accent"),  # face da frente dos hexágonos do painel de LED (rodada 3b)
+    # Brilho decorativo dos acessórios (rodada 3b): cúpula da lamp_small e olhos da figure. Base
+    # clara (a cúpula parece vidro fosco) e cor do site; NÃO move luz nenhuma (sem NIGHT_GLOW).
+    "emissive_accent": ("paper", "coral"),
 }
 EMISSION_STRENGTH = 1.0  # nunca acima de 1: o exportador gravaria KHR_materials_emissive_strength
 
@@ -186,6 +189,13 @@ CATEGORIES = (
     "monitor_light_bar",
     "wall_shelf",
     "hex_panel",
+    "clock",  # acessórios da rodada 3b (accessories.py); lamp_small e as plantas usam lamp e plant
+    "speaker",
+    "mic_arm",
+    "webcam",
+    "headset_stand",
+    "gamepad",
+    "figure",
 )
 
 # Orçamento de triângulos do STYLE_KIT. publish() recusa categoria sem limite aqui.
@@ -208,8 +218,15 @@ TRIANGLE_BUDGET = {
     "monitor_light_bar": 500,  # barra de luz do monitor (rodada 3b)
     "wall_shelf": 800,  # prateleira flutuante (rodada 3b)
     "hex_panel": 600,  # painel hexagonal de LED (rodada 3b)
+    "clock": 1200,  # acessórios (rodada 3b, accessories.py)
+    "speaker": 1200,  # cada caixa; o site põe um par espelhado
+    "mic_arm": 1800,
+    "webcam": 600,
+    "headset_stand": 700,
+    "gamepad": 1500,
+    "figure": 1200,
 }
-# Modelos com limite próprio, acima do da categoria (STYLE_KIT). O de um modelo-base vale
+# Modelos com limite próprio, diferente do da categoria (STYLE_KIT). O de um modelo-base vale
 # também para as variantes dele; uma variante com limite próprio aqui usa o dela.
 MODEL_BUDGET = {
     "desk_120_drawers": 4500,
@@ -218,6 +235,9 @@ MODEL_BUDGET = {
     "case_panoramic": 4500,  # variantes de pc_case_mid (STYLE_KIT, "Rodada 3c: gabinetes por tipo")
     "case_full": 5000,
     "monitor_arm_double": 2500,  # variante de monitor_arm.py (STYLE_KIT, "Rodada 3b: braço de monitor")
+    "lamp_small": 1000,  # acessórios de accessories.py (STYLE_KIT, "Rodada 3b: acessórios")
+    "plant_hanging": 2000,
+    "plant_shelf": 1200,
 }
 
 # Ids planejados no STYLE_KIT ("Contrato com o site" e "Rodada 2: modelos novos"): cada um
@@ -251,6 +271,16 @@ PLANNED_IDS = (
     "monitor_light_bar",
     "wall_shelf",  # modelos-base de wall_decor.py (rodada 3b), um por --kind
     "hex_panel",
+    "clock_retro",  # modelos-base de accessories.py (rodada 3b), um por --kind
+    "lamp_small",
+    "speaker",
+    "mic_arm",
+    "webcam",
+    "headset_stand",
+    "gamepad",
+    "figure",
+    "plant_hanging",
+    "plant_shelf",
 )
 
 SNAKE_CASE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
@@ -506,7 +536,7 @@ def glass(name: str, color_value: str = "glass_tint", alpha: float = GLASS_ALPHA
 
 
 def emissive(name: str) -> bpy.types.Material:
-    """Material que acende no site: emissive_screen, emissive_rgb, emissive_led, emissive_strip ou emissive_bar.
+    """Material que acende no site: um dos nomes de EMISSIVE (emissive_screen, emissive_rgb, ...).
 
     Principled BSDF opaco com a cor base escura do contrato e Emission Color na cor
     padrão dele, com Emission Strength 1 (o exportador grava o emissiveFactor). O nome
@@ -1394,6 +1424,8 @@ def _glow_lights(objects: Sequence[bpy.types.Object], scene: bpy.types.Scene) ->
                 )
     lights = []
     for name, (center, normal, area) in sorted(sums.items()):
+        if name not in NIGHT_GLOW:  # brilho só decorativo (emissive_accent): o site não acende luz
+            continue
         power, reach = NIGHT_GLOW[name]
         data = _tag(bpy.data.lights.new(f"{PREVIEW_GLOW}_{name}", "POINT"))
         data.energy = power
