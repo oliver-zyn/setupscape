@@ -55,6 +55,8 @@ Minimalista e estilizado, formas simples, cores sólidas, sem texturas e sem det
 | Pôster | 500 |
 | Fita de LED (`led_strip`, rodada 3b) | 300 |
 | Barra de luz do monitor (`monitor_light_bar`, rodada 3b) | 500 |
+| Prateleira flutuante (`wall_shelf`, rodada 3b) | 800 |
+| Painel hexagonal de LED (`hex_panel`, rodada 3b) | 600 |
 
 Cena inteira abaixo de ~100 mil triângulos. Tamanho do GLB: idealmente abaixo de 150 KB cada, com compressão meshopt ou Draco quando disponível.
 
@@ -128,6 +130,7 @@ Telas, RGB e LEDs brilham no site (mais à noite) e alimentam o bloom. Para isso
 | `emissive_led` | lâmpada ou LED da luminária | #fff1d6 (branco quente) |
 | `emissive_strip` | lente da fita de LED (rodada 3b) | #fff1d6 (branco quente) |
 | `emissive_bar` | face de luz da barra do monitor (rodada 3b) | #fff1d6 (branco quente) |
+| `emissive_hex` | face da frente de cada hexágono do painel de LED (rodada 3b) | #3d5afe (acento da paleta) |
 
 - No Blender: Principled BSDF com cor base escura (#0b0c0f na tela) e `Emission Color` na cor padrão acima, com `Emission Strength` 1,0. O exportador grava o `emissiveFactor`. Não use força acima de 1: o site controla a intensidade (`emissiveIntensity`) por dia/noite e pelo nível de qualidade.
 - O site acha esses materiais pelo nome (prefixo `emissive_`) e pode trocar a cor de emissão (por exemplo a cor do RGB) e a intensidade. O nome não pode mudar na exportação nem ser compartilhado com outra parte.
@@ -372,3 +375,45 @@ Sem `part_*` e sem `socket_*`; `params.color` verdadeiro. O `paint_main` sai em 
 - **Luz no tampo.** A face de luz fica ~1,25 cm acima do topo do monitor e o eixo dela (35°) chega ao tampo a ~0,70 × a altura da face sobre o tampo, à frente dela: no `monitor_27_flat` com pé (topo a 0,466 m), ~0,34 m à frente da tela. Ali fica o centro do decalque ou da luz retangular.
 - **Emissivo novo.** `emissive_bar`: cor base escura (#0b0c0f) e emissão #fff1d6, força 1; o site controla cor e intensidade. O site ainda não conhece esse nome (`GlowKind` em `src/lib/scene/lighting.ts` tem `screen`, `rgb`, `led` e `window`): a T81 precisa acrescentar um tipo para ele.
 - **Prévias** (em `tools/blender/previews/`): `monitor_light_bar.png` (3/4 e o grampo de perto) e `monitor_light_bar_context.png` (sobre o `monitor_27_flat` com um tampo genérico: pela frente, por trás, com o contrapeso, e de noite, com a luz no tampo).
+
+## Rodada 3b: prateleira flutuante e painel hexagonal de LED
+
+Dois modelos genéricos de parede (sem marca, sem copiar produto real), de um script só, `tools/blender/wall_decor.py`: `--kind wall_shelf` (padrão) gera o `wall_shelf` e `--kind hex_panel` gera o `hex_panel`. Cada tipo é um modelo-base com categoria própria no manifesto, `wall_shelf` e `hex_panel` (as duas estão em `MODEL_CATEGORIES` de `src/lib/models/contract.ts`; sem elas o site recusa o manifesto inteiro). Nenhuma variante publicada: um `--id` com outra medida gera uma e a registra em `tools/blender/variants.json`. Regerar com os mesmos parâmetros dá os mesmos bytes. Os dois têm a face de trás no plano da parede (z = 0 no site) e crescem para +Z do site, sem giro: o site põe a origem na parede e pronto.
+
+| Id | Categoria | Triângulos (orçamento) | GLB | `dimensions_m` (x × y × z no site) | `scale_axes` | Objeto e materiais |
+| --- | --- | --- | --- | --- | --- | --- |
+| `wall_shelf` | `wall_shelf` | 66 (800) | 2,4 KB | 0,80 × 0,025 × 0,20 | `["x"]` | `wall_shelf_body`: a tábua inteira em `paint_main` |
+| `hex_panel` | `hex_panel` | 454 (600) | 4,6 KB | 0,508 × 0,328 × 0,012 | `[]` | `hex_panel_body`: laterais, chanfro, aro e presilhas `paint_main`, face da frente de cada hexágono `emissive_hex` |
+
+Sem `part_*`; `params.color` verdadeiro. O `paint_main` sai em corpo claro (#f1f1f1), como nas outras peças.
+
+### Prateleira flutuante (`wall_shelf`)
+
+- **Forma.** Tábua de 0,80 m (X) × 0,20 m de fundo × 0,025 m de espessura, quinas da frente chanfradas em planta (6 mm) e chanfro leve de 2 mm em todas as arestas. Sem mão-francesa nem suporte aparente (fixação embutida, como numa prateleira flutuante). A face de trás, encostada na parede, não existe na malha.
+- **Origem.** No centro da borda de trás, na face de baixo: no site, a tábua vai de x -0,40 a +0,40, de y 0 a 0,025 e de z 0 (parede) a 0,20 (frente). O site põe a origem na parede, na altura da face de baixo da prateleira, sem giro.
+- **Escala.** `scale_axes` `["x"]`: o site pode encurtar ou alongar a prateleira para a mesa (0,6 m = escala 0,75; 1,2 m = 1,5). Os encaixes acompanham (x × escala) e os chanfros das pontas engordam um pouco, o que quase não aparece. Não escale y nem z.
+- **Encaixes** (empties `socket_*`, sem rotação; posições no sistema do site, relativas à origem, na escala 1):
+
+  | Encaixe | Posição (x, y, z) | Largura útil | Uso |
+  | --- | --- | --- | --- |
+  | `socket_item_1` | (-0,30, 0,025, 0,10) | 0,20 m em x (de -0,40 a -0,20; a quina da frente perde 6 mm), até 0,18 m em z | objeto sobre a prateleira, apoiado na face de cima |
+  | `socket_item_2` | (-0,10, 0,025, 0,10) | 0,20 m em x (de -0,20 a 0), até 0,18 m em z | idem |
+  | `socket_item_3` | (0,10, 0,025, 0,10) | 0,20 m em x (de 0 a 0,20), até 0,18 m em z | idem |
+  | `socket_item_4` | (0,30, 0,025, 0,10) | 0,20 m em x (de 0,20 a 0,40), até 0,18 m em z | idem |
+  | `socket_hang_left` | (-0,35, 0, 0,20) | 0,10 m em x (de -0,40 a -0,30) | planta pendente, presa na quina da frente embaixo e caindo para baixo |
+  | `socket_hang_right` | (0,35, 0, 0,20) | 0,10 m em x (de 0,30 a 0,40) | idem, do lado direito |
+  | `socket_strip` | (0, 0, 0,185) | fita de até 0,76 m (largura - 0,04); com plantas pendentes, até 0,58 m | fita de LED sob a borda da frente |
+
+  Os itens ocupam um quarto da largura cada (0,20 m × escala x), centrados no encaixe; até 0,18 m de fundo deixa 1 cm até a parede e até a frente. Um objeto mais largo que 0,20 m ocupa dois encaixes (o site usa o encaixe do meio dos dois ou recusa com aviso). Os encaixes de baixo (`socket_hang_*` e `socket_strip`) ficam na face de baixo (y = 0).
+- **Fita sob a prateleira.** A `led_strip` entra no `socket_strip` **sem giro** (como sob o tampo): a origem dela é o centro da face de fixação, então ela cola na face de baixo, pendura 6 mm (y de -0,006 a 0) e a lente aponta para o chão. Com 12 mm de largura, vai de z 0,179 a 0,191, a 9 mm da borda da frente (fora do chanfro de 2 mm). `scale.x` da fita = comprimento em metros: até 0,76 sem plantas pendentes; com planta pendente em algum `socket_hang_*`, até 0,58 (pontas em x ±0,29, 1 cm antes da faixa do gancho). Na prateleira escalada, até (0,80 × escala) - 0,04.
+- **Altura na parede (sugestão).** O site decide; a prateleira não pode cruzar o pôster (borda de baixo a 1,30 m na parede de fundo) nem os monitores. Com 0,025 m de espessura e itens de até ~0,25 m, a face de baixo entre 1,45 e 1,60 m deixa a prateleira acima de um 27" com pé (topo a 1,216 m).
+
+### Painel hexagonal de LED (`hex_panel`)
+
+- **Forma.** Sete hexágonos de 0,12 m de ponta a ponta (0,104 m de face a face) e 0,012 m de espessura, com as pontas para os lados (face reta em cima e embaixo) e vão de 8 mm entre os vizinhos, num arranjo de colmeia que sobe da esquerda para a direita (genérico). Cada hexágono: borda de trás recuada 3 mm (faz sombra na parede, o painel parece solto), lateral reta, chanfro de 2 mm na frente e aro de 5 mm em `paint_main` em volta da face de luz (`emissive_hex`, um hexágono de 0,104 m de ponta a ponta, 0,090 de face a face). Uma presilha de 3,2 × 2 cm, 4 mm de espessura, atrás de cada par vizinho (nove), aparece no vão. A face de trás não existe na malha.
+- **Origem.** No centro da caixa do conjunto, na face de trás (a parede): no site, o painel vai de x -0,254 a +0,254, de y -0,164 a +0,164 e de z 0 (parede) a 0,012 (frente). Largura total 0,508 m, altura total 0,328 m. O site põe a origem na parede, no centro desejado do painel, sem giro.
+- **Centros dos hexágonos** (site, x e y relativos à origem): (-0,194, -0,056), (-0,097, -0,112), (-0,097, 0), (0, 0,056), (0,097, 0), (0,097, 0,112), (0,194, 0,056). A face de luz fica em z = 0,012, com a normal para +Z.
+- **Escala.** `scale_axes` `[]`: esticar um eixo deixa os hexágonos ovais. Outro tamanho de hexágono: variante com `--radius` (centro à ponta, 0,04 a 0,10), `--depth` e `--gap`.
+- **Sob a prateleira.** No `wall_decor_context.png` o topo do painel fica 0,08 m abaixo da face de baixo da prateleira (a fita pendura só 6 mm) e o centro 0,12 m à esquerda do centro dela. Deixe pelo menos 3 cm entre o topo do painel e a face de baixo da prateleira.
+- **Emissivo novo.** `emissive_hex`: cor base escura (#0b0c0f) e emissão #3d5afe (acento), força 1; o site controla cor (a do painel ou a da luz do quarto) e intensidade. O site ainda não conhece esse nome (`GlowKind` em `src/lib/scene/lighting.ts`): a T85 precisa acrescentar um tipo para ele. Brilho por bloom e decalque aditivo na parede atrás (o painel tem 0,51 × 0,33 m); nenhuma luz dinâmica é obrigatória.
+- **Prévias** (em `tools/blender/previews/`): `wall_shelf.png` (de cima, com cubinhos coral nos encaixes, e virada, com os encaixes de baixo e a `led_strip` de 0,76 m no `socket_strip`), `hex_panel.png` (de dia e de noite, com bloom) e `wall_decor_context.png` (a prateleira na parede a 1,40 m, acima de uma mesa genérica de 0,75 m, com o painel sob ela e a fita de 0,58 m na borda, de dia e de noite; gravada pelo `wall_decor.py` quando os dois GLBs e o `led_strip.glb` existem).

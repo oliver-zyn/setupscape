@@ -863,6 +863,52 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "wall_shelf",
+      "file": "wall_shelf.glb",
+      "category": "wall_shelf",
+      "triangles": 66,
+      "size_kb": 2.4,
+      "dimensions_m": {
+        "x": 0.8,
+        "y": 0.025,
+        "z": 0.2
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": [
+        "socket_hang_left",
+        "socket_hang_right",
+        "socket_item_1",
+        "socket_item_2",
+        "socket_item_3",
+        "socket_item_4",
+        "socket_strip"
+      ]
+    },
+    {
+      "id": "hex_panel",
+      "file": "hex_panel.glb",
+      "category": "hex_panel",
+      "triangles": 454,
+      "size_kb": 4.6,
+      "dimensions_m": {
+        "x": 0.508,
+        "y": 0.328,
+        "z": 0.012
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }

@@ -27,7 +27,7 @@ MATERIAIS
     paint_main: corpo principal que o site recolore.
     Demais materiais: <id do modelo>_<uso>, por exemplo desk_120_wood.
     Materiais que acendem (emissive()): nomes exatos emissive_screen, emissive_rgb,
-    emissive_led, emissive_strip e emissive_bar, com cor base escura e Emission Color na cor padrão do STYLE_KIT,
+    emissive_led, emissive_strip, emissive_bar e emissive_hex, com cor base escura e Emission Color na cor padrão do STYLE_KIT,
     Emission Strength 1 (o glTF sai com emissiveFactor; o site controla a intensidade).
     Os outros materiais saem sem emissão; publish() confere isso no GLB.
     Vidro (glass): o mesmo Principled com alfa constante menor que 1, que o
@@ -134,6 +134,7 @@ EMISSIVE = {
     "emissive_led": ("screen_off", "led_warm"),
     "emissive_strip": ("screen_off", "led_warm"),  # lente da fita de LED (rodada 3b)
     "emissive_bar": ("screen_off", "led_warm"),  # face de luz da barra do monitor (rodada 3b)
+    "emissive_hex": ("screen_off", "accent"),  # face da frente dos hexágonos do painel de LED (rodada 3b)
 }
 EMISSION_STRENGTH = 1.0  # nunca acima de 1: o exportador gravaria KHR_materials_emissive_strength
 
@@ -162,6 +163,7 @@ NIGHT_GLOW = {
     "emissive_led": (6.0, 1.0),
     "emissive_strip": (6.0, 1.0),
     "emissive_bar": (6.0, 1.2),
+    "emissive_hex": (4.0, 1.0),
 }
 GLOW_OFFSET = 0.12
 
@@ -182,6 +184,8 @@ CATEGORIES = (
     "monitor_arm",
     "led_strip",
     "monitor_light_bar",
+    "wall_shelf",
+    "hex_panel",
 )
 
 # Orçamento de triângulos do STYLE_KIT. publish() recusa categoria sem limite aqui.
@@ -202,6 +206,8 @@ TRIANGLE_BUDGET = {
     "monitor_arm": 1500,  # braço simples (rodada 3b); o duplo tem limite próprio
     "led_strip": 300,  # fita de LED (rodada 3b)
     "monitor_light_bar": 500,  # barra de luz do monitor (rodada 3b)
+    "wall_shelf": 800,  # prateleira flutuante (rodada 3b)
+    "hex_panel": 600,  # painel hexagonal de LED (rodada 3b)
 }
 # Modelos com limite próprio, acima do da categoria (STYLE_KIT). O de um modelo-base vale
 # também para as variantes dele; uma variante com limite próprio aqui usa o dela.
@@ -243,6 +249,8 @@ PLANNED_IDS = (
     "monitor_arm_single",  # modelo-base de monitor_arm.py (rodada 3b)
     "led_strip",  # modelos-base de light_fixtures.py (rodada 3b), um por --kind
     "monitor_light_bar",
+    "wall_shelf",  # modelos-base de wall_decor.py (rodada 3b), um por --kind
+    "hex_panel",
 )
 
 SNAKE_CASE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
@@ -853,13 +861,15 @@ class MeshBuilder:
         rows: Sequence[Sequence[Sequence[float]]],
         mat: bpy.types.Material | None = None,
         wrap_points: bool = False,
+        smooth: bool = True,
     ) -> None:
-        """Superfície suave de quads ligando fileiras de pontos (todas do mesmo tamanho).
+        """Superfície de quads ligando fileiras de pontos (todas do mesmo tamanho).
 
         Quad entre os pontos j e j+1 das fileiras i e i+1. Normal: (ponto j -> j+1) x
         (fileira i -> i+1); inverta a ordem das fileiras para virá-la. wrap_points liga o
         último ponto de cada fileira ao primeiro. Fileira com todos os pontos iguais vira
-        uma ponta (leque de triângulos).
+        uma ponta (leque de triângulos). smooth=False deixa as faces planas (arestas
+        vivas), para peças facetadas como os hexágonos do painel de LED.
         """
         count = len(rows[0]) if rows else 0
         if len(rows) < 2 or count < 2 or any(len(row) != count for row in rows):
@@ -878,7 +888,7 @@ class MeshBuilder:
                 k = (j + 1) % count
                 corners = list(dict.fromkeys((here[j], here[k], there[k], there[j])))
                 if len(corners) >= 3:
-                    part.faces.new(corners).smooth = True
+                    part.faces.new(corners).smooth = smooth
         self._merge(part, [mat])
 
     def lathe(

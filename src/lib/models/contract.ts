@@ -21,6 +21,8 @@ export const MODEL_CATEGORIES = [
   "monitor_arm",
   "led_strip",
   "monitor_light_bar",
+  "wall_shelf",
+  "hex_panel",
 ] as const;
 
 export type ModelCategory = (typeof MODEL_CATEGORIES)[number];
