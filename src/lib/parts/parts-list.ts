@@ -2,11 +2,12 @@ import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { cardName, displayName, officialName, productLine } from "@/lib/catalog/display";
 import { keyboardFormatSpecs, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
-import { monitorArmOf, shownMonitors, wallShelfShown } from "@/lib/scene/assembly";
+import { monitorArmOf, roomDecorShown, shownMonitors, wallShelfShown } from "@/lib/scene/assembly";
 import { LED_STRIP_PRODUCT_ID, ledStripColor, ledStripQuantity } from "@/lib/scene/led-strips";
 import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { monitorLines } from "@/lib/scene/monitors";
-import type { Scene, SceneItem } from "@/lib/scene/schema";
+import { ROOM_DECOR_PRODUCT_IDS } from "@/lib/scene/room-decor";
+import { ROOM_DECOR_PIECES, type Scene, type SceneItem } from "@/lib/scene/schema";
 import { SLOTS } from "@/lib/scene/slots";
 import { HEX_PANEL_PRODUCT_ID, hexPanelColor, WALL_SHELF_PRODUCT_ID } from "@/lib/scene/wall-shelf";
 
@@ -275,7 +276,21 @@ function decorEntries(scene: Scene, lookup: ProductLookup): PartEntry[] {
   if (color !== null && quantity > 0) {
     entries.push({ key: "extra:fitas", produtoId: LED_STRIP_PRODUCT_ID, expected: "led_strip", quantity, color });
   }
-  return entries;
+  return [...entries, ...roomDecorEntries(scene, lookup)];
+}
+
+const ROOM_DECOR_CATEGORIES = { tapete: "rug", banquinho: "stool", painel_ripado: "slat_panel" } as const;
+
+/** O quarto vestido que aparece na cena (o tapete, o banquinho, o painel ripado), com a cor escolhida. */
+function roomDecorEntries(scene: Scene, lookup: ProductLookup): PartEntry[] {
+  const shown = roomDecorShown(scene, lookup);
+  return ROOM_DECOR_PIECES.filter((piece) => shown[piece]).map((piece) => ({
+    key: `extra:${piece}`,
+    produtoId: ROOM_DECOR_PRODUCT_IDS[piece],
+    expected: ROOM_DECOR_CATEGORIES[piece],
+    quantity: 1,
+    color: scene.decoracao?.[piece]?.cor,
+  }));
 }
 
 /** Ids na ordem da primeira aparição, com quantas vezes aparecem. */

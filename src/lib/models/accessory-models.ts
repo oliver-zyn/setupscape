@@ -24,6 +24,8 @@ export const ACCESSORY_MODEL_IDS = [
   "figure",
   "plant_hanging",
   "plant_shelf",
+  "dreamcatcher",
+  "star_projector",
 ] as const;
 
 export type AccessoryModelId = (typeof ACCESSORY_MODEL_IDS)[number];
@@ -32,7 +34,8 @@ export type AccessoryModelId = (typeof ACCESSORY_MODEL_IDS)[number];
  * A caixa de cada acessório em volta da origem dele. A maioria tem a origem
  * no centro da base; o microfone, no meio do grampo na borda de trás do
  * tampo; a webcam, no ponto de apoio do topo do monitor; a planta pendente,
- * no centro da base do vaso, com os ramos caindo até 0,36 m abaixo dela.
+ * no centro da base do vaso, com os ramos caindo até 0,36 m abaixo dela; o
+ * apanhador de sonhos, no prego, no plano da parede, com tudo pendendo abaixo.
  */
 export const ACCESSORY_BOXES: Readonly<Record<AccessoryModelId, LocalBox>> = {
   clock_retro: { min: [-0.064, 0, -0.027], max: [0.064, 0.139, 0.027] },
@@ -45,6 +48,9 @@ export const ACCESSORY_BOXES: Readonly<Record<AccessoryModelId, LocalBox>> = {
   figure: { min: [-0.0445, 0, -0.036], max: [0.0445, 0.15, 0.036] },
   plant_hanging: { min: [-0.067, -0.36, -0.054], max: [0.096, 0.112, 0.135] },
   plant_shelf: { min: [-0.039, 0, -0.039], max: [0.046, 0.13, 0.039] },
+  // O quarto vestido (STYLE_KIT, "Rodada 3b: quarto vestido"): o apanhador pende do prego, no plano da parede.
+  dreamcatcher: { min: [-0.125, -0.549, 0], max: [0.125, 0.0035, 0.013] },
+  star_projector: { min: [-0.055, 0, -0.055], max: [0.055, 0.113, 0.0565] },
 };
 
 /** Centro e medidas de uma caixa relativa à origem. */

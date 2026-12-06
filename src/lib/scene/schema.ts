@@ -368,12 +368,33 @@ const PrateleiraSchema = z.strictObject({
     .optional(),
 });
 
+/** As peças do quarto vestido (`decoracao`), na ordem do painel. */
+export const ROOM_DECOR_PIECES = ["tapete", "banquinho", "painel_ripado"] as const;
+export type RoomDecorPiece = (typeof ROOM_DECOR_PIECES)[number];
+
+/** Uma peça do quarto vestido: a presença a põe na cena; `cor`, a dela (sem ela, a do catálogo). */
+const DecorPieceSchema = z.strictObject({
+  cor: ColorSchema.optional(),
+});
+
+/**
+ * O quarto vestido (versão 3, opcional): o tapete felpudo no chão, sob a
+ * cadeira e a frente da mesa; o banquinho sob a mesa; o painel ripado na
+ * parede de fundo, atrás da mesa. Cada um entra pela presença do campo.
+ * Ausente (ou vazio), o quarto fica como antes dele.
+ */
+const DecoracaoSchema = z.strictObject({
+  tapete: DecorPieceSchema.optional(),
+  banquinho: DecorPieceSchema.optional(),
+  painel_ripado: DecorPieceSchema.optional(),
+});
+
 /**
  * A cena da versão atual, a que o site grava. Até 16 extras (vários por
  * superfície, `SCENE_SLOT_LIMITS`), mas o editor põe no máximo
  * `SLOTS.extra.maxItems`. A luz do quarto (`ambiente`), as fitas de LED
- * (`fitas`) e a prateleira (`prateleira`) são opcionais: nem a cena nova nem
- * a migração as escrevem.
+ * (`fitas`), a prateleira (`prateleira`) e o quarto vestido (`decoracao`)
+ * são opcionais: nem a cena nova nem a migração os escrevem.
  */
 export const SceneSchema = z.strictObject({
   versao: z.literal(SCENE_VERSION),
@@ -382,6 +403,7 @@ export const SceneSchema = z.strictObject({
   ambiente: AmbienteSchema.optional(),
   fitas: FitasSchema.optional(),
   prateleira: PrateleiraSchema.optional(),
+  decoracao: DecoracaoSchema.optional(),
   itens: sceneItemsSchema(
     { pc: PcItemSchema, monitor: MonitorItemSchema, keyboard: KeyboardItemSchema, extra: ExtraItemSchema },
     SCENE_SLOT_LIMITS,
@@ -425,6 +447,8 @@ export type SceneAmbient = NonNullable<Scene["ambiente"]>;
 export type SceneLedStrips = NonNullable<Scene["fitas"]>;
 /** A prateleira flutuante, quando a cena tem uma. */
 export type SceneWallShelf = NonNullable<Scene["prateleira"]>;
+/** O quarto vestido, quando a cena tem o campo. */
+export type SceneRoomDecor = NonNullable<Scene["decoracao"]>;
 /** A cor do RGB do PC, quando a cena tem uma: `#rrggbb` ou `ambiente`. */
 export type PcRgb = NonNullable<Extract<SceneItem, { slot: "pc" }>["config"]["rgb"]>;
 

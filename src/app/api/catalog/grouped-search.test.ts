@@ -172,10 +172,11 @@ describe("busca agrupada: o nome do grupo é o da peça escolhida", () => {
 describe("busca agrupada: tapete, luminária, planta e pôster", () => {
   const extras = ["deskmat", "lamp", "plant", "poster"] as const;
 
-  it("o manual.json só tem essas categorias (e o braço do monitor, a fita de LED, a prateleira, o painel hexagonal e os acessórios) e elas não vêm da base", () => {
+  it("o manual.json só tem essas categorias (e o braço do monitor, a fita de LED, a prateleira, o painel hexagonal, os acessórios e o quarto vestido) e elas não vêm da base", () => {
     const accessories = ["clock", "speaker", "mic_arm", "webcam", "headset_stand", "gamepad", "figure"];
+    const roomDecor = ["rug", "stool", "slat_panel", "dreamcatcher", "star_projector"];
     expect(new Set(MANUAL.map((item) => item.categoria))).toEqual(
-      new Set([...extras, "monitor_arm", "led_strip", "wall_shelf", "hex_panel", ...accessories]),
+      new Set([...extras, "monitor_arm", "led_strip", "wall_shelf", "hex_panel", ...accessories, ...roomDecor]),
     );
     expect(MANUAL.every((item) => item.fonte === "manual")).toBe(true);
   });

@@ -440,6 +440,126 @@
       "modelo_3d_id": "figure",
       "params_3d": { "cor": "#b9a3f0" },
       "fonte": "manual"
+    },
+    {
+      "id": "tapete-felpudo",
+      "categoria": "rug",
+      "nome": "Tapete felpudo",
+      "marca": "Genérica",
+      "specs": { "pelo_mm": 15 },
+      "modelo_3d_id": "rug_fluffy",
+      "params_3d": { "cor": "#ece8f2" },
+      "fonte": "manual"
+    },
+    {
+      "id": "banquinho",
+      "categoria": "stool",
+      "nome": "Banquinho",
+      "marca": "Genérica",
+      "specs": { "tipo": "pufe" },
+      "modelo_3d_id": "stool",
+      "params_3d": { "cor": "#9a9ba3" },
+      "fonte": "manual"
+    },
+    {
+      "id": "painel-ripado",
+      "categoria": "slat_panel",
+      "nome": "Painel ripado",
+      "marca": "Genérica",
+      "specs": { "acabamento": "ripas sobre feltro" },
+      "modelo_3d_id": "slat_panel",
+      "params_3d": { "cor": "#b08968" },
+      "fonte": "manual"
+    },
+    {
+      "id": "apanhador-de-sonhos-madeira",
+      "categoria": "dreamcatcher",
+      "nome": "Apanhador de sonhos de madeira",
+      "marca": "Genérica",
+      "specs": { "tipo": "aro de madeira" },
+      "modelo_3d_id": "dreamcatcher",
+      "params_3d": { "cor": "#b08968" },
+      "fonte": "manual"
+    },
+    {
+      "id": "apanhador-de-sonhos-branco",
+      "categoria": "dreamcatcher",
+      "nome": "Apanhador de sonhos branco",
+      "marca": "Genérica",
+      "specs": { "tipo": "aro pintado" },
+      "modelo_3d_id": "dreamcatcher",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "apanhador-de-sonhos-lilas",
+      "categoria": "dreamcatcher",
+      "nome": "Apanhador de sonhos lilás",
+      "marca": "Genérica",
+      "specs": { "tipo": "aro pintado" },
+      "modelo_3d_id": "dreamcatcher",
+      "params_3d": { "cor": "#b9a3f0" },
+      "fonte": "manual"
+    },
+    {
+      "id": "projetor-de-estrelas-preto",
+      "categoria": "star_projector",
+      "nome": "Projetor de estrelas preto",
+      "marca": "Genérica",
+      "specs": { "tipo": "cúpula" },
+      "modelo_3d_id": "star_projector",
+      "params_3d": { "cor": "#1e1f24" },
+      "fonte": "manual"
+    },
+    {
+      "id": "projetor-de-estrelas-branco",
+      "categoria": "star_projector",
+      "nome": "Projetor de estrelas branco",
+      "marca": "Genérica",
+      "specs": { "tipo": "cúpula" },
+      "modelo_3d_id": "star_projector",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "quadro-a4-moldura-madeira",
+      "categoria": "poster",
+      "nome": "Quadro A4 com moldura de madeira",
+      "marca": "Genérica",
+      "specs": { "formato": "A4", "moldura": "madeira" },
+      "modelo_3d_id": "poster_frame",
+      "params_3d": { "cor": "#b08968", "escala": { "x": 0.75, "y": 0.75 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "quadro-pequeno-moldura-coral",
+      "categoria": "poster",
+      "nome": "Quadro pequeno com moldura coral",
+      "marca": "Genérica",
+      "specs": { "formato": "25 × 36 cm", "moldura": "coral" },
+      "modelo_3d_id": "poster_frame",
+      "params_3d": { "cor": "#e8735c", "escala": { "x": 0.85, "y": 0.85 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "quadro-medio-moldura-lilas",
+      "categoria": "poster",
+      "nome": "Quadro médio com moldura lilás",
+      "marca": "Genérica",
+      "specs": { "formato": "36 × 50 cm", "moldura": "lilás" },
+      "modelo_3d_id": "poster_frame",
+      "params_3d": { "cor": "#b9a3f0", "escala": { "x": 1.2, "y": 1.2 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "quadro-a2-moldura-preta",
+      "categoria": "poster",
+      "nome": "Quadro A2 com moldura preta",
+      "marca": "Genérica",
+      "specs": { "formato": "A2", "moldura": "preta" },
+      "modelo_3d_id": "poster_frame",
+      "params_3d": { "cor": "#1e1f24", "escala": { "x": 1.4, "y": 1.4 } },
+      "fonte": "manual"
     }
   ]
 }

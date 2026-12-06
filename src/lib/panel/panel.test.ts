@@ -53,6 +53,8 @@ describe("categorias da busca por slot", () => {
       "headset_stand",
       "gamepad",
       "figure",
+      "dreamcatcher",
+      "star_projector",
     ]);
   });
 });
@@ -210,7 +212,11 @@ describe("categorias da busca por slot: casos de borda", () => {
     expect(all.has("led_strip")).toBe(false);
     expect(all.has("wall_shelf")).toBe(false);
     expect(all.has("hex_panel")).toBe(false);
-    expect(all.size).toBe(CATEGORY_IDS.length - internas.length - 4);
+    // O tapete felpudo, o banquinho e o painel ripado entram pelo grupo "Decoração".
+    expect(all.has("rug")).toBe(false);
+    expect(all.has("stool")).toBe(false);
+    expect(all.has("slat_panel")).toBe(false);
+    expect(all.size).toBe(CATEGORY_IDS.length - internas.length - 7);
   });
 
   it("cada categoria devolvida é do próprio slot", () => {

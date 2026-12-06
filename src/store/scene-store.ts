@@ -7,7 +7,7 @@ import * as edit from "@/lib/scene/edit";
 import { addExtraWhereItFits, moveExtraWhereItFits } from "@/lib/scene/extra-fit";
 import type { LedStripPlace } from "@/lib/scene/led-strips";
 import { allowsPortrait, type MonitorIndex } from "@/lib/scene/monitors";
-import type { PcRgb, Scene } from "@/lib/scene/schema";
+import type { PcRgb, RoomDecorPiece, Scene } from "@/lib/scene/schema";
 import type {
   DrawerSide,
   MonitorOrientation,
@@ -73,6 +73,12 @@ export interface SceneStoreActions {
   setHexPanelColor(cor: string): void;
   /** "Seguir a luz do quarto": tira a cor própria do painel. */
   followRoomLightWithHexPanel(): void;
+  /** Põe ou tira o tapete felpudo, o banquinho ou o painel ripado. */
+  setRoomDecor(piece: RoomDecorPiece, on: boolean): void;
+  /** Cor da peça do quarto vestido (só com ela na cena). */
+  setRoomDecorColor(piece: RoomDecorPiece, cor: string): void;
+  /** A peça do quarto vestido volta à cor do catálogo. */
+  resetRoomDecorColor(piece: RoomDecorPiece): void;
   setDeskColor(cor: string): void;
   /** Outra mesa: as peças seguem para os encaixes dela. */
   setDeskModel(modelo: DeskModelId): void;
@@ -177,6 +183,9 @@ export function createSceneStore(
       setHexPanel: (on) => change((scene) => edit.setHexPanel(scene, on)),
       setHexPanelColor: (cor) => change((scene) => edit.setHexPanelColor(scene, cor)),
       followRoomLightWithHexPanel: () => change(edit.followRoomLightWithHexPanel),
+      setRoomDecor: (piece, on) => change((scene) => edit.setRoomDecor(scene, piece, on)),
+      setRoomDecorColor: (piece, cor) => change((scene) => edit.setRoomDecorColor(scene, piece, cor)),
+      resetRoomDecorColor: (piece) => change((scene) => edit.resetRoomDecorColor(scene, piece)),
       setDeskColor: (cor) => change((scene) => edit.setDeskColor(scene, cor)),
       setDeskModel: (modelo) => change((scene) => edit.setDeskModel(scene, modelo)),
       setDrawerSide: (lado) => change((scene) => edit.setDrawerSide(scene, lado)),

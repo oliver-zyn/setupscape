@@ -1,11 +1,12 @@
 import { CATEGORIES } from "@/lib/catalog/categories";
 import { cardName } from "@/lib/catalog/display";
 import type { ProductLookup } from "@/lib/parts/parts-list";
-import { monitorArmOf, shownMonitors, wallShelfShown } from "@/lib/scene/assembly";
+import { monitorArmOf, roomDecorShown, shownMonitors, wallShelfShown } from "@/lib/scene/assembly";
 import { LED_STRIP_PRODUCT_ID, ledStripQuantity } from "@/lib/scene/led-strips";
 import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { monitorLines } from "@/lib/scene/monitors";
-import type { Scene, SceneItem } from "@/lib/scene/schema";
+import { ROOM_DECOR_PRODUCT_IDS } from "@/lib/scene/room-decor";
+import { ROOM_DECOR_PIECES, type Scene, type SceneItem } from "@/lib/scene/schema";
 import { HEX_PANEL_PRODUCT_ID, WALL_SHELF_PRODUCT_ID } from "@/lib/scene/wall-shelf";
 import {
   GROUP_OPTIONAL_SLOTS,
@@ -134,7 +135,18 @@ function decorCandidates(scene: Scene, lookup: ProductLookup): Candidate[] {
     ...(shelf.shelf ? [{ produtoId: WALL_SHELF_PRODUCT_ID, quantity: 1, priority: PRIORITY.extra }] : []),
     ...(shelf.panel ? [{ produtoId: HEX_PANEL_PRODUCT_ID, quantity: 1, priority: PRIORITY.extra }] : []),
     ...(quantity > 0 ? [{ produtoId: LED_STRIP_PRODUCT_ID, quantity, priority: PRIORITY.extra }] : []),
+    ...roomDecorCandidates(scene, lookup),
   ];
+}
+
+/** O tapete, o banquinho e o painel ripado que aparecem na cena, depois do resto, como na lista de peças. */
+function roomDecorCandidates(scene: Scene, lookup: ProductLookup): Candidate[] {
+  const shown = roomDecorShown(scene, lookup);
+  return ROOM_DECOR_PIECES.filter((piece) => shown[piece]).map((piece) => ({
+    produtoId: ROOM_DECOR_PRODUCT_IDS[piece],
+    quantity: 1,
+    priority: PRIORITY.extra,
+  }));
 }
 
 /** O grupo do painel que mostra o slot (o tapete fica em "Teclado e mouse"). */

@@ -57,15 +57,17 @@ export interface QualitySettings {
   glass: boolean;
   /** Decalques aditivos de brilho (a luz colorida do quarto); a Baixa fica só com a tinta das luzes. */
   glowDecals: boolean;
+  /** Estrelas do projetor na parede, à noite (pontos num shader, aditivos): só a Alta. */
+  stars: boolean;
   /** Largura, em pixels, da textura do papel de parede numa tela 16:9 (`wallpaperTextureSize`). */
   wallpaperResolution: number;
 }
 
 /**
  * Alto: tudo. Médio: sem a oclusão ambiente (o passe mais caro), com bloom
- * mais curto, MSAA 2x e sombras pela metade. Baixo: sem compositor (nem
- * bloom), sem sombras, sem decalques de brilho, densidade até 1,5 e sem o
- * desfoque do vidro.
+ * mais curto, MSAA 2x, sombras pela metade e sem as estrelas do projetor.
+ * Baixo: sem compositor (nem bloom), sem sombras, sem decalques de brilho,
+ * sem estrelas, densidade até 1,5 e sem o desfoque do vidro.
  */
 export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> = {
   high: {
@@ -75,6 +77,7 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
     dpr: [1, 2],
     glass: true,
     glowDecals: true,
+    stars: true,
     wallpaperResolution: 1024,
   },
   medium: {
@@ -84,6 +87,7 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
     dpr: [1, 1.75],
     glass: true,
     glowDecals: true,
+    stars: false,
     wallpaperResolution: 768,
   },
   low: {
@@ -93,6 +97,7 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
     dpr: [1, 1.5],
     glass: false,
     glowDecals: false,
+    stars: false,
     wallpaperResolution: 384,
   },
 };

@@ -47,6 +47,7 @@ import {
 } from "./extra-layout";
 import { footprint } from "./assembly-peripherals";
 import { itemBox, placedBox, type SubjectBox } from "./framing-subject";
+import { backWallHook, leftWallHook, type HookExtent } from "./hook-spots";
 import type { GlowDecal } from "./led-strips";
 import type { Scene } from "./schema";
 import { SCENE_SURFACES, SLOTS, type SceneSurface } from "./slots";
@@ -341,7 +342,8 @@ export interface FirstExtras {
  *   esquerda, também na fileira da frente), sem cruzar nada no tampo. A
  *   webcam vai no monitor depois (`placeMonitorExtras`);
  * - chão: o 1º no lugar de sempre (à direita da mesa), o 2º do outro lado;
- * - parede: o 1º pôster no lugar de sempre.
+ * - parede: o 1º pôster no lugar de sempre (o que pende de um prego vem
+ *   depois, em `placeLateExtras`).
  */
 export function placeFirstExtras(
   entries: readonly ExtraEntry[],
@@ -395,7 +397,7 @@ export function placeFirstExtras(
       }
       result.floor.push(placed(keyOf(entry), "extra", anchor, entry.body));
       outcome(entry, `chao_${index + 1}`, null);
-    } else if (entry.superficie === "parede" && result.wall.length === 0) {
+    } else if (entry.superficie === "parede" && entry.mount === "parede" && result.wall.length === 0) {
       const anchor = onWall(anchors.extras.wall.position, sizeOf(entry.body)[2]);
       result.wall.push(placed(keyOf(entry), "extra", anchor, entry.body));
       outcome(entry, "parede_1", null);
@@ -555,7 +557,9 @@ export interface LateExtras {
  * (que evita o 1º pôster): os objetos nos encaixes dela, os pôsteres na
  * mesma altura do 1º, ao lado dele, sem cruzar monitores, a prateleira e o
  * espaço dos objetos sobre ela, o painel, os brilhos na parede e os outros
- * pôsteres. Assim nenhum pôster fica atrás da prateleira.
+ * pôsteres. Assim nenhum pôster fica atrás da prateleira. O que pende de um
+ * prego (o apanhador de sonhos) entra na mesma conta da parede, na altura
+ * própria, e vai para a parede da esquerda se a de fundo não tem lugar.
  */
 export function placeLateExtras(
   entries: readonly ExtraEntry[],
@@ -566,8 +570,10 @@ export function placeLateExtras(
   const result: LateExtras = { wall: [], shelf: [], outcomes: [], shelfTaken: new Set() };
   const taken = new Set<WallShelfSocket>();
   const obstacles = wallObstacles(items, surroundings);
-  // O 1º pôster já está em `items` (`placeFirstExtras`).
-  let posters = 0;
+  const nearLeftWall = items.map(itemBox);
+  // O 1º pôster já está em `items` (`placeFirstExtras`): conta na parede, mas não entra de novo.
+  let firstPosterSkipped = false;
+  let wallCount = entries.some(isPoster) ? 1 : 0;
   const hangObstacles = hangingObstacles(items, surroundings);
   const outcome = (entry: ExtraEntry, encaixe: string | null, blocker: ExtraBlocker | null) =>
     recordOutcome(result.outcomes, entry, encaixe, blocker);
@@ -590,26 +596,56 @@ export function placeLateExtras(
       );
       outcome(entry, spot.sockets.join("+"), null);
     } else if (entry.superficie === "parede") {
-      posters += 1;
-      if (posters === 1) continue;
-      if (posters > SURFACE_CAPACITY.parede) {
+      if (isPoster(entry) && !firstPosterSkipped) {
+        firstPosterSkipped = true;
+        continue;
+      }
+      if (wallCount >= SURFACE_CAPACITY.parede) {
         outcome(entry, null, "cheia");
         continue;
       }
-      const position = posterSpot(sizeOf(entry.body), obstacles, anchors);
-      if (position === null) {
-        posters -= 1;
+      const anchor = entry.mount === "prego" ? hookAnchor(entry, obstacles, nearLeftWall, anchors) : posterAnchor(entry, obstacles, anchors);
+      if (anchor === null) {
         outcome(entry, null, "sem_espaco");
         continue;
       }
-      const item = placed(keyOf(entry), "extra", onWall(position, sizeOf(entry.body)[2]), entry.body);
+      const item = placed(keyOf(entry), "extra", anchor, entry.body);
       result.wall.push(item);
-      obstacles.push(wallRectOf(item));
-      outcome(entry, `parede_${posters}`, null);
+      if (item.rotationY === 0) obstacles.push(wallRectOf(item));
+      nearLeftWall.push(itemBox(item));
+      wallCount += 1;
+      outcome(entry, `parede_${wallCount}`, null);
     }
   }
   result.shelfTaken = taken;
   return result;
+}
+
+/** O pôster (encaixe `parede`), não o que pende de um prego. */
+function isPoster(entry: ExtraEntry): boolean {
+  return entry.superficie === "parede" && entry.mount === "parede";
+}
+
+/** O pôster depois do 1º, na altura dele (`posterSpot`); `null` sem lugar. */
+function posterAnchor(entry: ExtraEntry, obstacles: readonly WallRect[], anchors: DeskAnchors): SlotAnchor | null {
+  const position = posterSpot(sizeOf(entry.body), obstacles, anchors);
+  return position === null ? null : onWall(position, sizeOf(entry.body)[2]);
+}
+
+/**
+ * O que pende de um prego: na parede de fundo, perto da direita do tampo,
+ * sem cobrir nada; senão na parede da esquerda, longe da janela. `null` sem
+ * lugar nas duas.
+ */
+function hookAnchor(
+  entry: ExtraEntry,
+  obstacles: readonly WallRect[],
+  nearLeftWall: readonly SubjectBox[],
+  anchors: DeskAnchors,
+): SlotAnchor | null {
+  const { center, size } = localBoxOf(entry.body);
+  const extent: HookExtent = { width: size[0], bottom: center[1] - size[1] / 2, top: center[1] + size[1] / 2 };
+  return backWallHook(extent, obstacles, anchors.top) ?? leftWallHook(extent, nearLeftWall);
 }
 
 /** Onde o extra fica na prateleira: a origem, os encaixes e se vai espelhado; ou por que não cabe. */

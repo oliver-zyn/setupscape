@@ -130,6 +130,11 @@ describe("nome da categoria no meio da frase", () => {
     headset_stand: "suporte de headset",
     gamepad: "controle",
     figure: "figura",
+    rug: "tapete felpudo",
+    stool: "banquinho",
+    slat_panel: "painel ripado",
+    dreamcatcher: "apanhador de sonhos",
+    star_projector: "projetor de estrelas",
   };
 
   it.each(CATEGORY_IDS)("%s: só a primeira letra fica minúscula, com acento e sigla", (id) => {

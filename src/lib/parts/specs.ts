@@ -236,6 +236,12 @@ const SHORT_SPECS: Readonly<Record<CategoryId, readonly ShortSpec[]>> = {
   headset_stand: [withUnit("altura_cm", "cm")],
   gamepad: [connection],
   figure: [plain("tipo"), withUnit("altura_cm", "cm")],
+  // O quarto vestido: o tamanho é o do lugar na cena; dos extras, o tipo, quando o catálogo traz.
+  rug: [],
+  stool: [],
+  slat_panel: [],
+  dreamcatcher: [plain("tipo")],
+  star_projector: [plain("tipo")],
 };
 
 /**

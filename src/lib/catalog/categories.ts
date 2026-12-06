@@ -25,6 +25,11 @@ export const CATEGORY_IDS = [
   "headset_stand",
   "gamepad",
   "figure",
+  "rug",
+  "stool",
+  "slat_panel",
+  "dreamcatcher",
+  "star_projector",
 ] as const;
 
 export type CategoryId = (typeof CATEGORY_IDS)[number];
@@ -45,7 +50,8 @@ export interface CategoryInfo {
   /**
    * Peça que a montagem põe sozinha (o braço do monitor, pelo `suporte` do
    * monitor; a fita de LED, pelas `fitas` da cena; a prateleira e o painel
-   * hexagonal, pela `prateleira` da cena): fica fora dos seletores e da
+   * hexagonal, pela `prateleira` da cena; o tapete felpudo, o banquinho e o
+   * painel ripado, pela `decoracao` da cena): fica fora dos seletores e da
    * busca do catálogo.
    */
   hidden?: true;
@@ -86,6 +92,13 @@ export const CATEGORIES: Readonly<Record<CategoryId, Readonly<CategoryInfo>>> = 
   headset_stand: { label: "Suporte de headset", slot: "extra", boxColor: "#9d8189" },
   gamepad: { label: "Controle", slot: "extra", boxColor: "#5e548e" },
   figure: { label: "Figura", slot: "extra", boxColor: "#b8c0ff" },
+  // O quarto vestido (rodada 3b): o tapete, o banquinho e o painel ripado entram pelo grupo
+  // "Decoração" do painel da cena; o apanhador de sonhos e o projetor de estrelas são extras.
+  rug: { label: "Tapete felpudo", slot: "extra", boxColor: "#e9e4f0", hidden: true },
+  stool: { label: "Banquinho", slot: "extra", boxColor: "#9a8c98", hidden: true },
+  slat_panel: { label: "Painel ripado", slot: "extra", boxColor: "#b08968", hidden: true },
+  dreamcatcher: { label: "Apanhador de sonhos", slot: "extra", boxColor: "#d8c3a5" },
+  star_projector: { label: "Projetor de estrelas", slot: "extra", boxColor: "#3c3a52" },
 };
 
 /** Categorias que os seletores e a busca oferecem (todas, menos as `hidden`). */

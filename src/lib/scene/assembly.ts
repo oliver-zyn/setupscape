@@ -39,6 +39,15 @@ import {
 import { assemblePeripherals, footprint, raiseOverDeskmat } from "./assembly-peripherals";
 import { drawersOnRight, resolveDeskModel, type TopRect } from "./desks";
 import { assembleLedStrips, type LedStripAssembly } from "./led-strips";
+import {
+  assembleRoomDecor,
+  mountOnSlatPanel,
+  placeRoomDecor,
+  roomDecorShownOf,
+  type RoomDecorAssembly,
+  type RoomDecorLayout,
+  type RoomDecorShown,
+} from "./room-decor";
 import type { Scene } from "./schema";
 import type { PcDeskPosition, SlotId } from "./slots";
 import {
@@ -112,6 +121,16 @@ export interface AssembledScene {
    * como as fitas.
    */
   wallShelf: WallShelfAssembly;
+  /**
+   * O quarto vestido (`decoracao`): o tapete, o banquinho e o painel ripado,
+   * com o lugar de cada um (ou `null` sem lugar). Fora de `items`: não são
+   * peças escolhidas e nada sobe por cima do tapete. Com o painel desenhado,
+   * o que está pendurado na parede sobre ele (em `items`, `wallShelf` e
+   * `ledStrips`) já fica montado nas ripas.
+   */
+  roomDecor: RoomDecorAssembly;
+  /** Algum projetor de estrelas está desenhado: à noite, na qualidade Alta, a cena acende as estrelas. */
+  starProjector: boolean;
 }
 
 /**
@@ -129,8 +148,21 @@ export function assembleScene(
 ): AssembledScene {
   const base = assembleBase(scene, lookup, manifest);
   const { desk, anchors, monitors, pc, peripherals, entries, first } = base;
-  const { wallShelf, ledStrips, surroundings, late } = placeWall(scene, base, lookup, manifest);
-  const items = [...base.items, ...late.wall, ...late.shelf];
+  const wall = placeWall(scene, base, lookup, manifest);
+  const { surroundings, late } = wall;
+  const decorLayout = placeRoomDecor(
+    desk,
+    drawersOnRight(desk, scene.mesa.gaveteiro),
+    base.items,
+    new Set([MONITOR_ARM_KEY, ...first.clamped]),
+  );
+  const roomDecor = assembleRoomDecor(scene, decorLayout, lookup, manifest);
+  const { items, wallShelf, ledStrips } = mountOnSlatPanel(roomDecor.slatPanel ? decorLayout.slatPanel : null, {
+    items: [...base.items, ...late.wall, ...late.shelf],
+    shelfItemKeys: new Set(late.shelf.map((item) => item.key)),
+    wallShelf: wall.wallShelf,
+    ledStrips: wall.ledStrips,
+  });
   const next = nextExtra({
     entries,
     first,
@@ -145,6 +177,10 @@ export function assembleScene(
   const order = new Map(
     scene.itens.filter((item) => item.slot === "extra").map((item, index) => [item.produto_id, index]),
   );
+  const extras = [...first.outcomes, ...late.outcomes].sort(
+    (a, b) => (order.get(a.produtoId) ?? 0) - (order.get(b.produtoId) ?? 0),
+  );
+  const starIds = new Set(entries.filter((entry) => entry.categoria === "star_projector").map((entry) => entry.item.produto_id));
   return {
     items,
     slotAnchors: {
@@ -156,9 +192,7 @@ export function assembleScene(
     },
     usedExtraSurfaces: usedSurfaces(first, late),
     extrasFull: next.full,
-    extras: [...first.outcomes, ...late.outcomes].sort(
-      (a, b) => (order.get(a.produtoId) ?? 0) - (order.get(b.produtoId) ?? 0),
-    ),
+    extras,
     monitorTop: topOf(
       items.filter((item) => item.key !== MONITOR_ARM_KEY),
       "monitor",
@@ -166,6 +200,8 @@ export function assembleScene(
     pcTop: topOf(items, "pc"),
     ledStrips,
     wallShelf,
+    roomDecor,
+    starProjector: extras.some((outcome) => outcome.blocker === null && starIds.has(outcome.produtoId)),
   };
 }
 
@@ -274,6 +310,31 @@ export function wallShelfShown(scene: Scene, lookup: ProductLookup): WallShelfSh
     return { shelf: false, panel: false, strip: false };
   }
   return wallShelfShownOf(scene, assembleScene(scene, lookup, null).wallShelf.layout);
+}
+
+/**
+ * Onde o tapete, o banquinho e o painel ripado caberiam na cena como ela
+ * está (pedidos ou não): o painel da cena usa para bloquear o interruptor
+ * que não cabe e dizer o motivo.
+ */
+export function roomDecorFit(
+  scene: Scene,
+  lookup: ProductLookup,
+  manifest: ModelManifest | null = null,
+): RoomDecorLayout {
+  return assembleScene(scene, lookup, manifest).roomDecor.layout;
+}
+
+/**
+ * O que a cena desenha do quarto vestido, para a lista de peças e o card.
+ * Sem o manifesto: as caixas têm as medidas dos modelos, e a decisão é a
+ * mesma da cena.
+ */
+export function roomDecorShown(scene: Scene, lookup: ProductLookup): RoomDecorShown {
+  if (scene.decoracao === undefined) {
+    return { tapete: false, banquinho: false, painel_ripado: false };
+  }
+  return roomDecorShownOf(scene, assembleScene(scene, lookup, null).roomDecor.layout);
 }
 
 /**

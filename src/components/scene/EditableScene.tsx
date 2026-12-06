@@ -116,6 +116,8 @@ export function EditableScene({
         items={assembled.items}
         ledStrips={assembled.ledStrips}
         wallShelf={assembled.wallShelf}
+        roomDecor={assembled.roomDecor}
+        starProjector={assembled.starProjector}
         onItemSelect={onItemSelect}
         onReady={onReady}
         waiting={waiting}

@@ -34,7 +34,7 @@ describe("painel da cena", () => {
     );
     const sections = labels.filter(
       (label) =>
-        !/^legend:(Modelo da mesa|Cor da estrutura|Parede|Cor da luz do quarto|Fitas de LED|Cor das fitas|Prateleira)$/.test(label),
+        !/^legend:(Modelo da mesa|Cor da estrutura|Parede|Cor da luz do quarto|Fitas de LED|Cor das fitas|Prateleira|Decoração)$/.test(label),
     );
     expect(sections).toEqual([
       "h2:Cena",

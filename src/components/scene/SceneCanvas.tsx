@@ -13,7 +13,9 @@ import { ledStripColor, type GlowDecal, type LedStripAssembly } from "@/lib/scen
 import type { LightingMode, LightingPreset } from "@/lib/scene/lighting";
 import { pcRgbColor } from "@/lib/scene/pc-rgb";
 import type { QualitySettings } from "@/lib/scene/quality";
+import type { RoomDecorAssembly } from "@/lib/scene/room-decor";
 import type { Scene } from "@/lib/scene/schema";
+import { showsStars, starColor } from "@/lib/scene/stars";
 import { hexPanelColor, type WallShelfAssembly } from "@/lib/scene/wall-shelf";
 import type { StageFrame } from "@/lib/ui/stage-insets";
 import { cameraViewFor, type CameraViewId } from "./camera";
@@ -26,9 +28,10 @@ import { WallpaperResolutionContext } from "./models/useScreenWallpaper";
 import { ReadyProbe } from "./ReadyProbe";
 import { Room } from "./Room";
 import { applyBloom, SceneComposerContext, SceneEffects } from "./SceneEffects";
+import { SceneFixedPieces } from "./SceneFixedPieces";
 import { SceneLedStrips } from "./SceneLedStrips";
 import { SceneLighting } from "./SceneLighting";
-import { SceneWallShelf } from "./SceneWallShelf";
+import { SceneStars } from "./SceneStars";
 import styles from "./SceneCanvas.module.css";
 
 /**
@@ -62,6 +65,10 @@ export interface SceneCanvasProps {
   ledStrips: LedStripAssembly;
   /** Prateleira e painel hexagonal da mesma montagem (`wallShelf`) e o halo do painel. */
   wallShelf: WallShelfAssembly;
+  /** Tapete felpudo, banquinho e painel ripado da mesma montagem (`roomDecor`). */
+  roomDecor: RoomDecorAssembly;
+  /** A montagem desenhou um projetor de estrelas (`starProjector`): à noite, na Alta, as estrelas acendem. */
+  starProjector: boolean;
   /** Editor: clicar numa peça a escolhe. Sem ele (link público), as peças não reagem ao ponteiro. */
   onItemSelect?: (item: AssembledItem) => void;
   /**
@@ -98,6 +105,8 @@ export function SceneCanvas({
   items,
   ledStrips,
   wallShelf,
+  roomDecor,
+  starProjector,
   onItemSelect,
   onReady,
   waiting = false,
@@ -176,7 +185,10 @@ export function SceneCanvas({
           <SceneItems items={items} onSelect={onItemSelect} />
         </WallpaperResolutionContext>
         <SceneLedStrips strips={ledStrips.items} />
-        <SceneWallShelf pieces={[wallShelf.shelf, wallShelf.panel]} />
+        <SceneFixedPieces
+          pieces={[wallShelf.shelf, wallShelf.panel, roomDecor.rug, roomDecor.stool, roomDecor.slatPanel]}
+        />
+        {showsStars(quality, lighting, starProjector) && <SceneStars color={starColor(scene.ambiente?.cor)} />}
         <SceneEffects settings={quality.composer} composerRef={composerRef} bloomRef={bloomRef} />
         <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>
         {onReady && <ReadyProbe waiting={waiting} onReady={onReady} />}

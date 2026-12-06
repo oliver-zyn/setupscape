@@ -132,6 +132,12 @@ const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
   headset_stand: centerAndSize(ACCESSORY_BOXES.headset_stand).size,
   gamepad: centerAndSize(ACCESSORY_BOXES.gamepad).size,
   figure: centerAndSize(ACCESSORY_BOXES.figure).size,
+  // O quarto vestido: tapete, banquinho e painel ripado nas medidas dos modelos; os dois extras pelos acessórios.
+  rug: [1.622, 0.015, 1.122],
+  stool: [0.386, 0.42, 0.386],
+  slat_panel: [1.2, 1, 0.03],
+  dreamcatcher: centerAndSize(ACCESSORY_BOXES.dreamcatcher).size,
+  star_projector: centerAndSize(ACCESSORY_BOXES.star_projector).size,
 };
 
 /**
@@ -142,6 +148,8 @@ const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
 const BOX_CENTERS: Partial<Readonly<Record<DrawnCategory, Vec3>>> = {
   mic_arm: centerAndSize(ACCESSORY_BOXES.mic_arm).center,
   webcam: centerAndSize(ACCESSORY_BOXES.webcam).center,
+  dreamcatcher: centerAndSize(ACCESSORY_BOXES.dreamcatcher).center,
+  star_projector: centerAndSize(ACCESSORY_BOXES.star_projector).center,
 };
 
 /**

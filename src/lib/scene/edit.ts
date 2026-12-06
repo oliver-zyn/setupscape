@@ -11,8 +11,10 @@ import {
   DEFAULT_ROOM_LIGHT_INTENSITY,
   PC_RGB_FOLLOWS_ROOM,
   ProductIdSchema,
+  ROOM_DECOR_PIECES,
   ROOM_LIGHT_INTENSITY_RANGE,
   type PcRgb,
+  type RoomDecorPiece,
   type Scene,
   type SceneItem,
   type SceneWallShelf,
@@ -60,9 +62,20 @@ export type PcPartKey = Exclude<PcConfigKey, "armazenamento">;
  * lugares próprios: `par`, uma caixa de som de cada lado dos monitores;
  * `borda`, preso na borda de trás do tampo, ao lado dos monitores; `monitor`,
  * no topo do monitor 1; `pendente`, num encaixe de cima da prateleira, com
- * os ramos caindo à frente da borda.
+ * os ramos caindo à frente da borda; `prego`, pendurado num prego na parede
+ * de fundo (ou na da esquerda, se a de fundo não tem lugar), na altura
+ * própria, como o apanhador de sonhos.
  */
-export type ExtraMount = "topo" | "pendurado" | "parede" | "chao" | "par" | "borda" | "monitor" | "pendente";
+export type ExtraMount =
+  | "topo"
+  | "pendurado"
+  | "parede"
+  | "chao"
+  | "par"
+  | "borda"
+  | "monitor"
+  | "pendente"
+  | "prego";
 
 export interface ExtraPlacementRule {
   /** Onde o extra entra sem escolha, e onde fica a cena sem `superficie`. */
@@ -93,6 +106,8 @@ export const EXTRA_PLACEMENTS = {
   headset_stand: ON_TOP,
   gamepad: ON_TOP,
   figure: ON_TOP,
+  dreamcatcher: { padrao: "parede", permitidas: ["parede"], encaixe: "prego" },
+  star_projector: ON_TOP,
 } as const satisfies Partial<Record<CategoryId, ExtraPlacementRule>>;
 
 export type ExtraCategoryId = keyof typeof EXTRA_PLACEMENTS;
@@ -511,6 +526,62 @@ export function followRoomLightWithHexPanel(scene: Scene): Scene {
   const prateleira = { ...scene.prateleira };
   delete prateleira.cor_painel;
   return { ...scene, prateleira };
+}
+
+/**
+ * Põe ou tira uma peça do quarto vestido (o tapete felpudo, o banquinho, o
+ * painel ripado). Tirar leva a cor dela; tirar a última tira o campo
+ * `decoracao`: a cena volta a ser como sem ele.
+ */
+export function setRoomDecor(scene: Scene, piece: RoomDecorPiece, on: boolean): Scene {
+  requireDecorPiece(piece);
+  if (typeof on !== "boolean") {
+    throw new SceneEditError("diga se a peça entra (true) ou sai (false)");
+  }
+  if ((scene.decoracao?.[piece] !== undefined) === on) {
+    return scene;
+  }
+  const decoracao = { ...scene.decoracao };
+  if (on) {
+    return { ...scene, decoracao: { ...decoracao, [piece]: {} } };
+  }
+  delete decoracao[piece];
+  const next: Scene = { ...scene, decoracao };
+  if (ROOM_DECOR_PIECES.every((name) => decoracao[name] === undefined)) {
+    delete next.decoracao;
+  }
+  return next;
+}
+
+/** Cor de uma peça do quarto vestido; só com ela na cena. */
+export function setRoomDecorColor(scene: Scene, piece: RoomDecorPiece, cor: string): Scene {
+  requireDecorPiece(piece);
+  const normalized = normalizeColor(cor);
+  const current = scene.decoracao?.[piece];
+  if (current === undefined || scene.decoracao === undefined) {
+    throw new SceneEditError("a cena está sem essa peça: ponha a peça antes de escolher a cor");
+  }
+  return normalized === current.cor
+    ? scene
+    : { ...scene, decoracao: { ...scene.decoracao, [piece]: { ...current, cor: normalized } } };
+}
+
+/** "Cor original": a peça do quarto vestido volta à cor do catálogo. */
+export function resetRoomDecorColor(scene: Scene, piece: RoomDecorPiece): Scene {
+  requireDecorPiece(piece);
+  const current = scene.decoracao?.[piece];
+  if (current?.cor === undefined || scene.decoracao === undefined) {
+    return scene;
+  }
+  const own = { ...current };
+  delete own.cor;
+  return { ...scene, decoracao: { ...scene.decoracao, [piece]: own } };
+}
+
+function requireDecorPiece(piece: unknown): asserts piece is RoomDecorPiece {
+  if (!(ROOM_DECOR_PIECES as readonly unknown[]).includes(piece)) {
+    throw new SceneEditError(`peça do quarto desconhecida: use ${ROOM_DECOR_PIECES.map((name) => `"${name}"`).join(", ")}`);
+  }
 }
 
 export function setDeskColor(scene: Scene, cor: string): Scene {

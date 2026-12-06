@@ -1,8 +1,11 @@
 import type { QualityLevel } from "@/lib/scene/quality";
 
+/** A media query de quem pede menos movimento ao sistema. */
+export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
 /** O sistema pede menos movimento: as transições da cena viram troca direta. */
 export function prefersReducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
 }
 
 /** Amortecimento da mola: abaixo de 1 passa um pouco do alvo e volta. */
