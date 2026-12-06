@@ -76,6 +76,11 @@
   line-height: var(--leading-ui);
 }
 
+/* "Começar de um modelo", no painel vazio: o botão na largura dele. */
+.start {
+  display: flex;
+}
+
 .loadError {
   display: flex;
   flex-direction: column;

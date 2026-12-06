@@ -1,0 +1,40 @@
+{
+  "id": "gamer-vermelho",
+  "nome": "Gamer vermelho",
+  "descricao": "Mesa larga preta, ultrawide curvo com jogo, gabinete de vidro e fitas em vermelho intenso.",
+  "luz": "noite",
+  "cena": {
+    "versao": 3,
+    "quarto": { "modelo": "room_basic", "cor_parede": "#2a2026" },
+    "mesa": { "modelo": "desk_160", "cor": "#1e1f24" },
+    "ambiente": { "cor": "#e53935", "intensidade": 0.75 },
+    "fitas": { "mesa": true, "monitor": true, "cor": "#ff2d2d" },
+    "decoracao": { "tapete": { "cor": "#3a2a2e" } },
+    "itens": [
+      { "slot": "pc", "produto_id": "faa91cb0-e5ed-4251-a44f-5006558df874", "config": { "rgb": "#ff2d2d" }, "posicao": "mesa_direita" },
+      { "slot": "monitor", "produto_id": "afe87699-3090-4d54-8f4d-0546439c8ccd", "orientacao": "paisagem", "papel_de_parede": "jogo" },
+      { "slot": "teclado", "produto_id": "a374fe19-8bbd-405b-91d8-4cb92f407eea", "cor": "#1e1f24" },
+      { "slot": "mouse", "produto_id": "87f8a697-9af0-46e4-89d5-1a52777c0e0c", "cor": "#1e1f24" },
+      { "slot": "tapete", "produto_id": "desk-mat-120x60-preto", "desenho": "geometrico" },
+      { "slot": "cadeira", "produto_id": "2c446910-0279-433d-ad82-4c72ef0f4fe6" },
+      { "slot": "extra", "produto_id": "caixas-de-som-pretas-par" },
+      { "slot": "extra", "produto_id": "suporte-de-headset-preto", "superficie": "mesa" },
+      { "slot": "extra", "produto_id": "controle-preto", "superficie": "mesa" },
+      { "slot": "extra", "produto_id": "poster-moldura-preta", "superficie": "parede" },
+      { "slot": "extra", "produto_id": "quadro-a2-moldura-preta", "superficie": "parede" }
+    ]
+  },
+  "pecas": {
+    "faa91cb0-e5ed-4251-a44f-5006558df874": { "categoria": "pc_case", "modelo_3d_id": "case_mid_glass", "specs": { "tipo": "torre_media_vidro" }, "cor": "#1e1f24" },
+    "afe87699-3090-4d54-8f4d-0546439c8ccd": { "categoria": "monitor", "modelo_3d_id": "monitor_ultrawide_curved", "specs": { "tamanho_pol": 34, "proporcao": "21:9" }, "cor": "#1e1f24" },
+    "a374fe19-8bbd-405b-91d8-4cb92f407eea": { "categoria": "keyboard", "modelo_3d_id": "keyboard_full", "specs": { "formato": "Completo" } },
+    "87f8a697-9af0-46e4-89d5-1a52777c0e0c": { "categoria": "mouse", "modelo_3d_id": "mouse_basic" },
+    "desk-mat-120x60-preto": { "categoria": "deskmat", "modelo_3d_id": "deskmat", "specs": { "largura_cm": 120, "profundidade_cm": 60 }, "cor": "#1e1f24" },
+    "2c446910-0279-433d-ad82-4c72ef0f4fe6": { "categoria": "chair", "modelo_3d_id": "chair_gaming", "cor": "#c0392b" },
+    "caixas-de-som-pretas-par": { "categoria": "speaker", "modelo_3d_id": "speaker", "cor": "#1e1f24" },
+    "suporte-de-headset-preto": { "categoria": "headset_stand", "modelo_3d_id": "headset_stand", "cor": "#1e1f24" },
+    "controle-preto": { "categoria": "gamepad", "modelo_3d_id": "gamepad", "cor": "#1e1f24" },
+    "poster-moldura-preta": { "categoria": "poster", "modelo_3d_id": "poster_frame", "specs": { "formato": "A3" }, "cor": "#1e1f24" },
+    "quadro-a2-moldura-preta": { "categoria": "poster", "modelo_3d_id": "poster_frame", "specs": { "formato": "A2" }, "cor": "#1e1f24" }
+  }
+}

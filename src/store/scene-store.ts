@@ -7,7 +7,7 @@ import * as edit from "@/lib/scene/edit";
 import { addExtraWhereItFits, moveExtraWhereItFits } from "@/lib/scene/extra-fit";
 import type { LedStripPlace } from "@/lib/scene/led-strips";
 import { allowsPortrait, type MonitorIndex } from "@/lib/scene/monitors";
-import type { LightBarColor, PcRgb, RoomDecorPiece, Scene } from "@/lib/scene/schema";
+import { parseScene, type LightBarColor, type PcRgb, type RoomDecorPiece, type Scene } from "@/lib/scene/schema";
 import type {
   DeskmatPattern,
   DrawerSide,
@@ -118,6 +118,12 @@ export interface SceneStoreActions {
   removePcStorage(index: number): void;
   /** Guarda as peças no cache, trocando a versão antiga do mesmo id. */
   rememberProducts(products: readonly PublicProduct[]): void;
+  /**
+   * Troca a cena inteira (um modelo de "Começar de um modelo"), validada, e
+   * guarda as peças dela no cache, num aviso só; o grupo aberto fecha. Cena
+   * inválida lança `SceneEditError` sem mudar nada.
+   */
+  replaceScene(scene: Scene, products: readonly PublicProduct[]): void;
 }
 
 export type SceneStore = SceneStoreState & SceneStoreActions;
@@ -232,6 +238,15 @@ export function createSceneStore(
           const next = new Map(state.products);
           for (const product of products) next.set(product.id, product);
           return { products: next };
+        });
+      },
+      replaceScene: (scene, products) => {
+        const parsed = parseScene(scene);
+        if (!parsed.ok) throw new edit.SceneEditError(`cena inválida: ${parsed.error}`);
+        set((state) => {
+          const next = new Map(state.products);
+          for (const product of products) next.set(product.id, product);
+          return { scene: parsed.scene, products: next, selectedGroup: null };
         });
       },
     };

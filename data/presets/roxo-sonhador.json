@@ -1,0 +1,46 @@
+{
+  "id": "roxo-sonhador",
+  "nome": "Roxo sonhador",
+  "descricao": "Quarto em luz roxa com estrelas, dois monitores com floresta, prateleira com painel e PC branco com RGB.",
+  "luz": "noite",
+  "cena": {
+    "versao": 3,
+    "quarto": { "modelo": "room_basic", "cor_parede": "#4b4470" },
+    "mesa": { "modelo": "desk_120_drawers", "cor": "#f1f1f1", "gaveteiro": "direita" },
+    "ambiente": { "cor": "#8b5cf6", "intensidade": 0.85 },
+    "fitas": { "mesa": true, "monitor": true, "prateleira": true },
+    "prateleira": { "painel": true },
+    "decoracao": { "tapete": { "cor": "#ece8f2" }, "banquinho": { "cor": "#ece8f2" } },
+    "barra_luz": {},
+    "itens": [
+      { "slot": "pc", "produto_id": "6110db4b-1c92-4bfe-8b60-051e9592fcdc", "config": { "rgb": "ambiente" }, "posicao": "chao" },
+      { "slot": "monitor", "produto_id": "2336ba1c-f492-4088-ae83-3415329bf828", "orientacao": "paisagem", "suporte": "braco", "papel_de_parede": "floresta" },
+      { "slot": "monitor", "produto_id": "7230d624-b4ee-4cab-afc4-2e2577003242", "orientacao": "retrato", "suporte": "braco", "papel_de_parede": "floresta" },
+      { "slot": "teclado", "produto_id": "df896aa7-78e0-4128-8869-aeecf1c2a291", "cor": "#f1f1f1", "apoio_pulso": { "cor": "#f1f1f1" } },
+      { "slot": "mouse", "produto_id": "1e691bf8-40fb-41ca-83a4-0a6b028b1daa", "cor": "#f1f1f1" },
+      { "slot": "tapete", "produto_id": "desk-mat-80x30-preto", "cor": "#2e2350", "desenho": "lua_estrelas" },
+      { "slot": "cadeira", "produto_id": "11d6dcbb-49aa-4100-93b4-b265e86a9b88" },
+      { "slot": "extra", "produto_id": "projetor-de-estrelas-branco", "superficie": "mesa" },
+      { "slot": "extra", "produto_id": "planta-pendente", "superficie": "prateleira" },
+      { "slot": "extra", "produto_id": "relogio-retro-lilas", "superficie": "prateleira" },
+      { "slot": "extra", "produto_id": "figura-robo-branca", "superficie": "prateleira" },
+      { "slot": "extra", "produto_id": "quadro-medio-moldura-lilas", "superficie": "parede" },
+      { "slot": "extra", "produto_id": "poster-moldura-branca", "superficie": "parede" }
+    ]
+  },
+  "pecas": {
+    "6110db4b-1c92-4bfe-8b60-051e9592fcdc": { "categoria": "pc_case", "modelo_3d_id": "case_mid_glass", "specs": { "tipo": "torre_media_vidro" }, "cor": "#f1f1f1" },
+    "2336ba1c-f492-4088-ae83-3415329bf828": { "categoria": "monitor", "modelo_3d_id": "monitor_27_flat", "specs": { "tamanho_pol": 27, "proporcao": "16:9" }, "cor": "#f1f1f1" },
+    "7230d624-b4ee-4cab-afc4-2e2577003242": { "categoria": "monitor", "modelo_3d_id": "monitor_27_flat", "specs": { "tamanho_pol": 23.8, "proporcao": "16:9" }, "cor": "#f1f1f1" },
+    "df896aa7-78e0-4128-8869-aeecf1c2a291": { "categoria": "keyboard", "modelo_3d_id": "keyboard_75", "specs": { "formato": "75%" } },
+    "1e691bf8-40fb-41ca-83a4-0a6b028b1daa": { "categoria": "mouse", "modelo_3d_id": "mouse_basic" },
+    "desk-mat-80x30-preto": { "categoria": "deskmat", "modelo_3d_id": "deskmat", "specs": { "largura_cm": 80, "profundidade_cm": 30 }, "cor": "#1e1f24" },
+    "11d6dcbb-49aa-4100-93b4-b265e86a9b88": { "categoria": "chair", "modelo_3d_id": "chair_gaming", "cor": "#f1f1f1" },
+    "projetor-de-estrelas-branco": { "categoria": "star_projector", "modelo_3d_id": "star_projector", "cor": "#f1f1f1" },
+    "planta-pendente": { "categoria": "plant", "modelo_3d_id": "plant_hanging", "cor": "#f1f1f1" },
+    "relogio-retro-lilas": { "categoria": "clock", "modelo_3d_id": "clock_retro", "cor": "#b9a3f0" },
+    "figura-robo-branca": { "categoria": "figure", "modelo_3d_id": "figure", "cor": "#f1f1f1" },
+    "quadro-medio-moldura-lilas": { "categoria": "poster", "modelo_3d_id": "poster_frame", "specs": { "formato": "36 × 50 cm" }, "cor": "#b9a3f0" },
+    "poster-moldura-branca": { "categoria": "poster", "modelo_3d_id": "poster_frame", "specs": { "formato": "A3" }, "cor": "#f1f1f1" }
+  }
+}

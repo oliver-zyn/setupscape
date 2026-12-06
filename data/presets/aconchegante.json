@@ -1,0 +1,42 @@
+{
+  "id": "aconchegante",
+  "nome": "Aconchegante",
+  "descricao": "Madeira e tons quentes à luz do dia, painel ripado, plantas e uma luminária cogumelo.",
+  "luz": "dia",
+  "cena": {
+    "versao": 3,
+    "quarto": { "modelo": "room_basic", "cor_parede": "#cbb8a0" },
+    "mesa": { "modelo": "desk_140", "cor": "#a47551" },
+    "ambiente": { "cor": "#ffb36b", "intensidade": 0.5 },
+    "fitas": { "mesa": true, "cor": "#ffb36b" },
+    "decoracao": { "tapete": { "cor": "#e9dcc7" }, "painel_ripado": {} },
+    "itens": [
+      { "slot": "pc", "produto_id": "8b941cc1-7c8e-40f8-a528-dcffb77ffe3b", "config": { "rgb": "#ffb36b" }, "posicao": "chao" },
+      { "slot": "monitor", "produto_id": "2336ba1c-f492-4088-ae83-3415329bf828", "orientacao": "paisagem", "papel_de_parede": "floresta" },
+      { "slot": "teclado", "produto_id": "83048397-c0a3-4e80-8060-e5467e6563e6", "cor": "#efe6d8", "apoio_pulso": { "cor": "#a47551" } },
+      { "slot": "mouse", "produto_id": "1e691bf8-40fb-41ca-83a4-0a6b028b1daa", "cor": "#efe6d8" },
+      { "slot": "tapete", "produto_id": "desk-mat-90x40-cinza", "cor": "#7a5c45" },
+      { "slot": "cadeira", "produto_id": "7cc73f5a-1a63-4df2-a91d-0c679cc3e7ed" },
+      { "slot": "extra", "produto_id": "luminaria-cogumelo-branca", "superficie": "mesa" },
+      { "slot": "extra", "produto_id": "caixas-de-som-madeira-par" },
+      { "slot": "extra", "produto_id": "planta-media-vaso-cinza", "superficie": "chao" },
+      { "slot": "extra", "produto_id": "cacto-pequeno", "superficie": "mesa" },
+      { "slot": "extra", "produto_id": "quadro-a4-moldura-madeira", "superficie": "parede" },
+      { "slot": "extra", "produto_id": "apanhador-de-sonhos-madeira", "superficie": "parede" }
+    ]
+  },
+  "pecas": {
+    "8b941cc1-7c8e-40f8-a528-dcffb77ffe3b": { "categoria": "pc_case", "modelo_3d_id": "case_mid_mesh", "specs": { "frente": "madeira" } },
+    "2336ba1c-f492-4088-ae83-3415329bf828": { "categoria": "monitor", "modelo_3d_id": "monitor_27_flat", "specs": { "tamanho_pol": 27, "proporcao": "16:9" }, "cor": "#f1f1f1" },
+    "83048397-c0a3-4e80-8060-e5467e6563e6": { "categoria": "keyboard", "modelo_3d_id": "keyboard_tkl", "specs": { "formato": "TKL" } },
+    "1e691bf8-40fb-41ca-83a4-0a6b028b1daa": { "categoria": "mouse", "modelo_3d_id": "mouse_basic" },
+    "desk-mat-90x40-cinza": { "categoria": "deskmat", "modelo_3d_id": "deskmat", "specs": { "largura_cm": 90, "profundidade_cm": 40 }, "cor": "#8a8d93" },
+    "7cc73f5a-1a63-4df2-a91d-0c679cc3e7ed": { "categoria": "chair", "modelo_3d_id": "chair_gaming", "cor": "#7b5a43" },
+    "luminaria-cogumelo-branca": { "categoria": "lamp", "modelo_3d_id": "lamp_small", "specs": { "tipo": "cogumelo" }, "cor": "#f1f1f1" },
+    "caixas-de-som-madeira-par": { "categoria": "speaker", "modelo_3d_id": "speaker", "cor": "#c9a47c" },
+    "planta-media-vaso-cinza": { "categoria": "plant", "modelo_3d_id": "plant_small", "specs": { "porte": "médio" }, "cor": "#8a8d93" },
+    "cacto-pequeno": { "categoria": "plant", "modelo_3d_id": "plant_shelf", "specs": { "porte": "pequeno" }, "cor": "#e8735c" },
+    "quadro-a4-moldura-madeira": { "categoria": "poster", "modelo_3d_id": "poster_frame", "specs": { "formato": "A4" }, "cor": "#b08968" },
+    "apanhador-de-sonhos-madeira": { "categoria": "dreamcatcher", "modelo_3d_id": "dreamcatcher", "cor": "#b08968" }
+  }
+}

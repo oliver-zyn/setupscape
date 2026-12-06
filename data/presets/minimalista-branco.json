@@ -1,0 +1,34 @@
+{
+  "id": "minimalista-branco",
+  "nome": "Minimalista branco",
+  "descricao": "Tudo claro e limpo à luz do dia: mesa branca, um monitor, poucas peças e uma planta.",
+  "luz": "dia",
+  "cena": {
+    "versao": 3,
+    "quarto": { "modelo": "room_basic", "cor_parede": "#e4e6ea" },
+    "mesa": { "modelo": "desk_140", "cor": "#f1f1f1" },
+    "ambiente": { "cor": "#fff1df", "intensidade": 0.3 },
+    "itens": [
+      { "slot": "pc", "produto_id": "0cd6a4a1-c7b0-4c8b-b0fb-c89ede854b89", "config": { "rgb": "#f4f1ea" }, "posicao": "chao" },
+      { "slot": "monitor", "produto_id": "2336ba1c-f492-4088-ae83-3415329bf828", "orientacao": "paisagem", "papel_de_parede": "abstrato" },
+      { "slot": "teclado", "produto_id": "1e6807ac-9933-4613-8e32-0cac3a20b77d", "cor": "#f1f1f1" },
+      { "slot": "mouse", "produto_id": "1e691bf8-40fb-41ca-83a4-0a6b028b1daa", "cor": "#f1f1f1" },
+      { "slot": "tapete", "produto_id": "desk-mat-80x30-cinza", "cor": "#d9dbe0" },
+      { "slot": "cadeira", "produto_id": "0f0c9299-9971-4b14-abf9-81b4e764979d" },
+      { "slot": "extra", "produto_id": "planta-pequena-vaso-branco", "superficie": "mesa" },
+      { "slot": "extra", "produto_id": "luminaria-articulada-branca", "superficie": "mesa" },
+      { "slot": "extra", "produto_id": "poster-moldura-branca", "superficie": "parede" }
+    ]
+  },
+  "pecas": {
+    "0cd6a4a1-c7b0-4c8b-b0fb-c89ede854b89": { "categoria": "pc_case", "modelo_3d_id": "case_compact", "specs": { "tipo": "compacto" }, "cor": "#f1f1f1" },
+    "2336ba1c-f492-4088-ae83-3415329bf828": { "categoria": "monitor", "modelo_3d_id": "monitor_27_flat", "specs": { "tamanho_pol": 27, "proporcao": "16:9" }, "cor": "#f1f1f1" },
+    "1e6807ac-9933-4613-8e32-0cac3a20b77d": { "categoria": "keyboard", "modelo_3d_id": "keyboard_65", "specs": { "formato": "65%" } },
+    "1e691bf8-40fb-41ca-83a4-0a6b028b1daa": { "categoria": "mouse", "modelo_3d_id": "mouse_basic" },
+    "desk-mat-80x30-cinza": { "categoria": "deskmat", "modelo_3d_id": "deskmat", "specs": { "largura_cm": 80, "profundidade_cm": 30 }, "cor": "#8a8d93" },
+    "0f0c9299-9971-4b14-abf9-81b4e764979d": { "categoria": "chair", "modelo_3d_id": "chair_ergonomic", "cor": "#f1f1f1" },
+    "planta-pequena-vaso-branco": { "categoria": "plant", "modelo_3d_id": "plant_small", "specs": { "porte": "pequeno" }, "cor": "#f1f1f1" },
+    "luminaria-articulada-branca": { "categoria": "lamp", "modelo_3d_id": "lamp_desk", "specs": { "tipo": "articulada" }, "cor": "#f1f1f1" },
+    "poster-moldura-branca": { "categoria": "poster", "modelo_3d_id": "poster_frame", "specs": { "formato": "A3" }, "cor": "#f1f1f1" }
+  }
+}

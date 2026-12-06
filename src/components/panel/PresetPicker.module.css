@@ -1,0 +1,136 @@
+/*
+ * "Começar de um modelo": o diálogo sobre a cena escurecida, preso pelo alto
+ * (logo abaixo do cabeçalho), como o de login. A lista rola dentro dele.
+ */
+.dialog {
+  --dialog-top: calc(var(--header-height) + var(--space-xl));
+
+  width: min(var(--dialog-width), calc(100% - 2 * var(--space-l)));
+  max-width: none;
+  max-height: calc(100dvh - var(--dialog-top) - var(--space-l));
+  margin: var(--dialog-top) auto auto;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: none;
+  border-radius: var(--radius-dialog);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-pop);
+  color: var(--color-text);
+}
+
+.dialog[open] {
+  animation: dialog-in var(--dur-base) var(--ease-out);
+}
+
+.dialog::backdrop {
+  background: var(--color-scrim);
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--shift);
+  }
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-xl);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.title {
+  font-size: var(--text-lead);
+  font-weight: 650;
+  line-height: var(--leading-tight);
+}
+
+.lead {
+  color: var(--color-text-muted);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  text-wrap: pretty;
+}
+
+.error {
+  color: var(--color-error);
+  font-size: var(--text-ui);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  margin: 0 calc(-1 * var(--space-s));
+  padding: 0;
+  list-style: none;
+}
+
+/* Um modelo: a amostra à esquerda, o nome e a descrição ao lado. */
+.option {
+  display: grid;
+  grid-template-areas:
+    "swatch name"
+    "swatch description";
+  grid-template-columns: var(--control-height) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-m);
+  width: 100%;
+  min-height: var(--hit-min);
+  padding: var(--space-s);
+  border: 0;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  text-align: start;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .option:hover {
+    background-color: var(--color-hover);
+  }
+}
+
+.option:active {
+  background-color: var(--color-press);
+}
+
+/* As cores do modelo em quatro faixas, com o contorno que aparece no claro e no escuro. */
+.swatch {
+  display: flex;
+  grid-area: swatch;
+  align-self: start;
+  width: var(--control-height);
+  height: var(--control-height);
+  overflow: hidden;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+}
+
+.chip {
+  flex: 1;
+  background: var(--swatch);
+}
+
+.name {
+  grid-area: name;
+  font-weight: 600;
+}
+
+.description {
+  grid-area: description;
+  color: var(--color-text-muted);
+}

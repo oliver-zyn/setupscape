@@ -1,0 +1,32 @@
+import aconchegante from "../../../data/presets/aconchegante.json";
+import gamerVermelho from "../../../data/presets/gamer-vermelho.json";
+import minimalistaBranco from "../../../data/presets/minimalista-branco.json";
+import neon from "../../../data/presets/neon.json";
+import roxoSonhador from "../../../data/presets/roxo-sonhador.json";
+import streamer from "../../../data/presets/streamer.json";
+import { PresetSchema, type Preset } from "./schema";
+
+/** Os arquivos de `data/presets`, na ordem da lista "Começar de um modelo". */
+export const PRESET_FILES: readonly unknown[] = [
+  roxoSonhador,
+  gamerVermelho,
+  minimalistaBranco,
+  streamer,
+  aconchegante,
+  neon,
+];
+
+/** Valida cada arquivo; o primeiro inválido para tudo, com o motivo (o teste dos modelos pega antes). */
+export function parsePresets(files: readonly unknown[]): Preset[] {
+  return files.map((file, index) => {
+    const result = PresetSchema.safeParse(file);
+    if (!result.success) {
+      const issue = result.error.issues[0];
+      throw new Error(`modelo ${index + 1} inválido: ${issue?.path.join(".") ?? ""} ${issue?.message ?? ""}`.trim());
+    }
+    return result.data;
+  });
+}
+
+/** Os seis modelos de um clique, validados. */
+export const PRESETS: readonly Preset[] = parsePresets(PRESET_FILES);

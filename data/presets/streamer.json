@@ -1,0 +1,43 @@
+{
+  "id": "streamer",
+  "nome": "Streamer",
+  "descricao": "Pronto para transmitir: ultrawide no braço com webcam, microfone, caixas de som e painel de luz.",
+  "luz": "noite",
+  "cena": {
+    "versao": 3,
+    "quarto": { "modelo": "room_basic", "cor_parede": "#2b2d42" },
+    "mesa": { "modelo": "desk_160", "cor": "#2b2d36" },
+    "ambiente": { "cor": "#6d5dfc", "intensidade": 0.7 },
+    "fitas": { "mesa": true, "monitor": true, "cor": "#ff4fa3" },
+    "prateleira": { "cor": "#2b2d36", "painel": true, "cor_painel": "#ff4fa3" },
+    "barra_luz": {},
+    "itens": [
+      { "slot": "pc", "produto_id": "8680044f-2de3-42f1-a2a7-3d507dd1281c", "config": { "rgb": "#ff4fa3" }, "posicao": "chao" },
+      { "slot": "monitor", "produto_id": "afe87699-3090-4d54-8f4d-0546439c8ccd", "orientacao": "paisagem", "suporte": "braco", "papel_de_parede": "galaxia" },
+      { "slot": "teclado", "produto_id": "8a5b44a4-6154-489a-abe4-07d93ebcf893", "cor": "#2b2d36" },
+      { "slot": "mouse", "produto_id": "87f8a697-9af0-46e4-89d5-1a52777c0e0c", "cor": "#1e1f24" },
+      { "slot": "tapete", "produto_id": "desk-mat-90x40-preto", "cor": "#2b2d36" },
+      { "slot": "cadeira", "produto_id": "1c06f875-696e-4614-84a0-dfa8ed5aeb36" },
+      { "slot": "extra", "produto_id": "microfone-com-braco-preto" },
+      { "slot": "extra", "produto_id": "webcam-preta" },
+      { "slot": "extra", "produto_id": "caixas-de-som-pretas-par" },
+      { "slot": "extra", "produto_id": "e8a14c4e-cb54-4099-a882-95ba3b0bd8d0", "superficie": "mesa" },
+      { "slot": "extra", "produto_id": "figura-robo-lilas", "superficie": "prateleira" },
+      { "slot": "extra", "produto_id": "cacto-pequeno", "superficie": "prateleira" }
+    ]
+  },
+  "pecas": {
+    "8680044f-2de3-42f1-a2a7-3d507dd1281c": { "categoria": "pc_case", "modelo_3d_id": "case_panoramic", "specs": { "tipo": "panoramico" }, "cor": "#1e1f24" },
+    "afe87699-3090-4d54-8f4d-0546439c8ccd": { "categoria": "monitor", "modelo_3d_id": "monitor_ultrawide_curved", "specs": { "tamanho_pol": 34, "proporcao": "21:9" }, "cor": "#1e1f24" },
+    "8a5b44a4-6154-489a-abe4-07d93ebcf893": { "categoria": "keyboard", "modelo_3d_id": "keyboard_tkl", "specs": { "formato": "TKL" } },
+    "87f8a697-9af0-46e4-89d5-1a52777c0e0c": { "categoria": "mouse", "modelo_3d_id": "mouse_basic" },
+    "desk-mat-90x40-preto": { "categoria": "deskmat", "modelo_3d_id": "deskmat", "specs": { "largura_cm": 90, "profundidade_cm": 40 }, "cor": "#1e1f24" },
+    "1c06f875-696e-4614-84a0-dfa8ed5aeb36": { "categoria": "chair", "modelo_3d_id": "chair_gaming", "cor": "#7e57c2" },
+    "microfone-com-braco-preto": { "categoria": "mic_arm", "modelo_3d_id": "mic_arm", "cor": "#1e1f24" },
+    "webcam-preta": { "categoria": "webcam", "modelo_3d_id": "webcam", "cor": "#1e1f24" },
+    "caixas-de-som-pretas-par": { "categoria": "speaker", "modelo_3d_id": "speaker", "cor": "#1e1f24" },
+    "e8a14c4e-cb54-4099-a882-95ba3b0bd8d0": { "categoria": "headset", "modelo_3d_id": "headset_basic" },
+    "figura-robo-lilas": { "categoria": "figure", "modelo_3d_id": "figure", "cor": "#b9a3f0" },
+    "cacto-pequeno": { "categoria": "plant", "modelo_3d_id": "plant_shelf", "specs": { "porte": "pequeno" }, "cor": "#e8735c" }
+  }
+}

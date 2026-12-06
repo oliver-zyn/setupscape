@@ -1,0 +1,39 @@
+{
+  "id": "neon",
+  "nome": "Neon",
+  "descricao": "Ciano e magenta no escuro, galáxia na tela, estrelas na parede e painel de luz na prateleira.",
+  "luz": "noite",
+  "cena": {
+    "versao": 3,
+    "quarto": { "modelo": "room_basic", "cor_parede": "#1b1d2e" },
+    "mesa": { "modelo": "desk_120", "cor": "#1e1f24" },
+    "ambiente": { "cor": "#ff2bd6", "intensidade": 0.8 },
+    "fitas": { "mesa": true, "monitor": true, "prateleira": true, "cor": "#22e4ff" },
+    "prateleira": { "cor": "#1e1f24", "painel": true, "cor_painel": "#22e4ff" },
+    "barra_luz": { "cor": "ambiente" },
+    "itens": [
+      { "slot": "pc", "produto_id": "0b9a43f0-dd68-4632-8836-b06dcdf2fff2", "config": { "rgb": "#22e4ff" }, "posicao": "chao" },
+      { "slot": "monitor", "produto_id": "9de97b1f-a7ae-428d-ad50-cc199f8d944d", "orientacao": "paisagem", "papel_de_parede": "galaxia" },
+      { "slot": "teclado", "produto_id": "43053edc-f873-4493-b4f4-4f56eae8ee34", "cor": "#1e1f24" },
+      { "slot": "mouse", "produto_id": "87f8a697-9af0-46e4-89d5-1a52777c0e0c", "cor": "#1e1f24" },
+      { "slot": "tapete", "produto_id": "desk-mat-90x40-preto", "cor": "#1b1d2e", "desenho": "geometrico" },
+      { "slot": "cadeira", "produto_id": "1c06f875-696e-4614-84a0-dfa8ed5aeb36" },
+      { "slot": "extra", "produto_id": "projetor-de-estrelas-preto", "superficie": "mesa" },
+      { "slot": "extra", "produto_id": "figura-robo-lilas", "superficie": "prateleira" },
+      { "slot": "extra", "produto_id": "controle-preto", "superficie": "prateleira" },
+      { "slot": "extra", "produto_id": "poster-moldura-preta", "superficie": "parede" }
+    ]
+  },
+  "pecas": {
+    "0b9a43f0-dd68-4632-8836-b06dcdf2fff2": { "categoria": "pc_case", "modelo_3d_id": "case_panoramic", "specs": { "tipo": "panoramico" }, "cor": "#1e1f24" },
+    "9de97b1f-a7ae-428d-ad50-cc199f8d944d": { "categoria": "monitor", "modelo_3d_id": "monitor_27_curved", "specs": { "tamanho_pol": 27, "proporcao": "16:9" }, "cor": "#1e1f24" },
+    "43053edc-f873-4493-b4f4-4f56eae8ee34": { "categoria": "keyboard", "modelo_3d_id": "keyboard_60", "specs": { "formato": "60%" } },
+    "87f8a697-9af0-46e4-89d5-1a52777c0e0c": { "categoria": "mouse", "modelo_3d_id": "mouse_basic" },
+    "desk-mat-90x40-preto": { "categoria": "deskmat", "modelo_3d_id": "deskmat", "specs": { "largura_cm": 90, "profundidade_cm": 40 }, "cor": "#1e1f24" },
+    "1c06f875-696e-4614-84a0-dfa8ed5aeb36": { "categoria": "chair", "modelo_3d_id": "chair_gaming", "cor": "#7e57c2" },
+    "projetor-de-estrelas-preto": { "categoria": "star_projector", "modelo_3d_id": "star_projector", "cor": "#1e1f24" },
+    "figura-robo-lilas": { "categoria": "figure", "modelo_3d_id": "figure", "cor": "#b9a3f0" },
+    "controle-preto": { "categoria": "gamepad", "modelo_3d_id": "gamepad", "cor": "#1e1f24" },
+    "poster-moldura-preta": { "categoria": "poster", "modelo_3d_id": "poster_frame", "specs": { "formato": "A3" }, "cor": "#1e1f24" }
+  }
+}
