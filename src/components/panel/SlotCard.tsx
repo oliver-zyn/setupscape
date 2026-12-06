@@ -13,6 +13,7 @@ import { ColorPicker } from "./ColorPicker";
 import { DeskmatSizePicker } from "./DeskmatSizePicker";
 import { KeyboardFormatPicker } from "./KeyboardFormatPicker";
 import { MonitorCards } from "./MonitorCards";
+import { PcPositionPicker } from "./PcPositionPicker";
 
 interface SlotCardProps {
   slot: MainSlotId;
@@ -78,9 +79,9 @@ interface SlotOptionsProps {
 }
 
 /**
- * Ajustes do item: tamanho no tapete, formato no teclado e cor nos que
- * aceitam (no PC, a do gabinete). As peças de dentro do PC têm cartões
- * próprios (`PcConfig`).
+ * Ajustes do item: tamanho no tapete, formato no teclado, posição do
+ * gabinete no PC e cor nos que aceitam (no PC, a do gabinete). As peças de
+ * dentro do PC têm cartões próprios (`PcConfig`).
  */
 function SlotOptions({ item, product, name }: SlotOptionsProps) {
   const setSlotColor = useSceneStore((state) => state.setSlotColor);
@@ -102,6 +103,14 @@ function SlotOptions({ item, product, name }: SlotOptionsProps) {
           onReset={() => setSlotColor(slot, null)}
         />
       );
+      if (item.slot === "pc") {
+        return (
+          <>
+            <PcPositionPicker posicao={item.posicao} />
+            {color}
+          </>
+        );
+      }
       if (item.slot === "teclado") {
         return (
           <>

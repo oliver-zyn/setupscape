@@ -330,3 +330,32 @@ describe("migração: as fitas de LED", () => {
     expect(parsed(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
   });
 });
+
+describe("migração: posição do gabinete e lado do gaveteiro", () => {
+  const V2_DRAWERS: SceneV2 = {
+    versao: 2,
+    quarto: { modelo: "room_basic", cor_parede: "#41485d" },
+    mesa: { modelo: "desk_120_drawers", cor: "#1e1f24" },
+    itens: [{ slot: "pc", produto_id: "gabinete", config: { gpu: "rtx" } }],
+  };
+
+  it("a v2 e a v1 migram sem posição no PC nem lado do gaveteiro", () => {
+    for (const scene of [parsed(structuredClone(V2_DRAWERS)), parsed(V1)]) {
+      expect(Object.hasOwn(scene.mesa, "gaveteiro")).toBe(false);
+      for (const item of scene.itens) {
+        expect(Object.hasOwn(item, "posicao")).toBe(false);
+      }
+    }
+    expect(parsed(structuredClone(V2_DRAWERS))).toEqual({ ...V2_DRAWERS, versao: 3 });
+  });
+
+  it("a v2 e a v1 com os campos são recusadas: eles só existem na v3", () => {
+    const pc = { slot: "pc", produto_id: "gabinete", config: {}, posicao: "mesa_esquerda" };
+    const unknownKey = (key: string, at: string) => ({ ok: false, error: `${at}: chave desconhecida: "${key}"` });
+    expect(parseScene({ ...V2_DRAWERS, itens: [pc] })).toEqual(unknownKey("posicao", "itens[0]"));
+    expect(parseScene({ ...V1, itens: [pc] })).toEqual(unknownKey("posicao", "itens[0]"));
+    const mesa = { ...V2_DRAWERS.mesa, gaveteiro: "direita" };
+    expect(parseScene({ ...V2_DRAWERS, mesa })).toEqual(unknownKey("gaveteiro", "mesa"));
+    expect(parseScene({ ...V1, mesa })).toEqual(unknownKey("gaveteiro", "mesa"));
+  });
+});

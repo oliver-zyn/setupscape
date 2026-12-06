@@ -1053,3 +1053,52 @@ describe("versão 3: papel de parede do monitor (papel_de_parede)", () => {
     expect(expectError(withField)).toMatch(/papel_de_parede/);
   });
 });
+
+describe("versão 3: posição do gabinete e lado do gaveteiro", () => {
+  const v3 = (scene: Partial<Scene>) => ({ ...createEmptyScene(), ...scene });
+  const pc = (extra: Record<string, unknown> = {}) => ({ slot: "pc", produto_id: "gabinete", config: {}, ...extra });
+
+  it.each(["chao", "mesa_direita", "mesa_esquerda"] as const)("a posição %s vai e volta igual", (posicao) => {
+    const input = v3({ itens: [{ slot: "pc", produto_id: "gabinete", config: {}, posicao }] });
+    const scene = expectScene(input);
+    expect(scene).toEqual(input);
+    expect(SceneSchema.parse(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+  });
+
+  it.each(["esquerda", "direita"] as const)("o gaveteiro à %s vai e volta igual", (gaveteiro) => {
+    const empty = createEmptyScene();
+    const input = v3({ mesa: { ...empty.mesa, modelo: "desk_120_drawers", gaveteiro } });
+    expect(expectScene(input)).toEqual(input);
+  });
+
+  it("sem os campos, a cena não ganha o padrão escrito", () => {
+    const scene = expectScene(v3({ itens: [pc() as SceneItem] }));
+    expect(Object.hasOwn(scene.itens[0]!, "posicao")).toBe(false);
+    expect(Object.hasOwn(scene.mesa, "gaveteiro")).toBe(false);
+  });
+
+  it("os campos são opcionais e só aceitam os valores do schema", () => {
+    expectTypeOf<Extract<SceneItem, { slot: "pc" }>["posicao"]>().toEqualTypeOf<
+      "chao" | "mesa_direita" | "mesa_esquerda" | undefined
+    >();
+    expectTypeOf<Scene["mesa"]["gaveteiro"]>().toEqualTypeOf<"esquerda" | "direita" | undefined>();
+  });
+
+  it.each(["mesa", "Mesa_direita", "direita", "chão", "", null, 1])("recusa a posição %j em pt-BR", (posicao) => {
+    expect(expectError(v3({ itens: [pc({ posicao }) as SceneItem] }))).toBe(
+      "itens[0].posicao: posição do gabinete inválida: use chao, mesa_direita ou mesa_esquerda",
+    );
+  });
+
+  it.each(["meio", "Direita", "right", "", null, true])("recusa o gaveteiro %j em pt-BR", (gaveteiro) => {
+    const empty = createEmptyScene();
+    expect(expectError({ ...empty, mesa: { ...empty.mesa, gaveteiro } })).toBe(
+      "mesa.gaveteiro: lado do gaveteiro inválido: use esquerda ou direita",
+    );
+  });
+
+  it("posição só no PC", () => {
+    const mouse = { slot: "mouse", produto_id: "mouse", posicao: "chao" } as unknown as SceneItem;
+    expect(expectError(v3({ itens: [mouse] }))).toBe('itens[0]: chave desconhecida: "posicao"');
+  });
+});

@@ -19,12 +19,19 @@ interface DeskProps {
   /** Modelo da mesa no manifesto; `null` usa as caixas. */
   model: ModelEntry | null;
   frameColor: string;
+  /**
+   * Espelhada em X na origem: o gaveteiro da `desk_120_drawers` à direita
+   * (`drawersOnRight`); pernas e travessas são simétricas.
+   */
+  mirrored: boolean;
 }
 
+const MIRROR_X: Vec3 = [-1, 1, 1];
+
 /** Mesa do GLB, na origem do contrato, com a cor da cena na estrutura (`paint_main`). */
-export function Desk({ layout, model, frameColor }: DeskProps) {
+export function Desk({ layout, model, frameColor, mirrored }: DeskProps) {
   return (
-    <group position={layout.origin}>
+    <group position={layout.origin} scale={mirrored ? MIRROR_X : undefined}>
       <ModelInstance
         model={model}
         color={frameColor}

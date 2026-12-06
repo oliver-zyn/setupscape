@@ -18,7 +18,15 @@ import {
   type ItemBody,
   type ProductLookup,
 } from "./assembly-body";
-import { DESK_LAYOUTS, DESK_TOP_Y, mainTopRect, toNanometer, type DeskModelId } from "./desks";
+import {
+  DESK_LAYOUTS,
+  DESK_TOP_Y,
+  DRAWERS_DESK,
+  drawersOnRight,
+  mainTopRect,
+  toNanometer,
+  type DeskModelId,
+} from "./desks";
 import { monitorItems } from "./monitors";
 import type { Scene } from "./schema";
 
@@ -188,7 +196,7 @@ export function assembleLedStrips(
   const strips: AssembledStrip[] = [];
   const glow: GlowDecal[] = [];
   if (scene.fitas?.mesa === true) {
-    const strip = deskStrip(desk);
+    const strip = deskStrip(desk, drawersOnRight(desk, scene.mesa.gaveteiro));
     strips.push({ ...strip, body: body(strip.length) });
     glow.push(...deskGlow(strip));
   }
@@ -213,17 +221,22 @@ function isDrawnMonitor(item: AssembledItem): boolean {
 
 /**
  * Sob o tampo principal, perto da borda de trás, entre as pernas (na
- * `desk_120_drawers`, à direita do gaveteiro), com a face de fixação na face
- * de baixo do tampo e a luz para o chão.
+ * `desk_120_drawers`, ao lado do gaveteiro: à direita dele, ou à esquerda
+ * com ele à direita, `drawersRight`), com a face de fixação na face de baixo
+ * do tampo e a luz para o chão.
  */
-export function deskStrip(desk: DeskModelId): StripPlacement {
+export function deskStrip(desk: DeskModelId, drawersRight = false): StripPlacement {
   const layout = DESK_LAYOUTS[desk];
   const top = mainTopRect(layout);
+  const drawers = desk === DRAWERS_DESK;
   const left = Math.max(
     top.minX + DESK_STRIP_SIDE_INSET,
-    desk === "desk_120_drawers" ? layout.origin[0] + DRAWERS_RIGHT_X : Number.NEGATIVE_INFINITY,
+    drawers && !drawersRight ? layout.origin[0] + DRAWERS_RIGHT_X : Number.NEGATIVE_INFINITY,
   );
-  const right = top.maxX - DESK_STRIP_SIDE_INSET;
+  const right = Math.min(
+    top.maxX - DESK_STRIP_SIDE_INSET,
+    drawers && drawersRight ? layout.origin[0] - DRAWERS_RIGHT_X : Number.POSITIVE_INFINITY,
+  );
   return {
     key: "fita-mesa",
     place: "mesa",

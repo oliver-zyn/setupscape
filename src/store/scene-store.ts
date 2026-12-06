@@ -6,7 +6,14 @@ import * as edit from "@/lib/scene/edit";
 import type { LedStripPlace } from "@/lib/scene/led-strips";
 import { allowsPortrait, type MonitorIndex } from "@/lib/scene/monitors";
 import type { Scene } from "@/lib/scene/schema";
-import type { MonitorOrientation, MonitorStand, MonitorWallpaper, SlotGroupId } from "@/lib/scene/slots";
+import type {
+  DrawerSide,
+  MonitorOrientation,
+  MonitorStand,
+  MonitorWallpaper,
+  PcPosition,
+  SlotGroupId,
+} from "@/lib/scene/slots";
 
 export interface SceneStoreState {
   /** A cena em edição: única fonte de verdade para renderizar e salvar. */
@@ -48,6 +55,7 @@ export interface SceneStoreActions {
   setDeskColor(cor: string): void;
   /** Outra mesa: as peças seguem para os encaixes dela. */
   setDeskModel(modelo: DeskModelId): void;
+  setDrawerSide(lado: DrawerSide): void;
   /** Peça do monitor `index`; um ultrawide fica em paisagem. */
   setMonitor(index: MonitorIndex, product: PublicProduct): void;
   /** O segundo monitor, uma cópia do principal em paisagem. */
@@ -63,6 +71,7 @@ export interface SceneStoreActions {
   /** Formato do teclado; `null` volta ao "Auto" (o que o catálogo inferiu). */
   setKeyboardFormat(formato: KeyboardFormat | null): void;
   setPcPart(key: edit.PcPartKey, produtoId: string | null): void;
+  setPcPosition(posicao: PcPosition | null): void;
   addPcStorage(produtoId: string): void;
   removePcStorage(index: number): void;
   /** Guarda as peças no cache, trocando a versão antiga do mesmo id. */
@@ -132,6 +141,7 @@ export function createSceneStore(
       followRoomLightWithStrips: () => change(edit.followRoomLightWithStrips),
       setDeskColor: (cor) => change((scene) => edit.setDeskColor(scene, cor)),
       setDeskModel: (modelo) => change((scene) => edit.setDeskModel(scene, modelo)),
+      setDrawerSide: (lado) => change((scene) => edit.setDrawerSide(scene, lado)),
       setMonitor: (index, product) =>
         changeWith(product, (scene) => placeMonitor(scene, index, product)),
       addSecondMonitor: () => change(edit.addSecondMonitor),
@@ -145,6 +155,7 @@ export function createSceneStore(
         changeWith(product, (scene) => edit.setDeskmatSize(scene, product.id)),
       setKeyboardFormat: (formato) => change((scene) => edit.setKeyboardFormat(scene, formato)),
       setPcPart: (key, produtoId) => change((scene) => edit.setPcPart(scene, key, produtoId)),
+      setPcPosition: (posicao) => change((scene) => edit.setPcPosition(scene, posicao)),
       addPcStorage: (produtoId) => change((scene) => edit.addPcStorage(scene, produtoId)),
       removePcStorage: (index) => change((scene) => edit.removePcStorage(scene, index)),
 

@@ -8,7 +8,7 @@ import type { ModelManifest } from "@/lib/models/manifest";
 import { findModel } from "@/lib/models/params";
 import type { AssembledItem } from "@/lib/scene/assembly";
 import { DESK_ANCHORS } from "@/lib/scene/anchors";
-import { DESK_LAYOUTS, resolveDeskModel } from "@/lib/scene/desks";
+import { DESK_LAYOUTS, drawersOnRight, resolveDeskModel } from "@/lib/scene/desks";
 import { ledStripColor, type GlowDecal, type LedStripAssembly } from "@/lib/scene/led-strips";
 import type { LightingMode, LightingPreset } from "@/lib/scene/lighting";
 import type { QualitySettings } from "@/lib/scene/quality";
@@ -155,7 +155,12 @@ export function SceneCanvas({
           />
         )}
         <Room model={roomModel} wallColor={scene.quarto.cor_parede} />
-        <Desk layout={deskLayout} model={deskModel} frameColor={scene.mesa.cor} />
+        <Desk
+          layout={deskLayout}
+          model={deskModel}
+          frameColor={scene.mesa.cor}
+          mirrored={drawersOnRight(deskId, scene.mesa.gaveteiro)}
+        />
         <WallpaperResolutionContext value={quality.wallpaperResolution}>
           <SceneItems items={items} onSelect={onItemSelect} />
         </WallpaperResolutionContext>

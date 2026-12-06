@@ -68,6 +68,23 @@ describe("store da cena", () => {
     expect(store.getState().scene.itens).toHaveLength(3);
   });
 
+  it("grava a posição do gabinete e o lado do gaveteiro", () => {
+    const store = createSceneStore(createEmptyScene());
+    const actions = store.getState();
+    actions.setSlotItem("pc", "gabinete-a");
+    actions.setPcPosition("mesa_esquerda");
+    actions.setDeskModel("desk_120_drawers");
+    actions.setDrawerSide("direita");
+    const { scene } = store.getState();
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+    expect(scene.mesa.gaveteiro).toBe("direita");
+    expect(scene.itens).toEqual([{ slot: "pc", produto_id: "gabinete-a", config: {}, posicao: "mesa_esquerda" }]);
+    actions.setPcPosition(null);
+    actions.setDrawerSide("esquerda");
+    expect(store.getState().scene.itens).toEqual([{ slot: "pc", produto_id: "gabinete-a", config: {} }]);
+    expect(Object.hasOwn(store.getState().scene.mesa, "gaveteiro")).toBe(false);
+  });
+
   it("usa as peças já vistas para trocar o extra da mesma superfície", () => {
     const store = createSceneStore(createEmptyScene());
     const actions = store.getState();

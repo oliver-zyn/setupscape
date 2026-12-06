@@ -25,7 +25,7 @@ import {
   type ProductLookup,
 } from "./assembly-body";
 import { clampCenter } from "./assembly-peripherals";
-import { resolveDeskModel, toNanometer } from "./desks";
+import { resolveDeskModel, toNanometer, type TopRect } from "./desks";
 import {
   armBox,
   armJointPoses,
@@ -90,6 +90,12 @@ export interface AssembledMonitors {
   armKind: MonitorArmKind | null;
   /** Chaves dos monitores presos no braço desenhado: não se apoiam no tampo. */
   onArm: readonly string[];
+  /**
+   * Contorno, no plano do tampo, do braço desenhado na pose (grampo, poste,
+   * cotovelos e cabeças, `armBox`), com ou sem o modelo; `null` sem braço.
+   * O gabinete na mesa não o cobre.
+   */
+  armArea: TopRect | null;
 }
 
 /** O encaixe do monitor e o tampo principal da mesa (com a altura dele, onde o braço se prende). */
@@ -161,7 +167,7 @@ export function assembleMonitors(
     ];
   });
   if (bodies.length === 0) {
-    return { items: [], anchor: anchors.monitor, fits: true, arm: null, armKind: null, onArm: [] };
+    return { items: [], anchor: anchors.monitor, fits: true, arm: null, armKind: null, onArm: [], armArea: null };
   }
   const all = pairAllowed(bodies) ? placeSet(bodies, anchors) : null;
   if (all) {
@@ -337,13 +343,13 @@ interface ArmMount {
  * Sem pose possível (um par largo demais para o alcance), ficam no pé.
  */
 function withArm(
-  set: Omit<AssembledMonitors, "arm" | "armKind" | "onArm">,
+  set: Omit<AssembledMonitors, "arm" | "armKind" | "onArm" | "armArea">,
   bodies: readonly MonitorBody[],
   anchors: MonitorAnchors,
   lookup: ProductLookup,
   manifest: ModelManifest | null,
 ): AssembledMonitors {
-  const onStand: AssembledMonitors = { ...set, arm: null, armKind: null, onArm: [] };
+  const onStand: AssembledMonitors = { ...set, arm: null, armKind: null, onArm: [], armArea: null };
   const mount = planArmMount(set.items, bodies, anchors);
   if (!mount) {
     return onStand;
@@ -367,7 +373,26 @@ function withArm(
     bodies[0]?.armed && mount.shift > 0
       ? { ...set.anchor, position: [mainX, mainY, toNanometer(mainZ + mount.shift)] }
       : set.anchor;
-  return { ...set, items, anchor, arm: armItem(product, mount, anchors, manifest), armKind: mount.kind, onArm };
+  return {
+    ...set,
+    items,
+    anchor,
+    arm: armItem(product, mount, anchors, manifest),
+    armKind: mount.kind,
+    onArm,
+    armArea: armAreaOf(mount),
+  };
+}
+
+/** A caixa do braço na pose (`armBox`, relativa à origem dele) no plano do tampo. */
+function armAreaOf({ origin: [x, , z], segments }: ArmMount): TopRect {
+  const { center, size } = armBox(segments);
+  return {
+    minX: x + center[0] - size[0] / 2,
+    maxX: x + center[0] + size[0] / 2,
+    minZ: z + center[2] - size[2] / 2,
+    maxZ: z + center[2] + size[2] / 2,
+  };
 }
 
 function planArmMount(

@@ -1,4 +1,5 @@
 import type { Vec3 } from "./anchors";
+import type { DrawerSide } from "./slots";
 
 /**
  * Mesas do "Rodada 2: contrato das mesas" do STYLE_KIT. Todas têm o tampo a
@@ -140,6 +141,19 @@ export const DESK_LAYOUTS: Readonly<Record<DeskModelId, DeskLayout>> = {
     arm: { minX: -0.8, maxX: -0.3, minZ: -0.3, maxZ: 0.7 },
   },
 };
+
+/** A única mesa com gaveteiro: o lado dele (`mesa.gaveteiro`) só vale nela. */
+export const DRAWERS_DESK: DeskModelId = "desk_120_drawers";
+
+/**
+ * O gaveteiro fica à direita: a `desk_120_drawers` com `gaveteiro: "direita"`.
+ * A mesa toda é desenhada espelhada em X (pernas e travessas são simétricas),
+ * e o que dependia do lado dele (fita sob o tampo, gabinete no chão) troca de
+ * lado. Em qualquer outra mesa, ou sem o campo, falso.
+ */
+export function drawersOnRight(desk: DeskModelId, gaveteiro: DrawerSide | undefined): boolean {
+  return desk === DRAWERS_DESK && gaveteiro === "direita";
+}
 
 export function isDeskModelId(modelo: string): modelo is DeskModelId {
   return (DESK_MODEL_IDS as readonly string[]).includes(modelo);

@@ -13,6 +13,7 @@ import {
   SceneEditError,
   setDeskColor,
   setDeskModel,
+  setDrawerSide,
   setExtraColor,
   setLedStrip,
   setLedStripColor,
@@ -24,6 +25,7 @@ import {
   setMonitorWallpaper,
   setDeskmatSize,
   setPcPart,
+  setPcPosition,
   setRoomLightColor,
   setRoomLightIntensity,
   setSlotColor,
@@ -1007,5 +1009,71 @@ describe("papel de parede do monitor (T88)", () => {
     ]);
     const plain = addSecondMonitor(sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }]));
     expect(plain.itens.some((item) => "papel_de_parede" in item)).toBe(false);
+  });
+});
+
+describe("setPcPosition", () => {
+  const pc: Scene["itens"][number] = { slot: "pc", produto_id: "gabinete", config: { gpu: "rtx" } };
+
+  it("grava a posição e null volta ao automático, sem o campo", () => {
+    const scene = sceneWith([pc]);
+    const left = setPcPosition(scene, "mesa_esquerda");
+    expect(left.itens[0]).toEqual({ ...pc, posicao: "mesa_esquerda" });
+    const floor = setPcPosition(frozen(left), "chao");
+    expect(floor.itens[0]).toEqual({ ...pc, posicao: "chao" });
+    const auto = setPcPosition(frozen(floor), null);
+    expect(auto.itens[0]).toEqual(pc);
+    expect(Object.hasOwn(auto.itens[0]!, "posicao")).toBe(false);
+  });
+
+  it("a mesma posição devolve a mesma cena", () => {
+    const scene = sceneWith([pc]);
+    expect(setPcPosition(scene, null)).toBe(scene);
+    const right = frozen(setPcPosition(scene, "mesa_direita"));
+    expect(setPcPosition(right, "mesa_direita")).toBe(right);
+  });
+
+  it("pede o gabinete e recusa posição desconhecida", () => {
+    expect(() => setPcPosition(sceneWith([]), "chao")).toThrow("escolha o gabinete antes de configurar o PC");
+    expect(() => setPcPosition(sceneWith([pc]), "mesa" as never)).toThrow(SceneEditError);
+  });
+
+  it("trocar o gabinete mantém a posição; tirar o PC leva junto", () => {
+    const scene = frozen(setPcPosition(sceneWith([pc]), "mesa_esquerda"));
+    expect(setSlotItem(scene, "pc", "outro-gabinete").itens[0]).toEqual({
+      slot: "pc",
+      produto_id: "outro-gabinete",
+      config: { gpu: "rtx" },
+      posicao: "mesa_esquerda",
+    });
+    expect(removeSlotItem(scene, "pc").itens).toEqual([]);
+  });
+});
+
+describe("setDrawerSide", () => {
+  const drawers = (): Scene => frozen(setDeskModel(sceneWith([]), "desk_120_drawers"));
+
+  it("direita grava o campo e esquerda o tira", () => {
+    const right = setDrawerSide(drawers(), "direita");
+    expect(right.mesa).toEqual({ ...drawers().mesa, gaveteiro: "direita" });
+    const left = setDrawerSide(frozen(right), "esquerda");
+    expect(left.mesa).toEqual(drawers().mesa);
+    expect(Object.hasOwn(left.mesa, "gaveteiro")).toBe(false);
+  });
+
+  it("o mesmo lado devolve a mesma cena", () => {
+    const scene = drawers();
+    expect(setDrawerSide(scene, "esquerda")).toBe(scene);
+    const right = frozen(setDrawerSide(scene, "direita"));
+    expect(setDrawerSide(right, "direita")).toBe(right);
+  });
+
+  it("só a mesa com gaveteiro vai para a direita; trocar de mesa guarda a escolha", () => {
+    expect(() => setDrawerSide(sceneWith([]), "direita")).toThrow("só a mesa com gaveteiro escolhe o lado dele");
+    expect(() => setDrawerSide(drawers(), "meio" as never)).toThrow(SceneEditError);
+    const right = frozen(setDrawerSide(drawers(), "direita"));
+    const other = frozen(setDeskModel(right, "desk_140"));
+    expect(other.mesa.gaveteiro).toBe("direita");
+    expect(setDrawerSide(other, "esquerda").mesa).toEqual({ modelo: "desk_140", cor: right.mesa.cor });
   });
 });

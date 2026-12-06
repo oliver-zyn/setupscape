@@ -13,12 +13,15 @@ import {
 } from "./assembly-body";
 import { assembleExtras } from "./assembly-extras";
 import { assembleMonitors, MONITOR_ARM_KEY } from "./assembly-monitors";
-import { assemblePc } from "./assembly-pc";
+import { assemblePc, pcDeskBlockers, type PcBlocker, type PcSurroundings } from "./assembly-pc";
 import { assemblePeripherals, footprint, raiseOverDeskmat } from "./assembly-peripherals";
-import { resolveDeskModel, type TopRect } from "./desks";
+import { drawersOnRight, resolveDeskModel, type TopRect } from "./desks";
 import { assembleLedStrips, type LedStripAssembly } from "./led-strips";
 import type { Scene } from "./schema";
-import type { SlotId } from "./slots";
+import type { PcDeskPosition, SlotId } from "./slots";
+
+/** Diferença de altura que ainda conta como apoiado no tampo. */
+const ON_TOP_EPSILON = 1e-9;
 
 export type {
   AssembledItem,
@@ -39,6 +42,7 @@ export {
   shownMonitors,
 } from "./assembly-monitors";
 export { GPU_ROTATION_Y, GPU_SOCKET, PC_MONITOR_GAP } from "./assembly-pc";
+export type { PcBlocker } from "./assembly-pc";
 export { KEYBOARD_MOUSE_GAP, MOUSEPAD_MAX_WIDTH } from "./assembly-peripherals";
 
 export interface AssembledScene {
@@ -84,11 +88,9 @@ export function assembleScene(
 ): AssembledScene {
   const desk = resolveDeskModel(scene.mesa.modelo);
   const anchors = DESK_ANCHORS[desk];
-  const monitors = assembleMonitors(scene, lookup, manifest, anchors);
-  const span = spanOf(monitors.items);
-  const pc = assemblePc(findItem(scene, "pc"), lookup, manifest, span?.right ?? null, anchors);
+  const { monitors, extras, surroundings } = beforeCase(scene, lookup, manifest);
+  const pc = assemblePc(findItem(scene, "pc"), lookup, manifest, surroundings, anchors);
   const peripherals = assemblePeripherals(scene, lookup, manifest, anchors, caseOnTop(pc.items));
-  const extras = assembleExtras(scene, lookup, manifest, span?.left ?? null, anchors);
   const items = raiseOverDeskmat(
     [
       ...pc.items,
@@ -118,6 +120,42 @@ export function assembleScene(
     pcTop: topOf(items, "pc"),
     ledStrips: assembleLedStrips(scene, desk, items, lookup, manifest),
   };
+}
+
+/**
+ * O que a montagem põe antes do gabinete (monitores, o braço deles e os
+ * extras) e o que disso o gabinete na mesa não pode cobrir.
+ */
+function beforeCase(scene: Scene, lookup: ProductLookup, manifest: ModelManifest | null) {
+  const desk = resolveDeskModel(scene.mesa.modelo);
+  const anchors = DESK_ANCHORS[desk];
+  const monitors = assembleMonitors(scene, lookup, manifest, anchors);
+  const span = spanOf(monitors.items);
+  const extras = assembleExtras(scene, lookup, manifest, span?.left ?? null, anchors);
+  const surroundings: PcSurroundings = {
+    monitors: span,
+    arm: monitors.armArea,
+    deskExtras: extras.items
+      .filter((item) => Math.abs(item.position[1] - anchors.topY) < ON_TOP_EPSILON)
+      .map(footprint),
+    drawersRight: drawersOnRight(desk, scene.mesa.gaveteiro),
+  };
+  return { monitors, extras, surroundings };
+}
+
+/**
+ * Por que o gabinete da cena não cabe em cada lado do tampo (`null`: cabe),
+ * como `assembleScene` decide; `null` sem gabinete carregado. O painel usa
+ * para bloquear a posição que não cabe e dizer o motivo.
+ */
+export function pcDeskFit(
+  scene: Scene,
+  lookup: ProductLookup,
+  manifest: ModelManifest | null = null,
+): Readonly<Record<PcDeskPosition, PcBlocker | null>> | null {
+  const anchors = DESK_ANCHORS[resolveDeskModel(scene.mesa.modelo)];
+  const { surroundings } = beforeCase(scene, lookup, manifest);
+  return pcDeskBlockers(findItem(scene, "pc"), lookup, manifest, surroundings, anchors);
 }
 
 /** O contorno do gabinete desenhado no tampo; `null` sem gabinete ou com ele no chão. */

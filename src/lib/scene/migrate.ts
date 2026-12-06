@@ -30,10 +30,11 @@ export function migrateSceneV1(scene: SceneV1): SceneV2 {
 
 /**
  * Da versão 2 para a 3: só a versão muda. Os campos que a 3 trouxe
- * (`suporte` no monitor, `superficie` no extra, `ambiente` e `fitas` na
- * cena) são opcionais e a migração nunca os escreve: sem eles, o monitor fica
- * no pé, cada extra na superfície da categoria e o quarto sem luz colorida e
- * sem fitas de LED, como na versão 2.
+ * (`suporte` no monitor, `posicao` no PC, `superficie` no extra,
+ * `gaveteiro` na mesa, `ambiente` e `fitas` na cena) são opcionais e a
+ * migração nunca os escreve: sem eles, o monitor fica no pé, o gabinete no
+ * automático, cada extra na superfície da categoria, o gaveteiro à esquerda e
+ * o quarto sem luz colorida e sem fitas de LED, como na versão 2.
  */
 export function migrateSceneV2(scene: SceneV2): Scene {
   return { ...scene, versao: 3 };

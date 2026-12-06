@@ -1,3 +1,4 @@
+import type { PublicProduct } from "@/lib/catalog/api";
 import { caseModelOf } from "@/lib/models/case-models";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { ModelParams } from "@/lib/models/params";
@@ -16,22 +17,32 @@ import {
 } from "./assembly-body";
 import { overlaps } from "./assembly-peripherals";
 import { toNanometer, type TopRect } from "./desks";
+import type { PcDeskPosition, PcPosition } from "./slots";
 
 export const GPU_SOCKET = "socket_gpu";
 /** A GPU corre ao longo do gabinete, da traseira para a frente. */
 export const GPU_ROTATION_Y = -Math.PI / 2;
-/** Folga mínima entre a borda direita do(s) monitor(es) e o gabinete na mesa. */
+/** Folga mínima entre o gabinete na mesa e o(s) monitor(es) ou o braço deles. */
 export const PC_MONITOR_GAP = 0.01;
-/** Folga mínima entre o gabinete na mesa e o lugar do mouse. */
+/** Folga mínima entre o gabinete na mesa e o lugar do mouse e do teclado. */
 export const PC_MOUSE_GAP = 0.01;
-/** Folga mínima entre o gabinete no chão e a face interna das pernas da direita. */
+/** Folga mínima entre o gabinete no chão e a face interna das pernas do lado dele. */
 export const PC_LEG_GAP = 0.01;
+/** Folga mínima entre o gabinete na mesa e o extra da mesa. */
+export const PC_EXTRA_GAP = 0.01;
 
 /** Comprimento da GPU-base do contrato (`gpu_2fan`, `gpu_3fan`): a escala do catálogo vale sobre ele. */
 const GPU_BASE_LENGTH = boxSizeOf("gpu")[0];
 
 /** Diferença que não conta como sair do lugar (arredondamento de ponto flutuante). */
 const EPSILON = 1e-9;
+
+/**
+ * Por que o gabinete não cabe num lado do tampo: passa da borda, encosta no
+ * monitor ou no braço dele, cobre o lugar do teclado ou do mouse, ou o do
+ * extra da mesa.
+ */
+export type PcBlocker = "borda" | "monitor" | "teclado_mouse" | "extra";
 
 export interface AssembledPc {
   /** O gabinete (com a GPU presa nele), ou nada sem PC carregado. */
@@ -42,35 +53,42 @@ export interface AssembledPc {
 
 /**
  * O que decide o lugar do gabinete numa mesa: o `socket_pc` no tampo, o lugar
- * no chão e a perna da direita, e o tampo e o mouse, que o gabinete na mesa
- * não cobre.
+ * no chão e a perna da direita, e o tampo, o teclado e o mouse, que o
+ * gabinete na mesa não cobre.
  */
-export type PcAnchors = Pick<DeskAnchors, "pc" | "pcFloor" | "rightLegInnerX" | "top" | "mouse">;
+export type PcAnchors = Pick<DeskAnchors, "pc" | "pcFloor" | "rightLegInnerX" | "top" | "mouse" | "keyboard">;
+
+/** O que já está na mesa antes do gabinete, e o lado do gaveteiro. */
+export interface PcSurroundings {
+  /** Bordas (x) dos monitores desenhados; `null` sem monitor. */
+  monitors: { left: number; right: number } | null;
+  /** Contorno do braço posado no tampo; `null` sem braço. */
+  arm: TopRect | null;
+  /** Contorno de cada extra desenhado sobre o tampo. */
+  deskExtras: readonly TopRect[];
+  /** O gaveteiro está à direita: o gabinete no chão vai para a esquerda. */
+  drawersRight: boolean;
+}
 
 /**
  * Gabinete espelhado em X, para o vidro (lateral -X) ficar virado para a
- * câmera 3/4. Fica no `socket_pc` da mesa se couber lá (`fitsOnDesk`); senão
- * vai para o chão, embaixo do lado direito da mesa (`floorAnchor`). A GPU
- * entra no `socket_gpu` do modelo, no máximo do comprimento que o modelo
- * aceita; sem o modelo do gabinete, a caixa opaca já a esconderia, então ela
- * não aparece.
+ * câmera 3/4. Fica onde a cena pede (`posicao`, `pcAnchor`); sem pedido, no
+ * automático. A GPU entra no `socket_gpu` do modelo, no máximo do
+ * comprimento que o modelo aceita; sem o modelo do gabinete, a caixa opaca já
+ * a esconderia, então ela não aparece.
  */
 export function assemblePc(
   item: ItemOf<"pc"> | undefined,
   lookup: ProductLookup,
   manifest: ModelManifest | null,
-  monitorRight: number | null,
+  surroundings: PcSurroundings,
   anchors: PcAnchors,
 ): AssembledPc {
   const product = item && productOf(lookup, item.produto_id, "pc_case");
   if (!item || !product) {
-    return { items: [], anchor: pcAnchor(boxSizeOf("pc_case"), monitorRight, anchors) };
+    return { items: [], anchor: pcAnchor(boxSizeOf("pc_case"), undefined, surroundings, anchors) };
   }
-  const params: ModelParams = {
-    ...withColor(product.params_3d, item.config.cor),
-    partes: casePanels(product.params_3d.partes),
-  };
-  const body = resolveBody("pc_case", product.modelo_3d_id, params, manifest);
+  const body = caseBody(product, manifest, item.config.cor);
   const gpu = item.config.gpu ? productOf(lookup, item.config.gpu, "gpu") : undefined;
   const withGpu: ItemBody =
     body.kind === "model" && gpu && body.model.sockets.includes(GPU_SOCKET)
@@ -86,58 +104,140 @@ export function assemblePc(
           ],
         }
       : body;
-  const anchor = pcAnchor(sizeOf(body), monitorRight, anchors);
+  const anchor = pcAnchor(sizeOf(body), item.posicao, surroundings, anchors);
   return { items: [placed("pc", "pc", anchor, withGpu, { mirrorX: true })], anchor };
 }
 
-/** Gabinete de medidas `size` (já escaladas): no tampo se couber, senão no chão. */
-function pcAnchor(size: Vec3, monitorRight: number | null, anchors: PcAnchors): SlotAnchor {
-  return fitsOnDesk(size, monitorRight, anchors) ? anchors.pc : floorAnchor(size, anchors);
-}
-
 /**
- * Centrado no `socket_pc`, o gabinete cabe inteiro no tampo principal, com a
- * face esquerda a pelo menos `PC_MONITOR_GAP` da borda direita do(s)
- * monitor(es) e sem cobrir o lugar do mouse (`mouseArea`).
+ * Por que o gabinete da cena não cabe em cada lado do tampo (`null`: cabe),
+ * com a mesma conta de `assemblePc`; `null` sem gabinete carregado.
  */
-function fitsOnDesk(
-  [width, , depth]: Vec3,
-  monitorRight: number | null,
-  { pc, top, mouse }: PcAnchors,
-): boolean {
-  const [x, , z] = pc.position;
-  const caseLeft = x - width / 2;
-  if (monitorRight !== null && monitorRight + PC_MONITOR_GAP > caseLeft) {
-    return false;
+export function pcDeskBlockers(
+  item: ItemOf<"pc"> | undefined,
+  lookup: ProductLookup,
+  manifest: ModelManifest | null,
+  surroundings: PcSurroundings,
+  anchors: PcAnchors,
+): Readonly<Record<PcDeskPosition, PcBlocker | null>> | null {
+  const product = item && productOf(lookup, item.produto_id, "pc_case");
+  if (!product) {
+    return null;
   }
-  const area: TopRect = { minX: caseLeft, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 };
-  return contains(top, area) && !overlaps(area, mouseArea(mouse));
+  const size = sizeOf(caseBody(product, manifest));
+  return {
+    mesa_direita: deskBlocker(size, "mesa_direita", surroundings, anchors),
+    mesa_esquerda: deskBlocker(size, "mesa_esquerda", surroundings, anchors),
+  };
+}
+
+/** O gabinete na cor escolhida (sem ela, a do catálogo), com as tampas certas (`casePanels`). */
+function caseBody(product: PublicProduct, manifest: ModelManifest | null, cor?: string): ItemBody {
+  const params: ModelParams = {
+    ...withColor(product.params_3d, cor),
+    partes: casePanels(product.params_3d.partes),
+  };
+  return resolveBody("pc_case", product.modelo_3d_id, params, manifest);
 }
 
 /**
- * O mouse-base no `socket_mouse`, mais a folga: o mouse nunca vai além dele
- * (com um teclado menor, chega mais perto do centro). Fixo, para o gabinete
- * não pular da mesa para o chão quando muda o mouse ou o teclado.
+ * No chão (`chao`), no lado da mesa sem o gaveteiro (`floorAnchor`). No lado
+ * pedido do tampo (`mesa_direita`, `mesa_esquerda`) se couber lá
+ * (`deskBlocker`); senão, ou sem pedido, no automático: no `socket_pc`, à
+ * direita, se couber, senão no chão.
  */
-function mouseArea({ position: [x, , z] }: SlotAnchor): TopRect {
-  const [width, , depth] = boxSizeOf("mouse");
-  const halfX = width / 2 + PC_MOUSE_GAP;
-  const halfZ = depth / 2 + PC_MOUSE_GAP;
-  return { minX: x - halfX, maxX: x + halfX, minZ: z - halfZ, maxZ: z + halfZ };
+function pcAnchor(
+  size: Vec3,
+  posicao: PcPosition | undefined,
+  surroundings: PcSurroundings,
+  anchors: PcAnchors,
+): SlotAnchor {
+  if (posicao === "chao") {
+    return floorAnchor(size, anchors, surroundings.drawersRight);
+  }
+  if (posicao !== undefined && deskBlocker(size, posicao, surroundings, anchors) === null) {
+    return deskAnchor(posicao, anchors);
+  }
+  return deskBlocker(size, "mesa_direita", surroundings, anchors) === null
+    ? anchors.pc
+    : floorAnchor(size, anchors, surroundings.drawersRight);
+}
+
+/**
+ * O lugar do gabinete no tampo: à direita, o `socket_pc`; à esquerda, o
+ * simétrico dele em relação ao meio do tampo principal (na `desk_l`, no
+ * tampo principal, nunca no braço).
+ */
+function deskAnchor(posicao: PcDeskPosition, { pc, top }: PcAnchors): SlotAnchor {
+  if (posicao === "mesa_direita") {
+    return pc;
+  }
+  const [x, y, z] = pc.position;
+  return { ...pc, position: [toNanometer(top.minX + top.maxX - x), y, z] };
+}
+
+/**
+ * Centrado no lugar do lado (`deskAnchor`), o gabinete cabe inteiro no tampo
+ * principal, a pelo menos `PC_MONITOR_GAP` do(s) monitor(es) (do lado de
+ * dentro) e do braço posado, sem cobrir o lugar do teclado e do mouse
+ * (`baseArea`) nem um extra da mesa. O primeiro que impede é o motivo.
+ */
+function deskBlocker(
+  [width, , depth]: Vec3,
+  posicao: PcDeskPosition,
+  { monitors, arm, deskExtras }: PcSurroundings,
+  anchors: PcAnchors,
+): PcBlocker | null {
+  const [x, , z] = deskAnchor(posicao, anchors).position;
+  const area: TopRect = { minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 };
+  if (!contains(anchors.top, area)) {
+    return "borda";
+  }
+  const besideMonitors =
+    monitors === null ||
+    (posicao === "mesa_direita"
+      ? monitors.right + PC_MONITOR_GAP <= area.minX
+      : area.maxX + PC_MONITOR_GAP <= monitors.left);
+  if (!besideMonitors || (arm !== null && overlaps(area, grown(arm, PC_MONITOR_GAP)))) {
+    return "monitor";
+  }
+  if (overlaps(area, baseArea(anchors.mouse, "mouse")) || overlaps(area, baseArea(anchors.keyboard, "keyboard"))) {
+    return "teclado_mouse";
+  }
+  return deskExtras.some((extra) => overlaps(area, grown(extra, PC_EXTRA_GAP))) ? "extra" : null;
+}
+
+/**
+ * O mouse-base no `socket_mouse` (ou o teclado completo no
+ * `socket_keyboard`), mais a folga: o mouse nunca vai além dele (com um
+ * teclado menor, chega mais perto do centro) e o teclado completo é o mais
+ * largo. Fixo, para o gabinete não pular de lugar quando muda o mouse ou o
+ * teclado.
+ */
+function baseArea({ position: [x, , z] }: SlotAnchor, categoria: "mouse" | "keyboard"): TopRect {
+  const [width, , depth] = boxSizeOf(categoria);
+  return grown({ minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 }, PC_MOUSE_GAP);
+}
+
+function grown(rect: TopRect, gap: number): TopRect {
+  return { minX: rect.minX - gap, maxX: rect.maxX + gap, minZ: rect.minZ - gap, maxZ: rect.maxZ + gap };
 }
 
 /**
  * No chão, no lugar do contrato (`pcFloor`, o do `pc_case_mid`), mas com a
- * face direita a pelo menos `PC_LEG_GAP` da perna (o gabinete mais largo anda
- * para a esquerda) e a traseira sem passar da borda de trás do tampo (o mais
- * fundo anda para a frente, longe da parede e do rodapé).
+ * face de fora a pelo menos `PC_LEG_GAP` da perna (o gabinete mais largo anda
+ * para dentro) e a traseira sem passar da borda de trás do tampo (o mais
+ * fundo anda para a frente, longe da parede e do rodapé). Com o gaveteiro à
+ * direita (`drawersRight`), no simétrico, embaixo do lado esquerdo.
  */
-function floorAnchor([width, , depth]: Vec3, { pcFloor, rightLegInnerX, top }: PcAnchors): SlotAnchor {
+function floorAnchor([width, , depth]: Vec3, { pcFloor, rightLegInnerX, top }: PcAnchors, drawersRight: boolean): SlotAnchor {
   const [floorX, y, floorZ] = pcFloor.position;
   const x = Math.min(floorX, rightLegInnerX - PC_LEG_GAP - width / 2);
   const z = Math.max(floorZ, top.minZ + depth / 2);
   const movedX = floorX - x > EPSILON;
   const movedZ = z - floorZ > EPSILON;
+  if (drawersRight) {
+    return { ...pcFloor, position: [toNanometer(top.minX + top.maxX - x), y, movedZ ? toNanometer(z) : floorZ] };
+  }
   if (!movedX && !movedZ) {
     return pcFloor;
   }

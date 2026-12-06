@@ -5,7 +5,7 @@ import {
 } from "../catalog/categories";
 import { KEYBOARD_FORMATS, type KeyboardFormat } from "../models/keyboard-layouts";
 import type { AnchorSurface } from "./anchors";
-import { DESK_MODEL_IDS, isDeskModelId, type DeskModelId } from "./desks";
+import { DESK_MODEL_IDS, DRAWERS_DESK, isDeskModelId, resolveDeskModel, type DeskModelId } from "./desks";
 import { isLedStripPlace, ledStripsOn, type LedStripPlace } from "./led-strips";
 import { monitorItems, type MonitorIndex, type MonitorItem } from "./monitors";
 import {
@@ -16,14 +16,18 @@ import {
   type SceneItem,
 } from "./schema";
 import {
+  DRAWER_SIDES,
   MONITOR_ORIENTATIONS,
   MONITOR_STANDS,
   MONITOR_WALLPAPERS,
   PC_MAX_STORAGE_DRIVES,
+  PC_POSITIONS,
   SLOTS,
+  type DrawerSide,
   type MonitorOrientation,
   type MonitorStand,
   type MonitorWallpaper,
+  type PcPosition,
   type SlotId,
 } from "./slots";
 
@@ -104,9 +108,9 @@ export function placementOf(categoria: CategoryId): CategoryPlacement {
 /**
  * Põe o produto no slot, no lugar do anterior. Trocar o produto apaga a cor
  * escolhida (volta à cor do produto) e, no teclado, o formato (volta ao
- * "Auto" da peça nova); o PC mantém as peças do `config`. No monitor, troca o
- * principal (o segundo fica) e mantém a orientação, o suporte e o papel de
- * parede dele. O mesmo produto de novo não muda nada.
+ * "Auto" da peça nova); o PC mantém as peças do `config` e a posição. No
+ * monitor, troca o principal (o segundo fica) e mantém a orientação, o
+ * suporte e o papel de parede dele. O mesmo produto de novo não muda nada.
  */
 export function setSlotItem(scene: Scene, slot: MainSlotId, produtoId: string): Scene {
   checkOneOf(slot, MAIN_SLOT_IDS, "slot inválido");
@@ -329,6 +333,24 @@ export function setDeskColor(scene: Scene, cor: string): Scene {
 }
 
 /**
+ * O lado do gaveteiro da `desk_120_drawers`. "esquerda" tira o campo: a mesa
+ * fica igual à de antes da escolha. Só a mesa com gaveteiro aceita "direita".
+ */
+export function setDrawerSide(scene: Scene, lado: DrawerSide): Scene {
+  checkOneOf(lado, DRAWER_SIDES, "lado do gaveteiro inválido");
+  if (lado === "direita" && resolveDeskModel(scene.mesa.modelo) !== DRAWERS_DESK) {
+    throw new SceneEditError("só a mesa com gaveteiro escolhe o lado dele");
+  }
+  const current = scene.mesa.gaveteiro;
+  if (lado === "esquerda" ? current === undefined : current === lado) {
+    return scene;
+  }
+  const mesa = { ...scene.mesa };
+  delete mesa.gaveteiro;
+  return { ...scene, mesa: lado === "esquerda" ? mesa : { ...mesa, gaveteiro: lado } };
+}
+
+/**
  * Troca o modelo da mesa, mantendo a cor; as peças vão para os encaixes da
  * mesa nova na montagem. Repetir a mesa atual devolve a mesma cena.
  */
@@ -521,6 +543,22 @@ export function addPcStorage(scene: Scene, produtoId: string): Scene {
   return replaceItem(scene, pc, { ...pc, config });
 }
 
+/**
+ * Onde fica o gabinete (`null`: o automático, sem o campo). A posição na mesa
+ * que não cabe fica gravada: a montagem põe o gabinete no automático até ela
+ * voltar a caber.
+ */
+export function setPcPosition(scene: Scene, posicao: PcPosition | null): Scene {
+  if (posicao !== null) checkOneOf(posicao, PC_POSITIONS, "posição do gabinete inválida");
+  const pc = requirePc(scene);
+  if ((pc.posicao ?? null) === posicao) {
+    return scene;
+  }
+  const next: ItemOf<"pc"> = { ...pc };
+  delete next.posicao;
+  return replaceItem(scene, pc, posicao === null ? next : { ...next, posicao });
+}
+
 /** Tira a unidade de armazenamento na posição `index`. */
 export function removePcStorage(scene: Scene, index: number): Scene {
   const pc = findItem(scene, "pc");
@@ -566,11 +604,14 @@ function newMainItem(
 ): SceneItem {
   switch (slot) {
     case "pc":
-      return {
-        slot,
-        produto_id: produtoId,
-        config: previous?.slot === "pc" ? withColor(previous.config, null) : {},
-      };
+      return previous?.slot === "pc"
+        ? {
+            slot,
+            produto_id: produtoId,
+            config: withColor(previous.config, null),
+            ...(previous.posicao === undefined ? {} : { posicao: previous.posicao }),
+          }
+        : { slot, produto_id: produtoId, config: {} };
     case "monitor":
       return previous?.slot === "monitor"
         ? {

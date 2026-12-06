@@ -80,6 +80,26 @@ export const SCENE_SURFACES = ["mesa", "chao", "parede"] as const;
 
 export type SceneSurface = (typeof SCENE_SURFACES)[number];
 
+/**
+ * Onde o gabinete fica (`posicao` do PC). Sem o campo, o automático: na mesa,
+ * à direita, se couber; senão no chão. A posição na mesa que não cabe na cena
+ * não é aplicada (o gabinete fica no automático até voltar a caber).
+ */
+export const PC_POSITIONS = ["chao", "mesa_direita", "mesa_esquerda"] as const;
+
+export type PcPosition = (typeof PC_POSITIONS)[number];
+
+/** As posições do gabinete sobre o tampo. */
+export type PcDeskPosition = Exclude<PcPosition, "chao">;
+
+/**
+ * Lado do gaveteiro da `desk_120_drawers` (`gaveteiro` da mesa). Sem o campo,
+ * à esquerda, como o modelo; nas outras mesas o campo não muda nada.
+ */
+export const DRAWER_SIDES = ["esquerda", "direita"] as const;
+
+export type DrawerSide = (typeof DRAWER_SIDES)[number];
+
 /** Ids de armazenamento no `config` do PC. */
 export const PC_MAX_STORAGE_DRIVES = 4;
 

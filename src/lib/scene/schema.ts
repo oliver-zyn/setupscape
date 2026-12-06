@@ -3,11 +3,13 @@ import ptBR from "zod/v4/locales/pt-BR.js";
 import { KEYBOARD_FORMATS } from "../models/keyboard-layouts";
 import { migrateSceneV1, migrateSceneV2, V1_MONITOR_QUANTITIES } from "./migrate";
 import {
+  DRAWER_SIDES,
   MAX_SCENE_ITEMS,
   MONITOR_ORIENTATIONS,
   MONITOR_STANDS,
   MONITOR_WALLPAPERS,
   PC_MAX_STORAGE_DRIVES,
+  PC_POSITIONS,
   SCENE_SLOT_LIMITS,
   SCENE_SURFACES,
   SLOT_IDS,
@@ -94,10 +96,21 @@ const PcConfigSchema = z.strictObject({
   cor: ColorSchema.optional(),
 });
 
-const PcItemSchema = z.strictObject({
+/** Versão 2: o gabinete ainda não tinha `posicao` (ia sempre no automático). */
+const PcItemV2Schema = z.strictObject({
   slot: z.literal("pc"),
   produto_id: ProductIdSchema,
   config: PcConfigSchema.default(() => ({})),
+});
+
+/**
+ * O PC. Sem `posicao`, o gabinete fica no automático (na mesa, à direita, se
+ * couber; senão no chão), como nas cenas gravadas antes do campo.
+ */
+const PcItemSchema = PcItemV2Schema.extend({
+  posicao: z
+    .enum(PC_POSITIONS, `posição do gabinete inválida: use ${orList(PC_POSITIONS)}`)
+    .optional(),
 });
 
 /** Versão 2: o monitor ainda não tinha `suporte` (ficava sempre no pé). */
@@ -176,6 +189,7 @@ const ExtraItemSchema = ExtraItemV2Schema.extend({
     .optional(),
 });
 
+type PcSchema = typeof PcItemSchema | typeof PcItemV2Schema;
 type MonitorSchema =
   | typeof MonitorItemSchema
   | typeof MonitorItemV2Schema
@@ -185,24 +199,27 @@ type ExtraSchema = typeof ExtraItemSchema | typeof ExtraItemV2Schema;
 
 /** Os itens que mudam de formato entre as versões da cena. */
 interface VersionedItemSchemas<
+  P extends PcSchema,
   M extends MonitorSchema,
   K extends KeyboardSchema,
   E extends ExtraSchema,
 > {
+  pc: P;
   monitor: M;
   keyboard: K;
   extra: E;
 }
 
 function sceneItemSchema<
+  P extends PcSchema,
   M extends MonitorSchema,
   K extends KeyboardSchema,
   E extends ExtraSchema,
->({ monitor, keyboard, extra }: VersionedItemSchemas<M, K, E>) {
+>({ pc, monitor, keyboard, extra }: VersionedItemSchemas<P, M, K, E>) {
   return z.discriminatedUnion(
     "slot",
     [
-      PcItemSchema,
+      pc,
       monitor,
       keyboard,
       colorableItemSchema("mouse"),
@@ -221,10 +238,11 @@ function sceneItemSchema<
 
 /** Itens da cena da versão: no máximo `maxItems`, com o limite de cada slot. */
 function sceneItemsSchema<
+  P extends PcSchema,
   M extends MonitorSchema,
   K extends KeyboardSchema,
   E extends ExtraSchema,
->(schemas: VersionedItemSchemas<M, K, E>, limits: SlotLimits, maxItems: number) {
+>(schemas: VersionedItemSchemas<P, M, K, E>, limits: SlotLimits, maxItems: number) {
   return z
     .array(sceneItemSchema(schemas))
     .max(maxItems, tooManyItemsMessage(maxItems))
@@ -250,9 +268,20 @@ const QuartoSchema = z.strictObject({
   cor_parede: ColorSchema,
 });
 
-const MesaSchema = z.strictObject({
+/** Versão 2: a mesa ainda não tinha `gaveteiro` (ficava sempre à esquerda). */
+const MesaV2Schema = z.strictObject({
   modelo: ModelIdSchema.default(DEFAULT_DESK_MODEL),
   cor: ColorSchema,
+});
+
+/**
+ * A mesa. `gaveteiro` só muda a `desk_120_drawers`; sem o campo, o gaveteiro
+ * fica à esquerda, como nas cenas gravadas antes dele.
+ */
+const MesaSchema = MesaV2Schema.extend({
+  gaveteiro: z
+    .enum(DRAWER_SIDES, `lado do gaveteiro inválido: use ${orList(DRAWER_SIDES)}`)
+    .optional(),
 });
 
 /** Intensidade da luz colorida do quarto: de 0 (nada) a 1 (a cor domina à noite). */
@@ -300,7 +329,7 @@ export const SceneSchema = z.strictObject({
   ambiente: AmbienteSchema.optional(),
   fitas: FitasSchema.optional(),
   itens: sceneItemsSchema(
-    { monitor: MonitorItemSchema, keyboard: KeyboardItemSchema, extra: ExtraItemSchema },
+    { pc: PcItemSchema, monitor: MonitorItemSchema, keyboard: KeyboardItemSchema, extra: ExtraItemSchema },
     SCENE_SLOT_LIMITS,
     MAX_SCENE_ITEMS,
   ),
@@ -310,9 +339,9 @@ export const SceneSchema = z.strictObject({
 const SceneV2Schema = z.strictObject({
   versao: z.literal(2),
   quarto: QuartoSchema,
-  mesa: MesaSchema,
+  mesa: MesaV2Schema,
   itens: sceneItemsSchema(
-    { monitor: MonitorItemV2Schema, keyboard: KeyboardItemSchema, extra: ExtraItemV2Schema },
+    { pc: PcItemV2Schema, monitor: MonitorItemV2Schema, keyboard: KeyboardItemSchema, extra: ExtraItemV2Schema },
     V2_SLOT_LIMITS,
     V2_MAX_ITEMS,
   ),
@@ -322,9 +351,9 @@ const SceneV2Schema = z.strictObject({
 const SceneV1Schema = z.strictObject({
   versao: z.literal(1),
   quarto: QuartoSchema,
-  mesa: MesaSchema,
+  mesa: MesaV2Schema,
   itens: sceneItemsSchema(
-    { monitor: MonitorItemV1Schema, keyboard: KeyboardItemV1Schema, extra: ExtraItemV2Schema },
+    { pc: PcItemV2Schema, monitor: MonitorItemV1Schema, keyboard: KeyboardItemV1Schema, extra: ExtraItemV2Schema },
     V1_SLOT_LIMITS,
     V2_MAX_ITEMS,
   ),
