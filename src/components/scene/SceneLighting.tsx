@@ -92,6 +92,11 @@ interface SceneLightingProps {
    */
   pcRgb?: PcRgbLight;
   /**
+   * Painel hexagonal desenhado: a cor dele e o halo na parede. Ausente, a
+   * luz de sempre (as faces dele não existem na cena).
+   */
+  hexPanel?: { color: string; decals: readonly RoomGlowDecal[] };
+  /**
    * Recebe o estado de luz posto em cada quadro (o bloom do compositor segue
    * a mesma mistura).
    */
@@ -103,7 +108,8 @@ interface SceneLightingProps {
  * reflexos procedurais e uma luz de brilho perto da tela, do RGB e da
  * luminária. A luz colorida do quarto tinge a hemisférica, o preenchimento e
  * o recorte e acende os decalques de brilho (sem luz nova); as fitas de LED
- * acendem a lente delas e os decalques próprios (sem luz nova); o RGB do
+ * acendem a lente delas e os decalques próprios (sem luz nova), e o painel
+ * hexagonal, as faces dele e o halo (sem luz nova); o RGB do
  * gabinete na cor escolhida pinta os anéis e a luz de brilho dele. Na troca entre
  * dia e noite, ou de luz do quarto, mistura os dois estados em uma animação
  * curta, pedindo um quadro por vez; com menos movimento pedido pelo sistema,
@@ -119,6 +125,7 @@ export function SceneLighting({
   glowDecals,
   ledStrips,
   pcRgb,
+  hexPanel,
   onApply,
 }: SceneLightingProps) {
   const invalidate = useThree((state) => state.invalidate);
@@ -138,6 +145,7 @@ export function SceneLighting({
   const stripColor = ledStrips?.color ?? null;
   const rgbColor = pcRgb?.color;
   const rgbGlow = pcRgb?.glow;
+  const hexColor = hexPanel?.color ?? null;
   const target = useMemo(
     () =>
       sceneLightingPreset(
@@ -147,11 +155,13 @@ export function SceneLighting({
           : { cor: roomColor, intensidade: roomIntensity },
         stripColor,
         rgbColor === undefined || rgbGlow === undefined ? null : { color: rgbColor, glow: rgbGlow },
+        hexColor,
       ),
-    [mode, roomColor, roomIntensity, stripColor, rgbColor, rgbGlow],
+    [mode, roomColor, roomIntensity, stripColor, rgbColor, rgbGlow, hexColor],
   );
   const roomGlow = useRoomGlow(glowDecals);
-  const stripGlow = useStripGlow(glowDecals ? (ledStrips?.decals ?? NO_DECALS) : NO_DECALS);
+  const stripGlow = useDecalGlow(glowDecals ? (ledStrips?.decals ?? NO_DECALS) : NO_DECALS, "brilho_das_fitas");
+  const hexGlow = useDecalGlow(glowDecals ? (hexPanel?.decals ?? NO_DECALS) : NO_DECALS, "brilho_do_painel");
 
   useLayoutEffect(() => {
     const from = applied.current;
@@ -187,6 +197,7 @@ export function SceneLighting({
     scene.environmentIntensity = preset.environmentIntensity;
     roomGlow?.apply(preset.roomGlow);
     stripGlow?.apply(preset.stripGlow);
+    hexGlow?.apply(preset.hexGlow);
     onApply?.(preset);
     glowSync.current ??= createGlowSyncState();
     applyGlowLights(scene, preset, glowSync.current, {
@@ -223,6 +234,7 @@ export function SceneLighting({
       <pointLight ref={glowLed} intensity={0} distance={GLOW_DISTANCE} />
       {roomGlow && <primitive object={roomGlow.object} />}
       {stripGlow && <primitive object={stripGlow.object} />}
+      {hexGlow && <primitive object={hexGlow.object} />}
       <ProceduralEnvironment />
     </>
   );
@@ -247,22 +259,19 @@ function useRoomGlow(enabled: boolean): RoomGlow | null {
 const NO_DECALS: readonly RoomGlowDecal[] = [];
 
 /**
- * Os decalques das fitas de LED, quando a qualidade os desenha e há fita
- * acesa: refeitos quando a montagem muda o lugar deles (outro monitor, outra
- * mesa) e liberados ao sair. Começam escondidos; o quadro da luz põe a cor e
- * a força.
+ * Os decalques das fitas de LED ou do painel hexagonal (o grupo `name`),
+ * quando a qualidade os desenha e há fita acesa ou painel: refeitos quando a
+ * montagem muda o lugar deles (outro monitor, outra mesa) e liberados ao
+ * sair. Começam escondidos; o quadro da luz põe a cor e a força.
  */
-function useStripGlow(decals: readonly RoomGlowDecal[]): RoomGlow | null {
+function useDecalGlow(decals: readonly RoomGlowDecal[], name: string): RoomGlow | null {
   const invalidate = useThree((state) => state.invalidate);
-  const stripGlow = useMemo(
-    () => (decals.length > 0 ? new RoomGlow(decals, "brilho_das_fitas") : null),
-    [decals],
-  );
+  const glow = useMemo(() => (decals.length > 0 ? new RoomGlow(decals, name) : null), [decals, name]);
   useEffect(() => {
     invalidate();
-    return () => stripGlow?.dispose();
-  }, [stripGlow, invalidate]);
-  return stripGlow;
+    return () => glow?.dispose();
+  }, [glow, invalidate]);
+  return glow;
 }
 
 function applyLight(light: DirectionalLight | null, setting: LightSetting) {

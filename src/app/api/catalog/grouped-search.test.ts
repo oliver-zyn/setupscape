@@ -172,8 +172,10 @@ describe("busca agrupada: o nome do grupo é o da peça escolhida", () => {
 describe("busca agrupada: tapete, luminária, planta e pôster", () => {
   const extras = ["deskmat", "lamp", "plant", "poster"] as const;
 
-  it("o manual.json só tem essas categorias (e o braço do monitor e a fita de LED, fora da busca) e elas não vêm da base", () => {
-    expect(new Set(MANUAL.map((item) => item.categoria))).toEqual(new Set([...extras, "monitor_arm", "led_strip"]));
+  it("o manual.json só tem essas categorias (e o braço do monitor, a fita de LED, a prateleira e o painel hexagonal, fora da busca) e elas não vêm da base", () => {
+    expect(new Set(MANUAL.map((item) => item.categoria))).toEqual(
+      new Set([...extras, "monitor_arm", "led_strip", "wall_shelf", "hex_panel"]),
+    );
     expect(MANUAL.every((item) => item.fonte === "manual")).toBe(true);
   });
 
@@ -182,10 +184,13 @@ describe("busca agrupada: tapete, luminária, planta e pôster", () => {
     expect(response.status).toBe(400);
   });
 
-  it("a busca recusa a categoria da fita de LED, que entra pelo painel da cena", async () => {
-    const response = await search(new Request("http://localhost/api/catalog/search?categoria=led_strip"));
-    expect(response.status).toBe(400);
-  });
+  it.each(["led_strip", "wall_shelf", "hex_panel"])(
+    "a busca recusa a categoria %s, que entra pelo painel da cena",
+    async (categoria) => {
+      const response = await search(new Request(`http://localhost/api/catalog/search?categoria=${categoria}`));
+      expect(response.status).toBe(400);
+    },
+  );
 
   it.each(extras)("%s: cada peça do manual é um grupo, com o nome inteiro", async (categoria) => {
     const manual = createSearchHandler(() => createMemoryCatalogRepository(MANUAL));

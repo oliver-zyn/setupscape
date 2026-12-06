@@ -14,6 +14,7 @@ import type { LightingMode, LightingPreset } from "@/lib/scene/lighting";
 import { pcRgbColor } from "@/lib/scene/pc-rgb";
 import type { QualitySettings } from "@/lib/scene/quality";
 import type { Scene } from "@/lib/scene/schema";
+import { hexPanelColor, type WallShelfAssembly } from "@/lib/scene/wall-shelf";
 import type { StageFrame } from "@/lib/ui/stage-insets";
 import { cameraViewFor, type CameraViewId } from "./camera";
 import { ContactShadowLayer } from "./ContactShadowLayer";
@@ -27,6 +28,7 @@ import { Room } from "./Room";
 import { applyBloom, SceneComposerContext, SceneEffects } from "./SceneEffects";
 import { SceneLedStrips } from "./SceneLedStrips";
 import { SceneLighting } from "./SceneLighting";
+import { SceneWallShelf } from "./SceneWallShelf";
 import styles from "./SceneCanvas.module.css";
 
 /**
@@ -58,6 +60,8 @@ export interface SceneCanvasProps {
   items: readonly AssembledItem[];
   /** Fitas de LED da mesma montagem (`ledStrips`) e os decalques delas. */
   ledStrips: LedStripAssembly;
+  /** Prateleira e painel hexagonal da mesma montagem (`wallShelf`) e o halo do painel. */
+  wallShelf: WallShelfAssembly;
   /** Editor: clicar numa peça a escolhe. Sem ele (link público), as peças não reagem ao ponteiro. */
   onItemSelect?: (item: AssembledItem) => void;
   /**
@@ -74,7 +78,8 @@ export interface SceneCanvasProps {
 /**
  * A cena 3D somente leitura: quarto, mesa e peças lidos do objeto Scene, com
  * os modelos do manifesto, a luz de dia ou de noite (com a luz colorida do
- * quarto, as fitas de LED e a cor do RGB do PC, quando a cena tem) e os
+ * quarto, as fitas de LED, o painel hexagonal e a cor do RGB do PC, quando
+ * a cena tem) e os
  * efeitos do nível de qualidade (sombras,
  * oclusão ambiente, bloom, decalques de brilho). Os marcadores da edição e a
  * captura do card entram por `children`. Ligar ou desligar o compositor
@@ -92,6 +97,7 @@ export function SceneCanvas({
   manifest,
   items,
   ledStrips,
+  wallShelf,
   onItemSelect,
   onReady,
   waiting = false,
@@ -106,7 +112,8 @@ export function SceneCanvas({
   const composerRef = useRef<EffectComposerImpl>(null);
   const bloomRef = useRef<BloomEffect>(null);
   const withComposer = quality.composer !== null;
-  const stripLight = useStripLight(ledStripColor(scene), ledStrips);
+  const stripLight = useGlowLight(ledStripColor(scene), ledStrips.items.length > 0, ledStrips.glow);
+  const hexLight = useGlowLight(hexPanelColor(scene), wallShelf.panel !== null, wallShelf.glow);
   const rgbColor = pcRgbColor(scene);
   const followLighting = useCallback(
     (preset: LightingPreset) => applyBloom(bloomRef.current, preset.bloom),
@@ -148,6 +155,7 @@ export function SceneCanvas({
           glowDecals={quality.glowDecals}
           ledStrips={stripLight}
           pcRgb={rgbColor === null ? undefined : { color: rgbColor, glow: withComposer }}
+          hexPanel={hexLight}
           onApply={followLighting}
         />
         {(quality.contactShadows || quality.shadowMapSize > 0) && (
@@ -168,6 +176,7 @@ export function SceneCanvas({
           <SceneItems items={items} onSelect={onItemSelect} />
         </WallpaperResolutionContext>
         <SceneLedStrips strips={ledStrips.items} />
+        <SceneWallShelf pieces={[wallShelf.shelf, wallShelf.panel]} />
         <SceneEffects settings={quality.composer} composerRef={composerRef} bloomRef={bloomRef} />
         <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>
         {onReady && <ReadyProbe waiting={waiting} onReady={onReady} />}
@@ -178,19 +187,21 @@ export function SceneCanvas({
 }
 
 /**
- * A cor e os decalques das fitas para a luz da cena; `undefined` sem fita
- * desenhada. Os decalques só mudam de identidade quando mudam de lugar ou de
- * tamanho: outra edição da cena (a cor da parede) não refaz os planos.
+ * A cor e os decalques das fitas (ou do painel hexagonal) para a luz da
+ * cena; `undefined` sem nada desenhado (`drawn`). Os decalques só mudam de
+ * identidade quando mudam de lugar ou de tamanho: outra edição da cena (a
+ * cor da parede) não refaz os planos.
  */
-function useStripLight(
+function useGlowLight(
   color: string | null,
-  { items, glow }: LedStripAssembly,
+  drawn: boolean,
+  glow: readonly GlowDecal[],
 ): { color: string; decals: readonly GlowDecal[] } | undefined {
   const glowKey = JSON.stringify(glow);
   const decals = useMemo(() => JSON.parse(glowKey) as GlowDecal[], [glowKey]);
   return useMemo(
-    () => (color !== null && items.length > 0 ? { color, decals } : undefined),
-    [color, items.length, decals],
+    () => (color !== null && drawn ? { color, decals } : undefined),
+    [color, drawn, decals],
   );
 }
 

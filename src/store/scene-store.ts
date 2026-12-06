@@ -52,6 +52,18 @@ export interface SceneStoreActions {
   setLedStripColor(cor: string): void;
   /** "Seguir a luz do quarto": tira a cor própria das fitas. */
   followRoomLightWithStrips(): void;
+  /** Põe ou tira a prateleira da parede; tirar leva o painel e a fita dela. */
+  setWallShelf(on: boolean): void;
+  /** Cor da tábua da prateleira (só com ela na cena). */
+  setWallShelfColor(cor: string): void;
+  /** A prateleira volta ao branco padrão. */
+  resetWallShelfColor(): void;
+  /** Liga ou apaga o painel hexagonal sob a prateleira. */
+  setHexPanel(on: boolean): void;
+  /** Cor própria do painel hexagonal (só com ele ligado). */
+  setHexPanelColor(cor: string): void;
+  /** "Seguir a luz do quarto": tira a cor própria do painel. */
+  followRoomLightWithHexPanel(): void;
   setDeskColor(cor: string): void;
   /** Outra mesa: as peças seguem para os encaixes dela. */
   setDeskModel(modelo: DeskModelId): void;
@@ -141,6 +153,12 @@ export function createSceneStore(
       setLedStrip: (place, on) => change((scene) => edit.setLedStrip(scene, place, on)),
       setLedStripColor: (cor) => change((scene) => edit.setLedStripColor(scene, cor)),
       followRoomLightWithStrips: () => change(edit.followRoomLightWithStrips),
+      setWallShelf: (on) => change((scene) => edit.setWallShelf(scene, on)),
+      setWallShelfColor: (cor) => change((scene) => edit.setWallShelfColor(scene, cor)),
+      resetWallShelfColor: () => change(edit.resetWallShelfColor),
+      setHexPanel: (on) => change((scene) => edit.setHexPanel(scene, on)),
+      setHexPanelColor: (cor) => change((scene) => edit.setHexPanelColor(scene, cor)),
+      followRoomLightWithHexPanel: () => change(edit.followRoomLightWithHexPanel),
       setDeskColor: (cor) => change((scene) => edit.setDeskColor(scene, cor)),
       setDeskModel: (modelo) => change((scene) => edit.setDeskModel(scene, modelo)),
       setDrawerSide: (lado) => change((scene) => edit.setDrawerSide(scene, lado)),

@@ -121,6 +121,8 @@ describe("nome da categoria no meio da frase", () => {
     poster: "pôster",
     monitor_arm: "suporte do monitor",
     led_strip: "fita de LED",
+    wall_shelf: "prateleira",
+    hex_panel: "painel hexagonal de LED",
   };
 
   it.each(CATEGORY_IDS)("%s: só a primeira letra fica minúscula, com acento e sigla", (id) => {

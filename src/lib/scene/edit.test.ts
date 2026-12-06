@@ -4,7 +4,13 @@ import {
   addExtra,
   addPcStorage,
   EXTRA_SURFACES,
+  followRoomLightWithHexPanel,
   followRoomLightWithStrips,
+  resetWallShelfColor,
+  setHexPanel,
+  setHexPanelColor,
+  setWallShelf,
+  setWallShelfColor,
   placementOf,
   removeExtra,
   removePcStorage,
@@ -1116,5 +1122,48 @@ describe("setDrawerSide", () => {
     const other = frozen(setDeskModel(right, "desk_140"));
     expect(other.mesa.gaveteiro).toBe("direita");
     expect(setDrawerSide(other, "esquerda").mesa).toEqual({ modelo: "desk_140", cor: right.mesa.cor });
+  });
+});
+
+describe("prateleira e painel hexagonal", () => {
+  const empty = createEmptyScene();
+
+  it("põe e tira a prateleira; tirar leva o painel, as cores e a fita dela, e a cena volta igual", () => {
+    const shelf = expectValid(setWallShelf(empty, true));
+    expect(shelf.prateleira).toEqual({});
+    expect(setWallShelf(shelf, true)).toBe(shelf);
+    const full = expectValid(
+      setLedStrip(setHexPanelColor(setHexPanel(setWallShelfColor(shelf, "#1E1F24"), true), "#FF4FA8"), "prateleira", true),
+    );
+    expect(full.prateleira).toEqual({ cor: "#1e1f24", painel: true, cor_painel: "#ff4fa8" });
+    expect(full.fitas).toEqual({ prateleira: true });
+    expect(expectValid(setWallShelf(full, false))).toEqual(empty);
+    const withDesk = setLedStrip(full, "mesa", true);
+    expect(setWallShelf(withDesk, false).fitas).toEqual({ mesa: true });
+    expect(setWallShelf(empty, false)).toBe(empty);
+  });
+
+  it("a fita da prateleira, a cor e o painel pedem a prateleira; a cor do painel pede o painel", () => {
+    expect(() => setLedStrip(empty, "prateleira", true)).toThrow(
+      "a cena está sem prateleira: ponha a prateleira antes da fita na borda dela",
+    );
+    expect(() => setWallShelfColor(empty, "#ffffff")).toThrow(SceneEditError);
+    expect(() => setHexPanel(empty, true)).toThrow("a cena está sem prateleira: ponha a prateleira antes");
+    expect(() => setHexPanelColor(setWallShelf(empty, true), "#ffffff")).toThrow(
+      "a cena está sem o painel hexagonal: ligue o painel antes de escolher a cor",
+    );
+    expect(() => setWallShelf(empty, "sim" as unknown as boolean)).toThrow(SceneEditError);
+    expect(() => setWallShelfColor(setWallShelf(empty, true), "branco")).toThrow(SceneEditError);
+  });
+
+  it("cor original, apagar o painel e seguir a luz do quarto tiram os campos", () => {
+    const lit = setHexPanelColor(setHexPanel(setWallShelfColor(setWallShelf(empty, true), "#1e1f24"), true), "#ff4fa8");
+    expect(resetWallShelfColor(lit).prateleira).toEqual({ painel: true, cor_painel: "#ff4fa8" });
+    expect(followRoomLightWithHexPanel(lit).prateleira).toEqual({ cor: "#1e1f24", painel: true });
+    expect(expectValid(setHexPanel(lit, false)).prateleira).toEqual({ cor: "#1e1f24" });
+    const plain = setWallShelf(empty, true);
+    expect(resetWallShelfColor(plain)).toBe(plain);
+    expect(followRoomLightWithHexPanel(plain)).toBe(plain);
+    expect(setHexPanel(plain, false)).toBe(plain);
   });
 });

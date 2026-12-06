@@ -16,6 +16,8 @@ export const CATEGORY_IDS = [
   "poster",
   "monitor_arm",
   "led_strip",
+  "wall_shelf",
+  "hex_panel",
 ] as const;
 
 export type CategoryId = (typeof CATEGORY_IDS)[number];
@@ -35,8 +37,9 @@ export interface CategoryInfo {
   boxColor: string;
   /**
    * Peça que a montagem põe sozinha (o braço do monitor, pelo `suporte` do
-   * monitor; a fita de LED, pelas `fitas` da cena): fica fora dos seletores
-   * e da busca do catálogo.
+   * monitor; a fita de LED, pelas `fitas` da cena; a prateleira e o painel
+   * hexagonal, pela `prateleira` da cena): fica fora dos seletores e da
+   * busca do catálogo.
    */
   hidden?: true;
 }
@@ -65,6 +68,9 @@ export const CATEGORIES: Readonly<Record<CategoryId, Readonly<CategoryInfo>>> = 
   monitor_arm: { label: "Suporte do monitor", slot: "monitor", boxColor: "#5c5f6e", hidden: true },
   // A fita de LED entra pelos interruptores "Fitas de LED" do painel da cena.
   led_strip: { label: "Fita de LED", slot: "extra", boxColor: "#c4c7cc", hidden: true },
+  // A prateleira e o painel hexagonal entram pelo grupo "Prateleira" do painel da cena.
+  wall_shelf: { label: "Prateleira", slot: "extra", boxColor: "#d8d2c8", hidden: true },
+  hex_panel: { label: "Painel hexagonal de LED", slot: "extra", boxColor: "#7b6cf6", hidden: true },
 };
 
 /** Categorias que os seletores e a busca oferecem (todas, menos as `hidden`). */

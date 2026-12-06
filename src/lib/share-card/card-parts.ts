@@ -1,11 +1,12 @@
 import { CATEGORIES } from "@/lib/catalog/categories";
 import { cardName } from "@/lib/catalog/display";
 import type { ProductLookup } from "@/lib/parts/parts-list";
-import { monitorArmOf, shownMonitors } from "@/lib/scene/assembly";
+import { monitorArmOf, shownMonitors, wallShelfShown } from "@/lib/scene/assembly";
 import { LED_STRIP_PRODUCT_ID, ledStripQuantity } from "@/lib/scene/led-strips";
 import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { monitorLines } from "@/lib/scene/monitors";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
+import { HEX_PANEL_PRODUCT_ID, WALL_SHELF_PRODUCT_ID } from "@/lib/scene/wall-shelf";
 import {
   GROUP_OPTIONAL_SLOTS,
   SLOT_GROUPS,
@@ -97,8 +98,8 @@ export function cardParts(
     ...scene.itens
       .filter((item) => item.slot === "extra")
       .map((item) => ({ produtoId: item.produto_id, quantity: 1, priority: PRIORITY.extra })),
-    // As fitas de LED acesas, depois dos extras, como na lista de peças.
-    ...ledStripCandidate(scene, lookup),
+    // A prateleira, o painel e as fitas de LED acesas, depois dos extras, como na lista de peças.
+    ...decorCandidates(scene, lookup),
   ];
   const available = candidates.flatMap(({ produtoId, quantity, priority }) => {
     const product = produtoId === undefined ? undefined : lookup(produtoId);
@@ -125,10 +126,15 @@ function armCandidate(scene: Scene, lookup: ProductLookup): Candidate[] {
   return arm ? [{ produtoId: MONITOR_ARM_PRODUCT_IDS[arm], quantity: 1, priority: PRIORITY.braco }] : [];
 }
 
-function ledStripCandidate(scene: Scene, lookup: ProductLookup): Candidate[] {
-  const shown = shownMonitors(scene, lookup).filter((monitor) => monitor.shown).length;
-  const quantity = ledStripQuantity(scene, shown);
-  return quantity > 0 ? [{ produtoId: LED_STRIP_PRODUCT_ID, quantity, priority: PRIORITY.extra }] : [];
+function decorCandidates(scene: Scene, lookup: ProductLookup): Candidate[] {
+  const shelf = wallShelfShown(scene, lookup);
+  const monitors = shownMonitors(scene, lookup).filter((monitor) => monitor.shown).length;
+  const quantity = ledStripQuantity(scene, monitors, shelf.strip);
+  return [
+    ...(shelf.shelf ? [{ produtoId: WALL_SHELF_PRODUCT_ID, quantity: 1, priority: PRIORITY.extra }] : []),
+    ...(shelf.panel ? [{ produtoId: HEX_PANEL_PRODUCT_ID, quantity: 1, priority: PRIORITY.extra }] : []),
+    ...(quantity > 0 ? [{ produtoId: LED_STRIP_PRODUCT_ID, quantity, priority: PRIORITY.extra }] : []),
+  ];
 }
 
 /** O grupo do painel que mostra o slot (o tapete fica em "Teclado e mouse"). */

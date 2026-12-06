@@ -58,6 +58,7 @@ export function ReadOnlyScene({ manifest, view, onSnapshotReady, frame, onReady 
       manifest={manifest}
       items={assembled.items}
       ledStrips={assembled.ledStrips}
+      wallShelf={assembled.wallShelf}
       frame={frame}
       onReady={onReady}
     >

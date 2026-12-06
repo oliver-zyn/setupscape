@@ -120,6 +120,9 @@ const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
   monitor_arm: [0.07, 0.5, 0.07],
   // A fita de 1 m do `led_strip` (a montagem estica em x e pendura na face de fixação).
   led_strip: [1, 0.006, 0.012],
+  // A tábua do `wall_shelf` e o conjunto do `hex_panel` (a montagem encosta as duas na parede).
+  wall_shelf: [0.8, 0.025, 0.2],
+  hex_panel: [0.508, 0.328, 0.012],
 };
 
 /**

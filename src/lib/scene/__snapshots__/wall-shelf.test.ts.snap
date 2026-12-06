@@ -1,0 +1,51 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`prateleira: lugar na parede, em todas as mesas > 27" e 27" em retrato (a foto de referência): sem lado livre, a prateleira sobe e o painel fica inteiro acima dos monitores 1`] = `
+[
+  1.624,
+  1.624,
+  1.624,
+  1.624,
+  1.624,
+]
+`;
+
+exports[`prateleira: lugar na parede, em todas as mesas > dois 27" no braço: sem lado livre, a prateleira sobe e o painel fica inteiro acima dos monitores 1`] = `
+[
+  1.658,
+  1.658,
+  1.658,
+  1.658,
+  1.624,
+]
+`;
+
+exports[`prateleira: lugar na parede, em todas as mesas > dois 32": sem lado livre, a prateleira sobe e o painel fica inteiro acima dos monitores 1`] = `
+[
+  1.710296296,
+  1.710296296,
+  1.710296296,
+  1.710296296,
+  1.710296296,
+]
+`;
+
+exports[`prateleira: lugar na parede, em todas as mesas > ultrawide curvo no braço: sem lado livre, a prateleira sobe e o painel fica inteiro acima dos monitores 1`] = `
+[
+  1.621,
+  1.621,
+  1.621,
+  1.621,
+  1.45,
+]
+`;
+
+exports[`prateleira: lugar na parede, em todas as mesas > ultrawide curvo: sem lado livre, a prateleira sobe e o painel fica inteiro acima dos monitores 1`] = `
+[
+  1.621,
+  1.621,
+  1.621,
+  1.621,
+  1.45,
+]
+`;

@@ -19,6 +19,14 @@ import { drawersOnRight, resolveDeskModel, type TopRect } from "./desks";
 import { assembleLedStrips, type LedStripAssembly } from "./led-strips";
 import type { Scene } from "./schema";
 import type { PcDeskPosition, SlotId } from "./slots";
+import {
+  assembleWallShelf,
+  placeWallShelf,
+  wallShelfShownOf,
+  type WallShelfAssembly,
+  type WallShelfLayout,
+  type WallShelfShown,
+} from "./wall-shelf";
 
 /** Diferença de altura que ainda conta como apoiado no tampo. */
 const ON_TOP_EPSILON = 1e-9;
@@ -71,6 +79,12 @@ export interface AssembledScene {
    * peças escolhidas nem têm marcador.
    */
   ledStrips: LedStripAssembly;
+  /**
+   * A prateleira na parede e o painel hexagonal sob ela (`prateleira`), com
+   * o lugar que cabe (ou o motivo) e o halo do painel. Fora de `items`,
+   * como as fitas.
+   */
+  wallShelf: WallShelfAssembly;
 }
 
 /**
@@ -103,6 +117,7 @@ export function assembleScene(
     anchors.topY,
     new Set([...monitors.onArm, MONITOR_ARM_KEY]),
   );
+  const wallShelf = assembleWallShelf(scene, desk, items, lookup, manifest);
   return {
     items,
     slotAnchors: {
@@ -118,8 +133,42 @@ export function assembleScene(
       "monitor",
     ),
     pcTop: topOf(items, "pc"),
-    ledStrips: assembleLedStrips(scene, desk, items, lookup, manifest),
+    ledStrips: assembleLedStrips(
+      scene,
+      desk,
+      items,
+      lookup,
+      manifest,
+      wallShelf.shelf ? wallShelf.layout.shelf : null,
+    ),
+    wallShelf,
   };
+}
+
+/**
+ * Onde a prateleira e o painel caberiam na cena como ela está (ou por que
+ * não), pedidos ou não: o painel da cena usa para bloquear o interruptor que
+ * não cabe e dizer o motivo.
+ */
+export function wallShelfFit(
+  scene: Scene,
+  lookup: ProductLookup,
+  manifest: ModelManifest | null = null,
+): WallShelfLayout {
+  const desk = resolveDeskModel(scene.mesa.modelo);
+  return placeWallShelf(desk, assembleScene(scene, lookup, manifest).items, { panel: true });
+}
+
+/**
+ * O que a cena desenha da prateleira (ela, o painel e a fita na borda), para
+ * a lista de peças e o card. Sem o manifesto: as caixas têm as medidas dos
+ * modelos, e a decisão é a mesma da cena.
+ */
+export function wallShelfShown(scene: Scene, lookup: ProductLookup): WallShelfShown {
+  if (scene.prateleira === undefined) {
+    return { shelf: false, panel: false, strip: false };
+  }
+  return wallShelfShownOf(scene, assembleScene(scene, lookup, null).wallShelf.layout);
 }
 
 /**

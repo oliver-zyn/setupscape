@@ -1000,7 +1000,8 @@ describe("versão 3: fitas de LED (fitas)", () => {
   it("recusa lugar que não é sim ou não, chave desconhecida e fitas que não são objeto", () => {
     expect(expectError(withStrips({ mesa: "sim" }))).toMatch(/^fitas\.mesa: /);
     expect(expectError(withStrips({ monitor: 1 }))).toMatch(/^fitas\.monitor: /);
-    expect(expectError(withStrips({ mesa: true, prateleira: true }))).toBe('fitas: chave desconhecida: "prateleira"');
+    expect(expectError(withStrips({ mesa: true, teto: true }))).toBe('fitas: chave desconhecida: "teto"');
+    expect(expectError(withStrips({ prateleira: "sim" }))).toMatch(/^fitas\.prateleira: /);
     expect(expectError(withStrips(true))).toMatch(/^fitas: /);
   });
 
@@ -1008,6 +1009,69 @@ describe("versão 3: fitas de LED (fitas)", () => {
     const v2 = { ...createEmptyScene(), versao: 2, fitas: { mesa: true } };
     expect(expectError(v2)).toBe('chave desconhecida: "fitas"');
     expect(expectError({ ...v2, versao: 1 })).toBe('chave desconhecida: "fitas"');
+  });
+});
+
+describe("versão 3: prateleira flutuante (prateleira)", () => {
+  const withShelf = (prateleira: unknown) => ({ ...createEmptyScene(), prateleira });
+
+  it("sem o campo, a cena abre igual e não ganha prateleira", () => {
+    const input = createEmptyScene();
+    const scene = expectScene(structuredClone(input));
+    expect(Object.hasOwn(scene, "prateleira")).toBe(false);
+    expect(JSON.stringify(scene)).toBe(JSON.stringify(input));
+  });
+
+  it.each([
+    [{}],
+    [{ cor: "#1e1f24" }],
+    [{ painel: true }],
+    [{ painel: true, cor_painel: "#ff4fa8" }],
+    [{ painel: true, cor_painel: "ambiente" }],
+    [{ cor: "#f1f1f1", painel: false }],
+  ])("aceita %j e devolve igual, indo e voltando pelo JSON", (prateleira) => {
+    const scene = expectScene(withShelf(prateleira));
+    expect(scene.prateleira).toEqual(prateleira);
+    expect(expectScene(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+    expect(SceneSchema.parse(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+  });
+
+  it("aceita a fita na prateleira junto das outras", () => {
+    const scene = expectScene({ ...withShelf({}), fitas: { prateleira: true, cor: "#ff4fa8" } });
+    expect(scene.fitas).toEqual({ prateleira: true, cor: "#ff4fa8" });
+  });
+
+  it("normaliza as cores para minúsculas, como as outras", () => {
+    expect(expectScene(withShelf({ cor: "#ABCDEF", painel: true, cor_painel: "#FF4FA8" })).prateleira).toEqual({
+      cor: "#abcdef",
+      painel: true,
+      cor_painel: "#ff4fa8",
+    });
+  });
+
+  it("recusa cores inválidas, painel que não é sim ou não e chave desconhecida, em pt-BR", () => {
+    expect(expectError(withShelf({ cor: "branca" }))).toBe(
+      "prateleira.cor: cor inválida: use hexadecimal no formato #rrggbb",
+    );
+    for (const cor_painel of ["roxo", "#f4a", "AMBIENTE", ""]) {
+      expect(expectError(withShelf({ painel: true, cor_painel }))).toBe(
+        'prateleira.cor_painel: cor do painel inválida: use "ambiente" ou hexadecimal no formato #rrggbb',
+      );
+    }
+    expect(expectError(withShelf({ painel: "sim" }))).toMatch(/^prateleira\.painel: /);
+    expect(expectError(withShelf({ largura: 1 }))).toBe('prateleira: chave desconhecida: "largura"');
+    expect(expectError(withShelf(true))).toMatch(/^prateleira: /);
+  });
+
+  it("as versões 1 e 2 não têm o campo e migram sem ele", () => {
+    const v2 = { ...createEmptyScene(), versao: 2 };
+    expect(expectError({ ...v2, prateleira: {} })).toBe('chave desconhecida: "prateleira"');
+    expect(expectError({ ...v2, versao: 1, prateleira: {} })).toBe('chave desconhecida: "prateleira"');
+    for (const versao of [1, 2]) {
+      const scene = expectScene({ ...v2, versao });
+      expect(Object.hasOwn(scene, "prateleira")).toBe(false);
+      expect(scene.fitas).toBeUndefined();
+    }
   });
 });
 

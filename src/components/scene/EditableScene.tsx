@@ -115,6 +115,7 @@ export function EditableScene({
         manifest={manifest}
         items={assembled.items}
         ledStrips={assembled.ledStrips}
+        wallShelf={assembled.wallShelf}
         onItemSelect={onItemSelect}
         onReady={onReady}
         waiting={waiting}

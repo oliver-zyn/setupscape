@@ -220,6 +220,26 @@
       "modelo_3d_id": "led_strip",
       "params_3d": { "cor": "#c4c7cc" },
       "fonte": "manual"
+    },
+    {
+      "id": "prateleira-flutuante",
+      "categoria": "wall_shelf",
+      "nome": "Prateleira flutuante",
+      "marca": "Genérica",
+      "specs": { "fixacao": "embutida" },
+      "modelo_3d_id": "wall_shelf",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "painel-hexagonal-de-led",
+      "categoria": "hex_panel",
+      "nome": "Painel hexagonal de LED",
+      "marca": "Genérica",
+      "specs": { "modulos": 7 },
+      "modelo_3d_id": "hex_panel",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
     }
   ]
 }

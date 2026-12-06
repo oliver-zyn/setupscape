@@ -336,14 +336,43 @@ const AmbienteSchema = z.strictObject({
 const FitasSchema = z.strictObject({
   mesa: z.boolean().optional(),
   monitor: z.boolean().optional(),
+  prateleira: z.boolean().optional(),
   cor: ColorSchema.optional(),
+});
+
+/** O painel hexagonal que segue a luz do quarto (`ambiente.cor`), como sem `cor_painel`. */
+export const HEX_PANEL_FOLLOWS_ROOM = "ambiente";
+
+const HEX_PANEL_COLOR_MESSAGE = `cor do painel inválida: use "${HEX_PANEL_FOLLOWS_ROOM}" ou hexadecimal no formato #rrggbb`;
+
+/**
+ * Prateleira flutuante na parede de fundo, acima da mesa (versão 3,
+ * opcional): a presença do campo põe a prateleira. `cor` é a da tábua (sem
+ * ela, o branco padrão), `painel` liga o painel hexagonal de LED sob ela e
+ * `cor_painel` é a luz dele (sem ela, ou com `ambiente`, segue a luz do
+ * quarto, como as fitas). A fita na borda dela fica em `fitas.prateleira`.
+ * Ausente, a parede fica sem prateleira, como antes dela.
+ */
+const PrateleiraSchema = z.strictObject({
+  cor: ColorSchema.optional(),
+  painel: z.boolean().optional(),
+  cor_painel: z
+    .union(
+      [
+        z.literal(HEX_PANEL_FOLLOWS_ROOM),
+        z.string().regex(HEX_COLOR, HEX_PANEL_COLOR_MESSAGE).toLowerCase(),
+      ],
+      HEX_PANEL_COLOR_MESSAGE,
+    )
+    .optional(),
 });
 
 /**
  * A cena da versão atual, a que o site grava. Até 16 extras (vários por
  * superfície, `SCENE_SLOT_LIMITS`), mas o editor ainda põe no máximo
- * `SLOTS.extra.maxItems`. A luz do quarto (`ambiente`) e as fitas de LED
- * (`fitas`) são opcionais: nem a cena nova nem a migração as escrevem.
+ * `SLOTS.extra.maxItems`. A luz do quarto (`ambiente`), as fitas de LED
+ * (`fitas`) e a prateleira (`prateleira`) são opcionais: nem a cena nova nem
+ * a migração as escrevem.
  */
 export const SceneSchema = z.strictObject({
   versao: z.literal(SCENE_VERSION),
@@ -351,6 +380,7 @@ export const SceneSchema = z.strictObject({
   mesa: MesaSchema,
   ambiente: AmbienteSchema.optional(),
   fitas: FitasSchema.optional(),
+  prateleira: PrateleiraSchema.optional(),
   itens: sceneItemsSchema(
     { pc: PcItemSchema, monitor: MonitorItemSchema, keyboard: KeyboardItemSchema, extra: ExtraItemSchema },
     SCENE_SLOT_LIMITS,
@@ -392,6 +422,8 @@ export type SceneItem = Scene["itens"][number];
 export type SceneAmbient = NonNullable<Scene["ambiente"]>;
 /** As fitas de LED, quando a cena tem alguma. */
 export type SceneLedStrips = NonNullable<Scene["fitas"]>;
+/** A prateleira flutuante, quando a cena tem uma. */
+export type SceneWallShelf = NonNullable<Scene["prateleira"]>;
 /** A cor do RGB do PC, quando a cena tem uma: `#rrggbb` ou `ambiente`. */
 export type PcRgb = NonNullable<Extract<SceneItem, { slot: "pc" }>["config"]["rgb"]>;
 

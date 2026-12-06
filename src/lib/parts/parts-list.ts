@@ -2,12 +2,13 @@ import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { cardName, displayName, officialName, productLine } from "@/lib/catalog/display";
 import { keyboardFormatSpecs, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
-import { monitorArmOf, shownMonitors } from "@/lib/scene/assembly";
+import { monitorArmOf, shownMonitors, wallShelfShown } from "@/lib/scene/assembly";
 import { LED_STRIP_PRODUCT_ID, ledStripColor, ledStripQuantity } from "@/lib/scene/led-strips";
 import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { monitorLines } from "@/lib/scene/monitors";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
 import { SLOTS } from "@/lib/scene/slots";
+import { HEX_PANEL_PRODUCT_ID, hexPanelColor, WALL_SHELF_PRODUCT_ID } from "@/lib/scene/wall-shelf";
 
 export type PartsGroupId = "pc" | "monitor" | "perifericos" | "cadeira" | "extras";
 
@@ -100,7 +101,7 @@ export function buildPartsList(scene: Scene, lookup: ProductLookup): PartsGroup[
       ],
     },
     { id: "cadeira", label: "Cadeira", entries: colorableEntry(findItem(scene, "cadeira"), "chair") },
-    { id: "extras", label: "Extras", entries: [...extraEntries(scene), ...ledStripEntries(scene, lookup)] },
+    { id: "extras", label: "Extras", entries: [...extraEntries(scene), ...decorEntries(scene, lookup)] },
   ];
   return groups
     .filter((group) => group.entries.length > 0)
@@ -245,15 +246,36 @@ function extraEntries(scene: Scene): PartEntry[] {
 }
 
 /**
- * As fitas de LED acesas, no fim dos extras: uma linha só ("3× Fita de
- * LED"), contando a da mesa e uma atrás de cada monitor desenhado, com a cor
- * que elas acendem.
+ * No fim dos extras, o que a cena põe sozinha: a prateleira e o painel
+ * hexagonal, quando aparecem na parede (com a cor da tábua e a luz do
+ * painel), e as fitas de LED acesas numa linha só ("3× Fita de LED"),
+ * contando a da mesa, uma atrás de cada monitor desenhado e a da prateleira,
+ * com a cor que elas acendem.
  */
-function ledStripEntries(scene: Scene, lookup: ProductLookup): PartEntry[] {
+function decorEntries(scene: Scene, lookup: ProductLookup): PartEntry[] {
+  const shelf = wallShelfShown(scene, lookup);
+  const entries: PartEntry[] = [];
+  if (shelf.shelf) {
+    const color = scene.prateleira?.cor;
+    entries.push({ key: "extra:prateleira", produtoId: WALL_SHELF_PRODUCT_ID, expected: "wall_shelf", quantity: 1, color });
+  }
+  const panelColor = hexPanelColor(scene);
+  if (shelf.panel && panelColor !== null) {
+    entries.push({
+      key: "extra:painel-hexagonal",
+      produtoId: HEX_PANEL_PRODUCT_ID,
+      expected: "hex_panel",
+      quantity: 1,
+      color: panelColor,
+    });
+  }
   const color = ledStripColor(scene);
-  const quantity = ledStripQuantity(scene, shownMonitors(scene, lookup).filter((monitor) => monitor.shown).length);
-  if (color === null || quantity === 0) return [];
-  return [{ key: "extra:fitas", produtoId: LED_STRIP_PRODUCT_ID, expected: "led_strip", quantity, color }];
+  const monitors = shownMonitors(scene, lookup).filter((monitor) => monitor.shown).length;
+  const quantity = ledStripQuantity(scene, monitors, shelf.strip);
+  if (color !== null && quantity > 0) {
+    entries.push({ key: "extra:fitas", produtoId: LED_STRIP_PRODUCT_ID, expected: "led_strip", quantity, color });
+  }
+  return entries;
 }
 
 /** Ids na ordem da primeira aparição, com quantas vezes aparecem. */

@@ -34,7 +34,7 @@ describe("painel da cena", () => {
     );
     const sections = labels.filter(
       (label) =>
-        !/^legend:(Modelo da mesa|Cor da estrutura|Parede|Cor da luz do quarto|Fitas de LED|Cor das fitas)$/.test(label),
+        !/^legend:(Modelo da mesa|Cor da estrutura|Parede|Cor da luz do quarto|Fitas de LED|Cor das fitas|Prateleira)$/.test(label),
     );
     expect(sections).toEqual([
       "h2:Cena",
@@ -137,16 +137,29 @@ describe("fitas de LED no painel", () => {
     );
   }
 
-  it("vem depois da cor da luz do quarto, na seção QUARTO, com os dois interruptores apagados", () => {
+  it("vem depois da cor da luz do quarto, na seção QUARTO, com os interruptores apagados", () => {
     const html = render(withMonitor());
     expect(html).toMatch(/>Quarto<\/h3>.*Cor da luz do quarto.*<legend[^>]*>Fitas de LED<\/legend>.*<\/section>/);
     const group = fieldset(html, "Fitas de LED");
-    expect(switches(group).map(({ label, checked }) => [label, checked])).toEqual([
+    const all = switches(group);
+    expect(all.map(({ label, checked }) => [label, checked])).toEqual([
       ["Sob a mesa", false],
       ["Atrás do monitor", false],
+      ["Na prateleira", false],
     ]);
-    expect(group).not.toContain("aria-disabled");
+    expect(all.slice(0, 2).map(({ attributes }) => attributes).join("")).not.toContain("aria-disabled");
     expect(html).not.toContain("Cor das fitas");
+  });
+
+  it("sem prateleira, \"Na prateleira\" fica bloqueado com o motivo; com ela, liga", () => {
+    const blocked = switches(fieldset(render(withMonitor()), "Fitas de LED"))[2];
+    expect(blocked?.attributes).toContain('aria-disabled="true"');
+    const reasonId = /aria-describedby="([^"]+)"/.exec(blocked?.attributes ?? "")?.[1];
+    const group = fieldset(render(withMonitor()), "Fitas de LED");
+    expect(group).toMatch(new RegExp(`<p id="${reasonId}"[^>]*>Sem prateleira na cena: ponha a prateleira para acender a fita na borda dela.</p>`));
+    const free = switches(fieldset(render({ ...withMonitor({ prateleira: true }), prateleira: {} }), "Fitas de LED"))[2];
+    expect(free).toMatchObject({ label: "Na prateleira", checked: true });
+    expect(free?.attributes).not.toContain("aria-disabled");
   });
 
   it("sem monitor, \"Atrás do monitor\" fica bloqueado com o motivo ligado a ele, e \"Sob a mesa\" não", () => {
@@ -172,7 +185,7 @@ describe("fitas de LED no painel", () => {
 
   it("com fita acesa, a cor das fitas segue a luz do quarto até escolher outra", () => {
     const html = render(withMonitor({ mesa: true }));
-    expect(switches(fieldset(html, "Fitas de LED")).map(({ checked }) => checked)).toEqual([true, false]);
+    expect(switches(fieldset(html, "Fitas de LED")).map(({ checked }) => checked)).toEqual([true, false, false]);
     const color = fieldset(html, "Cor das fitas");
     expect(color).toMatch(/<button type="button"[^>]*aria-pressed="true"[^>]*>Seguir a luz do quarto<\/button>/);
     expect(color).toContain('aria-label="Roxo"');
@@ -182,6 +195,44 @@ describe("fitas de LED no painel", () => {
     const color = fieldset(render(withMonitor({ monitor: true, cor: "#ff4fa8" })), "Cor das fitas");
     expect(color).toMatch(/aria-pressed="true" aria-label="Rosa"/);
     expect(color).toMatch(/aria-pressed="false"[^>]*>Seguir a luz do quarto/);
+  });
+});
+
+describe("prateleira no painel", () => {
+  /** Da legenda "Prateleira" ao fim da seção QUARTO (o grupo tem as cores dentro). */
+  function shelfGroup(scene: Scene): string {
+    const html = render(scene);
+    const start = html.indexOf(">Prateleira</legend>");
+    if (start < 0) throw new Error("sem o grupo Prateleira");
+    return html.slice(start, html.indexOf("</section>", start));
+  }
+  const withShelf = (prateleira: NonNullable<Scene["prateleira"]>): Scene => ({ ...createEmptyScene(), prateleira });
+
+  it("vem depois das fitas, com o interruptor apagado e livre numa parede vazia, sem cores nem painel", () => {
+    const html = render();
+    expect(html).toMatch(/<legend[^>]*>Fitas de LED<\/legend>.*<legend[^>]*>Prateleira<\/legend>.*<\/section>/);
+    const group = shelfGroup(createEmptyScene());
+    expect(group).toMatch(/<input type="checkbox" role="switch"\/><span[^>]*><\/span>Prateleira na parede<\/label>/);
+    expect(group).not.toContain("aria-disabled");
+    expect(group).not.toContain("Cor da prateleira");
+    expect(group).not.toContain("Painel hexagonal de LED");
+  });
+
+  it("com a prateleira, mostra a cor dela e o interruptor do painel, apagado", () => {
+    const group = shelfGroup(withShelf({}));
+    expect(group).toMatch(/role="switch" checked=""[^>]*\/><span[^>]*><\/span>Prateleira na parede/);
+    expect(group).toContain(">Cor da prateleira</legend>");
+    expect(group).toMatch(/role="switch"\/><span[^>]*><\/span>Painel hexagonal de LED/);
+    expect(group).not.toContain("Cor do painel");
+  });
+
+  it("com o painel, a cor dele segue a luz do quarto até escolher outra", () => {
+    expect(shelfGroup(withShelf({ painel: true }))).toMatch(
+      /Cor do painel<\/legend>.*aria-pressed="true"[^>]*>Seguir a luz do quarto</,
+    );
+    const own = shelfGroup(withShelf({ painel: true, cor_painel: "#ff4fa8" }));
+    expect(own).toMatch(/aria-pressed="true" aria-label="Rosa"/);
+    expect(own).toMatch(/aria-pressed="false"[^>]*>Seguir a luz do quarto/);
   });
 });
 

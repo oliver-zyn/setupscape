@@ -213,7 +213,9 @@ describe("categorias da busca por slot: casos de borda", () => {
     // fora: entram pelo suporte do monitor e pelo painel da cena.
     expect(all.has("monitor_arm")).toBe(false);
     expect(all.has("led_strip")).toBe(false);
-    expect(all.size).toBe(CATEGORY_IDS.length - internas.length - 2);
+    expect(all.has("wall_shelf")).toBe(false);
+    expect(all.has("hex_panel")).toBe(false);
+    expect(all.size).toBe(CATEGORY_IDS.length - internas.length - 4);
   });
 
   it("cada categoria devolvida é do próprio slot", () => {

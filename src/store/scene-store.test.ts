@@ -509,3 +509,28 @@ describe("store da cena: papel de parede das telas", () => {
     expect(parseScene(scene)).toEqual({ ok: true, scene });
   });
 });
+
+describe("prateleira no store", () => {
+  it("põe a prateleira, o painel e as cores, e tirar a prateleira volta à cena de antes", () => {
+    const store = createSceneStore(createEmptyScene());
+    const before = store.getState().scene;
+    store.getState().setWallShelf(true);
+    store.getState().setWallShelfColor("#1E1F24");
+    store.getState().setHexPanel(true);
+    store.getState().setHexPanelColor("#FF4FA8");
+    store.getState().setLedStrip("prateleira", true);
+    expect(store.getState().scene.prateleira).toEqual({ cor: "#1e1f24", painel: true, cor_painel: "#ff4fa8" });
+    store.getState().followRoomLightWithHexPanel();
+    store.getState().resetWallShelfColor();
+    expect(store.getState().scene.prateleira).toEqual({ painel: true });
+    store.getState().setWallShelf(false);
+    expect(store.getState().scene).toEqual(before);
+  });
+
+  it("ação inválida lança sem mudar a cena", () => {
+    const store = createSceneStore(createEmptyScene());
+    const before = store.getState().scene;
+    expect(() => store.getState().setHexPanel(true)).toThrow(SceneEditError);
+    expect(store.getState().scene).toBe(before);
+  });
+});

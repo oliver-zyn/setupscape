@@ -1,6 +1,7 @@
 import { ledStripProductIds } from "@/lib/scene/led-strips";
 import { monitorArmProductIds } from "@/lib/scene/monitor-arm";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
+import { wallShelfProductIds } from "@/lib/scene/wall-shelf";
 
 /**
  * Ids de todas as peças da cena, sem repetir: os itens, no PC as peças do
@@ -28,8 +29,9 @@ export function itemProductIds(itens: readonly SceneItem[]): string[] {
 
 /**
  * As peças que nenhuma busca mostra e a montagem usa sozinha: as do braço,
- * com monitor no braço, e a fita de LED, com alguma fita acesa.
+ * com monitor no braço, a fita de LED, com alguma fita acesa, e a prateleira
+ * e o painel hexagonal, quando a cena os pede.
  */
 export function assemblyProductIds(scene: Scene): string[] {
-  return [...monitorArmProductIds(scene), ...ledStripProductIds(scene)];
+  return [...monitorArmProductIds(scene), ...ledStripProductIds(scene), ...wallShelfProductIds(scene)];
 }

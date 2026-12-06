@@ -16,6 +16,7 @@ import {
   type PcRgb,
   type Scene,
   type SceneItem,
+  type SceneWallShelf,
 } from "./schema";
 import {
   DRAWER_SIDES,
@@ -278,9 +279,10 @@ export function removeRoomLight(scene: Scene): Scene {
 }
 
 /**
- * Liga ou apaga a fita de LED de um lugar (sob a mesa ou atrás do monitor).
- * A de trás do monitor só liga com um monitor na cena. Apagar a última tira
- * o campo, com a cor junto: a cena volta a ser como sem fitas.
+ * Liga ou apaga a fita de LED de um lugar (sob a mesa, atrás do monitor ou
+ * na borda da prateleira). A de trás do monitor só liga com um monitor na
+ * cena; a da prateleira, com a prateleira. Apagar a última tira o campo, com
+ * a cor junto: a cena volta a ser como sem fitas.
  */
 export function setLedStrip(scene: Scene, place: LedStripPlace, on: boolean): Scene {
   if (!isLedStripPlace(place)) {
@@ -296,13 +298,16 @@ export function setLedStrip(scene: Scene, place: LedStripPlace, on: boolean): Sc
   if (on && place === "monitor" && monitorItems(scene).length === 0) {
     throw new SceneEditError("a cena está sem monitor: escolha um monitor antes da fita atrás dele");
   }
+  if (on && place === "prateleira" && scene.prateleira === undefined) {
+    throw new SceneEditError("a cena está sem prateleira: ponha a prateleira antes da fita na borda dela");
+  }
   const fitas = { ...current };
   if (on) {
     fitas[place] = true;
   } else {
     delete fitas[place];
   }
-  if (fitas.mesa !== true && fitas.monitor !== true) {
+  if (fitas.mesa !== true && fitas.monitor !== true && fitas.prateleira !== true) {
     const next = { ...scene };
     delete next.fitas;
     return next;
@@ -327,6 +332,92 @@ export function followRoomLightWithStrips(scene: Scene): Scene {
   const fitas = { ...scene.fitas };
   delete fitas.cor;
   return { ...scene, fitas };
+}
+
+/**
+ * Põe ou tira a prateleira da parede de fundo. Tirar leva junto o painel
+ * hexagonal, as cores e a fita da borda dela (se era a última fita, as fitas
+ * saem da cena): a cena volta a ser como sem prateleira.
+ */
+export function setWallShelf(scene: Scene, on: boolean): Scene {
+  if (typeof on !== "boolean") {
+    throw new SceneEditError("diga se a prateleira entra (true) ou sai (false)");
+  }
+  if ((scene.prateleira !== undefined) === on) {
+    return scene;
+  }
+  if (on) {
+    return { ...scene, prateleira: {} };
+  }
+  const next = { ...scene };
+  delete next.prateleira;
+  return next.fitas?.prateleira === true ? setLedStrip(next, "prateleira", false) : next;
+}
+
+function requireWallShelf(scene: Scene): SceneWallShelf {
+  if (!scene.prateleira) {
+    throw new SceneEditError("a cena está sem prateleira: ponha a prateleira antes");
+  }
+  return scene.prateleira;
+}
+
+/** Cor da tábua da prateleira; só com a prateleira na cena. */
+export function setWallShelfColor(scene: Scene, cor: string): Scene {
+  const normalized = normalizeColor(cor);
+  const shelf = requireWallShelf(scene);
+  return normalized === shelf.cor ? scene : { ...scene, prateleira: { ...shelf, cor: normalized } };
+}
+
+/** "Cor original": a prateleira volta ao branco padrão do catálogo. */
+export function resetWallShelfColor(scene: Scene): Scene {
+  if (scene.prateleira?.cor === undefined) {
+    return scene;
+  }
+  const prateleira = { ...scene.prateleira };
+  delete prateleira.cor;
+  return { ...scene, prateleira };
+}
+
+/**
+ * Liga ou apaga o painel hexagonal sob a prateleira (só com ela na cena).
+ * Apagar tira a cor do painel junto.
+ */
+export function setHexPanel(scene: Scene, on: boolean): Scene {
+  if (typeof on !== "boolean") {
+    throw new SceneEditError("diga se o painel liga (true) ou apaga (false)");
+  }
+  if ((scene.prateleira?.painel === true) === on) {
+    return scene;
+  }
+  const shelf = requireWallShelf(scene);
+  if (on) {
+    return { ...scene, prateleira: { ...shelf, painel: true } };
+  }
+  const prateleira = { ...shelf };
+  delete prateleira.painel;
+  delete prateleira.cor_painel;
+  return { ...scene, prateleira };
+}
+
+/** Cor própria do painel hexagonal; só com o painel ligado. */
+export function setHexPanelColor(scene: Scene, cor: string): Scene {
+  const normalized = normalizeColor(cor);
+  if (scene.prateleira?.painel !== true) {
+    throw new SceneEditError("a cena está sem o painel hexagonal: ligue o painel antes de escolher a cor");
+  }
+  return normalized === scene.prateleira.cor_painel
+    ? scene
+    : { ...scene, prateleira: { ...scene.prateleira, cor_painel: normalized } };
+}
+
+/** "Seguir a luz do quarto": tira a cor própria do painel. */
+export function followRoomLightWithHexPanel(scene: Scene): Scene {
+  if (scene.prateleira?.cor_painel === undefined) {
+    return scene;
+  }
+  const prateleira = { ...scene.prateleira };
+  delete prateleira.cor_painel;
+  return { ...scene, prateleira };
 }
 
 export function setDeskColor(scene: Scene, cor: string): Scene {

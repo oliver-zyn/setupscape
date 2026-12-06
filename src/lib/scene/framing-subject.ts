@@ -67,7 +67,7 @@ function deskBox(desk: DeskModelId): SubjectBox {
 }
 
 /** A caixa da peça como a cena a desenha: espelho em X, giro em Y e, por fim, a posição. */
-function itemBox({ position, rotationY, mirrorX, body }: AssembledItem): SubjectBox {
+export function itemBox({ position, rotationY, mirrorX, body }: AssembledItem): SubjectBox {
   const { center, size } = localBoxOf(body);
   const cos = Math.cos(rotationY);
   const sin = Math.sin(rotationY);

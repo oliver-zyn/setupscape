@@ -225,6 +225,9 @@ const SHORT_SPECS: Readonly<Record<CategoryId, readonly ShortSpec[]>> = {
   monitor_arm: [],
   // A fita não tem medida própria: o comprimento é o de cada lugar na cena.
   led_strip: [],
+  // A prateleira e o painel são genéricos, sem medida a mostrar na lista.
+  wall_shelf: [],
+  hex_panel: [],
 };
 
 /**

@@ -29,10 +29,12 @@ import {
 } from "./desks";
 import { monitorItems } from "./monitors";
 import type { Scene } from "./schema";
+import { WALL_SHELF_SIZE, WALL_SHELF_SOCKETS, type ShelfPlacement } from "./wall-shelf";
 
 /**
  * Fitas de LED da cena (`fitas`), por funções puras: onde cada fita fica
- * (sob o tampo e atrás de cada monitor desenhado), o modelo `led_strip`
+ * (sob o tampo, atrás de cada monitor desenhado e sob a borda da frente da
+ * prateleira), o modelo `led_strip`
  * esticado no comprimento dela e os decalques de brilho que ela acende no
  * chão e na parede. As medidas seguem o STYLE_KIT ("Rodada 3b: fita de LED
  * e barra de luz do monitor"). Nenhuma luz nova: o brilho é o `emissive_strip`
@@ -42,9 +44,9 @@ import type { Scene } from "./schema";
 /** A peça do catálogo (`data/catalog/manual.json`) que a montagem usa, pelo id fixo. */
 export const LED_STRIP_PRODUCT_ID = "fita-de-led";
 
-export const LED_STRIP_PLACES = ["mesa", "monitor"] as const;
+export const LED_STRIP_PLACES = ["mesa", "monitor", "prateleira"] as const;
 
-/** Onde vai uma fita: sob o tampo principal ou atrás dos monitores. */
+/** Onde vai uma fita: sob o tampo principal, atrás dos monitores ou na borda da prateleira. */
 export type LedStripPlace = (typeof LED_STRIP_PLACES)[number];
 
 export function isLedStripPlace(value: unknown): value is LedStripPlace {
@@ -53,7 +55,7 @@ export function isLedStripPlace(value: unknown): value is LedStripPlace {
 
 /** Alguma fita acesa (o campo pode existir com tudo desligado, vindo de fora). */
 export function ledStripsOn(scene: Scene): boolean {
-  return scene.fitas?.mesa === true || scene.fitas?.monitor === true;
+  return scene.fitas?.mesa === true || scene.fitas?.monitor === true || scene.fitas?.prateleira === true;
 }
 
 /**
@@ -74,20 +76,37 @@ export function monitorStripWithoutMonitor(scene: Scene): boolean {
 }
 
 /**
+ * A fita da prateleira acesa numa cena sem prateleira (vinda de fora): ela
+ * fica guardada, mas não aparece.
+ */
+export function shelfStripWithoutShelf(scene: Scene): boolean {
+  return scene.fitas?.prateleira === true && scene.prateleira === undefined;
+}
+
+/**
  * A peça da fita (para o cache, a lista e o card), quando alguma fita pode
- * ser desenhada: a da mesa, ou a de trás do monitor com monitor na cena.
+ * ser desenhada: a da mesa, a de trás do monitor com monitor na cena ou a da
+ * prateleira com prateleira na cena.
  */
 export function ledStripProductIds(scene: Scene): string[] {
-  const drawable = scene.fitas?.mesa === true || (scene.fitas?.monitor === true && !monitorStripWithoutMonitor(scene));
+  const drawable =
+    scene.fitas?.mesa === true ||
+    (scene.fitas?.monitor === true && !monitorStripWithoutMonitor(scene)) ||
+    (scene.fitas?.prateleira === true && !shelfStripWithoutShelf(scene));
   return drawable ? [LED_STRIP_PRODUCT_ID] : [];
 }
 
 /**
- * Quantas fitas a cena desenha: a da mesa e uma atrás de cada monitor que
- * aparece (`shownMonitors`: o que não coube na mesa não ganha fita).
+ * Quantas fitas a cena desenha: a da mesa, uma atrás de cada monitor que
+ * aparece (`shownMonitors`: o que não coube na mesa não ganha fita) e a da
+ * prateleira, quando ela aparece (`wallShelfShown(...).strip`).
  */
-export function ledStripQuantity(scene: Scene, shownMonitorCount: number): number {
-  return (scene.fitas?.mesa === true ? 1 : 0) + (scene.fitas?.monitor === true ? shownMonitorCount : 0);
+export function ledStripQuantity(scene: Scene, shownMonitorCount: number, shelfStripShown = false): number {
+  return (
+    (scene.fitas?.mesa === true ? 1 : 0) +
+    (scene.fitas?.monitor === true ? shownMonitorCount : 0) +
+    (shelfStripShown ? 1 : 0)
+  );
 }
 
 /** Giro das fitas: ordem dos ângulos de Euler de `AssembledStrip.rotation` (Y, depois Z, depois X). */
@@ -166,6 +185,11 @@ const CURVE_RADIUS: Readonly<Partial<Record<MonitorModelId, number>>> = {
 /** Quanto a ponta da fita pode ficar afastada da carcaça curva. */
 const CURVE_MAX_GAP = 0.02;
 
+/** Fita da prateleira: até 2 cm antes de cada ponta da tábua (STYLE_KIT). */
+const SHELF_STRIP_END_INSET = 0.02;
+/** O degradê sob a prateleira: centro abaixo da face de baixo, largura além da fita e altura. */
+const SHELF_GLOW = { below: 0.12, extraWidth: 0.3, height: 0.4, weight: 0.6 } as const;
+
 /** Afastamento dos decalques: o mesmo da luz do quarto (fora das sombras de contato). */
 const WALL_GAP = 0.003;
 const FLOOR_GAP = 0.001;
@@ -177,8 +201,9 @@ const HALO_MARGIN = { x: 0.5, y: 0.45 } as const;
 
 /**
  * As fitas acesas e os decalques delas, a partir das peças já montadas (os
- * monitores no lugar final, no pé ou no braço). Sem a peça da fita no
- * cache, nada aparece, como as outras peças.
+ * monitores no lugar final, no pé ou no braço) e da prateleira desenhada
+ * (`shelf`; `null` sem ela). Sem a peça da fita no cache, nada aparece, como
+ * as outras peças.
  */
 export function assembleLedStrips(
   scene: Scene,
@@ -186,6 +211,7 @@ export function assembleLedStrips(
   items: readonly AssembledItem[],
   lookup: ProductLookup,
   manifest: ModelManifest | null,
+  shelf: ShelfPlacement | null = null,
 ): LedStripAssembly {
   const product = ledStripsOn(scene) ? productOf(lookup, LED_STRIP_PRODUCT_ID, "led_strip") : undefined;
   if (!product) {
@@ -206,6 +232,11 @@ export function assembleLedStrips(
       strips.push({ ...strip, body: body(strip.length) });
       glow.push(monitorHalo(strip, panel));
     }
+  }
+  if (scene.fitas?.prateleira === true && shelf !== null) {
+    const strip = shelfStrip(shelf);
+    strips.push({ ...strip, body: body(strip.length) });
+    glow.push(shelfGlow(strip));
   }
   return { items: strips, glow };
 }
@@ -350,6 +381,35 @@ function monitorHalo({ key, position: [x, y] }: StripPlacement, [width, height]:
     rotation: [0, 0, 0],
     size: [width + HALO_MARGIN.x, height + HALO_MARGIN.y],
     weight: 1,
+  };
+}
+
+/**
+ * No `socket_strip` da prateleira, sem giro (como sob o tampo): colada na
+ * face de baixo, perto da borda da frente, com a luz para o chão. Vai até 2
+ * cm antes de cada ponta da tábua.
+ */
+export function shelfStrip(shelf: ShelfPlacement): StripPlacement {
+  const [x, y, z] = shelf.position;
+  const [sx, sy, sz] = WALL_SHELF_SOCKETS.socket_strip;
+  const scale = shelf.width / WALL_SHELF_SIZE.width;
+  return {
+    key: "fita-prateleira",
+    place: "prateleira",
+    position: [toNanometer(x + sx * scale), toNanometer(y + sy), toNanometer(z + sz)],
+    rotation: [0, 0, 0],
+    length: clampLength(shelf.width - 2 * SHELF_STRIP_END_INSET),
+  };
+}
+
+/** O degradê na parede logo abaixo da prateleira, mais forte perto da fita. */
+function shelfGlow({ position: [x, y], length }: StripPlacement): GlowDecal {
+  return {
+    name: "brilho_fita_prateleira",
+    position: [x, toNanometer(y - SHELF_GLOW.below), BACK_Z],
+    rotation: [0, 0, 0],
+    size: [length + SHELF_GLOW.extraWidth, SHELF_GLOW.height],
+    weight: SHELF_GLOW.weight,
   };
 }
 
