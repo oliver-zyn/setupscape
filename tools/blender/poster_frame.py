@@ -36,7 +36,7 @@ importlib.reload(sk)  # pega edições do kit ao rodar de novo na mesma sessão 
 
 MODEL_ID = "poster_frame"
 # Prévia quase de frente, um pouco de cima e da direita, para a arte aparecer inteira.
-MODEL = sk.ModelSpec(MODEL_ID, "poster", preview_view=(0.45, -1.5, 0.35))
+MODEL = sk.ModelSpec(MODEL_ID, "poster", scale_axes=("x", "y"), preview_view=(0.45, -1.5, 0.35))
 
 DEFAULT_WIDTH = 0.30
 DEFAULT_HEIGHT = 0.42

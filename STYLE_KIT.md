@@ -226,7 +226,7 @@ Cada modelo do manifesto foi medido no GLB (caixa envolvente no sistema do site,
 | `headset_basic` | over-ear com ~0,18-0,20 m de largura e altura, conchas de ~9 cm | 0,191 × 0,20 × 0,159 m com o microfone, conchas de 9 cm (sem mudança) |
 | `lamp_desk` | luminária articulada de mesa com 0,40-0,50 m, base de 0,12-0,16 m | 0,45 m de altura, base de 0,14 m (sem mudança) |
 | `plant_small` | planta pequena em vaso, 0,25-0,40 m no chão | 0,241 m (0,34 m com a escala 1,4 do catálogo), vaso de 0,134 m (sem mudança) |
-| `poster_frame` | A3 (0,297 × 0,42 m) | 0,30 × 0,42 × 0,02 m (sem mudança) |
+| `poster_frame` | A3 (0,297 × 0,42 m) | 0,30 × 0,42 × 0,02 m (sem mudança; `scale_axes` `["x", "y"]`, mesma escala nos dois, 0,75 a 1,5) |
 | `room_basic` | pé-direito de 2,6-2,8 m | paredes de 2,8 m, chão de 4,0 × 4,0 m (sem mudança) |
 
 Cor padrão: o `paint_main` de monitor, teclado, mouse, headset, gabinete, GPUs, cadeira e luminária sai em corpo claro (#f1f1f1). O corpo escuro (#1e1f24) e as outras cores continuam como opção: o site aplica `params_3d.cor` e o seletor de cor. Mesa (estrutura escura), quarto (parede), planta (vaso claro) e pôster (moldura escura) mantêm as cores deles. As partes fixas continuam escuras ou de acento e contrastam com o corpo claro: teclas em cinza neutro, tela, rodas, ventoinhas, miolo da cadeira, almofadas, interior e telas de ventilação do gabinete.
@@ -491,7 +491,7 @@ Caixas no sistema do site (x, y, z), relativas à origem: `rug_fluffy` x ±0,811
 
 ### Quadros extras (T89)
 
-Sem modelo novo: os quadros extras reaproveitam o `poster_frame`. O `poster_frame.py` aceita outras medidas só como variante (`--width`, `--height`, `--depth`, com `--id` próprio, por exemplo `poster_a2` de 0,42 × 0,59); no manifesto o `poster_frame` tem `scale_axes` `[]`, então hoje o site não o escala pelo `params_3d.escala` (`resolveScale` deixa 1 nos eixos fora da lista). Para escalar no site sem variante, o `poster_frame` precisa passar a `["x", "y"]` (só a entrada do manifesto muda; o GLB fica igual) e o catálogo usar a mesma escala em x e y: a moldura de 2 cm vira 1,5 a 3 cm de 0,75 a 1,5, sem deformar a arte.
+Sem modelo novo: os quadros extras reaproveitam o `poster_frame`. O `poster_frame.py` aceita outras medidas só como variante (`--width`, `--height`, `--depth`, com `--id` próprio, por exemplo `poster_a2` de 0,42 × 0,59); no manifesto o `poster_frame` declara `scale_axes` `["x", "y"]` (gravado pelo `poster_frame.py`; o GLB não mudou), então o site pode escalá-lo pelo `params_3d.escala`, com a mesma escala em x e y (0,75 a 1,5): a moldura de 2 cm vira 1,5 a 3 cm, sem deformar a arte.
 
 ### Prévias
 

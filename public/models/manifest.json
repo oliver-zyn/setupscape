@@ -255,7 +255,10 @@
       },
       "params": {
         "color": true,
-        "scale_axes": [],
+        "scale_axes": [
+          "x",
+          "y"
+        ],
         "parts": []
       },
       "sockets": []
