@@ -196,6 +196,12 @@ CATEGORIES = (
     "headset_stand",
     "gamepad",
     "figure",
+    "rug",  # quarto vestido e apoio de pulso da rodada 3b (room_decor.py), uma por tipo
+    "stool",
+    "slat_panel",
+    "dreamcatcher",
+    "star_projector",
+    "wrist_rest",
 )
 
 # Orçamento de triângulos do STYLE_KIT. publish() recusa categoria sem limite aqui.
@@ -225,6 +231,12 @@ TRIANGLE_BUDGET = {
     "headset_stand": 700,
     "gamepad": 1500,
     "figure": 1200,
+    "rug": 400,  # quarto vestido (rodada 3b, room_decor.py)
+    "stool": 900,
+    "slat_panel": 600,
+    "dreamcatcher": 800,
+    "star_projector": 600,
+    "wrist_rest": 300,  # apoio de pulso (T90)
 }
 # Modelos com limite próprio, diferente do da categoria (STYLE_KIT). O de um modelo-base vale
 # também para as variantes dele; uma variante com limite próprio aqui usa o dela.
@@ -281,6 +293,12 @@ PLANNED_IDS = (
     "figure",
     "plant_hanging",
     "plant_shelf",
+    "rug_fluffy",  # modelos-base de room_decor.py (rodada 3b), um por --kind
+    "stool",
+    "slat_panel",
+    "dreamcatcher",
+    "star_projector",
+    "wrist_rest",
 )
 
 SNAKE_CASE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
@@ -884,6 +902,25 @@ class MeshBuilder:
             if face.normal.dot(direction) < 0.0:
                 face.normal_flip()
             face.smooth = False
+        self._merge(part, [mat])
+
+    def polygon(
+        self,
+        points: Sequence[Sequence[float]],
+        mat: bpy.types.Material | None = None,
+        facing: str = "+z",
+    ) -> None:
+        """Face plana de um polígono só (convexo ou não, sem cruzamentos) pelos pontos 3D em
+        ordem, visível do lado facing ("+z", "-y", ...): por exemplo o tampo plano de uma peça
+        de contorno irregular (tapete), que fecha uma borda feita com grid."""
+        if len(points) < 3:
+            raise ValueError("polygon precisa de pelo menos 3 pontos")
+        part = bmesh.new()
+        face = part.faces.new([part.verts.new(Vector(p)) for p in points])
+        face.normal_update()
+        if face.normal.dot(FACE_DIRECTIONS[facing]) < 0.0:
+            face.normal_flip()
+        face.smooth = False
         self._merge(part, [mat])
 
     def grid(

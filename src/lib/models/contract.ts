@@ -30,6 +30,12 @@ export const MODEL_CATEGORIES = [
   "headset_stand",
   "gamepad",
   "figure",
+  "rug",
+  "stool",
+  "slat_panel",
+  "dreamcatcher",
+  "star_projector",
+  "wrist_rest",
 ] as const;
 
 export type ModelCategory = (typeof MODEL_CATEGORIES)[number];

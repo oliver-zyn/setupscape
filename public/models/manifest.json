@@ -1091,6 +1091,122 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "rug_fluffy",
+      "file": "rug_fluffy.glb",
+      "category": "rug",
+      "triangles": 378,
+      "size_kb": 2.9,
+      "dimensions_m": {
+        "x": 1.622,
+        "y": 0.015,
+        "z": 1.122
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x",
+          "z"
+        ],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "stool",
+      "file": "stool.glb",
+      "category": "stool",
+      "triangles": 730,
+      "size_kb": 5.0,
+      "dimensions_m": {
+        "x": 0.386,
+        "y": 0.42,
+        "z": 0.386
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "slat_panel",
+      "file": "slat_panel.glb",
+      "category": "slat_panel",
+      "triangles": 310,
+      "size_kb": 2.8,
+      "dimensions_m": {
+        "x": 1.2,
+        "y": 1.0,
+        "z": 0.03
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x",
+          "y"
+        ],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "dreamcatcher",
+      "file": "dreamcatcher.glb",
+      "category": "dreamcatcher",
+      "triangles": 748,
+      "size_kb": 9.5,
+      "dimensions_m": {
+        "x": 0.25,
+        "y": 0.552,
+        "z": 0.013
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "star_projector",
+      "file": "star_projector.glb",
+      "category": "star_projector",
+      "triangles": 492,
+      "size_kb": 5.0,
+      "dimensions_m": {
+        "x": 0.11,
+        "y": 0.113,
+        "z": 0.111
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "wrist_rest",
+      "file": "wrist_rest.glb",
+      "category": "wrist_rest",
+      "triangles": 250,
+      "size_kb": 2.2,
+      "dimensions_m": {
+        "x": 0.44,
+        "y": 0.02,
+        "z": 0.08
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }
