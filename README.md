@@ -133,12 +133,22 @@ Nesta rodada entraram os teclados `keyboard_60`, `keyboard_65`, `keyboard_75` e 
 
 Na rodada 3c entraram as famílias de monitor (`monitor_27_curved`, `monitor_ultrawide_flat`, `monitor_ultrawide_curved` e `monitor_superwide_curved`, do mesmo script parametrizado `tools/blender/monitor_27_flat.py`, conferidos juntos pelo `monitor_set.py`) e os gabinetes por tipo (`case_mid_mesh`, `case_mid_glass`, `case_panoramic`, `case_compact`, `case_mini` e `case_full`, do script `tools/blender/pc_case_mid.py` com `--kind`, conferidos nas cinco mesas pelo `case_set.py`). São genéricos, sem marca, e seguem as seções "Rodada 3c" do `STYLE_KIT.md`.
 
+## Modelos de um clique
+
+O botão "Começar de um modelo" do editor aplica uma cena pronta. Há seis (Aconchegante, Gamer vermelho, Minimalista branco, Neon, Roxo sonhador e Streamer).
+
+- Cada modelo é um arquivo `data/presets/<id>.json`. O formato é o `PresetSchema`, em `src/lib/presets/schema.ts`: `id`, `nome`, `descricao`, `luz` (`dia` ou `noite`), `cena` (a cena na versão atual) e `pecas`.
+- `pecas` descreve cada peça escolhida da cena (categoria, `modelo_3d_id`, specs que contam e cor), sem faltar nem sobrar nenhuma. É o que permite achar a peça equivalente: se o id sair do catálogo, `findEquivalent` (`src/lib/presets/equivalent.ts`) escolhe, de forma determinística, a peça de mesma categoria e modelo 3D com as specs mais próximas; sem equivalente, a peça sai e o resto da cena fica.
+- Para criar um novo: copie um arquivo de `data/presets/`, importe-o em `src/lib/presets/presets.ts` (na ordem da lista), troque `id`, `nome` (sem marca), `descricao`, a cena e as `pecas`, e rode `npx vitest run src/lib/presets/presets.test.ts`.
+- O teste confere que são seis, com ids e nomes únicos e sem marca; que toda peça existe no catálogo e bate com a descrição; que o modelo "abre e cabe" (monitores na mesa, retrato só onde pode, apoio de pulso e gabinete sem recusa); e que a cena fica abaixo do orçamento de triângulos.
+- O código fica em `src/lib/presets`: `presets.ts` lista os arquivos, `equivalent.ts` troca as peças que saíram do catálogo e `presets.server.ts` resolve os modelos com o catálogo no servidor.
+
 ## Cenas salvas e compatibilidade
 
 Toda cena vinda de fora (link público, "Montar o meu", o que vai ser gravado) passa pelo `parseScene`, em `src/lib/scene/schema.ts`.
 
 - A cena atual tem `versao: 3`: até dois monitores, cada um com `orientacao` (`paisagem` ou `retrato`) e `suporte` opcional (`pe` ou `braco`; sem o campo, pé), e até 16 extras, cada um com `superficie` opcional (`mesa`, `chao` ou `parede`; sem o campo, a da categoria). O editor ainda põe no máximo 3 extras, um por superfície (`SLOTS`); o limite do schema fica em `SCENE_SLOT_LIMITS`, em `src/lib/scene/slots.ts`.
-- As versões antigas são migradas ao ler, em `src/lib/scene/migrate.ts`: a 1 (um item de monitor com `quantidade` 1 ou 2) vira 2 (`quantidade: 2` vira dois monitores iguais em paisagem) e a 2 vira 3 só trocando a versão. A migração nunca grava `suporte` nem `superficie`: cena antiga abre com pé e com os extras onde estavam. Cada versão tem o próprio schema estrito (`SceneV1Schema`, `SceneV2Schema`, `SceneSchema`), e a v2 continua recusando os campos da v3.
+- As versões antigas são migradas ao ler, em `src/lib/scene/migrate.ts`: a 1 (um item de monitor com `quantidade` 1 ou 2) vira 2 (`quantidade: 2` vira dois monitores iguais em paisagem) e a 2 vira 3 só trocando a versão. A migração v1→v2→v3 nunca grava `suporte`, `superficie` nem os campos novos da v3 (`ambiente`, `papel_de_parede`, `fitas`, `prateleira`, `decoracao`, `barra_luz`, `posicao` e `config.rgb` do PC, `gaveteiro`, `desenho` do tapete e `apoio_pulso`), todos opcionais: setups e links antigos abrem iguais, com pé, sem luz ambiente e sem os itens novos. Cada versão tem o próprio schema estrito (`SceneV1Schema`, `SceneV2Schema`, `SceneSchema`), e a v2 continua recusando os campos da v3.
 - A cor da parede fica gravada em cada cena (`quarto.cor_parede`, obrigatória ao ler). Cenas novas abrem com a parede `#41485d`; as salvas, inclusive v1, abrem com a cor que guardaram.
 - Ler não regrava: abrir um link ou copiar uma cena antiga não muda o arquivo. Salvar grava sempre a versão atual (3). No adaptador em arquivo, cada gravação reescreve o `setups.json` inteiro, então, depois de qualquer salvamento, os registros antigos que estavam lá também ficam na versão atual e abrem igual.
 - Links antigos continuam abrindo, com as peças nos mesmos lugares. O `src/lib/scene/v1-compat.test.ts` compara a montagem de 165 cenas v1 com a que foi guardada antes do schema 2; o e2e abre a `/s/Vitrine001`, gravada na v1. Só mudam, de propósito, os pares de monitores de 49" (32:9), cuja tela entrava na parede da esquerda.
@@ -180,6 +190,15 @@ A cena tem três níveis de qualidade, definidos em `src/lib/scene/quality.ts`:
 | Densidade de pixels máxima | 2 | 1,75 | 1,5 |
 | Vidro fosco do site | sim | sim | não (`--glass-filter: none` no `<html>`) |
 
+**Orçamento de luz.** Além da luz principal, a cena tem no máximo 4 luzes dinâmicas: o brilho das telas, do RGB e do LED (pontuais) e o spot da barra de luz, sempre montado, com intensidade zero quando a barra não está na cena. Só a luz principal faz sombra. O resto do brilho vem dos materiais `emissive_*`, do bloom e de decalques aditivos. O teste `src/components/scene/light-budget.test.ts` conta as luzes no código; o `src/lib/scene/light-bar.test.ts` cobre o teto de intensidade da barra.
+
+O que cada nível tira das novidades:
+
+- **Baixa:** sem bloom, sem estrelas e sem decalques de brilho (só a tinta das luzes).
+- **Média:** com bloom e decalques, sem estrelas (o projetor de estrelas só as desenha na Alta).
+- **Alta:** tudo. As estrelas só aparecem à noite, com o projetor na cena, e redesenham a 12 quadros por segundo (`SceneStars.tsx`).
+- Com `prefers-reduced-motion`, nada cintila: as estrelas ficam paradas.
+
 Alguns pontos valem para todos os níveis:
 
 - A cena só desenha quando algo pede (`frameloop="demand"`).
@@ -200,16 +219,18 @@ O que o navegador não informa não pesa na escolha. `prefers-reduced-motion` n�
 
 **Queda para a Baixa.** Se o navegador não desenha em alvos de ponto flutuante, a cena cai para a Baixa ao criar o canvas. Se a cena lança um erro ao montar com efeitos ligados (WebGL ou criação do compositor), o `SceneErrorBoundary` cai para a Baixa e monta a cena de novo. Só se a cena falhar também na Baixa aparece o aviso. Um erro dentro do laço de desenho (`useFrame`, `composer.render`) não chega ao boundary, porque o R3F roda o laço fora do React. A queda vale até a pessoa escolher outro nível no seletor.
 
-**Números medidos.** Medidos em `/s/Vitrine002` com 846 × 718 px de canvas e densidade 1, durante a troca de vista. O navegador era o Chrome headless com SwiftShader, que desenha na CPU. Os números só servem para comparar os níveis entre si e não representam uma GPU real.
+**Números medidos.** Medidos na rodada 3b com o modelo "Roxo sonhador" (dois monitores, prateleira com painel, fitas, barra de luz, quarto vestido e seis extras; cerca de 13 mil triângulos, perto do Streamer, o mais pesado dos seis com 13,6 mil) no editor, com 1280 × 800 px de canvas e densidade 1, durante a troca de vista. O navegador era o Chrome headless com SwiftShader, que desenha na CPU. Os números só servem para comparar os níveis entre si e não representam uma GPU real. O script fica em `RELATORIO_RODADA3B/perf.mjs` (local): ele conta as draw calls e os triângulos de cada quadro e espera a GPU lendo 1 pixel (`finish()` não espera no Chrome).
 
-| Nível | Luz | Draw calls por quadro | Tempo de quadro (mediana, esperando a GPU) |
-| --- | --- | --- | --- |
-| Alta | dia | 79 | 676 ms |
-| Alta | noite | 79 | 637 ms |
-| Média | dia | 62 | 243 ms |
-| Média | noite | 62 | 254 ms |
-| Baixa | dia | 49 | 104 ms |
-| Baixa | noite | 49 | 115 ms |
+| Nível | Luz | Draw calls por quadro | Triângulos por quadro | Tempo de quadro (mediana, esperando a GPU) | Quadros por segundo com a cena parada |
+| --- | --- | --- | --- | --- | --- |
+| Alta | noite | 166 | 13.208 | 851 ms | 1,4 (estrelas) |
+| Alta | dia | 164 | 13.208 | 817 ms | 0 |
+| Média | noite | 134 | 13.116 | 322 ms | 0 |
+| Média | dia | 134 | 13.116 | 339 ms | 0 |
+| Baixa | noite | 110 | 13.079 | 129 ms | 0 |
+| Baixa | dia | 110 | 13.079 | 127 ms | 0 |
+
+Na Alta à noite, as estrelas pedem um quadro a cada 1/12 s, então a cena parada continua desenhando: no SwiftShader isso ocupa a CPU o tempo todo (1,4 quadros por segundo, limitado pelo custo do quadro); numa GPU real são 12 quadros por segundo. Por isso o automático nunca escolhe a Alta num renderer em software. Nos outros casos, a cena parada não desenha nada.
 
 **Como medir num aparelho real.**
 
@@ -265,7 +286,8 @@ npx playwright test --project=desktop   # um projeto só
 | `src/components/parts` | Lista das peças escolhidas |
 | `src/components/auth` | Conta no cabeçalho, diálogo de login, formulários de entrar e sair, e-mail mascarado |
 | `src/components/ui` | Cabeçalho, wordmark, botões, pílulas segmentadas, rodapé com a atribuição, botão do tema e utilidades de interface |
-| `src/lib/scene` | Schema Zod da cena e migração da v1, mesas e encaixes, montagem da cena a partir das peças, luz e níveis de qualidade |
+| `src/lib/scene` | Schema Zod da cena e migração v1→v2→v3, mesas e encaixes, montagem da cena a partir das peças, luz e níveis de qualidade |
+| `src/lib/presets` | Modelos de um clique: `PresetSchema`, leitura dos arquivos e peça equivalente |
 | `src/lib/scene/fixtures` | Montagens de 165 cenas da versão 1, guardadas antes do schema 2 para o teste de compatibilidade |
 | `src/lib/catalog` | Tipos, importação, formato do teclado, tipo da cadeira, classe do monitor, tipo do gabinete, auditoria e `CatalogRepository`; em `display/`, nome curto, nome legível sem código de fabricante e grupos do catálogo |
 | `src/lib/setups` | `SetupRepository`, slugs, título, expiração, origem pública dos links e cookie de edição |
@@ -278,6 +300,7 @@ npx playwright test --project=desktop   # um projeto só
 | `src/store` | Estado no navegador (Zustand): a cena e as preferências de luz e qualidade |
 | `scripts` | Scripts de linha de comando (importação do catálogo, auditoria do catálogo, varreduras de teclados, cadeiras, monitores e gabinetes, limpeza, vitrines do e2e) |
 | `e2e` | Testes de ponta a ponta (Playwright) e as vitrines que eles abrem |
+| `data/presets` | Seis modelos de um clique em JSON, um arquivo por modelo |
 | `data/catalog` | Catálogo de peças em JSON e, em `licenca/`, a cópia da licença da base |
 | `public/models` | Modelos GLB e o manifesto |
 | `tools/blender` | Scripts Python que geram os modelos |

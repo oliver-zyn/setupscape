@@ -4,7 +4,7 @@ A especificação do produto está em `planejamento.md`. Leia inteira antes de c
 
 ## Escopo desta rodada (rodada 3b)
 
-Estado em 05/12/2026: rodada 3b em andamento (T79 a T92, backlog em `BACKLOG_RODADA3B.md`). As rodadas 3a e 3c foram entregues (relatórios em `RELATORIO_RODADA3A.md` e `RELATORIO_RODADA3C.md`). A 3b usa as famílias de gabinete e de monitor da 3c (`case_*`, `monitor_*_curved`, `monitor_ultrawide_*`, `monitor_superwide_curved`). As regras de design (tokens de `docs/UI_DIRECTION.md`, fontes locais, sem biblioteca de componentes, acessibilidade) continuam valendo.
+Estado em 06/12/2026: rodada 3b entregue (T79 a T92, backlog em `BACKLOG_RODADA3B.md`, relatório em `RELATORIO_RODADA3B.md`). As rodadas 3a e 3c também foram entregues (relatórios em `RELATORIO_RODADA3A.md` e `RELATORIO_RODADA3C.md`). A 3b usa as famílias de gabinete e de monitor da 3c (`case_*`, `monitor_*_curved`, `monitor_ultrawide_*`, `monitor_superwide_curved`). As regras de design (tokens de `docs/UI_DIRECTION.md`, fontes locais, sem biblioteca de componentes, acessibilidade) continuam valendo.
 
 A rodada 3b é de conteúdo e clima: levar a cena ao nível da foto de referência (`docs/referencias/dream-setup-roxo.png`, só inspiração interna; se o arquivo não estiver no projeto, seguir pela descrição do `BACKLOG_RODADA3B.md`). As tarefas estão no `BACKLOG.md`. Por decisão do dono, a T82 (braço de monitor) vem primeiro, junto com o schema v3; depois segue a ordem do `BACKLOG_RODADA3B.md` (T79, T80, T88, T83 a T87, T89, T90, T81, T91 e T92 por último):
 
