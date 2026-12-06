@@ -216,7 +216,9 @@ describe("categorias da busca por slot: casos de borda", () => {
     expect(all.has("rug")).toBe(false);
     expect(all.has("stool")).toBe(false);
     expect(all.has("slat_panel")).toBe(false);
-    expect(all.size).toBe(CATEGORY_IDS.length - internas.length - 7);
+    // O apoio de pulso entra pelo interruptor do teclado.
+    expect(all.has("wrist_rest")).toBe(false);
+    expect(all.size).toBe(CATEGORY_IDS.length - internas.length - 8);
   });
 
   it("cada categoria devolvida é do próprio slot", () => {

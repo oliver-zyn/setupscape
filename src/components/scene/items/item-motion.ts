@@ -2,6 +2,7 @@ import type { Vec3 } from "@/lib/scene/anchors";
 import type { AssembledItem, ItemBody } from "@/lib/scene/assembly";
 import type { Scene } from "@/lib/scene/schema";
 import type { SlotId } from "@/lib/scene/slots";
+import { WRIST_REST_KEY } from "@/lib/scene/wrist-rest";
 import { easeInOut, springStep } from "../motion";
 
 /**
@@ -37,7 +38,7 @@ export type ProductOfItem = (item: AssembledItem) => string | undefined;
  */
 export function productOfScene(scene: Scene): ProductOfItem {
   return (item) => {
-    if (item.slot === "extra") {
+    if (item.slot === "extra" || item.key === WRIST_REST_KEY) {
       return undefined;
     }
     const sameSlot = scene.itens.filter((sceneItem) => sceneItem.slot === item.slot);

@@ -73,6 +73,14 @@ export const MONITOR_WALLPAPERS = ["floresta", "galaxia", "abstrato", "escuro", 
 export type MonitorWallpaper = (typeof MONITOR_WALLPAPERS)[number];
 
 /**
+ * Desenho gerado em código na face de cima do tapete (desk mat ou mousepad),
+ * na ordem do painel. Sem o campo, ou com "liso", o tapete de sempre, numa cor só.
+ */
+export const DESKMAT_PATTERNS = ["liso", "lua_estrelas", "geometrico"] as const;
+
+export type DeskmatPattern = (typeof DESKMAT_PATTERNS)[number];
+
+/**
  * Superfície gravada num extra (`superficie`), na ordem em que o marcador
  * "Adicionar extra" as visita. Sem o campo, vale a padrão da categoria
  * (`EXTRA_PLACEMENTS` de `edit.ts`). A prateleira só existe na versão 3.

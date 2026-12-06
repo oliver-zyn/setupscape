@@ -522,6 +522,16 @@
       "fonte": "manual"
     },
     {
+      "id": "apoio-de-pulso",
+      "categoria": "wrist_rest",
+      "nome": "Apoio de pulso",
+      "marca": "Genérica",
+      "specs": { "tipo": "almofada" },
+      "modelo_3d_id": "wrist_rest",
+      "params_3d": { "cor": "#2b2d36" },
+      "fonte": "manual"
+    },
+    {
       "id": "quadro-a4-moldura-madeira",
       "categoria": "poster",
       "nome": "Quadro A4 com moldura de madeira",

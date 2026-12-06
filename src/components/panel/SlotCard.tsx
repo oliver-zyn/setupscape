@@ -10,11 +10,13 @@ import type { SceneItem } from "@/lib/scene/schema";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ChoiceCard } from "./ChoiceCard";
 import { ColorPicker } from "./ColorPicker";
+import { DeskmatPatternPicker } from "./DeskmatPatternPicker";
 import { DeskmatSizePicker } from "./DeskmatSizePicker";
 import { KeyboardFormatPicker } from "./KeyboardFormatPicker";
 import { MonitorCards } from "./MonitorCards";
 import { PcPositionPicker } from "./PcPositionPicker";
 import { PcRgbPicker } from "./PcRgbPicker";
+import { WristRestControls } from "./WristRestControls";
 
 interface SlotCardProps {
   slot: MainSlotId;
@@ -80,8 +82,9 @@ interface SlotOptionsProps {
 }
 
 /**
- * Ajustes do item: tamanho no tapete, formato no teclado, posição do
- * gabinete e cor do RGB no PC e cor nos que aceitam (no PC, a do gabinete).
+ * Ajustes do item: tamanho e desenho no tapete, formato e apoio de pulso
+ * no teclado, posição do gabinete e cor do RGB no PC e cor nos que aceitam
+ * (no PC, a do gabinete).
  * As peças de dentro do PC têm cartões próprios (`PcConfig`).
  */
 function SlotOptions({ item, product, name }: SlotOptionsProps) {
@@ -118,13 +121,15 @@ function SlotOptions({ item, product, name }: SlotOptionsProps) {
           <>
             <KeyboardFormatPicker formato={item.formato} product={product} />
             {color}
+            <WristRestControls />
           </>
         );
       }
-      return slot === "tapete" ? (
+      return item.slot === "tapete" ? (
         <>
           <DeskmatSizePicker current={product} />
           {color}
+          <DeskmatPatternPicker value={item.desenho} color={item.cor} product={product} />
         </>
       ) : (
         color

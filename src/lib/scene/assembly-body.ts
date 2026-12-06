@@ -15,6 +15,7 @@ import {
 import { resolveModel, scaleOnBase } from "@/lib/models/substitute";
 import type { SlotAnchor, Vec3 } from "./anchors";
 import type { Scene, SceneItem } from "./schema";
+import type { DeskmatPatternSpec } from "./deskmat-pattern";
 import type { MonitorWallpaper, SlotId } from "./slots";
 
 /** Peça já carregada pelo id; `undefined` enquanto não chega do catálogo. */
@@ -54,7 +55,15 @@ export interface ModelBody {
   pose?: ModelPose;
   /** Monitor com papel de parede: o tema e a proporção da tela em paisagem. Sem ele, a tela padrão. */
   wallpaper?: ScreenWallpaper;
+  /** Tapete com desenho: o tema e a face de cima em metros. Sem ele, liso. */
+  deskmatPattern?: DeskmatSurface;
 }
+
+/**
+ * O desenho na face de cima do tapete (`deskmatPattern`). Sem `color`, a
+ * base é a cor do `paint_main` do GLB.
+ */
+export type DeskmatSurface = Omit<DeskmatPatternSpec, "color"> & { color: string | undefined };
 
 /** O papel de parede de uma tela: o tema e a proporção dela (`screenAspectOf`). */
 export interface ScreenWallpaper {
@@ -138,6 +147,8 @@ const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
   slat_panel: [1.2, 1, 0.03],
   dreamcatcher: centerAndSize(ACCESSORY_BOXES.dreamcatcher).size,
   star_projector: centerAndSize(ACCESSORY_BOXES.star_projector).size,
+  // O apoio de pulso, na medida do modelo (a montagem estreita em x para o teclado).
+  wrist_rest: [0.44, 0.02, 0.08],
 };
 
 /**

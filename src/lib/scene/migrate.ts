@@ -31,12 +31,13 @@ export function migrateSceneV1(scene: SceneV1): SceneV2 {
 /**
  * Da versão 2 para a 3: só a versão muda. Os campos que a 3 trouxe
  * (`suporte` no monitor, `posicao` e `config.rgb` no PC, `superficie` no
- * extra, `gaveteiro` na mesa, `ambiente`, `fitas`, `prateleira` e
- * `decoracao` na cena) são opcionais e a migração nunca os escreve: sem
- * eles, o monitor fica no pé, o gabinete no automático com o RGB azul
- * padrão, cada extra na superfície da categoria, o gaveteiro à esquerda e o
- * quarto sem luz colorida, sem fitas de LED, sem prateleira e sem tapete,
- * banquinho e painel ripado, como na versão 2.
+ * extra, `gaveteiro` na mesa, `desenho` no tapete, `apoio_pulso` no
+ * teclado, `ambiente`, `fitas`, `prateleira` e `decoracao` na cena) são
+ * opcionais e a migração nunca os escreve: sem eles, o monitor fica no pé,
+ * o gabinete no automático com o RGB azul padrão, cada extra na superfície
+ * da categoria, o gaveteiro à esquerda, o tapete liso, o teclado sem apoio
+ * de pulso e o quarto sem luz colorida, sem fitas de LED, sem prateleira e
+ * sem tapete, banquinho e painel ripado, como na versão 2.
  */
 export function migrateSceneV2(scene: SceneV2): Scene {
   return { ...scene, versao: 3 };

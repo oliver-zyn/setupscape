@@ -9,6 +9,7 @@ import type { LedStripPlace } from "@/lib/scene/led-strips";
 import { allowsPortrait, type MonitorIndex } from "@/lib/scene/monitors";
 import type { PcRgb, RoomDecorPiece, Scene } from "@/lib/scene/schema";
 import type {
+  DeskmatPattern,
   DrawerSide,
   MonitorOrientation,
   MonitorStand,
@@ -97,6 +98,14 @@ export interface SceneStoreActions {
   setDeskmatSize(product: PublicProduct): void;
   /** Formato do teclado; `null` volta ao "Auto" (o que o catálogo inferiu). */
   setKeyboardFormat(formato: KeyboardFormat | null): void;
+  /** Liga ou tira o apoio de pulso do teclado. */
+  setWristRest(on: boolean): void;
+  /** Cor do apoio de pulso (só com ele ligado). */
+  setWristRestColor(cor: string): void;
+  /** O apoio de pulso volta à cor do catálogo. */
+  resetWristRestColor(): void;
+  /** Desenho na face de cima do tapete; "liso" volta ao tapete numa cor só. */
+  setDeskmatPattern(desenho: DeskmatPattern): void;
   setPcPart(key: edit.PcPartKey, produtoId: string | null): void;
   setPcPosition(posicao: PcPosition | null): void;
   /** Cor do RGB do PC: `#rrggbb`, `ambiente` (segue a luz do quarto) ou `null` (o azul padrão). */
@@ -201,6 +210,10 @@ export function createSceneStore(
       setDeskmatSize: (product) =>
         changeWith(product, (scene) => edit.setDeskmatSize(scene, product.id)),
       setKeyboardFormat: (formato) => change((scene) => edit.setKeyboardFormat(scene, formato)),
+      setWristRest: (on) => change((scene) => edit.setWristRest(scene, on)),
+      setWristRestColor: (cor) => change((scene) => edit.setWristRestColor(scene, cor)),
+      resetWristRestColor: () => change(edit.resetWristRestColor),
+      setDeskmatPattern: (desenho) => change((scene) => edit.setDeskmatPattern(scene, desenho)),
       setPcPart: (key, produtoId) => change((scene) => edit.setPcPart(scene, key, produtoId)),
       setPcPosition: (posicao) => change((scene) => edit.setPcPosition(scene, posicao)),
       setPcRgb: (rgb) => change((scene) => edit.setPcRgb(scene, rgb)),

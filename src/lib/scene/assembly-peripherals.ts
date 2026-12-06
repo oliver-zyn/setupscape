@@ -19,6 +19,8 @@ import {
 } from "./assembly-body";
 import type { TopRect } from "./desks";
 import type { Scene } from "./schema";
+import type { DeskmatPattern } from "./slots";
+import { placeWristRest, WRIST_REST_KEY, wristRestBody, type WristRestLayout } from "./wrist-rest";
 
 /**
  * Folga entre a borda direita do teclado e a esquerda do mouse: a do teclado
@@ -44,10 +46,12 @@ const EPSILON = 1e-9;
 export type PeripheralSockets = Pick<DeskAnchors, "keyboard" | "mouse" | "deskmat" | "top">;
 
 export interface AssembledPeripherals {
-  /** Teclado, mouse e tapete, os que estiverem na cena e carregados. */
+  /** Teclado (e o apoio de pulso dele), mouse e tapete, os que estiverem na cena e carregados. */
   items: AssembledItem[];
   /** Onde cada um está ou entraria (o mouse ao lado do teclado desenhado). */
   anchors: { teclado: SlotAnchor; mouse: SlotAnchor; tapete: SlotAnchor };
+  /** Onde o apoio de pulso fica ou caberia (pedido ou não), ou por que não cabe. */
+  wristRest: WristRestLayout;
 }
 
 /**
@@ -63,7 +67,8 @@ export function assemblePeripherals(
   sockets: PeripheralSockets,
   caseArea: TopRect | null = null,
 ): AssembledPeripherals {
-  const keyboard = bodyOf(findItem(scene, "teclado"), "keyboard", lookup, manifest);
+  const keyboardItem = findItem(scene, "teclado");
+  const keyboard = bodyOf(keyboardItem, "keyboard", lookup, manifest);
   const mouse = bodyOf(findItem(scene, "mouse"), "mouse", lookup, manifest);
   const deskmat = bodyOf(findItem(scene, "tapete"), "deskmat", lookup, manifest);
   // Sem mouse, o marcador aponta onde o mouse-base entraria.
@@ -72,13 +77,20 @@ export function assemblePeripherals(
   const deskmatAt = deskmat
     ? deskmatAnchor(sockets, sizeOf(deskmat), mouseAt, { mouseWidth: mouseSize[0], caseArea })
     : sockets.deskmat;
+  const wristRest = placeWristRest(keyboard ? sockets.keyboard : null, keyboard ? sizeOf(keyboard) : null, sockets.top);
+  const wristRestDrawn =
+    keyboardItem && wristRest.blocker === null ? wristRestBody(keyboardItem, wristRest.scaleX, lookup, manifest) : null;
   return {
     items: [
       ...(keyboard ? [placed("teclado", "teclado", sockets.keyboard, keyboard)] : []),
+      ...(wristRestDrawn && wristRest.blocker === null
+        ? [placed(WRIST_REST_KEY, "teclado", { ...sockets.keyboard, position: wristRest.position }, wristRestDrawn)]
+        : []),
       ...(mouse ? [placed("mouse", "mouse", mouseAt, mouse)] : []),
       ...(deskmat ? [placed("tapete", "tapete", deskmatAt, deskmat)] : []),
     ],
     anchors: { teclado: sockets.keyboard, mouse: mouseAt, tapete: deskmatAt },
+    wristRest,
   };
 }
 
@@ -263,5 +275,19 @@ function bodyOf(
     item.slot === "teclado"
       ? keyboardInFormat(product, item.formato)
       : { modelId: product.modelo_3d_id, params: product.params_3d };
-  return resolveBody(categoria, modelId, withColor(params, item.cor), manifest);
+  const body = resolveBody(categoria, modelId, withColor(params, item.cor), manifest);
+  return item.slot === "tapete" ? withDeskmatPattern(body, item.desenho) : body;
+}
+
+/**
+ * O desenho escolhido na face de cima do tapete, nas medidas reais dele (já
+ * escaladas, para o desenho não esticar). Liso (ou sem o campo) e a caixa
+ * genérica ficam como estão.
+ */
+export function withDeskmatPattern(body: ItemBody, desenho: DeskmatPattern | undefined): ItemBody {
+  if (body.kind !== "model" || desenho === undefined || desenho === "liso") {
+    return body;
+  }
+  const [width, , depth] = sizeOf(body);
+  return { ...body, deskmatPattern: { theme: desenho, color: body.color, width, depth } };
 }

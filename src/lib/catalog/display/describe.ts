@@ -61,6 +61,7 @@ const MANUAL_CATEGORIES: ReadonlySet<CategoryId> = new Set([
   "slat_panel",
   "dreamcatcher",
   "star_projector",
+  "wrist_rest",
 ]);
 
 /** Categorias cujo nome sem modelo só repete a linha de características. */
@@ -68,8 +69,8 @@ const DESCRIBED_BY_SPECS: ReadonlySet<CategoryId> = new Set(["monitor", "pc_case
 
 /**
  * Itens feitos à mão (tapete, luminária, planta, pôster, braço do monitor,
- * fita de LED, prateleira, painel hexagonal, os acessórios e o quarto
- * vestido): o nome já é curto e descritivo.
+ * fita de LED, prateleira, painel hexagonal, os acessórios, o quarto
+ * vestido e o apoio de pulso): o nome já é curto e descritivo.
  */
 export function isHandmade(categoria: CategoryId): boolean {
   return MANUAL_CATEGORIES.has(categoria);

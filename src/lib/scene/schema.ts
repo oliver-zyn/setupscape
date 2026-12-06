@@ -3,6 +3,7 @@ import ptBR from "zod/v4/locales/pt-BR.js";
 import { KEYBOARD_FORMATS } from "../models/keyboard-layouts";
 import { migrateSceneV1, migrateSceneV2, V1_MONITOR_QUANTITIES } from "./migrate";
 import {
+  DESKMAT_PATTERNS,
   DRAWER_SIDES,
   MAX_SCENE_ITEMS,
   MONITOR_ORIENTATIONS,
@@ -184,10 +185,11 @@ function colorableItemSchema<S extends Exclude<SlotId, "pc" | "monitor">>(
 }
 
 /**
- * O teclado, com o formato escolhido no painel. Sem `formato`, vale o que o
- * catálogo inferiu da peça ("Auto"), como nas cenas gravadas antes do campo.
+ * Versão 2: o teclado com o formato escolhido no painel, ainda sem o apoio
+ * de pulso. Sem `formato`, vale o que o catálogo inferiu da peça ("Auto"),
+ * como nas cenas gravadas antes do campo.
  */
-const KeyboardItemSchema = z.strictObject({
+const KeyboardItemV2Schema = z.strictObject({
   slot: z.literal("teclado"),
   produto_id: ProductIdSchema,
   cor: ColorSchema.optional(),
@@ -196,8 +198,34 @@ const KeyboardItemSchema = z.strictObject({
     .optional(),
 });
 
+/**
+ * Apoio de pulso na frente do teclado (versão 3, opcional): a presença põe o
+ * apoio na cena; `cor` é a dele (sem ela, a do catálogo).
+ */
+const WristRestSchema = z.strictObject({
+  cor: ColorSchema.optional(),
+});
+
+/** O teclado. Sem `apoio_pulso`, sem apoio, como nas cenas gravadas antes do campo. */
+const KeyboardItemSchema = KeyboardItemV2Schema.extend({
+  apoio_pulso: WristRestSchema.optional(),
+});
+
 /** Versão 1: o teclado ainda não tinha formato. */
 const KeyboardItemV1Schema = colorableItemSchema("teclado");
+
+/** Versões 1 e 2: o tapete ainda não tinha desenho. */
+const DeskmatItemV2Schema = colorableItemSchema("tapete");
+
+/**
+ * O tapete (desk mat ou mousepad). Sem `desenho`, liso, numa cor só, como nas
+ * cenas gravadas antes do campo.
+ */
+const DeskmatItemSchema = DeskmatItemV2Schema.extend({
+  desenho: z
+    .enum(DESKMAT_PATTERNS, `desenho do tapete inválido: use ${orList(DESKMAT_PATTERNS)}`)
+    .optional(),
+});
 
 /** Versão 2: o extra ia sempre na superfície da categoria. */
 const ExtraItemV2Schema = colorableItemSchema("extra");
@@ -218,7 +246,11 @@ type MonitorSchema =
   | typeof MonitorItemSchema
   | typeof MonitorItemV2Schema
   | typeof MonitorItemV1Schema;
-type KeyboardSchema = typeof KeyboardItemSchema | typeof KeyboardItemV1Schema;
+type KeyboardSchema =
+  | typeof KeyboardItemSchema
+  | typeof KeyboardItemV2Schema
+  | typeof KeyboardItemV1Schema;
+type DeskmatSchema = typeof DeskmatItemSchema | typeof DeskmatItemV2Schema;
 type ExtraSchema = typeof ExtraItemSchema | typeof ExtraItemV2Schema;
 
 /** Os itens que mudam de formato entre as versões da cena. */
@@ -226,11 +258,13 @@ interface VersionedItemSchemas<
   P extends PcSchema,
   M extends MonitorSchema,
   K extends KeyboardSchema,
+  D extends DeskmatSchema,
   E extends ExtraSchema,
 > {
   pc: P;
   monitor: M;
   keyboard: K;
+  deskmat: D;
   extra: E;
 }
 
@@ -238,8 +272,9 @@ function sceneItemSchema<
   P extends PcSchema,
   M extends MonitorSchema,
   K extends KeyboardSchema,
+  D extends DeskmatSchema,
   E extends ExtraSchema,
->({ pc, monitor, keyboard, extra }: VersionedItemSchemas<P, M, K, E>) {
+>({ pc, monitor, keyboard, deskmat, extra }: VersionedItemSchemas<P, M, K, D, E>) {
   return z.discriminatedUnion(
     "slot",
     [
@@ -247,7 +282,7 @@ function sceneItemSchema<
       monitor,
       keyboard,
       colorableItemSchema("mouse"),
-      colorableItemSchema("tapete"),
+      deskmat,
       colorableItemSchema("cadeira"),
       extra,
     ],
@@ -265,8 +300,9 @@ function sceneItemsSchema<
   P extends PcSchema,
   M extends MonitorSchema,
   K extends KeyboardSchema,
+  D extends DeskmatSchema,
   E extends ExtraSchema,
->(schemas: VersionedItemSchemas<P, M, K, E>, limits: SlotLimits, maxItems: number) {
+>(schemas: VersionedItemSchemas<P, M, K, D, E>, limits: SlotLimits, maxItems: number) {
   return z
     .array(sceneItemSchema(schemas))
     .max(maxItems, tooManyItemsMessage(maxItems))
@@ -393,8 +429,9 @@ const DecoracaoSchema = z.strictObject({
  * A cena da versão atual, a que o site grava. Até 16 extras (vários por
  * superfície, `SCENE_SLOT_LIMITS`), mas o editor põe no máximo
  * `SLOTS.extra.maxItems`. A luz do quarto (`ambiente`), as fitas de LED
- * (`fitas`), a prateleira (`prateleira`) e o quarto vestido (`decoracao`)
- * são opcionais: nem a cena nova nem a migração os escrevem.
+ * (`fitas`), a prateleira (`prateleira`), o quarto vestido (`decoracao`), o
+ * desenho do tapete (`desenho`) e o apoio de pulso do teclado
+ * (`apoio_pulso`) são opcionais: nem a cena nova nem a migração os escrevem.
  */
 export const SceneSchema = z.strictObject({
   versao: z.literal(SCENE_VERSION),
@@ -405,7 +442,13 @@ export const SceneSchema = z.strictObject({
   prateleira: PrateleiraSchema.optional(),
   decoracao: DecoracaoSchema.optional(),
   itens: sceneItemsSchema(
-    { pc: PcItemSchema, monitor: MonitorItemSchema, keyboard: KeyboardItemSchema, extra: ExtraItemSchema },
+    {
+      pc: PcItemSchema,
+      monitor: MonitorItemSchema,
+      keyboard: KeyboardItemSchema,
+      deskmat: DeskmatItemSchema,
+      extra: ExtraItemSchema,
+    },
     SCENE_SLOT_LIMITS,
     MAX_SCENE_ITEMS,
   ),
@@ -417,7 +460,13 @@ const SceneV2Schema = z.strictObject({
   quarto: QuartoSchema,
   mesa: MesaV2Schema,
   itens: sceneItemsSchema(
-    { pc: PcItemV2Schema, monitor: MonitorItemV2Schema, keyboard: KeyboardItemSchema, extra: ExtraItemV2Schema },
+    {
+      pc: PcItemV2Schema,
+      monitor: MonitorItemV2Schema,
+      keyboard: KeyboardItemV2Schema,
+      deskmat: DeskmatItemV2Schema,
+      extra: ExtraItemV2Schema,
+    },
     V2_SLOT_LIMITS,
     V2_MAX_ITEMS,
   ),
@@ -429,7 +478,13 @@ const SceneV1Schema = z.strictObject({
   quarto: QuartoSchema,
   mesa: MesaV2Schema,
   itens: sceneItemsSchema(
-    { pc: PcItemV2Schema, monitor: MonitorItemV1Schema, keyboard: KeyboardItemV1Schema, extra: ExtraItemV2Schema },
+    {
+      pc: PcItemV2Schema,
+      monitor: MonitorItemV1Schema,
+      keyboard: KeyboardItemV1Schema,
+      deskmat: DeskmatItemV2Schema,
+      extra: ExtraItemV2Schema,
+    },
     V1_SLOT_LIMITS,
     V2_MAX_ITEMS,
   ),
@@ -449,6 +504,8 @@ export type SceneLedStrips = NonNullable<Scene["fitas"]>;
 export type SceneWallShelf = NonNullable<Scene["prateleira"]>;
 /** O quarto vestido, quando a cena tem o campo. */
 export type SceneRoomDecor = NonNullable<Scene["decoracao"]>;
+/** O apoio de pulso do teclado, quando a cena tem um. */
+export type SceneWristRest = NonNullable<Extract<SceneItem, { slot: "teclado" }>["apoio_pulso"]>;
 /** A cor do RGB do PC, quando a cena tem uma: `#rrggbb` ou `ambiente`. */
 export type PcRgb = NonNullable<Extract<SceneItem, { slot: "pc" }>["config"]["rgb"]>;
 

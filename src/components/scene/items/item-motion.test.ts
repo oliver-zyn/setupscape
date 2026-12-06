@@ -12,6 +12,7 @@ import {
 } from "@/lib/scene/assembly";
 import { createEmptyScene, type Scene, type SceneItem } from "@/lib/scene/schema";
 import { SLOT_IDS, type SlotId } from "@/lib/scene/slots";
+import { WRIST_REST_KEY } from "@/lib/scene/wrist-rest";
 import {
   advance,
   bodySignature,
@@ -171,6 +172,7 @@ describe("montagem das peças desenhadas", () => {
     expect(productOf(keyboard)).toBe("kb-9");
     expect(productOf(mouse)).toBeUndefined();
     expect(productOf(item("extra-plant-1", { slot: "extra" }))).toBeUndefined();
+    expect(productOf(item(WRIST_REST_KEY, { slot: "teclado" }))).toBeUndefined();
   });
 
   it("peça removida por quem edita sai encolhendo e depois deixa a cena", () => {

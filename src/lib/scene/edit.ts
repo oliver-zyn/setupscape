@@ -20,6 +20,7 @@ import {
   type SceneWallShelf,
 } from "./schema";
 import {
+  DESKMAT_PATTERNS,
   DRAWER_SIDES,
   MONITOR_ORIENTATIONS,
   MONITOR_STANDS,
@@ -28,6 +29,7 @@ import {
   PC_POSITIONS,
   SCENE_SURFACES,
   SLOTS,
+  type DeskmatPattern,
   type DrawerSide,
   type MonitorOrientation,
   type MonitorStand,
@@ -188,7 +190,8 @@ export function placementOf(categoria: CategoryId): CategoryPlacement {
 /**
  * Põe o produto no slot, no lugar do anterior. Trocar o produto apaga a cor
  * escolhida (volta à cor do produto) e, no teclado, o formato (volta ao
- * "Auto" da peça nova); o PC mantém as peças do `config` e a posição. No
+ * "Auto" da peça nova); o apoio de pulso do teclado e o desenho do tapete
+ * ficam; o PC mantém as peças do `config` e a posição. No
  * monitor, troca o principal (o segundo fica) e mantém a orientação, o
  * suporte e o papel de parede dele. O mesmo produto de novo não muda nada.
  */
@@ -329,6 +332,67 @@ export function setKeyboardFormat(scene: Scene, formato: KeyboardFormat | null):
     next.formato = formato;
   }
   return replaceItem(scene, keyboard, next);
+}
+
+/**
+ * Liga ou tira o apoio de pulso do teclado. Tirar leva a cor dele. Se cabe
+ * na mesa, quem decide é a montagem (`wristRestFit`): o apoio que não cabe
+ * fica guardado e o painel avisa.
+ */
+export function setWristRest(scene: Scene, on: boolean): Scene {
+  if (typeof on !== "boolean") {
+    throw new SceneEditError("diga se o apoio de pulso entra (true) ou sai (false)");
+  }
+  const keyboard = findItem(scene, "teclado");
+  if (!keyboard) {
+    throw new SceneEditError("escolha um teclado antes do apoio de pulso");
+  }
+  if ((keyboard.apoio_pulso !== undefined) === on) {
+    return scene;
+  }
+  const next = { ...keyboard };
+  delete next.apoio_pulso;
+  return replaceItem(scene, keyboard, on ? { ...next, apoio_pulso: {} } : next);
+}
+
+/** Cor do apoio de pulso; só com ele ligado. */
+export function setWristRestColor(scene: Scene, cor: string): Scene {
+  const normalized = normalizeColor(cor);
+  const keyboard = findItem(scene, "teclado");
+  if (keyboard?.apoio_pulso === undefined) {
+    throw new SceneEditError("o teclado está sem apoio de pulso: ligue o apoio antes de escolher a cor");
+  }
+  return normalized === keyboard.apoio_pulso.cor
+    ? scene
+    : replaceItem(scene, keyboard, { ...keyboard, apoio_pulso: { ...keyboard.apoio_pulso, cor: normalized } });
+}
+
+/** "Cor original": o apoio de pulso volta à cor do catálogo. */
+export function resetWristRestColor(scene: Scene): Scene {
+  const keyboard = findItem(scene, "teclado");
+  if (keyboard?.apoio_pulso?.cor === undefined) {
+    return scene;
+  }
+  return replaceItem(scene, keyboard, { ...keyboard, apoio_pulso: withColor(keyboard.apoio_pulso, null) });
+}
+
+/**
+ * Desenho na face de cima do tapete. "liso" tira o campo: a cena fica igual
+ * à de antes do desenho.
+ */
+export function setDeskmatPattern(scene: Scene, desenho: DeskmatPattern): Scene {
+  checkOneOf(desenho, DESKMAT_PATTERNS, "desenho do tapete inválido");
+  const deskmat = findItem(scene, "tapete");
+  if (!deskmat) {
+    throw new SceneEditError("escolha um mousepad ou desk mat antes do desenho");
+  }
+  const target = desenho === "liso" ? undefined : desenho;
+  if (deskmat.desenho === target) {
+    return scene;
+  }
+  const next = { ...deskmat };
+  delete next.desenho;
+  return replaceItem(scene, deskmat, target === undefined ? next : { ...next, desenho: target });
 }
 
 /** Cor de um extra da cena (`null` volta à cor do produto). */
@@ -895,6 +959,16 @@ function newMainItem(
             ...wallpaperOf(previous),
           }
         : { slot, produto_id: produtoId, orientacao: "paisagem" };
+    case "teclado":
+      // O apoio de pulso fica com o teclado novo (na cor escolhida para ele).
+      return previous?.slot === "teclado" && previous.apoio_pulso !== undefined
+        ? { slot, produto_id: produtoId, apoio_pulso: previous.apoio_pulso }
+        : { slot, produto_id: produtoId };
+    case "tapete":
+      // O desenho fica com o tapete novo.
+      return previous?.slot === "tapete" && previous.desenho !== undefined
+        ? { slot, produto_id: produtoId, desenho: previous.desenho }
+        : { slot, produto_id: produtoId };
     default:
       return { slot, produto_id: produtoId };
   }

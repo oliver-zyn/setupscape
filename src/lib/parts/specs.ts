@@ -242,6 +242,8 @@ const SHORT_SPECS: Readonly<Record<CategoryId, readonly ShortSpec[]>> = {
   slat_panel: [],
   dreamcatcher: [plain("tipo")],
   star_projector: [plain("tipo")],
+  // O apoio de pulso tem a largura do teclado na cena.
+  wrist_rest: [],
 };
 
 /**

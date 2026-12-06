@@ -1,13 +1,14 @@
 import { CATEGORIES } from "@/lib/catalog/categories";
 import { cardName } from "@/lib/catalog/display";
 import type { ProductLookup } from "@/lib/parts/parts-list";
-import { monitorArmOf, roomDecorShown, shownMonitors, wallShelfShown } from "@/lib/scene/assembly";
+import { monitorArmOf, roomDecorShown, shownMonitors, wallShelfShown, wristRestShown } from "@/lib/scene/assembly";
 import { LED_STRIP_PRODUCT_ID, ledStripQuantity } from "@/lib/scene/led-strips";
 import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { monitorLines } from "@/lib/scene/monitors";
 import { ROOM_DECOR_PRODUCT_IDS } from "@/lib/scene/room-decor";
 import { ROOM_DECOR_PIECES, type Scene, type SceneItem } from "@/lib/scene/schema";
 import { HEX_PANEL_PRODUCT_ID, WALL_SHELF_PRODUCT_ID } from "@/lib/scene/wall-shelf";
+import { WRIST_REST_PRODUCT_ID } from "@/lib/scene/wrist-rest";
 import {
   GROUP_OPTIONAL_SLOTS,
   SLOT_GROUPS,
@@ -94,6 +95,10 @@ export function cardParts(
     // O braço que a cena monta, logo depois dos monitores, no grupo deles.
     ...armCandidate(scene, lookup),
     { produtoId: findItem(scene, "teclado")?.produto_id, quantity: 1, priority: PRIORITY.teclado },
+    // O apoio de pulso, logo depois do teclado (no grupo dele), só para completar.
+    ...(wristRestShown(scene, lookup)
+      ? [{ produtoId: WRIST_REST_PRODUCT_ID, quantity: 1, priority: PRIORITY.extra }]
+      : []),
     { produtoId: findItem(scene, "mouse")?.produto_id, quantity: 1, priority: PRIORITY.mouse },
     { produtoId: findItem(scene, "cadeira")?.produto_id, quantity: 1, priority: PRIORITY.cadeira },
     ...scene.itens

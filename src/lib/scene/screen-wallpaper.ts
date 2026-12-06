@@ -83,7 +83,11 @@ export function createWallpaperTextureCache(
   };
 }
 
-function browserCanvas(width: number, height: number): WallpaperCanvas | null {
+/** Um canvas do navegador com o contexto 2D completo; `null` no servidor (o desenho do tapete também usa). */
+export function browserCanvas(
+  width: number,
+  height: number,
+): { image: HTMLCanvasElement; context: CanvasRenderingContext2D } | null {
   if (typeof document === "undefined") {
     return null;
   }

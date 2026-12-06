@@ -50,6 +50,7 @@ import {
 } from "./room-decor";
 import type { Scene } from "./schema";
 import type { PcDeskPosition, SlotId } from "./slots";
+import { asksWristRest, type WristRestLayout } from "./wrist-rest";
 import {
   assembleWallShelf,
   wallShelfShownOf,
@@ -335,6 +336,25 @@ export function roomDecorShown(scene: Scene, lookup: ProductLookup): RoomDecorSh
     return { tapete: false, banquinho: false, painel_ripado: false };
   }
   return roomDecorShownOf(scene, assembleScene(scene, lookup, null).roomDecor.layout);
+}
+
+/**
+ * Onde o apoio de pulso caberia na cena como ela está (pedido ou não), ou
+ * por que não: o painel usa para bloquear o interruptor que não cabe e dizer
+ * o motivo. Só olha o teclado e a mesa (o gabinete e os extras não mudam).
+ */
+export function wristRestFit(
+  scene: Scene,
+  lookup: ProductLookup,
+  manifest: ModelManifest | null = null,
+): WristRestLayout {
+  const anchors = DESK_ANCHORS[resolveDeskModel(scene.mesa.modelo)];
+  return assemblePeripherals(scene, lookup, manifest, anchors).wristRest;
+}
+
+/** A cena desenha o apoio de pulso (pedido, com o teclado na cena e cabendo), para a lista de peças e o card. */
+export function wristRestShown(scene: Scene, lookup: ProductLookup): boolean {
+  return asksWristRest(scene) && wristRestFit(scene, lookup).blocker === null;
 }
 
 /**

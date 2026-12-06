@@ -21,9 +21,10 @@ import {
 import type { ModelEntry } from "@/lib/models/manifest";
 import { acceptsColor, modelUrl } from "@/lib/models/params";
 import type { Vec3 } from "@/lib/scene/anchors";
-import type { ScreenWallpaper } from "@/lib/scene/assembly-body";
+import type { DeskmatSurface, ScreenWallpaper } from "@/lib/scene/assembly-body";
 import { useModelGltf } from "./gltf";
 import { ModelErrorBoundary } from "./ModelErrorBoundary";
+import { useDeskmatPattern } from "./useDeskmatPattern";
 import { useScreenWallpaper } from "./useScreenWallpaper";
 
 export interface ModelInstanceProps {
@@ -41,6 +42,8 @@ export interface ModelInstanceProps {
   joints?: readonly JointPose[];
   /** Papel de parede na tela do monitor (`useScreenWallpaper`); sem ele, a tela padrão. */
   wallpaper?: ScreenWallpaper;
+  /** Desenho na face de cima do tapete (`useDeskmatPattern`); sem ele, liso. */
+  deskmatPattern?: DeskmatSurface;
   /** Aparece sem modelo, enquanto o GLB carrega e se ele falhar. */
   fallback: ReactNode;
   /** Falso para peças que só recebem sombra, como o quarto. */
@@ -66,6 +69,7 @@ export function ModelInstance({
   portrait = false,
   joints = NO_JOINTS,
   wallpaper,
+  deskmatPattern,
   fallback,
   castShadow = true,
   children,
@@ -89,6 +93,7 @@ export function ModelInstance({
           portrait={portrait}
           joints={joints}
           wallpaper={wallpaper}
+          deskmatPattern={deskmatPattern}
           castShadow={castShadow}
         >
           {children}
@@ -99,6 +104,13 @@ export function ModelInstance({
 }
 
 const UNIT_SCALE: Vec3 = [1, 1, 1];
+const NO_PAINT = "#808080";
+
+/** A cor original do `paint_main` do GLB, em `#rrggbb` (a base do desenho do tapete sem cor na cena). */
+function originalPaintHex(instance: ReturnType<typeof createModelInstance>): string {
+  const original = instance.paints[0]?.original;
+  return original ? `#${original.getHexString()}` : NO_PAINT;
+}
 const NO_PARTS: Readonly<Record<string, boolean>> = {};
 const NO_JOINTS: readonly JointPose[] = [];
 
@@ -110,6 +122,7 @@ interface LoadedModelProps {
   portrait: boolean;
   joints: readonly JointPose[];
   wallpaper: ScreenWallpaper | undefined;
+  deskmatPattern: DeskmatSurface | undefined;
   castShadow: boolean;
   children: ReactNode;
 }
@@ -122,6 +135,7 @@ function LoadedModel({
   portrait,
   joints,
   wallpaper,
+  deskmatPattern,
   castShadow,
   children,
 }: LoadedModelProps) {
@@ -154,6 +168,7 @@ function LoadedModel({
   }, [instance, joints, invalidate]);
 
   useScreenWallpaper(instance.root, wallpaper, portrait, invalidate);
+  useDeskmatPattern(instance.root, deskmatPattern, deskmatPattern ? originalPaintHex(instance) : NO_PAINT, invalidate);
 
   return (
     <>

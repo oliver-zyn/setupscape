@@ -30,6 +30,7 @@ export const CATEGORY_IDS = [
   "slat_panel",
   "dreamcatcher",
   "star_projector",
+  "wrist_rest",
 ] as const;
 
 export type CategoryId = (typeof CATEGORY_IDS)[number];
@@ -51,8 +52,8 @@ export interface CategoryInfo {
    * Peça que a montagem põe sozinha (o braço do monitor, pelo `suporte` do
    * monitor; a fita de LED, pelas `fitas` da cena; a prateleira e o painel
    * hexagonal, pela `prateleira` da cena; o tapete felpudo, o banquinho e o
-   * painel ripado, pela `decoracao` da cena): fica fora dos seletores e da
-   * busca do catálogo.
+   * painel ripado, pela `decoracao` da cena; o apoio de pulso, pelo
+   * `apoio_pulso` do teclado): fica fora dos seletores e da busca do catálogo.
    */
   hidden?: true;
 }
@@ -99,6 +100,8 @@ export const CATEGORIES: Readonly<Record<CategoryId, Readonly<CategoryInfo>>> = 
   slat_panel: { label: "Painel ripado", slot: "extra", boxColor: "#b08968", hidden: true },
   dreamcatcher: { label: "Apanhador de sonhos", slot: "extra", boxColor: "#d8c3a5" },
   star_projector: { label: "Projetor de estrelas", slot: "extra", boxColor: "#3c3a52" },
+  // Entra pelo interruptor "Apoio de pulso" do teclado, na frente dele.
+  wrist_rest: { label: "Apoio de pulso", slot: "teclado", boxColor: "#4a4e69", hidden: true },
 };
 
 /** Categorias que os seletores e a busca oferecem (todas, menos as `hidden`). */

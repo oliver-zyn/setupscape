@@ -2,7 +2,7 @@ import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { cardName, displayName, officialName, productLine } from "@/lib/catalog/display";
 import { keyboardFormatSpecs, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
-import { monitorArmOf, roomDecorShown, shownMonitors, wallShelfShown } from "@/lib/scene/assembly";
+import { monitorArmOf, roomDecorShown, shownMonitors, wallShelfShown, wristRestShown } from "@/lib/scene/assembly";
 import { LED_STRIP_PRODUCT_ID, ledStripColor, ledStripQuantity } from "@/lib/scene/led-strips";
 import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { monitorLines } from "@/lib/scene/monitors";
@@ -10,6 +10,7 @@ import { ROOM_DECOR_PRODUCT_IDS } from "@/lib/scene/room-decor";
 import { ROOM_DECOR_PIECES, type Scene, type SceneItem } from "@/lib/scene/schema";
 import { SLOTS } from "@/lib/scene/slots";
 import { HEX_PANEL_PRODUCT_ID, hexPanelColor, WALL_SHELF_PRODUCT_ID } from "@/lib/scene/wall-shelf";
+import { WRIST_REST_PRODUCT_ID } from "@/lib/scene/wrist-rest";
 
 export type PartsGroupId = "pc" | "monitor" | "perifericos" | "cadeira" | "extras";
 
@@ -97,6 +98,7 @@ export function buildPartsList(scene: Scene, lookup: ProductLookup): PartsGroup[
       label: "Periféricos",
       entries: [
         ...colorableEntry(findItem(scene, "teclado"), "keyboard"),
+        ...wristRestEntry(scene, lookup),
         ...colorableEntry(findItem(scene, "mouse"), "mouse"),
         ...colorableEntry(findItem(scene, "tapete"), "deskmat"),
       ],
@@ -231,6 +233,13 @@ function colorableEntry(
   if (!item) return [];
   const entry: PartEntry = { key: item.slot, produtoId: item.produto_id, expected, quantity: 1, color: item.cor };
   return [item.slot === "teclado" && item.formato ? { ...entry, keyboardFormat: item.formato } : entry];
+}
+
+/** O apoio de pulso, logo depois do teclado, quando aparece na cena, com a cor escolhida. */
+function wristRestEntry(scene: Scene, lookup: ProductLookup): PartEntry[] {
+  if (!wristRestShown(scene, lookup)) return [];
+  const color = findItem(scene, "teclado")?.apoio_pulso?.cor;
+  return [{ key: "teclado:apoio_pulso", produtoId: WRIST_REST_PRODUCT_ID, expected: "wrist_rest", quantity: 1, color }];
 }
 
 function extraEntries(scene: Scene): PartEntry[] {
