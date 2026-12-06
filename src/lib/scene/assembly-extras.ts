@@ -6,8 +6,8 @@ import {
   micArmSpot,
   micPartBoxes,
   monitorSetBoxes,
+  monitorTopAnchor,
   speakerPairSpots,
-  webcamAnchor,
   type AccessorySpace,
 } from "./accessory-spots";
 import { ROOM, type AnchorSurface, type DeskAnchors, type SlotAnchor, type Vec3 } from "./anchors";
@@ -46,6 +46,7 @@ import {
   type WallRect,
 } from "./extra-layout";
 import { footprint } from "./assembly-peripherals";
+import { webcamShiftBesideBar } from "./light-bar";
 import { itemBox, placedBox, type SubjectBox } from "./framing-subject";
 import { backWallHook, leftWallHook, type HookExtent } from "./hook-spots";
 import type { GlowDecal } from "./led-strips";
@@ -61,8 +62,8 @@ import {
 
 /** Folga entre o 1º extra da mesa e a borda esquerda do(s) monitor(es). */
 export const DESK_EXTRA_GAP = EXTRA_GAP;
-/** O monitor 1 (`assembly-monitors.ts`): a webcam vai no topo dele. */
-const MAIN_MONITOR_KEY = "monitor-0";
+/** O monitor 1 (`assembly-monitors.ts`): a webcam e a barra de luz vão no topo dele. */
+export const MAIN_MONITOR_KEY = "monitor-0";
 /** Folga até a parede da esquerda (a da janela), para a planta e os pôsteres. */
 const SIDE_WALL_GAP = 0.05;
 /** O decalque mais longe que isso da parede de fundo não está nela. */
@@ -469,18 +470,32 @@ export interface MonitorExtras {
 }
 
 /**
- * A 1ª webcam da mesa no topo do monitor 1 (`webcamAnchor`), já com o
+ * A 1ª webcam da mesa no topo do monitor 1 (`monitorTopAnchor`), já com o
  * monitor na altura final (`items`, depois do tapete); as outras ficam
- * guardadas (`repetido`). Sem monitor, `sem_monitor`.
+ * guardadas (`repetido`). Sem monitor, `sem_monitor`. Com a barra de luz
+ * pedida (`lightBar`), a barra fica com o centro do topo: a webcam vai para
+ * o lado dela num monitor largo (`webcamShiftBesideBar`) e, num estreito,
+ * fica guardada (`barra_luz`).
  */
-export function placeMonitorExtras(entries: readonly ExtraEntry[], items: readonly AssembledItem[]): MonitorExtras {
+export function placeMonitorExtras(
+  entries: readonly ExtraEntry[],
+  items: readonly AssembledItem[],
+  lightBar = false,
+): MonitorExtras {
   const monitor = items.find((item) => item.key === MAIN_MONITOR_KEY);
+  const shift = monitor && lightBar ? webcamShiftBesideBar(monitor) : 0;
   const result: MonitorExtras = { items: [], outcomes: [] };
   for (const entry of entries) {
     if (entry.superficie !== "mesa" || entry.mount !== "monitor") continue;
-    const blocker: ExtraBlocker | null = !monitor ? "sem_monitor" : result.items.length > 0 ? "repetido" : null;
-    if (monitor && blocker === null) {
-      result.items.push(placed(keyOf(entry), "extra", webcamAnchor(monitor), entry.body));
+    const blocker: ExtraBlocker | null = !monitor
+      ? "sem_monitor"
+      : result.items.length > 0
+        ? "repetido"
+        : shift === null
+          ? "barra_luz"
+          : null;
+    if (monitor && blocker === null && shift !== null) {
+      result.items.push(placed(keyOf(entry), "extra", monitorTopAnchor(monitor, shift), entry.body));
     }
     result.outcomes.push({
       produtoId: entry.item.produto_id,

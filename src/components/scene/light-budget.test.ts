@@ -11,8 +11,11 @@ import { describe, expect, it } from "vitest";
  */
 const MAX_DYNAMIC_LIGHTS = 4;
 const DYNAMIC_LIGHT = /<(?:pointLight|rectAreaLight|spotLight)\b|new (?:PointLight|RectAreaLight|SpotLight)\(/g;
-const SHADOW_LIGHT = /<(?:directionalLight|pointLight|spotLight)\b[^>]*castShadow/g;
+const SHADOW_LIGHT = /<(?:directionalLight|pointLight|spotLight|rectAreaLight)\b[^>]*castShadow/g;
+/** Sombra ligada no código depois de criada (`light.castShadow = true`); as malhas ligam por variável. */
+const SHADOW_SWITCH = /\.castShadow\s*=\s*true\b/g;
 const SOURCE_ROOT = path.resolve(__dirname, "../..");
+const SCENE_LIGHTING = path.join("components", "scene", "SceneLighting.tsx");
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -32,16 +35,27 @@ function count(pattern: RegExp): Map<string, number> {
 }
 
 describe("orçamento de luz da cena", () => {
-  it(`no máximo ${MAX_DYNAMIC_LIGHTS} luzes pontuais ou retangulares além da principal`, () => {
+  it(`no máximo ${MAX_DYNAMIC_LIGHTS} luzes pontuais, spots ou retangulares além da principal`, () => {
     const lights = count(DYNAMIC_LIGHT);
     const total = [...lights.values()].reduce((sum, value) => sum + value, 0);
     expect(total, JSON.stringify(Object.fromEntries(lights))).toBeLessThanOrEqual(MAX_DYNAMIC_LIGHTS);
-    // As três de brilho (tela, RGB, luminária): o contador acha as luzes de verdade.
-    expect(total).toBeGreaterThanOrEqual(3);
+    // As três de brilho (tela, RGB, luminária) e o spot da barra de luz: o contador acha as luzes de verdade.
+    expect(Object.fromEntries(lights)).toEqual({ [SCENE_LIGHTING]: 4 });
   });
 
   it("só a luz principal projeta sombra", () => {
     const shadows = count(SHADOW_LIGHT);
     expect([...shadows.values()].reduce((sum, value) => sum + value, 0)).toBe(1);
+    expect(Object.fromEntries(shadows)).toEqual({ [SCENE_LIGHTING]: 1 });
+    // Nenhuma luz liga a sombra depois de criada.
+    expect(count(SHADOW_SWITCH).size).toBe(0);
+  });
+
+  it("o spot da barra de luz não faz sombra", () => {
+    const source = readFileSync(path.join(SOURCE_ROOT, SCENE_LIGHTING), "utf8");
+    const spots = source.match(/<spotLight\b[^>]*\/>/g) ?? [];
+    expect(spots).toHaveLength(1);
+    expect(spots[0]).toContain("ref={barSpot}");
+    expect(spots[0]).not.toContain("castShadow");
   });
 });

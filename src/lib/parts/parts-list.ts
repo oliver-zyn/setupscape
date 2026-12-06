@@ -4,6 +4,7 @@ import { cardName, displayName, officialName, productLine } from "@/lib/catalog/
 import { keyboardFormatSpecs, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import { monitorArmOf, roomDecorShown, shownMonitors, wallShelfShown, wristRestShown } from "@/lib/scene/assembly";
 import { LED_STRIP_PRODUCT_ID, ledStripColor, ledStripQuantity } from "@/lib/scene/led-strips";
+import { LIGHT_BAR_PRODUCT_ID, lightBarAsked, lightBarColor } from "@/lib/scene/light-bar";
 import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { monitorLines } from "@/lib/scene/monitors";
 import { ROOM_DECOR_PRODUCT_IDS } from "@/lib/scene/room-decor";
@@ -202,7 +203,8 @@ function pcPartEntry(categoria: CategoryId, produtoId: string | undefined): Part
  * Os monitores como aparecem na cena: dois iguais desenhados numa linha com
  * "2×"; diferentes (peça ou orientação), um por linha. O que não coube na
  * mesa fica numa linha própria, avisando. Depois deles, o braço que a cena
- * monta ("Braço articulado duplo").
+ * monta ("Braço articulado duplo") e a barra de luz no monitor 1, com a cor
+ * que ela acende.
  */
 function monitorEntries(scene: Scene, lookup: ProductLookup): PartEntry[] {
   const lines = monitorLines(shownMonitors(scene, lookup), { byOrientation: true });
@@ -218,7 +220,15 @@ function monitorEntries(scene: Scene, lookup: ProductLookup): PartEntry[] {
     ...(arm
       ? [{ key: "monitor:braco", produtoId: MONITOR_ARM_PRODUCT_IDS[arm], expected: "monitor_arm" as const, quantity: 1 }]
       : []),
+    ...lightBarEntry(scene),
   ];
+}
+
+/** A barra de luz, quando a cena a mostra no monitor 1, com a cor que ela acende. */
+function lightBarEntry(scene: Scene): PartEntry[] {
+  if (!lightBarAsked(scene)) return [];
+  const color = lightBarColor(scene) ?? undefined;
+  return [{ key: "monitor:barra_luz", produtoId: LIGHT_BAR_PRODUCT_ID, expected: "monitor_light_bar", quantity: 1, color }];
 }
 
 function monitorNote(portrait: boolean, shown: boolean): Pick<PartEntry, "note"> {

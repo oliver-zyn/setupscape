@@ -218,7 +218,9 @@ describe("categorias da busca por slot: casos de borda", () => {
     expect(all.has("slat_panel")).toBe(false);
     // O apoio de pulso entra pelo interruptor do teclado.
     expect(all.has("wrist_rest")).toBe(false);
-    expect(all.size).toBe(CATEGORY_IDS.length - internas.length - 8);
+    // A barra de luz entra pelo interruptor do monitor.
+    expect(all.has("monitor_light_bar")).toBe(false);
+    expect(all.size).toBe(CATEGORY_IDS.length - internas.length - 9);
   });
 
   it("cada categoria devolvida é do próprio slot", () => {

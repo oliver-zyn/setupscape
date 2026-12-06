@@ -404,6 +404,29 @@ const PrateleiraSchema = z.strictObject({
     .optional(),
 });
 
+/** A barra de luz que segue a luz do quarto (`ambiente.cor`). */
+export const LIGHT_BAR_FOLLOWS_ROOM = "ambiente";
+
+const LIGHT_BAR_COLOR_MESSAGE = `cor da barra de luz inválida: use "${LIGHT_BAR_FOLLOWS_ROOM}" ou hexadecimal no formato #rrggbb`;
+
+/**
+ * Barra de luz no topo do monitor 1 (versão 3, opcional): a presença do
+ * campo põe a barra. `cor` é a luz dela: uma cor, ou `ambiente` para seguir
+ * a luz do quarto; sem ela, a branca quente padrão. Sem monitor na cena, a
+ * barra não aparece. Ausente, a cena fica sem barra, como antes dela.
+ */
+const BarraLuzSchema = z.strictObject({
+  cor: z
+    .union(
+      [
+        z.literal(LIGHT_BAR_FOLLOWS_ROOM),
+        z.string().regex(HEX_COLOR, LIGHT_BAR_COLOR_MESSAGE).toLowerCase(),
+      ],
+      LIGHT_BAR_COLOR_MESSAGE,
+    )
+    .optional(),
+});
+
 /** As peças do quarto vestido (`decoracao`), na ordem do painel. */
 export const ROOM_DECOR_PIECES = ["tapete", "banquinho", "painel_ripado"] as const;
 export type RoomDecorPiece = (typeof ROOM_DECOR_PIECES)[number];
@@ -429,9 +452,10 @@ const DecoracaoSchema = z.strictObject({
  * A cena da versão atual, a que o site grava. Até 16 extras (vários por
  * superfície, `SCENE_SLOT_LIMITS`), mas o editor põe no máximo
  * `SLOTS.extra.maxItems`. A luz do quarto (`ambiente`), as fitas de LED
- * (`fitas`), a prateleira (`prateleira`), o quarto vestido (`decoracao`), o
- * desenho do tapete (`desenho`) e o apoio de pulso do teclado
- * (`apoio_pulso`) são opcionais: nem a cena nova nem a migração os escrevem.
+ * (`fitas`), a prateleira (`prateleira`), o quarto vestido (`decoracao`), a
+ * barra de luz do monitor (`barra_luz`), o desenho do tapete (`desenho`) e o
+ * apoio de pulso do teclado (`apoio_pulso`) são opcionais: nem a cena nova
+ * nem a migração os escrevem.
  */
 export const SceneSchema = z.strictObject({
   versao: z.literal(SCENE_VERSION),
@@ -441,6 +465,7 @@ export const SceneSchema = z.strictObject({
   fitas: FitasSchema.optional(),
   prateleira: PrateleiraSchema.optional(),
   decoracao: DecoracaoSchema.optional(),
+  barra_luz: BarraLuzSchema.optional(),
   itens: sceneItemsSchema(
     {
       pc: PcItemSchema,
@@ -504,6 +529,10 @@ export type SceneLedStrips = NonNullable<Scene["fitas"]>;
 export type SceneWallShelf = NonNullable<Scene["prateleira"]>;
 /** O quarto vestido, quando a cena tem o campo. */
 export type SceneRoomDecor = NonNullable<Scene["decoracao"]>;
+/** A barra de luz do monitor, quando a cena tem uma. */
+export type SceneLightBar = NonNullable<Scene["barra_luz"]>;
+/** A cor da barra de luz, quando a cena tem uma: `#rrggbb` ou `ambiente`. */
+export type LightBarColor = NonNullable<SceneLightBar["cor"]>;
 /** O apoio de pulso do teclado, quando a cena tem um. */
 export type SceneWristRest = NonNullable<Extract<SceneItem, { slot: "teclado" }>["apoio_pulso"]>;
 /** A cor do RGB do PC, quando a cena tem uma: `#rrggbb` ou `ambiente`. */

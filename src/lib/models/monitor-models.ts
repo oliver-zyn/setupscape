@@ -66,6 +66,18 @@ export const MONITOR_MODELS: Readonly<Record<MonitorModelId, MonitorModelSpec>> 
   },
 };
 
+/**
+ * Raio da curva dos monitores curvos (STYLE_KIT, "Rodada 3c"), sem escala.
+ * A fita é reta e encosta no meio da carcaça, o ponto mais de trás: nas
+ * pontas a carcaça vem para a frente e a fita se afasta dela. A webcam ao
+ * lado da barra de luz acompanha a mesma curva no topo do painel.
+ */
+export const MONITOR_CURVE_RADIUS: Readonly<Partial<Record<MonitorModelId, number>>> = {
+  monitor_27_curved: 1.5,
+  monitor_ultrawide_curved: 1.8,
+  monitor_superwide_curved: 1,
+};
+
 export function isMonitorModelId(value: unknown): value is MonitorModelId {
   return typeof value === "string" && (MONITOR_MODEL_IDS as readonly string[]).includes(value);
 }

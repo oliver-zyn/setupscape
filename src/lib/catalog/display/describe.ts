@@ -47,6 +47,7 @@ const MANUAL_CATEGORIES: ReadonlySet<CategoryId> = new Set([
   "poster",
   "monitor_arm",
   "led_strip",
+  "monitor_light_bar",
   "wall_shelf",
   "hex_panel",
   "clock",

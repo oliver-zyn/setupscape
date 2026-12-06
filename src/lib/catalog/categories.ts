@@ -16,6 +16,7 @@ export const CATEGORY_IDS = [
   "poster",
   "monitor_arm",
   "led_strip",
+  "monitor_light_bar",
   "wall_shelf",
   "hex_panel",
   "clock",
@@ -82,6 +83,8 @@ export const CATEGORIES: Readonly<Record<CategoryId, Readonly<CategoryInfo>>> = 
   monitor_arm: { label: "Suporte do monitor", slot: "monitor", boxColor: "#5c5f6e", hidden: true },
   // A fita de LED entra pelos interruptores "Fitas de LED" do painel da cena.
   led_strip: { label: "Fita de LED", slot: "extra", boxColor: "#c4c7cc", hidden: true },
+  // A barra de luz entra pelo interruptor "Barra de luz" do grupo do monitor, no topo do monitor 1.
+  monitor_light_bar: { label: "Barra de luz", slot: "monitor", boxColor: "#5c5f6e", hidden: true },
   // A prateleira e o painel hexagonal entram pelo grupo "Prateleira" do painel da cena.
   wall_shelf: { label: "Prateleira", slot: "extra", boxColor: "#d8d2c8", hidden: true },
   hex_panel: { label: "Painel hexagonal de LED", slot: "extra", boxColor: "#7b6cf6", hidden: true },

@@ -8,6 +8,7 @@ import type {
   HemisphereLight,
   PointLight,
   Scene as ThreeScene,
+  SpotLight,
 } from "three";
 import type { Vec3 } from "@/lib/scene/anchors";
 import {
@@ -62,6 +63,12 @@ const GLOW_OFFSETS: Readonly<Record<GlowLightKind, Vec3>> = {
 };
 /** Alcance das luzes de brilho: só a mesa e a parede perto delas. */
 const GLOW_DISTANCE = 2.5;
+/**
+ * O spot da barra de luz do monitor: alcance curto (da face ao tampo são
+ * ~0,6 m), meia abertura de ~34° e borda toda em degradê, para a poça no
+ * tampo não ter contorno.
+ */
+const BAR_LIGHT = { distance: 1.2, angle: 0.6, penumbra: 1 } as const;
 /** Antes dos outros quadros, junto da câmera: a luz já está certa no desenho. */
 const LIGHTING_FRAME_PRIORITY = -1;
 /** Cor inicial do fundo; o quadro põe a do estado de luz antes de desenhar. */
@@ -71,6 +78,14 @@ interface Transition {
   from: LightingPreset;
   /** Hora do primeiro quadro da troca; nula até ele ser desenhado. */
   startedAt: number | null;
+}
+
+/** A barra de luz do monitor desenhada: a cor dela, de onde sai e para onde aponta o spot e a poça no tampo. */
+export interface LightBarLight {
+  color: string;
+  source: Vec3;
+  target: Vec3;
+  pool: readonly RoomGlowDecal[];
 }
 
 interface SceneLightingProps {
@@ -97,6 +112,12 @@ interface SceneLightingProps {
    */
   hexPanel?: { color: string; decals: readonly RoomGlowDecal[] };
   /**
+   * Barra de luz no topo do monitor 1: a face acende na cor dela, o spot
+   * ilumina o tampo (em toda qualidade) e a poça de luz reforça (só com os
+   * decalques). Ausente, o spot fica apagado.
+   */
+  lightBar?: LightBarLight;
+  /**
    * Recebe o estado de luz posto em cada quadro (o bloom do compositor segue
    * a mesma mistura).
    */
@@ -110,7 +131,9 @@ interface SceneLightingProps {
  * o recorte e acende os decalques de brilho (sem luz nova); as fitas de LED
  * acendem a lente delas e os decalques próprios (sem luz nova), e o painel
  * hexagonal, as faces dele e o halo (sem luz nova); o RGB do
- * gabinete na cor escolhida pinta os anéis e a luz de brilho dele. Na troca entre
+ * gabinete na cor escolhida pinta os anéis e a luz de brilho dele; a barra
+ * de luz do monitor acende a face dela, a poça no tampo e o spot (a 4ª luz
+ * do orçamento, sem sombra). Na troca entre
  * dia e noite, ou de luz do quarto, mistura os dois estados em uma animação
  * curta, pedindo um quadro por vez; com menos movimento pedido pelo sistema,
  * troca direto. Os materiais `emissive_*` e os decalques seguem a mesma
@@ -126,6 +149,7 @@ export function SceneLighting({
   ledStrips,
   pcRgb,
   hexPanel,
+  lightBar,
   onApply,
 }: SceneLightingProps) {
   const invalidate = useThree((state) => state.invalidate);
@@ -137,6 +161,7 @@ export function SceneLighting({
   const glowScreen = useRef<PointLight>(null);
   const glowRgb = useRef<PointLight>(null);
   const glowLed = useRef<PointLight>(null);
+  const barSpot = useRef<SpotLight>(null);
   const applied = useRef<LightingPreset | null>(null);
   const transition = useRef<Transition | null>(null);
   const glowSync = useRef<GlowSyncState>(null);
@@ -146,6 +171,7 @@ export function SceneLighting({
   const rgbColor = pcRgb?.color;
   const rgbGlow = pcRgb?.glow;
   const hexColor = hexPanel?.color ?? null;
+  const barColor = lightBar?.color ?? null;
   const target = useMemo(
     () =>
       sceneLightingPreset(
@@ -156,12 +182,14 @@ export function SceneLighting({
         stripColor,
         rgbColor === undefined || rgbGlow === undefined ? null : { color: rgbColor, glow: rgbGlow },
         hexColor,
+        barColor,
       ),
-    [mode, roomColor, roomIntensity, stripColor, rgbColor, rgbGlow, hexColor],
+    [mode, roomColor, roomIntensity, stripColor, rgbColor, rgbGlow, hexColor, barColor],
   );
   const roomGlow = useRoomGlow(glowDecals);
   const stripGlow = useDecalGlow(glowDecals ? (ledStrips?.decals ?? NO_DECALS) : NO_DECALS, "brilho_das_fitas");
   const hexGlow = useDecalGlow(glowDecals ? (hexPanel?.decals ?? NO_DECALS) : NO_DECALS, "brilho_do_painel");
+  const barGlow = useDecalGlow(glowDecals ? (lightBar?.pool ?? NO_DECALS) : NO_DECALS, "brilho_da_barra");
 
   useLayoutEffect(() => {
     const from = applied.current;
@@ -198,6 +226,8 @@ export function SceneLighting({
     roomGlow?.apply(preset.roomGlow);
     stripGlow?.apply(preset.stripGlow);
     hexGlow?.apply(preset.hexGlow);
+    barGlow?.apply(preset.barGlow);
+    applyBarLight(barSpot.current, preset.barLight, lightBar);
     onApply?.(preset);
     glowSync.current ??= createGlowSyncState();
     applyGlowLights(scene, preset, glowSync.current, {
@@ -232,9 +262,17 @@ export function SceneLighting({
       <pointLight ref={glowScreen} intensity={0} distance={GLOW_DISTANCE} />
       <pointLight ref={glowRgb} intensity={0} distance={GLOW_DISTANCE} />
       <pointLight ref={glowLed} intensity={0} distance={GLOW_DISTANCE} />
+      <spotLight
+        ref={barSpot}
+        intensity={0}
+        distance={BAR_LIGHT.distance}
+        angle={BAR_LIGHT.angle}
+        penumbra={BAR_LIGHT.penumbra}
+      />
       {roomGlow && <primitive object={roomGlow.object} />}
       {stripGlow && <primitive object={stripGlow.object} />}
       {hexGlow && <primitive object={hexGlow.object} />}
+      {barGlow && <primitive object={barGlow.object} />}
       <ProceduralEnvironment />
     </>
   );
@@ -279,6 +317,27 @@ function applyLight(light: DirectionalLight | null, setting: LightSetting) {
     light.color.set(setting.color);
     light.intensity = setting.intensity;
   }
+}
+
+/**
+ * O spot da barra de luz: da face dela para o tampo, na cor e na força do
+ * estado de luz. Existe sempre, como as luzes de brilho (trocar o número de
+ * luzes recompila os materiais); sem barra, fica apagado. O alvo não está na
+ * cena: a matriz dele é atualizada aqui.
+ */
+function applyBarLight(light: SpotLight | null, setting: LightSetting, bar: LightBarLight | undefined) {
+  if (!light) {
+    return;
+  }
+  if (!bar) {
+    light.intensity = 0;
+    return;
+  }
+  light.position.set(...bar.source);
+  light.target.position.set(...bar.target);
+  light.target.updateMatrixWorld();
+  light.color.set(setting.color);
+  light.intensity = setting.intensity;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { centerAndSize, HANGING_FOLIAGE, MIC_ARM_PARTS } from "@/lib/models/accessory-models";
-import { isMonitorModelId, type MonitorModelId } from "@/lib/models/monitor-models";
+import { isMonitorModelId, MONITOR_CURVE_RADIUS, type MonitorModelId } from "@/lib/models/monitor-models";
 import type { SlotAnchor, Vec3 } from "./anchors";
 import { boxSizeOf, sizeOf, type AssembledItem, type ItemBody } from "./assembly-body";
 import { toNanometer, type TopRect } from "./desks";
@@ -10,7 +10,8 @@ import { wallShelfItemWidth, wallShelfSockets, type ShelfPlacement, type WallShe
 /**
  * Os lugares próprios dos acessórios da rodada 3b, por funções puras: o par
  * de caixas de som ao lado dos monitores, o microfone na borda de trás, a
- * webcam no topo do monitor 1 e a planta pendente na prateleira.
+ * webcam (e a barra de luz) no topo do monitor 1 e a planta pendente na
+ * prateleira.
  * `assembly-extras.ts` decide a ordem.
  */
 
@@ -142,21 +143,49 @@ export function monitorTopSupport(body: ItemBody): Vec3 {
 }
 
 /**
- * Onde a webcam fica no monitor: no ponto de apoio (`monitorTopSupport`),
- * com o giro dele. `shiftX` anda ao longo da borda de cima: a barra de luz
- * (T81) usa o mesmo ponto e empurra a webcam para o lado.
+ * Um ponto no topo do monitor, com o giro dele: o ponto de apoio
+ * (`monitorTopSupport`), onde vão a barra de luz e a webcam, ou `shiftX` ao
+ * longo da borda de cima (a webcam ao lado da barra). No monitor curvo, a
+ * borda vem para a frente longe do centro: o ponto acompanha a curva e gira
+ * com ela, para o grampo abraçar o painel ali.
  */
-export function webcamAnchor(monitor: AssembledItem, shiftX = 0): SlotAnchor {
+export function monitorTopAnchor(monitor: AssembledItem, shiftX = 0): SlotAnchor {
   const [x, y, z] = monitorTopSupport(monitor.body);
+  const curve = topEdgeCurve(monitor.body, shiftX);
   const along = x + shiftX;
+  const depth = z + curve.forward;
   const cos = Math.cos(monitor.rotationY);
   const sin = Math.sin(monitor.rotationY);
   const [px, py, pz] = monitor.position;
   return {
-    position: [toNanometer(px + along * cos + z * sin), toNanometer(py + y), toNanometer(pz - along * sin + z * cos)],
-    rotationY: monitor.rotationY,
+    position: [
+      toNanometer(px + along * cos + depth * sin),
+      toNanometer(py + y),
+      toNanometer(pz - along * sin + depth * cos),
+    ],
+    rotationY: monitor.rotationY + curve.turn,
     surface: "desk",
   };
+}
+
+const STRAIGHT_EDGE = { forward: 0, turn: 0 } as const;
+
+/**
+ * Quanto a borda de cima do monitor curvo vem para a frente a `shiftX` do
+ * centro (a flecha do arco; o raio é do modelo sem escala e só o x escala)
+ * e o giro da borda ali. Reto (plano, retrato, caixa ou no centro): nada.
+ */
+function topEdgeCurve(body: ItemBody, shiftX: number): { forward: number; turn: number } {
+  if (shiftX === 0 || body.kind !== "model" || body.portrait || !isMonitorModelId(body.model.id)) {
+    return STRAIGHT_EDGE;
+  }
+  const radius = MONITOR_CURVE_RADIUS[body.model.id];
+  if (radius === undefined) return STRAIGHT_EDGE;
+  const scaleX = body.scale[0];
+  const local = Math.min(Math.abs(shiftX) / scaleX, radius);
+  const depth = Math.sqrt(radius * radius - local * local);
+  const slope = depth > 0 ? local / depth / scaleX : Number.POSITIVE_INFINITY;
+  return { forward: toNanometer(radius - depth), turn: -Math.sign(shiftX) * Math.atan(slope) };
 }
 
 /** A planta pendente num encaixe de cima da prateleira. */

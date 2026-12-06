@@ -1,4 +1,5 @@
 import { ledStripProductIds } from "@/lib/scene/led-strips";
+import { lightBarProductIds } from "@/lib/scene/light-bar";
 import { monitorArmProductIds } from "@/lib/scene/monitor-arm";
 import { roomDecorProductIds } from "@/lib/scene/room-decor";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
@@ -31,13 +32,15 @@ export function itemProductIds(itens: readonly SceneItem[]): string[] {
 
 /**
  * As peças que nenhuma busca mostra e a montagem usa sozinha: as do braço,
- * com monitor no braço, a fita de LED, com alguma fita acesa, a prateleira
- * e o painel hexagonal, o quarto vestido (tapete, banquinho, painel
- * ripado) e o apoio de pulso, quando a cena os pede.
+ * com monitor no braço, a barra de luz, com ela no monitor, a fita de LED,
+ * com alguma fita acesa, a prateleira e o painel hexagonal, o quarto vestido
+ * (tapete, banquinho, painel ripado) e o apoio de pulso, quando a cena os
+ * pede.
  */
 export function assemblyProductIds(scene: Scene): string[] {
   return [
     ...monitorArmProductIds(scene),
+    ...lightBarProductIds(scene),
     ...ledStripProductIds(scene),
     ...wallShelfProductIds(scene),
     ...roomDecorProductIds(scene),

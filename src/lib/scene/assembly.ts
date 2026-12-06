@@ -16,6 +16,7 @@ import {
   extraEntries,
   leadArea,
   leadingDeskExtra,
+  MAIN_MONITOR_KEY,
   nextExtra,
   placeFirstExtras,
   placeLateExtras,
@@ -39,6 +40,7 @@ import {
 import { assemblePeripherals, footprint, raiseOverDeskmat } from "./assembly-peripherals";
 import { drawersOnRight, resolveDeskModel, type TopRect } from "./desks";
 import { assembleLedStrips, type LedStripAssembly } from "./led-strips";
+import { LIGHT_BAR_KEY, lightBarGlow, placeLightBar, type LightBarGlow } from "./light-bar";
 import {
   assembleRoomDecor,
   mountOnSlatPanel,
@@ -132,6 +134,12 @@ export interface AssembledScene {
   roomDecor: RoomDecorAssembly;
   /** Algum projetor de estrelas está desenhado: à noite, na qualidade Alta, a cena acende as estrelas. */
   starProjector: boolean;
+  /**
+   * A barra de luz desenhada no topo do monitor 1 (a peça está em `items`):
+   * de onde sai e para onde aponta o spot dela e a poça de luz no tampo.
+   * `null` sem barra.
+   */
+  lightBar: LightBarGlow | null;
 }
 
 /**
@@ -148,7 +156,7 @@ export function assembleScene(
   manifest: ModelManifest | null,
 ): AssembledScene {
   const base = assembleBase(scene, lookup, manifest);
-  const { desk, anchors, monitors, pc, peripherals, entries, first } = base;
+  const { desk, anchors, monitors, pc, peripherals, entries, first, bar } = base;
   const wall = placeWall(scene, base, lookup, manifest);
   const { surroundings, late } = wall;
   const decorLayout = placeRoomDecor(
@@ -195,7 +203,7 @@ export function assembleScene(
     extrasFull: next.full,
     extras,
     monitorTop: topOf(
-      items.filter((item) => item.key !== MONITOR_ARM_KEY),
+      items.filter((item) => item.key !== MONITOR_ARM_KEY && item.key !== LIGHT_BAR_KEY),
       "monitor",
     ),
     pcTop: topOf(items, "pc"),
@@ -203,6 +211,7 @@ export function assembleScene(
     wallShelf,
     roomDecor,
     starProjector: extras.some((outcome) => outcome.blocker === null && starIds.has(outcome.produtoId)),
+    lightBar: bar ? lightBarGlow(bar, desk) : null,
   };
 }
 
@@ -229,11 +238,12 @@ function assembleBase(scene: Scene, lookup: ProductLookup, manifest: ModelManife
     anchors.topY,
     new Set([...monitors.onArm, MONITOR_ARM_KEY, ...placedFirst.clamped]),
   );
-  // A webcam vai no monitor já na altura final (o tapete pode tê-lo levantado).
-  const onMonitor = placeMonitorExtras(entries, raised);
+  // A webcam e a barra de luz vão no monitor já na altura final (o tapete pode tê-lo levantado).
+  const onMonitor = placeMonitorExtras(entries, raised, scene.barra_luz !== undefined);
+  const bar = placeLightBar(scene, raised.find((item) => item.key === MAIN_MONITOR_KEY), lookup, manifest);
   const first = { ...placedFirst, outcomes: [...placedFirst.outcomes, ...onMonitor.outcomes] };
-  const items = [...raised, ...onMonitor.items];
-  return { desk, anchors, monitors, pc, peripherals, entries, first, monitorLeft, items };
+  const items = [...raised, ...onMonitor.items, ...(bar ? [bar] : [])];
+  return { desk, anchors, monitors, pc, peripherals, entries, first, monitorLeft, items, bar };
 }
 
 type AssembledBase = ReturnType<typeof assembleBase>;

@@ -61,6 +61,7 @@ export function ReadOnlyScene({ manifest, view, onSnapshotReady, frame, onReady 
       wallShelf={assembled.wallShelf}
       roomDecor={assembled.roomDecor}
       starProjector={assembled.starProjector}
+      lightBar={assembled.lightBar}
       frame={frame}
       onReady={onReady}
     >

@@ -9,10 +9,12 @@ import { isLedStripPlace, ledStripsOn, type LedStripPlace } from "./led-strips";
 import { monitorItems, type MonitorIndex, type MonitorItem } from "./monitors";
 import {
   DEFAULT_ROOM_LIGHT_INTENSITY,
+  LIGHT_BAR_FOLLOWS_ROOM,
   PC_RGB_FOLLOWS_ROOM,
   ProductIdSchema,
   ROOM_DECOR_PIECES,
   ROOM_LIGHT_INTENSITY_RANGE,
+  type LightBarColor,
   type PcRgb,
   type RoomDecorPiece,
   type Scene,
@@ -208,9 +210,10 @@ export function setSlotItem(scene: Scene, slot: MainSlotId, produtoId: string): 
     : { ...scene, itens: [...scene.itens, next] };
 }
 
+/** Tira o item do slot; tirar os monitores leva a barra de luz junto (`withoutLightBarIfNoMonitor`). */
 export function removeSlotItem(scene: Scene, slot: MainSlotId): Scene {
   checkOneOf(slot, MAIN_SLOT_IDS, "slot inválido");
-  return withoutItems(scene, (item) => item.slot === slot);
+  return withoutLightBarIfNoMonitor(withoutItems(scene, (item) => item.slot === slot));
 }
 
 /**
@@ -754,10 +757,61 @@ export function addSecondMonitor(scene: Scene): Scene {
   return { ...scene, itens: [...scene.itens.slice(0, at), second, ...scene.itens.slice(at)] };
 }
 
-/** Tira o monitor `index`; sem o principal, o segundo passa a ser o principal. */
+/**
+ * Tira o monitor `index`; sem o principal, o segundo passa a ser o principal
+ * (e a barra de luz vai com ele). Tirar o último leva a barra junto.
+ */
 export function removeMonitor(scene: Scene, index: MonitorIndex): Scene {
   const monitor = monitorAt(scene, index);
-  return monitor ? withoutItems(scene, (item) => item === monitor) : scene;
+  return monitor ? withoutLightBarIfNoMonitor(withoutItems(scene, (item) => item === monitor)) : scene;
+}
+
+/**
+ * Põe ou tira a barra de luz no topo do monitor 1 (só com monitor na cena).
+ * Tirar leva a cor junto: a cena volta a ser como sem barra.
+ */
+export function setLightBar(scene: Scene, on: boolean): Scene {
+  if (typeof on !== "boolean") {
+    throw new SceneEditError("diga se a barra de luz entra (true) ou sai (false)");
+  }
+  if ((scene.barra_luz !== undefined) === on) {
+    return scene;
+  }
+  if (!on) {
+    return withoutLightBar(scene);
+  }
+  if (monitorItems(scene).length === 0) {
+    throw new SceneEditError("a cena está sem monitor: escolha um monitor antes da barra de luz");
+  }
+  return { ...scene, barra_luz: {} };
+}
+
+/**
+ * Cor da barra de luz: uma cor `#rrggbb`, `ambiente` (segue a luz do
+ * quarto) ou `null` (a branca quente padrão, sem o campo). Só com a barra.
+ */
+export function setLightBarColor(scene: Scene, cor: LightBarColor | null): Scene {
+  const normalized = cor === null || cor === LIGHT_BAR_FOLLOWS_ROOM ? cor : normalizeColor(cor);
+  const bar = scene.barra_luz;
+  if (!bar) {
+    throw new SceneEditError("a cena está sem barra de luz: ligue a barra antes de escolher a cor");
+  }
+  if ((bar.cor ?? null) === normalized) {
+    return scene;
+  }
+  return { ...scene, barra_luz: normalized === null ? {} : { cor: normalized } };
+}
+
+function withoutLightBar(scene: Scene): Scene {
+  if (scene.barra_luz === undefined) return scene;
+  const next = { ...scene };
+  delete next.barra_luz;
+  return next;
+}
+
+/** Sem monitor, a barra de luz não tem onde ficar: sai da cena. */
+function withoutLightBarIfNoMonitor(scene: Scene): Scene {
+  return monitorItems(scene).length === 0 ? withoutLightBar(scene) : scene;
 }
 
 /** Paisagem ou retrato no monitor `index`. */

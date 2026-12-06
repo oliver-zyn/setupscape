@@ -262,6 +262,16 @@
       "fonte": "manual"
     },
     {
+      "id": "barra-de-luz-para-monitor",
+      "categoria": "monitor_light_bar",
+      "nome": "Barra de luz para monitor",
+      "marca": "Genérica",
+      "specs": { "fixacao": "grampo" },
+      "modelo_3d_id": "monitor_light_bar",
+      "params_3d": { "cor": "#1e1f24" },
+      "fonte": "manual"
+    },
+    {
       "id": "prateleira-flutuante",
       "categoria": "wall_shelf",
       "nome": "Prateleira flutuante",

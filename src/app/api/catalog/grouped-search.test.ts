@@ -176,7 +176,17 @@ describe("busca agrupada: tapete, luminária, planta e pôster", () => {
     const accessories = ["clock", "speaker", "mic_arm", "webcam", "headset_stand", "gamepad", "figure"];
     const roomDecor = ["rug", "stool", "slat_panel", "dreamcatcher", "star_projector"];
     expect(new Set(MANUAL.map((item) => item.categoria))).toEqual(
-      new Set([...extras, "monitor_arm", "led_strip", "wall_shelf", "hex_panel", ...accessories, ...roomDecor, "wrist_rest"]),
+      new Set([
+        ...extras,
+        "monitor_arm",
+        "led_strip",
+        "monitor_light_bar",
+        "wall_shelf",
+        "hex_panel",
+        ...accessories,
+        ...roomDecor,
+        "wrist_rest",
+      ]),
     );
     expect(MANUAL.every((item) => item.fonte === "manual")).toBe(true);
   });

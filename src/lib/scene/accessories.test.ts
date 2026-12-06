@@ -123,8 +123,8 @@ describe("acessórios: modelos e catálogo", () => {
       }
     }
     // 44 até a T87; a T89 trouxe o tapete, o banquinho, o painel ripado, 3 apanhadores, 2 projetores e 4 quadros;
-    // a T90, o apoio de pulso.
-    expect(MANUAL).toHaveLength(57);
+    // a T90, o apoio de pulso; a T81, a barra de luz.
+    expect(MANUAL).toHaveLength(58);
     expect(byModel.get("speaker")?.every((entry) => entry.nome.endsWith("(par)"))).toBe(true);
   });
 });

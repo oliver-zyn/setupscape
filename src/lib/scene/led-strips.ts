@@ -5,6 +5,7 @@ import { MONITOR_VESA } from "@/lib/models/monitor-arm-models";
 import {
   BASE_MONITOR_MODEL,
   isMonitorModelId,
+  MONITOR_CURVE_RADIUS,
   MONITOR_MODELS,
   type MonitorModelId,
 } from "@/lib/models/monitor-models";
@@ -172,16 +173,6 @@ const MONITOR_STRIP_ABOVE_CENTER = 0.08;
 /** A carcaça tem 0,78 da largura do painel; a fita, 0,8 da carcaça. */
 const CARCASS_SHARE = 0.78;
 const MONITOR_STRIP_SHARE = 0.8;
-/**
- * Raio da curva dos monitores curvos (STYLE_KIT, "Rodada 3c"), sem escala.
- * A fita é reta e encosta no meio da carcaça, o ponto mais de trás: nas
- * pontas a carcaça vem para a frente e a fita se afasta dela.
- */
-const CURVE_RADIUS: Readonly<Partial<Record<MonitorModelId, number>>> = {
-  monitor_27_curved: 1.5,
-  monitor_ultrawide_curved: 1.8,
-  monitor_superwide_curved: 1,
-};
 /** Quanto a ponta da fita pode ficar afastada da carcaça curva. */
 const CURVE_MAX_GAP = 0.02;
 
@@ -349,7 +340,7 @@ export function monitorStrip(monitor: AssembledItem): { strip: StripPlacement; p
   const local: Vec3 = portrait
     ? [-MONITOR_STRIP_ABOVE_CENTER * scaleY, MONITOR_PANEL.lift * scaleY + panelWidth / 2, z]
     : [0, (vesa.y + MONITOR_STRIP_ABOVE_CENTER) * scaleY, z];
-  const radius = CURVE_RADIUS[modelId];
+  const radius = MONITOR_CURVE_RADIUS[modelId];
   const curveLimit =
     radius === undefined
       ? Number.POSITIVE_INFINITY

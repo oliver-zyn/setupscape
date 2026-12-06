@@ -31,11 +31,12 @@ export function isLightingMode(value: unknown): value is LightingMode {
  * Materiais que acendem, pelo contrato do STYLE_KIT: `emissive_screen`,
  * `emissive_rgb`, `emissive_led`, `emissive_strip` (a lente da fita de LED,
  * com a cor da cena), `emissive_hex` (as faces do painel hexagonal, com a
- * cor dele) e `emissive_accent` (o brilho decorativo dos acessórios: a
- * cúpula da luminária cogumelo e os olhos da figura, na cor do GLB). A
- * janela do quarto também é controlada.
+ * cor dele), `emissive_bar` (a face de luz da barra do monitor, com a cor
+ * dela) e `emissive_accent` (o brilho decorativo dos acessórios: a cúpula da
+ * luminária cogumelo e os olhos da figura, na cor do GLB). A janela do
+ * quarto também é controlada.
  */
-export type GlowKind = "screen" | "rgb" | "led" | "strip" | "hex" | "accent" | "window";
+export type GlowKind = "screen" | "rgb" | "led" | "strip" | "hex" | "bar" | "accent" | "window";
 
 export const EMISSIVE_PREFIX = "emissive_";
 
@@ -55,6 +56,7 @@ const EMISSIVE_SUFFIXES: ReadonlyMap<string, GlowKind> = new Map([
   ["led", "led"],
   ["strip", "strip"],
   ["hex", "hex"],
+  ["bar", "bar"],
   ["accent", "accent"],
 ]);
 
@@ -134,10 +136,17 @@ export interface LightingPreset {
   stripGlow: LightSetting;
   /** O halo do painel hexagonal na parede atrás dele. Sem painel, 0. */
   hexGlow: LightSetting;
+  /** A poça de luz da barra do monitor no tampo, à frente dele. Sem barra, 0. */
+  barGlow: LightSetting;
+  /**
+   * A luz da barra do monitor: um spot sem sombra da face de luz para o
+   * tampo, a 4ª luz do orçamento. Sem barra, 0.
+   */
+  barLight: LightSetting;
 }
 
 /** Os tipos que acendem com uma luz pontual de brilho perto deles (o `accent` nunca: só bloom). */
-export type GlowLightKind = Exclude<GlowKind, "window" | "strip" | "hex" | "accent">;
+export type GlowLightKind = Exclude<GlowKind, "window" | "strip" | "hex" | "bar" | "accent">;
 
 /** Sem luz colorida no quarto (ou sem fitas): os decalques de brilho apagados. */
 const NO_ROOM_GLOW: LightSetting = { color: "#000000", intensity: 0 };
@@ -181,6 +190,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
       led: { color: LED_COLOR, intensity: 0.5 },
       strip: { color: LED_COLOR, intensity: 0.5 },
       hex: { color: RGB_COLOR, intensity: 0.6 },
+      bar: { color: LED_COLOR, intensity: 0.5 },
       accent: { color: ACCENT_GLB_COLOR, intensity: ACCENT_INTENSITY.day },
       window: { color: "#eaf4ff", intensity: 0.85 },
     },
@@ -192,6 +202,8 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
     roomGlow: NO_ROOM_GLOW,
     stripGlow: NO_ROOM_GLOW,
     hexGlow: NO_ROOM_GLOW,
+    barGlow: NO_ROOM_GLOW,
+    barLight: NO_ROOM_GLOW,
   },
   night: {
     background: "#11131b",
@@ -208,6 +220,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
       led: { color: LED_COLOR, intensity: 2.2 },
       strip: { color: LED_COLOR, intensity: 2.2 },
       hex: { color: RGB_COLOR, intensity: 6 },
+      bar: { color: LED_COLOR, intensity: 2.2 },
       accent: { color: ACCENT_GLB_COLOR, intensity: ACCENT_INTENSITY.night },
       window: { color: "#22356b", intensity: 0.6 },
     },
@@ -219,6 +232,8 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
     roomGlow: NO_ROOM_GLOW,
     stripGlow: NO_ROOM_GLOW,
     hexGlow: NO_ROOM_GLOW,
+    barGlow: NO_ROOM_GLOW,
+    barLight: NO_ROOM_GLOW,
   },
 };
 
@@ -293,6 +308,8 @@ export function mixPresets(
     roomGlow: mixSetting(from.roomGlow, to.roomGlow, progress),
     stripGlow: mixSetting(from.stripGlow, to.stripGlow, progress),
     hexGlow: mixSetting(from.hexGlow, to.hexGlow, progress),
+    barGlow: mixSetting(from.barGlow, to.barGlow, progress),
+    barLight: mixSetting(from.barLight, to.barLight, progress),
   };
 }
 
@@ -555,11 +572,68 @@ export function withHexPanel(preset: LightingPreset, tint: StripTint, color: str
   };
 }
 
+/** Quanto a barra de luz do monitor acende em cada modo, antes dos tetos de luminância. */
+export interface BarTint {
+  /** `emissiveIntensity` da face de luz (`emissive_bar`). */
+  emissive: number;
+  /** Teto da luminância (HDR, linear) da face, com qualquer cor. */
+  maxEmissiveLuminance: number;
+  /** Força da poça de luz no tampo (o decalque). */
+  glow: number;
+  /** Intensidade do spot que ilumina o tampo, antes de `BAR_LIGHT_MAX_LUMINANCE`. */
+  light: number;
+}
+
+/**
+ * Dia: a face só colore a barra (abaixo do limiar do bloom), o spot clareia
+ * de leve o tampo sob o sol e a poça quase some. Noite: a face passa um
+ * pouco do limiar (um fio de bloom, como a lente das fitas), o spot desenha
+ * a poça morna na mesa e o decalque a reforça.
+ */
+export const BAR_TINT: Readonly<Record<LightingMode, BarTint>> = {
+  day: { emissive: 1.2, maxEmissiveLuminance: 0.8, glow: 0.04, light: 0.15 },
+  night: { emissive: 10, maxEmissiveLuminance: 1.9, glow: 0.5, light: 0.6 },
+};
+
+/**
+ * Teto da luminância (HDR, linear) da poça de luz no ponto mais forte, com
+ * qualquer cor: o tampo acende sem chegar ao limiar do bloom.
+ */
+export const BAR_GLOW_MAX_LUMINANCE = 0.12;
+/**
+ * Teto da luminância (linear) do spot da barra, com qualquer cor: a branca
+ * quente padrão (luminância perto de 0,9) passa inteira; cores mais claras
+ * que ela, não.
+ */
+export const BAR_LIGHT_MAX_LUMINANCE = 0.55;
+
+/**
+ * O estado de luz com a barra do monitor acesa, na cor dela: a face
+ * (`emissive.bar`), a poça no tampo (`barGlow`) e o spot (`barLight`), na
+ * medida do `tint`, com os tetos de luminância. Sem barra (`null`), devolve o
+ * próprio `preset`.
+ */
+export function withLightBar(preset: LightingPreset, tint: BarTint, color: string | null): LightingPreset {
+  if (color === null) {
+    return preset;
+  }
+  return {
+    ...preset,
+    emissive: {
+      ...preset.emissive,
+      bar: { color, intensity: capped(tint.emissive, color, tint.maxEmissiveLuminance) },
+    },
+    barGlow: { color, intensity: capped(tint.glow, color, BAR_GLOW_MAX_LUMINANCE) },
+    barLight: { color, intensity: capped(tint.light, color, BAR_LIGHT_MAX_LUMINANCE) },
+  };
+}
+
 /**
  * O estado de luz da cena num modo: a luz do quarto (`ambiente`), as fitas
  * de LED na cor delas (`null` sem fitas), o RGB do gabinete na cor escolhida
- * (`null` sem escolha) e o painel hexagonal na cor dele (`null` sem painel).
- * Sem nenhum deles, o preset do modo.
+ * (`null` sem escolha), o painel hexagonal na cor dele (`null` sem painel) e
+ * a barra de luz do monitor na cor dela (`null` sem barra). Sem nenhum
+ * deles, o preset do modo.
  */
 export function sceneLightingPreset(
   mode: LightingMode,
@@ -567,11 +641,16 @@ export function sceneLightingPreset(
   stripColor: string | null,
   rgb: PcRgbLight | null = null,
   hexColor: string | null = null,
+  barColor: string | null = null,
 ): LightingPreset {
-  const lit = withHexPanel(
-    withLedStrips(roomLightingPreset(mode, light), STRIP_TINT[mode], stripColor),
-    HEX_TINT[mode],
-    hexColor,
+  const lit = withLightBar(
+    withHexPanel(
+      withLedStrips(roomLightingPreset(mode, light), STRIP_TINT[mode], stripColor),
+      HEX_TINT[mode],
+      hexColor,
+    ),
+    BAR_TINT[mode],
+    barColor,
   );
   return rgb === null ? lit : withPcRgb(lit, rgb.glow ? RGB_TINT[mode] : RGB_FLAT_TINT, rgb.color);
 }
@@ -580,9 +659,9 @@ export function sceneLightingPreset(
  * Limite de cima da luminância (HDR, linear) de uma superfície branca e fosca
  * virada para a hemisférica, a principal, o preenchimento e o recorte de uma
  * vez, mais os decalques no ponto mais forte (os do quarto, até
- * `STRIP_GLOW_STACK` das fitas e o halo do painel hexagonal). Nenhuma
- * superfície real recebe tudo isso; serve para provar que a luz do quarto,
- * as fitas e o painel não acendem o bloom.
+ * `STRIP_GLOW_STACK` das fitas, o halo do painel hexagonal e a poça da barra
+ * do monitor) e o spot da barra, como mais uma luz sobre a superfície branca. Nenhuma superfície real recebe tudo isso; serve para provar
+ * que a luz do quarto, as fitas, o painel e a barra não acendem o bloom.
  */
 export function lightingLuminanceBound(preset: LightingPreset): number {
   const lambert =
@@ -590,12 +669,14 @@ export function lightingLuminanceBound(preset: LightingPreset): number {
       preset.ambient.intensity +
     linearLuminance(preset.key.color) * preset.key.intensity +
     linearLuminance(preset.fill.color) * preset.fill.intensity +
-    linearLuminance(preset.rim.color) * preset.rim.intensity;
+    linearLuminance(preset.rim.color) * preset.rim.intensity +
+    linearLuminance(preset.barLight.color) * preset.barLight.intensity;
   return (
     lambert / Math.PI +
     linearLuminance(preset.roomGlow.color) * preset.roomGlow.intensity +
     linearLuminance(preset.stripGlow.color) * preset.stripGlow.intensity * STRIP_GLOW_STACK +
-    linearLuminance(preset.hexGlow.color) * preset.hexGlow.intensity
+    linearLuminance(preset.hexGlow.color) * preset.hexGlow.intensity +
+    linearLuminance(preset.barGlow.color) * preset.barGlow.intensity
   );
 }
 
@@ -663,7 +744,16 @@ export function wallpaperEmissive(screen: LightSetting): LightSetting {
  */
 export type GlowCenters = Partial<Record<GlowKind, Vector3>>;
 
-const ALL_GLOW_KINDS = ["screen", "rgb", "led", "strip", "hex", "accent", "window"] as const satisfies readonly GlowKind[];
+const ALL_GLOW_KINDS = [
+  "screen",
+  "rgb",
+  "led",
+  "strip",
+  "hex",
+  "bar",
+  "accent",
+  "window",
+] as const satisfies readonly GlowKind[];
 
 /**
  * Estado reaproveitado entre quadros, para a sincronização não alocar nada:
@@ -692,10 +782,11 @@ export function createGlowSyncState(screenGlow: ScreenGlow = sharedScreenGlow())
       led: new Vector3(),
       strip: new Vector3(),
       hex: new Vector3(),
+      bar: new Vector3(),
       accent: new Vector3(),
       window: new Vector3(),
     },
-    counts: { screen: 0, rgb: 0, led: 0, strip: 0, hex: 0, accent: 0, window: 0 },
+    counts: { screen: 0, rgb: 0, led: 0, strip: 0, hex: 0, bar: 0, accent: 0, window: 0 },
     scratch: new Vector3(),
     applied: new WeakMap(),
     screenGlow,

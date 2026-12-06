@@ -130,6 +130,8 @@ const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
   monitor_arm: [0.07, 0.5, 0.07],
   // A fita de 1 m do `led_strip` (a montagem estica em x e pendura na face de fixação).
   led_strip: [1, 0.006, 0.012],
+  // Só a barra do `monitor_light_bar` (sem o grampo, que desce atrás do painel): sobre o topo do monitor.
+  monitor_light_bar: [0.45, 0.025, 0.025],
   // A tábua do `wall_shelf` e o conjunto do `hex_panel` (a montagem encosta as duas na parede).
   wall_shelf: [0.8, 0.025, 0.2],
   hex_panel: [0.508, 0.328, 0.012],
@@ -157,6 +159,8 @@ const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
  * frente; a webcam, no topo do monitor, e desce atrás dele.
  */
 const BOX_CENTERS: Partial<Readonly<Record<DrawnCategory, Vec3>>> = {
+  // O eixo da barra de luz, acima e um pouco à frente do ponto de apoio (STYLE_KIT).
+  monitor_light_bar: [0, 0.021, 0.0105],
   mic_arm: centerAndSize(ACCESSORY_BOXES.mic_arm).center,
   webcam: centerAndSize(ACCESSORY_BOXES.webcam).center,
   dreamcatcher: centerAndSize(ACCESSORY_BOXES.dreamcatcher).center,

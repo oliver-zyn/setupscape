@@ -15,6 +15,7 @@ import type { MonitorOrientation } from "@/lib/scene/slots";
 import { placeMonitor } from "@/store/scene-store";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ChoiceCard } from "./ChoiceCard";
+import { LightBarControls } from "./LightBarControls";
 import { useMonitorFit, useSecondMonitorHidden } from "./monitor-fit";
 import { MonitorOrientationPicker } from "./MonitorOrientationPicker";
 import { MonitorStandPicker } from "./MonitorStandPicker";
@@ -42,8 +43,8 @@ type FocusTarget = "second" | "add";
 /**
  * O monitor principal e, com ele, "Adicionar segundo monitor"; com dois, os
  * cartões "Monitor 1" e "Monitor 2". Cada um escolhe a peça, a orientação e
- * o papel de parede da tela; o suporte (pé ou braço) fica no primeiro cartão
- * e vale para os dois.
+ * o papel de parede da tela; o suporte (pé ou braço) e a barra de luz ficam
+ * no primeiro cartão (o suporte vale para os dois; a barra vai no monitor 1).
  * As edições que deixariam um monitor fora do tampo ficam bloqueadas com o
  * motivo. Um par que já chega sem caber (a mesa trocada ou um link antigo)
  * fica na cena só com o principal, e o cartão "Monitor 2" avisa.
@@ -84,6 +85,7 @@ export function MonitorCards({ productsLoading }: MonitorCardsProps) {
         {first && (
           <MonitorStandPicker value={first.suporte ?? "pe"} paired={second !== undefined} onChange={setStand} />
         )}
+        {first && <LightBarControls paired={second !== undefined} />}
         {first && !second && (
           <div className={panel.actions}>
             <Button

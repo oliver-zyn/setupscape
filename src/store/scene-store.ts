@@ -7,7 +7,7 @@ import * as edit from "@/lib/scene/edit";
 import { addExtraWhereItFits, moveExtraWhereItFits } from "@/lib/scene/extra-fit";
 import type { LedStripPlace } from "@/lib/scene/led-strips";
 import { allowsPortrait, type MonitorIndex } from "@/lib/scene/monitors";
-import type { PcRgb, RoomDecorPiece, Scene } from "@/lib/scene/schema";
+import type { LightBarColor, PcRgb, RoomDecorPiece, Scene } from "@/lib/scene/schema";
 import type {
   DeskmatPattern,
   DrawerSide,
@@ -89,6 +89,10 @@ export interface SceneStoreActions {
   /** O segundo monitor, uma cópia do principal em paisagem. */
   addSecondMonitor(): void;
   removeMonitor(index: MonitorIndex): void;
+  /** Põe ou tira a barra de luz no topo do monitor 1. */
+  setLightBar(on: boolean): void;
+  /** Cor da barra de luz: `#rrggbb`, `ambiente` (segue a luz do quarto) ou `null` (a branca quente padrão). */
+  setLightBarColor(cor: LightBarColor | null): void;
   setMonitorOrientation(index: MonitorIndex, orientacao: MonitorOrientation): void;
   /** Pé ou braço, para todos os monitores; o segundo que chegar depois herda. */
   setMonitorStand(suporte: MonitorStand): void;
@@ -202,6 +206,8 @@ export function createSceneStore(
         changeWith(product, (scene) => placeMonitor(scene, index, product)),
       addSecondMonitor: () => change(edit.addSecondMonitor),
       removeMonitor: (index) => change((scene) => edit.removeMonitor(scene, index)),
+      setLightBar: (on) => change((scene) => edit.setLightBar(scene, on)),
+      setLightBarColor: (cor) => change((scene) => edit.setLightBarColor(scene, cor)),
       setMonitorOrientation: (index, orientacao) =>
         change((scene) => edit.setMonitorOrientation(scene, index, orientacao)),
       setMonitorStand: (suporte) => change((scene) => edit.setMonitorStand(scene, suporte)),

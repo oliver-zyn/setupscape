@@ -121,6 +121,7 @@ describe("nome da categoria no meio da frase", () => {
     poster: "pôster",
     monitor_arm: "suporte do monitor",
     led_strip: "fita de LED",
+    monitor_light_bar: "barra de luz",
     wall_shelf: "prateleira",
     hex_panel: "painel hexagonal de LED",
     clock: "relógio",

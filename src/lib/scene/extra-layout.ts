@@ -40,8 +40,10 @@ export const SHELF_ITEM_MAX = { depth: 0.18, height: 0.47 } as const;
  * parede. Dos acessórios: `repetido`, a cena já mostra um desses (caixas de
  * som, microfone, webcam); `lados`, falta lugar de um dos lados dos
  * monitores para as caixas de som; `borda`, falta lugar na borda de trás
- * para o microfone; `sem_monitor`, a webcam não tem monitor; `folhagem`, os
- * ramos da planta pendente cairiam sobre um monitor, o painel ou outra peça.
+ * para o microfone; `sem_monitor`, a webcam não tem monitor; `barra_luz`, a
+ * barra de luz ocupa o topo do monitor e não sobra lugar ao lado dela para a
+ * webcam; `folhagem`, os ramos da planta pendente cairiam sobre um monitor,
+ * o painel ou outra peça.
  */
 export type ExtraBlocker =
   | "limite"
@@ -54,6 +56,7 @@ export type ExtraBlocker =
   | "lados"
   | "borda"
   | "sem_monitor"
+  | "barra_luz"
   | "folhagem";
 
 export type DeskSide = "esquerda" | "direita";

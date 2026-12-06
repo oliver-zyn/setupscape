@@ -3,6 +3,7 @@ import { cardName } from "@/lib/catalog/display";
 import type { ProductLookup } from "@/lib/parts/parts-list";
 import { monitorArmOf, roomDecorShown, shownMonitors, wallShelfShown, wristRestShown } from "@/lib/scene/assembly";
 import { LED_STRIP_PRODUCT_ID, ledStripQuantity } from "@/lib/scene/led-strips";
+import { LIGHT_BAR_PRODUCT_ID, lightBarAsked } from "@/lib/scene/light-bar";
 import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { monitorLines } from "@/lib/scene/monitors";
 import { ROOM_DECOR_PRODUCT_IDS } from "@/lib/scene/room-decor";
@@ -94,6 +95,8 @@ export function cardParts(
       .map(({ produtoId, quantity }) => ({ produtoId, quantity, priority: PRIORITY.monitor })),
     // O braço que a cena monta, logo depois dos monitores, no grupo deles.
     ...armCandidate(scene, lookup),
+    // A barra de luz no monitor 1, no grupo dele, só para completar.
+    ...(lightBarAsked(scene) ? [{ produtoId: LIGHT_BAR_PRODUCT_ID, quantity: 1, priority: PRIORITY.extra }] : []),
     { produtoId: findItem(scene, "teclado")?.produto_id, quantity: 1, priority: PRIORITY.teclado },
     // O apoio de pulso, logo depois do teclado (no grupo dele), só para completar.
     ...(wristRestShown(scene, lookup)

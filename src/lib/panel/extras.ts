@@ -55,13 +55,15 @@ export function extraBlockedReason(superficie: SceneSurface, blocker: ExtraBlock
       return "Sem espaço na borda de trás da mesa, ao lado dos monitores.";
     case "sem_monitor":
       return "Escolha um monitor primeiro.";
+    case "barra_luz":
+      return "A barra de luz ocupa o topo do monitor.";
     case "folhagem":
       return "Sem espaço à frente da prateleira para os ramos caírem.";
   }
 }
 
 /** Motivos que outro lugar ou tirar outro extra não resolvem. */
-const NO_PLACE_HINT: ReadonlySet<ExtraBlocker> = new Set(["sem_monitor", "repetido"]);
+const NO_PLACE_HINT: ReadonlySet<ExtraBlocker> = new Set(["sem_monitor", "barra_luz", "repetido"]);
 
 /**
  * O aviso de um extra guardado que não aparece na cena: qual e por quê

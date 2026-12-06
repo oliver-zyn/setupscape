@@ -10,6 +10,7 @@ import type { AssembledItem } from "@/lib/scene/assembly";
 import { DESK_ANCHORS } from "@/lib/scene/anchors";
 import { DESK_LAYOUTS, drawersOnRight, resolveDeskModel } from "@/lib/scene/desks";
 import { ledStripColor, type GlowDecal, type LedStripAssembly } from "@/lib/scene/led-strips";
+import { lightBarColor, type LightBarGlow } from "@/lib/scene/light-bar";
 import type { LightingMode, LightingPreset } from "@/lib/scene/lighting";
 import { pcRgbColor } from "@/lib/scene/pc-rgb";
 import type { QualitySettings } from "@/lib/scene/quality";
@@ -30,7 +31,7 @@ import { Room } from "./Room";
 import { applyBloom, SceneComposerContext, SceneEffects } from "./SceneEffects";
 import { SceneFixedPieces } from "./SceneFixedPieces";
 import { SceneLedStrips } from "./SceneLedStrips";
-import { SceneLighting } from "./SceneLighting";
+import { SceneLighting, type LightBarLight } from "./SceneLighting";
 import { SceneStars } from "./SceneStars";
 import styles from "./SceneCanvas.module.css";
 
@@ -69,6 +70,8 @@ export interface SceneCanvasProps {
   roomDecor: RoomDecorAssembly;
   /** A montagem desenhou um projetor de estrelas (`starProjector`): à noite, na Alta, as estrelas acendem. */
   starProjector: boolean;
+  /** A luz da barra do monitor da mesma montagem (`lightBar`): o spot e a poça no tampo; `null` sem barra. */
+  lightBar: LightBarGlow | null;
   /** Editor: clicar numa peça a escolhe. Sem ele (link público), as peças não reagem ao ponteiro. */
   onItemSelect?: (item: AssembledItem) => void;
   /**
@@ -85,8 +88,8 @@ export interface SceneCanvasProps {
 /**
  * A cena 3D somente leitura: quarto, mesa e peças lidos do objeto Scene, com
  * os modelos do manifesto, a luz de dia ou de noite (com a luz colorida do
- * quarto, as fitas de LED, o painel hexagonal e a cor do RGB do PC, quando
- * a cena tem) e os
+ * quarto, as fitas de LED, o painel hexagonal, a barra de luz do monitor e
+ * a cor do RGB do PC, quando a cena tem) e os
  * efeitos do nível de qualidade (sombras,
  * oclusão ambiente, bloom, decalques de brilho). Os marcadores da edição e a
  * captura do card entram por `children`. Ligar ou desligar o compositor
@@ -107,6 +110,7 @@ export function SceneCanvas({
   wallShelf,
   roomDecor,
   starProjector,
+  lightBar,
   onItemSelect,
   onReady,
   waiting = false,
@@ -124,6 +128,7 @@ export function SceneCanvas({
   const stripLight = useGlowLight(ledStripColor(scene), ledStrips.items.length > 0, ledStrips.glow);
   const hexLight = useGlowLight(hexPanelColor(scene), wallShelf.panel !== null, wallShelf.glow);
   const rgbColor = pcRgbColor(scene);
+  const barLight = useLightBarLight(lightBarColor(scene), lightBar);
   const followLighting = useCallback(
     (preset: LightingPreset) => applyBloom(bloomRef.current, preset.bloom),
     [],
@@ -165,6 +170,7 @@ export function SceneCanvas({
           ledStrips={stripLight}
           pcRgb={rgbColor === null ? undefined : { color: rgbColor, glow: withComposer }}
           hexPanel={hexLight}
+          lightBar={barLight}
           onApply={followLighting}
         />
         {(quality.contactShadows || quality.shadowMapSize > 0) && (
@@ -215,6 +221,17 @@ function useGlowLight(
     () => (color !== null && drawn ? { color, decals } : undefined),
     [color, drawn, decals],
   );
+}
+
+/**
+ * A cor e a luz da barra do monitor para a luz da cena; `undefined` sem
+ * barra desenhada. A luz só muda de identidade quando muda de lugar (outro
+ * monitor, outra mesa) ou de cor: outra edição da cena não refaz a poça.
+ */
+function useLightBarLight(color: string | null, glow: LightBarGlow | null): LightBarLight | undefined {
+  const glowKey = glow === null ? null : JSON.stringify(glow);
+  const aim = useMemo(() => (glowKey === null ? null : (JSON.parse(glowKey) as LightBarGlow)), [glowKey]);
+  return useMemo(() => (color !== null && aim !== null ? { color, ...aim } : undefined), [color, aim]);
 }
 
 /**
