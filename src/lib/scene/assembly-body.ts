@@ -1,5 +1,6 @@
 import type { PublicProduct } from "@/lib/catalog/api";
 import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
+import { accessoryBoxOf, ACCESSORY_BOXES, centerAndSize } from "@/lib/models/accessory-models";
 import { SCALE_MAX, SCALE_MIN } from "@/lib/models/contract";
 import type { ModelEntry, ModelManifest } from "@/lib/models/manifest";
 import { caseModelOf } from "@/lib/models/case-models";
@@ -123,6 +124,24 @@ const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
   // A tábua do `wall_shelf` e o conjunto do `hex_panel` (a montagem encosta as duas na parede).
   wall_shelf: [0.8, 0.025, 0.2],
   hex_panel: [0.508, 0.328, 0.012],
+  // Os acessórios da rodada 3b, nas medidas dos modelos (`ACCESSORY_BOXES`).
+  clock: centerAndSize(ACCESSORY_BOXES.clock_retro).size,
+  speaker: centerAndSize(ACCESSORY_BOXES.speaker).size,
+  mic_arm: centerAndSize(ACCESSORY_BOXES.mic_arm).size,
+  webcam: centerAndSize(ACCESSORY_BOXES.webcam).size,
+  headset_stand: centerAndSize(ACCESSORY_BOXES.headset_stand).size,
+  gamepad: centerAndSize(ACCESSORY_BOXES.gamepad).size,
+  figure: centerAndSize(ACCESSORY_BOXES.figure).size,
+};
+
+/**
+ * Centro da caixa da categoria fora do meio da base, sem escala: o
+ * microfone tem a origem no grampo, na borda de trás, e o braço vai para a
+ * frente; a webcam, no topo do monitor, e desce atrás dele.
+ */
+const BOX_CENTERS: Partial<Readonly<Record<DrawnCategory, Vec3>>> = {
+  mic_arm: centerAndSize(ACCESSORY_BOXES.mic_arm).center,
+  webcam: centerAndSize(ACCESSORY_BOXES.webcam).center,
 };
 
 /**
@@ -158,11 +177,22 @@ function caseBoxSize(modelId: string | null | undefined): Vec3 {
   return model ? [model.width, model.height, model.depth] : BOX_SIZES.pc_case;
 }
 
-/** Caixa da categoria sem escala; monitor e gabinete nas medidas do modelo da família. */
+/**
+ * Caixa da categoria sem escala; monitor e gabinete nas medidas do modelo da
+ * família, e os acessórios nas do modelo deles (`ACCESSORY_BOXES`): a caixa
+ * decide igual ao modelo, com ou sem o manifesto.
+ */
 function baseBoxSize(categoria: DrawnCategory, modelId: string | null): Vec3 {
   if (categoria === "monitor") return monitorBoxSize(modelId);
   if (categoria === "pc_case") return caseBoxSize(modelId);
-  return BOX_SIZES[categoria];
+  const accessory = accessoryBoxOf(modelId);
+  return accessory ? centerAndSize(accessory).size : BOX_SIZES[categoria];
+}
+
+/** Centro da caixa sem escala fora do meio da base: o do acessório, senão o da categoria (`BOX_CENTERS`). */
+function baseBoxCenter(categoria: DrawnCategory, modelId: string | null): Vec3 | undefined {
+  const accessory = accessoryBoxOf(modelId);
+  return accessory ? centerAndSize(accessory).center : BOX_CENTERS[categoria];
 }
 
 /** Largura, altura e profundidade já escaladas. */
@@ -189,6 +219,13 @@ export function sizeOf(body: ItemBody): Vec3 {
 export function localBoxOf(body: ItemBody): { center: Vec3; size: Vec3 } {
   if (body.kind === "box") return { center: body.center, size: body.size };
   if (body.pose) return body.pose.box;
+  const accessory = accessoryBoxOf(body.model.id);
+  if (accessory) {
+    // A origem do acessório nem sempre é o centro da base (`ACCESSORY_BOXES`).
+    const [scaleX, scaleY, scaleZ] = body.scale;
+    const { center: [x, y, z], size: [width, height, depth] } = centerAndSize(accessory);
+    return { center: [x * scaleX, y * scaleY, z * scaleZ], size: [width * scaleX, height * scaleY, depth * scaleZ] };
+  }
   const size = sizeOf(body);
   return { center: [0, size[1] / 2, 0], size };
 }
@@ -247,7 +284,7 @@ export function resolveBody(
   manifest: ModelManifest | null,
 ): ItemBody {
   const boxScale = categoria === "keyboard" ? scaleOnBase(modelId, params.escala) : params.escala;
-  const box = genericBox(categoria, baseBoxSize(categoria, modelId), boxScale);
+  const box = genericBox(categoria, baseBoxSize(categoria, modelId), boxScale, baseBoxCenter(categoria, modelId));
   const resolved = resolveModel(manifest, modelId, params.escala);
   if (!resolved || resolved.model.category !== categoria) {
     return box;
@@ -266,10 +303,16 @@ export function resolveBody(
 }
 
 /**
- * Caixa da categoria (nas medidas `base`), na cor da categoria, com a escala
- * do catálogo em todos os eixos (sem `scale_axes`, não há eixo proibido).
+ * Caixa da categoria (nas medidas `base`, com o centro em `offCenter` ou no
+ * meio da base), na cor da categoria, com a escala do catálogo em todos os
+ * eixos (sem `scale_axes`, não há eixo proibido).
  */
-function genericBox(categoria: DrawnCategory, base: Vec3, escala: ModelParams["escala"]): BoxBody {
+function genericBox(
+  categoria: DrawnCategory,
+  base: Vec3,
+  escala: ModelParams["escala"],
+  offCenter: Vec3 | undefined,
+): BoxBody {
   const [width, height, depth] = base;
   const size: Vec3 = [
     width * clampScale(escala?.x),
@@ -279,12 +322,10 @@ function genericBox(categoria: DrawnCategory, base: Vec3, escala: ModelParams["e
   // A GPU tem a origem no suporte traseiro, na face das ventoinhas: a placa
   // corre para +X e a espessura para +Y.
   const centerX = categoria === "gpu" ? size[0] / 2 : 0;
-  return {
-    kind: "box",
-    size,
-    center: [centerX, size[1] / 2, 0],
-    color: CATEGORIES[categoria].boxColor,
-  };
+  const center: Vec3 = offCenter
+    ? [offCenter[0] * (size[0] / width), offCenter[1] * (size[1] / height), offCenter[2] * (size[2] / depth)]
+    : [centerX, size[1] / 2, 0];
+  return { kind: "box", size, center, color: CATEGORIES[categoria].boxColor };
 }
 
 function clampScale(value: number | undefined): number {

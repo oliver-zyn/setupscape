@@ -32,6 +32,26 @@
       "fonte": "manual"
     },
     {
+      "id": "luminaria-cogumelo-branca",
+      "categoria": "lamp",
+      "nome": "Luminária cogumelo branca",
+      "marca": "Genérica",
+      "specs": { "tipo": "cogumelo", "altura_cm": 18 },
+      "modelo_3d_id": "lamp_small",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "luminaria-cogumelo-rosa",
+      "categoria": "lamp",
+      "nome": "Luminária cogumelo rosa",
+      "marca": "Genérica",
+      "specs": { "tipo": "cogumelo", "altura_cm": 18 },
+      "modelo_3d_id": "lamp_small",
+      "params_3d": { "cor": "#f2a7c3" },
+      "fonte": "manual"
+    },
+    {
       "id": "planta-pequena-vaso-branco",
       "categoria": "plant",
       "nome": "Planta pequena em vaso branco",
@@ -49,6 +69,26 @@
       "specs": { "porte": "médio", "altura_cm": 35 },
       "modelo_3d_id": "plant_small",
       "params_3d": { "cor": "#8a8d93", "escala": { "x": 1.4, "y": 1.4, "z": 1.4 } },
+      "fonte": "manual"
+    },
+    {
+      "id": "planta-pendente",
+      "categoria": "plant",
+      "nome": "Planta pendente",
+      "marca": "Genérica",
+      "specs": { "porte": "pendente", "altura_cm": 47 },
+      "modelo_3d_id": "plant_hanging",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "cacto-pequeno",
+      "categoria": "plant",
+      "nome": "Cacto pequeno",
+      "marca": "Genérica",
+      "specs": { "porte": "pequeno", "altura_cm": 13 },
+      "modelo_3d_id": "plant_shelf",
+      "params_3d": { "cor": "#e8735c" },
       "fonte": "manual"
     },
     {
@@ -239,6 +279,166 @@
       "specs": { "modulos": 7 },
       "modelo_3d_id": "hex_panel",
       "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "relogio-retro-coral",
+      "categoria": "clock",
+      "nome": "Relógio retrô coral",
+      "marca": "Genérica",
+      "specs": { "tipo": "despertador", "altura_cm": 14 },
+      "modelo_3d_id": "clock_retro",
+      "params_3d": { "cor": "#e8735c" },
+      "fonte": "manual"
+    },
+    {
+      "id": "relogio-retro-branco",
+      "categoria": "clock",
+      "nome": "Relógio retrô branco",
+      "marca": "Genérica",
+      "specs": { "tipo": "despertador", "altura_cm": 14 },
+      "modelo_3d_id": "clock_retro",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "relogio-retro-lilas",
+      "categoria": "clock",
+      "nome": "Relógio retrô lilás",
+      "marca": "Genérica",
+      "specs": { "tipo": "despertador", "altura_cm": 14 },
+      "modelo_3d_id": "clock_retro",
+      "params_3d": { "cor": "#b9a3f0" },
+      "fonte": "manual"
+    },
+    {
+      "id": "caixas-de-som-madeira-par",
+      "categoria": "speaker",
+      "nome": "Caixas de som de madeira (par)",
+      "marca": "Genérica",
+      "specs": { "tipo": "estéreo", "altura_cm": 17 },
+      "modelo_3d_id": "speaker",
+      "params_3d": { "cor": "#c9a47c" },
+      "fonte": "manual"
+    },
+    {
+      "id": "caixas-de-som-pretas-par",
+      "categoria": "speaker",
+      "nome": "Caixas de som pretas (par)",
+      "marca": "Genérica",
+      "specs": { "tipo": "estéreo", "altura_cm": 17 },
+      "modelo_3d_id": "speaker",
+      "params_3d": { "cor": "#1e1f24" },
+      "fonte": "manual"
+    },
+    {
+      "id": "caixas-de-som-brancas-par",
+      "categoria": "speaker",
+      "nome": "Caixas de som brancas (par)",
+      "marca": "Genérica",
+      "specs": { "tipo": "estéreo", "altura_cm": 17 },
+      "modelo_3d_id": "speaker",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "microfone-com-braco-preto",
+      "categoria": "mic_arm",
+      "nome": "Microfone com braço preto",
+      "marca": "Genérica",
+      "specs": { "tipo": "condensador" },
+      "modelo_3d_id": "mic_arm",
+      "params_3d": { "cor": "#1e1f24" },
+      "fonte": "manual"
+    },
+    {
+      "id": "microfone-com-braco-branco",
+      "categoria": "mic_arm",
+      "nome": "Microfone com braço branco",
+      "marca": "Genérica",
+      "specs": { "tipo": "condensador" },
+      "modelo_3d_id": "mic_arm",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "webcam-preta",
+      "categoria": "webcam",
+      "nome": "Webcam preta",
+      "marca": "Genérica",
+      "specs": { "resolucao": "1080p" },
+      "modelo_3d_id": "webcam",
+      "params_3d": { "cor": "#1e1f24" },
+      "fonte": "manual"
+    },
+    {
+      "id": "webcam-branca",
+      "categoria": "webcam",
+      "nome": "Webcam branca",
+      "marca": "Genérica",
+      "specs": { "resolucao": "1080p" },
+      "modelo_3d_id": "webcam",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "suporte-de-headset-preto",
+      "categoria": "headset_stand",
+      "nome": "Suporte de headset preto",
+      "marca": "Genérica",
+      "specs": { "altura_cm": 27 },
+      "modelo_3d_id": "headset_stand",
+      "params_3d": { "cor": "#1e1f24" },
+      "fonte": "manual"
+    },
+    {
+      "id": "suporte-de-headset-branco",
+      "categoria": "headset_stand",
+      "nome": "Suporte de headset branco",
+      "marca": "Genérica",
+      "specs": { "altura_cm": 27 },
+      "modelo_3d_id": "headset_stand",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "controle-preto",
+      "categoria": "gamepad",
+      "nome": "Controle preto",
+      "marca": "Genérica",
+      "specs": { "conexao": ["sem fio"] },
+      "modelo_3d_id": "gamepad",
+      "params_3d": { "cor": "#1e1f24" },
+      "fonte": "manual"
+    },
+    {
+      "id": "controle-branco",
+      "categoria": "gamepad",
+      "nome": "Controle branco",
+      "marca": "Genérica",
+      "specs": { "conexao": ["sem fio"] },
+      "modelo_3d_id": "gamepad",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "figura-robo-branca",
+      "categoria": "figure",
+      "nome": "Figura robô branca",
+      "marca": "Genérica",
+      "specs": { "tipo": "vinil", "altura_cm": 15 },
+      "modelo_3d_id": "figure",
+      "params_3d": { "cor": "#f1f1f1" },
+      "fonte": "manual"
+    },
+    {
+      "id": "figura-robo-lilas",
+      "categoria": "figure",
+      "nome": "Figura robô lilás",
+      "marca": "Genérica",
+      "specs": { "tipo": "vinil", "altura_cm": 15 },
+      "modelo_3d_id": "figure",
+      "params_3d": { "cor": "#b9a3f0" },
       "fonte": "manual"
     }
   ]

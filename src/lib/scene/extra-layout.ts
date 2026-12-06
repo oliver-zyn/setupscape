@@ -37,9 +37,24 @@ export const SHELF_ITEM_MAX = { depth: 0.18, height: 0.47 } as const;
  * superfície está com todos os encaixes ocupados; `sem_espaco`, sobram
  * encaixes, mas não o espaço; `grande`, o objeto não cabe na prateleira;
  * `sem_prateleira`, a cena está sem ela; `prateleira_fora`, ela não coube na
- * parede.
+ * parede. Dos acessórios: `repetido`, a cena já mostra um desses (caixas de
+ * som, microfone, webcam); `lados`, falta lugar de um dos lados dos
+ * monitores para as caixas de som; `borda`, falta lugar na borda de trás
+ * para o microfone; `sem_monitor`, a webcam não tem monitor; `folhagem`, os
+ * ramos da planta pendente cairiam sobre um monitor, o painel ou outra peça.
  */
-export type ExtraBlocker = "limite" | "cheia" | "sem_espaco" | "grande" | "sem_prateleira" | "prateleira_fora";
+export type ExtraBlocker =
+  | "limite"
+  | "cheia"
+  | "sem_espaco"
+  | "grande"
+  | "sem_prateleira"
+  | "prateleira_fora"
+  | "repetido"
+  | "lados"
+  | "borda"
+  | "sem_monitor"
+  | "folhagem";
 
 export type DeskSide = "esquerda" | "direita";
 
@@ -129,7 +144,7 @@ export function nearestFree(
 }
 
 /** Os encaixes de cima da prateleira, da esquerda para a direita. */
-const SHELF_TOP_SOCKETS = ["socket_item_1", "socket_item_2", "socket_item_3", "socket_item_4"] as const;
+export const SHELF_TOP_SOCKETS = ["socket_item_1", "socket_item_2", "socket_item_3", "socket_item_4"] as const;
 /** Os de baixo, para o que fica pendurado. */
 const SHELF_HANG_SOCKETS = ["socket_hang_left", "socket_hang_right"] as const;
 

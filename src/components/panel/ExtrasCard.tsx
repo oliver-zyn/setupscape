@@ -8,7 +8,13 @@ import { searchCategoriesForSlot } from "@/lib/panel/categories";
 import { sceneExtras } from "@/lib/panel/extras";
 import { assembleScene } from "@/lib/scene/assembly";
 import { isExtraCategory, type ExtraCategoryId } from "@/lib/scene/edit";
-import { extraPlaceOptions, hasPlaceChoice, nominalExtra, type ExtraPlaceOption } from "@/lib/scene/extra-fit";
+import {
+  extraPlaceOptions,
+  hasPlaceChoice,
+  nominalExtra,
+  placementRuleOf,
+  type ExtraPlaceOption,
+} from "@/lib/scene/extra-fit";
 import { SLOTS, type SceneSurface } from "@/lib/scene/slots";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ExtraItem } from "./ExtraItem";
@@ -69,10 +75,13 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
   }
 
   function choose(product: PublicProduct) {
-    // Com uma superfície só, a montagem decide (e explica se não cabe).
-    const superficie =
-      isExtraCategory(product.categoria) && hasPlaceChoice(product.categoria) ? surfaceFor(product.categoria) : null;
-    addExtra(product, superficie ?? undefined, manifest);
+    // Com uma superfície só, a montagem decide (e explica se não cabe). O
+    // modelo pode ter regra própria (a planta pendente, só na prateleira): a
+    // escolha da aba só vale se ele aceita.
+    const rule = placementRuleOf(product);
+    const wanted = isExtraCategory(product.categoria) && hasPlaceChoice(product) ? surfaceFor(product.categoria) : null;
+    const superficie = wanted !== null && rule?.permitidas.includes(wanted) ? wanted : undefined;
+    addExtra(product, superficie, manifest);
   }
 
   function remove(produtoId: string) {
@@ -82,7 +91,7 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
   }
 
   function placeControls(categoria: CategoryId) {
-    if (!isExtraCategory(categoria) || !hasPlaceChoice(categoria)) return null;
+    if (!isExtraCategory(categoria) || !hasPlaceChoice(nominalExtra(categoria))) return null;
     return (
       <ExtraPlacePicker
         options={optionsFor(categoria)}

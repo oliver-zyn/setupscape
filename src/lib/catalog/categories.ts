@@ -18,6 +18,13 @@ export const CATEGORY_IDS = [
   "led_strip",
   "wall_shelf",
   "hex_panel",
+  "clock",
+  "speaker",
+  "mic_arm",
+  "webcam",
+  "headset_stand",
+  "gamepad",
+  "figure",
 ] as const;
 
 export type CategoryId = (typeof CATEGORY_IDS)[number];
@@ -71,6 +78,14 @@ export const CATEGORIES: Readonly<Record<CategoryId, Readonly<CategoryInfo>>> = 
   // A prateleira e o painel hexagonal entram pelo grupo "Prateleira" do painel da cena.
   wall_shelf: { label: "Prateleira", slot: "extra", boxColor: "#d8d2c8", hidden: true },
   hex_panel: { label: "Painel hexagonal de LED", slot: "extra", boxColor: "#7b6cf6", hidden: true },
+  // Acessórios da rodada 3b: extras escolhidos nas abas de "Adicionar extra".
+  clock: { label: "Relógio", slot: "extra", boxColor: "#e8735c" },
+  speaker: { label: "Caixas de som", slot: "extra", boxColor: "#b08968" },
+  mic_arm: { label: "Microfone", slot: "extra", boxColor: "#6d6875" },
+  webcam: { label: "Webcam", slot: "extra", boxColor: "#495057" },
+  headset_stand: { label: "Suporte de headset", slot: "extra", boxColor: "#9d8189" },
+  gamepad: { label: "Controle", slot: "extra", boxColor: "#5e548e" },
+  figure: { label: "Figura", slot: "extra", boxColor: "#b8c0ff" },
 };
 
 /** Categorias que os seletores e a busca oferecem (todas, menos as `hidden`). */

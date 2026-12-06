@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitKey, hasPlaceChoice, sameFitScene } from "./extra-fit";
+import { fitKey, hasPlaceChoice, nominalExtra, placementRuleOf, sameFitScene } from "./extra-fit";
 import { createEmptyScene, type Scene, type SceneItem } from "./schema";
 
 /** Uma cena com tudo o que tem cor ou forma: monitor, PC, extras, prateleira, fitas e luz. */
@@ -79,8 +79,20 @@ describe("sameFitScene", () => {
 
 describe("hasPlaceChoice", () => {
   it("só a categoria com mais de uma superfície tem o que escolher", () => {
-    expect(hasPlaceChoice("lamp")).toBe(true);
-    expect(hasPlaceChoice("plant")).toBe(true);
-    expect(hasPlaceChoice("poster")).toBe(false);
+    expect(hasPlaceChoice(nominalExtra("lamp"))).toBe(true);
+    expect(hasPlaceChoice(nominalExtra("plant"))).toBe(true);
+    expect(hasPlaceChoice(nominalExtra("poster"))).toBe(false);
+  });
+
+  it("o modelo com regra própria manda: a planta pendente só fica na prateleira, o cacto na mesa ou nela", () => {
+    expect(hasPlaceChoice({ categoria: "plant", modelo_3d_id: "plant_hanging" })).toBe(false);
+    expect(placementRuleOf({ categoria: "plant", modelo_3d_id: "plant_hanging" })?.permitidas).toEqual(["prateleira"]);
+    expect(placementRuleOf({ categoria: "plant", modelo_3d_id: "plant_shelf" })?.permitidas).toEqual([
+      "mesa",
+      "prateleira",
+    ]);
+    expect(placementRuleOf({ categoria: "lamp", modelo_3d_id: "lamp_small" })?.permitidas).toEqual(["mesa", "prateleira"]);
+    expect(hasPlaceChoice({ categoria: "speaker", modelo_3d_id: "speaker" })).toBe(false);
+    expect(placementRuleOf({ categoria: "monitor", modelo_3d_id: null })).toBeNull();
   });
 });

@@ -41,7 +41,19 @@ describe("categorias da busca por slot", () => {
   });
 
   it("os extras têm uma aba por categoria", () => {
-    expect(searchCategoriesForSlot("extra")).toEqual(["headset", "lamp", "plant", "poster"]);
+    expect(searchCategoriesForSlot("extra")).toEqual([
+      "headset",
+      "lamp",
+      "plant",
+      "poster",
+      "clock",
+      "speaker",
+      "mic_arm",
+      "webcam",
+      "headset_stand",
+      "gamepad",
+      "figure",
+    ]);
   });
 });
 
@@ -56,8 +68,12 @@ describe("motivos dos extras que não cabem", () => {
   });
 
   it("o aviso do extra guardado que não aparece diz qual e por quê", () => {
-    expect(extraHiddenNotice("Luminária X", "mesa", "sem_espaco")).toBe(
+    expect(extraHiddenNotice("Luminária X", "mesa", "sem_espaco", true)).toBe(
       '"Luminária X" continua no setup, mas não aparece na cena: sem espaço na mesa. Escolha outro lugar em "Onde fica" ou tire outro extra.',
+    );
+    // Sem outra superfície para escolher (o pôster), só o motivo.
+    expect(extraHiddenNotice("Pôster X", "parede", "cheia", false)).toBe(
+      '"Pôster X" continua no setup, mas não aparece na cena: a parede está cheia.',
     );
   });
 

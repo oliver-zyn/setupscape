@@ -228,6 +228,14 @@ const SHORT_SPECS: Readonly<Record<CategoryId, readonly ShortSpec[]>> = {
   // A prateleira e o painel são genéricos, sem medida a mostrar na lista.
   wall_shelf: [],
   hex_panel: [],
+  // Acessórios: o tipo e a altura, quando o catálogo os traz ("despertador", 14 cm).
+  clock: [plain("tipo"), withUnit("altura_cm", "cm")],
+  speaker: [plain("tipo"), withUnit("altura_cm", "cm")],
+  mic_arm: [plain("tipo")],
+  webcam: [plain("resolucao")],
+  headset_stand: [withUnit("altura_cm", "cm")],
+  gamepad: [connection],
+  figure: [plain("tipo"), withUnit("altura_cm", "cm")],
 };
 
 /**

@@ -12,16 +12,30 @@ import {
   type ProductLookup,
 } from "./assembly-body";
 import {
+  asksHangingPlant,
   extraEntries,
+  leadArea,
   leadingDeskExtra,
   nextExtra,
   placeFirstExtras,
   placeLateExtras,
+  placeMonitorExtras,
+  showsHangingPlant,
+  speakerPairLeft,
   usedSurfaces,
   type ExtraOutcome,
+  type LateExtras,
+  type LateSurroundings,
+  type LeadExtra,
 } from "./assembly-extras";
 import { assembleMonitors, MONITOR_ARM_KEY } from "./assembly-monitors";
-import { assemblePc, pcDeskBlockers, type PcBlocker, type PcSurroundings } from "./assembly-pc";
+import {
+  assemblePc,
+  pcDeskBlockers,
+  type AssembledPc,
+  type PcBlocker,
+  type PcSurroundings,
+} from "./assembly-pc";
 import { assemblePeripherals, footprint, raiseOverDeskmat } from "./assembly-peripherals";
 import { drawersOnRight, resolveDeskModel, type TopRect } from "./desks";
 import { assembleLedStrips, type LedStripAssembly } from "./led-strips";
@@ -29,7 +43,6 @@ import type { Scene } from "./schema";
 import type { PcDeskPosition, SlotId } from "./slots";
 import {
   assembleWallShelf,
-  placeWallShelf,
   wallShelfShownOf,
   type WallShelfAssembly,
   type WallShelfLayout,
@@ -116,22 +129,7 @@ export function assembleScene(
 ): AssembledScene {
   const base = assembleBase(scene, lookup, manifest);
   const { desk, anchors, monitors, pc, peripherals, entries, first } = base;
-  const wallShelf = assembleWallShelf(scene, desk, base.items, lookup, manifest);
-  const ledStrips = assembleLedStrips(
-    scene,
-    desk,
-    base.items,
-    lookup,
-    manifest,
-    wallShelf.shelf ? wallShelf.layout.shelf : null,
-  );
-  const surroundings = {
-    shelfAsked: scene.prateleira !== undefined,
-    shelf: scene.prateleira === undefined ? null : wallShelf.layout.shelf,
-    panel: wallShelf.panel ? wallShelf.layout.panel : null,
-    glow: [...ledStrips.glow, ...wallShelf.glow],
-  };
-  const late = placeLateExtras(entries, base.items, surroundings, anchors);
+  const { wallShelf, ledStrips, surroundings, late } = placeWall(scene, base, lookup, manifest);
   const items = [...base.items, ...late.wall, ...late.shelf];
   const next = nextExtra({
     entries,
@@ -179,8 +177,7 @@ export function assembleScene(
 function assembleBase(scene: Scene, lookup: ProductLookup, manifest: ModelManifest | null) {
   const desk = resolveDeskModel(scene.mesa.modelo);
   const anchors = DESK_ANCHORS[desk];
-  const { monitors, entries, lead, monitorLeft, surroundings } = beforeCase(scene, lookup, manifest);
-  const pc = assemblePc(findItem(scene, "pc"), lookup, manifest, surroundings, anchors);
+  const { monitors, entries, lead, monitorLeft, pc } = beforeCase(scene, lookup, manifest);
   const peripherals = assemblePeripherals(scene, lookup, manifest, anchors, caseOnTop(pc.items));
   const fixed = [
     ...pc.items,
@@ -189,27 +186,82 @@ function assembleBase(scene: Scene, lookup: ProductLookup, manifest: ModelManife
     ...peripherals.items,
     ...assembleChair(findItem(scene, "cadeira"), lookup, manifest, anchors.cadeira),
   ];
-  const first = placeFirstExtras(entries, lead, fixed, desk, anchors);
-  const items = raiseOverDeskmat(
-    [...fixed, ...first.desk, ...first.floor, ...first.wall],
+  const placedFirst = placeFirstExtras(entries, lead, fixed, desk, anchors);
+  const raised = raiseOverDeskmat(
+    [...fixed, ...placedFirst.desk, ...placedFirst.floor, ...placedFirst.wall],
     anchors.topY,
-    new Set([...monitors.onArm, MONITOR_ARM_KEY]),
+    new Set([...monitors.onArm, MONITOR_ARM_KEY, ...placedFirst.clamped]),
   );
+  // A webcam vai no monitor já na altura final (o tapete pode tê-lo levantado).
+  const onMonitor = placeMonitorExtras(entries, raised);
+  const first = { ...placedFirst, outcomes: [...placedFirst.outcomes, ...onMonitor.outcomes] };
+  const items = [...raised, ...onMonitor.items];
   return { desk, anchors, monitors, pc, peripherals, entries, first, monitorLeft, items };
+}
+
+type AssembledBase = ReturnType<typeof assembleBase>;
+
+/** A prateleira e o painel, as fitas e os extras que vêm depois deles (a prateleira e os outros pôsteres). */
+interface WallAssembly {
+  wallShelf: WallShelfAssembly;
+  ledStrips: LedStripAssembly;
+  surroundings: LateSurroundings;
+  late: LateExtras;
+}
+
+/**
+ * A parede sobre a base. Com uma planta pendente pedida, a prateleira sobe
+ * para os ramos caírem livres (`raiseForPlant`), mas só se a planta aparece
+ * nela assim e o painel pedido não perde o lugar com a subida: senão fica na
+ * altura de sempre, e a planta que não tem lugar lá fica guardada com o
+ * motivo (`folhagem`, `cheia`…).
+ */
+function placeWall(
+  scene: Scene,
+  base: AssembledBase,
+  lookup: ProductLookup,
+  manifest: ModelManifest | null,
+): WallAssembly {
+  const at = (raiseForPlant: boolean) => assembleWall(scene, base, lookup, manifest, raiseForPlant);
+  if (scene.prateleira === undefined || !asksHangingPlant(base.entries)) return at(false);
+  const raised = at(true);
+  if (!showsHangingPlant(base.entries, raised.late)) return at(false);
+  if (raised.wallShelf.layout.panelBlocker !== "espaco") return raised;
+  const plain = at(false);
+  return plain.wallShelf.layout.panelBlocker === "espaco" ? raised : plain;
+}
+
+function assembleWall(
+  scene: Scene,
+  { desk, anchors, items, entries }: AssembledBase,
+  lookup: ProductLookup,
+  manifest: ModelManifest | null,
+  raiseForPlant: boolean,
+): WallAssembly {
+  const wallShelf = assembleWallShelf(scene, desk, items, lookup, manifest, raiseForPlant);
+  const ledStrips = assembleLedStrips(scene, desk, items, lookup, manifest, wallShelf.shelf ? wallShelf.layout.shelf : null);
+  const surroundings: LateSurroundings = {
+    shelfAsked: scene.prateleira !== undefined,
+    shelf: scene.prateleira === undefined ? null : wallShelf.layout.shelf,
+    panel: wallShelf.panel ? wallShelf.layout.panel : null,
+    glow: [...ledStrips.glow, ...wallShelf.glow],
+  };
+  return { wallShelf, ledStrips, surroundings, late: placeLateExtras(entries, items, surroundings, anchors) };
 }
 
 /**
  * Onde a prateleira e o painel caberiam na cena como ela está (ou por que
- * não), pedidos ou não: o painel da cena usa para bloquear o interruptor que
- * não cabe e dizer o motivo.
+ * não), pedidos ou não, como a montagem decidiria com os dois ligados: o
+ * painel da cena usa para bloquear o interruptor que não cabe e dizer o
+ * motivo.
  */
 export function wallShelfFit(
   scene: Scene,
   lookup: ProductLookup,
   manifest: ModelManifest | null = null,
 ): WallShelfLayout {
-  const desk = resolveDeskModel(scene.mesa.modelo);
-  return placeWallShelf(desk, assembleBase(scene, lookup, manifest).items, { panel: true });
+  const asked: Scene = { ...scene, prateleira: { ...scene.prateleira, painel: true } };
+  return placeWall(asked, assembleBase(asked, lookup, manifest), lookup, manifest).wallShelf.layout;
 }
 
 /**
@@ -226,8 +278,12 @@ export function wallShelfShown(scene: Scene, lookup: ProductLookup): WallShelfSh
 
 /**
  * O que a montagem põe antes do gabinete (monitores, o braço deles e o 1º
- * extra da mesa) e o que disso o gabinete na mesa não pode cobrir. Os outros
- * extras da mesa vêm depois e desviam do gabinete.
+ * extra de cima da mesa), o que disso o gabinete na mesa não pode cobrir e o
+ * gabinete. Com caixas de som, uma decisão só: o 1º extra sai do lugar de
+ * sempre para fora da caixa da esquerda só se, com ele lá, o gabinete (onde
+ * ele fica então) deixa o par inteiro no tampo; senão o 1º extra fica no
+ * lugar de sempre e o par não cabe. Os outros extras da mesa vêm depois e
+ * desviam do gabinete.
  */
 function beforeCase(scene: Scene, lookup: ProductLookup, manifest: ModelManifest | null) {
   const desk = resolveDeskModel(scene.mesa.modelo);
@@ -236,14 +292,34 @@ function beforeCase(scene: Scene, lookup: ProductLookup, manifest: ModelManifest
   const span = spanOf(monitors.items);
   const entries = extraEntries(scene, lookup, manifest);
   const monitorLeft = span?.left ?? null;
-  const lead = leadingDeskExtra(entries, monitorLeft, anchors);
-  const surroundings: PcSurroundings = {
+  const around = (lead: LeadExtra | null): PcSurroundings => ({
     monitors: span,
     arm: monitors.armArea,
-    deskExtras: lead ? [footprint(lead)] : [],
+    deskExtras: lead ? [leadArea(lead)] : [],
     drawersRight: drawersOnRight(desk, scene.mesa.gaveteiro),
+  });
+  const withLead = (lead: LeadExtra | null) => {
+    const surroundings = around(lead);
+    return { lead, surroundings, pc: assemblePc(findItem(scene, "pc"), lookup, manifest, surroundings, anchors) };
   };
-  return { monitors, entries, lead, monitorLeft, surroundings };
+  const plain = withLead(leadingDeskExtra(entries, monitorLeft, anchors));
+  const monitorSet = [...monitors.items, ...(monitors.arm ? [monitors.arm] : [])];
+  const pairLeft = (pc: AssembledPc) => speakerPairLeft(entries, monitorSet, pc.items, desk, anchors);
+  const chosen = (() => {
+    const left = pairLeft(plain.pc);
+    if (left === null) return plain;
+    const lead = leadingDeskExtra(entries, Math.min(left, monitorLeft ?? left), anchors);
+    if (samePlace(lead, plain.lead)) return plain;
+    const moved = withLead(lead);
+    return pairLeft(moved.pc) === null ? plain : moved;
+  })();
+  return { monitors, entries, monitorLeft, ...chosen };
+}
+
+/** Os dois 1º extras estão no mesmo lugar (ou não há nenhum): o gabinete fica igual. */
+function samePlace(a: LeadExtra | null, b: LeadExtra | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.item.rotationY === b.item.rotationY && a.item.position.every((value, axis) => value === b.item.position[axis]);
 }
 
 /**

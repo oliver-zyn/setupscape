@@ -52,6 +52,12 @@ const SIDE_WALL_GAP = 0.05;
 const ON_WALL = 0.005;
 /** O que fica a menos disso da parede de fundo está embaixo da prateleira: o fundo dela e mais 5 cm. */
 const SHELF_COLUMN = WALL_SHELF_SIZE.depth + 0.05;
+/**
+ * Quanto os ramos da planta pendente descem abaixo da face de cima da
+ * prateleira (STYLE_KIT, `plant_hanging`): com ela, a prateleira sobe (até
+ * `SHELF_BOTTOM.max`) para as pontas pararem no topo do que está embaixo.
+ */
+const HANGING_DROP = 0.36;
 
 /** O `hex_panel`: largura, altura e espessura do conjunto, sem escala (`scale_axes` vazio). */
 export const HEX_PANEL_SIZE = { width: 0.508, height: 0.328, depth: 0.012 } as const;
@@ -160,7 +166,7 @@ interface Span {
 export function placeWallShelf(
   desk: DeskModelId,
   items: readonly AssembledItem[],
-  { panel }: { panel: boolean },
+  { panel, hanging = false }: { panel: boolean; hanging?: boolean },
 ): WallShelfLayout {
   const boxes = items.map((item) => ({ item, box: itemBox(item) }));
   const isOnWall = ({ item, box }: { item: AssembledItem; box: SubjectBox }) =>
@@ -184,6 +190,21 @@ export function placeWallShelf(
   if (bottom > SHELF_BOTTOM.max + EPSILON) {
     return refused("altura");
   }
+  if (hanging) {
+    // Com a planta pendente, sobe o que puder para os ramos não cruzarem os monitores.
+    const forPlant = toNanometer(Math.min(SHELF_BOTTOM.max, highest + HANGING_DROP - WALL_SHELF_SIZE.thickness));
+    return placeShelfAndPanel(span, Math.max(bottom, forPlant), panel, onWall, below);
+  }
+  return placeShelfAndPanel(span, bottom, panel, onWall, below);
+}
+
+function placeShelfAndPanel(
+  span: Span,
+  bottom: number,
+  panel: boolean,
+  onWall: readonly SubjectBox[],
+  below: readonly { box: SubjectBox }[],
+): WallShelfLayout {
   const shelfAt = (y: number): ShelfPlacement => ({
     position: [toNanometer((span.minX + span.maxX) / 2), y, ROOM.backWallZ],
     width: toNanometer(span.maxX - span.minX),
@@ -390,6 +411,7 @@ export interface WallShelfAssembly {
 /**
  * A prateleira e o painel da cena, a partir das peças já montadas: só o que
  * a cena pede, cabe na parede e tem a peça no cache, como as outras peças.
+ * Com uma planta pendente nela (`hanging`), a prateleira sobe para os ramos.
  */
 export function assembleWallShelf(
   scene: Scene,
@@ -397,9 +419,10 @@ export function assembleWallShelf(
   items: readonly AssembledItem[],
   lookup: ProductLookup,
   manifest: ModelManifest | null,
+  hanging = false,
 ): WallShelfAssembly {
   const request = scene.prateleira;
-  const layout = placeWallShelf(desk, items, { panel: request?.painel === true });
+  const layout = placeWallShelf(desk, items, { panel: request?.painel === true, hanging });
   const shelfProduct = request && layout.shelf ? productOf(lookup, WALL_SHELF_PRODUCT_ID, "wall_shelf") : undefined;
   if (!request || !layout.shelf || !shelfProduct) {
     return { layout, shelf: null, panel: null, glow: [] };

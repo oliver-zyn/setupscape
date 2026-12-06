@@ -56,9 +56,13 @@ export type PcPartKey = Exclude<PcConfigKey, "armazenamento">;
 /**
  * Como o extra se apoia: `topo`, em cima da mesa ou da prateleira (e de pé
  * no chão, se o chão é permitido); `pendurado`, sob a prateleira; `parede`,
- * na parede de fundo; `chao`, só no chão.
+ * na parede de fundo; `chao`, só no chão. Os acessórios da rodada 3b têm
+ * lugares próprios: `par`, uma caixa de som de cada lado dos monitores;
+ * `borda`, preso na borda de trás do tampo, ao lado dos monitores; `monitor`,
+ * no topo do monitor 1; `pendente`, num encaixe de cima da prateleira, com
+ * os ramos caindo à frente da borda.
  */
-export type ExtraMount = "topo" | "pendurado" | "parede" | "chao";
+export type ExtraMount = "topo" | "pendurado" | "parede" | "chao" | "par" | "borda" | "monitor" | "pendente";
 
 export interface ExtraPlacementRule {
   /** Onde o extra entra sem escolha, e onde fica a cena sem `superficie`. */
@@ -68,19 +72,42 @@ export interface ExtraPlacementRule {
   encaixe: ExtraMount;
 }
 
+const ON_TOP = { padrao: "mesa", permitidas: ["mesa", "prateleira"], encaixe: "topo" } as const;
+
 /**
  * Onde cada categoria de extra pode ficar. Uma categoria nova de extra entra
- * aqui (e em `CATEGORIES`, no slot `extra`). Cabe ou não pelo tamanho, a
- * montagem decide (`assembly-extras.ts`).
+ * aqui (e em `CATEGORIES`, no slot `extra`, e nas caixas de
+ * `assembly-body.ts`). Cabe ou não pelo tamanho, a montagem decide
+ * (`assembly-extras.ts`). Caixas de som, microfone e webcam ficam "na mesa",
+ * mas num lugar próprio (`encaixe`), sem superfície nova gravada na cena.
  */
 export const EXTRA_PLACEMENTS = {
-  headset: { padrao: "mesa", permitidas: ["mesa", "prateleira"], encaixe: "topo" },
-  lamp: { padrao: "mesa", permitidas: ["mesa", "prateleira"], encaixe: "topo" },
+  headset: ON_TOP,
+  lamp: ON_TOP,
   plant: { padrao: "chao", permitidas: ["chao", "mesa", "prateleira"], encaixe: "topo" },
   poster: { padrao: "parede", permitidas: ["parede"], encaixe: "parede" },
+  clock: ON_TOP,
+  speaker: { padrao: "mesa", permitidas: ["mesa"], encaixe: "par" },
+  mic_arm: { padrao: "mesa", permitidas: ["mesa"], encaixe: "borda" },
+  webcam: { padrao: "mesa", permitidas: ["mesa"], encaixe: "monitor" },
+  headset_stand: ON_TOP,
+  gamepad: ON_TOP,
+  figure: ON_TOP,
 } as const satisfies Partial<Record<CategoryId, ExtraPlacementRule>>;
 
 export type ExtraCategoryId = keyof typeof EXTRA_PLACEMENTS;
+
+/**
+ * Modelos que ficam num lugar diferente do resto da categoria: o cacto
+ * (`plant_shelf`) é pequeno, de mesa ou prateleira; a planta pendente, só na
+ * prateleira, com os ramos caindo. A luminária cogumelo (`lamp_small`) fica
+ * onde as outras luminárias ficam. A cena grava a superfície em relação à
+ * padrão da categoria (`surfaceField`): o que já estava salvo não muda.
+ */
+const EXTRA_MODEL_PLACEMENTS: Readonly<Record<string, { categoria: ExtraCategoryId; rule: ExtraPlacementRule }>> = {
+  plant_shelf: { categoria: "plant", rule: ON_TOP },
+  plant_hanging: { categoria: "plant", rule: { padrao: "prateleira", permitidas: ["prateleira"], encaixe: "pendente" } },
+};
 
 /** Onde uma peça da categoria entra na cena (no extra, a superfície padrão). */
 export type CategoryPlacement =
@@ -99,17 +126,25 @@ export function isExtraCategory(categoria: CategoryId): categoria is ExtraCatego
   return Object.hasOwn(EXTRA_PLACEMENTS, categoria);
 }
 
-/** A regra de lugar da categoria de extra. */
-export function extraRuleOf(categoria: ExtraCategoryId): ExtraPlacementRule {
-  return EXTRA_PLACEMENTS[categoria];
+/**
+ * A regra de lugar do extra: a do modelo (`modelId`), se ele tem regra
+ * própria nessa categoria; senão a da categoria.
+ */
+export function extraRuleOf(categoria: ExtraCategoryId, modelId?: string | null): ExtraPlacementRule {
+  const own = modelId ? EXTRA_MODEL_PLACEMENTS[modelId] : undefined;
+  return own && own.categoria === categoria ? own.rule : EXTRA_PLACEMENTS[categoria];
 }
 
 /**
- * Onde o extra fica: a `superficie` gravada, se a categoria aceita; senão (sem
- * o campo, ou um valor que a categoria não aceita) a padrão da categoria.
+ * Onde o extra fica: a `superficie` gravada, se a regra dele aceita; senão (sem
+ * o campo, ou um valor que a regra não aceita) a padrão da regra.
  */
-export function extraSurfaceOf(categoria: ExtraCategoryId, superficie: SceneSurface | undefined): SceneSurface {
-  const rule = extraRuleOf(categoria);
+export function extraSurfaceOf(
+  categoria: ExtraCategoryId,
+  superficie: SceneSurface | undefined,
+  modelId?: string | null,
+): SceneSurface {
+  const rule = extraRuleOf(categoria, modelId);
   return superficie !== undefined && rule.permitidas.includes(superficie) ? superficie : rule.padrao;
 }
 
@@ -170,7 +205,7 @@ export function removeSlotItem(scene: Scene, slot: MainSlotId): Scene {
  */
 export function addExtra(
   scene: Scene,
-  extra: { id: string; categoria: CategoryId },
+  extra: { id: string; categoria: CategoryId; modelo_3d_id?: string | null },
   superficie?: SceneSurface,
 ): Scene {
   if (typeof extra !== "object" || extra === null) {
@@ -180,7 +215,11 @@ export function addExtra(
   if (!isExtraCategory(extra.categoria)) {
     throw new SceneEditError(`a categoria "${extra.categoria}" não é um extra`);
   }
-  const target = checkSurface(extra.categoria, superficie ?? extraRuleOf(extra.categoria).padrao);
+  const target = checkSurface(
+    extra.categoria,
+    superficie ?? extraRuleOf(extra.categoria, extra.modelo_3d_id).padrao,
+    extra.modelo_3d_id,
+  );
   if (scene.itens.some((item) => item.slot === "extra" && item.produto_id === extra.id)) {
     return scene;
   }
@@ -192,20 +231,21 @@ export function addExtra(
 }
 
 /**
- * Leva o extra para outra superfície da categoria (`categoria`, a da peça no
- * cache), no mesmo lugar da lista. A padrão tira o campo. Se cabe lá, quem
- * chama confere antes (`moveExtraWhereItFits`).
+ * Leva o extra para outra superfície da regra dele (`categoria` e `modelId`,
+ * os da peça no cache), no mesmo lugar da lista. A padrão da categoria tira o
+ * campo. Se cabe lá, quem chama confere antes (`moveExtraWhereItFits`).
  */
 export function setExtraSurface(
   scene: Scene,
   produtoId: string,
   categoria: CategoryId,
   superficie: SceneSurface,
+  modelId?: string | null,
 ): Scene {
   if (!isExtraCategory(categoria)) {
     throw new SceneEditError(`a categoria "${categoria}" não é um extra`);
   }
-  const target = checkSurface(categoria, superficie);
+  const target = checkSurface(categoria, superficie, modelId);
   const item = scene.itens.find((candidate) => candidate.slot === "extra" && candidate.produto_id === produtoId);
   if (!item || item.slot !== "extra") {
     throw new SceneEditError(`o extra "${produtoId}" não está na cena`);
@@ -218,16 +258,19 @@ export function setExtraSurface(
   return replaceItem(scene, item, { ...next, ...surfaceField(categoria, target) });
 }
 
-/** A superfície, se a categoria aceita; senão `SceneEditError`. */
-function checkSurface(categoria: ExtraCategoryId, superficie: SceneSurface): SceneSurface {
+/** A superfície, se a regra do extra aceita; senão `SceneEditError`. */
+function checkSurface(categoria: ExtraCategoryId, superficie: SceneSurface, modelId?: string | null): SceneSurface {
   checkOneOf(superficie, SCENE_SURFACES, "superfície inválida");
-  if (!extraRuleOf(categoria).permitidas.includes(superficie)) {
+  if (!extraRuleOf(categoria, modelId).permitidas.includes(superficie)) {
     throw new SceneEditError(`a categoria "${categoria}" não fica na superfície "${superficie}"`);
   }
   return superficie;
 }
 
-/** O campo `superficie` a gravar: nenhum na padrão da categoria. */
+/**
+ * O campo `superficie` a gravar: nenhum na padrão da categoria (mesmo quando
+ * o modelo tem regra própria: a cena lida sem o modelo fica igual).
+ */
 function surfaceField(categoria: ExtraCategoryId, superficie: SceneSurface): { superficie?: SceneSurface } {
   return superficie === extraRuleOf(categoria).padrao ? {} : { superficie };
 }

@@ -30,10 +30,12 @@ export function isLightingMode(value: unknown): value is LightingMode {
 /**
  * Materiais que acendem, pelo contrato do STYLE_KIT: `emissive_screen`,
  * `emissive_rgb`, `emissive_led`, `emissive_strip` (a lente da fita de LED,
- * com a cor da cena) e `emissive_hex` (as faces do painel hexagonal, com a
- * cor dele). A janela do quarto também é controlada.
+ * com a cor da cena), `emissive_hex` (as faces do painel hexagonal, com a
+ * cor dele) e `emissive_accent` (o brilho decorativo dos acessórios: a
+ * cúpula da luminária cogumelo e os olhos da figura, na cor do GLB). A
+ * janela do quarto também é controlada.
  */
-export type GlowKind = "screen" | "rgb" | "led" | "strip" | "hex" | "window";
+export type GlowKind = "screen" | "rgb" | "led" | "strip" | "hex" | "accent" | "window";
 
 export const EMISSIVE_PREFIX = "emissive_";
 
@@ -53,6 +55,7 @@ const EMISSIVE_SUFFIXES: ReadonlyMap<string, GlowKind> = new Map([
   ["led", "led"],
   ["strip", "strip"],
   ["hex", "hex"],
+  ["accent", "accent"],
 ]);
 
 /**
@@ -133,8 +136,8 @@ export interface LightingPreset {
   hexGlow: LightSetting;
 }
 
-/** Os tipos que acendem com uma luz pontual de brilho perto deles. */
-export type GlowLightKind = Exclude<GlowKind, "window" | "strip" | "hex">;
+/** Os tipos que acendem com uma luz pontual de brilho perto deles (o `accent` nunca: só bloom). */
+export type GlowLightKind = Exclude<GlowKind, "window" | "strip" | "hex" | "accent">;
 
 /** Sem luz colorida no quarto (ou sem fitas): os decalques de brilho apagados. */
 const NO_ROOM_GLOW: LightSetting = { color: "#000000", intensity: 0 };
@@ -143,6 +146,18 @@ const NO_ROOM_GLOW: LightSetting = { color: "#000000", intensity: 0 };
 const SCREEN_COLOR = "#b8c4ff";
 const RGB_COLOR = "#3d5afe";
 const LED_COLOR = "#fff1d6";
+/**
+ * A emissão do `emissive_accent` nos GLBs (coral da paleta): o site mantém a
+ * cor do GLB e só ajusta a intensidade; a cor aqui serve para medir o brilho.
+ */
+export const ACCENT_GLB_COLOR = "#e8735c";
+/**
+ * Quanto o brilho decorativo acende: de dia só colore (bem abaixo do limiar
+ * do bloom); à noite passa um pouco do limiar, com teto (`ACCENT_MAX_LUMINANCE`).
+ */
+const ACCENT_INTENSITY = { day: 1, night: 5 } as const;
+/** Teto da luminância do brilho decorativo à noite: um fio de bloom, abaixo da tela e do RGB. */
+export const ACCENT_MAX_LUMINANCE = 1.6;
 
 /**
  * Dia: sol morno pela frente, preenchimento frio nas paredes, recorte na
@@ -166,6 +181,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
       led: { color: LED_COLOR, intensity: 0.5 },
       strip: { color: LED_COLOR, intensity: 0.5 },
       hex: { color: RGB_COLOR, intensity: 0.6 },
+      accent: { color: ACCENT_GLB_COLOR, intensity: ACCENT_INTENSITY.day },
       window: { color: "#eaf4ff", intensity: 0.85 },
     },
     glow: {
@@ -192,6 +208,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
       led: { color: LED_COLOR, intensity: 2.2 },
       strip: { color: LED_COLOR, intensity: 2.2 },
       hex: { color: RGB_COLOR, intensity: 6 },
+      accent: { color: ACCENT_GLB_COLOR, intensity: ACCENT_INTENSITY.night },
       window: { color: "#22356b", intensity: 0.6 },
     },
     glow: {
@@ -596,8 +613,16 @@ export function isEmissiveMaterial(material: Material): material is Material & E
 
 const settingColor = new Color();
 
-/** Põe a cor e a intensidade de emissão; diz se algo mudou. */
-export function applyEmissive(material: EmissiveMaterial, setting: LightSetting): boolean {
+/**
+ * Põe a cor e a intensidade de emissão; diz se algo mudou. Com `keepColor`
+ * (o `emissive_accent`), só a intensidade: a cor fica a do GLB.
+ */
+export function applyEmissive(material: EmissiveMaterial, setting: LightSetting, keepColor = false): boolean {
+  if (keepColor) {
+    if (material.emissiveIntensity === setting.intensity) return false;
+    material.emissiveIntensity = setting.intensity;
+    return true;
+  }
   settingColor.set(setting.color);
   if (
     material.emissive.equals(settingColor) &&
@@ -638,7 +663,7 @@ export function wallpaperEmissive(screen: LightSetting): LightSetting {
  */
 export type GlowCenters = Partial<Record<GlowKind, Vector3>>;
 
-const ALL_GLOW_KINDS = ["screen", "rgb", "led", "strip", "hex", "window"] as const satisfies readonly GlowKind[];
+const ALL_GLOW_KINDS = ["screen", "rgb", "led", "strip", "hex", "accent", "window"] as const satisfies readonly GlowKind[];
 
 /**
  * Estado reaproveitado entre quadros, para a sincronização não alocar nada:
@@ -667,9 +692,10 @@ export function createGlowSyncState(screenGlow: ScreenGlow = sharedScreenGlow())
       led: new Vector3(),
       strip: new Vector3(),
       hex: new Vector3(),
+      accent: new Vector3(),
       window: new Vector3(),
     },
-    counts: { screen: 0, rgb: 0, led: 0, strip: 0, hex: 0, window: 0 },
+    counts: { screen: 0, rgb: 0, led: 0, strip: 0, hex: 0, accent: 0, window: 0 },
     scratch: new Vector3(),
     applied: new WeakMap(),
     screenGlow,
@@ -738,7 +764,7 @@ function visitMaterial(state: GlowSyncState, mesh: Mesh, material: Material) {
     attachScreenGlow(mesh.geometry, material, state.screenGlow);
   }
   if (state.applied.get(material) !== preset) {
-    applyEmissive(material, wallpaper ? wallpaperEmissive(preset.emissive.screen) : preset.emissive[kind]);
+    applyEmissive(material, wallpaper ? wallpaperEmissive(preset.emissive.screen) : preset.emissive[kind], kind === "accent");
     state.applied.set(material, preset);
   }
   state.totals[kind].add(worldCenterOf(mesh, state.scratch));

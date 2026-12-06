@@ -47,16 +47,38 @@ export function extraBlockedReason(superficie: SceneSurface, blocker: ExtraBlock
       return "Ligue a prateleira na seção Quarto.";
     case "prateleira_fora":
       return "A prateleira não coube na parede.";
+    case "repetido":
+      return "A cena já tem um desses.";
+    case "lados":
+      return "Sem espaço dos dois lados dos monitores.";
+    case "borda":
+      return "Sem espaço na borda de trás da mesa, ao lado dos monitores.";
+    case "sem_monitor":
+      return "Escolha um monitor primeiro.";
+    case "folhagem":
+      return "Sem espaço à frente da prateleira para os ramos caírem.";
   }
 }
 
+/** Motivos que outro lugar ou tirar outro extra não resolvem. */
+const NO_PLACE_HINT: ReadonlySet<ExtraBlocker> = new Set(["sem_monitor", "repetido"]);
+
 /**
  * O aviso de um extra guardado que não aparece na cena: qual e por quê
- * ("A luminária "X" não aparece: sem espaço na mesa.").
+ * ("A luminária "X" não aparece: sem espaço na mesa."). A dica de "Onde
+ * fica" só vem quando a peça tem outra superfície para escolher
+ * (`canMove`): a que só vai num lugar (a mesa das caixas de som, do
+ * microfone e da webcam; a parede do pôster) fica só com o motivo.
  */
-export function extraHiddenNotice(name: string, superficie: SceneSurface, blocker: ExtraBlocker): string {
+export function extraHiddenNotice(
+  name: string,
+  superficie: SceneSurface,
+  blocker: ExtraBlocker,
+  canMove: boolean,
+): string {
   const reason = extraBlockedReason(superficie, blocker);
-  return `"${name}" continua no setup, mas não aparece na cena: ${reason.charAt(0).toLowerCase()}${reason.slice(1)} Escolha outro lugar em "Onde fica" ou tire outro extra.`;
+  const hint = canMove && !NO_PLACE_HINT.has(blocker) ? ' Escolha outro lugar em "Onde fica" ou tire outro extra.' : "";
+  return `"${name}" continua no setup, mas não aparece na cena: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}${hint}`;
 }
 
 /** Os extras da cena, com a categoria e o nome das peças já carregadas. */

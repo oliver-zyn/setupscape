@@ -17,8 +17,8 @@ function shelfSwitch(page: Page): Locator {
 async function openHeadsets(page: Page): Promise<Locator> {
   await extrasCard(page).getByRole("button", { name: "Adicionar extra", exact: true }).click();
   const picker = partPicker(page, "Adicionar extra");
-  await picker.getByRole("tab", { name: "Headset" }).click();
-  await expect(picker.getByRole("tabpanel", { name: "Headset" }).getByRole("list").first()).toBeVisible();
+  await picker.getByRole("tab", { name: "Headset", exact: true }).click();
+  await expect(picker.getByRole("tabpanel", { name: "Headset", exact: true }).getByRole("list").first()).toBeVisible();
   return picker;
 }
 

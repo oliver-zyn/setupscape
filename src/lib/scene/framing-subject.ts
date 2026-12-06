@@ -67,8 +67,19 @@ function deskBox(desk: DeskModelId): SubjectBox {
 }
 
 /** A caixa da peça como a cena a desenha: espelho em X, giro em Y e, por fim, a posição. */
-export function itemBox({ position, rotationY, mirrorX, body }: AssembledItem): SubjectBox {
-  const { center, size } = localBoxOf(body);
+export function itemBox(item: AssembledItem): SubjectBox {
+  return placedBox(item, localBoxOf(item.body));
+}
+
+/**
+ * Uma caixa relativa à origem da peça (centro e medidas), no mundo: espelho
+ * em X, giro em Y e a posição da peça. Serve para uma parte dela (o braço do
+ * microfone, os ramos da planta pendente).
+ */
+export function placedBox(
+  { position, rotationY, mirrorX }: Pick<AssembledItem, "position" | "rotationY" | "mirrorX">,
+  { center, size }: { center: Vec3; size: Vec3 },
+): SubjectBox {
   const cos = Math.cos(rotationY);
   const sin = Math.sin(rotationY);
   const corners = boxCorners({
