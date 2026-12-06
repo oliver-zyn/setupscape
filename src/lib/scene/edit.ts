@@ -7,7 +7,13 @@ import { KEYBOARD_FORMATS, type KeyboardFormat } from "../models/keyboard-layout
 import type { AnchorSurface } from "./anchors";
 import { DESK_MODEL_IDS, isDeskModelId, type DeskModelId } from "./desks";
 import { monitorItems, type MonitorIndex, type MonitorItem } from "./monitors";
-import { ProductIdSchema, type Scene, type SceneItem } from "./schema";
+import {
+  DEFAULT_ROOM_LIGHT_INTENSITY,
+  ProductIdSchema,
+  ROOM_LIGHT_INTENSITY_RANGE,
+  type Scene,
+  type SceneItem,
+} from "./schema";
 import {
   MONITOR_ORIENTATIONS,
   MONITOR_STANDS,
@@ -223,6 +229,43 @@ export function setWallColor(scene: Scene, cor: string): Scene {
   return corParede === scene.quarto.cor_parede
     ? scene
     : { ...scene, quarto: { ...scene.quarto, cor_parede: corParede } };
+}
+
+/**
+ * Cor da luz do quarto. Sem luz colorida ainda, liga com a intensidade
+ * padrão; com uma, troca só a cor e mantém a intensidade escolhida.
+ */
+export function setRoomLightColor(scene: Scene, cor: string): Scene {
+  const normalized = normalizeColor(cor);
+  if (normalized === scene.ambiente?.cor) {
+    return scene;
+  }
+  const intensidade = scene.ambiente?.intensidade ?? DEFAULT_ROOM_LIGHT_INTENSITY;
+  return { ...scene, ambiente: { cor: normalized, intensidade } };
+}
+
+/** Intensidade da luz do quarto, de 0 a 1; só existe com uma cor escolhida. */
+export function setRoomLightIntensity(scene: Scene, intensidade: number): Scene {
+  const { min, max } = ROOM_LIGHT_INTENSITY_RANGE;
+  if (typeof intensidade !== "number" || !(intensidade >= min && intensidade <= max)) {
+    throw new SceneEditError(`intensidade da luz do quarto inválida: use um número de ${min} a ${max}`);
+  }
+  if (!scene.ambiente) {
+    throw new SceneEditError("o quarto está sem luz colorida: escolha uma cor antes da intensidade");
+  }
+  return intensidade === scene.ambiente.intensidade
+    ? scene
+    : { ...scene, ambiente: { ...scene.ambiente, intensidade } };
+}
+
+/** "Sem luz colorida": tira o campo, e a cena volta a ser como antes dele. */
+export function removeRoomLight(scene: Scene): Scene {
+  if (!scene.ambiente) {
+    return scene;
+  }
+  const next = { ...scene };
+  delete next.ambiente;
+  return next;
 }
 
 export function setDeskColor(scene: Scene, cor: string): Scene {

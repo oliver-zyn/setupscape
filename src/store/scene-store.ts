@@ -32,6 +32,12 @@ export interface SceneStoreActions {
   setSlotColor(slot: edit.ColorableSlotId, cor: string | null): void;
   setExtraColor(produtoId: string, cor: string | null): void;
   setWallColor(cor: string): void;
+  /** Cor da luz do quarto; a primeira liga a luz com a intensidade padrão. */
+  setRoomLightColor(cor: string): void;
+  /** Intensidade da luz do quarto, de 0 a 1 (só com uma cor escolhida). */
+  setRoomLightIntensity(intensidade: number): void;
+  /** "Sem luz colorida": tira a luz do quarto da cena. */
+  removeRoomLight(): void;
   setDeskColor(cor: string): void;
   /** Outra mesa: as peças seguem para os encaixes dela. */
   setDeskModel(modelo: DeskModelId): void;
@@ -108,6 +114,10 @@ export function createSceneStore(
       setExtraColor: (produtoId, cor) =>
         change((scene) => edit.setExtraColor(scene, produtoId, cor)),
       setWallColor: (cor) => change((scene) => edit.setWallColor(scene, cor)),
+      setRoomLightColor: (cor) => change((scene) => edit.setRoomLightColor(scene, cor)),
+      setRoomLightIntensity: (intensidade) =>
+        change((scene) => edit.setRoomLightIntensity(scene, intensidade)),
+      removeRoomLight: () => change(edit.removeRoomLight),
       setDeskColor: (cor) => change((scene) => edit.setDeskColor(scene, cor)),
       setDeskModel: (modelo) => change((scene) => edit.setDeskModel(scene, modelo)),
       setMonitor: (index, product) =>

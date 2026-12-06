@@ -10,12 +10,22 @@ interface ColorPickerProps {
   original: string;
   swatches: readonly ColorSwatch[];
   onChange: (cor: string) => void;
-  /** Com esta ação aparece o botão "Cor original". */
+  /** Com esta ação aparece o botão de voltar ao sem escolha ("Cor original"). */
   onReset?: () => void;
+  /** Texto desse botão, quando "sem escolha" não é a cor original (a luz do quarto: "Sem luz colorida"). */
+  resetLabel?: string;
 }
 
 /** Amostras da paleta, campo de cor livre e, nos itens, a volta à cor original. */
-export function ColorPicker({ legend, value, original, swatches, onChange, onReset }: ColorPickerProps) {
+export function ColorPicker({
+  legend,
+  value,
+  original,
+  swatches,
+  onChange,
+  onReset,
+  resetLabel = "Cor original",
+}: ColorPickerProps) {
   const inputId = useId();
   const current = value === null ? null : normalizeHexColor(value);
   const isCustom = current !== null && !swatches.some((swatch) => swatch.hex === current);
@@ -31,7 +41,7 @@ export function ColorPicker({ legend, value, original, swatches, onChange, onRes
             aria-pressed={current === null}
             onClick={onReset}
           >
-            Cor original
+            {resetLabel}
           </button>
         )}
         {swatches.map((swatch) => (

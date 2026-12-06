@@ -251,15 +251,37 @@ const MesaSchema = z.strictObject({
   cor: ColorSchema,
 });
 
+/** Intensidade da luz colorida do quarto: de 0 (nada) a 1 (a cor domina à noite). */
+export const ROOM_LIGHT_INTENSITY_RANGE = { min: 0, max: 1 } as const;
+/** Intensidade de quem escolhe a primeira cor da luz do quarto. */
+export const DEFAULT_ROOM_LIGHT_INTENSITY = 0.7;
+
+const ROOM_LIGHT_INTENSITY_MESSAGE = `intensidade da luz do quarto inválida: use um número de ${ROOM_LIGHT_INTENSITY_RANGE.min} a ${ROOM_LIGHT_INTENSITY_RANGE.max}`;
+
+/**
+ * Luz colorida do quarto (versão 3, opcional): a cor que banha parede, chão e
+ * mesa, mais forte à noite, e a intensidade. Ausente, a cena fica sem luz
+ * colorida, como antes dela.
+ */
+const AmbienteSchema = z.strictObject({
+  cor: ColorSchema,
+  intensidade: z
+    .number(ROOM_LIGHT_INTENSITY_MESSAGE)
+    .min(ROOM_LIGHT_INTENSITY_RANGE.min, ROOM_LIGHT_INTENSITY_MESSAGE)
+    .max(ROOM_LIGHT_INTENSITY_RANGE.max, ROOM_LIGHT_INTENSITY_MESSAGE),
+});
+
 /**
  * A cena da versão atual, a que o site grava. Até 16 extras (vários por
  * superfície, `SCENE_SLOT_LIMITS`), mas o editor ainda põe no máximo
- * `SLOTS.extra.maxItems`.
+ * `SLOTS.extra.maxItems`. A luz do quarto (`ambiente`) é opcional: nem a
+ * cena nova nem a migração a escrevem.
  */
 export const SceneSchema = z.strictObject({
   versao: z.literal(SCENE_VERSION),
   quarto: QuartoSchema,
   mesa: MesaSchema,
+  ambiente: AmbienteSchema.optional(),
   itens: sceneItemsSchema(
     { monitor: MonitorItemSchema, keyboard: KeyboardItemSchema, extra: ExtraItemSchema },
     SCENE_SLOT_LIMITS,
@@ -297,6 +319,8 @@ export type SceneV2Item = SceneV2["itens"][number];
 
 export type Scene = z.output<typeof SceneSchema>;
 export type SceneItem = Scene["itens"][number];
+/** A luz colorida do quarto, quando a cena tem uma. */
+export type SceneAmbient = NonNullable<Scene["ambiente"]>;
 
 export type ParseSceneResult =
   | { ok: true; scene: Scene }

@@ -51,6 +51,12 @@ describe("o que cada nível liga", () => {
     expect(low.dpr[1]).toBeLessThanOrEqual(1.5);
     expect(low.glass).toBe(false);
   });
+
+  it("os decalques de brilho (luz do quarto) ficam na Alta e na Média e saem da Baixa", () => {
+    expect(QUALITY_SETTINGS.high.glowDecals).toBe(true);
+    expect(QUALITY_SETTINGS.medium.glowDecals).toBe(true);
+    expect(QUALITY_SETTINGS.low.glowDecals).toBe(false);
+  });
 });
 
 describe("escolha automática pelo aparelho", () => {

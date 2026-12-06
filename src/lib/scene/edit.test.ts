@@ -7,6 +7,7 @@ import {
   placementOf,
   removeExtra,
   removePcStorage,
+  removeRoomLight,
   removeSlotItem,
   SceneEditError,
   setDeskColor,
@@ -19,13 +20,15 @@ import {
   setMonitorStand,
   setDeskmatSize,
   setPcPart,
+  setRoomLightColor,
+  setRoomLightIntensity,
   setSlotColor,
   setSlotItem,
   setWallColor,
   type CategoryLookup,
 } from "./edit";
 import type { DeskModelId } from "./desks";
-import { createEmptyScene, parseScene, type Scene } from "./schema";
+import { createEmptyScene, DEFAULT_ROOM_LIGHT_INTENSITY, parseScene, type Scene } from "./schema";
 import { SLOT_IDS, SLOTS } from "./slots";
 
 /** Congela a cena inteira: qualquer mutação lança erro em módulo ESM. */
@@ -530,6 +533,8 @@ describe("nenhuma edição muta a entrada e o resultado sempre é válido", () =
     ["setExtraColor null", (s) => setExtraColor(s, "headset", null)],
     ["setWallColor", (s) => setWallColor(s, "#ABCDEF")],
     ["setDeskColor", (s) => setDeskColor(s, "#abcdef")],
+    ["setRoomLightColor", (s) => setRoomLightColor(s, "#9050FF")],
+    ["removeRoomLight sem luz", (s) => removeRoomLight(s)],
     ["setMonitorOrientation", (s) => setMonitorOrientation(s, 0, "retrato")],
     ["setPcPart troca", (s) => setPcPart(s, "cpu", "intel-i5")],
     ["setPcPart remove", (s) => setPcPart(s, "gpu", null)],
@@ -844,5 +849,50 @@ describe("suporte do monitor (T82)", () => {
 
   it("o braço não se escolhe no painel: a categoria não tem lugar na cena", () => {
     expect(() => placementOf("monitor_arm")).toThrow(SceneEditError);
+  });
+});
+
+describe("luz colorida do quarto", () => {
+  const ROXO = "#9050ff";
+  const lit = (intensidade = 0.4) => frozen({ ...createEmptyScene(), ambiente: { cor: ROXO, intensidade } });
+
+  it("a primeira cor liga a luz com a intensidade padrão; trocar a cor mantém a intensidade", () => {
+    const scene = expectValid(setRoomLightColor(frozen(createEmptyScene()), "#9050FF"));
+    expect(scene.ambiente).toEqual({ cor: ROXO, intensidade: DEFAULT_ROOM_LIGHT_INTENSITY });
+    expect(expectValid(setRoomLightColor(lit(0.4), "#3d6bff")).ambiente).toEqual({
+      cor: "#3d6bff",
+      intensidade: 0.4,
+    });
+  });
+
+  it("muda a intensidade, de 0 a 1, sem mexer na cor", () => {
+    expect(expectValid(setRoomLightIntensity(lit(), 0)).ambiente).toEqual({ cor: ROXO, intensidade: 0 });
+    expect(expectValid(setRoomLightIntensity(lit(), 1)).ambiente).toEqual({ cor: ROXO, intensidade: 1 });
+  });
+
+  it("sem luz colorida tira o campo inteiro: a cena volta a ser como antes", () => {
+    const scene = expectValid(removeRoomLight(lit()));
+    expect(Object.hasOwn(scene, "ambiente")).toBe(false);
+    expect(scene).toEqual(createEmptyScene());
+  });
+
+  it("repetir o valor atual devolve a mesma cena", () => {
+    const scene = lit(0.4);
+    expect(setRoomLightColor(scene, "#9050FF")).toBe(scene);
+    expect(setRoomLightIntensity(scene, 0.4)).toBe(scene);
+    const dark = frozen(createEmptyScene());
+    expect(removeRoomLight(dark)).toBe(dark);
+  });
+
+  it.each([-0.01, 1.5, Number.NaN, Number.POSITIVE_INFINITY])("recusa a intensidade %j", (intensidade) => {
+    expect(() => setRoomLightIntensity(lit(), intensidade)).toThrow(
+      "intensidade da luz do quarto inválida: use um número de 0 a 1",
+    );
+  });
+
+  it("recusa intensidade sem cor escolhida e cor fora do formato", () => {
+    expect(() => setRoomLightIntensity(frozen(createEmptyScene()), 0.5)).toThrow(SceneEditError);
+    expect(() => setRoomLightColor(lit(), "roxo")).toThrow(SceneEditError);
+    expect(() => setRoomLightIntensity(lit(), "0.5" as unknown as number)).toThrow(SceneEditError);
   });
 });

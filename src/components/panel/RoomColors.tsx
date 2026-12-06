@@ -4,9 +4,10 @@ import { useId } from "react";
 import { WALL_SWATCHES } from "@/lib/panel/colors";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ColorPicker } from "./ColorPicker";
+import { RoomLight } from "./RoomLight";
 import styles from "./ScenePanel.module.css";
 
-/** Seção QUARTO do painel da cena: a cor da parede. */
+/** Seção QUARTO do painel da cena: a cor da parede e a luz colorida do quarto. */
 export function RoomColors() {
   const headingId = useId();
   const wallColor = useSceneStore((state) => state.scene.quarto.cor_parede);
@@ -24,6 +25,7 @@ export function RoomColors() {
         swatches={WALL_SWATCHES}
         onChange={setWallColor}
       />
+      <RoomLight />
     </section>
   );
 }

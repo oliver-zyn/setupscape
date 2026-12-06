@@ -113,7 +113,15 @@ export interface LightingPreset {
    * o brilho tingir a mesa e a parede. A janela não tem.
    */
   glow: Readonly<Record<Exclude<GlowKind, "window">, LightSetting>>;
+  /**
+   * Os decalques de brilho da luz do quarto (parede de fundo, alto da parede,
+   * parede da esquerda e chão): cor e força aditiva. Sem luz colorida, 0.
+   */
+  roomGlow: LightSetting;
 }
+
+/** Sem luz colorida no quarto: os decalques de brilho apagados. */
+const NO_ROOM_GLOW: LightSetting = { color: "#000000", intensity: 0 };
 
 /** Cores padrão de emissão do STYLE_KIT. */
 const SCREEN_COLOR = "#b8c4ff";
@@ -147,6 +155,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
       rgb: { color: RGB_COLOR, intensity: 0 },
       led: { color: "#ffd59c", intensity: 0.05 },
     },
+    roomGlow: NO_ROOM_GLOW,
   },
   night: {
     background: "#11131b",
@@ -168,6 +177,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
       rgb: { color: "#4a5cff", intensity: 0.45 },
       led: { color: "#ffc982", intensity: 0.6 },
     },
+    roomGlow: NO_ROOM_GLOW,
   },
 };
 
@@ -239,7 +249,113 @@ export function mixPresets(
     screenGradient: MathUtils.lerp(from.screenGradient, to.screenGradient, progress),
     emissive: mixRecord(from.emissive, to.emissive, progress),
     glow: mixRecord(from.glow, to.glow, progress),
+    roomGlow: mixSetting(from.roomGlow, to.roomGlow, progress),
   };
+}
+
+/** Luz colorida do quarto, como a cena guarda (`ambiente`): cor `#rrggbb` e intensidade de 0 a 1. */
+export interface RoomLight {
+  cor: string;
+  intensidade: number;
+}
+
+/** Quanto a cor do quarto pesa em cada luz, com a intensidade no máximo (1). */
+export interface RoomTint {
+  /** Fração da cor no céu da hemisférica; o chão dela leva `groundShare` disso. */
+  ambient: number;
+  /** Fração da cor no preenchimento e no recorte (as direcionais sem sombra). */
+  fill: number;
+  rim: number;
+  /** Quanto a hemisférica e o preenchimento sobem: à noite, a cor ilumina o quarto. */
+  boost: number;
+  /** Força dos decalques aditivos, antes do teto de luminância. */
+  glow: number;
+}
+
+/**
+ * Dia: um toque (a cor só tinge a parede). Noite: a cor domina o quarto, sem
+ * mexer na luz principal (a das sombras) nem nas luzes de brilho.
+ */
+export const ROOM_TINT: Readonly<Record<LightingMode, RoomTint>> = {
+  day: { ambient: 0.16, fill: 0.1, rim: 0.08, boost: 0, glow: 0.1 },
+  night: { ambient: 0.85, fill: 0.8, rim: 0.65, boost: 0.6, glow: 0.6 },
+};
+
+/** O chão da hemisférica (o que a luz do quarto rebate de baixo) leva só parte da cor. */
+const ROOM_TINT_GROUND_SHARE = 0.6;
+
+/**
+ * Teto da luminância (HDR, linear) que os decalques somam no ponto mais
+ * forte, com qualquer cor: uma cor clara (branco quente, âmbar) brilha tanto
+ * quanto o roxo, e a soma com a parede fica bem abaixo do limiar do bloom.
+ */
+export const ROOM_GLOW_MAX_LUMINANCE = 0.14;
+
+const luminanceColor = new Color();
+
+/**
+ * Luminância de uma cor hex (sRGB) no espaço linear, com os pesos do Rec. 709:
+ * a mesma conta do limiar do bloom.
+ */
+export function linearLuminance(hex: string): number {
+  const { r, g, b } = luminanceColor.set(hex);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * O estado de luz com a luz colorida do quarto: a cor entra na hemisférica e
+ * nas duas direcionais sem sombra (preenchimento e recorte) e acende os
+ * decalques, na medida do `tint` (dia ou noite) vezes a intensidade. Sem luz
+ * (ou com intensidade 0), devolve o próprio `preset`: a cena fica como era.
+ */
+export function withRoomLight(
+  preset: LightingPreset,
+  tint: RoomTint,
+  light: RoomLight | undefined,
+): LightingPreset {
+  if (!light || !(light.intensidade > 0)) {
+    return preset;
+  }
+  const amount = Math.min(light.intensidade, 1);
+  const { cor } = light;
+  const boost = 1 + tint.boost * amount;
+  const luminance = linearLuminance(cor);
+  const glowCap = luminance > 0 ? ROOM_GLOW_MAX_LUMINANCE / luminance : Number.POSITIVE_INFINITY;
+  return {
+    ...preset,
+    ambient: {
+      sky: mixColor(preset.ambient.sky, cor, tint.ambient * amount),
+      ground: mixColor(preset.ambient.ground, cor, tint.ambient * amount * ROOM_TINT_GROUND_SHARE),
+      intensity: preset.ambient.intensity * boost,
+    },
+    fill: {
+      color: mixColor(preset.fill.color, cor, tint.fill * amount),
+      intensity: preset.fill.intensity * boost,
+    },
+    rim: { color: mixColor(preset.rim.color, cor, tint.rim * amount), intensity: preset.rim.intensity },
+    roomGlow: { color: cor, intensity: Math.min(tint.glow * amount, glowCap) },
+  };
+}
+
+/** O estado de luz de um modo com a luz do quarto da cena (ausente, o preset do modo). */
+export function roomLightingPreset(mode: LightingMode, light: RoomLight | undefined): LightingPreset {
+  return withRoomLight(LIGHTING_PRESETS[mode], ROOM_TINT[mode], light);
+}
+
+/**
+ * Limite de cima da luminância (HDR, linear) de uma superfície branca e fosca
+ * virada para a hemisférica, a principal, o preenchimento e o recorte de uma
+ * vez, mais os decalques no ponto mais forte. Nenhuma superfície real recebe
+ * tudo isso; serve para provar que a luz do quarto não acende o bloom.
+ */
+export function lightingLuminanceBound(preset: LightingPreset): number {
+  const lambert =
+    Math.max(linearLuminance(preset.ambient.sky), linearLuminance(preset.ambient.ground)) *
+      preset.ambient.intensity +
+    linearLuminance(preset.key.color) * preset.key.intensity +
+    linearLuminance(preset.fill.color) * preset.fill.intensity +
+    linearLuminance(preset.rim.color) * preset.rim.intensity;
+  return lambert / Math.PI + linearLuminance(preset.roomGlow.color) * preset.roomGlow.intensity;
 }
 
 /** O que o site ajusta num material que acende. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type {
   Color,
   DirectionalLight,
@@ -16,14 +16,17 @@ import {
   LIGHTING_PRESETS,
   lightingTransitionProgress,
   mixPresets,
+  roomLightingPreset,
   syncGlowMaterials,
   type GlowSyncState,
   type LightingMode,
   type LightingPreset,
   type LightSetting,
+  type RoomLight,
 } from "@/lib/scene/lighting";
 import { prefersReducedMotion } from "./motion";
 import { ProceduralEnvironment } from "./ProceduralEnvironment";
+import { RoomGlow } from "./room-glow";
 
 /**
  * Sol pela frente, à direita e acima. Menos alto que antes (cerca de 43° em
@@ -71,8 +74,12 @@ interface Transition {
 
 interface SceneLightingProps {
   mode: LightingMode;
+  /** Luz colorida do quarto (`ambiente` da cena); ausente, a luz de sempre. */
+  roomLight?: RoomLight;
   /** Lado do mapa de sombra da luz principal; 0 desliga a sombra (qualidade baixa). */
   shadowMapSize: number;
+  /** Decalques de brilho da luz do quarto (a Baixa fica só com a tinta das luzes). */
+  glowDecals: boolean;
   /**
    * Recebe o estado de luz posto em cada quadro (o bloom do compositor segue
    * a mesma mistura).
@@ -83,14 +90,22 @@ interface SceneLightingProps {
 /**
  * Luz da cena: ambiente (céu e chão), principal com sombra, preenchimento,
  * reflexos procedurais e uma luz de brilho perto da tela, do RGB e da
- * luminária. Na troca entre dia e noite, mistura os dois estados em uma
- * animação curta, pedindo um quadro por vez; com menos movimento pedido pelo
- * sistema, troca direto. Os materiais `emissive_*` seguem a mesma mistura,
- * e quem passa `onApply` recebe cada estado (o bloom). A luz principal é
- * refeita quando o tamanho do mapa de sombra muda: o R3F libera o mapa
- * antigo (o three.js não troca o tamanho de um mapa já criado).
+ * luminária. A luz colorida do quarto tinge a hemisférica, o preenchimento e
+ * o recorte e acende os decalques de brilho (sem luz nova). Na troca entre
+ * dia e noite, ou de luz do quarto, mistura os dois estados em uma animação
+ * curta, pedindo um quadro por vez; com menos movimento pedido pelo sistema,
+ * troca direto. Os materiais `emissive_*` e os decalques seguem a mesma
+ * mistura, e quem passa `onApply` recebe cada estado (o bloom). A luz
+ * principal é refeita quando o tamanho do mapa de sombra muda: o R3F libera
+ * o mapa antigo (o three.js não troca o tamanho de um mapa já criado).
  */
-export function SceneLighting({ mode, shadowMapSize, onApply }: SceneLightingProps) {
+export function SceneLighting({
+  mode,
+  roomLight,
+  shadowMapSize,
+  glowDecals,
+  onApply,
+}: SceneLightingProps) {
   const invalidate = useThree((state) => state.invalidate);
   const background = useRef<Color>(null);
   const ambient = useRef<HemisphereLight>(null);
@@ -103,15 +118,28 @@ export function SceneLighting({ mode, shadowMapSize, onApply }: SceneLightingPro
   const applied = useRef<LightingPreset | null>(null);
   const transition = useRef<Transition | null>(null);
   const glowSync = useRef<GlowSyncState>(null);
+  const roomColor = roomLight?.cor;
+  const roomIntensity = roomLight?.intensidade;
+  const target = useMemo(
+    () =>
+      roomLightingPreset(
+        mode,
+        roomColor === undefined || roomIntensity === undefined
+          ? undefined
+          : { cor: roomColor, intensidade: roomIntensity },
+      ),
+    [mode, roomColor, roomIntensity],
+  );
+  const roomGlow = useRoomGlow(glowDecals);
 
   useLayoutEffect(() => {
     const from = applied.current;
     transition.current = from && !prefersReducedMotion() ? { from, startedAt: null } : null;
     invalidate();
-  }, [mode, invalidate]);
+  }, [target, invalidate]);
 
   useFrame(({ scene }) => {
-    let preset = LIGHTING_PRESETS[mode];
+    let preset = target;
     const running = transition.current;
     if (running) {
       const now = performance.now();
@@ -136,6 +164,7 @@ export function SceneLighting({ mode, shadowMapSize, onApply }: SceneLightingPro
     applyLight(fill.current, preset.fill);
     applyLight(rim.current, preset.rim);
     scene.environmentIntensity = preset.environmentIntensity;
+    roomGlow?.apply(preset.roomGlow);
     onApply?.(preset);
     glowSync.current ??= createGlowSyncState();
     applyGlowLights(scene, preset, glowSync.current, {
@@ -170,9 +199,26 @@ export function SceneLighting({ mode, shadowMapSize, onApply }: SceneLightingPro
       <pointLight ref={glowScreen} intensity={0} distance={GLOW_DISTANCE} />
       <pointLight ref={glowRgb} intensity={0} distance={GLOW_DISTANCE} />
       <pointLight ref={glowLed} intensity={0} distance={GLOW_DISTANCE} />
+      {roomGlow && <primitive object={roomGlow.object} />}
       <ProceduralEnvironment />
     </>
   );
+}
+
+/**
+ * Os decalques de brilho da luz do quarto, quando a qualidade os desenha:
+ * criados uma vez e liberados ao sair (trocar de qualidade não deixa textura
+ * nem material para trás na GPU). Começam escondidos; o quadro da luz põe a
+ * cor e a força.
+ */
+function useRoomGlow(enabled: boolean): RoomGlow | null {
+  const invalidate = useThree((state) => state.invalidate);
+  const roomGlow = useMemo(() => (enabled ? new RoomGlow() : null), [enabled]);
+  useEffect(() => {
+    invalidate();
+    return () => roomGlow?.dispose();
+  }, [roomGlow, invalidate]);
+  return roomGlow;
 }
 
 function applyLight(light: DirectionalLight | null, setting: LightSetting) {

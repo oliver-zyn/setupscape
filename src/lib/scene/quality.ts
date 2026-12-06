@@ -55,12 +55,15 @@ export interface QualitySettings {
   dpr: [number, number];
   /** Vidro fosco (`backdrop-filter`) nos painéis do site. */
   glass: boolean;
+  /** Decalques aditivos de brilho (a luz colorida do quarto); a Baixa fica só com a tinta das luzes. */
+  glowDecals: boolean;
 }
 
 /**
  * Alto: tudo. Médio: sem a oclusão ambiente (o passe mais caro), com bloom
  * mais curto, MSAA 2x e sombras pela metade. Baixo: sem compositor (nem
- * bloom), sem sombras, densidade até 1,5 e sem o desfoque do vidro.
+ * bloom), sem sombras, sem decalques de brilho, densidade até 1,5 e sem o
+ * desfoque do vidro.
  */
 export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> = {
   high: {
@@ -69,6 +72,7 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
     contactShadows: { floor: 512, desk: 256 },
     dpr: [1, 2],
     glass: true,
+    glowDecals: true,
   },
   medium: {
     composer: { multisampling: 2, ambientOcclusion: false, bloomLevels: 5 },
@@ -76,6 +80,7 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
     contactShadows: { floor: 256, desk: 128 },
     dpr: [1, 1.75],
     glass: true,
+    glowDecals: true,
   },
   low: {
     composer: null,
@@ -83,6 +88,7 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
     contactShadows: null,
     dpr: [1, 1.5],
     glass: false,
+    glowDecals: false,
   },
 };
 

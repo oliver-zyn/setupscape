@@ -902,3 +902,63 @@ describe("versão 3: suporte do monitor e superfície dos extras", () => {
     );
   });
 });
+
+describe("versão 3: luz colorida do quarto (ambiente)", () => {
+  const withAmbient = (ambiente: unknown) => ({ ...createEmptyScene(), ambiente });
+
+  it("sem o campo, a cena abre igual e não ganha ambiente", () => {
+    const input = createEmptyScene();
+    const scene = expectScene(structuredClone(input));
+    expect(scene).toEqual(input);
+    expect(Object.hasOwn(scene, "ambiente")).toBe(false);
+    expect(JSON.stringify(scene)).toBe(JSON.stringify(input));
+  });
+
+  it.each([
+    [{ cor: "#9050ff", intensidade: 0.7 }],
+    [{ cor: "#9050ff", intensidade: 0 }],
+    [{ cor: "#9050ff", intensidade: 1 }],
+  ])("aceita %j e devolve igual, indo e voltando pelo JSON", (ambiente) => {
+    const scene = expectScene(withAmbient(ambiente));
+    expect(scene.ambiente).toEqual(ambiente);
+    expect(expectScene(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+    expect(SceneSchema.parse(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+  });
+
+  it("normaliza a cor para minúsculas, como as outras", () => {
+    expect(expectScene(withAmbient({ cor: "#9050FF", intensidade: 0.5 })).ambiente).toEqual({
+      cor: "#9050ff",
+      intensidade: 0.5,
+    });
+  });
+
+  it.each([-0.1, 1.01, 2, Number.NaN, Number.POSITIVE_INFINITY, "0.5", null, true])(
+    "recusa a intensidade %j em pt-BR",
+    (intensidade) => {
+      expect(expectError(withAmbient({ cor: "#9050ff", intensidade }))).toBe(
+        "ambiente.intensidade: intensidade da luz do quarto inválida: use um número de 0 a 1",
+      );
+    },
+  );
+
+  it.each(["roxo", "#90f", "#9050ffaa", ""])("recusa a cor %j em pt-BR", (cor) => {
+    expect(expectError(withAmbient({ cor, intensidade: 0.5 }))).toBe(
+      "ambiente.cor: cor inválida: use hexadecimal no formato #rrggbb",
+    );
+  });
+
+  it("exige cor e intensidade e recusa chave desconhecida", () => {
+    expect(expectError(withAmbient({ cor: "#9050ff" }))).toMatch(/^ambiente\.intensidade: /);
+    expect(expectError(withAmbient({ intensidade: 0.5 }))).toMatch(/^ambiente\.cor: /);
+    expect(expectError(withAmbient({ cor: "#9050ff", intensidade: 0.5, brilho: 1 }))).toBe(
+      'ambiente: chave desconhecida: "brilho"',
+    );
+    expect(expectError(withAmbient("roxo"))).toMatch(/^ambiente: /);
+  });
+
+  it("as versões 1 e 2 não têm o campo: ele só existe na 3", () => {
+    const v2 = { ...createEmptyScene(), versao: 2, ambiente: { cor: "#9050ff", intensidade: 0.5 } };
+    expect(expectError(v2)).toBe('chave desconhecida: "ambiente"');
+    expect(expectError({ ...v2, versao: 1 })).toBe('chave desconhecida: "ambiente"');
+  });
+});

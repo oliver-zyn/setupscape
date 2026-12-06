@@ -29,6 +29,24 @@ export const WALL_SWATCHES: readonly ColorSwatch[] = [
   { label: "Terracota", hex: "#e8735c" },
 ];
 
+/** Roxo da luz do quarto: o primeiro da paleta e a cor livre de quem ainda não escolheu. */
+export const DEFAULT_ROOM_LIGHT_COLOR = "#9050ff";
+
+/**
+ * Cores prontas da luz do quarto (`ambiente.cor`): saturadas, como as fitas
+ * e os painéis de luz, e o branco quente. Cores da cena, não da interface.
+ */
+export const ROOM_LIGHT_SWATCHES: readonly ColorSwatch[] = [
+  { label: "Roxo", hex: DEFAULT_ROOM_LIGHT_COLOR },
+  { label: "Azul", hex: "#3d6bff" },
+  { label: "Ciano", hex: "#2cc8e8" },
+  { label: "Rosa", hex: "#ff4fa8" },
+  { label: "Vermelho", hex: "#ff3d3d" },
+  { label: "Verde", hex: "#33d17a" },
+  { label: "Âmbar", hex: "#ffaa33" },
+  { label: "Branco quente", hex: "#ffdcb0" },
+];
+
 export const DESK_SWATCHES: readonly ColorSwatch[] = [
   { label: "Branca", hex: "#f1f1f1" },
   { label: "Preta", hex: "#1e1f24" },

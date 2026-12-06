@@ -67,8 +67,9 @@ export interface SceneCanvasProps {
 
 /**
  * A cena 3D somente leitura: quarto, mesa e peças lidos do objeto Scene, com
- * os modelos do manifesto, a luz de dia ou de noite e os efeitos do nível de
- * qualidade (sombras, oclusão ambiente, bloom). Os marcadores da edição e a
+ * os modelos do manifesto, a luz de dia ou de noite (com a luz colorida do
+ * quarto, quando a cena tem) e os efeitos do nível de qualidade (sombras,
+ * oclusão ambiente, bloom, decalques de brilho). Os marcadores da edição e a
  * captura do card entram por `children`. Ligar ou desligar o compositor
  * refaz o canvas: o antisserrilhado do contexto WebGL só se escolhe ao criar.
  * Por cima do canvas (e por baixo do que vem depois, como os marcadores), a
@@ -132,7 +133,9 @@ export function SceneCanvas({
         <FixedCamera view={cameraViewFor(view, deskId)} frame={frame} />
         <SceneLighting
           mode={lighting}
+          roomLight={scene.ambiente}
           shadowMapSize={quality.shadowMapSize}
+          glowDecals={quality.glowDecals}
           onApply={followLighting}
         />
         {(quality.contactShadows || quality.shadowMapSize > 0) && (

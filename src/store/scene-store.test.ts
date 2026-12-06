@@ -136,6 +136,7 @@ describe("store da cena, ações sem efeito", () => {
     ["setPcPart com a mesma peça", (s) => s.getState().setPcPart("cpu", "ryzen")],
     ["setPcPart null de peça ausente", (s) => s.getState().setPcPart("gpu", null)],
     ["removePcStorage sem armazenamento", (s) => s.getState().removePcStorage(0)],
+    ["removeRoomLight sem luz colorida", (s) => s.getState().removeRoomLight()],
     ["rememberProducts vazio", (s) => s.getState().rememberProducts([])],
   ];
 
@@ -156,6 +157,8 @@ describe("store da cena, ações sem efeito", () => {
     expect(() => store.getState().setSlotItem("mouse", "Mouse B")).toThrow(SceneEditError);
     expect(() => store.getState().setExtraColor("luminaria", "verde")).toThrow(SceneEditError);
     expect(() => store.getState().setMonitorOrientation(0, "deitado" as never)).toThrow(SceneEditError);
+    expect(() => store.getState().setRoomLightIntensity(0.5)).toThrow(SceneEditError);
+    expect(() => store.getState().setRoomLightColor("roxo")).toThrow(SceneEditError);
     expect(listener).not.toHaveBeenCalled();
   });
 
@@ -403,5 +406,26 @@ describe("monitores pelo store", () => {
     expect(listener).not.toHaveBeenCalled();
     store.getState().setMonitorOrientation(0, "paisagem");
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("store da cena: luz colorida do quarto", () => {
+  it("liga, ajusta e tira a luz; sem efeito, não avisa ninguém", () => {
+    const store = createSceneStore(createEmptyScene());
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.getState().setRoomLightColor("#9050FF");
+    expect(store.getState().scene.ambiente).toEqual({ cor: "#9050ff", intensidade: 0.7 });
+    store.getState().setRoomLightIntensity(0.35);
+    store.getState().setRoomLightColor("#3d6bff");
+    expect(store.getState().scene.ambiente).toEqual({ cor: "#3d6bff", intensidade: 0.35 });
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    store.getState().setRoomLightIntensity(0.35);
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    store.getState().removeRoomLight();
+    expect(Object.hasOwn(store.getState().scene, "ambiente")).toBe(false);
+    expect(parseScene(store.getState().scene)).toEqual({ ok: true, scene: createEmptyScene() });
   });
 });

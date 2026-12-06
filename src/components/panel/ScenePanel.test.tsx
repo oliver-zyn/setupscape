@@ -1,14 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createEmptyScene } from "@/lib/scene/schema";
+import { createEmptyScene, type Scene } from "@/lib/scene/schema";
 import { SceneStoreProvider } from "@/store/SceneStoreProvider";
 import { ScenePanel } from "./ScenePanel";
 import { qualityNote } from "./SceneSettings";
 
 /** O HTML do servidor: as preferências do navegador ainda não chegaram (valem os padrões). */
-function render(): string {
+function render(scene: Scene = createEmptyScene()): string {
   return renderToStaticMarkup(
-    <SceneStoreProvider scene={createEmptyScene()}>
+    <SceneStoreProvider scene={scene}>
       <ScenePanel active={false} view="frontal" onViewChange={() => {}} />
     </SceneStoreProvider>,
   );
@@ -32,7 +32,9 @@ describe("painel da cena", () => {
     const labels = [...html.matchAll(/<(h2|h3|legend)\b[^>]*>(?:<span[^>]*><\/span>)?([^<]+)</g)].map(
       (match) => `${match[1]}:${match[2]}`,
     );
-    const sections = labels.filter((label) => !/^legend:(Modelo da mesa|Cor da estrutura|Parede)$/.test(label));
+    const sections = labels.filter(
+      (label) => !/^legend:(Modelo da mesa|Cor da estrutura|Parede|Cor da luz do quarto)$/.test(label),
+    );
     expect(sections).toEqual([
       "h2:Cena",
       "legend:Vista",
@@ -66,7 +68,57 @@ describe("painel da cena", () => {
 
   it("MESA e QUARTO são regiões nomeadas pelo título, com os controles dentro", () => {
     expect(html).toMatch(/<section [^>]*aria-labelledby="([^"]+)"><h3 id="\1"[^>]*>Mesa<\/h3>.*Modelo da mesa.*Cor da estrutura.*<\/section>/);
-    expect(html).toMatch(/<section [^>]*aria-labelledby="([^"]+)"><h3 id="\1"[^>]*>Quarto<\/h3>.*Parede.*<\/section>/);
+    expect(html).toMatch(
+      /<section [^>]*aria-labelledby="([^"]+)"><h3 id="\1"[^>]*>Quarto<\/h3>.*Parede.*Cor da luz do quarto.*<\/section>/,
+    );
+  });
+});
+
+describe("luz colorida do quarto no painel", () => {
+  const PALETTE = ["Roxo", "Azul", "Ciano", "Rosa", "Vermelho", "Verde", "Âmbar", "Branco quente"];
+
+  /** Os botões do grupo, na ordem: o rótulo (texto ou `aria-label`) e se está escolhido. */
+  function buttons(group: string): [string, string][] {
+    return [...group.matchAll(/<button\b([^>]*)>([^<]*)<\/button>/g)].map(([, attributes = "", text = ""]) => [
+      /aria-label="([^"]+)"/.exec(attributes)?.[1] ?? text,
+      /aria-pressed="([^"]+)"/.exec(attributes)?.[1] ?? "",
+    ]);
+  }
+
+  it("sem luz colorida: a primeira opção está escolhida, a paleta vem depois e não há intensidade", () => {
+    const html = render();
+    const group = fieldset(html, "Cor da luz do quarto");
+    expect(buttons(group)).toEqual([
+      ["Sem luz colorida", "true"],
+      ...PALETTE.map((label): [string, string] => [label, "false"]),
+    ]);
+    expect(group).toMatch(/<label for="([^"]+)"[^>]*>Outra cor<\/label><input id="\1" type="color"/);
+    expect(html).not.toContain("Intensidade");
+  });
+
+  it("com roxo a 70%: o roxo escolhido e a intensidade com rótulo, valor falado e visível", () => {
+    const html = render({ ...createEmptyScene(), ambiente: { cor: "#9050ff", intensidade: 0.7 } });
+    const pressed = buttons(fieldset(html, "Cor da luz do quarto")).filter(([, state]) => state === "true");
+    expect(pressed).toEqual([["Roxo", "true"]]);
+    const slider =
+      /<label for="([^"]+)"[^>]*>Intensidade<\/label><span[^>]*aria-hidden="true">70%<\/span><\/div><input id="\1"([^>]*)\/>/.exec(
+        html,
+      );
+    expect(slider).not.toBeNull();
+    const attributes = slider?.[2] ?? "";
+    expect(attributes).toContain('type="range"');
+    expect(attributes).toContain('min="0"');
+    expect(attributes).toContain('max="100"');
+    expect(attributes).toContain('value="70"');
+    expect(attributes).toContain('aria-valuetext="70%"');
+  });
+
+  it("cor livre fora da paleta: nenhuma amostra escolhida, o círculo da cor livre aceso com ela", () => {
+    const html = render({ ...createEmptyScene(), ambiente: { cor: "#123456", intensidade: 0.25 } });
+    const group = fieldset(html, "Cor da luz do quarto");
+    expect(buttons(group).every(([, state]) => state === "false")).toBe(true);
+    expect(group).toMatch(/data-active="true"><label[^>]*>Outra cor<\/label><input [^>]*value="#123456"/);
+    expect(html).toContain('aria-valuetext="25%"');
   });
 });
 

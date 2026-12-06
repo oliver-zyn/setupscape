@@ -12,6 +12,7 @@ import {
   MeshStandardMaterial,
 } from "three";
 import { describe, expect, it, vi } from "vitest";
+import { ROOM_LIGHT_SWATCHES } from "@/lib/panel/colors";
 import {
   applyEmissive,
   createGlowSyncState,
@@ -21,20 +22,22 @@ import {
   isLightingMode,
   LIGHTING_PRESETS,
   LIGHTING_TRANSITION_MS,
+  lightingLuminanceBound,
   lightingTransitionProgress,
+  linearLuminance,
   mixColor,
   mixPresets,
+  ROOM_GLOW_MAX_LUMINANCE,
+  ROOM_TINT,
+  roomLightingPreset,
   syncGlowMaterials,
+  withRoomLight,
+  type LightingMode,
+  type LightingPreset,
 } from "./lighting";
 import { createScreenGlow, desktopColorAt } from "./screen-glow";
 
 const { day, night } = LIGHTING_PRESETS;
-
-/** Luminância da cor em linear (Rec. 709), como o limiar do bloom mede. */
-function linearLuminance(hex: string): number {
-  const { r, g, b } = new Color(hex);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
 
 function namedMaterial(name: string): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ emissive: "#ffffff" });
@@ -646,5 +649,121 @@ describe("sincronização com o estado reaproveitado entre quadros (como a cena 
     syncGlowMaterials(root, night, state);
     expect(rgb.emissiveIntensity).toBe(night.emissive.rgb.intensity);
     expect(`#${rgb.emissive.getHexString()}`).toBe(night.emissive.rgb.color);
+  });
+});
+
+describe("luz colorida do quarto", () => {
+  const ROXO = "#9050ff";
+  const MODES: readonly LightingMode[] = ["day", "night"];
+  /** A paleta do painel e os extremos da cor livre (a mais clara e a mais luminosa). */
+  const COLORS = [...ROOM_LIGHT_SWATCHES.map((swatch) => swatch.hex), "#ffffff", "#00ff00", "#000000"];
+  const purple = (intensidade = 1) => ({ cor: ROXO, intensidade });
+  /** Distância entre duas cores no espaço linear (0 iguais). */
+  const distance = (a: string, b: string) => {
+    const [ca, cb] = [new Color(a), new Color(b)];
+    return Math.hypot(ca.r - cb.r, ca.g - cb.g, ca.b - cb.b);
+  };
+
+  it("sem luz colorida (ou com intensidade 0), o estado de luz é o próprio preset: a cena fica igual", () => {
+    for (const mode of MODES) {
+      expect(roomLightingPreset(mode, undefined)).toBe(LIGHTING_PRESETS[mode]);
+      expect(roomLightingPreset(mode, { cor: ROXO, intensidade: 0 })).toBe(LIGHTING_PRESETS[mode]);
+      expect(LIGHTING_PRESETS[mode].roomGlow.intensity).toBe(0);
+    }
+  });
+
+  it("à noite a cor domina o quarto; de dia, só um toque", () => {
+    const day = roomLightingPreset("day", purple());
+    const night = roomLightingPreset("night", purple());
+    expect(distance(night.ambient.sky, ROXO)).toBeLessThan(distance(LIGHTING_PRESETS.night.ambient.sky, ROXO) / 3);
+    expect(distance(night.fill.color, ROXO)).toBeLessThan(distance(LIGHTING_PRESETS.night.fill.color, ROXO) / 3);
+    expect(distance(day.ambient.sky, LIGHTING_PRESETS.day.ambient.sky)).toBeLessThan(0.2);
+    expect(night.roomGlow).toEqual({ color: ROXO, intensity: ROOM_TINT.night.glow });
+    expect(night.roomGlow.intensity).toBeGreaterThan(day.roomGlow.intensity * 4);
+    expect(night.ambient.intensity).toBeGreaterThan(LIGHTING_PRESETS.night.ambient.intensity);
+    expect(day.ambient.intensity).toBe(LIGHTING_PRESETS.day.ambient.intensity);
+  });
+
+  it("não mexe na luz principal (a das sombras), nas luzes de brilho, na emissão nem no bloom", () => {
+    for (const mode of MODES) {
+      const base = LIGHTING_PRESETS[mode];
+      const lit = roomLightingPreset(mode, purple());
+      expect(lit.key).toEqual(base.key);
+      expect(lit.glow).toEqual(base.glow);
+      expect(lit.emissive).toEqual(base.emissive);
+      expect(lit.bloom).toEqual(base.bloom);
+      expect(lit.background).toBe(base.background);
+    }
+  });
+
+  it("a intensidade gradua a cor e o brilho", () => {
+    const weak = roomLightingPreset("night", purple(0.3));
+    const strong = roomLightingPreset("night", purple(1));
+    expect(weak.roomGlow.intensity).toBeLessThan(strong.roomGlow.intensity);
+    expect(distance(strong.ambient.sky, ROXO)).toBeLessThan(distance(weak.ambient.sky, ROXO));
+  });
+
+  it("os decalques nunca somam mais que o teto de luminância, com qualquer cor", () => {
+    for (const mode of MODES) {
+      for (const cor of COLORS) {
+        const { roomGlow } = roomLightingPreset(mode, { cor, intensidade: 1 });
+        expect(linearLuminance(roomGlow.color) * roomGlow.intensity).toBeLessThanOrEqual(ROOM_GLOW_MAX_LUMINANCE + 1e-9);
+      }
+    }
+  });
+
+  it("à noite, nem uma superfície branca virada para todas as luzes passa do limiar do bloom", () => {
+    const night = LIGHTING_PRESETS.night;
+    for (const cor of COLORS) {
+      const lit = roomLightingPreset("night", { cor, intensidade: 1 });
+      expect(lightingLuminanceBound(lit), cor).toBeLessThan(night.bloom.threshold * 0.5);
+    }
+  });
+
+  it("de dia, a cor soma no máximo um toque de luminância", () => {
+    const base = lightingLuminanceBound(LIGHTING_PRESETS.day);
+    for (const cor of COLORS) {
+      const added = lightingLuminanceBound(roomLightingPreset("day", { cor, intensidade: 1 })) - base;
+      expect(added, cor).toBeLessThan(0.15);
+    }
+  });
+
+  it("na troca dia↔noite, o que a cor soma cabe na folga entre a luz comum da noite e o limiar", () => {
+    const night = LIGHTING_PRESETS.night;
+    const headroom = night.bloom.threshold - lightingLuminanceBound(night);
+    for (const cor of COLORS) {
+      const day = roomLightingPreset("day", { cor, intensidade: 1 });
+      const lit = roomLightingPreset("night", { cor, intensidade: 1 });
+      for (let step = 0; step <= 20; step += 1) {
+        const progress = step / 20;
+        const added =
+          lightingLuminanceBound(mixPresets(day, lit, progress)) -
+          lightingLuminanceBound(mixPresets(LIGHTING_PRESETS.day, night, progress));
+        expect(added, `${cor} em ${progress}`).toBeLessThan(headroom * 0.6);
+      }
+    }
+  });
+
+  it("a troca carrega a cor junto: no meio, a luz do quarto está entre o dia e a noite", () => {
+    const day = roomLightingPreset("day", purple());
+    const night = roomLightingPreset("night", purple());
+    const half: LightingPreset = mixPresets(day, night, 0.5);
+    expect(half.roomGlow.color).toBe(ROXO);
+    expect(half.roomGlow.intensity).toBeCloseTo((day.roomGlow.intensity + night.roomGlow.intensity) / 2);
+    expect(half.ambient.sky).toBe(mixColor(day.ambient.sky, night.ambient.sky, 0.5));
+    expect(mixPresets(night, day, 1)).toBe(day);
+  });
+
+  it("ligar e desligar a luz também mistura: o brilho sai de 0 e volta a 0", () => {
+    const off = LIGHTING_PRESETS.night;
+    const on = roomLightingPreset("night", purple());
+    expect(mixPresets(off, on, 0.5).roomGlow.intensity).toBeCloseTo(on.roomGlow.intensity / 2);
+    expect(mixPresets(on, off, 1).roomGlow.intensity).toBe(0);
+  });
+
+  it("não altera o preset de entrada", () => {
+    const copy = structuredClone(LIGHTING_PRESETS.night);
+    withRoomLight(LIGHTING_PRESETS.night, ROOM_TINT.night, purple());
+    expect(LIGHTING_PRESETS.night).toEqual(copy);
   });
 });
