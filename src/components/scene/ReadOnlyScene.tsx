@@ -65,7 +65,7 @@ export function ReadOnlyScene({ manifest, view, onSnapshotReady, frame, onReady 
       {onSnapshotReady && (
         // A direção da vista da tela: a 3/4 própria da mesa, se ela tiver uma.
         <SceneCapture
-          view={cameraViewFor(view, desk)}
+          view={cameraViewFor(view, desk, scene.prateleira !== undefined)}
           items={assembled.items}
           desk={desk}
           onReady={onSnapshotReady}

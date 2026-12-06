@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Button } from "@/components/ui/Button";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { CategoryId } from "@/lib/catalog/categories";
@@ -33,6 +33,8 @@ interface ProductSearchProps {
   fieldRef: RefObject<HTMLInputElement | null>;
   /** Aviso da categoria ativa, mostrado acima da lista. */
   noticeFor?: (categoria: CategoryId) => string | null;
+  /** Controles da categoria ativa sob os filtros (o "Onde fica" dos extras). */
+  controlsFor?: (categoria: CategoryId) => ReactNode;
   /** Ação do store; `SceneEditError` vira mensagem aqui. */
   onChoose: (product: PublicProduct) => void;
   onClose: () => void;
@@ -57,6 +59,7 @@ export function ProductSearch({
   chosenIds = NO_IDS,
   fieldRef,
   noticeFor,
+  controlsFor,
   onChoose,
   onClose,
 }: ProductSearchProps) {
@@ -184,6 +187,7 @@ export function ProductSearch({
           onToggle={toggleFilter}
           onClear={() => setFiltros([])}
         />
+        {controlsFor?.(categoria)}
         {notice && (
           <p id={ids.notice} className={panel.notice}>
             {notice}

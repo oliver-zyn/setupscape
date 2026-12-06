@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { DESK_LAYOUTS, DESK_TOP_Y } from "@/lib/scene/desks";
 import {
   DESK_ANCHORS,
-  EXTRA_SURFACE_ORDER,
   getSlotGroupMarker,
   ROOM,
   type SlotAnchor,
@@ -12,7 +11,7 @@ import { SLOT_GROUPS, SLOT_IDS, type SlotGroupId, type SlotId } from "@/lib/scen
 
 const D120 = DESK_ANCHORS.desk_120;
 
-/** Os encaixes de cada slot na `desk_120`; os extras, na ordem de `EXTRA_SURFACE_ORDER`. */
+/** Os encaixes de cada slot na `desk_120`; os extras, na ordem mesa, chão e parede. */
 const ANCHORS_120: Readonly<Record<SlotId, readonly [SlotAnchor, ...SlotAnchor[]]>> = {
   pc: [D120.pc],
   monitor: [D120.monitor],
@@ -163,9 +162,8 @@ describe("quarto", () => {
 });
 
 describe("encaixes dos extras por superfície", () => {
-  it("põe cada superfície no seu encaixe, na ordem mesa, chão e parede", () => {
-    expect(EXTRA_SURFACE_ORDER).toEqual(["desk", "floor", "wall"]);
-    for (const surface of EXTRA_SURFACE_ORDER) {
+  it("põe cada superfície no seu encaixe: mesa, chão e parede", () => {
+    for (const surface of ["desk", "floor", "wall"] as const) {
       expect(DESK_ANCHORS.desk_120.extras[surface].surface).toBe(surface);
     }
   });

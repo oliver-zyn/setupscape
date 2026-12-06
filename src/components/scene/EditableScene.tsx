@@ -133,7 +133,7 @@ export function EditableScene({
         {capture && (
           // A direção da vista da tela, como na página do link: a 3/4 própria da mesa, se houver.
           <SceneCapture
-            view={cameraViewFor(view, desk)}
+            view={cameraViewFor(view, desk, scene.prateleira !== undefined)}
             items={assembled.items}
             desk={desk}
             onReady={capture.setSnapshot}

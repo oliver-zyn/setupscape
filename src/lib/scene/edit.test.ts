@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORIES, CATEGORY_IDS, type CategoryId } from "../catalog/categories";
+import { CATEGORIES, CATEGORY_IDS } from "../catalog/categories";
 import {
   addExtra,
   addPcStorage,
-  EXTRA_SURFACES,
+  EXTRA_PLACEMENTS,
+  extraSurfaceOf,
+  setExtraSurface,
   followRoomLightWithHexPanel,
   followRoomLightWithStrips,
   resetWallShelfColor,
@@ -38,7 +40,6 @@ import {
   setSlotColor,
   setSlotItem,
   setWallColor,
-  type CategoryLookup,
 } from "./edit";
 import type { DeskModelId } from "./desks";
 import { createEmptyScene, DEFAULT_ROOM_LIGHT_INTENSITY, parseScene, type Scene } from "./schema";
@@ -66,21 +67,13 @@ function sceneWith(itens: Scene["itens"]): Scene {
   return frozen({ ...createEmptyScene(), itens });
 }
 
-const CATEGORIES_BY_ID: Record<string, CategoryId> = {
-  luminaria: "lamp",
-  headset: "headset",
-  planta: "plant",
-  poster: "poster",
-  luminaria_2: "lamp",
-};
-const lookup: CategoryLookup = (id) => CATEGORIES_BY_ID[id];
 const extraIds = (scene: Scene) =>
   scene.itens.filter((item) => item.slot === "extra").map((item) => item.produto_id);
 
 describe("mapa de categorias", () => {
   it("cada categoria de extra tem superfície, e só elas (a fita de LED, escondida, entra pelo painel da cena)", () => {
     const extras = CATEGORY_IDS.filter((id) => CATEGORIES[id].slot === "extra" && CATEGORIES[id].hidden !== true);
-    expect(Object.keys(EXTRA_SURFACES).sort()).toEqual([...extras].sort());
+    expect(Object.keys(EXTRA_PLACEMENTS).sort()).toEqual([...extras].sort());
   });
 
   it("diz onde cada categoria entra na cena", () => {
@@ -92,10 +85,10 @@ describe("mapa de categorias", () => {
     expect(placementOf("chair")).toEqual({ kind: "slot", slot: "cadeira" });
     expect(placementOf("gpu")).toEqual({ kind: "pc_config", key: "gpu" });
     expect(placementOf("storage")).toEqual({ kind: "pc_config", key: "armazenamento" });
-    expect(placementOf("lamp")).toEqual({ kind: "extra", surface: "desk" });
-    expect(placementOf("headset")).toEqual({ kind: "extra", surface: "desk" });
-    expect(placementOf("plant")).toEqual({ kind: "extra", surface: "floor" });
-    expect(placementOf("poster")).toEqual({ kind: "extra", surface: "wall" });
+    expect(placementOf("lamp")).toEqual({ kind: "extra", superficie: "mesa" });
+    expect(placementOf("headset")).toEqual({ kind: "extra", superficie: "mesa" });
+    expect(placementOf("plant")).toEqual({ kind: "extra", superficie: "chao" });
+    expect(placementOf("poster")).toEqual({ kind: "extra", superficie: "parede" });
   });
 });
 
@@ -206,76 +199,70 @@ describe("tapete (mousepad ou desk mat)", () => {
 });
 
 describe("extras por superfície", () => {
-  it("adiciona um extra por superfície, até 3", () => {
+  it("acrescenta os extras na ordem, sem trocar o da mesma superfície", () => {
     let scene = frozen(createEmptyScene());
-    scene = addExtra(scene, { id: "luminaria", categoria: "lamp" }, lookup);
-    scene = addExtra(scene, { id: "planta", categoria: "plant" }, lookup);
-    scene = addExtra(scene, { id: "poster", categoria: "poster" }, lookup);
-    expect(extraIds(expectValid(scene))).toEqual(["luminaria", "planta", "poster"]);
+    scene = addExtra(scene, { id: "luminaria", categoria: "lamp" });
+    scene = addExtra(scene, { id: "headset", categoria: "headset" });
+    scene = addExtra(scene, { id: "planta", categoria: "plant" });
+    scene = addExtra(scene, { id: "poster", categoria: "poster" });
+    expect(extraIds(expectValid(scene))).toEqual(["luminaria", "headset", "planta", "poster"]);
   });
 
-  it("substitui o extra da mesma superfície (headset no lugar da luminária)", () => {
-    const scene = sceneWith([
-      { slot: "extra", produto_id: "luminaria", cor: "#123456" },
-      { slot: "extra", produto_id: "planta" },
-      { slot: "mouse", produto_id: "mouse-a" },
+  it("grava a superfície só quando não é a padrão da categoria", () => {
+    let scene = frozen(createEmptyScene());
+    scene = addExtra(scene, { id: "luminaria", categoria: "lamp" }, "mesa");
+    scene = addExtra(scene, { id: "planta", categoria: "plant" }, "prateleira");
+    const extras = expectValid(scene).itens.filter((item) => item.slot === "extra");
+    expect(extras).toEqual([
+      { slot: "extra", produto_id: "luminaria" },
+      { slot: "extra", produto_id: "planta", superficie: "prateleira" },
     ]);
-    const next = expectValid(addExtra(scene, { id: "headset", categoria: "headset" }, lookup));
-    expect(next.itens).toEqual([
-      { slot: "extra", produto_id: "planta" },
-      { slot: "mouse", produto_id: "mouse-a" },
-      { slot: "extra", produto_id: "headset" },
-    ]);
+  });
+
+  it("recusa superfície que a categoria não aceita", () => {
+    const scene = frozen(createEmptyScene());
+    expect(() => addExtra(scene, { id: "poster", categoria: "poster" }, "mesa")).toThrow(SceneEditError);
+    expect(() => addExtra(scene, { id: "luminaria", categoria: "lamp" }, "chao")).toThrow(SceneEditError);
   });
 
   it("o mesmo extra de novo não muda nada, nem a ordem nem a cor", () => {
-    const scene = sceneWith([
-      { slot: "extra", produto_id: "luminaria", cor: "#123456" },
-      { slot: "extra", produto_id: "planta" },
-    ]);
-    expect(addExtra(scene, { id: "luminaria", categoria: "lamp" }, lookup)).toBe(scene);
+    const scene = frozen(
+      sceneWith([{ slot: "extra", produto_id: "luminaria", cor: "#123456" }, { slot: "extra", produto_id: "planta" }]),
+    );
+    expect(addExtra(scene, { id: "luminaria", categoria: "lamp" })).toBe(scene);
   });
 
-  it("troca todos os extras da superfície vindos de uma cena de fora", () => {
-    const scene = sceneWith([
-      { slot: "extra", produto_id: "luminaria" },
-      { slot: "extra", produto_id: "luminaria_2" },
-    ]);
-    const next = addExtra(scene, { id: "headset", categoria: "headset" }, lookup);
-    expect(extraIds(expectValid(next))).toEqual(["headset"]);
-  });
-
-  it("extra de categoria desconhecida não é trocado por superfície", () => {
-    const scene = sceneWith([{ slot: "extra", produto_id: "sumiu" }]);
-    const next = addExtra(scene, { id: "luminaria", categoria: "lamp" }, lookup);
-    expect(extraIds(expectValid(next))).toEqual(["sumiu", "luminaria"]);
-  });
-
-  it("acima de 3, sai primeiro o desconhecido mais antigo", () => {
-    const scene = sceneWith([
-      { slot: "extra", produto_id: "planta" },
-      { slot: "extra", produto_id: "sumiu-a" },
-      { slot: "extra", produto_id: "sumiu-b" },
-    ]);
-    const next = addExtra(scene, { id: "poster", categoria: "poster" }, lookup);
-    expect(extraIds(expectValid(next))).toEqual(["planta", "sumiu-b", "poster"]);
-  });
-
-  it("acima de 3 sem desconhecidos, sai o mais antigo", () => {
-    const scene = sceneWith([
-      { slot: "extra", produto_id: "luminaria" },
-      { slot: "extra", produto_id: "luminaria_2" },
-      { slot: "extra", produto_id: "planta" },
-    ]);
-    const next = addExtra(scene, { id: "poster", categoria: "poster" }, lookup);
-    expect(extraIds(expectValid(next))).toEqual(["luminaria_2", "planta", "poster"]);
+  it("até 12 extras; o 13º é recusado sem mudar a cena", () => {
+    let scene = frozen(createEmptyScene());
+    for (let index = 0; index < SLOTS.extra.maxItems; index += 1) {
+      scene = addExtra(scene, { id: `extra-${index}`, categoria: "headset" });
+    }
+    expect(extraIds(expectValid(scene))).toHaveLength(12);
+    expect(() => addExtra(scene, { id: "mais-um", categoria: "lamp" })).toThrow(/12 extras/);
   });
 
   it("recusa categoria que não é extra", () => {
     const scene = frozen(createEmptyScene());
-    expect(() => addExtra(scene, { id: "rtx", categoria: "gpu" }, lookup)).toThrow(
-      SceneEditError,
-    );
+    expect(() => addExtra(scene, { id: "rtx", categoria: "gpu" })).toThrow(SceneEditError);
+  });
+
+  it("leva o extra para outra superfície, no mesmo lugar da lista; a padrão tira o campo", () => {
+    const scene = frozen(sceneWith([{ slot: "extra", produto_id: "planta" }, { slot: "extra", produto_id: "luminaria" }]));
+    const moved = expectValid(setExtraSurface(scene, "planta", "plant", "prateleira"));
+    expect(moved.itens[0]).toEqual({ slot: "extra", produto_id: "planta", superficie: "prateleira" });
+    expect(setExtraSurface(moved, "planta", "plant", "prateleira")).toBe(moved);
+    expect(expectValid(setExtraSurface(moved, "planta", "plant", "chao")).itens[0]).toEqual({
+      slot: "extra",
+      produto_id: "planta",
+    });
+    expect(() => setExtraSurface(scene, "planta", "plant", "parede")).toThrow(SceneEditError);
+    expect(() => setExtraSurface(scene, "sumiu", "plant", "mesa")).toThrow(SceneEditError);
+  });
+
+  it("sem o campo (ou com um que a categoria não aceita), vale a padrão da categoria", () => {
+    expect(extraSurfaceOf("plant", undefined)).toBe("chao");
+    expect(extraSurfaceOf("plant", "mesa")).toBe("mesa");
+    expect(extraSurfaceOf("poster", "mesa")).toBe("parede");
   });
 
   it("remove o extra pelo id", () => {
@@ -487,10 +474,10 @@ describe("config do PC", () => {
   });
 });
 
-/** O máximo de itens que o editor põe: a soma dos limites do editor (10), abaixo dos 23 do schema. */
+/** O máximo de itens que o editor põe: a soma dos limites do editor (19), abaixo dos 23 do schema. */
 const MAX_EDITOR_ITEMS = SLOT_IDS.reduce((total, slot) => total + SLOTS[slot].maxItems, 0);
 
-/** Cena cheia: os slots, dois monitores e 3 extras, uma em cada superfície (= MAX_EDITOR_ITEMS). */
+/** Os slots, dois monitores e 3 extras, um em cada superfície. */
 const FULL_SCENE: Scene = {
   ...createEmptyScene(),
   itens: [
@@ -531,8 +518,8 @@ describe("nenhuma edição muta a entrada e o resultado sempre é válido", () =
     ["setSlotItem com o mesmo produto", (s) => setSlotItem(s, "mouse", "mouse-a")],
     ["removeSlotItem", (s) => removeSlotItem(s, "cadeira")],
     ["removeSlotItem do PC", (s) => removeSlotItem(s, "pc")],
-    ["addExtra na mesma superfície", (s) => addExtra(s, { id: "luminaria", categoria: "lamp" }, lookup)],
-    ["addExtra do mesmo extra", (s) => addExtra(s, { id: "planta", categoria: "plant" }, lookup)],
+    ["addExtra na mesma superfície", (s) => addExtra(s, { id: "luminaria", categoria: "lamp" })],
+    ["addExtra do mesmo extra", (s) => addExtra(s, { id: "planta", categoria: "plant" })],
     ["removeExtra", (s) => removeExtra(s, "poster")],
     ["setSlotColor no PC", (s) => setSlotColor(s, "pc", "#ABCDEF")],
     ["setSlotColor null no PC", (s) => setSlotColor(s, "pc", null)],
@@ -565,32 +552,17 @@ describe("nenhuma edição muta a entrada e o resultado sempre é válido", () =
 });
 
 describe("limite de itens da cena", () => {
-  it("os slots, 2 monitores e 3 extras somam MAX_EDITOR_ITEMS e a cena cheia é válida", () => {
-    expect(MAX_EDITOR_ITEMS).toBe(10);
-    expect(expectValid(frozenCopy(FULL_SCENE)).itens).toHaveLength(MAX_EDITOR_ITEMS);
+  it("os slots, 2 monitores e 12 extras somam MAX_EDITOR_ITEMS; a cena com 3 extras é válida", () => {
+    expect(MAX_EDITOR_ITEMS).toBe(19);
+    expect(expectValid(frozenCopy(FULL_SCENE)).itens).toHaveLength(10);
   });
 
-  it("na cena cheia, trocar item ou extra mantém 10 itens", () => {
+  it("na cena com 3 extras, um extra a mais se soma aos outros", () => {
     let scene = frozenCopy(FULL_SCENE);
     scene = setSlotItem(scene, "cadeira", "cadeira-b");
-    scene = addExtra(scene, { id: "luminaria", categoria: "lamp" }, lookup);
-    expect(expectValid(scene).itens).toHaveLength(MAX_EDITOR_ITEMS);
-    expect(extraIds(scene)).toEqual(["planta", "poster", "luminaria"]);
-  });
-
-  it("na cena cheia com 3 extras desconhecidos, o novo extra tira o mais antigo", () => {
-    const scene = frozenCopy({
-      ...FULL_SCENE,
-      itens: [
-        ...FULL_SCENE.itens.filter((item) => item.slot !== "extra"),
-        { slot: "extra", produto_id: "sumiu-a" },
-        { slot: "extra", produto_id: "sumiu-b" },
-        { slot: "extra", produto_id: "sumiu-c" },
-      ],
-    });
-    const next = expectValid(addExtra(scene, { id: "poster", categoria: "poster" }, lookup));
-    expect(next.itens).toHaveLength(MAX_EDITOR_ITEMS);
-    expect(extraIds(next)).toEqual(["sumiu-b", "sumiu-c", "poster"]);
+    scene = addExtra(scene, { id: "luminaria", categoria: "lamp" });
+    expect(expectValid(scene).itens).toHaveLength(11);
+    expect(extraIds(scene)).toEqual(["headset", "planta", "poster", "luminaria"]);
   });
 });
 
@@ -629,53 +601,10 @@ describe("item de um slot, casos de borda", () => {
 });
 
 describe("extras por superfície, casos de borda", () => {
-  it("luminária substitui o headset na mesa e mantém o resto", () => {
-    const scene = sceneWith([
-      { slot: "extra", produto_id: "headset" },
-      { slot: "extra", produto_id: "planta" },
-    ]);
-    const next = expectValid(addExtra(scene, { id: "luminaria", categoria: "lamp" }, lookup));
-    expect(extraIds(next)).toEqual(["planta", "luminaria"]);
-  });
-
-  it("planta e pôster convivem com um extra de mesa", () => {
-    let scene = frozen(createEmptyScene());
-    scene = addExtra(scene, { id: "planta", categoria: "plant" }, lookup);
-    scene = addExtra(scene, { id: "poster", categoria: "poster" }, lookup);
-    scene = addExtra(scene, { id: "headset", categoria: "headset" }, lookup);
-    expect(extraIds(expectValid(scene))).toEqual(["planta", "poster", "headset"]);
-  });
-
-  it("quarto extra com um desconhecido: sai o desconhecido, as 3 superfícies ficam", () => {
-    const scene = sceneWith([
-      { slot: "extra", produto_id: "planta" },
-      { slot: "extra", produto_id: "sumiu" },
-      { slot: "extra", produto_id: "poster" },
-    ]);
-    const next = addExtra(scene, { id: "luminaria", categoria: "lamp" }, lookup);
-    expect(extraIds(expectValid(next))).toEqual(["planta", "poster", "luminaria"]);
-  });
-
-  it("extra cuja categoria conhecida não é de extra conta como desconhecido", () => {
-    const scene = sceneWith([{ slot: "extra", produto_id: "estranho" }]);
-    const gpuLookup: CategoryLookup = (id) => (id === "estranho" ? "gpu" : lookup(id));
-    const next = addExtra(scene, { id: "luminaria", categoria: "lamp" }, gpuLookup);
-    expect(extraIds(expectValid(next))).toEqual(["estranho", "luminaria"]);
-  });
-
-  it("nunca passa de 3 extras, mesmo com o lookup sem saber de nada", () => {
-    let scene = frozen(createEmptyScene());
-    const nothing: CategoryLookup = () => undefined;
-    for (const id of ["a", "b", "c", "d", "e"]) {
-      scene = addExtra(scene, { id, categoria: "poster" }, nothing);
-    }
-    expect(extraIds(expectValid(scene))).toEqual(["c", "d", "e"]);
-  });
-
   it("recusa id fora do formato sem olhar a cena", () => {
     const scene = frozen(createEmptyScene());
     for (const id of ["", "Luminaria", "a,b", "a".repeat(65)]) {
-      expect(() => addExtra(scene, { id, categoria: "lamp" }, lookup)).toThrow(SceneEditError);
+      expect(() => addExtra(scene, { id, categoria: "lamp" })).toThrow(SceneEditError);
     }
   });
 });
@@ -758,7 +687,7 @@ describe("ids inválidos", () => {
   it.each(invalid)("recusa %j em todas as edições que recebem id", (id) => {
     expect(() => setSlotItem(scene, "pc", id)).toThrow(SceneEditError);
     expect(() => setSlotItem(scene, "mouse", id)).toThrow(SceneEditError);
-    expect(() => addExtra(scene, { id, categoria: "plant" }, lookup)).toThrow(SceneEditError);
+    expect(() => addExtra(scene, { id, categoria: "plant" })).toThrow(SceneEditError);
     expect(() => setPcPart(scene, "cpu", id)).toThrow(SceneEditError);
     expect(() => addPcStorage(removePcStorage(scene, 0), id)).toThrow(SceneEditError);
   });
@@ -782,10 +711,10 @@ describe("chamadas vindas de JS sem tipos", () => {
   it("valor que não é texto vira SceneEditError", () => {
     expect(() => setSlotItem(scene, "mouse", loose(42))).toThrow(SceneEditError);
     expect(() => setPcPart(scene, "cpu", loose({}))).toThrow(SceneEditError);
-    expect(() => addExtra(scene, { id: loose(null), categoria: "lamp" }, lookup)).toThrow(
+    expect(() => addExtra(scene, { id: loose(null), categoria: "lamp" })).toThrow(
       SceneEditError,
     );
-    expect(() => addExtra(scene, loose(null), lookup)).toThrow(SceneEditError);
+    expect(() => addExtra(scene, loose(null))).toThrow(SceneEditError);
     expect(() => setWallColor(scene, loose(0xffffff))).toThrow(SceneEditError);
     expect(() => setWallColor(scene, loose({ toString: () => "#ffffff" }))).toThrow(SceneEditError);
   });

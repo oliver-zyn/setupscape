@@ -1,8 +1,10 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { PublicProduct } from "@/lib/catalog/api";
+import type { ModelManifest } from "@/lib/models/manifest";
 import type { KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import type { DeskModelId } from "@/lib/scene/desks";
 import * as edit from "@/lib/scene/edit";
+import { addExtraWhereItFits, moveExtraWhereItFits } from "@/lib/scene/extra-fit";
 import type { LedStripPlace } from "@/lib/scene/led-strips";
 import { allowsPortrait, type MonitorIndex } from "@/lib/scene/monitors";
 import type { PcRgb, Scene } from "@/lib/scene/schema";
@@ -12,6 +14,7 @@ import type {
   MonitorStand,
   MonitorWallpaper,
   PcPosition,
+  SceneSurface,
   SlotGroupId,
 } from "@/lib/scene/slots";
 
@@ -34,8 +37,14 @@ export interface SceneStoreActions {
   chooseProduct(product: PublicProduct): void;
   setSlotItem(slot: edit.MainSlotId, produtoId: string): void;
   removeSlotItem(slot: edit.MainSlotId): void;
-  /** Usa as peças já vistas para saber a superfície dos extras da cena. */
-  addExtra(product: PublicProduct): void;
+  /**
+   * Acrescenta o extra na `superficie` (sem ela, na primeira que cabe, a
+   * padrão primeiro). Não cabendo, recusa com o motivo (`SceneEditError`).
+   * Com o `manifest`, decide com as medidas dos modelos, como a cena.
+   */
+  addExtra(product: PublicProduct, superficie?: SceneSurface, manifest?: ModelManifest | null): void;
+  /** Leva o extra para outra superfície ("Onde fica"), se ele cabe lá; senão recusa com o motivo. */
+  setExtraSurface(produtoId: string, superficie: SceneSurface, manifest?: ModelManifest | null): void;
   removeExtra(produtoId: string): void;
   setSlotColor(slot: edit.ColorableSlotId, cor: string | null): void;
   setExtraColor(produtoId: string, cor: string | null): void;
@@ -119,11 +128,11 @@ export function createSceneStore(
     /** Edita com a peça no cache (se ainda não estava), num aviso só. */
     const changeWith = (
       product: PublicProduct,
-      apply: (scene: Scene, categoryOf: edit.CategoryLookup) => Scene,
+      apply: (scene: Scene, lookup: (id: string) => PublicProduct | undefined) => Scene,
     ) =>
       set((state) => {
         const products = withProduct(state.products, product);
-        const scene = apply(state.scene, (id) => products.get(id)?.categoria);
+        const scene = apply(state.scene, (id) => products.get(id));
         if (scene === state.scene && products === state.products) return state;
         return { scene, products };
       });
@@ -135,12 +144,21 @@ export function createSceneStore(
 
       selectGroup: (group) =>
         set((state) => (state.selectedGroup === group ? state : { selectedGroup: group })),
-      chooseProduct: (product) =>
-        changeWith(product, (scene, categoryOf) => placeProduct(scene, product, categoryOf)),
+      chooseProduct: (product) => changeWith(product, (scene, lookup) => placeProduct(scene, product, lookup)),
       setSlotItem: (slot, produtoId) => change((scene) => edit.setSlotItem(scene, slot, produtoId)),
       removeSlotItem: (slot) => change((scene) => edit.removeSlotItem(scene, slot)),
-      addExtra: (product) =>
-        changeWith(product, (scene, categoryOf) => edit.addExtra(scene, product, categoryOf)),
+      addExtra: (product, superficie, manifest = null) =>
+        changeWith(product, (scene, lookup) => addExtraWhereItFits(scene, product, lookup, manifest, superficie)),
+      setExtraSurface: (produtoId, superficie, manifest = null) =>
+        set((state) => {
+          const product = state.products.get(produtoId);
+          if (!product) {
+            throw new edit.SceneEditError("a peça do extra ainda não carregou: tente de novo em instantes");
+          }
+          const lookup = (id: string) => state.products.get(id);
+          const scene = moveExtraWhereItFits(state.scene, product, lookup, manifest, superficie);
+          return scene === state.scene ? state : { scene };
+        }),
       removeExtra: (produtoId) => change((scene) => edit.removeExtra(scene, produtoId)),
       setSlotColor: (slot, cor) => change((scene) => edit.setSlotColor(scene, slot, cor)),
       setExtraColor: (produtoId, cor) =>
@@ -195,7 +213,7 @@ export function createSceneStore(
 function placeProduct(
   scene: Scene,
   product: PublicProduct,
-  categoryOf: edit.CategoryLookup,
+  lookup: (id: string) => PublicProduct | undefined,
 ): Scene {
   const placement = edit.placementOf(product.categoria);
   switch (placement.kind) {
@@ -208,7 +226,7 @@ function placeProduct(
         ? edit.addPcStorage(scene, product.id)
         : edit.setPcPart(scene, placement.key, product.id);
     case "extra":
-      return edit.addExtra(scene, product, categoryOf);
+      return addExtraWhereItFits(scene, product, lookup, null);
   }
 }
 

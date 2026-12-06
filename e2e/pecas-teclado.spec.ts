@@ -125,7 +125,7 @@ test.describe("montar o setup só com o teclado", () => {
     await page.keyboard.press("Enter");
     await chooseWithKeyboard(page, partPicker(page, "Adicionar extra"));
     await expect(row(page, "Extras")).toBeFocused();
-    await expect(row(page, "Extras")).toHaveAccessibleDescription(/1 de 3 extras/);
+    await expect(row(page, "Extras")).toHaveAccessibleDescription(/1 de 12 extras/);
 
     // A lista e a cena: cinco grupos com peça, quatro marcadores cheios e o de extras citando o dele.
     for (const label of ["PC", "Monitor", "Teclado e mouse", "Cadeira", "Extras"]) {

@@ -1,7 +1,5 @@
 import {
-  EXTRA_SURFACE_ORDER,
   getSlotGroupMarker,
-  type AnchorSurface,
   type MarkerPlacement,
   type Vec3,
 } from "@/lib/scene/anchors";
@@ -95,7 +93,7 @@ const LABEL_CLEARANCE = 0.04;
 const EXTRA_OWN_RADIUS = 0.35;
 
 /** O que a cena montada (`assembleScene`) diz aos marcadores. */
-export type MarkerLayout = Pick<AssembledScene, "items" | "slotAnchors" | "usedExtraSurfaces">;
+export type MarkerLayout = Pick<AssembledScene, "items" | "slotAnchors" | "extrasFull">;
 
 type SlotGroup = (typeof SLOT_GROUPS)[number];
 
@@ -108,7 +106,7 @@ export function buildSlotMarkers(layout: MarkerLayout): SlotMarkerModel[] {
   return SLOT_GROUPS.map((group) => {
     const style = MARKER_STYLES[group.id];
     const placement = getSlotGroupMarker(group, layout.slotAnchors);
-    const filled = isGroupFilled(group, drawnSlots, layout.usedExtraSurfaces);
+    const filled = isGroupFilled(group, drawnSlots, layout.extrasFull);
     const groupItems = itemsOf(group, layout.items);
     const ownBoxes = filled ? ownItemsOf(group, groupItems, placement).flatMap(itemBoxes) : [];
     const [x, y, z] = placement.position;
@@ -210,16 +208,12 @@ function placedBox(item: AssembledItem, min: Vec3, max: Vec3): Box3D {
 }
 
 /**
- * Extras: só sem superfície livre (até lá, o rótulo convida a adicionar).
+ * Extras: só sem encaixe livre (até lá, o rótulo convida a adicionar).
  * Os outros: com alguma peça do grupo desenhada.
  */
-function isGroupFilled(
-  group: SlotGroup,
-  drawnSlots: ReadonlySet<SlotId>,
-  usedExtraSurfaces: ReadonlySet<AnchorSurface>,
-): boolean {
+function isGroupFilled(group: SlotGroup, drawnSlots: ReadonlySet<SlotId>, extrasFull: boolean): boolean {
   if (group.id === "extras") {
-    return EXTRA_SURFACE_ORDER.every((surface) => usedExtraSurfaces.has(surface));
+    return extrasFull;
   }
   return group.slots.some((slot) => drawnSlots.has(slot));
 }

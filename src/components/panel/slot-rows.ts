@@ -49,7 +49,7 @@ const inches = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
 /**
  * As linhas da lista "Peças", na ordem de `SLOT_GROUPS`. O nome de cada peça
  * é o curto do card (`cardName`); os monitores contam como a cena os desenha
- * ("2×" com dois à mostra) e os extras, quantos dos três lugares estão
+ * ("2×" com dois à mostra) e os extras, quantos dos 12 lugares estão
  * ocupados. Uma peça que o catálogo não tem mais, ou o segundo monitor que
  * não coube na mesa, viram aviso.
  */
@@ -135,7 +135,7 @@ function rowWarning(
 
 /**
  * Monitores: "2×" com os dois à mostra, ou as polegadas do único. Extras:
- * quantos dos lugares estão ocupados ("2/3"). Os outros grupos não têm.
+ * quantos dos lugares estão ocupados ("2/12"). Os outros grupos não têm.
  */
 function rowMeta(groupId: SlotGroupId, ids: readonly string[], context: RowContext): RowMeta | null {
   if (groupId === "monitor") {

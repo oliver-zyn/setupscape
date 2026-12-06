@@ -203,8 +203,9 @@ const KeyboardItemV1Schema = colorableItemSchema("teclado");
 const ExtraItemV2Schema = colorableItemSchema("extra");
 
 /**
- * Um extra. `superficie` diz onde ele fica; sem o campo, vale a superfície da
- * categoria (`EXTRA_SURFACES` de `edit.ts`), como nas cenas gravadas antes.
+ * Um extra. `superficie` diz onde ele fica (mesa, prateleira, chão ou
+ * parede); sem o campo, vale a padrão da categoria (`EXTRA_PLACEMENTS` de
+ * `edit.ts`), como nas cenas gravadas antes.
  */
 const ExtraItemSchema = ExtraItemV2Schema.extend({
   superficie: z
@@ -369,7 +370,7 @@ const PrateleiraSchema = z.strictObject({
 
 /**
  * A cena da versão atual, a que o site grava. Até 16 extras (vários por
- * superfície, `SCENE_SLOT_LIMITS`), mas o editor ainda põe no máximo
+ * superfície, `SCENE_SLOT_LIMITS`), mas o editor põe no máximo
  * `SLOTS.extra.maxItems`. A luz do quarto (`ambiente`), as fitas de LED
  * (`fitas`) e a prateleira (`prateleira`) são opcionais: nem a cena nova nem
  * a migração as escrevem.

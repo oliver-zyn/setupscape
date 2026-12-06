@@ -127,6 +127,25 @@ function assembledNow(scene: unknown, lookup = lookupBefore) {
   };
 }
 
+type Assembled = ReturnType<typeof assembledNow>;
+
+/**
+ * Com mesa, chão e parede ocupados, o marcador "Adicionar extra" apontava
+ * para o pôster, onde a pessoa trocava o item. Desde a T86 o extra novo se
+ * soma aos outros (vários por superfície) e o marcador vai para o próximo
+ * encaixe livre: só ele muda, de propósito. As peças ficam iguais.
+ */
+function allSurfacesUsed(assembled: unknown): boolean {
+  return (assembled as Assembled).usedExtraSurfaces.join() === "desk,floor,wall";
+}
+
+function expectedNow(assembled: unknown): Assembled {
+  const expected = assembled as Assembled;
+  return allSurfacesUsed(expected)
+    ? { ...expected, slotAnchors: { ...expected.slotAnchors, extra: expect.anything() as Assembled["slotAnchors"]["extra"] } }
+    : expected;
+}
+
 describe("cena da versão 1 abre igual depois da migração", () => {
   const cases = FIXTURE.cases.filter(({ label }) => !CHANGED_ON_PURPOSE.test(label));
   const intact = cases.filter(({ scene }) => removedSlots(scene).length === 0);
@@ -149,9 +168,21 @@ describe("cena da versão 1 abre igual depois da migração", () => {
   it.each(intact.map((entry) => [entry.label, entry] as const))(
     "%s: mesmos itens, posições, giros, medidas e marcadores",
     (_label, { scene, assembled }) => {
-      expect(assembledNow(scene)).toEqual(assembled);
+      expect(assembledNow(scene)).toEqual(expectedNow(assembled));
     },
   );
+
+  it("com mesa, chão e parede ocupados, o marcador dos extras vai para um encaixe livre, não para o pôster", () => {
+    const full = intact.filter(({ assembled }) => allSurfacesUsed(assembled));
+    expect(full.length).toBeGreaterThan(40);
+    const problems = full.flatMap(({ label, scene, assembled }) => {
+      const now = assembleScene(parsed(scene), lookupBefore, MANIFEST);
+      const before = (assembled as Assembled).slotAnchors.extra;
+      const moved = JSON.stringify(now.slotAnchors.extra) !== JSON.stringify(before);
+      return moved !== now.extrasFull ? [] : [label];
+    });
+    expect(problems).toEqual([]);
+  });
 
   it("só a cadeira reclinável do setup salvo 10 saiu do catálogo", () => {
     expect(withRemovedChair.map(({ label, scene }) => [label, removedSlots(scene)])).toEqual([
@@ -162,7 +193,7 @@ describe("cena da versão 1 abre igual depois da migração", () => {
   it.each(withRemovedChair.map((entry) => [entry.label, entry] as const))(
     "%s: abre sem a cadeira que saiu do catálogo, o resto igual",
     (_label, { scene, assembled }) => {
-      const expected = assembled as ReturnType<typeof assembledNow>;
+      const expected = expectedNow(assembled);
       expect(assembledNow(scene)).toEqual({
         ...expected,
         items: expected.items.filter((item) => item.slot !== "cadeira"),
@@ -202,7 +233,7 @@ describe("as mesmas cenas gravadas na versão 2 abrem iguais na versão 3", () =
     );
     expect(intact.length).toBeGreaterThan(140);
     for (const { label, scene, assembled } of intact) {
-      expect(assembledNow(asSavedV2(scene)), label).toEqual(assembled);
+      expect(assembledNow(asSavedV2(scene)), label).toEqual(expectedNow(assembled));
     }
   });
 });
@@ -246,8 +277,13 @@ describe("monitores que mudaram de modelo (T99)", () => {
 });
 
 describe("gabinete de outro tipo (T96 e T97)", () => {
-  /** Só o gabinete (e o mousepad, que se afasta dele na mesa) depende do modelo do gabinete. */
+  /**
+   * Só o gabinete (e o mousepad, que se afasta dele na mesa) depende do
+   * modelo do gabinete; o marcador dos extras também, porque o próximo
+   * encaixe da mesa desvia do gabinete nela (T86).
+   */
   const DEPENDS_ON_CASE = new Set(["pc", "tapete"]);
+  const ANCHORS_ON_CASE = new Set([...DEPENDS_ON_CASE, "extra"]);
   const withPc = FIXTURE.cases.filter(
     ({ label, scene }) =>
       !CHANGED_ON_PURPOSE.test(label) &&
@@ -256,7 +292,7 @@ describe("gabinete de outro tipo (T96 e T97)", () => {
   );
   const others = (state: ReturnType<typeof assembledNow>) => ({
     items: state.items.filter((item) => !DEPENDS_ON_CASE.has(item.slot)),
-    slotAnchors: Object.entries(state.slotAnchors).filter(([slot]) => !DEPENDS_ON_CASE.has(slot)),
+    slotAnchors: Object.entries(state.slotAnchors).filter(([slot]) => !ANCHORS_ON_CASE.has(slot)),
     monitorTop: state.monitorTop,
   });
 

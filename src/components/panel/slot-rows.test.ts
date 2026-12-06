@@ -136,7 +136,7 @@ describe("slotRows", () => {
     );
     expect(row(rows, "extras")).toMatchObject({
       summary: "Planta média, Luminária de mesa",
-      meta: { text: "2/3", label: "2 de 3 extras" },
+      meta: { text: "2/12", label: "2 de 12 extras" },
     });
   });
 

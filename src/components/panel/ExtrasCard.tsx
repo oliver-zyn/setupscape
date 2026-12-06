@@ -1,14 +1,19 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import type { PublicProduct } from "@/lib/catalog/api";
 import type { CategoryId } from "@/lib/catalog/categories";
 import { searchCategoriesForSlot } from "@/lib/panel/categories";
-import { extraReplacementNotice, firstFreeExtraCategory, sceneExtras } from "@/lib/panel/extras";
-import { isExtraCategory } from "@/lib/scene/edit";
-import { SLOTS } from "@/lib/scene/slots";
+import { sceneExtras } from "@/lib/panel/extras";
+import { assembleScene } from "@/lib/scene/assembly";
+import { isExtraCategory, type ExtraCategoryId } from "@/lib/scene/edit";
+import { extraPlaceOptions, nominalExtra, type ExtraPlaceOption } from "@/lib/scene/extra-fit";
+import { SLOTS, type SceneSurface } from "@/lib/scene/slots";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ExtraItem } from "./ExtraItem";
+import { ExtraPlacePicker } from "./ExtraPlacePicker";
+import { useModelManifest } from "./manifest-context";
 import panel from "./panel.module.css";
 import { usePartPicker } from "./PartPicker";
 import { ProductSearch } from "./ProductSearch";
@@ -19,17 +24,51 @@ interface ExtrasCardProps {
   productsLoading: boolean;
 }
 
-/** Os extras da cena (cada um com cor e remover) e o seletor para adicionar. */
+/**
+ * Os extras da cena (cada um com "Onde fica", cor e remover) e o seletor para
+ * adicionar, com o "Onde fica" da categoria aberta: a superfície que não cabe
+ * fica bloqueada com o motivo.
+ */
 export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
   const headingId = useId();
   const scene = useSceneStore((state) => state.scene);
   const products = useSceneStore((state) => state.products);
-  const chooseProduct = useSceneStore((state) => state.chooseProduct);
+  const addExtra = useSceneStore((state) => state.addExtra);
   const removeExtra = useSceneStore((state) => state.removeExtra);
+  const manifest = useModelManifest();
   const { open, triggerRef, fieldRef, controls, zone, toggle, close, closeOnEscape, focusAfterChange, portal } =
     usePartPicker("extras");
   const extras = sceneExtras(scene, products);
-  const initialCategory = firstFreeExtraCategory(EXTRA_CATEGORIES, extras);
+  const [chosen, setChosen] = useState<Partial<Record<ExtraCategoryId, SceneSurface>>>({});
+
+  const outcomes = useMemo(
+    () => assembleScene(scene, (id) => products.get(id), manifest).extras,
+    [scene, products, manifest],
+  );
+  const optionsByCategory = useMemo(
+    () =>
+      new Map(
+        EXTRA_CATEGORIES.map((categoria) => [
+          categoria,
+          extraPlaceOptions(scene, nominalExtra(categoria), (id) => products.get(id), manifest),
+        ]),
+      ),
+    [scene, products, manifest],
+  );
+  const initialCategory =
+    EXTRA_CATEGORIES.find((categoria) => firstFree(optionsByCategory.get(categoria)) !== null) ?? EXTRA_CATEGORIES[0];
+
+  /** A superfície escolhida para a categoria, se ainda cabe; senão a primeira que cabe. */
+  function surfaceFor(categoria: ExtraCategoryId): SceneSurface | null {
+    const options = optionsByCategory.get(categoria) ?? [];
+    const wanted = options.find((option) => option.superficie === chosen[categoria] && option.blocker === null);
+    return wanted?.superficie ?? firstFree(options);
+  }
+
+  function choose(product: PublicProduct) {
+    const superficie = isExtraCategory(product.categoria) ? surfaceFor(product.categoria) : null;
+    addExtra(product, superficie ?? undefined, manifest);
+  }
 
   function remove(produtoId: string) {
     removeExtra(produtoId);
@@ -37,8 +76,16 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
     focusAfterChange();
   }
 
-  function noticeFor(categoria: CategoryId): string | null {
-    return isExtraCategory(categoria) ? extraReplacementNotice(categoria, extras) : null;
+  function placeControls(categoria: CategoryId) {
+    const options = isExtraCategory(categoria) ? optionsByCategory.get(categoria) : undefined;
+    if (!isExtraCategory(categoria) || !options || options.length < 2) return null;
+    return (
+      <ExtraPlacePicker
+        options={options}
+        value={surfaceFor(categoria)}
+        onChange={(superficie) => setChosen((current) => ({ ...current, [categoria]: superficie }))}
+      />
+    );
   }
 
   return (
@@ -48,7 +95,7 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
         Extras
       </h3>
       <p className={panel.muted}>
-        Até {SLOTS.extra.maxItems}: um na mesa, um no chão e um na parede.
+        Até {SLOTS.extra.maxItems}: vários na mesa e na prateleira, até 2 no chão e 3 na parede.
       </p>
       {extras.length === 0 ? (
         <p className={panel.muted}>Nenhum extra escolhido.</p>
@@ -59,6 +106,7 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
               <ExtraItem
                 produtoId={extra.produtoId}
                 productsLoading={productsLoading}
+                outcome={outcomes.find((outcome) => outcome.produtoId === extra.produtoId)}
                 onRemove={remove}
               />
             </li>
@@ -86,11 +134,15 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
             initialCategory={initialCategory}
             chosenIds={new Set(extras.map((extra) => extra.produtoId))}
             fieldRef={fieldRef}
-            noticeFor={noticeFor}
-            onChoose={chooseProduct}
+            controlsFor={placeControls}
+            onChoose={choose}
             onClose={close}
           />,
         )}
     </section>
   );
+}
+
+function firstFree(options: readonly ExtraPlaceOption[] | undefined): SceneSurface | null {
+  return options?.find((option) => option.blocker === null)?.superficie ?? null;
 }

@@ -49,9 +49,6 @@ export const ROOM = {
   wallHeight: 2.8,
 } as const;
 
-/** Ordem em que o marcador dos extras visita as superfícies livres. */
-export const EXTRA_SURFACE_ORDER = ["desk", "floor", "wall"] as const satisfies readonly AnchorSurface[];
-
 /** Pôster com a borda de baixo a 1,30 m, no plano da parede de fundo, em todas as mesas. */
 const WALL_EXTRA: SlotAnchor = { position: [-0.5, 1.3, ROOM.backWallZ], rotationY: 0, surface: "wall" };
 
@@ -82,7 +79,7 @@ export interface DeskAnchors {
   /** `socket_chair`, de frente para a mesa. */
   cadeira: SlotAnchor;
   /**
-   * Encaixe dos extras por superfície (`EXTRA_SURFACES` de `edit.ts`): o
+   * O 1º encaixe dos extras de cada superfície (`assembly-extras.ts`): o
    * `socket_extra`, o chão à direita da mesa (a planta: à esquerda, a
    * cadeira a esconderia na vista 3/4) e a parede de fundo (o pôster).
    */

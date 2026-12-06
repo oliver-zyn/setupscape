@@ -11,7 +11,15 @@ import {
   type ItemOf,
   type ProductLookup,
 } from "./assembly-body";
-import { assembleExtras } from "./assembly-extras";
+import {
+  extraEntries,
+  leadingDeskExtra,
+  nextExtra,
+  placeFirstExtras,
+  placeLateExtras,
+  usedSurfaces,
+  type ExtraOutcome,
+} from "./assembly-extras";
 import { assembleMonitors, MONITOR_ARM_KEY } from "./assembly-monitors";
 import { assemblePc, pcDeskBlockers, type PcBlocker, type PcSurroundings } from "./assembly-pc";
 import { assemblePeripherals, footprint, raiseOverDeskmat } from "./assembly-peripherals";
@@ -28,9 +36,6 @@ import {
   type WallShelfShown,
 } from "./wall-shelf";
 
-/** Diferença de altura que ainda conta como apoiado no tampo. */
-const ON_TOP_EPSILON = 1e-9;
-
 export type {
   AssembledItem,
   BoxBody,
@@ -41,6 +46,7 @@ export type {
 } from "./assembly-body";
 export { localBoxOf, sizeOf } from "./assembly-body";
 export { DESK_EXTRA_GAP } from "./assembly-extras";
+export type { ExtraOutcome } from "./assembly-extras";
 export {
   MONITOR_ARM_KEY,
   MONITOR_GAP,
@@ -67,8 +73,16 @@ export interface AssembledScene {
    * para cá.
    */
   slotAnchors: Readonly<Record<SlotId, SlotAnchor>>;
-  /** Superfícies com um extra desenhado. */
+  /** Superfícies (mesa, chão, parede) com algum extra desenhado; a prateleira não entra. */
   usedExtraSurfaces: ReadonlySet<AnchorSurface>;
+  /** Não cabe mais nenhum extra: o marcador "Adicionar extra" fica como preenchido. */
+  extrasFull: boolean;
+  /**
+   * Onde cada extra da cena com a peça carregada ficou (o encaixe) ou por
+   * que não aparece, na ordem da cena: o que não coube fica guardado na
+   * cena, não é desenhado e o painel avisa.
+   */
+  extras: readonly ExtraOutcome[];
   /** Altura (y) do topo do monitor desenhado (sem o braço); `null` sem monitor. */
   monitorTop: number | null;
   /** Altura (y) do topo do gabinete desenhado, na mesa ou no chão; `null` sem gabinete. */
@@ -100,24 +114,39 @@ export function assembleScene(
   lookup: ProductLookup,
   manifest: ModelManifest | null,
 ): AssembledScene {
-  const desk = resolveDeskModel(scene.mesa.modelo);
-  const anchors = DESK_ANCHORS[desk];
-  const { monitors, extras, surroundings } = beforeCase(scene, lookup, manifest);
-  const pc = assemblePc(findItem(scene, "pc"), lookup, manifest, surroundings, anchors);
-  const peripherals = assemblePeripherals(scene, lookup, manifest, anchors, caseOnTop(pc.items));
-  const items = raiseOverDeskmat(
-    [
-      ...pc.items,
-      ...monitors.items,
-      ...(monitors.arm ? [monitors.arm] : []),
-      ...peripherals.items,
-      ...assembleChair(findItem(scene, "cadeira"), lookup, manifest, anchors.cadeira),
-      ...extras.items,
-    ],
-    anchors.topY,
-    new Set([...monitors.onArm, MONITOR_ARM_KEY]),
+  const base = assembleBase(scene, lookup, manifest);
+  const { desk, anchors, monitors, pc, peripherals, entries, first } = base;
+  const wallShelf = assembleWallShelf(scene, desk, base.items, lookup, manifest);
+  const ledStrips = assembleLedStrips(
+    scene,
+    desk,
+    base.items,
+    lookup,
+    manifest,
+    wallShelf.shelf ? wallShelf.layout.shelf : null,
   );
-  const wallShelf = assembleWallShelf(scene, desk, items, lookup, manifest);
+  const surroundings = {
+    shelfAsked: scene.prateleira !== undefined,
+    shelf: scene.prateleira === undefined ? null : wallShelf.layout.shelf,
+    panel: wallShelf.panel ? wallShelf.layout.panel : null,
+    glow: [...ledStrips.glow, ...wallShelf.glow],
+  };
+  const late = placeLateExtras(entries, base.items, surroundings, anchors);
+  const items = [...base.items, ...late.wall, ...late.shelf];
+  const next = nextExtra({
+    entries,
+    first,
+    late,
+    items: base.items,
+    surroundings,
+    monitorLeft: base.monitorLeft,
+    desk,
+    anchors,
+    extraCount: scene.itens.filter((item) => item.slot === "extra").length,
+  });
+  const order = new Map(
+    scene.itens.filter((item) => item.slot === "extra").map((item, index) => [item.produto_id, index]),
+  );
   return {
     items,
     slotAnchors: {
@@ -125,24 +154,48 @@ export function assembleScene(
       monitor: monitors.anchor,
       ...peripherals.anchors,
       cadeira: anchors.cadeira,
-      extra: extras.nextAnchor,
+      extra: next.anchor,
     },
-    usedExtraSurfaces: extras.surfaces,
+    usedExtraSurfaces: usedSurfaces(first, late),
+    extrasFull: next.full,
+    extras: [...first.outcomes, ...late.outcomes].sort(
+      (a, b) => (order.get(a.produtoId) ?? 0) - (order.get(b.produtoId) ?? 0),
+    ),
     monitorTop: topOf(
       items.filter((item) => item.key !== MONITOR_ARM_KEY),
       "monitor",
     ),
     pcTop: topOf(items, "pc"),
-    ledStrips: assembleLedStrips(
-      scene,
-      desk,
-      items,
-      lookup,
-      manifest,
-      wallShelf.shelf ? wallShelf.layout.shelf : null,
-    ),
+    ledStrips,
     wallShelf,
   };
+}
+
+/**
+ * Tudo menos a prateleira, o que vai nela e os pôsteres depois do 1º: as
+ * peças, os extras da mesa e do chão e o 1º pôster, já sobre o tapete. É o
+ * que a prateleira e as fitas olham para achar o lugar delas.
+ */
+function assembleBase(scene: Scene, lookup: ProductLookup, manifest: ModelManifest | null) {
+  const desk = resolveDeskModel(scene.mesa.modelo);
+  const anchors = DESK_ANCHORS[desk];
+  const { monitors, entries, lead, monitorLeft, surroundings } = beforeCase(scene, lookup, manifest);
+  const pc = assemblePc(findItem(scene, "pc"), lookup, manifest, surroundings, anchors);
+  const peripherals = assemblePeripherals(scene, lookup, manifest, anchors, caseOnTop(pc.items));
+  const fixed = [
+    ...pc.items,
+    ...monitors.items,
+    ...(monitors.arm ? [monitors.arm] : []),
+    ...peripherals.items,
+    ...assembleChair(findItem(scene, "cadeira"), lookup, manifest, anchors.cadeira),
+  ];
+  const first = placeFirstExtras(entries, lead, fixed, desk, anchors);
+  const items = raiseOverDeskmat(
+    [...fixed, ...first.desk, ...first.floor, ...first.wall],
+    anchors.topY,
+    new Set([...monitors.onArm, MONITOR_ARM_KEY]),
+  );
+  return { desk, anchors, monitors, pc, peripherals, entries, first, monitorLeft, items };
 }
 
 /**
@@ -156,7 +209,7 @@ export function wallShelfFit(
   manifest: ModelManifest | null = null,
 ): WallShelfLayout {
   const desk = resolveDeskModel(scene.mesa.modelo);
-  return placeWallShelf(desk, assembleScene(scene, lookup, manifest).items, { panel: true });
+  return placeWallShelf(desk, assembleBase(scene, lookup, manifest).items, { panel: true });
 }
 
 /**
@@ -172,24 +225,25 @@ export function wallShelfShown(scene: Scene, lookup: ProductLookup): WallShelfSh
 }
 
 /**
- * O que a montagem põe antes do gabinete (monitores, o braço deles e os
- * extras) e o que disso o gabinete na mesa não pode cobrir.
+ * O que a montagem põe antes do gabinete (monitores, o braço deles e o 1º
+ * extra da mesa) e o que disso o gabinete na mesa não pode cobrir. Os outros
+ * extras da mesa vêm depois e desviam do gabinete.
  */
 function beforeCase(scene: Scene, lookup: ProductLookup, manifest: ModelManifest | null) {
   const desk = resolveDeskModel(scene.mesa.modelo);
   const anchors = DESK_ANCHORS[desk];
   const monitors = assembleMonitors(scene, lookup, manifest, anchors);
   const span = spanOf(monitors.items);
-  const extras = assembleExtras(scene, lookup, manifest, span?.left ?? null, anchors);
+  const entries = extraEntries(scene, lookup, manifest);
+  const monitorLeft = span?.left ?? null;
+  const lead = leadingDeskExtra(entries, monitorLeft, anchors);
   const surroundings: PcSurroundings = {
     monitors: span,
     arm: monitors.armArea,
-    deskExtras: extras.items
-      .filter((item) => Math.abs(item.position[1] - anchors.topY) < ON_TOP_EPSILON)
-      .map(footprint),
+    deskExtras: lead ? [footprint(lead)] : [],
     drawersRight: drawersOnRight(desk, scene.mesa.gaveteiro),
   };
-  return { monitors, extras, surroundings };
+  return { monitors, entries, lead, monitorLeft, surroundings };
 }
 
 /**

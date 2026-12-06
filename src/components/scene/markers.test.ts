@@ -86,6 +86,15 @@ function layoutOf(itens: SceneItem[], lookup: ProductLookup = lookupAll): Assemb
 
 const EMPTY = layoutOf([]);
 
+/**
+ * A cena montada como se não sobrasse encaixe de extra (12 extras, ou tudo
+ * cheio): a montagem põe o marcador no 1º pôster e marca os extras como
+ * preenchidos. Com só 3 extras ainda sobra lugar na mesa (T86).
+ */
+function withoutFreeExtra(layout: AssembledScene): AssembledScene {
+  return { ...layout, extrasFull: true, slotAnchors: { ...layout.slotAnchors, extra: DESK_ANCHORS.desk_120.extras.wall } };
+}
+
 function markerOf(groupId: SlotGroupId, layout: MarkerLayout = EMPTY): SlotMarkerModel {
   const marker = buildSlotMarkers(layout).find((candidate) => candidate.groupId === groupId);
   if (!marker) {
@@ -216,9 +225,10 @@ describe("buildSlotMarkers: rótulo do grupo preenchido", () => {
     }
   });
 
-  it("extras: com as três superfícies ocupadas, mostra \"Extras\"", () => {
-    const marker = markerOf("extras", layoutOf(extras("headset", "planta", "poster")));
-    expect(marker).toMatchObject({ label: "Extras", filled: true });
+  it("extras: com as três superfícies ocupadas ainda sobra lugar; sem encaixe livre, mostra \"Extras\"", () => {
+    const layout = layoutOf(extras("headset", "planta", "poster"));
+    expect(markerOf("extras", layout)).toMatchObject({ label: "Adicionar extra", filled: false });
+    expect(markerOf("extras", withoutFreeExtra(layout))).toMatchObject({ label: "Extras", filled: true });
   });
 
   it("peça que ainda não carregou não conta como preenchida", () => {
@@ -262,7 +272,8 @@ describe("buildSlotMarkers segue a cena montada (manifesto real)", () => {
     expect(surfaceOf("poster", "luminaria")).toBe("floor");
     expect(surfaceOf("planta", "luminaria")).toBe("wall");
     expect(surfaceOf("poster", "planta")).toBe("desk");
-    expect(surfaceOf("luminaria", "planta", "poster")).toBe("wall");
+    // Com mesa, chão e parede usados, o próximo encaixe livre: ao lado da luminária, na mesa.
+    expect(surfaceOf("luminaria", "planta", "poster")).toBe("desk");
   });
 
   it("aponta os encaixes fixos do chão e da parede", () => {
@@ -442,14 +453,16 @@ describe("nextHighlight", () => {
 });
 
 describe("buildSlotMarkers: peças que o marcador não pode cobrir", () => {
-  const full = layoutOf([
-    pc,
-    ...monitor("monitor-27", 2),
-    { slot: "teclado", produto_id: "teclado" },
-    { slot: "mouse", produto_id: "mouse" },
-    { slot: "cadeira", produto_id: "cadeira" },
-    ...extras("luminaria", "planta", "poster"),
-  ]);
+  const full = withoutFreeExtra(
+    layoutOf([
+      pc,
+      ...monitor("monitor-27", 2),
+      { slot: "teclado", produto_id: "teclado" },
+      { slot: "mouse", produto_id: "mouse" },
+      { slot: "cadeira", produto_id: "cadeira" },
+      ...extras("luminaria", "planta", "poster"),
+    ]),
+  );
 
   it("grupo vazio não aponta peça nenhuma", () => {
     for (const marker of buildSlotMarkers(EMPTY)) {
@@ -620,9 +633,10 @@ describe("nome acessível de cada grupo", () => {
   ]);
   const lookup: ProductLookup = (id) => catalog.get(id);
 
-  function namesOf(itens: SceneItem[], lookupFor: ProductLookup = lookup): Record<SlotGroupId, string> {
+  function namesOf(itens: SceneItem[], lookupFor: ProductLookup = lookup, full = false): Record<SlotGroupId, string> {
     const scene = { ...createEmptyScene(), itens };
-    const markers = buildSlotMarkers(assembleScene(scene, lookupFor, REAL_MANIFEST));
+    const assembled = assembleScene(scene, lookupFor, REAL_MANIFEST);
+    const markers = buildSlotMarkers(full ? withoutFreeExtra(assembled) : assembled);
     return Object.fromEntries(
       markers.map((marker) => [
         marker.groupId,
@@ -650,7 +664,7 @@ describe("nome acessível de cada grupo", () => {
         { slot: "mouse", produto_id: "g305" },
         { slot: "cadeira", produto_id: "gx" },
         ...extras("luz", "vaso", "quadro"),
-      ]),
+      ], lookup, true),
     ).toEqual({
       pc: "PC: NZXT H5 Flow",
       monitor: "Monitor: 2× LG UltraGear 27GR75Q",

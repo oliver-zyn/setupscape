@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import type { PublicProduct } from "@/lib/catalog/api";
 import type { CategoryId } from "@/lib/catalog/categories";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
-import { assembleScene } from "@/lib/scene/assembly";
+import { DESK_ANCHORS } from "@/lib/scene/anchors";
+import { assembleScene, type AssembledScene } from "@/lib/scene/assembly";
 import { createEmptyScene, type SceneItem } from "@/lib/scene/schema";
 import type { StageInsets } from "@/lib/ui/stage-insets";
 import { applyPose, CAMERA_VIEW_IDS, CAMERA_VIEWS, poseForView, poseInStage, type CameraViewId } from "./camera";
@@ -314,8 +315,21 @@ const VIEWPORTS: Record<string, BoxSize> = {
   "390": { width: 356, height: 410 },
 };
 
+/**
+ * As cenas cheias daqui têm um extra na mesa, no chão e na parede. Desde a
+ * T86 ainda sobraria lugar na mesa: elas montam como se não sobrasse
+ * encaixe (12 extras), com o marcador no 1º pôster e os extras preenchidos.
+ */
+function withoutFreeExtra(assembled: AssembledScene): AssembledScene {
+  if (assembled.usedExtraSurfaces.size < 3) return assembled;
+  const extra = DESK_ANCHORS.desk_120.extras.wall;
+  return { ...assembled, extrasFull: true, slotAnchors: { ...assembled.slotAnchors, extra } };
+}
+
 function markersOf(itens: SceneItem[]): SlotMarkerModel[] {
-  return buildSlotMarkers(assembleScene({ ...createEmptyScene(), itens }, (id) => PRODUCTS.get(id), MANIFEST));
+  return buildSlotMarkers(
+    withoutFreeExtra(assembleScene({ ...createEmptyScene(), itens }, (id) => PRODUCTS.get(id), MANIFEST)),
+  );
 }
 
 function cameraFor(view: CameraViewId, viewport: BoxSize): PerspectiveCamera {
@@ -745,7 +759,9 @@ describe("placeMarkers: peça ainda sem caixa", () => {
     for (const [id, item] of PRODUCTS) {
       boxed.set(id, { ...item, modelo_3d_id: null });
     }
-    const markers = buildSlotMarkers(assembleScene({ ...createEmptyScene(), itens: FULL }, (id) => boxed.get(id), MANIFEST));
+    const markers = buildSlotMarkers(
+      withoutFreeExtra(assembleScene({ ...createEmptyScene(), itens: FULL }, (id) => boxed.get(id), MANIFEST)),
+    );
     expect(markers.every((marker) => marker.filled && marker.ownBoxes.length > 0)).toBe(true);
     for (const view of CAMERA_VIEW_IDS) {
       const projections = projectMarkers(markers, cameraFor(view, WIDE), WIDE);

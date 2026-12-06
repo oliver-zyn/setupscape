@@ -100,13 +100,35 @@ describe("store da cena", () => {
     expect(() => store.getState().setPcRgb("vermelho")).toThrow(SceneEditError);
   });
 
-  it("usa as peças já vistas para trocar o extra da mesma superfície", () => {
+  it("acrescenta o extra da mesma superfície ao lado do outro, sem trocar", () => {
     const store = createSceneStore(createEmptyScene());
     const actions = store.getState();
-    actions.rememberProducts([product("luminaria", "lamp")]);
     actions.addExtra(product("luminaria", "lamp"));
     actions.addExtra(product("headset", "headset"));
-    expect(store.getState().scene.itens).toEqual([{ slot: "extra", produto_id: "headset" }]);
+    expect(store.getState().scene.itens).toEqual([
+      { slot: "extra", produto_id: "luminaria" },
+      { slot: "extra", produto_id: "headset" },
+    ]);
+  });
+
+  it("recusa o extra onde ele não cabe, com o motivo, sem mudar a cena", () => {
+    const store = createSceneStore(createEmptyScene());
+    const before = store.getState().scene;
+    expect(() => store.getState().addExtra(product("luminaria", "lamp"), "prateleira")).toThrow(
+      "Ligue a prateleira na seção Quarto.",
+    );
+    expect(store.getState().scene).toBe(before);
+  });
+
+  it("\"Onde fica\": leva o extra para a prateleira ligada e recusa a superfície que não cabe", () => {
+    const store = createSceneStore(createEmptyScene());
+    const actions = store.getState();
+    actions.addExtra(product("luminaria", "lamp"));
+    expect(() => actions.setExtraSurface("luminaria", "prateleira")).toThrow("Ligue a prateleira na seção Quarto.");
+    actions.setWallShelf(true);
+    store.getState().setExtraSurface("luminaria", "prateleira");
+    expect(store.getState().scene.itens).toEqual([{ slot: "extra", produto_id: "luminaria", superficie: "prateleira" }]);
+    expect(() => store.getState().setExtraSurface("sumiu", "mesa")).toThrow(SceneEditError);
   });
 
   it("edição sem efeito não avisa os ouvintes", () => {
@@ -243,9 +265,12 @@ describe("cache de produtos do store", () => {
     expect(store.getState().products.get("a")).toBe(lamp);
     expect([...store.getState().products.keys()]).toEqual(["a", "b"]);
 
-    // Com a peça no cache, o extra da mesma superfície é trocado, não somado.
+    // O extra da mesma superfície se soma ao que já estava.
     store.getState().addExtra(product("c", "lamp"));
-    expect(store.getState().scene.itens).toEqual([{ slot: "extra", produto_id: "c" }]);
+    expect(store.getState().scene.itens).toEqual([
+      { slot: "extra", produto_id: "a" },
+      { slot: "extra", produto_id: "c" },
+    ]);
   });
 
   it("guardar peças não mexe na cena", () => {
@@ -267,7 +292,7 @@ describe("cache de produtos do store", () => {
     ]);
   });
 
-  it("addExtra guarda a peça no cache: o próximo extra da mesma superfície a troca", () => {
+  it("addExtra guarda a peça no cache: o próximo extra da mesma superfície se soma", () => {
     const store = createSceneStore(createEmptyScene());
     const listener = vi.fn();
     store.subscribe(listener);
@@ -275,7 +300,10 @@ describe("cache de produtos do store", () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(store.getState().products.get("luminaria")?.categoria).toBe("lamp");
     store.getState().addExtra(product("headset", "headset"));
-    expect(store.getState().scene.itens).toEqual([{ slot: "extra", produto_id: "headset" }]);
+    expect(store.getState().scene.itens).toEqual([
+      { slot: "extra", produto_id: "luminaria" },
+      { slot: "extra", produto_id: "headset" },
+    ]);
   });
 
   it("peça já no cache fica com a versão do cache", () => {
@@ -319,6 +347,7 @@ describe("chooseProduct", () => {
       { slot: "teclado", produto_id: "teclado-a" },
       { slot: "mouse", produto_id: "mouse-a" },
       { slot: "cadeira", produto_id: "cadeira-a" },
+      { slot: "extra", produto_id: "luminaria" },
       { slot: "extra", produto_id: "planta" },
       { slot: "extra", produto_id: "headset" },
     ]);

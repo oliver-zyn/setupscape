@@ -26,14 +26,14 @@ export const SLOTS: Readonly<Record<SlotId, Readonly<SlotInfo>>> = {
   mouse: { label: "Mouse", maxItems: 1 },
   tapete: { label: "Mousepad ou desk mat", maxItems: 1 },
   cadeira: { label: "Cadeira", maxItems: 1 },
-  extra: { label: "Extra", maxItems: 3 },
+  extra: { label: "Extra", maxItems: 12 },
 };
 
 /**
  * Quantos itens de cada slot a cena da versão atual aceita ao ler e gravar.
  * São os limites do editor (`SLOTS[slot].maxItems`), menos nos extras: o
- * schema aceita até 16, vários por superfície (`superficie` no item), mas o
- * editor e a montagem continuam com um extra por superfície, até 3.
+ * schema aceita até 16, vários por superfície (`superficie` no item), e o
+ * editor põe até 12.
  */
 export const SCENE_SLOT_LIMITS: Readonly<Record<SlotId, number>> = {
   pc: 1,
@@ -73,10 +73,11 @@ export const MONITOR_WALLPAPERS = ["floresta", "galaxia", "abstrato", "escuro", 
 export type MonitorWallpaper = (typeof MONITOR_WALLPAPERS)[number];
 
 /**
- * Superfície gravada num extra (`superficie`). Sem o campo, vale a da
- * categoria (`EXTRA_SURFACES` de `edit.ts`).
+ * Superfície gravada num extra (`superficie`), na ordem em que o marcador
+ * "Adicionar extra" as visita. Sem o campo, vale a padrão da categoria
+ * (`EXTRA_PLACEMENTS` de `edit.ts`). A prateleira só existe na versão 3.
  */
-export const SCENE_SURFACES = ["mesa", "chao", "parede"] as const;
+export const SCENE_SURFACES = ["mesa", "prateleira", "chao", "parede"] as const;
 
 export type SceneSurface = (typeof SCENE_SURFACES)[number];
 

@@ -4,7 +4,6 @@ import {
   type PcConfigKey,
 } from "../catalog/categories";
 import { KEYBOARD_FORMATS, type KeyboardFormat } from "../models/keyboard-layouts";
-import type { AnchorSurface } from "./anchors";
 import { DESK_MODEL_IDS, DRAWERS_DESK, isDeskModelId, resolveDeskModel, type DeskModelId } from "./desks";
 import { isLedStripPlace, ledStripsOn, type LedStripPlace } from "./led-strips";
 import { monitorItems, type MonitorIndex, type MonitorItem } from "./monitors";
@@ -25,12 +24,14 @@ import {
   MONITOR_WALLPAPERS,
   PC_MAX_STORAGE_DRIVES,
   PC_POSITIONS,
+  SCENE_SURFACES,
   SLOTS,
   type DrawerSide,
   type MonitorOrientation,
   type MonitorStand,
   type MonitorWallpaper,
   type PcPosition,
+  type SceneSurface,
   type SlotId,
 } from "./slots";
 
@@ -52,47 +53,73 @@ export type ColorableSlotId = Exclude<MainSlotId, "monitor">;
 /** Peças do `config` do PC com um id só (o armazenamento é uma lista). */
 export type PcPartKey = Exclude<PcConfigKey, "armazenamento">;
 
-/** Superfície de cada categoria de extra: no máximo um extra por superfície. */
-export const EXTRA_SURFACES = {
-  headset: "desk",
-  lamp: "desk",
-  plant: "floor",
-  poster: "wall",
-} as const satisfies Partial<Record<CategoryId, AnchorSurface>>;
+/**
+ * Como o extra se apoia: `topo`, em cima da mesa ou da prateleira (e de pé
+ * no chão, se o chão é permitido); `pendurado`, sob a prateleira; `parede`,
+ * na parede de fundo; `chao`, só no chão.
+ */
+export type ExtraMount = "topo" | "pendurado" | "parede" | "chao";
 
-export type ExtraCategoryId = keyof typeof EXTRA_SURFACES;
+export interface ExtraPlacementRule {
+  /** Onde o extra entra sem escolha, e onde fica a cena sem `superficie`. */
+  padrao: SceneSurface;
+  /** Onde a pessoa pode pôr, a padrão primeiro: a ordem das opções de "Onde fica". */
+  permitidas: readonly SceneSurface[];
+  encaixe: ExtraMount;
+}
 
-/** Onde uma peça da categoria entra na cena. */
+/**
+ * Onde cada categoria de extra pode ficar. Uma categoria nova de extra entra
+ * aqui (e em `CATEGORIES`, no slot `extra`). Cabe ou não pelo tamanho, a
+ * montagem decide (`assembly-extras.ts`).
+ */
+export const EXTRA_PLACEMENTS = {
+  headset: { padrao: "mesa", permitidas: ["mesa", "prateleira"], encaixe: "topo" },
+  lamp: { padrao: "mesa", permitidas: ["mesa", "prateleira"], encaixe: "topo" },
+  plant: { padrao: "chao", permitidas: ["chao", "mesa", "prateleira"], encaixe: "topo" },
+  poster: { padrao: "parede", permitidas: ["parede"], encaixe: "parede" },
+} as const satisfies Partial<Record<CategoryId, ExtraPlacementRule>>;
+
+export type ExtraCategoryId = keyof typeof EXTRA_PLACEMENTS;
+
+/** Onde uma peça da categoria entra na cena (no extra, a superfície padrão). */
 export type CategoryPlacement =
   | { kind: "slot"; slot: MainSlotId }
   | { kind: "pc_config"; key: PcConfigKey }
-  | { kind: "extra"; surface: AnchorSurface };
-
-/** Categoria de um produto já visto, ou `undefined` se ainda não carregado. */
-export type CategoryLookup = (produtoId: string) => CategoryId | undefined;
+  | { kind: "extra"; superficie: SceneSurface };
 
 const MAIN_SLOT_IDS: readonly MainSlotId[] = ["pc", "monitor", "teclado", "mouse", "tapete", "cadeira"];
 const COLORABLE_SLOT_IDS: readonly ColorableSlotId[] = ["pc", "teclado", "mouse", "tapete", "cadeira"];
 const PC_PART_KEYS: readonly PcPartKey[] = ["cpu", "gpu", "ram", "fonte"];
-/**
- * Limite do editor: um extra por superfície, até 3. O schema da cena aceita
- * mais (`SCENE_SLOT_LIMITS.extra`, vários por superfície), mas o painel e a
- * montagem ainda põem um só em cada.
- */
+/** Limite do editor: até 12 extras. O schema da cena aceita mais (`SCENE_SLOT_LIMITS.extra`). */
 const MAX_EXTRAS = SLOTS.extra.maxItems;
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
 export function isExtraCategory(categoria: CategoryId): categoria is ExtraCategoryId {
-  return Object.hasOwn(EXTRA_SURFACES, categoria);
+  return Object.hasOwn(EXTRA_PLACEMENTS, categoria);
+}
+
+/** A regra de lugar da categoria de extra. */
+export function extraRuleOf(categoria: ExtraCategoryId): ExtraPlacementRule {
+  return EXTRA_PLACEMENTS[categoria];
+}
+
+/**
+ * Onde o extra fica: a `superficie` gravada, se a categoria aceita; senão (sem
+ * o campo, ou um valor que a categoria não aceita) a padrão da categoria.
+ */
+export function extraSurfaceOf(categoria: ExtraCategoryId, superficie: SceneSurface | undefined): SceneSurface {
+  const rule = extraRuleOf(categoria);
+  return superficie !== undefined && rule.permitidas.includes(superficie) ? superficie : rule.padrao;
 }
 
 /**
  * Mapa único categoria → lugar na cena: o slot vem de `CATEGORIES`, a
- * superfície dos extras de `EXTRA_SURFACES`.
+ * superfície padrão dos extras de `EXTRA_PLACEMENTS`.
  */
 export function placementOf(categoria: CategoryId): CategoryPlacement {
   if (isExtraCategory(categoria)) {
-    return { kind: "extra", surface: EXTRA_SURFACES[categoria] };
+    return { kind: "extra", superficie: extraRuleOf(categoria).padrao };
   }
   const { slot, pcConfigKey, hidden } = CATEGORIES[categoria];
   if (hidden) {
@@ -134,20 +161,17 @@ export function removeSlotItem(scene: Scene, slot: MainSlotId): Scene {
 }
 
 /**
- * Adiciona um extra no lugar do extra da mesma superfície (luminária e
- * headset na mesa, planta no chão, pôster na parede). O mesmo produto de novo
- * não muda nada (fica onde está, com a cor que tinha).
- *
- * `categoryOf` diz a categoria dos extras que já estão na cena. Extra de
- * categoria desconhecida (peça ainda não carregada ou que saiu do catálogo)
- * nunca é trocado por superfície: fica onde está. Se mesmo assim passar de 3
- * extras, saem primeiro os mais antigos de categoria desconhecida e depois os
- * mais antigos dos demais, até caber.
+ * Acrescenta um extra na `superficie` (sem ela, a padrão da categoria), no
+ * fim da lista: os que já estão ficam onde estão. A superfície padrão não é
+ * gravada (a cena fica como as de antes do campo). O mesmo produto de novo
+ * não muda nada (fica onde está, com a cor que tinha). Passar de 12 extras
+ * é recusado. Se cabe no lugar, quem decide é a montagem: quem chama confere
+ * antes (`addExtraWhereItFits`).
  */
 export function addExtra(
   scene: Scene,
   extra: { id: string; categoria: CategoryId },
-  categoryOf: CategoryLookup,
+  superficie?: SceneSurface,
 ): Scene {
   if (typeof extra !== "object" || extra === null) {
     throw new SceneEditError("extra inválido: informe id e categoria");
@@ -156,30 +180,56 @@ export function addExtra(
   if (!isExtraCategory(extra.categoria)) {
     throw new SceneEditError(`a categoria "${extra.categoria}" não é um extra`);
   }
-  const surface = EXTRA_SURFACES[extra.categoria];
-  const surfaceOf = (produtoId: string): AnchorSurface | undefined => {
-    const categoria = categoryOf(produtoId);
-    return categoria && isExtraCategory(categoria) ? EXTRA_SURFACES[categoria] : undefined;
-  };
-
+  const target = checkSurface(extra.categoria, superficie ?? extraRuleOf(extra.categoria).padrao);
   if (scene.itens.some((item) => item.slot === "extra" && item.produto_id === extra.id)) {
     return scene;
   }
-  const added: SceneItem = { slot: "extra", produto_id: extra.id };
-  const kept = scene.itens.filter(
-    (item) => item.slot !== "extra" || surfaceOf(item.produto_id) !== surface,
-  );
+  if (scene.itens.filter((item) => item.slot === "extra").length >= MAX_EXTRAS) {
+    throw new SceneEditError(`a cena já tem ${MAX_EXTRAS} extras: tire um antes de pôr outro`);
+  }
+  const added: SceneItem = { slot: "extra", produto_id: extra.id, ...surfaceField(extra.categoria, target) };
+  return { ...scene, itens: [...scene.itens, added] };
+}
 
-  const unknown = kept.filter(
-    (item) => item.slot === "extra" && surfaceOf(item.produto_id) === undefined,
-  );
-  const known = kept.filter(
-    (item) => item.slot === "extra" && surfaceOf(item.produto_id) !== undefined,
-  );
-  const extraCount = unknown.length + known.length + 1;
-  const evicted = new Set([...unknown, ...known].slice(0, Math.max(0, extraCount - MAX_EXTRAS)));
+/**
+ * Leva o extra para outra superfície da categoria (`categoria`, a da peça no
+ * cache), no mesmo lugar da lista. A padrão tira o campo. Se cabe lá, quem
+ * chama confere antes (`moveExtraWhereItFits`).
+ */
+export function setExtraSurface(
+  scene: Scene,
+  produtoId: string,
+  categoria: CategoryId,
+  superficie: SceneSurface,
+): Scene {
+  if (!isExtraCategory(categoria)) {
+    throw new SceneEditError(`a categoria "${categoria}" não é um extra`);
+  }
+  const target = checkSurface(categoria, superficie);
+  const item = scene.itens.find((candidate) => candidate.slot === "extra" && candidate.produto_id === produtoId);
+  if (!item || item.slot !== "extra") {
+    throw new SceneEditError(`o extra "${produtoId}" não está na cena`);
+  }
+  if (item.superficie === surfaceField(categoria, target).superficie) {
+    return scene;
+  }
+  const next = { ...item };
+  delete next.superficie;
+  return replaceItem(scene, item, { ...next, ...surfaceField(categoria, target) });
+}
 
-  return { ...scene, itens: [...kept.filter((item) => !evicted.has(item)), added] };
+/** A superfície, se a categoria aceita; senão `SceneEditError`. */
+function checkSurface(categoria: ExtraCategoryId, superficie: SceneSurface): SceneSurface {
+  checkOneOf(superficie, SCENE_SURFACES, "superfície inválida");
+  if (!extraRuleOf(categoria).permitidas.includes(superficie)) {
+    throw new SceneEditError(`a categoria "${categoria}" não fica na superfície "${superficie}"`);
+  }
+  return superficie;
+}
+
+/** O campo `superficie` a gravar: nenhum na padrão da categoria. */
+function surfaceField(categoria: ExtraCategoryId, superficie: SceneSurface): { superficie?: SceneSurface } {
+  return superficie === extraRuleOf(categoria).padrao ? {} : { superficie };
 }
 
 export function removeExtra(scene: Scene, produtoId: string): Scene {

@@ -1,6 +1,7 @@
-import { CATEGORIES, CATEGORY_IDS, type CategoryId } from "@/lib/catalog/categories";
-import { EXTRA_SURFACES, isExtraCategory, type ExtraCategoryId } from "@/lib/scene/edit";
+import type { CategoryId } from "@/lib/catalog/categories";
+import type { ExtraBlocker } from "@/lib/scene/extra-layout";
 import type { Scene } from "@/lib/scene/schema";
+import { SLOTS, type SceneSurface } from "@/lib/scene/slots";
 
 /** Um extra da cena; categoria e nome vêm do cache de peças e podem faltar. */
 export interface SceneExtra {
@@ -9,72 +10,53 @@ export interface SceneExtra {
   nome?: string;
 }
 
-type ExtraSurface = (typeof EXTRA_SURFACES)[ExtraCategoryId];
-
-const EXTRA_CATEGORY_IDS = CATEGORY_IDS.filter(isExtraCategory);
-
-/** Gênero do nome da categoria, para "o headset" e "a luminária". */
-const FEMININE: Readonly<Record<ExtraCategoryId, boolean>> = {
-  headset: false,
-  lamp: true,
-  plant: true,
-  poster: false,
+/** O rótulo de cada superfície em "Onde fica". */
+export const SURFACE_LABELS: Readonly<Record<SceneSurface, string>> = {
+  mesa: "Mesa",
+  prateleira: "Prateleira",
+  chao: "Chão",
+  parede: "Parede",
 };
 
-const SURFACE_PLACES: Readonly<Record<ExtraSurface, { the: string; on: string }>> = {
-  desk: { the: "a mesa", on: "na mesa" },
-  floor: { the: "o chão", on: "no chão" },
-  wall: { the: "a parede", on: "na parede" },
+const FULL: Readonly<Record<SceneSurface, string>> = {
+  mesa: "A mesa está cheia.",
+  prateleira: "A prateleira está cheia.",
+  chao: "O chão está cheio.",
+  parede: "A parede está cheia.",
 };
 
-function nameOf(categoria: ExtraCategoryId): string {
-  return CATEGORIES[categoria].label.toLowerCase();
-}
+const ON: Readonly<Record<SceneSurface, string>> = {
+  mesa: "na mesa",
+  prateleira: "na prateleira",
+  chao: "no chão",
+  parede: "na parede",
+};
 
-/** "headset e luminária dividem a mesa" ou "só cabe uma planta no chão". */
-function surfaceRule(surface: ExtraSurface): string {
-  const sharing = EXTRA_CATEGORY_IDS.filter((categoria) => EXTRA_SURFACES[categoria] === surface);
-  const place = SURFACE_PLACES[surface];
-  const [only] = sharing;
-  if (sharing.length === 1 && only) {
-    return `só cabe ${FEMININE[only] ? "uma" : "um"} ${nameOf(only)} ${place.on}`;
+/** Por que o extra não cabe na superfície, numa frase. */
+export function extraBlockedReason(superficie: SceneSurface, blocker: ExtraBlocker): string {
+  switch (blocker) {
+    case "limite":
+      return `A cena já tem ${SLOTS.extra.maxItems} extras: tire um antes de pôr outro.`;
+    case "cheia":
+      return FULL[superficie];
+    case "sem_espaco":
+      return `Sem espaço ${ON[superficie]}.`;
+    case "grande":
+      return `Grande demais para ${superficie === "prateleira" ? "a prateleira" : ON[superficie]}.`;
+    case "sem_prateleira":
+      return "Ligue a prateleira na seção Quarto.";
+    case "prateleira_fora":
+      return "A prateleira não coube na parede.";
   }
-  return `${sharing.map(nameOf).join(" e ")} dividem ${place.the}`;
-}
-
-function surfaceOf(extra: SceneExtra): ExtraSurface | undefined {
-  return extra.categoria && isExtraCategory(extra.categoria)
-    ? EXTRA_SURFACES[extra.categoria]
-    : undefined;
 }
 
 /**
- * Aviso de que o extra novo vai tirar o da mesma superfície, como faz
- * `addExtra`; `null` se a superfície está livre. Extras de categoria
- * desconhecida não contam: `addExtra` também não os troca.
+ * O aviso de um extra guardado que não aparece na cena: qual e por quê
+ * ("A luminária "X" não aparece: sem espaço na mesa.").
  */
-export function extraReplacementNotice(
-  categoria: ExtraCategoryId,
-  extras: readonly SceneExtra[],
-): string | null {
-  const surface = EXTRA_SURFACES[categoria];
-  const replaced = extras.find((extra) => surfaceOf(extra) === surface);
-  if (!replaced?.categoria || !isExtraCategory(replaced.categoria)) return null;
-  const article = FEMININE[replaced.categoria] ? "a" : "o";
-  const name = replaced.nome ? ` "${replaced.nome}"` : "";
-  return (
-    `Escolher ${FEMININE[categoria] ? "uma" : "um"} ${nameOf(categoria)} substitui ` +
-    `${article} ${nameOf(replaced.categoria)}${name}: ${surfaceRule(surface)}.`
-  );
-}
-
-/** A primeira categoria com a superfície livre, para abrir a busca nela. */
-export function firstFreeExtraCategory(
-  categories: readonly ExtraCategoryId[],
-  extras: readonly SceneExtra[],
-): ExtraCategoryId | undefined {
-  const taken = new Set(extras.map(surfaceOf));
-  return categories.find((categoria) => !taken.has(EXTRA_SURFACES[categoria])) ?? categories[0];
+export function extraHiddenNotice(name: string, superficie: SceneSurface, blocker: ExtraBlocker): string {
+  const reason = extraBlockedReason(superficie, blocker);
+  return `"${name}" continua no setup, mas não aparece na cena: ${reason.charAt(0).toLowerCase()}${reason.slice(1)} Escolha outro lugar em "Onde fica" ou tire outro extra.`;
 }
 
 /** Os extras da cena, com a categoria e o nome das peças já carregadas. */

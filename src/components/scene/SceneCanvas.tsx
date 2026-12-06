@@ -147,7 +147,7 @@ export function SceneCanvas({
             : undefined
         }
       >
-        <FixedCamera view={cameraViewFor(view, deskId)} frame={frame} />
+        <FixedCamera view={cameraViewFor(view, deskId, scene.prateleira !== undefined)} frame={frame} />
         <SceneLighting
           mode={lighting}
           roomLight={scene.ambiente}

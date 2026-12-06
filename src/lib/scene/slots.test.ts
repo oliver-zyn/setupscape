@@ -28,7 +28,7 @@ describe("slots", () => {
 
   it("o editor põe um item por slot, exceto monitor (2) e extra (3, um por superfície)", () => {
     for (const slot of SLOT_IDS) {
-      expect(SLOTS[slot].maxItems).toBe(slot === "extra" ? 3 : slot === "monitor" ? 2 : 1);
+      expect(SLOTS[slot].maxItems).toBe(slot === "extra" ? 12 : slot === "monitor" ? 2 : 1);
     }
   });
 
@@ -43,9 +43,9 @@ describe("slots", () => {
     expect(MAX_SCENE_ITEMS).toBe(23);
   });
 
-  it("o monitor fica no pé ou num braço; o extra, na mesa, no chão ou na parede", () => {
+  it("o monitor fica no pé ou num braço; o extra, na mesa, na prateleira, no chão ou na parede", () => {
     expect(MONITOR_STANDS).toEqual(["pe", "braco"]);
-    expect(SCENE_SURFACES).toEqual(["mesa", "chao", "parede"]);
+    expect(SCENE_SURFACES).toEqual(["mesa", "prateleira", "chao", "parede"]);
   });
 
   it("limita monitor a 1 ou 2 unidades e armazenamento a 4 ids", () => {

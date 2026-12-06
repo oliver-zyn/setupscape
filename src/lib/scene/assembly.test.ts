@@ -6,7 +6,8 @@ import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { monitorScale } from "@/lib/catalog/models3d";
 import { SCALE_MAX, SCALE_MIN, type ModelCategory } from "@/lib/models/contract";
 import { parseModelManifest, type ModelEntry, type ModelManifest } from "@/lib/models/manifest";
-import { DESK_TOP_Y } from "./desks";
+import { DESK_LAYOUTS, DESK_MODEL_IDS, DESK_TOP_Y, type DeskModelId } from "./desks";
+import { itemBox as itemBoxOf } from "./framing-subject";
 import {
   DESK_ANCHORS,
   ROOM,
@@ -18,6 +19,7 @@ import {
   GPU_ROTATION_Y,
   GPU_SOCKET,
   KEYBOARD_MOUSE_GAP,
+  MONITOR_ARM_KEY,
   MONITOR_GAP,
   PC_MONITOR_GAP,
   sizeOf,
@@ -599,13 +601,19 @@ describe("assembleScene: onde cada slot põe a peça (para os marcadores)", () =
     expect(assemble(sceneWith(...monitor("monitor-27", 2))).slotAnchors.extra).toBe(DESK_ANCHORS.desk_120.extraFront);
   });
 
-  it("com a mesa ocupada, aponta o chão e depois a parede; com tudo ocupado, a parede", () => {
-    const anchorWith = (...itens: SceneItem[]) => assemble(sceneWith(...itens)).slotAnchors.extra;
-    expect(anchorWith(extra("luminaria"))).toBe(DESK_ANCHORS.desk_120.extras.floor);
-    expect(anchorWith(extra("planta"))).toBe(DESK_ANCHORS.desk_120.extras.desk);
-    expect(anchorWith(extra("planta"), ...monitor("monitor-34"))).toBe(DESK_ANCHORS.desk_120.extraFront);
-    expect(anchorWith(extra("luminaria"), extra("planta"))).toBe(DESK_ANCHORS.desk_120.extras.wall);
-    expect(anchorWith(extra("poster"), extra("planta"), extra("headset"))).toBe(DESK_ANCHORS.desk_120.extras.wall);
+  it("visita primeiro as superfícies vazias (mesa, chão, parede); com todas usadas, o próximo encaixe livre", () => {
+    const assembledWith = (...itens: SceneItem[]) => assemble(sceneWith(...itens));
+    expect(assembledWith(extra("luminaria")).slotAnchors.extra).toBe(DESK_ANCHORS.desk_120.extras.floor);
+    expect(assembledWith(extra("planta")).slotAnchors.extra).toBe(DESK_ANCHORS.desk_120.extras.desk);
+    expect(assembledWith(extra("planta"), ...monitor("monitor-34")).slotAnchors.extra).toBe(
+      DESK_ANCHORS.desk_120.extraFront,
+    );
+    expect(assembledWith(extra("luminaria"), extra("planta")).slotAnchors.extra).toBe(DESK_ANCHORS.desk_120.extras.wall);
+    const full = assembledWith(extra("poster"), extra("planta"), extra("headset"));
+    // Sem monitor, a mesa ainda tem lugar à direita do headset: o marcador vai para lá.
+    expect(full.slotAnchors.extra.surface).toBe("desk");
+    expect(full.slotAnchors.extra.position[0]).toBeGreaterThan(DESK_ANCHORS.desk_120.extras.desk.position[0]);
+    expect(full.extrasFull).toBe(false);
   });
 
   it("marca o slot de cada peça desenhada", () => {
@@ -716,9 +724,10 @@ describe("assembleScene: extras por superfície", () => {
     expect(box.center[2]).toBe(0);
   });
 
-  it("deixa um extra por superfície: o mais recente fica", () => {
+  it("desenha todos os extras da mesma superfície: o 1º no lugar de sempre, o seguinte ao lado", () => {
     const assembled = assemble(sceneWith(extra("luminaria"), extra("planta"), extra("headset")));
-    expect(assembled.items.map((item) => item.key)).toEqual(["extra-headset", "extra-planta"]);
+    expect(assembled.items.map((item) => item.key)).toEqual(["extra-luminaria", "extra-headset", "extra-planta"]);
+    expect(itemByKey(assembled, "extra-luminaria").position).toEqual(DESK_ANCHORS.desk_120.extras.desk.position);
   });
 
   it("deixa o extra da mesa no socket_extra sem monitor", () => {
@@ -1272,11 +1281,12 @@ describe("assembleScene: peças da mesa não se atravessam (manifesto real)", ()
 });
 
 describe("assembleScene: extras, chaves e números, casos de borda", () => {
-  it("fica o extra mais recente da mesma superfície, seja qual for a categoria", () => {
+  it("o 1º extra da mesa, seja qual for a categoria, fica no lugar de sempre; o outro vai ao lado", () => {
     const lampLast = assemble(sceneWith(extra("headset"), extra("luminaria")));
-    expect(lampLast.items.map((item) => item.key)).toEqual(["extra-luminaria"]);
+    expect(lampLast.items.map((item) => item.key)).toEqual(["extra-headset", "extra-luminaria"]);
+    expect(itemByKey(lampLast, "extra-headset").position).toEqual(DESK_ANCHORS.desk_120.extras.desk.position);
     const headsetLast = assemble(sceneWith(extra("luminaria"), extra("headset")));
-    expect(headsetLast.items.map((item) => item.key)).toEqual(["extra-headset"]);
+    expect(headsetLast.items.map((item) => item.key)).toEqual(["extra-luminaria", "extra-headset"]);
     expect(headsetLast.usedExtraSurfaces).toEqual(new Set(["desk"]));
   });
 
@@ -1392,5 +1402,181 @@ describe("assembleScene: extras, chaves e números, casos de borda", () => {
     ]);
     expect(numbers.filter((value) => !Number.isFinite(value))).toEqual([]);
     expect(Number.isFinite(assembled.monitorTop)).toBe(true);
+  });
+});
+
+describe("assembleScene: vários extras por superfície (T86)", () => {
+  const lamps = ["lum-a", "lum-b", "lum-c", "lum-d", "lum-e", "lum-f", "lum-g"].map((id) => product(id, "lamp", "lamp_desk"));
+  const small = ["mini-a", "mini-b", "mini-c", "mini-d", "mini-e"].map((id) =>
+    product(id, "headset", "headset_basic"),
+  );
+  const posters = ["quadro-a", "quadro-b", "quadro-c", "quadro-d"].map((id) => product(id, "poster", "poster_frame"));
+  const plants = ["vaso-a", "vaso-b", "vaso-c"].map((id) => product(id, "plant", "plant_small"));
+  const extraProducts = new Map([...lamps, ...small, ...posters, ...plants].map((item) => [item.id, item]));
+  const lookup = (id: string) => extraProducts.get(id) ?? lookupAll(id);
+  const on = (desk: DeskModelId, ...itens: SceneItem[]): Scene => {
+    const empty = createEmptyScene();
+    return { ...empty, mesa: { ...empty.mesa, modelo: desk }, itens };
+  };
+  const at = (produto_id: string, superficie: "mesa" | "prateleira" | "chao" | "parede"): SceneItem => ({
+    slot: "extra",
+    produto_id,
+    superficie,
+  });
+  const build = (scene: Scene) => assembleScene(scene, lookup, MANIFEST);
+  const drawnExtras = (assembled: AssembledScene) => assembled.items.filter((item) => item.slot === "extra");
+
+  /** As caixas de dois itens se cruzam (com tolerância de 1 mm). */
+  function crosses(a: AssembledItem, b: AssembledItem): boolean {
+    const [boxA, boxB] = [itemBoxOf(a), itemBoxOf(b)];
+    return [0, 1, 2].every(
+      (axis) =>
+        (boxA.min[axis] ?? 0) < (boxB.max[axis] ?? 0) - 0.001 && (boxB.min[axis] ?? 0) < (boxA.max[axis] ?? 0) - 0.001,
+    );
+  }
+
+  function expectNoOverlap(assembled: AssembledScene) {
+    const solid = assembled.items.filter((item) => item.slot !== "tapete" && item.key !== MONITOR_ARM_KEY);
+    for (const extraItem of drawnExtras(assembled)) {
+      for (const other of solid) {
+        if (other !== extraItem) expect(crosses(extraItem, other), `${extraItem.key} × ${other.key}`).toBe(false);
+      }
+    }
+  }
+
+  function expectOnDesk(assembled: AssembledScene, desk: DeskModelId) {
+    const { top } = DESK_ANCHORS[desk];
+    const arm = DESK_LAYOUTS[desk].arm;
+    for (const item of drawnExtras(assembled).filter((entry) => entry.position[1] === DESK_ANCHORS[desk].topY)) {
+      const box = itemBoxOf(item);
+      const inside = (rect: { minX: number; maxX: number; minZ: number; maxZ: number }) =>
+        box.min[0] >= rect.minX - 1e-6 && box.max[0] <= rect.maxX + 1e-6 && box.min[2] >= rect.minZ - 1e-6 && box.max[2] <= rect.maxZ + 1e-6;
+      expect(inside(top) || (arm !== null && inside(arm)), item.key).toBe(true);
+    }
+  }
+
+  it.each(DESK_MODEL_IDS)("%s: 1 monitor, até 6 extras na mesa lado a lado, sem cruzar nada nem passar da borda", (desk) => {
+    const scene = on(desk, ...monitor("monitor-27"), ...lamps.slice(0, 6).map((item) => extra(item.id)));
+    const assembled = build(scene);
+    const deskExtras = assembled.extras.filter((outcome) => outcome.blocker === null);
+    expect(deskExtras.length).toBeGreaterThanOrEqual(2);
+    expect(assembled.extras[0]?.encaixe).toBe("mesa_esquerda_1");
+    expectNoOverlap(assembled);
+    expectOnDesk(assembled, desk);
+    for (const outcome of assembled.extras.filter((entry) => entry.blocker !== null)) {
+      expect(["sem_espaco", "cheia"]).toContain(outcome.blocker);
+    }
+  });
+
+  it("desk_160 sem gabinete: 4 luminárias na mesa, duas de cada lado, na ordem esquerda, direita, esquerda, direita", () => {
+    const assembled = build(on("desk_160", ...monitor("monitor-27"), ...lamps.slice(0, 4).map((item) => extra(item.id))));
+    expect(assembled.extras.map((outcome) => outcome.encaixe)).toEqual([
+      "mesa_esquerda_1",
+      "mesa_direita_1",
+      "mesa_esquerda_2",
+      "mesa_direita_2",
+    ]);
+    const [first] = drawnExtras(assembled);
+    expect(first?.position).toEqual(DESK_ANCHORS.desk_160.extras.desk.position);
+    expectNoOverlap(assembled);
+  });
+
+  it("o 7º extra da mesa é recusado: a mesa leva até 6", () => {
+    const assembled = build(on("desk_160", ...small.slice(0, 5).map((item) => extra(item.id)), ...lamps.slice(0, 2).map((item) => extra(item.id))));
+    expect(assembled.extras.filter((outcome) => outcome.blocker === null)).toHaveLength(6);
+    expect(assembled.extras[6]?.blocker).toBe("cheia");
+  });
+
+  it.each([
+    ["dois monitores", [...monitor("monitor-27", 2)]],
+    ["monitor em retrato", [{ slot: "monitor", produto_id: "monitor-27", orientacao: "retrato" } as SceneItem]],
+    ["monitor no braço", [{ slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem", suporte: "braco" } as SceneItem]],
+    ["gabinete na mesa à direita", [...monitor("monitor-27"), { ...pc("gabinete"), posicao: "mesa_direita" } as SceneItem]],
+    ["gabinete na mesa à esquerda", [...monitor("monitor-27"), { ...pc("gabinete"), posicao: "mesa_esquerda" } as SceneItem]],
+  ])("%s: os extras da mesa desviam de tudo no tampo", (_label, fixed) => {
+    for (const desk of DESK_MODEL_IDS) {
+      const assembled = build(on(desk, ...(fixed as SceneItem[]), ...small.slice(0, 4).map((item) => extra(item.id))));
+      expectNoOverlap(assembled);
+      expectOnDesk(assembled, desk);
+    }
+  });
+
+  it("gaveteiro à direita: os extras da mesa e do chão ficam iguais (a mesa espelha só embaixo)", () => {
+    const itens = [...monitor("monitor-27"), ...small.slice(0, 3).map((item) => extra(item.id)), extra("vaso-a"), extra("vaso-b")];
+    const left = build(on("desk_120_drawers", ...itens));
+    const scene = on("desk_120_drawers", ...itens);
+    const right = build({ ...scene, mesa: { ...scene.mesa, gaveteiro: "direita" } });
+    expect(drawnExtras(right).map((item) => item.position)).toEqual(drawnExtras(left).map((item) => item.position));
+    expectNoOverlap(right);
+  });
+
+  it("chão: a 1ª planta no lugar de sempre, a 2ª do outro lado da mesa, a 3ª recusada", () => {
+    const assembled = build(on("desk_120", extra("vaso-a"), extra("vaso-b"), extra("vaso-c")));
+    const [first, second] = drawnExtras(assembled);
+    expect(first?.position).toEqual(DESK_ANCHORS.desk_120.extras.floor.position);
+    expect(second?.position[0]).toBeLessThan(DESK_ANCHORS.desk_120.top.minX);
+    expect(second?.position[0]).toBeGreaterThan(ROOM.leftWallX);
+    expect(assembled.extras.map((outcome) => outcome.blocker)).toEqual([null, null, "cheia"]);
+  });
+
+  it("parede: o 1º pôster no lugar de sempre, os outros ao lado, sem cruzar nada; o 4º recusado", () => {
+    const assembled = build(on("desk_120", ...monitor("monitor-27"), ...posters.map((item) => extra(item.id))));
+    const drawn = drawnExtras(assembled);
+    expect(drawn[0]?.position[0]).toBe(DESK_ANCHORS.desk_120.extras.wall.position[0]);
+    expect(drawn).toHaveLength(3);
+    expect(assembled.extras[3]?.blocker).toBe("cheia");
+    expectNoOverlap(assembled);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: com a prateleira e o painel, nenhum pôster fica atrás da prateleira", (desk) => {
+    const scene = { ...on(desk, ...monitor("monitor-27"), ...posters.slice(0, 3).map((item) => extra(item.id))), prateleira: { painel: true } };
+    const assembled = build(scene);
+    const shelf = assembled.wallShelf.layout.shelf;
+    if (!shelf) return;
+    const [sx, sy] = shelf.position;
+    for (const poster of drawnExtras(assembled)) {
+      const box = itemBoxOf(poster);
+      const crossesX = box.min[0] < sx + shelf.width / 2 && box.max[0] > sx - shelf.width / 2;
+      const crossesY = box.min[1] < sy + 0.025 + 0.47 && box.max[1] > sy;
+      expect(crossesX && crossesY, poster.key).toBe(false);
+    }
+  });
+
+  it("prateleira: 4 objetos em cima, nos encaixes da esquerda para a direita; o 5º recusado (cheia)", () => {
+    const itens = [...small.slice(0, 2), ...lamps.slice(0, 3)].map((item) => at(item.id, "prateleira"));
+    const assembled = build({ ...on("desk_120", ...monitor("monitor-27"), ...itens), prateleira: {} });
+    expect(assembled.extras.map((outcome) => outcome.encaixe)).toEqual([
+      "socket_item_1",
+      "socket_item_2",
+      "socket_item_3",
+      "socket_item_4",
+      null,
+    ]);
+    expect(assembled.extras[4]?.blocker).toBe("cheia");
+    const shelf = assembled.wallShelf.layout.shelf;
+    for (const item of drawnExtras(assembled)) {
+      expect(item.position[1]).toBeCloseTo((shelf?.position[1] ?? 0) + 0.025, 6);
+    }
+  });
+
+  it("prateleira: sem ela na cena, o extra fica guardado e não aparece, com o motivo", () => {
+    const assembled = build(on("desk_120", at("lum-a", "prateleira")));
+    expect(drawnExtras(assembled)).toEqual([]);
+    expect(assembled.extras).toEqual([
+      { produtoId: "lum-a", superficie: "prateleira", encaixe: null, blocker: "sem_prateleira" },
+    ]);
+  });
+
+  it("prateleira: a planta de 0,245 m de fundo não cabe (grande demais)", () => {
+    const assembled = build({ ...on("desk_120", at("vaso-a", "prateleira")), prateleira: {} });
+    expect(assembled.extras[0]?.blocker).toBe("grande");
+  });
+
+  it("o marcador visita mesa, prateleira, chão e parede; com tudo cheio, fica preenchido", () => {
+    const withShelf = build({ ...on("desk_120", extra("lum-a")), prateleira: {} });
+    expect(withShelf.slotAnchors.extra.position[1]).toBeGreaterThan(1.4);
+    expect(withShelf.extrasFull).toBe(false);
+    const twelve = build(on("desk_160", ...[...lamps, ...small].slice(0, 12).map((item) => extra(item.id))));
+    expect(twelve.extrasFull).toBe(true);
   });
 });

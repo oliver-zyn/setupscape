@@ -753,10 +753,10 @@ describe("tipos da cena", () => {
     >().toEqualTypeOf<"pe" | "braco" | undefined>();
   });
 
-  it("a superfície do extra é opcional: mesa, chao ou parede", () => {
+  it("a superfície do extra é opcional: mesa, prateleira, chao ou parede", () => {
     expectTypeOf<
       Extract<SceneItem, { slot: "extra" }>["superficie"]
-    >().toEqualTypeOf<"mesa" | "chao" | "parede" | undefined>();
+    >().toEqualTypeOf<"mesa" | "prateleira" | "chao" | "parede" | undefined>();
   });
 });
 
@@ -854,11 +854,11 @@ describe("versão 3: suporte do monitor e superfície dos extras", () => {
     },
   );
 
-  it.each(["prateleira", "chão", "Mesa", "desk", "floor", "", null, 0])(
+  it.each(["shelf", "chão", "Mesa", "desk", "floor", "", null, 0])(
     "recusa a superfície %j em pt-BR",
     (superficie) => {
       expect(expectError(v3([{ slot: "extra", produto_id: "planta", superficie }]))).toBe(
-        "itens[0].superficie: superfície inválida: use mesa, chao ou parede",
+        "itens[0].superficie: superfície inválida: use mesa, prateleira, chao ou parede",
       );
     },
   );

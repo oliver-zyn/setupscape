@@ -42,7 +42,7 @@ import { buildSlotMarkers, itemBoxes, type Box3D, type MarkerLayout } from "./ma
 
 const D120 = DESK_ANCHORS.desk_120;
 
-/** Os encaixes de cada slot na `desk_120`; os extras, na ordem de `EXTRA_SURFACE_ORDER`. */
+/** Os encaixes de cada slot na `desk_120`; os extras, na ordem mesa, chão e parede. */
 const ANCHORS_120: Readonly<Record<SlotId, readonly [SlotAnchor, ...SlotAnchor[]]>> = {
   pc: [D120.pc],
   monitor: [D120.monitor],
@@ -808,5 +808,57 @@ describe("vista por mesa (cameraViewFor)", () => {
 
   it.each(OWN_THREE_QUARTER)("%s: com a 3/4 de sempre, a cadeira escondia a base da luminária", (desk) => {
     expect(hiddenLampBase(desk, THREE_QUARTER).length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("vista com a prateleira (T86)", () => {
+  /** A prateleira na altura mais alta (1,85 m), com objetos de até 0,47 m, sobre todo o tampo. */
+  function shelfPoints(desk: DeskModelId): Vec3[] {
+    const top = mainTopRect(DESK_LAYOUTS[desk]);
+    const minX = Math.max(top.minX, ROOM.leftWallX + 0.05);
+    return [minX, top.maxX].flatMap((x) =>
+      [1.45, 1.85 + 0.025 + 0.47].flatMap((y) =>
+        [ROOM.backWallZ, ROOM.backWallZ + 0.2].map((z): Vec3 => [x, y, z]),
+      ),
+    );
+  }
+  const SIZES = CANVAS_SIZES.filter(({ width }) => width === 1280 || width === 390);
+  const STAGES = STAGE_LAYOUTS.filter(({ name }) => name === "1280 com painéis" || name === "celular com a gaveta recolhida");
+
+  it.each(DESK_MODEL_IDS)("%s: sem a prateleira, as vistas de sempre (os mesmos objetos)", (desk) => {
+    for (const id of CAMERA_VIEW_IDS) {
+      expect(cameraViewFor(id, desk, false)).toBe(cameraViewFor(id, desk));
+    }
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: com a prateleira, a vista é estável e mostra ela e os objetos dela inteiros", (desk) => {
+    for (const id of CAMERA_VIEW_IDS) {
+      const view = cameraViewFor(id, desk, true);
+      expect(cameraViewFor(id, desk, true)).toBe(view);
+      expect(view.position).toBe(cameraViewFor(id, desk).position);
+      const points = [...shelfPoints(desk), ...shelfPoints(desk).map(([x, , z]): Vec3 => [x, DESK_TOP_Y, z])];
+      for (const size of SIZES) {
+        expectFramed(points, view, size, 0.02);
+      }
+      for (const { size, insets } of STAGES) {
+        const camera = new PerspectiveCamera(50, size.width / size.height, 0.1, 30);
+        applyPose(camera, poseInStage(view, size, insets));
+        for (const point of points) {
+          const { x, y } = projectToScreen(point, camera, size);
+          expect(x).toBeGreaterThanOrEqual(insets.left);
+          expect(x).toBeLessThanOrEqual(size.width - insets.right);
+          expect(y).toBeGreaterThanOrEqual(insets.top);
+          expect(y).toBeLessThanOrEqual(size.height - insets.bottom);
+        }
+      }
+    }
+  });
+
+  it("sem a mudança, a 3/4 cortava os objetos sobre a prateleira na 120 e na 140", () => {
+    for (const desk of ["desk_120", "desk_140"] as const) {
+      const camera = cameraFor(cameraViewFor("tres_quartos", desk), { width: 1280, height: 720 });
+      const cut = shelfPoints(desk).some((point) => projectToScreen(point, camera, { width: 1280, height: 720 }).y < 0);
+      expect(cut, desk).toBe(true);
+    }
   });
 });

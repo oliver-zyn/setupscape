@@ -84,9 +84,43 @@ const DESK_VIEWS: Readonly<Partial<Record<DeskModelId, Partial<Record<CameraView
   },
 };
 
-/** A vista para a mesa da cena: a mesma vista (o mesmo objeto) entre montagens. */
-export function cameraViewFor(id: CameraViewId, desk: DeskModelId): CameraView {
-  return DESK_VIEWS[desk]?.[id] ?? CAMERA_VIEWS[id];
+/**
+ * Com a prateleira na parede, quanto o alvo sobe (m) e o campo abre (graus;
+ * o horizontal mínimo, 80% disso): a prateleira e os objetos dela (até
+ * 0,47 m acima da tábua, com ela na altura mais alta, 1,85 m) aparecem
+ * inteiros na Frente e na 3/4, no computador e no celular.
+ */
+export const SHELF_VIEW_SHIFT: Readonly<Record<CameraViewId, { up: number; fov: number }>> = {
+  frontal: { up: 0.1, fov: 4 },
+  tres_quartos: { up: 0.4, fov: 5 },
+};
+
+const shelfViews = new WeakMap<CameraView, CameraView>();
+
+/** A vista com a prateleira (veja `SHELF_VIEW_SHIFT`): a mesma vista dá o mesmo objeto. */
+function withShelf(view: CameraView): CameraView {
+  const cached = shelfViews.get(view);
+  if (cached) return cached;
+  const { up, fov } = SHELF_VIEW_SHIFT[view.id];
+  const [x, y, z] = view.target;
+  const shifted: CameraView = {
+    ...view,
+    target: [x, y + up, z],
+    fov: view.fov + fov,
+    minHorizontalFov: view.minHorizontalFov + fov * 0.8,
+  };
+  shelfViews.set(view, shifted);
+  return shifted;
+}
+
+/**
+ * A vista para a mesa da cena: a mesma vista (o mesmo objeto) entre
+ * montagens. Com a prateleira (`shelf`), sobe e abre (`SHELF_VIEW_SHIFT`);
+ * sem ela, é a de sempre.
+ */
+export function cameraViewFor(id: CameraViewId, desk: DeskModelId, shelf = false): CameraView {
+  const view = DESK_VIEWS[desk]?.[id] ?? CAMERA_VIEWS[id];
+  return shelf ? withShelf(view) : view;
 }
 
 /**

@@ -10,7 +10,7 @@ import { CatalogRequestError } from "@/store/catalog-client";
 import { searchCategoriesForSlot } from "./categories";
 import { colorInputValue, normalizeHexColor, originalItemColor } from "./colors";
 import { catalogErrorMessage, editErrorMessage, isAbortError } from "./errors";
-import { extraReplacementNotice, firstFreeExtraCategory, sceneExtras } from "./extras";
+import { extraBlockedReason, extraHiddenNotice, sceneExtras } from "./extras";
 import { sceneProductIds } from "./scene-products";
 import { appendPage, describeResults, normalizeSearchText, searchKey } from "./search";
 
@@ -45,41 +45,20 @@ describe("categorias da busca por slot", () => {
   });
 });
 
-describe("aviso de substituição dos extras", () => {
-  it("luminária e headset dividem a mesa", () => {
-    const extras = [{ produtoId: "fone", categoria: "headset" as const, nome: "Fone X" }];
-    expect(extraReplacementNotice("lamp", extras)).toBe(
-      'Escolher uma luminária substitui o headset "Fone X": headset e luminária dividem a mesa.',
+describe("motivos dos extras que não cabem", () => {
+  it("diz por que a superfície não aceita mais um extra", () => {
+    expect(extraBlockedReason("prateleira", "cheia")).toBe("A prateleira está cheia.");
+    expect(extraBlockedReason("chao", "cheia")).toBe("O chão está cheio.");
+    expect(extraBlockedReason("mesa", "sem_espaco")).toBe("Sem espaço na mesa.");
+    expect(extraBlockedReason("prateleira", "sem_prateleira")).toBe("Ligue a prateleira na seção Quarto.");
+    expect(extraBlockedReason("prateleira", "grande")).toBe("Grande demais para a prateleira.");
+    expect(extraBlockedReason("mesa", "limite")).toBe("A cena já tem 12 extras: tire um antes de pôr outro.");
+  });
+
+  it("o aviso do extra guardado que não aparece diz qual e por quê", () => {
+    expect(extraHiddenNotice("Luminária X", "mesa", "sem_espaco")).toBe(
+      '"Luminária X" continua no setup, mas não aparece na cena: sem espaço na mesa. Escolha outro lugar em "Onde fica" ou tire outro extra.',
     );
-  });
-
-  it("a mesma categoria também troca, e sem nome o aviso fica sem aspas", () => {
-    const extras = [{ produtoId: "planta", categoria: "plant" as const }];
-    expect(extraReplacementNotice("plant", extras)).toBe(
-      "Escolher uma planta substitui a planta: só cabe uma planta no chão.",
-    );
-  });
-
-  it("sem aviso quando a superfície está livre ou a categoria é desconhecida", () => {
-    const extras = [
-      { produtoId: "lum", categoria: "lamp" as const, nome: "Lum" },
-      { produtoId: "sumiu" },
-    ];
-    expect(extraReplacementNotice("poster", extras)).toBeNull();
-    expect(extraReplacementNotice("plant", extras)).toBeNull();
-    expect(extraReplacementNotice("poster", [])).toBeNull();
-  });
-
-  it("abre a busca na primeira categoria com superfície livre", () => {
-    const tabs = ["headset", "lamp", "plant", "poster"] as const;
-    expect(firstFreeExtraCategory(tabs, [])).toBe("headset");
-    expect(firstFreeExtraCategory(tabs, [{ produtoId: "l", categoria: "lamp" }])).toBe("plant");
-    const full = [
-      { produtoId: "l", categoria: "lamp" as const },
-      { produtoId: "p", categoria: "plant" as const },
-      { produtoId: "q", categoria: "poster" as const },
-    ];
-    expect(firstFreeExtraCategory(tabs, full)).toBe("headset");
   });
 
   it("monta os extras da cena com o que o cache sabe", () => {
@@ -224,124 +203,6 @@ describe("categorias da busca por slot: casos de borda", () => {
         expect(CATEGORIES[categoria].slot).toBe(slot);
       }
     }
-  });
-});
-
-describe("aviso de substituição dos extras: casos de borda", () => {
-  it("mesa ocupada por luminária e escolha de headset", () => {
-    const extras = [{ produtoId: "lum", categoria: "lamp" as const, nome: "Lum Pro" }];
-    expect(extraReplacementNotice("headset", extras)).toBe(
-      'Escolher um headset substitui a luminária "Lum Pro": headset e luminária dividem a mesa.',
-    );
-  });
-
-  it("superfície livre: os outros extras estão no chão e na parede", () => {
-    const extras = [
-      { produtoId: "planta", categoria: "plant" as const, nome: "Costela" },
-      { produtoId: "poster", categoria: "poster" as const, nome: "Mapa" },
-    ];
-    expect(extraReplacementNotice("headset", extras)).toBeNull();
-    expect(extraReplacementNotice("lamp", extras)).toBeNull();
-  });
-
-  it("mesmo produto: o aviso fala da peça que já está lá, pela categoria", () => {
-    const extras = [{ produtoId: "lum", categoria: "lamp" as const, nome: "Lum Pro" }];
-    expect(extraReplacementNotice("lamp", extras)).toBe(
-      'Escolher uma luminária substitui a luminária "Lum Pro": headset e luminária dividem a mesa.',
-    );
-  });
-
-  it("pôster usa artigo masculino e a regra da parede", () => {
-    const extras = [{ produtoId: "p", categoria: "poster" as const, nome: "Mapa" }];
-    expect(extraReplacementNotice("poster", extras)).toBe(
-      'Escolher um pôster substitui o pôster "Mapa": só cabe um pôster na parede.',
-    );
-  });
-
-  it("nome vazio fica sem aspas", () => {
-    const extras = [{ produtoId: "h", categoria: "headset" as const, nome: "" }];
-    expect(extraReplacementNotice("lamp", extras)).toBe(
-      "Escolher uma luminária substitui o headset: headset e luminária dividem a mesa.",
-    );
-  });
-
-  it("ignora extra desconhecido antes do que ocupa a superfície", () => {
-    const extras = [
-      { produtoId: "sumiu" },
-      { produtoId: "h", categoria: "headset" as const, nome: "Fone" },
-    ];
-    expect(extraReplacementNotice("lamp", extras)).toBe(
-      'Escolher uma luminária substitui o headset "Fone": headset e luminária dividem a mesa.',
-    );
-  });
-
-  it("peça de categoria que não é extra não ocupa superfície", () => {
-    const extras = [{ produtoId: "tela", categoria: "monitor" as const, nome: "Tela" }];
-    expect(extraReplacementNotice("lamp", extras)).toBeNull();
-    expect(extraReplacementNotice("plant", extras)).toBeNull();
-  });
-});
-
-describe("primeira categoria livre dos extras", () => {
-  const tabs = ["headset", "lamp", "plant", "poster"] as const;
-
-  it("com 0 extras abre na primeira aba", () => {
-    expect(firstFreeExtraCategory(tabs, [])).toBe("headset");
-  });
-
-  it("com 1 extra pula as abas da superfície ocupada", () => {
-    const one = (categoria: CategoryId) => [{ produtoId: "x", categoria }];
-    expect(firstFreeExtraCategory(tabs, one("headset"))).toBe("plant");
-    expect(firstFreeExtraCategory(tabs, one("plant"))).toBe("headset");
-    expect(firstFreeExtraCategory(tabs, one("poster"))).toBe("headset");
-  });
-
-  it("com 2 extras vai para a única superfície livre", () => {
-    expect(
-      firstFreeExtraCategory(tabs, [
-        { produtoId: "h", categoria: "headset" },
-        { produtoId: "p", categoria: "plant" },
-      ]),
-    ).toBe("poster");
-    expect(
-      firstFreeExtraCategory(tabs, [
-        { produtoId: "l", categoria: "lamp" },
-        { produtoId: "q", categoria: "poster" },
-      ]),
-    ).toBe("plant");
-    expect(
-      firstFreeExtraCategory(tabs, [
-        { produtoId: "p", categoria: "plant" },
-        { produtoId: "q", categoria: "poster" },
-      ]),
-    ).toBe("headset");
-  });
-
-  it("com 3 extras (tudo ocupado) volta para a primeira aba", () => {
-    const full = [
-      { produtoId: "h", categoria: "headset" as const },
-      { produtoId: "p", categoria: "plant" as const },
-      { produtoId: "q", categoria: "poster" as const },
-    ];
-    expect(firstFreeExtraCategory(tabs, full)).toBe("headset");
-  });
-
-  it("categorias desconhecidas não ocupam superfície", () => {
-    expect(firstFreeExtraCategory(tabs, [{ produtoId: "sumiu" }])).toBe("headset");
-    expect(
-      firstFreeExtraCategory(tabs, [
-        { produtoId: "sumiu" },
-        { produtoId: "tela", categoria: "monitor" },
-        { produtoId: "l", categoria: "lamp" },
-      ]),
-    ).toBe("plant");
-  });
-
-  it("respeita a ordem das abas recebidas e lista vazia não tem aba", () => {
-    const order = ["poster", "plant"] as const;
-    expect(firstFreeExtraCategory(order, [])).toBe("poster");
-    expect(firstFreeExtraCategory(order, [{ produtoId: "q", categoria: "poster" }])).toBe("plant");
-    expect(firstFreeExtraCategory([], [])).toBeUndefined();
   });
 });
 
