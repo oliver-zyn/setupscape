@@ -9,7 +9,7 @@ import { editErrorMessage } from "@/lib/panel/errors";
 import { extraHiddenNotice } from "@/lib/panel/extras";
 import type { ExtraOutcome } from "@/lib/scene/assembly";
 import { extraSurfaceOf, isExtraCategory } from "@/lib/scene/edit";
-import { extraPlaceOptions } from "@/lib/scene/extra-fit";
+import { extraPlaceOptions, hasPlaceChoice, type ExtraPlaceOption } from "@/lib/scene/extra-fit";
 import type { SceneSurface } from "@/lib/scene/slots";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ColorPicker } from "./ColorPicker";
@@ -17,6 +17,7 @@ import { ExtraPlacePicker } from "./ExtraPlacePicker";
 import { ItemSummary } from "./ItemSummary";
 import { useModelManifest } from "./manifest-context";
 import panel from "./panel.module.css";
+import { useFitScene } from "./useFitScene";
 
 interface ExtraItemProps {
   produtoId: string;
@@ -93,13 +94,19 @@ export function ExtraItem({ produtoId, productsLoading, outcome, onRemove }: Ext
   );
 }
 
-/** As superfícies da categoria do extra, com o motivo das que não cabem, com as peças do cache. */
-function usePlaceOptions(produtoId: string) {
-  const scene = useSceneStore((state) => state.scene);
+/**
+ * As superfícies da categoria do extra, com o motivo das que não cabem, com
+ * as peças do cache. Só refaz quando a forma da cena muda (`useFitScene`).
+ * Categoria de uma superfície só não tem o que escolher (o aviso de "não
+ * cabe" vem do `outcome`): nada a simular.
+ */
+function usePlaceOptions(produtoId: string): ExtraPlaceOption[] {
+  const scene = useFitScene();
   const products = useSceneStore((state) => state.products);
   const manifest = useModelManifest();
   return useMemo(() => {
     const product = products.get(produtoId);
-    return product ? extraPlaceOptions(scene, product, (id) => products.get(id), manifest) : [];
+    if (!product || !isExtraCategory(product.categoria) || !hasPlaceChoice(product.categoria)) return [];
+    return extraPlaceOptions(scene, product, (id) => products.get(id), manifest);
   }, [scene, products, manifest, produtoId]);
 }
