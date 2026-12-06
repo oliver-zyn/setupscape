@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, type RootState } from "@react-three/fiber";
-import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { NeutralToneMapping, type WebGLRenderer } from "three";
 import type { BloomEffect, EffectComposer as EffectComposerImpl } from "postprocessing";
 import type { ModelManifest } from "@/lib/models/manifest";
@@ -9,6 +9,7 @@ import { findModel } from "@/lib/models/params";
 import type { AssembledItem } from "@/lib/scene/assembly";
 import { DESK_ANCHORS } from "@/lib/scene/anchors";
 import { DESK_LAYOUTS, resolveDeskModel } from "@/lib/scene/desks";
+import { ledStripColor, type GlowDecal, type LedStripAssembly } from "@/lib/scene/led-strips";
 import type { LightingMode, LightingPreset } from "@/lib/scene/lighting";
 import type { QualitySettings } from "@/lib/scene/quality";
 import type { Scene } from "@/lib/scene/schema";
@@ -22,6 +23,7 @@ import { preloadModels } from "./models/gltf";
 import { ReadyProbe } from "./ReadyProbe";
 import { Room } from "./Room";
 import { applyBloom, SceneComposerContext, SceneEffects } from "./SceneEffects";
+import { SceneLedStrips } from "./SceneLedStrips";
 import { SceneLighting } from "./SceneLighting";
 import styles from "./SceneCanvas.module.css";
 
@@ -52,6 +54,8 @@ export interface SceneCanvasProps {
   manifest: ModelManifest | null;
   /** Peças escolhidas, montadas por `assembleScene` com o mesmo manifesto. */
   items: readonly AssembledItem[];
+  /** Fitas de LED da mesma montagem (`ledStrips`) e os decalques delas. */
+  ledStrips: LedStripAssembly;
   /** Editor: clicar numa peça a escolhe. Sem ele (link público), as peças não reagem ao ponteiro. */
   onItemSelect?: (item: AssembledItem) => void;
   /**
@@ -68,7 +72,8 @@ export interface SceneCanvasProps {
 /**
  * A cena 3D somente leitura: quarto, mesa e peças lidos do objeto Scene, com
  * os modelos do manifesto, a luz de dia ou de noite (com a luz colorida do
- * quarto, quando a cena tem) e os efeitos do nível de qualidade (sombras,
+ * quarto e as fitas de LED, quando a cena tem) e os efeitos do nível de
+ * qualidade (sombras,
  * oclusão ambiente, bloom, decalques de brilho). Os marcadores da edição e a
  * captura do card entram por `children`. Ligar ou desligar o compositor
  * refaz o canvas: o antisserrilhado do contexto WebGL só se escolhe ao criar.
@@ -84,6 +89,7 @@ export function SceneCanvas({
   onEffectsUnsupported,
   manifest,
   items,
+  ledStrips,
   onItemSelect,
   onReady,
   waiting = false,
@@ -98,6 +104,7 @@ export function SceneCanvas({
   const composerRef = useRef<EffectComposerImpl>(null);
   const bloomRef = useRef<BloomEffect>(null);
   const withComposer = quality.composer !== null;
+  const stripLight = useStripLight(ledStripColor(scene), ledStrips);
   const followLighting = useCallback(
     (preset: LightingPreset) => applyBloom(bloomRef.current, preset.bloom),
     [],
@@ -136,6 +143,7 @@ export function SceneCanvas({
           roomLight={scene.ambiente}
           shadowMapSize={quality.shadowMapSize}
           glowDecals={quality.glowDecals}
+          ledStrips={stripLight}
           onApply={followLighting}
         />
         {(quality.contactShadows || quality.shadowMapSize > 0) && (
@@ -148,12 +156,30 @@ export function SceneCanvas({
         <Room model={roomModel} wallColor={scene.quarto.cor_parede} />
         <Desk layout={deskLayout} model={deskModel} frameColor={scene.mesa.cor} />
         <SceneItems items={items} onSelect={onItemSelect} />
+        <SceneLedStrips strips={ledStrips.items} />
         <SceneEffects settings={quality.composer} composerRef={composerRef} bloomRef={bloomRef} />
         <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>
         {onReady && <ReadyProbe waiting={waiting} onReady={onReady} />}
       </Canvas>
       <div className={styles.vignette} aria-hidden="true" data-testid="vinheta-do-palco" />
     </>
+  );
+}
+
+/**
+ * A cor e os decalques das fitas para a luz da cena; `undefined` sem fita
+ * desenhada. Os decalques só mudam de identidade quando mudam de lugar ou de
+ * tamanho: outra edição da cena (a cor da parede) não refaz os planos.
+ */
+function useStripLight(
+  color: string | null,
+  { items, glow }: LedStripAssembly,
+): { color: string; decals: readonly GlowDecal[] } | undefined {
+  const glowKey = JSON.stringify(glow);
+  const decals = useMemo(() => JSON.parse(glowKey) as GlowDecal[], [glowKey]);
+  return useMemo(
+    () => (color !== null && items.length > 0 ? { color, decals } : undefined),
+    [color, items.length, decals],
   );
 }
 

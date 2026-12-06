@@ -209,9 +209,11 @@ describe("categorias da busca por slot: casos de borda", () => {
     const internas = CATEGORY_IDS.filter((id) => CATEGORIES[id].pcConfigKey !== undefined);
     expect(internas).toEqual(["cpu", "gpu", "ram", "storage", "psu"]);
     for (const categoria of internas) expect(all.has(categoria), categoria).toBe(false);
-    // O braço do monitor (categoria escondida) também fica fora: entra pelo suporte.
+    // O braço do monitor e a fita de LED (categorias escondidas) também ficam
+    // fora: entram pelo suporte do monitor e pelo painel da cena.
     expect(all.has("monitor_arm")).toBe(false);
-    expect(all.size).toBe(CATEGORY_IDS.length - internas.length - 1);
+    expect(all.has("led_strip")).toBe(false);
+    expect(all.size).toBe(CATEGORY_IDS.length - internas.length - 2);
   });
 
   it("cada categoria devolvida é do próprio slot", () => {

@@ -33,7 +33,8 @@ describe("painel da cena", () => {
       (match) => `${match[1]}:${match[2]}`,
     );
     const sections = labels.filter(
-      (label) => !/^legend:(Modelo da mesa|Cor da estrutura|Parede|Cor da luz do quarto)$/.test(label),
+      (label) =>
+        !/^legend:(Modelo da mesa|Cor da estrutura|Parede|Cor da luz do quarto|Fitas de LED|Cor das fitas)$/.test(label),
     );
     expect(sections).toEqual([
       "h2:Cena",
@@ -119,6 +120,68 @@ describe("luz colorida do quarto no painel", () => {
     expect(buttons(group).every(([, state]) => state === "false")).toBe(true);
     expect(group).toMatch(/data-active="true"><label[^>]*>Outra cor<\/label><input [^>]*value="#123456"/);
     expect(html).toContain('aria-valuetext="25%"');
+  });
+});
+
+describe("fitas de LED no painel", () => {
+  const withMonitor = (fitas?: Scene["fitas"]): Scene => ({
+    ...createEmptyScene(),
+    ...(fitas ? { fitas } : {}),
+    itens: [{ slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" }],
+  });
+
+  /** Os interruptores do grupo: rótulo, ligado e os atributos do `input`. */
+  function switches(group: string): { label: string; checked: boolean; attributes: string }[] {
+    return [...group.matchAll(/<input type="checkbox" role="switch"([^>]*)\/><span[^>]*aria-hidden="true"><\/span>([^<]+)<\/label>/g)].map(
+      ([, attributes = "", label = ""]) => ({ label, checked: attributes.includes('checked=""'), attributes }),
+    );
+  }
+
+  it("vem depois da cor da luz do quarto, na seção QUARTO, com os dois interruptores apagados", () => {
+    const html = render(withMonitor());
+    expect(html).toMatch(/>Quarto<\/h3>.*Cor da luz do quarto.*<legend[^>]*>Fitas de LED<\/legend>.*<\/section>/);
+    const group = fieldset(html, "Fitas de LED");
+    expect(switches(group).map(({ label, checked }) => [label, checked])).toEqual([
+      ["Sob a mesa", false],
+      ["Atrás do monitor", false],
+    ]);
+    expect(group).not.toContain("aria-disabled");
+    expect(html).not.toContain("Cor das fitas");
+  });
+
+  it("sem monitor, \"Atrás do monitor\" fica bloqueado com o motivo ligado a ele, e \"Sob a mesa\" não", () => {
+    const group = fieldset(render(), "Fitas de LED");
+    const [desk, monitor] = switches(group);
+    expect(desk?.attributes).not.toContain("aria-disabled");
+    expect(monitor?.attributes).toContain('aria-disabled="true"');
+    const reasonId = /aria-describedby="([^"]+)"/.exec(monitor?.attributes ?? "")?.[1];
+    expect(group).toContain(`<p id="${reasonId}"`);
+    expect(group).toContain("Sem monitor na cena: escolha um monitor para acender a fita atrás dele.");
+  });
+
+  it("acesa atrás do monitor que saiu da cena, ainda apaga (sem bloqueio) e avisa que não aparece", () => {
+    const scene: Scene = { ...createEmptyScene(), fitas: { monitor: true } };
+    const group = fieldset(render(scene), "Fitas de LED");
+    const [, monitor] = switches(group);
+    expect(monitor?.checked).toBe(true);
+    expect(monitor?.attributes).not.toContain("aria-disabled");
+    const noteId = /aria-describedby="([^"]+)"/.exec(monitor?.attributes ?? "")?.[1];
+    expect(group).toContain(`<p id="${noteId}"`);
+    expect(group).toContain("Sem monitor na cena: esta fita não aparece.");
+  });
+
+  it("com fita acesa, a cor das fitas segue a luz do quarto até escolher outra", () => {
+    const html = render(withMonitor({ mesa: true }));
+    expect(switches(fieldset(html, "Fitas de LED")).map(({ checked }) => checked)).toEqual([true, false]);
+    const color = fieldset(html, "Cor das fitas");
+    expect(color).toMatch(/<button type="button"[^>]*aria-pressed="true"[^>]*>Seguir a luz do quarto<\/button>/);
+    expect(color).toContain('aria-label="Roxo"');
+  });
+
+  it("com cor própria, a amostra dela fica escolhida", () => {
+    const color = fieldset(render(withMonitor({ monitor: true, cor: "#ff4fa8" })), "Cor das fitas");
+    expect(color).toMatch(/aria-pressed="true" aria-label="Rosa"/);
+    expect(color).toMatch(/aria-pressed="false"[^>]*>Seguir a luz do quarto/);
   });
 });
 

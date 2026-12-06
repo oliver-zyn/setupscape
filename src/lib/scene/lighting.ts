@@ -28,9 +28,10 @@ export function isLightingMode(value: unknown): value is LightingMode {
 
 /**
  * Materiais que acendem, pelo contrato do STYLE_KIT: `emissive_screen`,
- * `emissive_rgb` e `emissive_led`. A janela do quarto também é controlada.
+ * `emissive_rgb`, `emissive_led` e `emissive_strip` (a lente da fita de LED,
+ * com a cor da cena). A janela do quarto também é controlada.
  */
-export type GlowKind = "screen" | "rgb" | "led" | "window";
+export type GlowKind = "screen" | "rgb" | "led" | "strip" | "window";
 
 export const EMISSIVE_PREFIX = "emissive_";
 
@@ -48,6 +49,7 @@ const EMISSIVE_SUFFIXES: ReadonlyMap<string, GlowKind> = new Map([
   ["screen", "screen"],
   ["rgb", "rgb"],
   ["led", "led"],
+  ["strip", "strip"],
 ]);
 
 /**
@@ -110,17 +112,23 @@ export interface LightingPreset {
   emissive: Readonly<Record<GlowKind, LightSetting>>;
   /**
    * Luz pontual perto de cada parte que acende (tela, RGB, luminária), para
-   * o brilho tingir a mesa e a parede. A janela não tem.
+   * o brilho tingir a mesa e a parede. A janela e as fitas não têm: o brilho
+   * das fitas são os decalques (`stripGlow`).
    */
-  glow: Readonly<Record<Exclude<GlowKind, "window">, LightSetting>>;
+  glow: Readonly<Record<GlowLightKind, LightSetting>>;
   /**
    * Os decalques de brilho da luz do quarto (parede de fundo, alto da parede,
    * parede da esquerda e chão): cor e força aditiva. Sem luz colorida, 0.
    */
   roomGlow: LightSetting;
+  /** Os decalques das fitas de LED (chão e parede sob a mesa, halo atrás do monitor). Sem fitas, 0. */
+  stripGlow: LightSetting;
 }
 
-/** Sem luz colorida no quarto: os decalques de brilho apagados. */
+/** Os tipos que acendem com uma luz pontual de brilho perto deles. */
+export type GlowLightKind = Exclude<GlowKind, "window" | "strip">;
+
+/** Sem luz colorida no quarto (ou sem fitas): os decalques de brilho apagados. */
 const NO_ROOM_GLOW: LightSetting = { color: "#000000", intensity: 0 };
 
 /** Cores padrão de emissão do STYLE_KIT. */
@@ -148,6 +156,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
       screen: { color: SCREEN_COLOR, intensity: 0.35 },
       rgb: { color: RGB_COLOR, intensity: 0.6 },
       led: { color: LED_COLOR, intensity: 0.5 },
+      strip: { color: LED_COLOR, intensity: 0.5 },
       window: { color: "#eaf4ff", intensity: 0.85 },
     },
     glow: {
@@ -156,6 +165,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
       led: { color: "#ffd59c", intensity: 0.05 },
     },
     roomGlow: NO_ROOM_GLOW,
+    stripGlow: NO_ROOM_GLOW,
   },
   night: {
     background: "#11131b",
@@ -170,6 +180,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
       screen: { color: SCREEN_COLOR, intensity: 5 },
       rgb: { color: RGB_COLOR, intensity: 12 },
       led: { color: LED_COLOR, intensity: 2.2 },
+      strip: { color: LED_COLOR, intensity: 2.2 },
       window: { color: "#22356b", intensity: 0.6 },
     },
     glow: {
@@ -178,6 +189,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
       led: { color: "#ffc982", intensity: 0.6 },
     },
     roomGlow: NO_ROOM_GLOW,
+    stripGlow: NO_ROOM_GLOW,
   },
 };
 
@@ -250,6 +262,7 @@ export function mixPresets(
     emissive: mixRecord(from.emissive, to.emissive, progress),
     glow: mixRecord(from.glow, to.glow, progress),
     roomGlow: mixSetting(from.roomGlow, to.roomGlow, progress),
+    stripGlow: mixSetting(from.stripGlow, to.stripGlow, progress),
   };
 }
 
@@ -342,11 +355,85 @@ export function roomLightingPreset(mode: LightingMode, light: RoomLight | undefi
   return withRoomLight(LIGHTING_PRESETS[mode], ROOM_TINT[mode], light);
 }
 
+/** Quanto as fitas de LED acendem em cada modo, antes dos tetos de luminância. */
+export interface StripTint {
+  /** `emissiveIntensity` da lente (`emissive_strip`). */
+  emissive: number;
+  /** Teto da luminância (HDR, linear) da lente, com qualquer cor. */
+  maxEmissiveLuminance: number;
+  /** Força dos decalques das fitas. */
+  glow: number;
+}
+
+/**
+ * Dia: a lente só colore a fita e os decalques quase somem, abaixo do limiar
+ * do bloom. Noite: a lente passa um pouco do limiar (um fio de bloom, como
+ * o anel das ventoinhas) e os decalques pintam o chão e a parede.
+ */
+export const STRIP_TINT: Readonly<Record<LightingMode, StripTint>> = {
+  day: { emissive: 1.2, maxEmissiveLuminance: 0.8, glow: 0.04 },
+  night: { emissive: 10, maxEmissiveLuminance: 1.9, glow: 0.7 },
+};
+
+/**
+ * Teto da luminância (HDR, linear) de um decalque das fitas no ponto mais
+ * forte, com qualquer cor: o chão sob a mesa e a parede atrás do monitor
+ * acendem sem chegar ao limiar do bloom.
+ */
+export const STRIP_GLOW_MAX_LUMINANCE = 0.18;
+
+/**
+ * Quantos decalques das fitas um ponto pode somar no máximo: a cena tem no
+ * máximo 2 monitores (`SLOTS.monitor.maxItems`), então até 2 halos (peso 1
+ * cada) se cruzam entre eles; o pé da parede (peso 0,6) é o único outro
+ * decalque na parede de fundo, e o chão sob a mesa (peso 1) fica em outro
+ * plano. Pior caso: 1 + 1 + 0,6 = 2,6, arredondado para 3.
+ */
+export const STRIP_GLOW_STACK = 3;
+
+/** Intensidade que leva a cor até no máximo `maxLuminance`. */
+function capped(intensity: number, color: string, maxLuminance: number): number {
+  const luminance = linearLuminance(color);
+  return luminance > 0 ? Math.min(intensity, maxLuminance / luminance) : intensity;
+}
+
+/**
+ * O estado de luz com as fitas de LED acesas, na cor delas: a lente
+ * (`emissive.strip`) e os decalques (`stripGlow`), na medida do `tint`, com
+ * os tetos de luminância. Sem fitas (`null`), devolve o próprio `preset`.
+ */
+export function withLedStrips(preset: LightingPreset, tint: StripTint, color: string | null): LightingPreset {
+  if (color === null) {
+    return preset;
+  }
+  return {
+    ...preset,
+    emissive: {
+      ...preset.emissive,
+      strip: { color, intensity: capped(tint.emissive, color, tint.maxEmissiveLuminance) },
+    },
+    stripGlow: { color, intensity: capped(tint.glow, color, STRIP_GLOW_MAX_LUMINANCE) },
+  };
+}
+
+/**
+ * O estado de luz da cena num modo: a luz do quarto (`ambiente`) e as fitas
+ * de LED na cor delas (`null` sem fitas). Sem nenhuma das duas, o preset do modo.
+ */
+export function sceneLightingPreset(
+  mode: LightingMode,
+  light: RoomLight | undefined,
+  stripColor: string | null,
+): LightingPreset {
+  return withLedStrips(roomLightingPreset(mode, light), STRIP_TINT[mode], stripColor);
+}
+
 /**
  * Limite de cima da luminância (HDR, linear) de uma superfície branca e fosca
  * virada para a hemisférica, a principal, o preenchimento e o recorte de uma
- * vez, mais os decalques no ponto mais forte. Nenhuma superfície real recebe
- * tudo isso; serve para provar que a luz do quarto não acende o bloom.
+ * vez, mais os decalques no ponto mais forte (os do quarto e até
+ * `STRIP_GLOW_STACK` das fitas). Nenhuma superfície real recebe tudo isso;
+ * serve para provar que a luz do quarto e as fitas não acendem o bloom.
  */
 export function lightingLuminanceBound(preset: LightingPreset): number {
   const lambert =
@@ -355,7 +442,11 @@ export function lightingLuminanceBound(preset: LightingPreset): number {
     linearLuminance(preset.key.color) * preset.key.intensity +
     linearLuminance(preset.fill.color) * preset.fill.intensity +
     linearLuminance(preset.rim.color) * preset.rim.intensity;
-  return lambert / Math.PI + linearLuminance(preset.roomGlow.color) * preset.roomGlow.intensity;
+  return (
+    lambert / Math.PI +
+    linearLuminance(preset.roomGlow.color) * preset.roomGlow.intensity +
+    linearLuminance(preset.stripGlow.color) * preset.stripGlow.intensity * STRIP_GLOW_STACK
+  );
 }
 
 /** O que o site ajusta num material que acende. */
@@ -392,7 +483,7 @@ export function applyEmissive(material: EmissiveMaterial, setting: LightSetting)
  */
 export type GlowCenters = Partial<Record<GlowKind, Vector3>>;
 
-const ALL_GLOW_KINDS = ["screen", "rgb", "led", "window"] as const satisfies readonly GlowKind[];
+const ALL_GLOW_KINDS = ["screen", "rgb", "led", "strip", "window"] as const satisfies readonly GlowKind[];
 
 /**
  * Estado reaproveitado entre quadros, para a sincronização não alocar nada:
@@ -419,9 +510,10 @@ export function createGlowSyncState(screenGlow: ScreenGlow = sharedScreenGlow())
       screen: new Vector3(),
       rgb: new Vector3(),
       led: new Vector3(),
+      strip: new Vector3(),
       window: new Vector3(),
     },
-    counts: { screen: 0, rgb: 0, led: 0, window: 0 },
+    counts: { screen: 0, rgb: 0, led: 0, strip: 0, window: 0 },
     scratch: new Vector3(),
     applied: new WeakMap(),
     screenGlow,

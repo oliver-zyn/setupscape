@@ -2,6 +2,7 @@ import { CATEGORIES } from "@/lib/catalog/categories";
 import { cardName } from "@/lib/catalog/display";
 import type { ProductLookup } from "@/lib/parts/parts-list";
 import { monitorArmOf, shownMonitors } from "@/lib/scene/assembly";
+import { LED_STRIP_PRODUCT_ID, ledStripQuantity } from "@/lib/scene/led-strips";
 import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { monitorLines } from "@/lib/scene/monitors";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
@@ -96,6 +97,8 @@ export function cardParts(
     ...scene.itens
       .filter((item) => item.slot === "extra")
       .map((item) => ({ produtoId: item.produto_id, quantity: 1, priority: PRIORITY.extra })),
+    // As fitas de LED acesas, depois dos extras, como na lista de peças.
+    ...ledStripCandidate(scene, lookup),
   ];
   const available = candidates.flatMap(({ produtoId, quantity, priority }) => {
     const product = produtoId === undefined ? undefined : lookup(produtoId);
@@ -120,6 +123,12 @@ export function cardParts(
 function armCandidate(scene: Scene, lookup: ProductLookup): Candidate[] {
   const arm = monitorArmOf(scene, lookup);
   return arm ? [{ produtoId: MONITOR_ARM_PRODUCT_IDS[arm], quantity: 1, priority: PRIORITY.braco }] : [];
+}
+
+function ledStripCandidate(scene: Scene, lookup: ProductLookup): Candidate[] {
+  const shown = shownMonitors(scene, lookup).filter((monitor) => monitor.shown).length;
+  const quantity = ledStripQuantity(scene, shown);
+  return quantity > 0 ? [{ produtoId: LED_STRIP_PRODUCT_ID, quantity, priority: PRIORITY.extra }] : [];
 }
 
 /** O grupo do painel que mostra o slot (o tapete fica em "Teclado e mouse"). */

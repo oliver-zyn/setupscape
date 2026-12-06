@@ -12,10 +12,10 @@ import { ROOM, type Vec3 } from "@/lib/scene/anchors";
 import type { LightSetting } from "@/lib/scene/lighting";
 
 /**
- * Decalques de brilho da luz do quarto: planos baratos, colados no chão e
- * nas paredes, com um degradê radial que só soma luz (aditivo, sem escrever
- * profundidade). Não são luzes: não pesam no orçamento de luzes dinâmicas
- * nem projetam sombra. A Baixa não os desenha.
+ * Decalques de brilho da luz do quarto e das fitas de LED: planos baratos,
+ * colados no chão e nas paredes, com um degradê radial que só soma luz
+ * (aditivo, sem escrever profundidade). Não são luzes: não pesam no
+ * orçamento de luzes dinâmicas nem projetam sombra. A Baixa não os desenha.
  */
 export interface RoomGlowDecal {
   /** Para achar o plano na cena e nos testes. */
@@ -100,7 +100,8 @@ export class RoomGlow {
   private readonly geometry: PlaneGeometry;
   private readonly entries: readonly { material: MeshBasicMaterial; weight: number }[];
 
-  constructor(decals: readonly RoomGlowDecal[] = ROOM_GLOW_DECALS) {
+  /** `name` nomeia o grupo na cena (os planos levam o nome de cada decalque). */
+  constructor(decals: readonly RoomGlowDecal[] = ROOM_GLOW_DECALS, name = "brilho_do_quarto") {
     this.texture = new DataTexture(radialGradientData(), ROOM_GLOW_TEXTURE_SIZE, ROOM_GLOW_TEXTURE_SIZE, RGBAFormat);
     this.texture.magFilter = LinearFilter;
     this.texture.minFilter = LinearFilter;
@@ -108,7 +109,7 @@ export class RoomGlow {
     this.texture.needsUpdate = true;
     this.geometry = new PlaneGeometry(1, 1);
     this.object = new Group();
-    this.object.name = "brilho_do_quarto";
+    this.object.name = name;
     this.object.visible = false;
     this.entries = decals.map((decal) => {
       const material = new MeshBasicMaterial({

@@ -272,16 +272,29 @@ const AmbienteSchema = z.strictObject({
 });
 
 /**
+ * Fitas de LED (versão 3, opcional): sob o tampo (`mesa`), atrás de cada
+ * monitor desenhado (`monitor`) e a cor delas. Sem `cor`, seguem a luz do
+ * quarto. O editor tira o campo quando a última fita apaga; ausente, a cena
+ * fica sem fitas, como antes dele.
+ */
+const FitasSchema = z.strictObject({
+  mesa: z.boolean().optional(),
+  monitor: z.boolean().optional(),
+  cor: ColorSchema.optional(),
+});
+
+/**
  * A cena da versão atual, a que o site grava. Até 16 extras (vários por
  * superfície, `SCENE_SLOT_LIMITS`), mas o editor ainda põe no máximo
- * `SLOTS.extra.maxItems`. A luz do quarto (`ambiente`) é opcional: nem a
- * cena nova nem a migração a escrevem.
+ * `SLOTS.extra.maxItems`. A luz do quarto (`ambiente`) e as fitas de LED
+ * (`fitas`) são opcionais: nem a cena nova nem a migração as escrevem.
  */
 export const SceneSchema = z.strictObject({
   versao: z.literal(SCENE_VERSION),
   quarto: QuartoSchema,
   mesa: MesaSchema,
   ambiente: AmbienteSchema.optional(),
+  fitas: FitasSchema.optional(),
   itens: sceneItemsSchema(
     { monitor: MonitorItemSchema, keyboard: KeyboardItemSchema, extra: ExtraItemSchema },
     SCENE_SLOT_LIMITS,
@@ -321,6 +334,8 @@ export type Scene = z.output<typeof SceneSchema>;
 export type SceneItem = Scene["itens"][number];
 /** A luz colorida do quarto, quando a cena tem uma. */
 export type SceneAmbient = NonNullable<Scene["ambiente"]>;
+/** As fitas de LED, quando a cena tem alguma. */
+export type SceneLedStrips = NonNullable<Scene["fitas"]>;
 
 export type ParseSceneResult =
   | { ok: true; scene: Scene }

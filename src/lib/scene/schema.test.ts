@@ -962,3 +962,49 @@ describe("versão 3: luz colorida do quarto (ambiente)", () => {
     expect(expectError({ ...v2, versao: 1 })).toBe('chave desconhecida: "ambiente"');
   });
 });
+
+describe("versão 3: fitas de LED (fitas)", () => {
+  const withStrips = (fitas: unknown) => ({ ...createEmptyScene(), fitas });
+
+  it("sem o campo, a cena abre igual e não ganha fitas", () => {
+    const input = createEmptyScene();
+    const scene = expectScene(structuredClone(input));
+    expect(Object.hasOwn(scene, "fitas")).toBe(false);
+    expect(JSON.stringify(scene)).toBe(JSON.stringify(input));
+  });
+
+  it.each([
+    [{ mesa: true }],
+    [{ monitor: true }],
+    [{ mesa: true, monitor: true, cor: "#ff4fa8" }],
+    [{ mesa: false, monitor: true }],
+  ])("aceita %j e devolve igual, indo e voltando pelo JSON", (fitas) => {
+    const scene = expectScene(withStrips(fitas));
+    expect(scene.fitas).toEqual(fitas);
+    expect(expectScene(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+    expect(SceneSchema.parse(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+  });
+
+  it("normaliza a cor para minúsculas, como as outras", () => {
+    expect(expectScene(withStrips({ mesa: true, cor: "#FF4FA8" })).fitas).toEqual({ mesa: true, cor: "#ff4fa8" });
+  });
+
+  it.each(["rosa", "#f4a", "#ff4fa8aa", ""])("recusa a cor %j em pt-BR", (cor) => {
+    expect(expectError(withStrips({ mesa: true, cor }))).toBe(
+      "fitas.cor: cor inválida: use hexadecimal no formato #rrggbb",
+    );
+  });
+
+  it("recusa lugar que não é sim ou não, chave desconhecida e fitas que não são objeto", () => {
+    expect(expectError(withStrips({ mesa: "sim" }))).toMatch(/^fitas\.mesa: /);
+    expect(expectError(withStrips({ monitor: 1 }))).toMatch(/^fitas\.monitor: /);
+    expect(expectError(withStrips({ mesa: true, prateleira: true }))).toBe('fitas: chave desconhecida: "prateleira"');
+    expect(expectError(withStrips(true))).toMatch(/^fitas: /);
+  });
+
+  it("as versões 1 e 2 não têm o campo: ele só existe na 3", () => {
+    const v2 = { ...createEmptyScene(), versao: 2, fitas: { mesa: true } };
+    expect(expectError(v2)).toBe('chave desconhecida: "fitas"');
+    expect(expectError({ ...v2, versao: 1 })).toBe('chave desconhecida: "fitas"');
+  });
+});

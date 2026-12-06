@@ -3,6 +3,7 @@ import type { PublicProduct } from "@/lib/catalog/api";
 import type { KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import type { DeskModelId } from "@/lib/scene/desks";
 import * as edit from "@/lib/scene/edit";
+import type { LedStripPlace } from "@/lib/scene/led-strips";
 import { allowsPortrait, type MonitorIndex } from "@/lib/scene/monitors";
 import type { Scene } from "@/lib/scene/schema";
 import type { MonitorOrientation, MonitorStand, SlotGroupId } from "@/lib/scene/slots";
@@ -38,6 +39,12 @@ export interface SceneStoreActions {
   setRoomLightIntensity(intensidade: number): void;
   /** "Sem luz colorida": tira a luz do quarto da cena. */
   removeRoomLight(): void;
+  /** Liga ou apaga a fita de LED de um lugar; apagar a última tira as fitas da cena. */
+  setLedStrip(place: LedStripPlace, on: boolean): void;
+  /** Cor própria das fitas (só com alguma fita acesa). */
+  setLedStripColor(cor: string): void;
+  /** "Seguir a luz do quarto": tira a cor própria das fitas. */
+  followRoomLightWithStrips(): void;
   setDeskColor(cor: string): void;
   /** Outra mesa: as peças seguem para os encaixes dela. */
   setDeskModel(modelo: DeskModelId): void;
@@ -118,6 +125,9 @@ export function createSceneStore(
       setRoomLightIntensity: (intensidade) =>
         change((scene) => edit.setRoomLightIntensity(scene, intensidade)),
       removeRoomLight: () => change(edit.removeRoomLight),
+      setLedStrip: (place, on) => change((scene) => edit.setLedStrip(scene, place, on)),
+      setLedStripColor: (cor) => change((scene) => edit.setLedStripColor(scene, cor)),
+      followRoomLightWithStrips: () => change(edit.followRoomLightWithStrips),
       setDeskColor: (cor) => change((scene) => edit.setDeskColor(scene, cor)),
       setDeskModel: (modelo) => change((scene) => edit.setDeskModel(scene, modelo)),
       setMonitor: (index, product) =>

@@ -6,6 +6,7 @@ import {
 import { KEYBOARD_FORMATS, type KeyboardFormat } from "../models/keyboard-layouts";
 import type { AnchorSurface } from "./anchors";
 import { DESK_MODEL_IDS, isDeskModelId, type DeskModelId } from "./desks";
+import { isLedStripPlace, ledStripsOn, type LedStripPlace } from "./led-strips";
 import { monitorItems, type MonitorIndex, type MonitorItem } from "./monitors";
 import {
   DEFAULT_ROOM_LIGHT_INTENSITY,
@@ -266,6 +267,58 @@ export function removeRoomLight(scene: Scene): Scene {
   const next = { ...scene };
   delete next.ambiente;
   return next;
+}
+
+/**
+ * Liga ou apaga a fita de LED de um lugar (sob a mesa ou atrás do monitor).
+ * A de trás do monitor só liga com um monitor na cena. Apagar a última tira
+ * o campo, com a cor junto: a cena volta a ser como sem fitas.
+ */
+export function setLedStrip(scene: Scene, place: LedStripPlace, on: boolean): Scene {
+  if (!isLedStripPlace(place)) {
+    throw new SceneEditError(`lugar da fita inválido: "${String(place)}"`);
+  }
+  if (typeof on !== "boolean") {
+    throw new SceneEditError("diga se a fita liga (true) ou apaga (false)");
+  }
+  const current = scene.fitas ?? {};
+  if ((current[place] === true) === on) {
+    return scene;
+  }
+  if (on && place === "monitor" && monitorItems(scene).length === 0) {
+    throw new SceneEditError("a cena está sem monitor: escolha um monitor antes da fita atrás dele");
+  }
+  const fitas = { ...current };
+  if (on) {
+    fitas[place] = true;
+  } else {
+    delete fitas[place];
+  }
+  if (fitas.mesa !== true && fitas.monitor !== true) {
+    const next = { ...scene };
+    delete next.fitas;
+    return next;
+  }
+  return { ...scene, fitas };
+}
+
+/** Cor própria das fitas; só com alguma fita acesa. */
+export function setLedStripColor(scene: Scene, cor: string): Scene {
+  const normalized = normalizeColor(cor);
+  if (!scene.fitas || !ledStripsOn(scene)) {
+    throw new SceneEditError("a cena está sem fitas de LED: ligue uma fita antes de escolher a cor");
+  }
+  return normalized === scene.fitas.cor ? scene : { ...scene, fitas: { ...scene.fitas, cor: normalized } };
+}
+
+/** "Seguir a luz do quarto": tira a cor própria das fitas. */
+export function followRoomLightWithStrips(scene: Scene): Scene {
+  if (scene.fitas?.cor === undefined) {
+    return scene;
+  }
+  const fitas = { ...scene.fitas };
+  delete fitas.cor;
+  return { ...scene, fitas };
 }
 
 export function setDeskColor(scene: Scene, cor: string): Scene {

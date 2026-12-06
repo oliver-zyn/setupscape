@@ -15,6 +15,7 @@ export const CATEGORY_IDS = [
   "plant",
   "poster",
   "monitor_arm",
+  "led_strip",
 ] as const;
 
 export type CategoryId = (typeof CATEGORY_IDS)[number];
@@ -34,7 +35,8 @@ export interface CategoryInfo {
   boxColor: string;
   /**
    * Peça que a montagem põe sozinha (o braço do monitor, pelo `suporte` do
-   * monitor): fica fora dos seletores e da busca do catálogo.
+   * monitor; a fita de LED, pelas `fitas` da cena): fica fora dos seletores
+   * e da busca do catálogo.
    */
   hidden?: true;
 }
@@ -61,6 +63,8 @@ export const CATEGORIES: Readonly<Record<CategoryId, Readonly<CategoryInfo>>> = 
   plant: { label: "Planta", slot: "extra", boxColor: "#52b788" },
   poster: { label: "Pôster", slot: "extra", boxColor: "#c9ada7" },
   monitor_arm: { label: "Suporte do monitor", slot: "monitor", boxColor: "#5c5f6e", hidden: true },
+  // A fita de LED entra pelos interruptores "Fitas de LED" do painel da cena.
+  led_strip: { label: "Fita de LED", slot: "extra", boxColor: "#c4c7cc", hidden: true },
 };
 
 /** Categorias que os seletores e a busca oferecem (todas, menos as `hidden`). */

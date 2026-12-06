@@ -114,6 +114,7 @@ export function EditableScene({
         onEffectsUnsupported={markEffectsFailed}
         manifest={manifest}
         items={assembled.items}
+        ledStrips={assembled.ledStrips}
         onItemSelect={onItemSelect}
         onReady={onReady}
         waiting={waiting}

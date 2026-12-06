@@ -30,6 +30,10 @@ import {
   ROOM_GLOW_MAX_LUMINANCE,
   ROOM_TINT,
   roomLightingPreset,
+  sceneLightingPreset,
+  STRIP_GLOW_MAX_LUMINANCE,
+  STRIP_GLOW_STACK,
+  STRIP_TINT,
   syncGlowMaterials,
   withRoomLight,
   type LightingMode,
@@ -765,5 +769,108 @@ describe("luz colorida do quarto", () => {
     const copy = structuredClone(LIGHTING_PRESETS.night);
     withRoomLight(LIGHTING_PRESETS.night, ROOM_TINT.night, purple());
     expect(LIGHTING_PRESETS.night).toEqual(copy);
+  });
+});
+
+describe("fitas de LED", () => {
+  const MODES: readonly LightingMode[] = ["day", "night"];
+  const COLORS = [...ROOM_LIGHT_SWATCHES.map((swatch) => swatch.hex), "#ffffff", "#00ff00", "#000000"];
+  const ROSA = "#ff4fa8";
+  const lum = ({ color, intensity }: { color: string; intensity: number }) => linearLuminance(color) * intensity;
+
+  it("a lente é um tipo de brilho próprio, fora da luminária", () => {
+    expect(glowKindOf("emissive_strip")).toBe("strip");
+    expect(glowKindOf("emissive_led")).toBe("led");
+  });
+
+  it("sem fitas, o estado de luz é o da luz do quarto: a cena fica igual", () => {
+    for (const mode of MODES) {
+      expect(sceneLightingPreset(mode, undefined, null)).toBe(LIGHTING_PRESETS[mode]);
+      const room = { cor: "#9050ff", intensidade: 0.7 };
+      expect(sceneLightingPreset(mode, room, null)).toEqual(roomLightingPreset(mode, room));
+      expect(LIGHTING_PRESETS[mode].stripGlow.intensity).toBe(0);
+    }
+  });
+
+  it("a cor das fitas vai na lente e nos decalques, sem mexer em mais nada", () => {
+    for (const mode of MODES) {
+      const base = LIGHTING_PRESETS[mode];
+      const lit = sceneLightingPreset(mode, undefined, ROSA);
+      expect(lit.emissive.strip.color).toBe(ROSA);
+      expect(lit.stripGlow.color).toBe(ROSA);
+      expect({ ...lit.emissive, strip: base.emissive.strip }).toEqual(base.emissive);
+      expect(lit.glow).toEqual(base.glow);
+      expect(lit.key).toEqual(base.key);
+      expect(lit.ambient).toEqual(base.ambient);
+      expect(lit.bloom).toEqual(base.bloom);
+      expect(lit.roomGlow).toEqual(base.roomGlow);
+    }
+  });
+
+  it("mais forte à noite, discreta de dia", () => {
+    const day = sceneLightingPreset("day", undefined, ROSA);
+    const night = sceneLightingPreset("night", undefined, ROSA);
+    expect(night.emissive.strip.intensity).toBeGreaterThan(day.emissive.strip.intensity * 4);
+    expect(night.stripGlow.intensity).toBeGreaterThan(day.stripGlow.intensity * 4);
+  });
+
+  it("tetos de luminância: a lente e os decalques nunca passam deles, com qualquer cor", () => {
+    for (const mode of MODES) {
+      for (const cor of COLORS) {
+        const lit = sceneLightingPreset(mode, undefined, cor);
+        expect(lum(lit.emissive.strip), `${mode} ${cor}`).toBeLessThanOrEqual(STRIP_TINT[mode].maxEmissiveLuminance + 1e-9);
+        expect(lum(lit.stripGlow), `${mode} ${cor}`).toBeLessThanOrEqual(STRIP_GLOW_MAX_LUMINANCE + 1e-9);
+      }
+    }
+  });
+
+  it("o bloom não estoura: de dia a lente fica abaixo do limiar; à noite, só um fio acima, abaixo do RGB", () => {
+    const rgbNight = lum(LIGHTING_PRESETS.night.emissive.rgb);
+    for (const cor of COLORS) {
+      expect(lum(sceneLightingPreset("day", undefined, cor).emissive.strip)).toBeLessThan(
+        LIGHTING_PRESETS.day.bloom.threshold,
+      );
+      expect(lum(sceneLightingPreset("night", undefined, cor).emissive.strip)).toBeLessThanOrEqual(rgbNight + 0.1);
+    }
+  });
+
+  it("à noite, nem com a luz do quarto no máximo e decalques empilhados uma superfície passa do limiar; de dia, só um toque", () => {
+    for (const mode of MODES) {
+      for (const cor of COLORS) {
+        const lit = sceneLightingPreset(mode, { cor, intensidade: 1 }, cor);
+        if (mode === "night") {
+          expect(lightingLuminanceBound(lit), cor).toBeLessThan(LIGHTING_PRESETS.night.bloom.threshold);
+        } else {
+          expect(lum(lit.stripGlow) * STRIP_GLOW_STACK, cor).toBeLessThan(0.15);
+        }
+        expect(lightingLuminanceBound(lit) - lightingLuminanceBound(roomLightingPreset(mode, { cor, intensidade: 1 }))).toBeCloseTo(
+          lum(lit.stripGlow) * STRIP_GLOW_STACK,
+          9,
+        );
+      }
+    }
+  });
+
+  it("a troca dia↔noite leva as fitas junto, sem salto", () => {
+    const day = sceneLightingPreset("day", undefined, ROSA);
+    const night = sceneLightingPreset("night", undefined, ROSA);
+    const middle = mixPresets(day, night, 0.5);
+    expect(middle.stripGlow.intensity).toBeCloseTo((day.stripGlow.intensity + night.stripGlow.intensity) / 2);
+    expect(middle.emissive.strip.color).toBe(ROSA);
+    expect(mixPresets(day, night, 1)).toBe(night);
+  });
+
+  it("a sincronização acende a lente na cor das fitas e não junta a fita ao centro da luminária", () => {
+    const strip = namedMaterial("emissive_strip");
+    const led = namedMaterial("emissive_led");
+    const root = new Group();
+    root.add(meshAt(led, -0.5, 1.15, -0.1));
+    root.add(meshAt(strip, 0.4, 0.72, -0.24));
+    const preset = sceneLightingPreset("night", undefined, ROSA);
+    const centers = syncGlowMaterials(root, preset);
+    expect(`#${strip.emissive.getHexString()}`).toBe(ROSA);
+    expect(strip.emissiveIntensity).toBe(preset.emissive.strip.intensity);
+    expect(led.emissiveIntensity).toBe(preset.emissive.led.intensity);
+    expect(centers.led?.toArray()).toEqual([-0.5, 1.15, -0.1]);
   });
 });

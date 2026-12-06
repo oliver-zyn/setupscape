@@ -16,6 +16,7 @@ import { assembleMonitors, MONITOR_ARM_KEY } from "./assembly-monitors";
 import { assemblePc } from "./assembly-pc";
 import { assemblePeripherals, footprint, raiseOverDeskmat } from "./assembly-peripherals";
 import { resolveDeskModel, type TopRect } from "./desks";
+import { assembleLedStrips, type LedStripAssembly } from "./led-strips";
 import type { Scene } from "./schema";
 import type { SlotId } from "./slots";
 
@@ -60,6 +61,12 @@ export interface AssembledScene {
   monitorTop: number | null;
   /** Altura (y) do topo do gabinete desenhado, na mesa ou no chão; `null` sem gabinete. */
   pcTop: number | null;
+  /**
+   * Fitas de LED acesas (`fitas`): sob o tampo e atrás de cada monitor
+   * desenhado, com os decalques de brilho delas. Fora de `items`: não são
+   * peças escolhidas nem têm marcador.
+   */
+  ledStrips: LedStripAssembly;
 }
 
 /**
@@ -109,6 +116,7 @@ export function assembleScene(
       "monitor",
     ),
     pcTop: topOf(items, "pc"),
+    ledStrips: assembleLedStrips(scene, desk, items, lookup, manifest),
   };
 }
 

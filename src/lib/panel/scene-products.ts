@@ -1,14 +1,20 @@
+import { ledStripProductIds } from "@/lib/scene/led-strips";
 import { monitorArmProductIds } from "@/lib/scene/monitor-arm";
-import type { Scene } from "@/lib/scene/schema";
+import type { Scene, SceneItem } from "@/lib/scene/schema";
 
 /**
  * Ids de todas as peças da cena, sem repetir: os itens, no PC as peças do
- * `config` (inclusive cada unidade de armazenamento) e, com monitor no braço,
- * as peças do braço que a montagem usa.
+ * `config` (inclusive cada unidade de armazenamento) e as peças que a
+ * montagem põe sozinha (`assemblyProductIds`).
  */
 export function sceneProductIds(scene: Scene): string[] {
+  return [...new Set([...itemProductIds(scene.itens), ...assemblyProductIds(scene)])];
+}
+
+/** Ids das peças escolhidas: os itens e, no PC, as peças do `config`. */
+export function itemProductIds(itens: readonly SceneItem[]): string[] {
   const ids: string[] = [];
-  for (const item of scene.itens) {
+  for (const item of itens) {
     ids.push(item.produto_id);
     if (item.slot === "pc") {
       const { cpu, gpu, ram, armazenamento = [], fonte } = item.config;
@@ -17,6 +23,13 @@ export function sceneProductIds(scene: Scene): string[] {
       }
     }
   }
-  ids.push(...monitorArmProductIds(scene));
   return [...new Set(ids)];
+}
+
+/**
+ * As peças que nenhuma busca mostra e a montagem usa sozinha: as do braço,
+ * com monitor no braço, e a fita de LED, com alguma fita acesa.
+ */
+export function assemblyProductIds(scene: Scene): string[] {
+  return [...monitorArmProductIds(scene), ...ledStripProductIds(scene)];
 }

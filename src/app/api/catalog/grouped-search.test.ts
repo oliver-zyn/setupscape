@@ -172,13 +172,18 @@ describe("busca agrupada: o nome do grupo é o da peça escolhida", () => {
 describe("busca agrupada: tapete, luminária, planta e pôster", () => {
   const extras = ["deskmat", "lamp", "plant", "poster"] as const;
 
-  it("o manual.json só tem essas categorias (e o braço do monitor, fora da busca) e elas não vêm da base", () => {
-    expect(new Set(MANUAL.map((item) => item.categoria))).toEqual(new Set([...extras, "monitor_arm"]));
+  it("o manual.json só tem essas categorias (e o braço do monitor e a fita de LED, fora da busca) e elas não vêm da base", () => {
+    expect(new Set(MANUAL.map((item) => item.categoria))).toEqual(new Set([...extras, "monitor_arm", "led_strip"]));
     expect(MANUAL.every((item) => item.fonte === "manual")).toBe(true);
   });
 
   it("a busca recusa a categoria do braço do monitor, que entra pelo suporte", async () => {
     const response = await search(new Request("http://localhost/api/catalog/search?categoria=monitor_arm"));
+    expect(response.status).toBe(400);
+  });
+
+  it("a busca recusa a categoria da fita de LED, que entra pelo painel da cena", async () => {
+    const response = await search(new Request("http://localhost/api/catalog/search?categoria=led_strip"));
     expect(response.status).toBe(400);
   });
 

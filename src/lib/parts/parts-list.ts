@@ -3,6 +3,7 @@ import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { cardName, displayName, officialName, productLine } from "@/lib/catalog/display";
 import { keyboardFormatSpecs, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import { monitorArmOf, shownMonitors } from "@/lib/scene/assembly";
+import { LED_STRIP_PRODUCT_ID, ledStripColor, ledStripQuantity } from "@/lib/scene/led-strips";
 import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { monitorLines } from "@/lib/scene/monitors";
 import type { Scene, SceneItem } from "@/lib/scene/schema";
@@ -99,7 +100,7 @@ export function buildPartsList(scene: Scene, lookup: ProductLookup): PartsGroup[
       ],
     },
     { id: "cadeira", label: "Cadeira", entries: colorableEntry(findItem(scene, "cadeira"), "chair") },
-    { id: "extras", label: "Extras", entries: extraEntries(scene) },
+    { id: "extras", label: "Extras", entries: [...extraEntries(scene), ...ledStripEntries(scene, lookup)] },
   ];
   return groups
     .filter((group) => group.entries.length > 0)
@@ -241,6 +242,18 @@ function extraEntries(scene: Scene): PartEntry[] {
       quantity: 1,
       color: item.cor,
     }));
+}
+
+/**
+ * As fitas de LED acesas, no fim dos extras: uma linha só ("3× Fita de
+ * LED"), contando a da mesa e uma atrás de cada monitor desenhado, com a cor
+ * que elas acendem.
+ */
+function ledStripEntries(scene: Scene, lookup: ProductLookup): PartEntry[] {
+  const color = ledStripColor(scene);
+  const quantity = ledStripQuantity(scene, shownMonitors(scene, lookup).filter((monitor) => monitor.shown).length);
+  if (color === null || quantity === 0) return [];
+  return [{ key: "extra:fitas", produtoId: LED_STRIP_PRODUCT_ID, expected: "led_strip", quantity, color }];
 }
 
 /** Ids na ordem da primeira aparição, com quantas vezes aparecem. */

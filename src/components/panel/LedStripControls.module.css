@@ -1,0 +1,69 @@
+/*
+ * "Fitas de LED": os dois interruptores em pílulas (como as opções de rádio
+ * do painel) e, com alguma fita acesa, a cor delas logo abaixo. Cada pílula
+ * leva um interruptor pequeno antes do texto: o estado não fica só na cor.
+ */
+.setting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+/* Trilho no contorno forte; aceso, no acento, com o botão do outro lado. */
+.switch {
+  position: relative;
+  flex: none;
+  width: calc(var(--space-l) * 1.75);
+  height: var(--space-l);
+  margin-right: var(--space-s);
+  border-radius: var(--radius-pill);
+  background: var(--color-line-strong);
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.switch::after {
+  position: absolute;
+  top: var(--space-2xs);
+  left: var(--space-2xs);
+  width: calc(var(--space-l) - 2 * var(--space-2xs));
+  height: calc(var(--space-l) - 2 * var(--space-2xs));
+  border-radius: var(--radius-pill);
+  background: var(--color-raised);
+  content: "";
+  transition: translate var(--dur-fast) var(--ease-standard);
+}
+
+label:has(input:checked) > .switch {
+  background: var(--accent);
+}
+
+label:has(input:checked) > .switch::after {
+  translate: calc(var(--space-l) * 0.75) 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch,
+  .switch::after {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .switch {
+    border: 1px solid ButtonText;
+    background: Canvas;
+  }
+
+  .switch::after {
+    background: ButtonText;
+  }
+
+  label:has(input:checked) > .switch {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  label:has(input:checked) > .switch::after {
+    background: Canvas;
+  }
+}

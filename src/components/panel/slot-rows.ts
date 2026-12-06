@@ -1,6 +1,6 @@
 import type { PublicProduct } from "@/lib/catalog/api";
 import { cardName } from "@/lib/catalog/display";
-import { sceneProductIds } from "@/lib/panel/scene-products";
+import { itemProductIds } from "@/lib/panel/scene-products";
 import { monitorItems } from "@/lib/scene/monitors";
 import type { Scene } from "@/lib/scene/schema";
 import {
@@ -101,7 +101,7 @@ function groupProductIds(scene: Scene, groupId: SlotGroupId): string[] {
   return slots.flatMap((slot) => {
     const items = scene.itens.filter((item) => item.slot === slot);
     return slot === "pc"
-      ? sceneProductIds({ ...scene, itens: items })
+      ? itemProductIds(items)
       : items.map((item) => item.produto_id);
   });
 }

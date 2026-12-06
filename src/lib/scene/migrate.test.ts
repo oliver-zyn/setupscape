@@ -308,3 +308,25 @@ describe("migração: a luz colorida do quarto", () => {
     expect(parsed(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
   });
 });
+
+describe("migração: as fitas de LED", () => {
+  it("a v1 e a v2 chegam na v3 sem fitas: a cena fica sem fitas, como era", () => {
+    const v2: SceneV2 = { versao: 2, quarto: V1.quarto, mesa: V1.mesa, itens: [paisagem("monitor-27")] };
+    for (const input of [V1, v2]) {
+      const scene = parsed(structuredClone(input));
+      expect(scene.versao).toBe(3);
+      expect(Object.hasOwn(scene, "fitas")).toBe(false);
+    }
+    expect(Object.hasOwn(migrateSceneV2(v2), "fitas")).toBe(false);
+  });
+
+  it("a v3 com fitas e luz do quarto passa por parseScene sem mudar", () => {
+    const scene = parsed({
+      ...parsed(V1),
+      ambiente: { cor: "#9050ff", intensidade: 0.8 },
+      fitas: { mesa: true, monitor: true, cor: "#2cc8e8" },
+    });
+    expect(scene.fitas).toEqual({ mesa: true, monitor: true, cor: "#2cc8e8" });
+    expect(parsed(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+  });
+});

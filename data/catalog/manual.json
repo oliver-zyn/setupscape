@@ -210,6 +210,16 @@
       "modelo_3d_id": "monitor_arm_double",
       "params_3d": { "cor": "#1e1f24" },
       "fonte": "manual"
+    },
+    {
+      "id": "fita-de-led",
+      "categoria": "led_strip",
+      "nome": "Fita de LED",
+      "marca": "Genérica",
+      "specs": { "fixacao": "adesiva" },
+      "modelo_3d_id": "led_strip",
+      "params_3d": { "cor": "#c4c7cc" },
+      "fonte": "manual"
     }
   ]
 }

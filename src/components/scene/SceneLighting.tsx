@@ -16,8 +16,9 @@ import {
   LIGHTING_PRESETS,
   lightingTransitionProgress,
   mixPresets,
-  roomLightingPreset,
+  sceneLightingPreset,
   syncGlowMaterials,
+  type GlowLightKind,
   type GlowSyncState,
   type LightingMode,
   type LightingPreset,
@@ -26,7 +27,7 @@ import {
 } from "@/lib/scene/lighting";
 import { prefersReducedMotion } from "./motion";
 import { ProceduralEnvironment } from "./ProceduralEnvironment";
-import { RoomGlow } from "./room-glow";
+import { RoomGlow, type RoomGlowDecal } from "./room-glow";
 
 /**
  * Sol pela frente, à direita e acima. Menos alto que antes (cerca de 43° em
@@ -48,7 +49,6 @@ const RIM_POSITION: Vec3 = [-3, 0.8, -1.5];
 /** Metade do lado da área com sombra: mesa, cadeira e extras do chão. */
 const SHADOW_EXTENT = 1.8;
 
-type GlowLightKind = keyof LightingPreset["glow"];
 const GLOW_LIGHT_KINDS = ["screen", "rgb", "led"] as const satisfies readonly GlowLightKind[];
 /**
  * De onde sai a luz de brilho, a partir do centro das malhas que acendem: na
@@ -78,8 +78,13 @@ interface SceneLightingProps {
   roomLight?: RoomLight;
   /** Lado do mapa de sombra da luz principal; 0 desliga a sombra (qualidade baixa). */
   shadowMapSize: number;
-  /** Decalques de brilho da luz do quarto (a Baixa fica só com a tinta das luzes). */
+  /** Decalques de brilho da luz do quarto e das fitas (a Baixa fica só com a tinta das luzes). */
   glowDecals: boolean;
+  /**
+   * Fitas de LED acesas: a cor delas e os decalques que acendem. Ausente, a
+   * luz de sempre (a lente da fita não existe na cena).
+   */
+  ledStrips?: { color: string; decals: readonly RoomGlowDecal[] };
   /**
    * Recebe o estado de luz posto em cada quadro (o bloom do compositor segue
    * a mesma mistura).
@@ -91,7 +96,8 @@ interface SceneLightingProps {
  * Luz da cena: ambiente (céu e chão), principal com sombra, preenchimento,
  * reflexos procedurais e uma luz de brilho perto da tela, do RGB e da
  * luminária. A luz colorida do quarto tinge a hemisférica, o preenchimento e
- * o recorte e acende os decalques de brilho (sem luz nova). Na troca entre
+ * o recorte e acende os decalques de brilho (sem luz nova); as fitas de LED
+ * acendem a lente delas e os decalques próprios (sem luz nova). Na troca entre
  * dia e noite, ou de luz do quarto, mistura os dois estados em uma animação
  * curta, pedindo um quadro por vez; com menos movimento pedido pelo sistema,
  * troca direto. Os materiais `emissive_*` e os decalques seguem a mesma
@@ -104,6 +110,7 @@ export function SceneLighting({
   roomLight,
   shadowMapSize,
   glowDecals,
+  ledStrips,
   onApply,
 }: SceneLightingProps) {
   const invalidate = useThree((state) => state.invalidate);
@@ -120,17 +127,20 @@ export function SceneLighting({
   const glowSync = useRef<GlowSyncState>(null);
   const roomColor = roomLight?.cor;
   const roomIntensity = roomLight?.intensidade;
+  const stripColor = ledStrips?.color ?? null;
   const target = useMemo(
     () =>
-      roomLightingPreset(
+      sceneLightingPreset(
         mode,
         roomColor === undefined || roomIntensity === undefined
           ? undefined
           : { cor: roomColor, intensidade: roomIntensity },
+        stripColor,
       ),
-    [mode, roomColor, roomIntensity],
+    [mode, roomColor, roomIntensity, stripColor],
   );
   const roomGlow = useRoomGlow(glowDecals);
+  const stripGlow = useStripGlow(glowDecals ? (ledStrips?.decals ?? NO_DECALS) : NO_DECALS);
 
   useLayoutEffect(() => {
     const from = applied.current;
@@ -165,6 +175,7 @@ export function SceneLighting({
     applyLight(rim.current, preset.rim);
     scene.environmentIntensity = preset.environmentIntensity;
     roomGlow?.apply(preset.roomGlow);
+    stripGlow?.apply(preset.stripGlow);
     onApply?.(preset);
     glowSync.current ??= createGlowSyncState();
     applyGlowLights(scene, preset, glowSync.current, {
@@ -200,6 +211,7 @@ export function SceneLighting({
       <pointLight ref={glowRgb} intensity={0} distance={GLOW_DISTANCE} />
       <pointLight ref={glowLed} intensity={0} distance={GLOW_DISTANCE} />
       {roomGlow && <primitive object={roomGlow.object} />}
+      {stripGlow && <primitive object={stripGlow.object} />}
       <ProceduralEnvironment />
     </>
   );
@@ -219,6 +231,27 @@ function useRoomGlow(enabled: boolean): RoomGlow | null {
     return () => roomGlow?.dispose();
   }, [roomGlow, invalidate]);
   return roomGlow;
+}
+
+const NO_DECALS: readonly RoomGlowDecal[] = [];
+
+/**
+ * Os decalques das fitas de LED, quando a qualidade os desenha e há fita
+ * acesa: refeitos quando a montagem muda o lugar deles (outro monitor, outra
+ * mesa) e liberados ao sair. Começam escondidos; o quadro da luz põe a cor e
+ * a força.
+ */
+function useStripGlow(decals: readonly RoomGlowDecal[]): RoomGlow | null {
+  const invalidate = useThree((state) => state.invalidate);
+  const stripGlow = useMemo(
+    () => (decals.length > 0 ? new RoomGlow(decals, "brilho_das_fitas") : null),
+    [decals],
+  );
+  useEffect(() => {
+    invalidate();
+    return () => stripGlow?.dispose();
+  }, [stripGlow, invalidate]);
+  return stripGlow;
 }
 
 function applyLight(light: DirectionalLight | null, setting: LightSetting) {

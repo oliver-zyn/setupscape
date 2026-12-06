@@ -223,6 +223,8 @@ const SHORT_SPECS: Readonly<Record<CategoryId, readonly ShortSpec[]>> = {
   poster: [plain("formato"), prefixed("moldura", "moldura")],
   // Simples ou duplo já está no nome ("Braço articulado duplo").
   monitor_arm: [],
+  // A fita não tem medida própria: o comprimento é o de cada lugar na cena.
+  led_strip: [],
 };
 
 /**

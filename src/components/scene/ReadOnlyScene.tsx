@@ -57,6 +57,7 @@ export function ReadOnlyScene({ manifest, view, onSnapshotReady, frame, onReady 
       onEffectsUnsupported={markEffectsFailed}
       manifest={manifest}
       items={assembled.items}
+      ledStrips={assembled.ledStrips}
       frame={frame}
       onReady={onReady}
     >

@@ -429,3 +429,28 @@ describe("store da cena: luz colorida do quarto", () => {
     expect(parseScene(store.getState().scene)).toEqual({ ok: true, scene: createEmptyScene() });
   });
 });
+
+describe("store da cena: fitas de LED", () => {
+  it("liga, colore e apaga as fitas; sem efeito, não avisa ninguém", () => {
+    const store = createSceneStore(createEmptyScene());
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.getState().setLedStrip("mesa", true);
+    store.getState().setLedStripColor("#FF4FA8");
+    expect(store.getState().scene.fitas).toEqual({ mesa: true, cor: "#ff4fa8" });
+    store.getState().followRoomLightWithStrips();
+    expect(store.getState().scene.fitas).toEqual({ mesa: true });
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    store.getState().setLedStrip("mesa", true);
+    store.getState().followRoomLightWithStrips();
+    expect(listener).toHaveBeenCalledTimes(3);
+
+    expect(() => store.getState().setLedStrip("monitor", true)).toThrow(SceneEditError);
+    store.getState().setLedStrip("mesa", false);
+    expect(Object.hasOwn(store.getState().scene, "fitas")).toBe(false);
+    expect(parseScene(store.getState().scene)).toEqual({ ok: true, scene: createEmptyScene() });
+    expect(() => store.getState().setLedStripColor("#ff4fa8")).toThrow(SceneEditError);
+    expect(listener).toHaveBeenCalledTimes(4);
+  });
+});

@@ -4,6 +4,7 @@ import {
   addExtra,
   addPcStorage,
   EXTRA_SURFACES,
+  followRoomLightWithStrips,
   placementOf,
   removeExtra,
   removePcStorage,
@@ -13,6 +14,8 @@ import {
   setDeskColor,
   setDeskModel,
   setExtraColor,
+  setLedStrip,
+  setLedStripColor,
   addSecondMonitor,
   removeMonitor,
   setMonitorOrientation,
@@ -65,8 +68,8 @@ const extraIds = (scene: Scene) =>
   scene.itens.filter((item) => item.slot === "extra").map((item) => item.produto_id);
 
 describe("mapa de categorias", () => {
-  it("cada categoria de extra tem superfície, e só elas", () => {
-    const extras = CATEGORY_IDS.filter((id) => CATEGORIES[id].slot === "extra");
+  it("cada categoria de extra tem superfície, e só elas (a fita de LED, escondida, entra pelo painel da cena)", () => {
+    const extras = CATEGORY_IDS.filter((id) => CATEGORIES[id].slot === "extra" && CATEGORIES[id].hidden !== true);
     expect(Object.keys(EXTRA_SURFACES).sort()).toEqual([...extras].sort());
   });
 
@@ -894,5 +897,64 @@ describe("luz colorida do quarto", () => {
     expect(() => setRoomLightIntensity(frozen(createEmptyScene()), 0.5)).toThrow(SceneEditError);
     expect(() => setRoomLightColor(lit(), "roxo")).toThrow(SceneEditError);
     expect(() => setRoomLightIntensity(lit(), "0.5" as unknown as number)).toThrow(SceneEditError);
+  });
+});
+
+describe("fitas de LED", () => {
+  const MONITOR = { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" } as const;
+  const withMonitor = (fitas?: Scene["fitas"]) =>
+    frozen({ ...createEmptyScene(), ...(fitas ? { fitas } : {}), itens: [MONITOR] });
+
+  it("liga cada lugar e junta os dois no mesmo campo", () => {
+    const desk = expectValid(setLedStrip(withMonitor(), "mesa", true));
+    expect(desk.fitas).toEqual({ mesa: true });
+    expect(expectValid(setLedStrip(desk, "monitor", true)).fitas).toEqual({ mesa: true, monitor: true });
+  });
+
+  it("apagar a última tira o campo, com a cor junto: a cena volta a ser como antes", () => {
+    const scene = expectValid(setLedStrip(withMonitor({ mesa: true, cor: "#ff4fa8" }), "mesa", false));
+    expect(Object.hasOwn(scene, "fitas")).toBe(false);
+    expect(scene).toEqual(withMonitor());
+    expect(expectValid(setLedStrip(withMonitor({ mesa: true, monitor: true }), "mesa", false)).fitas).toEqual({
+      monitor: true,
+    });
+  });
+
+  it("a fita atrás do monitor só liga com monitor; acesa sem ele, ainda apaga", () => {
+    expect(() => setLedStrip(frozen(createEmptyScene()), "monitor", true)).toThrow(
+      "a cena está sem monitor: escolha um monitor antes da fita atrás dele",
+    );
+    const orphan = frozen({ ...createEmptyScene(), fitas: { monitor: true } });
+    expect(Object.hasOwn(expectValid(setLedStrip(orphan, "monitor", false)), "fitas")).toBe(false);
+  });
+
+  it("cor própria normalizada; seguir a luz do quarto tira só a cor", () => {
+    const colored = expectValid(setLedStripColor(withMonitor({ monitor: true }), "#2CC8E8"));
+    expect(colored.fitas).toEqual({ monitor: true, cor: "#2cc8e8" });
+    expect(expectValid(followRoomLightWithStrips(colored)).fitas).toEqual({ monitor: true });
+  });
+
+  it("repetir o estado atual devolve a mesma cena", () => {
+    const scene = withMonitor({ mesa: true, cor: "#2cc8e8" });
+    expect(setLedStrip(scene, "mesa", true)).toBe(scene);
+    expect(setLedStrip(scene, "monitor", false)).toBe(scene);
+    expect(setLedStripColor(scene, "#2CC8E8")).toBe(scene);
+    const plain = withMonitor({ mesa: true });
+    expect(followRoomLightWithStrips(plain)).toBe(plain);
+    const dark = withMonitor();
+    expect(followRoomLightWithStrips(dark)).toBe(dark);
+    expect(setLedStrip(dark, "mesa", false)).toBe(dark);
+  });
+
+  it("recusa lugar desconhecido, estado que não é sim ou não, cor fora do formato e cor sem fita acesa", () => {
+    expect(() => setLedStrip(withMonitor(), "prateleira" as never, true)).toThrow(SceneEditError);
+    expect(() => setLedStrip(withMonitor(), "mesa", "sim" as never)).toThrow(SceneEditError);
+    expect(() => setLedStripColor(withMonitor({ mesa: true }), "rosa")).toThrow(SceneEditError);
+    expect(() => setLedStripColor(withMonitor(), "#ff4fa8")).toThrow(
+      "a cena está sem fitas de LED: ligue uma fita antes de escolher a cor",
+    );
+    expect(() => setLedStripColor(frozen({ ...createEmptyScene(), fitas: { mesa: false } }), "#ff4fa8")).toThrow(
+      SceneEditError,
+    );
   });
 });
