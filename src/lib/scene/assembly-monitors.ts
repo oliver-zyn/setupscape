@@ -36,6 +36,8 @@ import {
 } from "./monitor-arm";
 import { allowsPortrait, monitorItems, type ShownMonitor } from "./monitors";
 import type { Scene } from "./schema";
+import type { MonitorWallpaper } from "./slots";
+import { screenAspectOf } from "./wallpaper";
 
 /** Folga entre dois monitores lado a lado. */
 export const MONITOR_GAP = 0.02;
@@ -141,7 +143,7 @@ export function assembleMonitors(
     }
     const portrait = item.orientacao === "retrato" && allowsPortrait(product);
     const landscape = resolveBody("monitor", product.modelo_3d_id, product.params_3d, manifest);
-    const body = portrait ? inPortrait(landscape) : landscape;
+    const body = withWallpaper(portrait ? inPortrait(landscape) : landscape, item.papel_de_parede);
     const [boxWidth, boxHeight] = monitorBoxSize(product.modelo_3d_id);
     const scaleX = sizeOf(landscape)[0] / boxWidth;
     const scaleY = sizeOf(landscape)[1] / boxHeight;
@@ -154,7 +156,7 @@ export function assembleMonitors(
         superwide: product.modelo_3d_id === "monitor_superwide_curved",
         armed: item.suporte === "braco",
         vesa: vesaPoint(product.modelo_3d_id, scaleX, scaleY, portrait),
-        standless: () => standlessBody(product, portrait, manifest),
+        standless: () => withWallpaper(standlessBody(product, portrait, manifest), item.papel_de_parede),
       },
     ];
   });
@@ -289,6 +291,17 @@ function vesaPoint(modelId: string | null, scaleX: number, scaleY: number, portr
     return [0, y * scaleY, z];
   }
   return [0, MONITOR_PANEL.lift * scaleY + (MONITOR_MODELS[id].width * scaleX) / 2, z];
+}
+
+/**
+ * O papel de parede escolhido na tela do modelo, na proporção da família
+ * dele. Sem papel, ou na caixa genérica, o corpo fica como está (sem o campo).
+ */
+function withWallpaper(body: ItemBody, theme: MonitorWallpaper | undefined): ItemBody {
+  if (theme === undefined || body.kind === "box") {
+    return body;
+  }
+  return { ...body, wallpaper: { theme, aspect: screenAspectOf(body.model.id) } };
 }
 
 /** O monitor no braço: o mesmo corpo, com o `part_stand` escondido pelo `params_3d.partes`. */

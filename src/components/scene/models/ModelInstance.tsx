@@ -21,8 +21,10 @@ import {
 import type { ModelEntry } from "@/lib/models/manifest";
 import { acceptsColor, modelUrl } from "@/lib/models/params";
 import type { Vec3 } from "@/lib/scene/anchors";
+import type { ScreenWallpaper } from "@/lib/scene/assembly-body";
 import { useModelGltf } from "./gltf";
 import { ModelErrorBoundary } from "./ModelErrorBoundary";
+import { useScreenWallpaper } from "./useScreenWallpaper";
 
 export interface ModelInstanceProps {
   /** Entrada do manifesto (`findModel`); `null` mostra o substituto. */
@@ -37,6 +39,8 @@ export interface ModelInstanceProps {
   portrait?: boolean;
   /** Pose das juntas pelos nomes dos nós (o braço do monitor, `applyJointPoses`). */
   joints?: readonly JointPose[];
+  /** Papel de parede na tela do monitor (`useScreenWallpaper`); sem ele, a tela padrão. */
+  wallpaper?: ScreenWallpaper;
   /** Aparece sem modelo, enquanto o GLB carrega e se ele falhar. */
   fallback: ReactNode;
   /** Falso para peças que só recebem sombra, como o quarto. */
@@ -61,6 +65,7 @@ export function ModelInstance({
   parts = NO_PARTS,
   portrait = false,
   joints = NO_JOINTS,
+  wallpaper,
   fallback,
   castShadow = true,
   children,
@@ -83,6 +88,7 @@ export function ModelInstance({
           parts={parts}
           portrait={portrait}
           joints={joints}
+          wallpaper={wallpaper}
           castShadow={castShadow}
         >
           {children}
@@ -103,6 +109,7 @@ interface LoadedModelProps {
   parts: Readonly<Record<string, boolean>>;
   portrait: boolean;
   joints: readonly JointPose[];
+  wallpaper: ScreenWallpaper | undefined;
   castShadow: boolean;
   children: ReactNode;
 }
@@ -114,6 +121,7 @@ function LoadedModel({
   parts,
   portrait,
   joints,
+  wallpaper,
   castShadow,
   children,
 }: LoadedModelProps) {
@@ -144,6 +152,8 @@ function LoadedModel({
     applyJointPoses(instance.root, joints);
     invalidate();
   }, [instance, joints, invalidate]);
+
+  useScreenWallpaper(instance.root, wallpaper, portrait, invalidate);
 
   return (
     <>

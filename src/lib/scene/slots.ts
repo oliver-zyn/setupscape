@@ -65,6 +65,14 @@ export const MONITOR_STANDS = ["pe", "braco"] as const;
 export type MonitorStand = (typeof MONITOR_STANDS)[number];
 
 /**
+ * Papel de parede gerado em código na tela de cada monitor. Sem o campo, a
+ * tela de sempre (a emissão do GLB de dia, a área de trabalho azul à noite).
+ */
+export const MONITOR_WALLPAPERS = ["floresta", "galaxia", "abstrato", "escuro", "jogo"] as const;
+
+export type MonitorWallpaper = (typeof MONITOR_WALLPAPERS)[number];
+
+/**
  * Superfície gravada num extra (`superficie`). Sem o campo, vale a da
  * categoria (`EXTRA_SURFACES` de `edit.ts`).
  */

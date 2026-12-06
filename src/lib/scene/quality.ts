@@ -57,6 +57,8 @@ export interface QualitySettings {
   glass: boolean;
   /** Decalques aditivos de brilho (a luz colorida do quarto); a Baixa fica só com a tinta das luzes. */
   glowDecals: boolean;
+  /** Largura, em pixels, da textura do papel de parede numa tela 16:9 (`wallpaperTextureSize`). */
+  wallpaperResolution: number;
 }
 
 /**
@@ -73,6 +75,7 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
     dpr: [1, 2],
     glass: true,
     glowDecals: true,
+    wallpaperResolution: 1024,
   },
   medium: {
     composer: { multisampling: 2, ambientOcclusion: false, bloomLevels: 5 },
@@ -81,6 +84,7 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
     dpr: [1, 1.75],
     glass: true,
     glowDecals: true,
+    wallpaperResolution: 768,
   },
   low: {
     composer: null,
@@ -89,6 +93,7 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
     dpr: [1, 1.5],
     glass: false,
     glowDecals: false,
+    wallpaperResolution: 384,
   },
 };
 

@@ -1008,3 +1008,48 @@ describe("versão 3: fitas de LED (fitas)", () => {
     expect(expectError({ ...v2, versao: 1 })).toBe('chave desconhecida: "fitas"');
   });
 });
+
+describe("versão 3: papel de parede do monitor (papel_de_parede)", () => {
+  const v3 = (itens: unknown[]) => ({ ...createEmptyScene(), itens });
+
+  it("o papel é opcional: um dos cinco temas", () => {
+    expectTypeOf<
+      Extract<SceneItem, { slot: "monitor" }>["papel_de_parede"]
+    >().toEqualTypeOf<"floresta" | "galaxia" | "abstrato" | "escuro" | "jogo" | undefined>();
+  });
+
+  it("cada monitor com o seu papel vai e volta igual; sem o campo, a cena não ganha um padrão", () => {
+    const input = v3([
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", papel_de_parede: "floresta" },
+      { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato", suporte: "braco", papel_de_parede: "galaxia" },
+    ]);
+    const scene = expectScene(input);
+    expect(scene).toEqual(input);
+    expect(SceneSchema.parse(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+
+    const plain = expectScene(v3([{ slot: "monitor", produto_id: "monitor-a" }]));
+    expect(Object.hasOwn(plain.itens[0]!, "papel_de_parede")).toBe(false);
+  });
+
+  it.each(["Floresta", "galáxia", "neve", "", null, 1])("recusa o papel %j em pt-BR", (papel) => {
+    expect(expectError(v3([{ slot: "monitor", produto_id: "monitor", papel_de_parede: papel }]))).toBe(
+      "itens[0].papel_de_parede: papel de parede inválido: use floresta, galaxia, abstrato, escuro ou jogo",
+    );
+  });
+
+  it("as versões 1 e 2 migram sem o campo, e não o aceitam", () => {
+    const v2 = {
+      ...createEmptyScene(),
+      versao: 2,
+      itens: [{ slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" }],
+    };
+    const migrated = expectScene(v2);
+    expect(migrated.itens).toEqual([{ slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" }]);
+    expect(Object.hasOwn(migrated.itens[0]!, "papel_de_parede")).toBe(false);
+    const v1 = { ...createEmptyScene(), versao: 1, itens: [{ slot: "monitor", produto_id: "monitor-a", quantidade: 2 }] };
+    expect(expectScene(v1).itens.every((item) => !Object.hasOwn(item, "papel_de_parede"))).toBe(true);
+
+    const withField = { ...v2, itens: [{ ...v2.itens[0], papel_de_parede: "floresta" }] };
+    expect(expectError(withField)).toMatch(/papel_de_parede/);
+  });
+});

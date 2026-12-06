@@ -20,6 +20,7 @@ import { Desk } from "./Desk";
 import { FixedCamera } from "./FixedCamera";
 import { SceneItems } from "./items/SceneItems";
 import { preloadModels } from "./models/gltf";
+import { WallpaperResolutionContext } from "./models/useScreenWallpaper";
 import { ReadyProbe } from "./ReadyProbe";
 import { Room } from "./Room";
 import { applyBloom, SceneComposerContext, SceneEffects } from "./SceneEffects";
@@ -155,7 +156,9 @@ export function SceneCanvas({
         )}
         <Room model={roomModel} wallColor={scene.quarto.cor_parede} />
         <Desk layout={deskLayout} model={deskModel} frameColor={scene.mesa.cor} />
-        <SceneItems items={items} onSelect={onItemSelect} />
+        <WallpaperResolutionContext value={quality.wallpaperResolution}>
+          <SceneItems items={items} onSelect={onItemSelect} />
+        </WallpaperResolutionContext>
         <SceneLedStrips strips={ledStrips.items} />
         <SceneEffects settings={quality.composer} composerRef={composerRef} bloomRef={bloomRef} />
         <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>

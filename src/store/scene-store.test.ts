@@ -454,3 +454,26 @@ describe("store da cena: fitas de LED", () => {
     expect(listener).toHaveBeenCalledTimes(4);
   });
 });
+
+describe("store da cena: papel de parede das telas", () => {
+  it("põe o papel em cada monitor, volta ao padrão e, sem efeito, não avisa ninguém", () => {
+    const at = (produto_id: string, orientacao: "paisagem" | "retrato") =>
+      ({ slot: "monitor", produto_id, orientacao }) as const;
+    const store = createSceneStore({ ...createEmptyScene(), itens: [at("monitor-a", "paisagem"), at("monitor-b", "retrato")] });
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.getState().setMonitorWallpaper(0, "floresta");
+    store.getState().setMonitorWallpaper(1, "galaxia");
+    expect(store.getState().scene.itens).toEqual([
+      { ...at("monitor-a", "paisagem"), papel_de_parede: "floresta" },
+      { ...at("monitor-b", "retrato"), papel_de_parede: "galaxia" },
+    ]);
+    expect(listener).toHaveBeenCalledTimes(2);
+    store.getState().setMonitorWallpaper(1, "galaxia");
+    expect(listener).toHaveBeenCalledTimes(2);
+    store.getState().setMonitorWallpaper(0, null);
+    expect(store.getState().scene.itens[0]).toEqual(at("monitor-a", "paisagem"));
+    const { scene } = store.getState();
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+  });
+});

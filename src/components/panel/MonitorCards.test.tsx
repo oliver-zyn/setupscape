@@ -218,3 +218,42 @@ describe("suporte do monitor (T82)", () => {
     expect(two).toMatch(new RegExp(`<p id="${hint}"[^>]*>Vale para os dois monitores\.</p>`));
   });
 });
+
+describe("tela do monitor (T88)", () => {
+  /** Os grupos de rádio da tela, cada um com o nome para o leitor e o valor marcado. */
+  function screenGroups(html: string): { name: string; checked: string[]; group: string }[] {
+    return [...html.matchAll(/<fieldset\b[\s\S]*?<\/fieldset>/g)]
+      .map(([group]) => group)
+      .filter((group) => group.includes(">Tela<"))
+      .map((group) => ({
+        group,
+        name: /Tela<span class="visually-hidden">([^<]+)<\/span>/.exec(group)?.[1] ?? "",
+        checked: [...group.matchAll(/<input [^>]*>/g)]
+          .map(([tag]) => tag)
+          .filter((tag) => tag.includes(" checked"))
+          .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? ""),
+      }));
+  }
+
+  it("um monitor: o grupo \"Tela do monitor\" com Padrão e os cinco temas, miniaturas decorativas", () => {
+    const [screen, ...rest] = screenGroups(render("desk_120", at("m27")));
+    expect(rest).toHaveLength(0);
+    expect(screen?.name).toBe(" do monitor");
+    expect(screen?.checked).toEqual(["padrao"]);
+    for (const label of ["Padrão", "Floresta", "Galáxia", "Abstrato", "Escuro", "Jogo"]) {
+      expect(screen?.group).toContain(`aria-hidden="true"></canvas>${label}</label>`);
+    }
+  });
+
+  it("dois monitores: um grupo por cartão, cada um com o seu papel marcado", () => {
+    const html = render(
+      "desk_160",
+      { ...at("m27"), papel_de_parede: "floresta" } as SceneItem,
+      { ...at("m27", "retrato"), papel_de_parede: "galaxia" } as SceneItem,
+    );
+    expect(screenGroups(html).map(({ name, checked }) => [name, checked])).toEqual([
+      [" do monitor 1", ["floresta"]],
+      [" do monitor 2", ["galaxia"]],
+    ]);
+  });
+});

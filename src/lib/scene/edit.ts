@@ -18,10 +18,12 @@ import {
 import {
   MONITOR_ORIENTATIONS,
   MONITOR_STANDS,
+  MONITOR_WALLPAPERS,
   PC_MAX_STORAGE_DRIVES,
   SLOTS,
   type MonitorOrientation,
   type MonitorStand,
+  type MonitorWallpaper,
   type SlotId,
 } from "./slots";
 
@@ -103,8 +105,8 @@ export function placementOf(categoria: CategoryId): CategoryPlacement {
  * Põe o produto no slot, no lugar do anterior. Trocar o produto apaga a cor
  * escolhida (volta à cor do produto) e, no teclado, o formato (volta ao
  * "Auto" da peça nova); o PC mantém as peças do `config`. No monitor, troca o
- * principal (o segundo fica) e mantém a orientação e o suporte dele. O mesmo
- * produto de novo não muda nada.
+ * principal (o segundo fica) e mantém a orientação, o suporte e o papel de
+ * parede dele. O mesmo produto de novo não muda nada.
  */
 export function setSlotItem(scene: Scene, slot: MainSlotId, produtoId: string): Scene {
   checkOneOf(slot, MAIN_SLOT_IDS, "slot inválido");
@@ -385,7 +387,8 @@ export function setMonitorProduct(
 
 /**
  * O segundo monitor entra logo depois do principal, como uma cópia dele em
- * paisagem, no mesmo suporte (no braço, o principal e ele dividem o duplo).
+ * paisagem, no mesmo suporte (no braço, o principal e ele dividem o duplo) e
+ * com o mesmo papel de parede (o par começa combinando; cada um troca o seu).
  * Com dois, não muda nada.
  */
 export function addSecondMonitor(scene: Scene): Scene {
@@ -402,6 +405,7 @@ export function addSecondMonitor(scene: Scene): Scene {
     produto_id: first.produto_id,
     orientacao: "paisagem",
     ...standOf(first),
+    ...wallpaperOf(first),
   };
   const at = scene.itens.indexOf(first) + 1;
   return { ...scene, itens: [...scene.itens.slice(0, at), second, ...scene.itens.slice(at)] };
@@ -452,6 +456,33 @@ export function setMonitorStand(scene: Scene, suporte: MonitorStand): Scene {
       return suporte === "pe" ? next : { ...next, suporte };
     }),
   };
+}
+
+/**
+ * O papel de parede do monitor `index`; `null` tira o campo e a tela volta à
+ * de sempre (a cena fica igual à de antes do papel).
+ */
+export function setMonitorWallpaper(
+  scene: Scene,
+  index: MonitorIndex,
+  papel: MonitorWallpaper | null,
+): Scene {
+  if (papel !== null) checkOneOf(papel, MONITOR_WALLPAPERS, "papel de parede inválido");
+  const monitor = monitorAt(scene, index);
+  if (!monitor) {
+    throw new SceneEditError("escolha o monitor antes do papel de parede");
+  }
+  if ((monitor.papel_de_parede ?? null) === papel) {
+    return scene;
+  }
+  const next: MonitorItem = { ...monitor };
+  delete next.papel_de_parede;
+  return replaceItem(scene, monitor, papel === null ? next : { ...next, papel_de_parede: papel });
+}
+
+/** O papel de parede do monitor para copiar num item novo: só o campo que existe. */
+function wallpaperOf(monitor: MonitorItem): Pick<MonitorItem, "papel_de_parede"> {
+  return monitor.papel_de_parede === undefined ? {} : { papel_de_parede: monitor.papel_de_parede };
 }
 
 /** O suporte do monitor para copiar num item novo: só o campo que existe. */
@@ -542,7 +573,13 @@ function newMainItem(
       };
     case "monitor":
       return previous?.slot === "monitor"
-        ? { slot, produto_id: produtoId, orientacao: previous.orientacao, ...standOf(previous) }
+        ? {
+            slot,
+            produto_id: produtoId,
+            orientacao: previous.orientacao,
+            ...standOf(previous),
+            ...wallpaperOf(previous),
+          }
         : { slot, produto_id: produtoId, orientacao: "paisagem" };
     default:
       return { slot, produto_id: produtoId };

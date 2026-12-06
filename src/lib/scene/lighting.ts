@@ -5,6 +5,7 @@ import {
   sharedScreenGlow,
   type ScreenGlow,
 } from "./screen-glow";
+import { isWallpaperMaterial } from "./screen-wallpaper";
 
 /**
  * Luz da cena: "dia" ou "noite". É preferência de quem olha (fica no
@@ -478,6 +479,28 @@ export function applyEmissive(material: EmissiveMaterial, setting: LightSetting)
 }
 
 /**
+ * Força da emissão da tela com papel de parede de dia e à noite. A emissão é
+ * branca (as cores são as do papel) e o ponto mais claro do papel
+ * (`WALLPAPER_MAX_LUMINANCE`) fica abaixo do limiar do bloom de dia e mal
+ * encosta nele à noite.
+ */
+export const WALLPAPER_INTENSITY = { day: 0.9, night: 2.2 } as const;
+
+/**
+ * A emissão da tela com papel a partir da emissão da tela padrão: na mesma
+ * altura da troca entre o dia e a noite, entre as duas forças do papel.
+ */
+export function wallpaperEmissive(screen: LightSetting): LightSetting {
+  const day = LIGHTING_PRESETS.day.emissive.screen.intensity;
+  const night = LIGHTING_PRESETS.night.emissive.screen.intensity;
+  const progress = MathUtils.clamp((screen.intensity - day) / (night - day), 0, 1);
+  return {
+    color: "#ffffff",
+    intensity: MathUtils.lerp(WALLPAPER_INTENSITY.day, WALLPAPER_INTENSITY.night, progress),
+  };
+}
+
+/**
  * Centro, no mundo, das malhas de cada tipo que acende; ausente se não há
  * nenhuma. Os vetores são reaproveitados de um quadro para o outro.
  */
@@ -577,11 +600,12 @@ function visitMaterial(state: GlowSyncState, mesh: Mesh, material: Material) {
   if (!preset || !kind || !isEmissiveMaterial(material)) {
     return;
   }
-  if (kind === "screen") {
+  const wallpaper = isWallpaperMaterial(material);
+  if (kind === "screen" && !wallpaper) {
     attachScreenGlow(mesh.geometry, material, state.screenGlow);
   }
   if (state.applied.get(material) !== preset) {
-    applyEmissive(material, preset.emissive[kind]);
+    applyEmissive(material, wallpaper ? wallpaperEmissive(preset.emissive.screen) : preset.emissive[kind]);
     state.applied.set(material, preset);
   }
   state.totals[kind].add(worldCenterOf(mesh, state.scratch));

@@ -6,7 +6,7 @@ import * as edit from "@/lib/scene/edit";
 import type { LedStripPlace } from "@/lib/scene/led-strips";
 import { allowsPortrait, type MonitorIndex } from "@/lib/scene/monitors";
 import type { Scene } from "@/lib/scene/schema";
-import type { MonitorOrientation, MonitorStand, SlotGroupId } from "@/lib/scene/slots";
+import type { MonitorOrientation, MonitorStand, MonitorWallpaper, SlotGroupId } from "@/lib/scene/slots";
 
 export interface SceneStoreState {
   /** A cena em edição: única fonte de verdade para renderizar e salvar. */
@@ -56,6 +56,8 @@ export interface SceneStoreActions {
   setMonitorOrientation(index: MonitorIndex, orientacao: MonitorOrientation): void;
   /** Pé ou braço, para todos os monitores; o segundo que chegar depois herda. */
   setMonitorStand(suporte: MonitorStand): void;
+  /** Papel de parede da tela do monitor `index`; `null` volta à tela padrão. */
+  setMonitorWallpaper(index: MonitorIndex, papel: MonitorWallpaper | null): void;
   /** Outro tamanho do tapete, com a cor escolhida mantida. */
   setDeskmatSize(product: PublicProduct): void;
   /** Formato do teclado; `null` volta ao "Auto" (o que o catálogo inferiu). */
@@ -137,6 +139,8 @@ export function createSceneStore(
       setMonitorOrientation: (index, orientacao) =>
         change((scene) => edit.setMonitorOrientation(scene, index, orientacao)),
       setMonitorStand: (suporte) => change((scene) => edit.setMonitorStand(scene, suporte)),
+      setMonitorWallpaper: (index, papel) =>
+        change((scene) => edit.setMonitorWallpaper(scene, index, papel)),
       setDeskmatSize: (product) =>
         changeWith(product, (scene) => edit.setDeskmatSize(scene, product.id)),
       setKeyboardFormat: (formato) => change((scene) => edit.setKeyboardFormat(scene, formato)),

@@ -10,6 +10,7 @@ import { cardParts } from "@/lib/share-card/card-parts";
 import { DESK_ANCHORS, ROOM } from "./anchors";
 import { assembleScene, monitorsFit, shownMonitors, sizeOf, type AssembledItem } from "./assembly";
 import { MONITOR_GAP, monitorStandWidth } from "./assembly-monitors";
+import { MONITOR_ARM_PRODUCT_IDS } from "./monitor-arm";
 import { MONITOR_PANEL } from "./assembly-body";
 import { DESK_MODEL_IDS, type DeskModelId } from "./desks";
 import { addSecondMonitor, setDeskModel, setMonitorOrientation } from "./edit";
@@ -319,5 +320,45 @@ describe("lista de peças e card", () => {
       ["Marca m27", 1],
       ["Marca m27 (retrato)", 1],
     ]);
+  });
+});
+
+describe("papel de parede nas telas (T88)", () => {
+  const dressed = (produto_id: string, orientacao: MonitorOrientation, papel_de_parede: "floresta" | "galaxia", suporte?: "braco"): SceneItem => ({
+    slot: "monitor",
+    produto_id,
+    orientacao,
+    papel_de_parede,
+    ...(suporte ? { suporte } : {}),
+  });
+
+  it("cada tela leva o seu papel na proporção da família; sem papel, o corpo não ganha o campo", () => {
+    const [ultrawide, portrait] = monitorsOf(
+      sceneOn("desk_l", dressed("m34c", "paisagem", "floresta"), dressed("m24", "retrato", "galaxia")),
+    );
+    expect(ultrawide?.body).toMatchObject({ kind: "model", wallpaper: { theme: "floresta" } });
+    expect(ultrawide?.body.kind === "model" && ultrawide.body.wallpaper?.aspect).toBeCloseTo(21 / 9);
+    expect(portrait?.body).toMatchObject({ kind: "model", portrait: true, wallpaper: { theme: "galaxia" } });
+    expect(portrait?.body.kind === "model" && portrait.body.wallpaper?.aspect).toBeCloseTo(16 / 9);
+
+    const [plain] = monitorsOf(sceneOn("desk_l", monitor("m49s")));
+    expect(plain?.body.kind).toBe("model");
+    expect(Object.hasOwn(plain!.body, "wallpaper")).toBe(false);
+  });
+
+  it("no braço e na caixa genérica: o braço mantém o papel; a caixa fica sem ele", () => {
+    const arm = monitorProduct(MONITOR_ARM_PRODUCT_IDS.single, undefined, "monitor_arm_single");
+    const withArm = (id: string) => (id === arm.id ? { ...arm, categoria: "monitor_arm" } as PublicProduct : lookup(id));
+    const armedScene = sceneOn("desk_l", dressed("m27", "retrato", "floresta", "braco"));
+    const [armed] = assembleScene(armedScene, withArm, MANIFEST).items.filter((item) => item.slot === "monitor");
+    expect(armed?.body.kind === "model" && armed.body.parts.part_stand).toBe(false);
+    expect(armed?.body).toMatchObject({ portrait: true, wallpaper: { theme: "floresta" } });
+
+    const [superwide] = monitorsOf(sceneOn("desk_l", dressed("m49s", "paisagem", "galaxia")));
+    expect(superwide?.body.kind === "model" && superwide.body.wallpaper?.aspect).toBeCloseTo(32 / 9);
+
+    const [box] = monitorsOf(sceneOn("desk_l", dressed("m27", "paisagem", "floresta")), null);
+    expect(box?.body.kind).toBe("box");
+    expect(Object.hasOwn(box!.body, "wallpaper")).toBe(false);
   });
 });

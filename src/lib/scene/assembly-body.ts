@@ -14,7 +14,7 @@ import {
 import { resolveModel, scaleOnBase } from "@/lib/models/substitute";
 import type { SlotAnchor, Vec3 } from "./anchors";
 import type { Scene, SceneItem } from "./schema";
-import type { SlotId } from "./slots";
+import type { MonitorWallpaper, SlotId } from "./slots";
 
 /** Peça já carregada pelo id; `undefined` enquanto não chega do catálogo. */
 export type ProductLookup = (produtoId: string) => PublicProduct | undefined;
@@ -51,6 +51,14 @@ export interface ModelBody {
   portrait: boolean;
   /** Modelo articulado (o braço do monitor): a pose das juntas e a caixa que ela ocupa. */
   pose?: ModelPose;
+  /** Monitor com papel de parede: o tema e a proporção da tela em paisagem. Sem ele, a tela padrão. */
+  wallpaper?: ScreenWallpaper;
+}
+
+/** O papel de parede de uma tela: o tema e a proporção dela (`screenAspectOf`). */
+export interface ScreenWallpaper {
+  theme: MonitorWallpaper;
+  aspect: number;
 }
 
 /** Pose de um modelo articulado, aplicada na instância pelos nomes dos nós. */

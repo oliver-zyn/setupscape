@@ -21,6 +21,7 @@ import {
   setMonitorOrientation,
   setMonitorProduct,
   setMonitorStand,
+  setMonitorWallpaper,
   setDeskmatSize,
   setPcPart,
   setRoomLightColor,
@@ -956,5 +957,55 @@ describe("fitas de LED", () => {
     expect(() => setLedStripColor(frozen({ ...createEmptyScene(), fitas: { mesa: false } }), "#ff4fa8")).toThrow(
       SceneEditError,
     );
+  });
+});
+
+describe("papel de parede do monitor (T88)", () => {
+  const twoMonitors = () =>
+    sceneWith([
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
+      { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato" },
+    ]);
+
+  it("cada monitor guarda o seu; \"Padrão\" (null) tira o campo e a cena volta a ser a antiga", () => {
+    const before = twoMonitors();
+    const forest = expectValid(setMonitorWallpaper(before, 0, "floresta"));
+    const both = expectValid(setMonitorWallpaper(forest, 1, "galaxia"));
+    expect(both.itens).toEqual([
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", papel_de_parede: "floresta" },
+      { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato", papel_de_parede: "galaxia" },
+    ]);
+    const back = expectValid(setMonitorWallpaper(setMonitorWallpaper(both, 0, null), 1, null));
+    expect(back).toEqual(before);
+    expect(back.itens.some((item) => "papel_de_parede" in item)).toBe(false);
+  });
+
+  it("repetir o papel não muda nada; sem o monitor ou com tema inválido, avisa", () => {
+    const before = twoMonitors();
+    expect(setMonitorWallpaper(before, 0, null)).toBe(before);
+    const dark = setMonitorWallpaper(before, 0, "escuro");
+    expect(setMonitorWallpaper(dark, 0, "escuro")).toBe(dark);
+    expect(() => setMonitorWallpaper(sceneWith([]), 0, "jogo")).toThrow(SceneEditError);
+    expect(() => setMonitorWallpaper(dark, 0, "neve" as never)).toThrow(SceneEditError);
+  });
+
+  it("trocar a peça mantém o papel; o segundo monitor começa com o papel do primeiro", () => {
+    const single = setMonitorWallpaper(
+      sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" }]),
+      0,
+      "jogo",
+    );
+    expect(setMonitorProduct(single, 0, "monitor-c").itens).toEqual([
+      { slot: "monitor", produto_id: "monitor-c", orientacao: "retrato", papel_de_parede: "jogo" },
+    ]);
+    expect(setSlotItem(single, "monitor", "monitor-d").itens).toEqual([
+      { slot: "monitor", produto_id: "monitor-d", orientacao: "retrato", papel_de_parede: "jogo" },
+    ]);
+    expect(expectValid(addSecondMonitor(single)).itens).toEqual([
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "retrato", papel_de_parede: "jogo" },
+      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", papel_de_parede: "jogo" },
+    ]);
+    const plain = addSecondMonitor(sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }]));
+    expect(plain.itens.some((item) => "papel_de_parede" in item)).toBe(false);
   });
 });

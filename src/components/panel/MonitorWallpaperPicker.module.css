@@ -1,0 +1,84 @@
+/*
+ * Papel de parede da tela: uma grade de opções com miniatura e nome. O
+ * rádio nativo fica transparente sobre a opção inteira: é nele que o clique,
+ * o foco e as setas caem; o anel de foco aparece na opção.
+ */
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-xs);
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
+  color: var(--color-text);
+  font-size: var(--text-meta);
+  font-weight: 500;
+  line-height: var(--leading-tight);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+@media (hover: hover) {
+  .choice:hover {
+    background: var(--color-press);
+  }
+}
+
+.choice:active {
+  background: var(--color-press);
+}
+
+/* Escolhida: na superfície elevada, com o texto e um contorno no acento. */
+.choice:has(input:checked) {
+  background: var(--color-raised);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.choice:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.thumbnail {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-segment);
+  outline: 1px solid var(--color-line);
+  outline-offset: -1px;
+}
+
+@media (forced-colors: active) {
+  .choice {
+    border: 1px solid ButtonText;
+  }
+
+  .choice:has(input:checked) {
+    border-color: Highlight;
+    outline: 1px solid Highlight;
+  }
+}

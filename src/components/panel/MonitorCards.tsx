@@ -18,6 +18,7 @@ import { ChoiceCard } from "./ChoiceCard";
 import { useMonitorFit, useSecondMonitorHidden } from "./monitor-fit";
 import { MonitorOrientationPicker } from "./MonitorOrientationPicker";
 import { MonitorStandPicker } from "./MonitorStandPicker";
+import { MonitorWallpaperPicker } from "./MonitorWallpaperPicker";
 import panel from "./panel.module.css";
 
 interface MonitorCardsProps {
@@ -40,8 +41,9 @@ type FocusTarget = "second" | "add";
 
 /**
  * O monitor principal e, com ele, "Adicionar segundo monitor"; com dois, os
- * cartões "Monitor 1" e "Monitor 2". Cada um escolhe a peça e a orientação;
- * o suporte (pé ou braço) fica no primeiro cartão e vale para os dois.
+ * cartões "Monitor 1" e "Monitor 2". Cada um escolhe a peça, a orientação e
+ * o papel de parede da tela; o suporte (pé ou braço) fica no primeiro cartão
+ * e vale para os dois.
  * As edições que deixariam um monitor fora do tampo ficam bloqueadas com o
  * motivo. Um par que já chega sem caber (a mesa trocada ou um link antigo)
  * fica na cena só com o principal, e o cartão "Monitor 2" avisa.
@@ -145,6 +147,7 @@ function MonitorCard({
   const setMonitor = useSceneStore((state) => state.setMonitor);
   const removeMonitor = useSceneStore((state) => state.removeMonitor);
   const setOrientation = useSceneStore((state) => state.setMonitorOrientation);
+  const setWallpaper = useSceneStore((state) => state.setMonitorWallpaper);
   const { fits } = useMonitorFit();
   // Com um monitor só, o cartão tem o nome do grupo ("Monitor") e o título fica para leitores de tela.
   const label = paired ? `Monitor ${index + 1}` : "Monitor";
@@ -190,6 +193,13 @@ function MonitorCard({
           value={item.orientacao}
           blocked={blockedOrientations(item)}
           onChange={(orientacao) => setOrientation(index, orientacao)}
+        />
+      )}
+      {item && (
+        <MonitorWallpaperPicker
+          monitorLabel={label}
+          value={item.papel_de_parede}
+          onChange={(papel) => setWallpaper(index, papel)}
         />
       )}
       {children}

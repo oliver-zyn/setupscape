@@ -6,6 +6,7 @@ import {
   MAX_SCENE_ITEMS,
   MONITOR_ORIENTATIONS,
   MONITOR_STANDS,
+  MONITOR_WALLPAPERS,
   PC_MAX_STORAGE_DRIVES,
   SCENE_SLOT_LIMITS,
   SCENE_SURFACES,
@@ -118,6 +119,9 @@ const MonitorItemV2Schema = z.strictObject({
 const MonitorItemSchema = MonitorItemV2Schema.extend({
   suporte: z
     .enum(MONITOR_STANDS, `suporte inválido: use ${orList(MONITOR_STANDS)}`)
+    .optional(),
+  papel_de_parede: z
+    .enum(MONITOR_WALLPAPERS, `papel de parede inválido: use ${orList(MONITOR_WALLPAPERS)}`)
     .optional(),
 });
 
