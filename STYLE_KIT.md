@@ -53,6 +53,8 @@ Minimalista e estilizado, formas simples, cores sólidas, sem texturas e sem det
 | Quarto (paredes, chão, janela) | 3.000 |
 | Planta | 1.500 |
 | Pôster | 500 |
+| Fita de LED (`led_strip`, rodada 3b) | 300 |
+| Barra de luz do monitor (`monitor_light_bar`, rodada 3b) | 500 |
 
 Cena inteira abaixo de ~100 mil triângulos. Tamanho do GLB: idealmente abaixo de 150 KB cada, com compressão meshopt ou Draco quando disponível.
 
@@ -124,6 +126,8 @@ Telas, RGB e LEDs brilham no site (mais à noite) e alimentam o bloom. Para isso
 | `emissive_screen` | tela do monitor (a face da tela inteira) | #b8c4ff (azul claro suave) |
 | `emissive_rgb` | faixas RGB e anéis das ventoinhas do gabinete; acento da GPU, se houver | #3d5afe (acento da paleta) |
 | `emissive_led` | lâmpada ou LED da luminária | #fff1d6 (branco quente) |
+| `emissive_strip` | lente da fita de LED (rodada 3b) | #fff1d6 (branco quente) |
+| `emissive_bar` | face de luz da barra do monitor (rodada 3b) | #fff1d6 (branco quente) |
 
 - No Blender: Principled BSDF com cor base escura (#0b0c0f na tela) e `Emission Color` na cor padrão acima, com `Emission Strength` 1,0. O exportador grava o `emissiveFactor`. Não use força acima de 1: o site controla a intensidade (`emissiveIntensity`) por dia/noite e pelo nível de qualidade.
 - O site acha esses materiais pelo nome (prefixo `emissive_`) e pode trocar a cor de emissão (por exemplo a cor do RGB) e a intensidade. O nome não pode mudar na exportação nem ser compartilhado com outra parte.
@@ -310,3 +314,61 @@ Ponto VESA dos monitores, medido nos GLBs pelo `monitor_arm.py` (sistema do site
 | `monitor_superwide_curved` | (0, 0,2857, -0,030) | 0,2857 | 0,3615 |
 
 Nos curvos o raio mede -0,0298 (o gomo do centro é uma corda, 0,2 mm para dentro do arco): use -0,030 em todos.
+
+## Rodada 3b: fita de LED e barra de luz do monitor
+
+Dois modelos genéricos (sem marca, sem copiar produto real), de um script só, `tools/blender/light_fixtures.py`: `--kind led_strip` (padrão) gera o `led_strip` e `--kind monitor_light_bar` gera o `monitor_light_bar`. Cada tipo é um modelo-base, com categoria própria no manifesto: `led_strip` e `monitor_light_bar` (as duas estão em `MODEL_CATEGORIES` de `src/lib/models/contract.ts`; sem elas o site recusa o manifesto inteiro). Nenhuma variante publicada: um `--id` com outra medida gera uma e a registra em `tools/blender/variants.json`. Regerar com os mesmos parâmetros dá os mesmos bytes.
+
+| Id | Categoria | Triângulos (orçamento) | GLB | `dimensions_m` (x × y × z no site) | `scale_axes` | Objeto e materiais |
+| --- | --- | --- | --- | --- | --- | --- |
+| `led_strip` | `led_strip` | 48 (300) | 3,1 KB | 1,00 × 0,006 × 0,012 | `["x"]` | `led_strip_body`: perfil `paint_main`, tampas `led_strip_cap` (cinza neutro), lente `emissive_strip` |
+| `monitor_light_bar` | `monitor_light_bar` | 304 (500) | 4,7 KB | 0,45 × 0,073 × 0,043 | `["x"]` | `monitor_light_bar_body`: barra e grampo `paint_main`, tampas e articulação `monitor_light_bar_trim` (cinza neutro), face de luz `emissive_bar` |
+
+Sem `part_*` e sem `socket_*`; `params.color` verdadeiro. O `paint_main` sai em corpo claro (#f1f1f1), como nas outras peças.
+
+### Fita de LED (`led_strip`)
+
+- **Forma.** Perfil de alumínio em U de 12 mm de largura por 6 mm de altura, 1,00 m ao longo de X, com uma tampa de 3 mm em cada ponta (dentro do 1,00 m). A lente, levemente abaulada, vai de uma parede à outra (9,6 mm) e fica 0,5 mm recolhida na boca do canal.
+- **Origem e direção da luz.** Origem no centro da face de fixação, a face plana de trás que cola na superfície. No GLB essa face fica em cima (y = 0 no site) e o corpo pendura embaixo dela (y de -0,006 a 0); a lente aponta para baixo (-Y no site). A largura corre em Z (de -0,006 a +0,006).
+- **Como o site posiciona.** O modelo foi pensado para o site só girar e esticar:
+
+  | Lugar | Origem do modelo (sistema do site) | Giro | Luz |
+  | --- | --- | --- | --- |
+  | Sob o tampo | na face de baixo do tampo (y = 0,72 nas mesas do contrato: tampo de 0,03 m a 0,75), perto da borda de trás ou da frente | nenhum | para o chão (-Y) |
+  | Atrás do monitor | colada na traseira da carcaça (z do ponto VESA: -0,030 relativo à origem do monitor; a profundidade não escala), acima do topo do pescoço (0,04 m acima do centro do painel) | `rotation.x = +π/2` | para a parede (-Z); a face de fixação vira para +Z, contra a carcaça |
+  | Borda da prateleira | na face de baixo da prateleira, junto da borda da frente | nenhum | para baixo (-Y) |
+
+- **Comprimento.** O comprimento-base é 1,00 m e o site estica só em X: `scale.x` = comprimento em metros (de 0,2 a 2,0). A seção (12 × 6 mm) não muda; só as tampas engordam junto (3 mm × escala: 1,5 mm numa fita de 0,5 m, 4,8 mm numa de 1,6 m), o que quase não aparece. Atrás do `monitor_27_flat` cabe até ~0,46 m (a parte plana da carcaça; 0,78 da largura do painel menos o chanfro de 1 cm de cada lado).
+- **Emissivo próprio.** A lente usa `emissive_strip` (cor base escura #0b0c0f, emissão #fff1d6, força 1), separado do `emissive_led` da luminária: a fita tem cor própria e não entra no centro da luz de brilho da luminária. A cor final e a intensidade vêm do site, que ainda precisa de um tipo de brilho para esse nome (`GlowKind` em `src/lib/scene/lighting.ts`).
+- **Prévias** (em `tools/blender/previews/`): `led_strip.png` (inteira e a ponta de perto, virada com a lente para cima) e `led_strip_context.png` (sob um tampo genérico de 1,20 × 0,60 m, 5 cm à frente da borda de trás, esticada a 1,05, de dia e de noite; atrás do `monitor_27_flat`, 0,08 m acima do centro do painel, esticada a 0,42 e girada +90° em X, com a parede 0,17 m atrás, de noite).
+
+### Barra de luz do monitor (`monitor_light_bar`)
+
+- **Forma.** Barra de 0,45 m ao longo de X e Ø 25 mm, com tampas de 6 mm nas pontas e, na frente-embaixo, uma face plana de luz (`emissive_bar`) de 0,438 × 0,014 m. No meio, embaixo, um grampo de 0,05 m de largura (x de -0,025 a +0,025): sela de 6 mm sobre a borda do monitor, lábio curto na frente da moldura e contrapeso que desce atrás do painel, ligado à barra por uma articulação.
+- **Origem.** No ponto de apoio: o centro da borda de cima do monitor, no meio da espessura, na face de cima. A face de baixo da sela fica em y = 0 e encosta no topo do painel. Posições no sistema do site, relativas à origem:
+
+  | Peça | Onde |
+  | --- | --- |
+  | Eixo da barra | y = 0,021, z = +0,0105 (acima e um pouco à frente: 0,5 mm à frente da face de dentro do lábio); topo da barra em y = 0,0335 |
+  | Face de luz | centro (0, 0,0125, 0,0164); normal (0, -0,819, 0,574): para baixo, inclinada 35° da vertical para a frente (+Z) |
+  | Sela | y de 0 a 0,006; z de +0,013 a -0,020 |
+  | Lábio | 3 mm de espessura, face de dentro em z = +0,010, desce até y = -0,006 (só sobre a moldura de 8,5 mm, sem cobrir a tela) |
+  | Contrapeso | 10 mm de espessura, face de dentro em z = -0,010 e de fora em -0,020, desce até y = -0,040 |
+
+- **Espessura aceita e folga.** A abertura do grampo (da face de dentro do lábio à do contrapeso) é 0,020 m. Todos os monitores do manifesto têm 18 mm na borda de cima (só o painel; a carcaça começa mais abaixo e a profundidade não escala), então sobra 1 mm de cada lado. O grampo publicado abraça essa borda em vez de abrir para 30 mm: com 30 mm, o lábio ou o contrapeso ficariam soltos, a 6 ou 12 mm do painel. Monitor mais grosso, até 30 mm: gere uma variante com `--grip` (a abertura, de 0,012 a 0,032 m), por exemplo `-- --kind monitor_light_bar --id monitor_light_bar_thick --grip 0.032` (30 mm com 1 mm de folga); a barra acompanha o lábio.
+- **Ponto de apoio dos monitores**, medido nos GLBs pelo `light_fixtures.py` (sistema do site: origem do monitor no centro da base, escala 1, paisagem):
+
+  | Monitor | Ponto de apoio (x, y, z) | Borda de cima | Carcaça começa abaixo do topo |
+  | --- | --- | --- | --- |
+  | `monitor_27_flat` | (0, 0,4657, 0,007) | 0,018 | 0,0613 |
+  | `monitor_27_curved` | (0, 0,4657, 0,007) | 0,018 | 0,0613 |
+  | `monitor_ultrawide_flat` | (0, 0,4630, 0,007) | 0,018 | 0,0608 |
+  | `monitor_ultrawide_curved` | (0, 0,4630, 0,0073) | 0,018 | 0,0609 |
+  | `monitor_superwide_curved` | (0, 0,4665, 0,0071) | 0,018 | 0,0615 |
+
+  O y é `lift` + `panel_h` e acompanha a escala y do catálogo (y × escala y); x e z não mudam. Nos curvos o z mede até 0,0073 (o gomo do centro é uma corda): use 0,007 em todos (a folga do lábio fica em 0,7 mm). Com o monitor em braço vale o mesmo ponto no sistema do monitor. Em retrato (só os planos 16:9), o ponto é o centro da borda que fica em cima, a lateral do painel, na mesma profundidade (z = 0,007); a carcaça começa 0,068 m para dentro dessa borda no `monitor_27_flat` (0,11 da largura do painel).
+- **Conferido.** O contrapeso desce 0,040 m e a carcaça começa a pelo menos 0,0608 m do topo (0,052 com a escala y mínima de 0,85): sobra pelo menos 1,2 cm. O `light_fixtures.py` põe a barra 0,3 mm acima do apoio em cada um dos cinco monitores, com escala x 1 e 1,5, e testa triângulo contra triângulo (BVH): nada da barra nem do grampo entra no painel. Nos curvos a barra fica acima do topo, então as bordas do painel que vêm para a frente passam por baixo dela.
+- **Escala.** `scale_axes` `["x"]`: o site pode alongar a barra para monitores largos (1,3 dá 0,585 m num ultrawide); o grampo e as tampas engordam junto (0,05 m × escala), conferido até 1,5. Não escale y nem z: a abertura e o diâmetro precisam ficar fixos.
+- **Luz no tampo.** A face de luz fica ~1,25 cm acima do topo do monitor e o eixo dela (35°) chega ao tampo a ~0,70 × a altura da face sobre o tampo, à frente dela: no `monitor_27_flat` com pé (topo a 0,466 m), ~0,34 m à frente da tela. Ali fica o centro do decalque ou da luz retangular.
+- **Emissivo novo.** `emissive_bar`: cor base escura (#0b0c0f) e emissão #fff1d6, força 1; o site controla cor e intensidade. O site ainda não conhece esse nome (`GlowKind` em `src/lib/scene/lighting.ts` tem `screen`, `rgb`, `led` e `window`): a T81 precisa acrescentar um tipo para ele.
+- **Prévias** (em `tools/blender/previews/`): `monitor_light_bar.png` (3/4 e o grampo de perto) e `monitor_light_bar_context.png` (sobre o `monitor_27_flat` com um tampo genérico: pela frente, por trás, com o contrapeso, e de noite, com a luz no tampo).

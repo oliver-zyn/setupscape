@@ -26,8 +26,8 @@ MATERIAIS
     face única (backface culling ligado, exporta doubleSided = false).
     paint_main: corpo principal que o site recolore.
     Demais materiais: <id do modelo>_<uso>, por exemplo desk_120_wood.
-    Materiais que acendem (emissive()): nomes exatos emissive_screen, emissive_rgb e
-    emissive_led, com cor base escura e Emission Color na cor padrão do STYLE_KIT,
+    Materiais que acendem (emissive()): nomes exatos emissive_screen, emissive_rgb,
+    emissive_led, emissive_strip e emissive_bar, com cor base escura e Emission Color na cor padrão do STYLE_KIT,
     Emission Strength 1 (o glTF sai com emissiveFactor; o site controla a intensidade).
     Os outros materiais saem sem emissão; publish() confere isso no GLB.
     Vidro (glass): o mesmo Principled com alfa constante menor que 1, que o
@@ -132,6 +132,8 @@ EMISSIVE = {
     "emissive_screen": ("screen_off", "screen_glow"),
     "emissive_rgb": ("screen_off", "accent"),
     "emissive_led": ("screen_off", "led_warm"),
+    "emissive_strip": ("screen_off", "led_warm"),  # lente da fita de LED (rodada 3b)
+    "emissive_bar": ("screen_off", "led_warm"),  # face de luz da barra do monitor (rodada 3b)
 }
 EMISSION_STRENGTH = 1.0  # nunca acima de 1: o exportador gravaria KHR_materials_emissive_strength
 
@@ -154,7 +156,13 @@ NIGHT_BLOOM = (0.35, 0.9, 0.7)
 # emissão (como as luzes de brilho do site): potência em W e alcance em metros. A luz sai
 # do centro das faces até GLOW_OFFSET pela normal média delas (uma tela plana a afasta
 # inteira; uma lâmpada redonda a deixa no meio), para não queimar um ponto na superfície.
-NIGHT_GLOW = {"emissive_screen": (4.0, 1.5), "emissive_rgb": (1.5, 0.8), "emissive_led": (6.0, 1.0)}
+NIGHT_GLOW = {
+    "emissive_screen": (4.0, 1.5),
+    "emissive_rgb": (1.5, 0.8),
+    "emissive_led": (6.0, 1.0),
+    "emissive_strip": (6.0, 1.0),
+    "emissive_bar": (6.0, 1.2),
+}
 GLOW_OFFSET = 0.12
 
 CATEGORIES = (
@@ -172,6 +180,8 @@ CATEGORIES = (
     "poster",
     "deskmat",
     "monitor_arm",
+    "led_strip",
+    "monitor_light_bar",
 )
 
 # Orçamento de triângulos do STYLE_KIT. publish() recusa categoria sem limite aqui.
@@ -190,6 +200,8 @@ TRIANGLE_BUDGET = {
     "poster": 500,
     "deskmat": 300,
     "monitor_arm": 1500,  # braço simples (rodada 3b); o duplo tem limite próprio
+    "led_strip": 300,  # fita de LED (rodada 3b)
+    "monitor_light_bar": 500,  # barra de luz do monitor (rodada 3b)
 }
 # Modelos com limite próprio, acima do da categoria (STYLE_KIT). O de um modelo-base vale
 # também para as variantes dele; uma variante com limite próprio aqui usa o dela.
@@ -229,6 +241,8 @@ PLANNED_IDS = (
     "poster_frame",
     "deskmat",
     "monitor_arm_single",  # modelo-base de monitor_arm.py (rodada 3b)
+    "led_strip",  # modelos-base de light_fixtures.py (rodada 3b), um por --kind
+    "monitor_light_bar",
 )
 
 SNAKE_CASE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
@@ -484,7 +498,7 @@ def glass(name: str, color_value: str = "glass_tint", alpha: float = GLASS_ALPHA
 
 
 def emissive(name: str) -> bpy.types.Material:
-    """Material que acende no site: emissive_screen, emissive_rgb ou emissive_led.
+    """Material que acende no site: emissive_screen, emissive_rgb, emissive_led, emissive_strip ou emissive_bar.
 
     Principled BSDF opaco com a cor base escura do contrato e Emission Color na cor
     padrão dele, com Emission Strength 1 (o exportador grava o emissiveFactor). O nome

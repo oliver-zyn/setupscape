@@ -823,6 +823,46 @@
         "socket_vesa_1",
         "socket_vesa_2"
       ]
+    },
+    {
+      "id": "led_strip",
+      "file": "led_strip.glb",
+      "category": "led_strip",
+      "triangles": 48,
+      "size_kb": 3.1,
+      "dimensions_m": {
+        "x": 1.0,
+        "y": 0.006,
+        "z": 0.012
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "monitor_light_bar",
+      "file": "monitor_light_bar.glb",
+      "category": "monitor_light_bar",
+      "triangles": 304,
+      "size_kb": 4.7,
+      "dimensions_m": {
+        "x": 0.45,
+        "y": 0.073,
+        "z": 0.043
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }
