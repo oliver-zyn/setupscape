@@ -7,8 +7,10 @@ import {
   ModelIdSchema,
   NEW_SCENE_WALL_COLOR,
   parseScene,
+  PC_RGB_FOLLOWS_ROOM,
   ProductIdSchema,
   SceneSchema,
+  type PcRgb,
   type Scene,
   type SceneItem,
   type SlotId,
@@ -1100,5 +1102,56 @@ describe("versão 3: posição do gabinete e lado do gaveteiro", () => {
   it("posição só no PC", () => {
     const mouse = { slot: "mouse", produto_id: "mouse", posicao: "chao" } as unknown as SceneItem;
     expect(expectError(v3({ itens: [mouse] }))).toBe('itens[0]: chave desconhecida: "posicao"');
+  });
+});
+
+describe("versão 3: cor do RGB do PC (config.rgb)", () => {
+  const withRgb = (rgb: unknown, extra: Record<string, unknown> = {}) => ({
+    ...createEmptyScene(),
+    itens: [{ slot: "pc", produto_id: "gabinete", config: { cor: "#1e1f24", rgb, ...extra } }],
+  });
+
+  it("sem o campo, a cena não ganha o padrão escrito e volta igual", () => {
+    const input = { ...createEmptyScene(), itens: [{ slot: "pc", produto_id: "gabinete", config: {} }] };
+    const scene = expectScene(structuredClone(input));
+    expect(scene.itens[0]?.slot === "pc" && Object.hasOwn(scene.itens[0].config, "rgb")).toBe(false);
+    expect(JSON.stringify(scene)).toBe(JSON.stringify(input));
+  });
+
+  it.each(["#ff3d3d", PC_RGB_FOLLOWS_ROOM])("aceita %j e devolve igual, indo e voltando pelo JSON", (rgb) => {
+    const scene = expectScene(withRgb(rgb));
+    expect(scene).toEqual(withRgb(rgb));
+    expect(SceneSchema.parse(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+  });
+
+  it("normaliza a cor para minúsculas, como as outras", () => {
+    const [pc] = expectScene(withRgb("#FF3D3D")).itens;
+    expect(pc?.slot === "pc" && pc.config.rgb).toBe("#ff3d3d");
+  });
+
+  it.each(["vermelho", "#f00", "#ff3d3daa", "", "AMBIENTE", "Ambiente", null, 3, true])(
+    "recusa %j em pt-BR, com a mesma mensagem",
+    (rgb) => {
+      expect(expectError(withRgb(rgb))).toBe(
+        'itens[0].config.rgb: cor do RGB inválida: use "ambiente" ou hexadecimal no formato #rrggbb',
+      );
+    },
+  );
+
+  it("o tipo é a cor ou \"ambiente\", opcional", () => {
+    expectTypeOf<PcRgb>().toEqualTypeOf<string>();
+    expectTypeOf<Extract<SceneItem, { slot: "pc" }>["config"]["rgb"]>().toEqualTypeOf<string | undefined>();
+  });
+
+  it("as versões 1 e 2 migram sem o campo, e não o aceitam", () => {
+    const v2 = { ...createEmptyScene(), versao: 2, itens: [{ slot: "pc", produto_id: "gabinete", config: { cor: "#ffffff" } }] };
+    const migrated = expectScene(v2);
+    expect(migrated.itens).toEqual([{ slot: "pc", produto_id: "gabinete", config: { cor: "#ffffff" } }]);
+    const v1 = { ...v2, versao: 1, itens: [{ slot: "pc", produto_id: "gabinete" }] };
+    expect(expectScene(v1).itens).toEqual([{ slot: "pc", produto_id: "gabinete", config: {} }]);
+
+    const withField = { ...v2, itens: [{ slot: "pc", produto_id: "gabinete", config: { rgb: "#ff3d3d" } }] };
+    expect(expectError(withField)).toBe('itens[0].config: chave desconhecida: "rgb"');
+    expect(expectError({ ...withField, versao: 1 })).toBe('itens[0].config: chave desconhecida: "rgb"');
   });
 });

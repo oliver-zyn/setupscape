@@ -26,6 +26,7 @@ import {
   setDeskmatSize,
   setPcPart,
   setPcPosition,
+  setPcRgb,
   setRoomLightColor,
   setRoomLightIntensity,
   setSlotColor,
@@ -1045,6 +1046,46 @@ describe("setPcPosition", () => {
       produto_id: "outro-gabinete",
       config: { gpu: "rtx" },
       posicao: "mesa_esquerda",
+    });
+    expect(removeSlotItem(scene, "pc").itens).toEqual([]);
+  });
+});
+
+describe("setPcRgb", () => {
+  const pc: Scene["itens"][number] = { slot: "pc", produto_id: "gabinete", config: { gpu: "rtx", cor: "#ffffff" } };
+
+  it("grava a cor em minúsculas, \"ambiente\" segue a luz do quarto e null volta ao padrão, sem o campo", () => {
+    const red = expectValid(setPcRgb(frozen(sceneWith([pc])), "#FF3D3D"));
+    expect(red.itens[0]).toEqual({ ...pc, config: { ...pc.config, rgb: "#ff3d3d" } });
+    const room = expectValid(setPcRgb(frozen(red), "ambiente"));
+    expect(room.itens[0]).toEqual({ ...pc, config: { ...pc.config, rgb: "ambiente" } });
+    const standard = expectValid(setPcRgb(frozen(room), null));
+    expect(standard.itens[0]).toEqual(pc);
+    expect(standard.itens[0]?.slot === "pc" && Object.hasOwn(standard.itens[0].config, "rgb")).toBe(false);
+  });
+
+  it("a mesma escolha devolve a mesma cena", () => {
+    const scene = frozen(sceneWith([pc]));
+    expect(setPcRgb(scene, null)).toBe(scene);
+    const red = frozen(setPcRgb(scene, "#ff3d3d"));
+    expect(setPcRgb(red, "#FF3D3D")).toBe(red);
+    const room = frozen(setPcRgb(scene, "ambiente"));
+    expect(setPcRgb(room, "ambiente")).toBe(room);
+  });
+
+  it("pede o gabinete e recusa cor inválida", () => {
+    expect(() => setPcRgb(sceneWith([]), "#ff3d3d")).toThrow("escolha o gabinete antes de configurar o PC");
+    for (const rgb of ["vermelho", "#f00", "AMBIENTE", ""]) {
+      expect(() => setPcRgb(sceneWith([pc]), rgb)).toThrow(SceneEditError);
+    }
+  });
+
+  it("trocar o gabinete mantém a cor do RGB (a do gabinete volta à original); tirar o PC leva junto", () => {
+    const scene = frozen(setPcRgb(sceneWith([pc]), "ambiente"));
+    expect(setSlotItem(scene, "pc", "outro-gabinete").itens[0]).toEqual({
+      slot: "pc",
+      produto_id: "outro-gabinete",
+      config: { gpu: "rtx", rgb: "ambiente" },
     });
     expect(removeSlotItem(scene, "pc").itens).toEqual([]);
   });

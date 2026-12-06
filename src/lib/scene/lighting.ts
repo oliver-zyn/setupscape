@@ -417,16 +417,89 @@ export function withLedStrips(preset: LightingPreset, tint: StripTint, color: st
   };
 }
 
+/** Quanto o RGB do gabinete acende com uma cor escolhida, antes dos tetos de luminância. */
+export interface RgbTint {
+  /** `emissiveIntensity` dos anéis das ventoinhas e das faixas (`emissive_rgb`). */
+  emissive: number;
+  /** Teto da luminância (HDR, linear) da emissão, com qualquer cor. */
+  maxEmissiveLuminance: number;
+  /** Intensidade da luz de brilho do RGB, antes de `RGB_GLOW_MAX_LUMINANCE`. */
+  glow: number;
+}
+
 /**
- * O estado de luz da cena num modo: a luz do quarto (`ambiente`) e as fitas
- * de LED na cor delas (`null` sem fitas). Sem nenhuma das duas, o preset do modo.
+ * Com uma cor escolhida, as mesmas forças do azul padrão: de dia o anel só
+ * colore, abaixo do limiar do bloom; à noite passa dele (o bloom acende) e a
+ * luz de brilho tinge a mesa. Os tetos deixam o azul padrão (luminância de
+ * 1,85 à noite) como está e seguram as cores claras (branco, amarelo) na
+ * mesma altura dele: o bloom não estoura.
+ */
+export const RGB_TINT: Readonly<Record<LightingMode, RgbTint>> = {
+  day: {
+    emissive: LIGHTING_PRESETS.day.emissive.rgb.intensity,
+    maxEmissiveLuminance: 0.8,
+    glow: LIGHTING_PRESETS.day.glow.rgb.intensity,
+  },
+  night: {
+    emissive: LIGHTING_PRESETS.night.emissive.rgb.intensity,
+    maxEmissiveLuminance: 1.9,
+    glow: LIGHTING_PRESETS.night.glow.rgb.intensity,
+  },
+};
+
+/**
+ * Qualidade Baixa (sem bloom), com uma cor escolhida: só a cor na malha, de
+ * dia e à noite, sem brilho e sem a luz de brilho.
+ */
+export const RGB_FLAT_TINT: RgbTint = { emissive: 0.6, maxEmissiveLuminance: 0.8, glow: 0 };
+
+/**
+ * Teto da luminância (linear) da luz de brilho do RGB, com qualquer cor: um
+ * pouco acima da do azul padrão à noite (0,07), para o branco tingir a mesa
+ * como o azul tinge.
+ */
+export const RGB_GLOW_MAX_LUMINANCE = 0.1;
+
+/** O RGB do gabinete com uma cor escolhida (`config.rgb` do PC). */
+export interface PcRgbLight {
+  color: string;
+  /** A qualidade desenha o brilho (bloom e luz de brilho); na Baixa, só a cor na malha. */
+  glow: boolean;
+}
+
+/**
+ * O estado de luz com o RGB do gabinete na cor escolhida: a emissão dos anéis
+ * e das faixas (`emissive.rgb`) e a luz de brilho (`glow.rgb`), na medida do
+ * `tint`, com os tetos de luminância. Sem cor (`null`), devolve o próprio
+ * `preset`: o azul padrão, como antes da escolha.
+ */
+export function withPcRgb(preset: LightingPreset, tint: RgbTint, color: string | null): LightingPreset {
+  if (color === null) {
+    return preset;
+  }
+  return {
+    ...preset,
+    emissive: {
+      ...preset.emissive,
+      rgb: { color, intensity: capped(tint.emissive, color, tint.maxEmissiveLuminance) },
+    },
+    glow: { ...preset.glow, rgb: { color, intensity: capped(tint.glow, color, RGB_GLOW_MAX_LUMINANCE) } },
+  };
+}
+
+/**
+ * O estado de luz da cena num modo: a luz do quarto (`ambiente`), as fitas
+ * de LED na cor delas (`null` sem fitas) e o RGB do gabinete na cor escolhida
+ * (`null` sem escolha). Sem nenhum dos três, o preset do modo.
  */
 export function sceneLightingPreset(
   mode: LightingMode,
   light: RoomLight | undefined,
   stripColor: string | null,
+  rgb: PcRgbLight | null = null,
 ): LightingPreset {
-  return withLedStrips(roomLightingPreset(mode, light), STRIP_TINT[mode], stripColor);
+  const lit = withLedStrips(roomLightingPreset(mode, light), STRIP_TINT[mode], stripColor);
+  return rgb === null ? lit : withPcRgb(lit, rgb.glow ? RGB_TINT[mode] : RGB_FLAT_TINT, rgb.color);
 }
 
 /**

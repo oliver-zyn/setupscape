@@ -85,6 +85,21 @@ describe("store da cena", () => {
     expect(Object.hasOwn(store.getState().scene.mesa, "gaveteiro")).toBe(false);
   });
 
+  it("grava a cor do RGB do PC e volta ao padrão sem o campo", () => {
+    const store = createSceneStore(createEmptyScene());
+    const actions = store.getState();
+    actions.setSlotItem("pc", "gabinete-a");
+    actions.setPcRgb("#FF3D3D");
+    expect(store.getState().scene.itens).toEqual([{ slot: "pc", produto_id: "gabinete-a", config: { rgb: "#ff3d3d" } }]);
+    actions.setPcRgb("ambiente");
+    const { scene } = store.getState();
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+    expect(scene.itens).toEqual([{ slot: "pc", produto_id: "gabinete-a", config: { rgb: "ambiente" } }]);
+    actions.setPcRgb(null);
+    expect(store.getState().scene.itens).toEqual([{ slot: "pc", produto_id: "gabinete-a", config: {} }]);
+    expect(() => store.getState().setPcRgb("vermelho")).toThrow(SceneEditError);
+  });
+
   it("usa as peças já vistas para trocar o extra da mesma superfície", () => {
     const store = createSceneStore(createEmptyScene());
     const actions = store.getState();

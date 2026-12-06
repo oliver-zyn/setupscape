@@ -10,8 +10,10 @@ import { isLedStripPlace, ledStripsOn, type LedStripPlace } from "./led-strips";
 import { monitorItems, type MonitorIndex, type MonitorItem } from "./monitors";
 import {
   DEFAULT_ROOM_LIGHT_INTENSITY,
+  PC_RGB_FOLLOWS_ROOM,
   ProductIdSchema,
   ROOM_LIGHT_INTENSITY_RANGE,
+  type PcRgb,
   type Scene,
   type SceneItem,
 } from "./schema";
@@ -557,6 +559,22 @@ export function setPcPosition(scene: Scene, posicao: PcPosition | null): Scene {
   const next: ItemOf<"pc"> = { ...pc };
   delete next.posicao;
   return replaceItem(scene, pc, posicao === null ? next : { ...next, posicao });
+}
+
+/**
+ * Cor do RGB das ventoinhas e das faixas do gabinete: uma cor `#rrggbb`,
+ * `ambiente` (segue a luz do quarto) ou `null` (o azul padrão, sem o campo).
+ * Fica no `config`, então trocar de gabinete mantém a escolha.
+ */
+export function setPcRgb(scene: Scene, rgb: PcRgb | null): Scene {
+  const normalized = rgb === null || rgb === PC_RGB_FOLLOWS_ROOM ? rgb : normalizeColor(rgb);
+  const pc = requirePc(scene);
+  if ((pc.config.rgb ?? null) === normalized) {
+    return scene;
+  }
+  const config = { ...pc.config };
+  delete config.rgb;
+  return replaceItem(scene, pc, { ...pc, config: normalized === null ? config : { ...config, rgb: normalized } });
 }
 
 /** Tira a unidade de armazenamento na posição `index`. */

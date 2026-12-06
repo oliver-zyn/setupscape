@@ -82,12 +82,15 @@ export const ModelIdSchema = z
     "id de modelo inválido: use até 64 letras minúsculas, números ou _",
   );
 
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
 const ColorSchema = z
   .string()
-  .regex(/^#[0-9a-f]{6}$/i, "cor inválida: use hexadecimal no formato #rrggbb")
+  .regex(HEX_COLOR, "cor inválida: use hexadecimal no formato #rrggbb")
   .toLowerCase();
 
-const PcConfigSchema = z.strictObject({
+/** Versão 2: o PC ainda não tinha a cor do RGB (`rgb`). */
+const PcConfigV2Schema = z.strictObject({
   cpu: ProductIdSchema.optional(),
   gpu: ProductIdSchema.optional(),
   ram: ProductIdSchema.optional(),
@@ -96,11 +99,30 @@ const PcConfigSchema = z.strictObject({
   cor: ColorSchema.optional(),
 });
 
+/** O RGB das ventoinhas que segue a luz do quarto (`ambiente.cor`). */
+export const PC_RGB_FOLLOWS_ROOM = "ambiente";
+
+const PC_RGB_MESSAGE = `cor do RGB inválida: use "${PC_RGB_FOLLOWS_ROOM}" ou hexadecimal no formato #rrggbb`;
+
+/**
+ * Cor do RGB das ventoinhas e das faixas do gabinete (versão 3, opcional):
+ * uma cor, ou `ambiente` para seguir a luz do quarto. Ausente, o azul padrão
+ * do STYLE_KIT, como antes do campo.
+ */
+const PcConfigSchema = PcConfigV2Schema.extend({
+  rgb: z
+    .union(
+      [z.literal(PC_RGB_FOLLOWS_ROOM), z.string().regex(HEX_COLOR, PC_RGB_MESSAGE).toLowerCase()],
+      PC_RGB_MESSAGE,
+    )
+    .optional(),
+});
+
 /** Versão 2: o gabinete ainda não tinha `posicao` (ia sempre no automático). */
 const PcItemV2Schema = z.strictObject({
   slot: z.literal("pc"),
   produto_id: ProductIdSchema,
-  config: PcConfigSchema.default(() => ({})),
+  config: PcConfigV2Schema.default(() => ({})),
 });
 
 /**
@@ -108,6 +130,7 @@ const PcItemV2Schema = z.strictObject({
  * couber; senão no chão), como nas cenas gravadas antes do campo.
  */
 const PcItemSchema = PcItemV2Schema.extend({
+  config: PcConfigSchema.default(() => ({})),
   posicao: z
     .enum(PC_POSITIONS, `posição do gabinete inválida: use ${orList(PC_POSITIONS)}`)
     .optional(),
@@ -369,6 +392,8 @@ export type SceneItem = Scene["itens"][number];
 export type SceneAmbient = NonNullable<Scene["ambiente"]>;
 /** As fitas de LED, quando a cena tem alguma. */
 export type SceneLedStrips = NonNullable<Scene["fitas"]>;
+/** A cor do RGB do PC, quando a cena tem uma: `#rrggbb` ou `ambiente`. */
+export type PcRgb = NonNullable<Extract<SceneItem, { slot: "pc" }>["config"]["rgb"]>;
 
 export type ParseSceneResult =
   | { ok: true; scene: Scene }

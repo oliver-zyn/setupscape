@@ -5,7 +5,7 @@ import type { DeskModelId } from "@/lib/scene/desks";
 import * as edit from "@/lib/scene/edit";
 import type { LedStripPlace } from "@/lib/scene/led-strips";
 import { allowsPortrait, type MonitorIndex } from "@/lib/scene/monitors";
-import type { Scene } from "@/lib/scene/schema";
+import type { PcRgb, Scene } from "@/lib/scene/schema";
 import type {
   DrawerSide,
   MonitorOrientation,
@@ -72,6 +72,8 @@ export interface SceneStoreActions {
   setKeyboardFormat(formato: KeyboardFormat | null): void;
   setPcPart(key: edit.PcPartKey, produtoId: string | null): void;
   setPcPosition(posicao: PcPosition | null): void;
+  /** Cor do RGB do PC: `#rrggbb`, `ambiente` (segue a luz do quarto) ou `null` (o azul padrão). */
+  setPcRgb(rgb: PcRgb | null): void;
   addPcStorage(produtoId: string): void;
   removePcStorage(index: number): void;
   /** Guarda as peças no cache, trocando a versão antiga do mesmo id. */
@@ -156,6 +158,7 @@ export function createSceneStore(
       setKeyboardFormat: (formato) => change((scene) => edit.setKeyboardFormat(scene, formato)),
       setPcPart: (key, produtoId) => change((scene) => edit.setPcPart(scene, key, produtoId)),
       setPcPosition: (posicao) => change((scene) => edit.setPcPosition(scene, posicao)),
+      setPcRgb: (rgb) => change((scene) => edit.setPcRgb(scene, rgb)),
       addPcStorage: (produtoId) => change((scene) => edit.addPcStorage(scene, produtoId)),
       removePcStorage: (index) => change((scene) => edit.removePcStorage(scene, index)),
 

@@ -33,6 +33,12 @@ export const WALL_SWATCHES: readonly ColorSwatch[] = [
 export const DEFAULT_ROOM_LIGHT_COLOR = "#9050ff";
 
 /**
+ * Azul padrão do RGB do gabinete (`emissive_rgb` do STYLE_KIT): o que acende
+ * sem cor escolhida e a cor livre de quem ainda não escolheu.
+ */
+export const DEFAULT_PC_RGB_COLOR = "#3d5afe";
+
+/**
  * Cores prontas da luz do quarto (`ambiente.cor`): saturadas, como as fitas
  * e os painéis de luz, e o branco quente. Cores da cena, não da interface.
  */

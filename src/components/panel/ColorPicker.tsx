@@ -2,6 +2,13 @@ import { useId, type CSSProperties, type ReactNode } from "react";
 import { colorInputValue, normalizeHexColor, type ColorSwatch } from "@/lib/panel/colors";
 import styles from "./picker.module.css";
 
+/** Uma escolha sem cor própria, ao lado do botão de voltar (o RGB do PC: "Seguir a luz do quarto"). */
+export interface ColorChoice {
+  label: string;
+  pressed: boolean;
+  onSelect: () => void;
+}
+
 interface ColorPickerProps {
   legend: ReactNode;
   /** Cor escolhida; `null` é a cor original. */
@@ -14,9 +21,16 @@ interface ColorPickerProps {
   onReset?: () => void;
   /** Texto desse botão, quando "sem escolha" não é a cor original (a luz do quarto: "Sem luz colorida"). */
   resetLabel?: string;
+  /** Escolhas sem cor depois do botão de voltar; com uma delas ativa, nenhuma cor fica marcada. */
+  choices?: readonly ColorChoice[];
 }
 
-/** Amostras da paleta, campo de cor livre e, nos itens, a volta à cor original. */
+const NO_CHOICES: readonly ColorChoice[] = [];
+
+/**
+ * Amostras da paleta, campo de cor livre e, nos itens, a volta à cor
+ * original e as escolhas sem cor (`choices`).
+ */
 export function ColorPicker({
   legend,
   value,
@@ -25,9 +39,11 @@ export function ColorPicker({
   onChange,
   onReset,
   resetLabel = "Cor original",
+  choices = NO_CHOICES,
 }: ColorPickerProps) {
   const inputId = useId();
-  const current = value === null ? null : normalizeHexColor(value);
+  const choicePressed = choices.some((choice) => choice.pressed);
+  const current = value === null || choicePressed ? null : normalizeHexColor(value);
   const isCustom = current !== null && !swatches.some((swatch) => swatch.hex === current);
 
   return (
@@ -38,12 +54,23 @@ export function ColorPicker({
           <button
             type="button"
             className={styles.original}
-            aria-pressed={current === null}
+            aria-pressed={current === null && !choicePressed}
             onClick={onReset}
           >
             {resetLabel}
           </button>
         )}
+        {choices.map((choice) => (
+          <button
+            key={choice.label}
+            type="button"
+            className={styles.original}
+            aria-pressed={choice.pressed}
+            onClick={choice.onSelect}
+          >
+            {choice.label}
+          </button>
+        ))}
         {swatches.map((swatch) => (
           <button
             key={swatch.hex}

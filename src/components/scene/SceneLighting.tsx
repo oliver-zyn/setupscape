@@ -23,6 +23,7 @@ import {
   type LightingMode,
   type LightingPreset,
   type LightSetting,
+  type PcRgbLight,
   type RoomLight,
 } from "@/lib/scene/lighting";
 import { prefersReducedMotion } from "./motion";
@@ -86,6 +87,11 @@ interface SceneLightingProps {
    */
   ledStrips?: { color: string; decals: readonly RoomGlowDecal[] };
   /**
+   * RGB do gabinete na cor escolhida (`config.rgb`) e se a qualidade desenha o
+   * brilho dele. Ausente, o azul padrão de sempre.
+   */
+  pcRgb?: PcRgbLight;
+  /**
    * Recebe o estado de luz posto em cada quadro (o bloom do compositor segue
    * a mesma mistura).
    */
@@ -97,7 +103,8 @@ interface SceneLightingProps {
  * reflexos procedurais e uma luz de brilho perto da tela, do RGB e da
  * luminária. A luz colorida do quarto tinge a hemisférica, o preenchimento e
  * o recorte e acende os decalques de brilho (sem luz nova); as fitas de LED
- * acendem a lente delas e os decalques próprios (sem luz nova). Na troca entre
+ * acendem a lente delas e os decalques próprios (sem luz nova); o RGB do
+ * gabinete na cor escolhida pinta os anéis e a luz de brilho dele. Na troca entre
  * dia e noite, ou de luz do quarto, mistura os dois estados em uma animação
  * curta, pedindo um quadro por vez; com menos movimento pedido pelo sistema,
  * troca direto. Os materiais `emissive_*` e os decalques seguem a mesma
@@ -111,6 +118,7 @@ export function SceneLighting({
   shadowMapSize,
   glowDecals,
   ledStrips,
+  pcRgb,
   onApply,
 }: SceneLightingProps) {
   const invalidate = useThree((state) => state.invalidate);
@@ -128,6 +136,8 @@ export function SceneLighting({
   const roomColor = roomLight?.cor;
   const roomIntensity = roomLight?.intensidade;
   const stripColor = ledStrips?.color ?? null;
+  const rgbColor = pcRgb?.color;
+  const rgbGlow = pcRgb?.glow;
   const target = useMemo(
     () =>
       sceneLightingPreset(
@@ -136,8 +146,9 @@ export function SceneLighting({
           ? undefined
           : { cor: roomColor, intensidade: roomIntensity },
         stripColor,
+        rgbColor === undefined || rgbGlow === undefined ? null : { color: rgbColor, glow: rgbGlow },
       ),
-    [mode, roomColor, roomIntensity, stripColor],
+    [mode, roomColor, roomIntensity, stripColor, rgbColor, rgbGlow],
   );
   const roomGlow = useRoomGlow(glowDecals);
   const stripGlow = useStripGlow(glowDecals ? (ledStrips?.decals ?? NO_DECALS) : NO_DECALS);

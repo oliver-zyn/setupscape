@@ -11,6 +11,7 @@ import { DESK_ANCHORS } from "@/lib/scene/anchors";
 import { DESK_LAYOUTS, drawersOnRight, resolveDeskModel } from "@/lib/scene/desks";
 import { ledStripColor, type GlowDecal, type LedStripAssembly } from "@/lib/scene/led-strips";
 import type { LightingMode, LightingPreset } from "@/lib/scene/lighting";
+import { pcRgbColor } from "@/lib/scene/pc-rgb";
 import type { QualitySettings } from "@/lib/scene/quality";
 import type { Scene } from "@/lib/scene/schema";
 import type { StageFrame } from "@/lib/ui/stage-insets";
@@ -73,8 +74,8 @@ export interface SceneCanvasProps {
 /**
  * A cena 3D somente leitura: quarto, mesa e peças lidos do objeto Scene, com
  * os modelos do manifesto, a luz de dia ou de noite (com a luz colorida do
- * quarto e as fitas de LED, quando a cena tem) e os efeitos do nível de
- * qualidade (sombras,
+ * quarto, as fitas de LED e a cor do RGB do PC, quando a cena tem) e os
+ * efeitos do nível de qualidade (sombras,
  * oclusão ambiente, bloom, decalques de brilho). Os marcadores da edição e a
  * captura do card entram por `children`. Ligar ou desligar o compositor
  * refaz o canvas: o antisserrilhado do contexto WebGL só se escolhe ao criar.
@@ -106,6 +107,7 @@ export function SceneCanvas({
   const bloomRef = useRef<BloomEffect>(null);
   const withComposer = quality.composer !== null;
   const stripLight = useStripLight(ledStripColor(scene), ledStrips);
+  const rgbColor = pcRgbColor(scene);
   const followLighting = useCallback(
     (preset: LightingPreset) => applyBloom(bloomRef.current, preset.bloom),
     [],
@@ -145,6 +147,7 @@ export function SceneCanvas({
           shadowMapSize={quality.shadowMapSize}
           glowDecals={quality.glowDecals}
           ledStrips={stripLight}
+          pcRgb={rgbColor === null ? undefined : { color: rgbColor, glow: withComposer }}
           onApply={followLighting}
         />
         {(quality.contactShadows || quality.shadowMapSize > 0) && (

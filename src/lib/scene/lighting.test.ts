@@ -27,6 +27,9 @@ import {
   linearLuminance,
   mixColor,
   mixPresets,
+  RGB_FLAT_TINT,
+  RGB_GLOW_MAX_LUMINANCE,
+  RGB_TINT,
   ROOM_GLOW_MAX_LUMINANCE,
   ROOM_TINT,
   roomLightingPreset,
@@ -35,6 +38,7 @@ import {
   STRIP_GLOW_STACK,
   STRIP_TINT,
   syncGlowMaterials,
+  withPcRgb,
   withRoomLight,
   type LightingMode,
   type LightingPreset,
@@ -872,5 +876,116 @@ describe("fitas de LED", () => {
     expect(strip.emissiveIntensity).toBe(preset.emissive.strip.intensity);
     expect(led.emissiveIntensity).toBe(preset.emissive.led.intensity);
     expect(centers.led?.toArray()).toEqual([-0.5, 1.15, -0.1]);
+  });
+});
+
+describe("RGB do gabinete na cor escolhida", () => {
+  const MODES: readonly LightingMode[] = ["day", "night"];
+  /** A paleta do painel e os extremos da cor livre: branco, amarelo, verde puro, azul puro e preto. */
+  const COLORS = [
+    ...ROOM_LIGHT_SWATCHES.map((swatch) => swatch.hex),
+    "#ffffff",
+    "#ffff00",
+    "#00ff00",
+    "#0000ff",
+    "#000000",
+  ];
+  const VERMELHO = "#ff3d3d";
+  const lum = ({ color, intensity }: { color: string; intensity: number }) => linearLuminance(color) * intensity;
+  const chosen = (color: string, glow = true) => ({ color, glow });
+
+  it("sem cor escolhida, o estado de luz é o mesmo de antes: o azul padrão, em todas as qualidades", () => {
+    for (const mode of MODES) {
+      expect(sceneLightingPreset(mode, undefined, null)).toBe(LIGHTING_PRESETS[mode]);
+      expect(sceneLightingPreset(mode, undefined, null, null)).toBe(LIGHTING_PRESETS[mode]);
+      expect(withPcRgb(LIGHTING_PRESETS[mode], RGB_TINT[mode], null)).toBe(LIGHTING_PRESETS[mode]);
+      const room = { cor: "#9050ff", intensidade: 0.7 };
+      expect(sceneLightingPreset(mode, room, "#ff4fa8", null)).toEqual(sceneLightingPreset(mode, room, "#ff4fa8"));
+    }
+  });
+
+  it("escolher o próprio azul padrão dá a mesma emissão e a mesma luz de brilho", () => {
+    for (const mode of MODES) {
+      const lit = sceneLightingPreset(mode, undefined, null, chosen(LIGHTING_PRESETS[mode].emissive.rgb.color));
+      expect(lit.emissive.rgb).toEqual(LIGHTING_PRESETS[mode].emissive.rgb);
+      expect(lit.glow.rgb.intensity).toBe(LIGHTING_PRESETS[mode].glow.rgb.intensity);
+    }
+  });
+
+  it("a cor vai nos anéis e na luz de brilho do RGB, sem mexer em mais nada", () => {
+    for (const mode of MODES) {
+      const room = { cor: "#2cc8e8", intensidade: 1 };
+      const base = sceneLightingPreset(mode, room, "#ff4fa8");
+      const lit = sceneLightingPreset(mode, room, "#ff4fa8", chosen(VERMELHO));
+      expect(lit.emissive.rgb.color).toBe(VERMELHO);
+      expect(lit.glow.rgb.color).toBe(VERMELHO);
+      expect({ ...lit.emissive, rgb: base.emissive.rgb }).toEqual(base.emissive);
+      expect({ ...lit.glow, rgb: base.glow.rgb }).toEqual(base.glow);
+      expect({ ...lit, emissive: base.emissive, glow: base.glow }).toEqual(base);
+    }
+  });
+
+  it("brilha à noite (acima do limiar do bloom) e de dia só colore; a luz de brilho só acende à noite", () => {
+    for (const color of [VERMELHO, ...ROOM_LIGHT_SWATCHES.map((swatch) => swatch.hex), "#ffffff", "#ffff00"]) {
+      const dayLit = sceneLightingPreset("day", undefined, null, chosen(color));
+      const nightLit = sceneLightingPreset("night", undefined, null, chosen(color));
+      expect(lum(nightLit.emissive.rgb), color).toBeGreaterThan(night.bloom.threshold + night.bloom.smoothing);
+      expect(lum(dayLit.emissive.rgb), color).toBeLessThan(day.bloom.threshold);
+      expect(dayLit.glow.rgb.intensity).toBe(0);
+      expect(nightLit.glow.rgb.intensity, color).toBeGreaterThan(0);
+    }
+  });
+
+  it("o bloom não estoura: com qualquer cor, a emissão e a luz de brilho ficam nos tetos, na altura do azul padrão", () => {
+    expect(lum(night.emissive.rgb)).toBeLessThanOrEqual(RGB_TINT.night.maxEmissiveLuminance);
+    expect(RGB_TINT.night.maxEmissiveLuminance).toBeLessThan(lum(night.emissive.rgb) * 1.1);
+    expect(lum(night.glow.rgb)).toBeLessThanOrEqual(RGB_GLOW_MAX_LUMINANCE);
+    for (const mode of MODES) {
+      for (const color of COLORS) {
+        for (const glow of [true, false]) {
+          const lit = sceneLightingPreset(mode, undefined, null, chosen(color, glow));
+          const tint = glow ? RGB_TINT[mode] : RGB_FLAT_TINT;
+          expect(lum(lit.emissive.rgb), `${mode} ${color}`).toBeLessThanOrEqual(tint.maxEmissiveLuminance + 1e-9);
+          expect(lum(lit.glow.rgb), `${mode} ${color}`).toBeLessThanOrEqual(RGB_GLOW_MAX_LUMINANCE + 1e-9);
+          expect(Number.isFinite(lit.emissive.rgb.intensity)).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("qualidade Baixa: só a cor na malha, sem brilho e sem a luz de brilho, de dia e à noite", () => {
+    for (const mode of MODES) {
+      for (const color of COLORS) {
+        const lit = sceneLightingPreset(mode, undefined, null, chosen(color, false));
+        expect(lit.emissive.rgb.color).toBe(color);
+        expect(lit.glow.rgb.intensity).toBe(0);
+        expect(lum(lit.emissive.rgb), `${mode} ${color}`).toBeLessThan(day.bloom.threshold);
+        expect(lit.emissive.rgb.intensity).toBeLessThanOrEqual(RGB_FLAT_TINT.emissive);
+      }
+    }
+    // Com a cor no máximo, a mesma emissão de dia e à noite: nada acende no escuro.
+    expect(sceneLightingPreset("night", undefined, null, chosen(VERMELHO, false)).emissive.rgb).toEqual(
+      sceneLightingPreset("day", undefined, null, chosen(VERMELHO, false)).emissive.rgb,
+    );
+  });
+
+  it("a troca dia↔noite leva o RGB junto, sem salto", () => {
+    const dayLit = sceneLightingPreset("day", undefined, null, chosen(VERMELHO));
+    const nightLit = sceneLightingPreset("night", undefined, null, chosen(VERMELHO));
+    const middle = mixPresets(dayLit, nightLit, 0.5);
+    expect(middle.emissive.rgb.color).toBe(VERMELHO);
+    expect(middle.emissive.rgb.intensity).toBeCloseTo((dayLit.emissive.rgb.intensity + nightLit.emissive.rgb.intensity) / 2);
+    expect(middle.glow.rgb.intensity).toBeCloseTo(nightLit.glow.rgb.intensity / 2);
+  });
+
+  it("a sincronização acende os anéis na cor escolhida e põe a luz de brilho no centro deles", () => {
+    const rgb = namedMaterial("emissive_rgb");
+    const root = new Group();
+    root.add(meshAt(rgb, 0.5, 0.9, -0.2));
+    const preset = sceneLightingPreset("night", undefined, null, chosen(VERMELHO));
+    const centers = syncGlowMaterials(root, preset);
+    expect(`#${rgb.emissive.getHexString()}`).toBe(VERMELHO);
+    expect(rgb.emissiveIntensity).toBe(preset.emissive.rgb.intensity);
+    expect(centers.rgb?.toArray()).toEqual([0.5, 0.9, -0.2]);
   });
 });
