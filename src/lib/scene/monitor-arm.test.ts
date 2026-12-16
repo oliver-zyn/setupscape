@@ -67,7 +67,8 @@ function onStand(scene: Scene): Scene {
     ...scene,
     itens: scene.itens.map((item) => {
       if (item.slot !== "monitor") return item;
-      const { suporte: _suporte, ...standing } = item;
+      const standing = { ...item };
+      delete standing.suporte;
       return standing;
     }),
   };

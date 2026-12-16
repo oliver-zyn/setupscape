@@ -7,7 +7,7 @@ import { MONITOR_MODEL_IDS } from "@/lib/models/monitor-models";
 import { extraBlockedReason, extraHiddenNotice } from "@/lib/panel/extras";
 import { buildPartsList } from "@/lib/parts/parts-list";
 import { describeExtra } from "@/lib/pieces/describe";
-import { EXTRA_TYPE_INFO, EXTRA_TYPES, type ExtraType } from "@/lib/pieces/options";
+import { EXTRA_TYPE_INFO, EXTRA_TYPES } from "@/lib/pieces/options";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { hangingPlantSpot, MIC_ARM_TURN, monitorTopSupport, SPEAKER_GAP } from "./accessory-spots";
 import { ROOM } from "./anchors";
@@ -25,7 +25,7 @@ import {
   linearLuminance,
   mixPresets,
 } from "./lighting";
-import { createEmptyScene, type ItemOf, type Scene, type SceneItem } from "./schema";
+import { createEmptyScene, type Scene, type SceneItem } from "./schema";
 import type { MonitorOrientation, MonitorStand } from "./slots";
 
 const ROOT = process.cwd();

@@ -4,7 +4,6 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyScene, type Scene } from "../scene/schema";
 import { ANONYMOUS_SETUP_TTL_MS } from "./expiration";
-import { hashEditSecret } from "./edit-secret";
 import { SETUPS_FILE, createFileSetupRepository } from "./file-repository";
 import type { SetupRepository } from "./repository";
 import { loadBaseScene, loadSharedSetup } from "./shared-setup";
