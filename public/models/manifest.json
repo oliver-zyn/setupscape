@@ -1210,6 +1210,78 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "fan_120",
+      "file": "fan_120.glb",
+      "category": "case_fan",
+      "triangles": 542,
+      "size_kb": 5.8,
+      "dimensions_m": {
+        "x": 0.12,
+        "y": 0.025,
+        "z": 0.12
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "fan_120_rgb",
+      "file": "fan_120_rgb.glb",
+      "category": "case_fan",
+      "triangles": 798,
+      "size_kb": 7.6,
+      "dimensions_m": {
+        "x": 0.12,
+        "y": 0.025,
+        "z": 0.12
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "fan_140",
+      "file": "fan_140.glb",
+      "category": "case_fan",
+      "triangles": 542,
+      "size_kb": 5.8,
+      "dimensions_m": {
+        "x": 0.14,
+        "y": 0.025,
+        "z": 0.14
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "fan_140_rgb",
+      "file": "fan_140_rgb.glb",
+      "category": "case_fan",
+      "triangles": 798,
+      "size_kb": 7.6,
+      "dimensions_m": {
+        "x": 0.14,
+        "y": 0.025,
+        "z": 0.14
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }
