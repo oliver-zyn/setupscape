@@ -30,14 +30,17 @@
             "slot": "monitor",
             "formato": "plano",
             "tamanho": 27,
-            "orientacao": "paisagem"
+            "orientacao": "paisagem",
+            "cor": "#f1f1f1"
           },
           {
             "slot": "teclado",
-            "formato": "tkl"
+            "formato": "tkl",
+            "cor": "#f1f1f1"
           },
           {
-            "slot": "mouse"
+            "slot": "mouse",
+            "cor": "#f1f1f1"
           },
           {
             "slot": "cadeira",
@@ -97,20 +100,24 @@
             "slot": "monitor",
             "formato": "plano",
             "tamanho": 27,
-            "orientacao": "paisagem"
+            "orientacao": "paisagem",
+            "cor": "#f1f1f1"
           },
           {
             "slot": "monitor",
             "formato": "plano",
             "tamanho": 27,
-            "orientacao": "paisagem"
+            "orientacao": "paisagem",
+            "cor": "#f1f1f1"
           },
           {
             "slot": "teclado",
-            "formato": "tkl"
+            "formato": "tkl",
+            "cor": "#f1f1f1"
           },
           {
-            "slot": "mouse"
+            "slot": "mouse",
+            "cor": "#f1f1f1"
           },
           {
             "slot": "cadeira",

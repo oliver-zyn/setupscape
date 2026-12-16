@@ -163,7 +163,7 @@ test.describe("mesa e monitores", () => {
     ).toBe(200);
     await waitForSceneDrawn(page);
     const parts = (await partsList(page)).join("\n");
-    expect(parts).toContain('2× Monitor plano de 27" preto');
+    expect(parts).toContain('2× Monitor plano de 27" branco');
     expect(parts).not.toContain("(retrato)");
   });
 });

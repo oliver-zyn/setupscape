@@ -48,17 +48,17 @@ test.describe("link compartilhado", () => {
     await page.goto("/s/Vitrine002");
     await openSetupDrawer(page);
     const panel = setupPartsPanel(page);
-    const row = partRow(panel, /^2× Monitor plano de 27" preto/);
+    const row = partRow(panel, /^2× Monitor plano de 27" branco/);
     await expect(row).toContainText('27"');
     await expect(row).not.toHaveAttribute("title");
-    await expect(row).toHaveAccessibleDescription(/Monitor plano de 27" preto/);
-    const tip = panel.getByRole("tooltip").filter({ hasText: 'Monitor plano de 27" preto' });
+    await expect(row).toHaveAccessibleDescription(/Monitor plano de 27" branco/);
+    const tip = panel.getByRole("tooltip").filter({ hasText: 'Monitor plano de 27" branco' });
     await row.focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
     await expect(row).toBeFocused();
     await expect(tip).toBeVisible();
-    await expect(tip).toContainText("#1e1f24");
+    await expect(tip).toContainText("#f1f1f1");
   });
 
   test("\"Copiar link\" copia o endereço do setup e vira \"Link copiado\"", async ({ page, context, baseURL }) => {
@@ -156,7 +156,7 @@ test.describe("painel \"Peças do setup\"", () => {
     test.skip(!isMobile, "a gaveta só existe na tela estreita");
     await page.goto("/s/Vitrine002");
     const panel = setupPartsPanel(page);
-    const row = partRow(panel, /^2× Monitor plano de 27" preto/);
+    const row = partRow(panel, /^2× Monitor plano de 27" branco/);
     await expect(row).toBeHidden();
     await expect(panel.getByRole("heading", { name: "Peças do setup", level: 2 })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Copiar lista" })).toBeVisible();
