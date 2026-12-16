@@ -4,9 +4,10 @@ Não exporta nem mexe no manifesto: importa os GLBs publicados em public/models,
 
 1. Montagem. Para o pc_case_mid e cada variante de FAMILY do pc_case_mid.py, põe as peças
    internas nos encaixes, com os giros do contrato (STYLE_KIT, "Interior do PC"), em até
-   cinco configurações: "ar" (cooler torre, ou o baixo onde a torre não cabe), "torre dupla",
-   "aio topo" e "aio frente" (bomba e o maior radiador do lugar, com as mangueiras pela
-   receita do site) e "gpu vertical" (riser no socket_gpu_vertical). Em todas: a maior
+   cinco tipos de configuração: "ar" (cooler torre, ou o baixo onde a torre não cabe), "torre
+   dupla", "aio topo" e "aio frente" (bomba e cada radiador até o maior do lugar, centrado no
+   encaixe, com as mangueiras pela receita do site) e "gpu vertical" (riser no
+   socket_gpu_vertical). Em todas: a maior
    placa-mãe que cabe, memórias com RGB em todos os slots, gpu_3fan, a fonte no socket_psu,
    as ventoinhas em todos os socket_fan_* livres e os dois cabos extensores (o PCIe esticado
    até o socket_floor). Procura cruzamento triângulo contra triângulo (BVH) entre as peças
@@ -179,6 +180,7 @@ class Build:
     name: str
     cooler: str | None = "cooler_tower"
     radiator: str = ""  # "top" ou "front"
+    radiator_fans: int = 0  # ventoinhas do radiador (0: o maior do lugar)
     vertical_gpu: bool = False
     skip_fans: tuple[str, ...] = ()  # lugares sem ventoinha (o radiador fica neles)
     skip_sockets: tuple[str, ...] = ()  # encaixes de ventoinha vazios (RAD_FRONT_BLOCKS)
@@ -324,11 +326,12 @@ def builds_for(case_id: str, sockets: dict[str, Vector]) -> list[Build]:
     builds = [Build("ar", cooler="cooler_tower" if tower else "cooler_low")]
     if tower:
         builds.append(Build("torre dupla", cooler="cooler_tower_dual"))
-    if "socket_rad_top" in sockets:
-        builds.append(Build("aio topo", cooler=None, radiator="top", skip_fans=("top",)))
-    if "socket_rad_front" in sockets:
-        blocked = RAD_FRONT_BLOCKS.get(case_id, ())
-        builds.append(Build("aio frente", cooler=None, radiator="front", skip_fans=("front",), skip_sockets=blocked))
+    _kind, detail = case_detail(case_id)
+    for where, largest in (("top", detail.rad_top), ("front", detail.rad_front)):
+        blocked = RAD_FRONT_BLOCKS.get(case_id, ()) if where == "front" else ()
+        for fans in range(1, largest + 1):  # os menores ficam centrados no mesmo encaixe
+            name = f"aio {'topo' if where == 'top' else 'frente'} {120 * fans}"
+            builds.append(Build(name, None, where, fans, skip_fans=(where,), skip_sockets=blocked))
     if "socket_gpu_vertical" in sockets:
         builds.append(Build("gpu vertical", cooler="cooler_tower" if tower else "cooler_low", vertical_gpu=True))
     return builds
@@ -384,7 +387,7 @@ def assemble(assembly: Assembly, case_id: str, build: Build) -> None:
         size = 140 if where == "front" and big_front else 120
         assembly.load("fan", FAN_IDS[size], Matrix.Translation(position) @ FAN_TURN[where], name=name)
     if build.radiator:
-        fans = detail.rad_top if build.radiator == "top" else detail.rad_front
+        fans = build.radiator_fans or (detail.rad_top if build.radiator == "top" else detail.rad_front)
         turn = Matrix.Identity(4) if build.radiator == "top" else FRONT_RAD_TURN
         rad = assembly.load("radiator", RADIATORS[fans], Matrix.Translation(sockets[f"socket_rad_{build.radiator}"]) @ turn)
         pump = assembly.load("pump", "aio_pump", Matrix.Translation(cpu))
