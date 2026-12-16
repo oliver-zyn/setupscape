@@ -1579,15 +1579,18 @@ def _look_at(obj: bpy.types.Object, direction: Vector) -> None:
 
 
 def _turn_for_preview(objects: Sequence[bpy.types.Object], scene: bpy.types.Scene, rotation: Sequence[float]) -> None:
-    """Gira os objetos (graus, Euler XYZ do Blender, em torno da origem) e os apoia no chão."""
+    """Gira os objetos (graus, Euler XYZ do Blender, em torno da origem) e os apoia no chão.
+    Só as raízes se movem: os filhos de uma hierarquia acompanham o pai."""
     turn = Euler([math.radians(angle) for angle in rotation], "XYZ").to_matrix().to_4x4()
-    for obj in objects:
+    roots = [obj for obj in objects if obj.parent is None]
+    for obj in roots:
         obj.matrix_basis = turn @ obj.matrix_basis
     scene.view_layers[0].update()
     low, _high = world_bounds(objects)
     lift = Matrix.Translation((0.0, 0.0, -low.z))
-    for obj in objects:
+    for obj in roots:
         obj.matrix_basis = lift @ obj.matrix_basis
+    scene.view_layers[0].update()
 
 
 def render_preview(
