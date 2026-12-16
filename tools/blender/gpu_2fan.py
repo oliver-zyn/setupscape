@@ -287,14 +287,17 @@ def fin_stack(card_mesh: sk.MeshBuilder, card: Card, mats: Materials, plugs: int
         )
 
 
-def power_connectors(card_mesh: sk.MeshBuilder, card: Card, mats: Materials, plugs: int) -> tuple[float, float, float]:
+def power_connectors(
+    card_mesh: sk.MeshBuilder, card: Card, mats: Materials, plugs: int, style: str
+) -> tuple[float, float, float]:
     """Conectores de energia na borda da frente, sob a placa de circuito; devolve o centro
-    da face deles (Blender), onde fica o socket_power."""
+    da face deles (Blender), onde fica o socket_power. Nas axiais ficam 0,5 mm para dentro,
+    no vão das aletas; na blower, cuja carcaça fechada cobre a borda, saltam 0,5 mm dela."""
     plug_w, plug_d, plug_h = POWER_PLUG
     total = plugs * plug_w + (plugs - 1) * POWER_GAP
     x0 = power_center(card) - total / 2.0
     z = card.pcb_bottom - plug_h / 2.0
-    y_face = -card.half_h + 0.0005
+    y_face = -card.half_h + (-0.0005 if style == "blower" else 0.0005)
     for k in range(plugs):
         card_mesh.box(
             (plug_w, plug_d, plug_h),
@@ -454,7 +457,7 @@ def build(
         axial_fans(card_mesh, card, mats, fans)
     backplate_and_pcb(card_mesh, card, mats)
     light_strip(card_mesh, card, mats)
-    power = power_connectors(card_mesh, card, mats, plugs)
+    power = power_connectors(card_mesh, card, mats, plugs, style)
     bracket(card_mesh, card, mats, style)
     objects = [card_mesh.to_object(f"{model_id}_body", scene)]
     pcb_mid = card.pcb_bottom + PCB_THICKNESS / 2.0
