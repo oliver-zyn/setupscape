@@ -1,14 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { openGroupByMarker, pickProduct, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
+import { addPiece, openGroupByMarker, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
 
-/** Monitor 27" 16:9 plano do catálogo (`monitor_27_flat`): vai para retrato. */
-const MONITOR = {
-  marker: "Adicionar monitor",
-  card: "Monitor",
-  chooser: "Escolher monitor",
-  query: "27GN950",
-};
+/** O monitor padrão: plano de 27" (`monitor_27_flat`), que vai para retrato. */
+const MONITOR = { marker: "Adicionar monitor", card: "Monitor" };
 
 /** O grupo de rádio do papel de parede de um monitor ("Tela do monitor", "Tela do monitor 2"). */
 function screenGroup(page: Page, name: string): Locator {
@@ -21,7 +16,7 @@ test.describe("papel de parede nas telas", () => {
     test.setTimeout(240_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
-    await pickProduct(page, MONITOR);
+    await addPiece(page, MONITOR);
 
     // Pelo teclado: Tab entra no escolhido (Padrão) e a seta passa para Floresta.
     const single = screenGroup(page, "Tela do monitor");
@@ -77,7 +72,7 @@ test.describe("papel de parede nas telas", () => {
     test.setTimeout(180_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
-    await pickProduct(page, MONITOR);
+    await addPiece(page, MONITOR);
 
     const group = screenGroup(page, "Tela do monitor");
     await expect(group.getByRole("radio", { name: "Padrão", exact: true })).toBeChecked();

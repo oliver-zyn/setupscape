@@ -2,9 +2,8 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   QUALITY_KEY,
-  expectPickerFromScene,
+  extraPicker,
   openPanel,
-  partPicker,
   sceneRegion,
   scenePanel,
   setupPanel,
@@ -64,10 +63,6 @@ test.describe("luz por zona no editor", () => {
     const marker = sceneRegion(page).getByRole("button", { name: "Adicionar monitor", exact: true });
     await (isMobile ? marker.tap() : marker.click());
     await expectZone(page, "monitor");
-    // O marcador abre também o seletor do monitor, que no celular cobre o painel na gaveta: Esc o fecha.
-    await expectPickerFromScene(page);
-    await page.keyboard.press("Escape");
-    await expectZone(page, "monitor");
     // No celular, com o grupo aberto, a lista fica escondida: a linha é achada mesmo assim.
     const row = setupPanel(page).getByRole("button", { name: "Monitor", exact: true, includeHidden: true });
     await expect(row).toHaveAttribute("aria-expanded", "true");
@@ -95,36 +90,36 @@ test.describe("luz por zona no editor", () => {
     await expect(row).toBeFocused();
   });
 
-  test("a linha de um grupo vazio abre o grupo e o seletor e acende a zona", async ({ page, isMobile }) => {
+  test("a linha dos extras vazios abre o grupo e a lista e acende a zona", async ({ page, isMobile }) => {
     await page.goto("/");
     const panel = await openPanel(page, "Peças");
-    // No celular, com o seletor aberto, o painel inteiro dá lugar a ele: a linha é achada mesmo assim.
+    // No celular, com a lista aberta, o painel inteiro dá lugar a ela: a linha é achada mesmo assim.
     const row = page
       .getByRole("complementary", { name: "Painel do setup", includeHidden: true })
-      .getByRole("button", { name: "Cadeira", exact: true, includeHidden: true });
+      .getByRole("button", { name: "Extras", exact: true, includeHidden: true });
     await expect(row).toHaveAccessibleDescription("Nenhuma peça escolhida.");
     await (isMobile ? row.tap() : row.click());
     await expect(row).toHaveAttribute("aria-expanded", "true");
-    await expectZone(page, "cadeira");
-    // O grupo vazio já abre o seletor da cadeira, com o foco na busca.
-    const picker = partPicker(page, "Escolher cadeira");
-    await expect(picker.getByRole("searchbox")).toBeFocused();
+    await expectZone(page, "extras");
+    // O grupo vazio já abre "Adicionar extra", com o foco no primeiro tipo.
+    const picker = extraPicker(page);
+    await expect(picker.getByRole("list", { name: "Tipos de extra" }).getByRole("button").first()).toBeFocused();
 
     if (isMobile) {
-      // No celular o seletor ocupa a gaveta; "Fechar" volta ao grupo e ao botão que escolhe.
+      // No celular a lista ocupa a gaveta; "Fechar" volta ao grupo e ao botão que a abre.
       await expect(panel).toBeHidden();
       await picker.getByRole("button", { name: "Fechar", exact: true }).tap();
       await expect(picker).toBeHidden();
-      const card = panel.getByRole("region", { name: "Cadeira", exact: true });
+      const card = panel.getByRole("region", { name: "Extras", exact: true });
       await expect(card).toBeVisible();
-      await expect(card.getByRole("button", { name: "Escolher cadeira" })).toBeFocused();
+      await expect(card.getByRole("button", { name: "Adicionar extra", exact: true })).toBeFocused();
       // A gaveta é baixa: com um grupo aberto, só ele; "Fechar grupo" volta à lista.
       await expect(row).toBeHidden();
       await panel.getByRole("button", { name: "Fechar grupo" }).tap();
     } else {
-      // No computador o seletor é uma coluna ao lado: o detalhe continua à mostra.
-      await expect(panel.getByRole("region", { name: "Cadeira", exact: true })).toBeVisible();
-      // A linha aberta fecha o grupo, e o seletor fecha junto.
+      // No computador a lista é uma coluna ao lado: o detalhe continua à mostra.
+      await expect(panel.getByRole("region", { name: "Extras", exact: true })).toBeVisible();
+      // A linha aberta fecha o grupo, e a lista fecha junto.
       await row.click();
       await expect(picker).toBeHidden();
     }

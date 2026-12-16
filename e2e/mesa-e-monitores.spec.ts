@@ -1,27 +1,22 @@
 import { expect, test } from "./fixtures";
 import {
+  addPiece,
   filledMarkerNames,
   openGroupByMarker,
   openPanel,
   partsList,
-  pickProduct,
   saveSetup,
   setupPanel,
   waitForSceneDrawn,
 } from "./helpers";
 
-const MONITOR = {
-  marker: "Adicionar monitor",
-  card: "Monitor",
-  chooser: "Escolher monitor",
-  query: "27GN950",
-};
+const MONITOR = { marker: "Adicionar monitor", card: "Monitor" };
 
-/** Ultrawide curvo de 34" 3440x1440 do catálogo (monitor_ultrawide_curved). */
-const ULTRAWIDE_MONITOR = { ...MONITOR, query: "34HC5CUR" };
+/** Ultrawide curvo de 34" (`monitor_ultrawide_curved`). */
+const ULTRAWIDE_MONITOR = { ...MONITOR, options: { "Formato do monitor": "Ultrawide curvo" } };
 
-/** Dois cabem lado a lado na mesa de 160 cm, não na de 140 cm. */
-const WIDE_MONITOR = { ...MONITOR, query: "Predator X45" };
+/** Ultrawide curvo de 38": dois cabem lado a lado na mesa de 140 cm, não na de 120 cm. */
+const WIDE_MONITOR = { ...MONITOR, options: { "Formato do monitor": "Ultrawide curvo", "Tamanho do monitor": '38"' } };
 
 const SECOND_HIDDEN_DESK = "O segundo monitor não cabe nesta mesa e saiu da cena.";
 const SECOND_HIDDEN_CARD = "Não cabe ao lado do Monitor 1 nesta mesa e não aparece na cena.";
@@ -38,7 +33,7 @@ test.describe("mesa e monitores", () => {
     test.setTimeout(150_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
-    await pickProduct(page, MONITOR);
+    await addPiece(page, MONITOR);
     const markers = await filledMarkerNames(page);
     expect(markers.some((name) => name.startsWith("Monitor: "))).toBe(true);
 
@@ -67,12 +62,12 @@ test.describe("mesa e monitores", () => {
     test.setTimeout(150_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
-    const name = await pickProduct(page, MONITOR);
+    const name = await addPiece(page, MONITOR);
 
     const panel = setupPanel(page);
     await panel.getByRole("button", { name: "Adicionar segundo monitor" }).click();
     const second = panel.getByRole("region", { name: "Monitor 2", exact: true });
-    await expect(second.getByRole("button", { name: "Trocar monitor" })).toBeFocused();
+    await expect(second.getByRole("button", { name: "Remover segundo monitor" })).toBeFocused();
     await expect(panel.getByRole("region", { name: "Monitor 1", exact: true })).toBeVisible();
     await expect(second.getByRole("paragraph").first()).toHaveText(name);
 
@@ -91,7 +86,7 @@ test.describe("mesa e monitores", () => {
     await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
     const parts = (await partsList(page)).join("\n");
     expect(parts).toContain("(retrato)");
-    expect(parts.match(/27GN950/g)).toHaveLength(2);
+    expect(parts.match(/Monitor plano de 27"/g)).toHaveLength(2);
 
     await page.getByRole("link", { name: "Montar o meu" }).click();
     await page.waitForURL(/\/\?base=/);
@@ -112,7 +107,7 @@ test.describe("mesa e monitores", () => {
     test.setTimeout(150_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
-    await pickProduct(page, ULTRAWIDE_MONITOR);
+    await addPiece(page, ULTRAWIDE_MONITOR);
     const orientation = setupPanel(page).getByRole("group", { name: "Orientação do monitor" });
     const portrait = orientation.getByRole("radio", { name: "Retrato" });
     await expect(orientation.getByRole("radio", { name: "Paisagem" })).toBeChecked();
@@ -132,21 +127,21 @@ test.describe("mesa e monitores", () => {
     const deskModel = (label: string) =>
       desk.getByRole("group", { name: "Modelo da mesa" }).getByRole("radio", { name: label, exact: true });
 
-    await deskModel("160 × 70 cm").check();
-    await expect(deskModel("160 × 70 cm")).toBeChecked();
+    await deskModel("140 × 70 cm").check();
+    await expect(deskModel("140 × 70 cm")).toBeChecked();
     await expect(desk.getByRole("status")).toHaveText("");
     const monitorMarker = async () =>
       (await filledMarkerNames(page)).find((marker) => marker.startsWith("Monitor: ")) ?? "";
-    await pickProduct(page, WIDE_MONITOR);
+    await addPiece(page, WIDE_MONITOR);
     await panel.getByRole("button", { name: "Adicionar segundo monitor" }).click();
     await expect(panel.getByRole("region", { name: "Monitor 2", exact: true })).toBeVisible();
-    await expect.poll(monitorMarker).toMatch(/^Monitor: 2× .*Predator X45/);
+    await expect.poll(monitorMarker).toBe('Monitor: 2× Monitor ultrawide curvo de 38" preto');
 
     await openPanel(page, "Cena");
-    await deskModel("140 × 70 cm").check();
-    await expect(deskModel("140 × 70 cm")).toBeChecked();
+    await deskModel("120 × 60 cm").check();
+    await expect(deskModel("120 × 60 cm")).toBeChecked();
     await expect(desk.getByRole("status")).toHaveText(SECOND_HIDDEN_DESK);
-    await expect.poll(monitorMarker).toMatch(/^Monitor: (?!2×).*Predator X45/);
+    await expect.poll(monitorMarker).toBe('Monitor: Monitor ultrawide curvo de 38" preto');
     await waitForSceneDrawn(page);
 
     await openGroupByMarker(page, /^Monitor: /);
@@ -155,11 +150,11 @@ test.describe("mesa e monitores", () => {
     await saveSetup(page);
     await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
     const parts = (await partsList(page)).join("\n");
-    expect(parts).toMatch(/Predator X45.* \(não coube na mesa\)/);
+    expect(parts).toContain('Monitor ultrawide curvo de 38" preto (não coube na mesa)');
     expect(parts).not.toContain("2×");
   });
 
-  test("a vitrine salva na versão 1 com dois monitores abre igual", async ({ page }) => {
+  test("a vitrine com dois monitores abre com os dois", async ({ page }) => {
     const response = await page.goto("/s/Vitrine002");
     // O global-setup grava a vitrine (npm run seed:vitrines); sem ela, o teste falha aqui.
     expect(
@@ -168,7 +163,7 @@ test.describe("mesa e monitores", () => {
     ).toBe(200);
     await waitForSceneDrawn(page);
     const parts = (await partsList(page)).join("\n");
-    expect(parts).toMatch(/2× .*27GN950/);
+    expect(parts).toContain('2× Monitor plano de 27" preto');
     expect(parts).not.toContain("(retrato)");
   });
 });

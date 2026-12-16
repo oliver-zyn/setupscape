@@ -1,18 +1,16 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  addExtra,
+  addPiece,
+  extraPicker,
   openGroupByMarker,
   openPanel,
-  partPicker,
   partsList,
-  pickProduct,
   saveSetup,
   setupPanel,
   waitForSceneDrawn,
 } from "./helpers";
-
-/** Monitor 27" 16:9 plano do catálogo (`monitor_27_flat`). */
-const MONITOR = { marker: "Adicionar monitor", card: "Monitor", chooser: "Escolher monitor", query: "27GN950" };
 
 /** O cartão "Extras" do painel de peças. */
 function extrasCard(page: Page): Locator {
@@ -25,50 +23,35 @@ function shelfSwitch(page: Page): Locator {
     .getByRole("switch", { name: "Prateleira na parede", exact: true });
 }
 
-/** Abre "Adicionar extra" pelo cartão, na aba `tab`. */
-async function openTab(page: Page, tab: string): Promise<Locator> {
-  await extrasCard(page).getByRole("button", { name: "Adicionar extra", exact: true }).click();
-  const picker = partPicker(page, "Adicionar extra");
-  await picker.getByRole("tab", { name: tab, exact: true }).click();
-  await expect(picker.getByRole("tabpanel", { name: tab }).getByRole("list").first()).toBeVisible();
-  return picker;
+/** "Onde fica" de um extra da lista do cartão, pelo nome dele. */
+function placeOf(page: Page, name: string): Locator {
+  return extrasCard(page).getByRole("group", { name: `Onde fica de ${name}`, exact: true });
 }
 
-/** O nome como expressão regular, com os parênteses de "(par)" literais. */
-function literal(name: string): RegExp {
-  return new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-}
-
-/**
- * Põe o extra `name` da aba `tab` (na `place` da aba, se a aba tem "Onde fica")
- * e confere que ele entrou na lista do cartão.
- */
-async function addExtra(page: Page, tab: string, name: string, place?: "Mesa" | "Prateleira"): Promise<void> {
-  const picker = await openTab(page, tab);
-  if (place) {
-    await picker.getByRole("group", { name: "Onde fica" }).getByRole("radio", { name: place, exact: true }).check();
-  }
-  await picker.getByRole("searchbox").fill(name);
-  const result = picker.getByRole("list").first().getByRole("button", { name: literal(name) }).first();
-  await expect(result).toBeVisible();
-  const expanded = await result.getAttribute("aria-expanded");
-  await result.click();
-  if (expanded !== null) {
-    await picker.getByRole("list", { name: /^Opções de / }).getByRole("button", { name: literal(name) }).click();
-  }
-  await expect(picker).toBeHidden();
+/** Põe o extra pela lista e confere que ele entrou no cartão. */
+async function addExtraNamed(page: Page, type: string, name: string, variant?: string): Promise<void> {
+  await addExtra(page, type, variant);
   await expect(extrasCard(page).getByRole("button", { name: `Remover ${name}`, exact: true })).toBeVisible();
 }
 
+/** Muda o extra `name` de lugar pelo "Onde fica" dele. */
+async function moveTo(page: Page, name: string, place: "Mesa" | "Prateleira"): Promise<void> {
+  const radio = placeOf(page, name).getByRole("radio", { name: place, exact: true });
+  await radio.check();
+  await expect(radio).toBeChecked();
+}
+
 const ON_DESK = [
-  ["Caixas de som", "Caixas de som de madeira (par)"],
+  ["Caixas de som", "Caixas de som de madeira"],
   ["Webcam", "Webcam preta"],
   ["Microfone", "Microfone com braço preto"],
   ["Suporte de headset", "Suporte de headset preto"],
+  // O headset vai para o suporte, na mesa.
+  ["Headset", "Headset preto"],
 ] as const;
 const ON_SHELF = [
   ["Relógio", "Relógio retrô coral"],
-  ["Figura", "Figura robô lilás"],
+  ["Figura", "Figura de robô branca"],
 ] as const;
 
 test.describe("acessórios", () => {
@@ -86,35 +69,24 @@ test.describe("acessórios", () => {
     await expect(shelfSwitch(page)).toBeChecked();
     await openPanel(page, "Peças");
     await waitForSceneDrawn(page);
-    await pickProduct(page, MONITOR);
+    await addPiece(page, { marker: "Adicionar monitor", card: "Monitor" });
     await waitForSceneDrawn(page);
     await openGroupByMarker(page, /^Adicionar extra/);
 
-    for (const [tab, name] of ON_DESK) {
-      await addExtra(page, tab, name);
+    for (const [type, name] of ON_DESK) {
+      await addExtraNamed(page, type, name);
     }
-    // O headset vai para o suporte, na mesa.
-    const headsets = await openTab(page, "Headset");
-    await headsets.getByRole("group", { name: "Onde fica" }).getByRole("radio", { name: "Mesa", exact: true }).check();
-    const firstHeadset = headsets.getByRole("list").first().getByRole("button").first();
-    const expanded = await firstHeadset.getAttribute("aria-expanded");
-    await firstHeadset.click();
-    if (expanded !== null) {
-      await headsets.getByRole("list", { name: /^Opções de / }).getByRole("button").first().click();
+    // Na mesa por padrão: vão para a prateleira pelo "Onde fica" de cada um.
+    for (const [type, name] of ON_SHELF) {
+      await addExtraNamed(page, type, name);
+      await expect(placeOf(page, name).getByRole("radio", { name: "Mesa", exact: true })).toBeChecked();
+      await moveTo(page, name, "Prateleira");
     }
-    await expect(headsets).toBeHidden();
-    for (const [tab, name] of ON_SHELF) {
-      await addExtra(page, tab, name, "Prateleira");
-    }
-    // A aba "Planta" mede a planta comum, grande para a prateleira: o cacto entra
-    // na mesa (a regra dele aceita) e vai para a prateleira pelo "Onde fica" dele.
-    await addExtra(page, "Planta", "Cacto pequeno");
-    const cactusPlace = extrasCard(page).getByRole("group", { name: /Onde fica.*Cacto pequeno/ });
-    await expect(cactusPlace.getByRole("radio", { name: "Mesa", exact: true })).toBeChecked();
-    await cactusPlace.getByRole("radio", { name: "Prateleira", exact: true }).check();
-    await expect(cactusPlace.getByRole("radio", { name: "Prateleira", exact: true })).toBeChecked();
+    await addExtraNamed(page, "Planta", "Cacto em vaso coral", "Cacto");
+    await moveTo(page, "Cacto em vaso coral", "Prateleira");
     // A planta pendente só fica na prateleira: entra nela sem escolha.
-    await addExtra(page, "Planta", "Planta pendente");
+    await addExtraNamed(page, "Planta", "Planta pendente em vaso branco", "Pendente");
+    await expect(placeOf(page, "Planta pendente em vaso branco")).toHaveCount(0);
 
     const card = extrasCard(page);
     await expect(card.getByRole("button", { name: /^Remover/ })).toHaveCount(9);
@@ -131,8 +103,8 @@ test.describe("acessórios", () => {
     for (const [, name] of [...ON_DESK, ...ON_SHELF]) {
       expect(parts).toContain(name);
     }
-    expect(parts).toContain("Cacto pequeno");
-    expect(parts).toContain("Planta pendente");
+    expect(parts).toContain("Cacto em vaso coral");
+    expect(parts).toContain("Planta pendente em vaso branco");
 
     await viewer.getByRole("link", { name: "Montar o meu" }).click();
     await viewer.waitForURL(/\/\?base=/);
@@ -141,32 +113,31 @@ test.describe("acessórios", () => {
     await openGroupByMarker(viewer, /^Adicionar extra/);
     await expect(extrasCard(viewer).getByRole("button", { name: /^Remover/ })).toHaveCount(9);
     await expect(extrasCard(viewer).getByRole("status").filter({ hasText: /não aparece/ })).toHaveCount(0);
+    await expect(placeOf(viewer, "Relógio retrô coral").getByRole("radio", { name: "Prateleira", exact: true })).toBeChecked();
     await viewer.close();
   });
 
-  test("no celular, a webcam sem monitor é recusada com o motivo e as abas novas cabem na tela", async ({
-    page,
-    isMobile,
-  }) => {
+  test("no celular, a webcam sem monitor é recusada com o motivo e a lista cabe na tela", async ({ page, isMobile }) => {
     test.skip(!isMobile, "caso do celular (390 px)");
     test.setTimeout(120_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
     await openPanel(page, "Peças");
     await openGroupByMarker(page, /^Adicionar extra/);
-    const picker = await openTab(page, "Webcam");
-    const tabs = picker.getByRole("tablist", { name: "Categoria" });
-    const box = await tabs.boundingBox();
+    await extrasCard(page).getByRole("button", { name: "Adicionar extra", exact: true }).click();
+    const picker = extraPicker(page);
+    const types = picker.getByRole("list", { name: "Tipos de extra" });
+    const box = await types.boundingBox();
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 390);
-    // Setas trocam de aba pelo teclado.
-    await picker.getByRole("tab", { name: "Webcam", exact: true }).focus();
-    await page.keyboard.press("ArrowRight");
-    await expect(picker.getByRole("tab", { name: "Suporte de headset", exact: true })).toBeFocused();
-    await page.keyboard.press("ArrowLeft");
-    await expect(picker.getByRole("tab", { name: "Webcam", exact: true })).toBeFocused();
+    // As setas passam de um tipo a outro pelo teclado.
+    const webcam = types.getByRole("button", { name: /^Webcam\b/ });
+    await webcam.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(types.getByRole("button", { name: /^Suporte de headset\b/ })).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(webcam).toBeFocused();
 
-    await picker.getByRole("searchbox").fill("Webcam preta");
-    await picker.getByRole("list").first().getByRole("button", { name: literal("Webcam preta") }).first().click();
+    await webcam.click();
     await expect(picker.getByRole("alert")).toContainText("Escolha um monitor primeiro.");
     await expect(extrasCard(page).getByRole("button", { name: /^Remover/ })).toHaveCount(0);
   });

@@ -1,34 +1,24 @@
 import { expect, test } from "./fixtures";
 import {
+  addPiece,
+  chooseExtra,
+  extraPicker,
   filledMarkerNames,
-  partPicker,
   partsList,
-  pickProduct,
   saveSetup,
   sceneRegion,
   setupPanel,
   waitForSceneDrawn,
 } from "./helpers";
 
-/** Peças dos dois fluxos, escolhidas pelo marcador e pela busca do painel. */
-const MONITOR = {
-  marker: "Adicionar monitor",
-  card: "Monitor",
-  chooser: "Escolher monitor",
-  query: "27GR75Q",
-};
+/** Peças dos dois fluxos: o marcador abre o grupo, "Adicionar" põe a peça e as opções a ajustam. */
+const MONITOR = { marker: "Adicionar monitor", card: "Monitor" };
 const KEYBOARD = {
   marker: "Adicionar teclado e mouse",
   card: "Teclado",
-  chooser: "Escolher teclado",
-  query: "K70 CORE TKL",
+  options: { "Formato do teclado": "TKL" },
 };
-const CHAIR = {
-  marker: "Adicionar cadeira",
-  card: "Cadeira",
-  chooser: "Escolher cadeira",
-  query: "Embrace",
-};
+const CHAIR = { marker: "Adicionar cadeira", card: "Cadeira", options: { "Tipo da cadeira": "Ergonômica" } };
 
 test.describe("montar um setup do zero", () => {
   test("escolhe as peças pelos marcadores e pelo painel e a cena desenha", async ({ page }) => {
@@ -46,19 +36,16 @@ test.describe("montar um setup do zero", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: "Salvar e compartilhar" })).toBeFocused();
 
-    const monitor = await pickProduct(page, MONITOR);
-    const keyboard = await pickProduct(page, KEYBOARD);
+    const monitor = await addPiece(page, MONITOR);
+    const keyboard = await addPiece(page, KEYBOARD);
+    expect(keyboard).toBe("Teclado TKL preto");
     await expect(
-      panel.getByRole("region", { name: "Teclado", exact: true }).getByRole("listitem"),
-    ).toContainText(["formato TKL"]);
-    const mouse = await pickProduct(page, { card: "Mouse", chooser: "Escolher mouse", query: "Superlight" });
+      panel.getByRole("region", { name: "Teclado", exact: true }).getByRole("list", { name: "Características" }),
+    ).toHaveText("TKL");
+    const mouse = await addPiece(page, { card: "Mouse" });
 
     const matName = "Mousepad ou desk mat";
-    const mat = await pickProduct(page, {
-      card: matName,
-      chooser: "Escolher mousepad ou desk mat",
-      query: "Desk mat",
-    });
+    const mat = await addPiece(page, { card: matName });
     const matCard = panel.getByRole("region", { name: matName, exact: true });
     await matCard.getByRole("group", { name: "Tamanho do tapete" }).getByRole("radio", { name: "90 × 40 cm" }).check();
     await expect(matCard.getByRole("radio", { name: "90 × 40 cm" })).toBeChecked();
@@ -66,28 +53,21 @@ test.describe("montar um setup do zero", () => {
     await matColors.getByRole("button", { name: "Preto", exact: true }).click();
     await expect(matColors.getByRole("button", { name: "Preto", exact: true })).toHaveAttribute("aria-pressed", "true");
 
-    const chair = await pickProduct(page, CHAIR);
-    const pcCase = await pickProduct(page, {
+    const chair = await addPiece(page, CHAIR);
+    const pcCase = await addPiece(page, {
       marker: "Adicionar PC",
       card: "Gabinete",
-      chooser: "Escolher gabinete",
-      query: "O11 Air",
+      options: { "Estilo do gabinete": "Frente de malha" },
     });
-    const gpu = await pickProduct(page, {
-      card: "Placa de vídeo",
-      chooser: "Escolher placa de vídeo",
-      query: "RTX 4070",
-    });
+    expect(pcCase).toBe("Gabinete torre média preto com frente de malha");
+    const gpu = await addPiece(page, { card: "Placa de vídeo" });
 
-    // O marcador abre o grupo e, junto, o seletor dos extras.
+    // O marcador abre o grupo e, junto, a lista dos extras.
     await sceneRegion(page).getByRole("button", { name: "Adicionar extra", exact: true }).click();
     const extras = panel.getByRole("region", { name: "Extras", exact: true });
-    const extraSearch = partPicker(page, "Adicionar extra");
-    await extraSearch.getByRole("tab", { name: "Planta" }).click();
-    const plant = extraSearch.getByRole("tabpanel", { name: "Planta" }).getByRole("list").getByRole("button").first();
-    await expect(plant).toBeVisible();
-    const plantName = (await plant.innerText()).split("\n")[0]!.trim();
-    await plant.click();
+    await expect(extraPicker(page)).toBeVisible();
+    await chooseExtra(page, "Planta", "Pequena");
+    const plantName = "Planta pequena em vaso branco";
     await expect(extras).toContainText(plantName);
 
     // Cada grupo cheio virou marcador com o nome das peças.
@@ -103,8 +83,8 @@ test.describe("montar um setup do zero", () => {
     await expect(
       sceneRegion(page).getByRole("button", { name: `Adicionar extra (Extras: ${plantName})`, exact: true }),
     ).toBeVisible();
-    expect(mat).toMatch(/^Desk mat/);
-    expect(gpu).toMatch(/4070/);
+    expect(mat).toBe("Desk mat de 90 × 40 cm preto");
+    expect(gpu).toMatch(/^Placa de vídeo preta com [23] ventoinhas$/);
 
     await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
     await expect(save).toBeEnabled();
@@ -117,7 +97,8 @@ test.describe("salvar e abrir o link", () => {
     test.setTimeout(150_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
-    for (const piece of [MONITOR, KEYBOARD, CHAIR]) await pickProduct(page, piece);
+    const names: string[] = [];
+    for (const piece of [MONITOR, KEYBOARD, CHAIR]) names.push(await addPiece(page, piece));
     const markersBefore = await filledMarkerNames(page);
 
     const title = `Teste e2e ${Date.now().toString(36)}`;
@@ -128,7 +109,7 @@ test.describe("salvar e abrir o link", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
     await expect(page).toHaveTitle(new RegExp(title));
     const parts = await partsList(page);
-    for (const piece of [MONITOR, KEYBOARD, CHAIR]) expect(parts.join("\n")).toContain(piece.query);
+    for (const name of names) expect(parts.join("\n")).toContain(name);
     await expect(page.getByText(/Este link expira em/)).toBeVisible();
     await waitForSceneDrawn(page);
 

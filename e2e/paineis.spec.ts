@@ -3,8 +3,8 @@ import { expect, test } from "./fixtures";
 import {
   LIGHTING_KEY,
   drawerHandle,
+  extraPicker,
   openPanel,
-  partPicker,
   sceneCanvas,
   scenePanel,
   sceneRegion,
@@ -64,7 +64,6 @@ test.describe("painéis do editor no computador", () => {
     await expect(scenePanel(page)).toBeHidden();
     await expect(menu).toHaveAccessibleName("Mostrar painéis");
     await expect(menu).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByRole("contentinfo")).toBeInViewport();
     expect(await canvasBox(page)).toEqual(before);
 
     await page.keyboard.press("\\");
@@ -87,18 +86,14 @@ test.describe("painéis do editor no computador", () => {
     const front = panel
       .getByRole("group", { name: "Vista", exact: true })
       .getByRole("radio", { name: "Frente", exact: true });
-    const footerLink = page.getByRole("contentinfo").getByRole("link").first();
     await expect(front).not.toBeChecked();
 
-    // Foco fora (rodapé) e foco no body: a tecla não faz nada.
-    await footerLink.focus();
+    // Foco no body (fora do palco, dos painéis e do cabeçalho): a tecla não faz nada.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("v");
     await page.keyboard.press("\\");
     await expect(front).not.toBeChecked();
     await expect(setupPanel(page)).toBeVisible();
-    await footerLink.evaluate((link) => (link as HTMLElement).blur());
-    await page.keyboard.press("v");
-    await expect(front).not.toBeChecked();
 
     // No palco (clique na cena) a tecla age.
     const box = await canvasBox(page);
@@ -163,12 +158,12 @@ test.describe("painéis do editor no computador", () => {
     ).toBeChecked();
   });
 
-  test("esconder os painéis fecha o seletor de peça, que não volta ao mostrar", async ({ page }) => {
+  test("esconder os painéis fecha a lista \"Adicionar extra\", que não volta ao mostrar", async ({ page }) => {
     await page.goto("/");
-    const row = setupPanel(page).getByRole("button", { name: "Cadeira", exact: true });
+    const row = setupPanel(page).getByRole("button", { name: "Extras", exact: true });
     await row.click();
-    const picker = partPicker(page, "Escolher cadeira");
-    await expect(picker.getByRole("searchbox")).toBeFocused();
+    const picker = extraPicker(page);
+    await expect(picker.getByRole("list", { name: "Tipos de extra" }).getByRole("button").first()).toBeFocused();
 
     // O foco no seletor que some vai para o botão de menu.
     await picker.getByRole("button", { name: "Fechar", exact: true }).focus();
@@ -179,9 +174,9 @@ test.describe("painéis do editor no computador", () => {
 
     await page.keyboard.press("\\");
     await expect(setupPanel(page)).toBeVisible();
-    // O grupo continua aberto; o seletor, não.
+    // O grupo continua aberto; a lista, não.
     await expect(row).toHaveAttribute("aria-expanded", "true");
-    await expect(setupPanel(page).getByRole("region", { name: "Cadeira", exact: true })).toBeVisible();
+    await expect(setupPanel(page).getByRole("region", { name: "Extras", exact: true })).toBeVisible();
     await expect(picker).toHaveCount(0);
   });
 
@@ -214,7 +209,9 @@ test.describe("painéis do editor no computador", () => {
     await expect.poll(() => panelsCookie(page)).toBe("abertos");
   });
 
-  test("com os painéis escondidos, o marcador os mostra no grupo certo, com o seletor ao lado", async ({ page }) => {
+  test("com os painéis escondidos, o marcador os mostra no grupo certo; o dos extras, com a lista ao lado", async ({
+    page,
+  }) => {
     await page.goto("/");
     await waitForSceneDrawn(page);
     await menuButton(page).click();
@@ -222,8 +219,17 @@ test.describe("painéis do editor no computador", () => {
 
     await sceneRegion(page).getByRole("button", { name: "Adicionar monitor", exact: true }).click();
     await expect(setupPanel(page)).toBeVisible();
-    await expect(setupPanel(page).getByRole("region", { name: "Monitor", exact: true })).toBeVisible();
-    await expect(partPicker(page, "Escolher monitor").getByRole("searchbox")).toBeFocused();
+    const monitor = setupPanel(page).getByRole("region", { name: "Monitor", exact: true });
+    await expect(monitor.getByRole("button", { name: "Adicionar monitor", exact: true })).toBeVisible();
+    await expect(extraPicker(page)).toHaveCount(0);
+
+    await menuButton(page).click();
+    await expect(setupPanel(page)).toBeHidden();
+    await sceneRegion(page).getByRole("button", { name: "Adicionar extra", exact: true }).click();
+    await expect(setupPanel(page).getByRole("region", { name: "Extras", exact: true })).toBeVisible();
+    await expect(
+      extraPicker(page).getByRole("list", { name: "Tipos de extra" }).getByRole("button").first(),
+    ).toBeFocused();
   });
 });
 
@@ -254,25 +260,26 @@ test.describe("gaveta do editor no celular", () => {
     expect(await piecesTab.getAttribute("aria-controls")).toBe(await piecesPanel.getAttribute("id"));
   });
 
-  test("a aba Cena e a alça fecham o seletor de peça, que não volta sozinho", async ({ page }) => {
+  test("a aba Cena e a alça fecham a lista \"Adicionar extra\", que não volta sozinha", async ({ page }) => {
     await page.goto("/");
     await openPanel(page, "Peças");
-    await setupPanel(page).getByRole("button", { name: "Cadeira", exact: true }).tap();
-    const picker = partPicker(page, "Escolher cadeira");
-    await expect(picker.getByRole("searchbox")).toBeFocused();
+    await setupPanel(page).getByRole("button", { name: "Extras", exact: true }).tap();
+    const picker = extraPicker(page);
+    const firstType = picker.getByRole("list", { name: "Tipos de extra" }).getByRole("button").first();
+    await expect(firstType).toBeFocused();
     const tabs = page.getByRole("tablist", { name: "Painéis" });
 
     await tabs.getByRole("tab", { name: "Cena" }).tap();
     await expect(scenePanel(page)).toBeVisible();
     await expect(picker).toHaveCount(0);
     await tabs.getByRole("tab", { name: "Peças" }).tap();
-    const card = setupPanel(page).getByRole("region", { name: "Cadeira", exact: true });
+    const card = setupPanel(page).getByRole("region", { name: "Extras", exact: true });
     await expect(card).toBeVisible();
     await expect(picker).toHaveCount(0);
 
     // Recolher a gaveta também fecha.
-    await card.getByRole("button", { name: "Escolher cadeira" }).tap();
-    await expect(picker.getByRole("searchbox")).toBeFocused();
+    await card.getByRole("button", { name: "Adicionar extra", exact: true }).tap();
+    await expect(firstType).toBeFocused();
     await drawerHandle(page).tap();
     await expect(drawerHandle(page)).toHaveAccessibleName("Abrir painel");
     await expect(picker).toHaveCount(0);
@@ -291,14 +298,12 @@ test.describe("gaveta do editor no celular", () => {
     await expect(handle).toHaveAttribute("aria-expanded", "false");
     await expect(tabs.getByRole("tab", { name: "Peças" })).toHaveAttribute("aria-selected", "true");
     await expect(setupPanel(page)).toBeHidden();
-    await expect(page.getByRole("contentinfo")).toBeInViewport();
 
     await handle.tap();
     await expect(handle).toHaveAccessibleName("Recolher painel");
     await expect(handle).toHaveAttribute("aria-expanded", "true");
     await expect(setupPanel(page)).toBeVisible();
     await expect(scenePanel(page)).toBeHidden();
-    await expect(page.getByRole("contentinfo")).toBeInViewport();
     expect(await canvasBox(page)).toEqual(before);
 
     await tabs.getByRole("tab", { name: "Cena" }).tap();
@@ -319,7 +324,7 @@ test.describe("gaveta do editor no celular", () => {
     await expect(menu).toHaveAttribute("aria-expanded", "true");
   });
 
-  test("tocar num marcador abre a gaveta na aba Peças, no seletor do grupo certo", async ({ page }) => {
+  test("tocar num marcador abre a gaveta na aba Peças, no grupo certo; o dos extras, na lista", async ({ page }) => {
     await page.goto("/");
     await waitForSceneDrawn(page);
     // Começa na aba Cena, recolhida: o marcador precisa trazer a de peças.
@@ -330,12 +335,19 @@ test.describe("gaveta do editor no celular", () => {
     await sceneRegion(page).getByRole("button", { name: "Adicionar monitor", exact: true }).tap();
     await expect(drawerHandle(page)).toHaveAccessibleName("Recolher painel");
     await expect(page.getByRole("tab", { name: "Peças" })).toHaveAttribute("aria-selected", "true");
-    // O seletor ocupa a gaveta no lugar do painel; fechá-lo mostra o grupo.
-    const picker = partPicker(page, "Escolher monitor");
-    await expect(picker).toBeVisible();
-    await picker.getByRole("button", { name: "Fechar", exact: true }).tap();
     await expect(setupPanel(page)).toBeVisible();
     await expect(setupPanel(page).getByRole("region", { name: "Monitor", exact: true })).toBeVisible();
     await expect(setupPanel(page).getByRole("status").first()).toHaveText(/Painel mostrando: monitor/i);
+
+    // A lista dos extras ocupa a gaveta no lugar do painel; fechá-la mostra o grupo.
+    await drawerHandle(page).tap();
+    await expect(drawerHandle(page)).toHaveAccessibleName("Abrir painel");
+    await sceneRegion(page).getByRole("button", { name: "Adicionar extra", exact: true }).tap();
+    const picker = extraPicker(page);
+    await expect(picker).toBeVisible();
+    await picker.getByRole("button", { name: "Fechar", exact: true }).tap();
+    await expect(setupPanel(page)).toBeVisible();
+    await expect(setupPanel(page).getByRole("region", { name: "Extras", exact: true })).toBeVisible();
+    await expect(setupPanel(page).getByRole("status").first()).toHaveText(/Painel mostrando: extras/i);
   });
 });

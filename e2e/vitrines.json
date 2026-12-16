@@ -7,7 +7,7 @@
       "segredo_hash": null,
       "titulo": null,
       "cena": {
-        "versao": 1,
+        "versao": 4,
         "quarto": {
           "modelo": "room_basic",
           "cor_parede": "#2b2d42"
@@ -19,41 +19,47 @@
         "itens": [
           {
             "slot": "pc",
-            "produto_id": "c367e788-8d65-4083-870a-18d7ad974525",
-            "config": {
-              "cpu": "4dcfffec-423b-4052-8aca-db6c0f84bb43",
-              "gpu": "f7443045-388b-4989-87b9-37e6894a2b47",
-              "ram": "54bd8722-e29e-41c7-b2d7-c7aadb95ee44"
+            "tamanho": "medio",
+            "estilo": "malha",
+            "cor": "#1e1f24",
+            "placa_de_video": {
+              "ventoinhas": 2
             }
           },
           {
             "slot": "monitor",
-            "produto_id": "16ac2cfd-114f-47ae-93a5-234f1bd9a5fb",
-            "quantidade": 1
+            "formato": "plano",
+            "tamanho": 27,
+            "orientacao": "paisagem"
           },
           {
             "slot": "teclado",
-            "produto_id": "9bc6ce5e-0c9c-4351-bb08-772739394415"
+            "formato": "tkl"
           },
           {
-            "slot": "mouse",
-            "produto_id": "c58492fe-a3cd-4a85-96dc-00c069b3b286"
+            "slot": "mouse"
           },
           {
             "slot": "cadeira",
-            "produto_id": "25defeb2-b8a0-4170-a71e-0958b90187a1"
+            "tipo": "gamer",
+            "cor": "#1e1f24"
           },
           {
             "slot": "extra",
-            "produto_id": "luminaria-articulada-preta"
+            "tipo": "luminaria",
+            "variante": "articulada",
+            "cor": "#1e1f24"
           },
           {
             "slot": "extra",
-            "produto_id": "planta-media-vaso-cinza"
+            "tipo": "planta",
+            "variante": "media",
+            "cor": "#8a8d93"
           },
           {
             "slot": "extra",
-            "produto_id": "poster-moldura-branca"
+            "tipo": "poster",
+            "cor": "#f1f1f1"
           }
         ]
       },
@@ -64,6 +70,81 @@
     {
       "id": "93d79af4-bcef-469a-94dc-a10db6c8110b",
       "slug": "Vitrine002",
+      "dono_id": "setupscape-vitrines",
+      "segredo_hash": null,
+      "titulo": null,
+      "cena": {
+        "versao": 4,
+        "quarto": {
+          "modelo": "room_basic",
+          "cor_parede": "#2b2d42"
+        },
+        "mesa": {
+          "modelo": "desk_120",
+          "cor": "#f1f1f1"
+        },
+        "itens": [
+          {
+            "slot": "pc",
+            "tamanho": "medio",
+            "estilo": "malha",
+            "cor": "#1e1f24",
+            "placa_de_video": {
+              "ventoinhas": 2
+            }
+          },
+          {
+            "slot": "monitor",
+            "formato": "plano",
+            "tamanho": 27,
+            "orientacao": "paisagem"
+          },
+          {
+            "slot": "monitor",
+            "formato": "plano",
+            "tamanho": 27,
+            "orientacao": "paisagem"
+          },
+          {
+            "slot": "teclado",
+            "formato": "tkl"
+          },
+          {
+            "slot": "mouse"
+          },
+          {
+            "slot": "cadeira",
+            "tipo": "gamer",
+            "cor": "#1e1f24"
+          },
+          {
+            "slot": "extra",
+            "tipo": "luminaria",
+            "variante": "articulada",
+            "cor": "#1e1f24"
+          },
+          {
+            "slot": "extra",
+            "tipo": "planta",
+            "variante": "media",
+            "cor": "#8a8d93"
+          },
+          {
+            "slot": "extra",
+            "tipo": "poster",
+            "cor": "#f1f1f1"
+          }
+        ]
+      },
+      "expira_em": null,
+      "criado_em": "2026-12-04T13:00:00.000Z",
+      "atualizado_em": "2026-12-04T13:00:00.000Z"
+    }
+  ],
+  "antigas": [
+    {
+      "id": "5b0f3c1e-2d8a-4f7b-9c61-0a4e8d2b7f13",
+      "slug": "Antiga0001",
       "dono_id": "setupscape-vitrines",
       "segredo_hash": null,
       "titulo": null,
@@ -90,7 +171,7 @@
           {
             "slot": "monitor",
             "produto_id": "16ac2cfd-114f-47ae-93a5-234f1bd9a5fb",
-            "quantidade": 2
+            "quantidade": 1
           },
           {
             "slot": "teclado",

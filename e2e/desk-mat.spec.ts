@@ -1,15 +1,10 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { openGroupByMarker, partsList, pickProduct, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
+import { addPiece, openGroupByMarker, partsList, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
 
-const KEYBOARD = {
-  marker: "Adicionar teclado e mouse",
-  card: "Teclado",
-  chooser: "Escolher teclado",
-  query: "Dark Mount",
-};
+const KEYBOARD = { marker: "Adicionar teclado e mouse", card: "Teclado" };
 
-const DESK_MAT = { card: "Mousepad ou desk mat", chooser: "Escolher mousepad ou desk mat", query: "Desk mat" };
+const DESK_MAT = { card: "Mousepad ou desk mat" };
 
 function card(page: Page, name: string): Locator {
   return setupPanel(page).getByRole("region", { name, exact: true });
@@ -39,8 +34,8 @@ test.describe("desk mat temático e apoio de pulso", () => {
     test.setTimeout(240_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
-    await pickProduct(page, KEYBOARD);
-    await pickProduct(page, DESK_MAT);
+    await addPiece(page, KEYBOARD);
+    await addPiece(page, DESK_MAT);
 
     // Os rádios andam pelas setas: de Liso para Lua e estrelas.
     const patterns = patternGroup(page);
@@ -102,8 +97,8 @@ test.describe("desk mat temático e apoio de pulso", () => {
     test.setTimeout(180_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
-    await pickProduct(page, KEYBOARD);
-    await pickProduct(page, DESK_MAT);
+    await addPiece(page, KEYBOARD);
+    await addPiece(page, DESK_MAT);
 
     const geometric = patternGroup(page).getByRole("radio", { name: "Geométrico", exact: true });
     await geometric.scrollIntoViewIfNeeded();

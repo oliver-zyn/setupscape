@@ -1,12 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { openGroupByMarker, pickProduct, saveSetup, waitForSceneDrawn } from "./helpers";
+import { addPiece, openGroupByMarker, saveSetup, waitForSceneDrawn } from "./helpers";
 
+/** Torre média com frente de vidro: as ventoinhas à mostra acendem no RGB. */
 const PC_CASE = {
   marker: "Adicionar PC",
   card: "Gabinete",
-  chooser: "Escolher gabinete",
-  query: "O11 Air",
+  options: { "Estilo do gabinete": "Frente de vidro" },
 };
 
 /** O grupo "Cor do RGB", no cartão do gabinete. */
@@ -31,7 +31,7 @@ test.describe("cor do RGB do PC", () => {
     // Sem gabinete, não há o que acender.
     await expect(rgbGroup(page)).toHaveCount(0);
 
-    await pickProduct(page, PC_CASE);
+    await addPiece(page, PC_CASE);
     await expect(rgbButton(page, "Padrão")).toHaveAttribute("aria-pressed", "true");
     await expect(rgbButton(page, "Seguir a luz do quarto")).toHaveAttribute("aria-pressed", "false");
 
@@ -74,7 +74,7 @@ test.describe("cor do RGB do PC", () => {
     await page.goto("/");
     await waitForSceneDrawn(page);
 
-    await pickProduct(page, PC_CASE);
+    await addPiece(page, PC_CASE);
     const red = rgbButton(page, "Vermelho");
     await red.scrollIntoViewIfNeeded();
     await expect(red).toBeVisible();

@@ -1,13 +1,8 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { openPanel, partsList, pickProduct, saveSetup, waitForSceneDrawn } from "./helpers";
+import { addPiece, openPanel, partsList, saveSetup, waitForSceneDrawn } from "./helpers";
 
-const MONITOR = {
-  marker: "Adicionar monitor",
-  card: "Monitor",
-  chooser: "Escolher monitor",
-  query: "27GR75Q",
-};
+const MONITOR = { marker: "Adicionar monitor", card: "Monitor" };
 
 /** O grupo "Prateleira", na seção QUARTO do painel da cena. */
 function shelfGroup(page: Page): Locator {
@@ -66,7 +61,7 @@ test.describe("prateleira e painel hexagonal", () => {
     await expect(colors.getByRole("button", { name: "Rosa", exact: true })).toHaveAttribute("aria-pressed", "true");
 
     // Um monitor de 27" no pé: a prateleira e o painel continuam cabendo (o painel vai para o lado dele).
-    await pickProduct(page, MONITOR);
+    await addPiece(page, MONITOR);
     await openPanel(page, "Cena");
     await expect(shelfSwitch(page, "Painel hexagonal de LED")).toBeChecked();
     await expect(page.getByText("O painel hexagonal não aparece.", { exact: false })).toHaveCount(0);

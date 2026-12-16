@@ -1,21 +1,19 @@
 import type { Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { partsList, pickProduct, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
+import { addPiece, partsList, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
 
-/** Ultrawide curvo de 34" 3440x1440 do catálogo (`monitor_ultrawide_curved`). */
+/** Ultrawide curvo de 34" (`monitor_ultrawide_curved`). */
 const ULTRAWIDE_CURVED = {
   marker: "Adicionar monitor",
   card: "Monitor",
-  chooser: "Escolher monitor",
-  query: "34HC5CUR",
+  options: { "Formato do monitor": "Ultrawide curvo" },
 };
 
-/** Gabinete panorâmico do catálogo (`case_panoramic`). */
+/** Gabinete torre média panorâmico (`case_panoramic`). */
 const PANORAMIC_CASE = {
   marker: "Adicionar PC",
   card: "Gabinete",
-  chooser: "Escolher gabinete",
-  query: "Y60",
+  options: { "Estilo do gabinete": "Panorâmico" },
 };
 
 /** O próximo pedido do GLB de um modelo do manifesto (o arquivo tem o nome do id). */
@@ -32,14 +30,14 @@ test.describe("famílias de monitor e gabinete", () => {
     await waitForSceneDrawn(page);
 
     const monitorModel = modelRequest(page, "monitor_ultrawide_curved");
-    await pickProduct(page, ULTRAWIDE_CURVED);
+    await addPiece(page, ULTRAWIDE_CURVED);
     await monitorModel;
     const orientation = setupPanel(page).getByRole("group", { name: "Orientação do monitor" });
     await expect(orientation.getByRole("radio", { name: "Paisagem" })).toBeChecked();
     await expect(orientation.getByRole("radio", { name: "Retrato" })).toHaveAttribute("aria-disabled", "true");
 
     const caseModel = modelRequest(page, "case_panoramic");
-    await pickProduct(page, PANORAMIC_CASE);
+    await addPiece(page, PANORAMIC_CASE);
     await caseModel;
     await waitForSceneDrawn(page);
 
@@ -57,8 +55,8 @@ test.describe("famílias de monitor e gabinete", () => {
     await models;
     await waitForSceneDrawn(viewer);
     const parts = (await partsList(viewer)).join("\n");
-    expect(parts).toContain("34HC5CUR");
-    expect(parts).toContain("HYTE Y60");
+    expect(parts).toContain('Monitor ultrawide curvo de 34" preto');
+    expect(parts).toContain("Gabinete panorâmico preto");
     await viewer.close();
   });
 });

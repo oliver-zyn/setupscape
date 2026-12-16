@@ -1,20 +1,19 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { openGroupByMarker, openPanel, pickProduct, saveSetup, waitForSceneDrawn } from "./helpers";
+import { addPiece, openGroupByMarker, openPanel, saveSetup, waitForSceneDrawn } from "./helpers";
 
+/** Torre média com frente de malha (`case_mid_mesh`). */
 const PC_CASE = {
   marker: "Adicionar PC",
   card: "Gabinete",
-  chooser: "Escolher gabinete",
-  query: "O11 Air",
+  options: { "Estilo do gabinete": "Frente de malha" },
 };
 
 /** Ultrawide curvo de 34": largo demais para o gabinete caber ao lado na mesa de 120 cm. */
 const ULTRAWIDE = {
   marker: "Adicionar monitor",
   card: "Monitor",
-  chooser: "Escolher monitor",
-  query: "34HC5CUR",
+  options: { "Formato do monitor": "Ultrawide curvo" },
 };
 
 function positionGroup(page: Page): Locator {
@@ -50,7 +49,7 @@ test.describe("posição do gabinete e lado do gaveteiro", () => {
     await drawersOnRight(page);
     await waitForSceneDrawn(page);
 
-    await pickProduct(page, PC_CASE);
+    await addPiece(page, PC_CASE);
     const position = positionGroup(page);
     await expect(position.getByRole("radio", { name: "Automático", exact: true })).toBeChecked();
     const left = position.getByRole("radio", { name: "Na mesa, à esquerda", exact: true });
@@ -90,13 +89,13 @@ test.describe("posição do gabinete e lado do gaveteiro", () => {
     await page.goto("/");
     await waitForSceneDrawn(page);
 
-    await pickProduct(page, PC_CASE);
+    await addPiece(page, PC_CASE);
     const position = positionGroup(page);
     const left = position.getByRole("radio", { name: "Na mesa, à esquerda", exact: true });
     await left.check();
     await expect(left).toBeChecked();
 
-    await pickProduct(page, ULTRAWIDE);
+    await addPiece(page, ULTRAWIDE);
     await waitForSceneDrawn(page);
     await openGroupByMarker(page, /^PC: /);
     // A escolha gravada continua marcada, e o aviso diz que o gabinete foi para o automático.
@@ -128,7 +127,7 @@ test.describe("posição do gabinete e lado do gaveteiro", () => {
     await waitForSceneDrawn(page);
     await drawersOnRight(page);
 
-    await pickProduct(page, PC_CASE);
+    await addPiece(page, PC_CASE);
     const left = positionGroup(page).getByRole("radio", { name: "Na mesa, à esquerda", exact: true });
     await left.scrollIntoViewIfNeeded();
     await expect(left).toBeVisible();

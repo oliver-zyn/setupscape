@@ -1,9 +1,9 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  addExtra,
   openGroupByMarker,
   openPanel,
-  partPicker,
   partsList,
   saveSetup,
   setupPanel,
@@ -35,21 +35,9 @@ function modelRequest(page: Page, file: string): Promise<Request> {
   return page.waitForRequest((request) => new URL(request.url()).pathname.endsWith(`/${file}`), { timeout: 60_000 });
 }
 
-/** Põe o extra `name` da aba `tab` e confere que ele entrou na lista do cartão. */
-async function addExtra(page: Page, tab: string, name: string): Promise<void> {
-  await extrasCard(page).getByRole("button", { name: "Adicionar extra", exact: true }).click();
-  const picker = partPicker(page, "Adicionar extra");
-  await picker.getByRole("tab", { name: tab, exact: true }).click();
-  await expect(picker.getByRole("tabpanel", { name: tab }).getByRole("list").first()).toBeVisible();
-  await picker.getByRole("searchbox").fill(name);
-  const result = picker.getByRole("list").first().getByRole("button", { name }).first();
-  await expect(result).toBeVisible();
-  const expanded = await result.getAttribute("aria-expanded");
-  await result.click();
-  if (expanded !== null) {
-    await picker.getByRole("list", { name: /^Opções de / }).getByRole("button", { name }).click();
-  }
-  await expect(picker).toBeHidden();
+/** Põe o extra do tipo `type` e confere que ele entrou na lista do cartão com o nome `name`. */
+async function addExtraNamed(page: Page, type: string, name: string): Promise<void> {
+  await addExtra(page, type);
   await expect(extrasCard(page).getByRole("button", { name: `Remover ${name}`, exact: true })).toBeVisible();
 }
 
@@ -86,8 +74,8 @@ test.describe("quarto vestido", () => {
     await openPanel(page, "Peças");
     await waitForSceneDrawn(page);
     await openGroupByMarker(page, /^Adicionar extra/);
-    await addExtra(page, "Apanhador de sonhos", "Apanhador de sonhos lilás");
-    await addExtra(page, "Projetor de estrelas", "Projetor de estrelas branco");
+    await addExtraNamed(page, "Apanhador de sonhos", "Apanhador de sonhos de madeira");
+    await addExtraNamed(page, "Projetor de estrelas", "Projetor de estrelas preto");
     await waitForSceneDrawn(page);
 
     await saveSetup(page);
@@ -106,8 +94,8 @@ test.describe("quarto vestido", () => {
       "Tapete felpudo",
       "Banquinho",
       "Painel ripado",
-      "Apanhador de sonhos lilás",
-      "Projetor de estrelas branco",
+      "Apanhador de sonhos de madeira",
+      "Projetor de estrelas preto",
     ]) {
       expect(parts).toContain(name);
     }
