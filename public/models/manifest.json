@@ -1551,6 +1551,42 @@
         "socket_hose_a",
         "socket_hose_b"
       ]
+    },
+    {
+      "id": "ram_stick",
+      "file": "ram_stick.glb",
+      "category": "ram",
+      "triangles": 148,
+      "size_kb": 3.0,
+      "dimensions_m": {
+        "x": 0.035,
+        "y": 0.133,
+        "z": 0.007
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "ram_stick_rgb",
+      "file": "ram_stick_rgb.glb",
+      "category": "ram",
+      "triangles": 182,
+      "size_kb": 4.1,
+      "dimensions_m": {
+        "x": 0.043,
+        "y": 0.133,
+        "z": 0.007
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }

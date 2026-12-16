@@ -22,6 +22,7 @@
     "monitor_arm_double": "monitor_arm_single",
     "monitor_superwide_curved": "monitor_27_flat",
     "monitor_ultrawide_curved": "monitor_27_flat",
-    "monitor_ultrawide_flat": "monitor_27_flat"
+    "monitor_ultrawide_flat": "monitor_27_flat",
+    "ram_stick_rgb": "ram_stick"
   }
 }
