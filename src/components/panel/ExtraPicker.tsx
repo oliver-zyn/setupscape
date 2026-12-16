@@ -145,13 +145,12 @@ function VariantsDisclosure({ tipo, onChoose }: VariantsDisclosureProps) {
               type="button"
               data-opcao=""
               className={`${styles.result} ${styles.option}`}
+              aria-label={`${variant.label}, ${label}`}
+              aria-describedby={`${optionsId}-${variant.id}`}
               onClick={() => onChoose({ tipo, variante: variant.id })}
             >
-              <span className={styles.resultName}>
-                {variant.label}
-                <span className="visually-hidden">, {label}</span>
-              </span>
-              <span className={styles.resultDetails}>
+              <span className={styles.resultName}>{variant.label}</span>
+              <span id={`${optionsId}-${variant.id}`} className={styles.resultDetails}>
                 {placeText(extraRule({ tipo, variante: variant.id }).permitidas)}
               </span>
             </button>
