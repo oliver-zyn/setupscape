@@ -13,7 +13,7 @@ import type {
 } from "@/lib/pieces/options";
 import type { DeskModelId } from "@/lib/scene/desks";
 import * as edit from "@/lib/scene/edit";
-import { addExtraWhereItFits, moveExtraWhereItFits } from "@/lib/scene/extra-fit";
+import { addExtraWhereItFits, moveExtraWhereItFits, setExtraVariantWhereItFits } from "@/lib/scene/extra-fit";
 import type { LedStripPlace } from "@/lib/scene/led-strips";
 import type { MonitorIndex } from "@/lib/scene/monitors";
 import { parseScene, type LightBarColor, type PcRgb, type RoomDecorPiece, type Scene } from "@/lib/scene/schema";
@@ -50,8 +50,12 @@ export interface SceneStoreActions {
   /** Leva o extra `index` para outra superfície ("Onde fica"), se ele cabe lá; senão recusa com o motivo. */
   setExtraSurface(index: number, superficie: SceneSurface, manifest?: ModelManifest | null): void;
   removeExtra(index: number): void;
-  /** A variante do extra `index` ("Estilo", "Tamanho"). */
-  setExtraVariant(index: number, variante: string): void;
+  /**
+   * A variante do extra `index` ("Estilo", "Tamanho"): fica onde está se cabe,
+   * senão na primeira superfície da regra em que cabe; não cabendo, recusa com
+   * o motivo.
+   */
+  setExtraVariant(index: number, variante: string, manifest?: ModelManifest | null): void;
   setSlotColor(slot: edit.ColorableSlotId, cor: string | null): void;
   setExtraColor(index: number, cor: string | null): void;
   setWallColor(cor: string): void;
@@ -166,7 +170,8 @@ export function createSceneStore(initialScene: Scene): SceneStoreApi {
       setExtraSurface: (index, superficie, manifest = null) =>
         change((scene) => moveExtraWhereItFits(scene, index, manifest, superficie)),
       removeExtra: (index) => change((scene) => edit.removeExtra(scene, index)),
-      setExtraVariant: (index, variante) => change((scene) => edit.setExtraVariant(scene, index, variante)),
+      setExtraVariant: (index, variante, manifest = null) =>
+        change((scene) => setExtraVariantWhereItFits(scene, index, variante, manifest)),
       setSlotColor: (slot, cor) => change((scene) => edit.setSlotColor(scene, slot, cor)),
       setExtraColor: (index, cor) => change((scene) => edit.setExtraColor(scene, index, cor)),
       setWallColor: (cor) => change((scene) => edit.setWallColor(scene, cor)),

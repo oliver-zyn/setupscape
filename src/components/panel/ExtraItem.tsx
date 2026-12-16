@@ -9,7 +9,7 @@ import { describeExtra } from "@/lib/pieces/describe";
 import { EXTRA_TYPE_INFO, extraVariantOf, hasVariants } from "@/lib/pieces/options";
 import type { ExtraOutcome } from "@/lib/scene/assembly";
 import { extraItems, extraSurface } from "@/lib/scene/edit";
-import { extraPlaceOptions, hasPlaceChoice, type ExtraPlaceOption } from "@/lib/scene/extra-fit";
+import { extraPlaceOptions, extraVariantFit, hasPlaceChoice, type ExtraPlaceOption } from "@/lib/scene/extra-fit";
 import type { SceneSurface } from "@/lib/scene/slots";
 import { isMeasure } from "@/lib/ui/measure";
 import { useSceneStore } from "@/store/SceneStoreProvider";
@@ -40,6 +40,7 @@ export function ExtraItem({ index, outcome, onRemove }: ExtraItemProps) {
   const setExtraSurface = useSceneStore((state) => state.setExtraSurface);
   const setExtraVariant = useSceneStore((state) => state.setExtraVariant);
   const options = usePlaceOptions(index);
+  const variantBlocks = useVariantBlocks(index);
   const manifest = useModelManifest();
   const [error, setError] = useState<string | null>(null);
   if (!item) return null;
@@ -59,6 +60,15 @@ export function ExtraItem({ index, outcome, onRemove }: ExtraItemProps) {
     }
   }
 
+  function changeVariant(variante: string) {
+    try {
+      setExtraVariant(index, variante, manifest);
+      setError(null);
+    } catch (caught) {
+      setError(editErrorMessage(caught));
+    }
+  }
+
   return (
     <div className={panel.itemBox}>
       <p className={panel.tag}>{info.label}</p>
@@ -71,9 +81,10 @@ export function ExtraItem({ index, outcome, onRemove }: ExtraItemProps) {
             value: variant.id,
             label: variant.label,
             measure: isMeasure(variant.label),
+            blocked: variantBlocks[variant.id] ?? null,
           }))}
           value={extraVariantOf(item.tipo, item.variante).id}
-          onChange={(variante) => setExtraVariant(index, variante)}
+          onChange={changeVariant}
         />
       )}
       {options.length > 1 && (
@@ -122,5 +133,25 @@ function usePlaceOptions(index: number): ExtraPlaceOption[] {
     const item = extraItems(scene)[index];
     if (!item || !hasPlaceChoice(item)) return [];
     return extraPlaceOptions(scene, index, manifest);
+  }, [scene, manifest, index]);
+}
+
+/**
+ * As variantes que o extra não pode ter, com o motivo: nenhuma superfície da
+ * regra dela cabe (`extraVariantFit`). Também só refaz quando a forma da cena
+ * muda.
+ */
+function useVariantBlocks(index: number): Readonly<Record<string, string>> {
+  const scene = useFitScene();
+  const manifest = useModelManifest();
+  return useMemo(() => {
+    const item = extraItems(scene)[index];
+    if (!item || !hasVariants(item.tipo)) return {};
+    const blocks: Record<string, string> = {};
+    for (const variant of EXTRA_TYPE_INFO[item.tipo].variants) {
+      const fit = extraVariantFit(scene, index, variant.id, manifest);
+      if (fit.blocked !== null) blocks[variant.id] = fit.blocked;
+    }
+    return blocks;
   }, [scene, manifest, index]);
 }

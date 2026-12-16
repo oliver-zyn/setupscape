@@ -6,8 +6,10 @@ import {
   addExtra,
   extraItems,
   extraRule,
+  extraSurface,
   SceneEditError,
   setExtraSurface,
+  setExtraVariant,
   type ExtraChoice,
 } from "./edit";
 import type { ExtraBlocker } from "./extra-layout";
@@ -116,6 +118,52 @@ export function addExtraWhereItFits(
     throw new SceneEditError(extraBlockedReason(chosen.superficie, chosen.blocker));
   }
   return addExtra(scene, extra, chosen.superficie);
+}
+
+/** Uma troca de variante: a cena nova, ou o motivo de o extra não caber com ela. */
+export type ExtraVariantFit = { scene: Scene; blocked: null } | { scene: null; blocked: string };
+
+/**
+ * O extra `index` na `variante`, sem sair da posição dele na lista: fica
+ * onde a troca o põe (a superfície atual, se a variante aceita, ou a padrão
+ * dela) se cabe lá, senão vai para a primeira da regra em que cabe. Não
+ * cabendo em nenhuma, devolve o motivo do lugar em que ficaria.
+ */
+export function extraVariantFit(
+  scene: Scene,
+  index: number,
+  variante: string,
+  manifest: ModelManifest | null,
+): ExtraVariantFit {
+  const next = setExtraVariant(scene, index, variante);
+  const changed = extraItems(next)[index];
+  if (next === scene || !changed) return { scene: next, blocked: null };
+  const target = extraSurface(changed);
+  const options = extraPlaceOptions(next, index, manifest);
+  const fitting =
+    options.find((option) => option.superficie === target && option.blocker === null) ??
+    options.find((option) => option.blocker === null);
+  if (fitting) {
+    return {
+      scene: fitting.superficie === target ? next : setExtraSurface(next, index, fitting.superficie),
+      blocked: null,
+    };
+  }
+  const stuck = options.find((option) => option.superficie === target) ?? options[0];
+  if (!stuck?.blocker) return { scene: next, blocked: null };
+  return { scene: null, blocked: extraBlockedReason(stuck.superficie, stuck.blocker) };
+}
+
+/** Troca a variante do extra `index` onde ela cabe (`extraVariantFit`); não cabendo, recusa com o motivo. */
+export function setExtraVariantWhereItFits(
+  scene: Scene,
+  index: number,
+  variante: string,
+  manifest: ModelManifest | null,
+): Scene {
+  const fit = extraVariantFit(scene, index, variante, manifest);
+  if (fit.scene === null) throw new SceneEditError(fit.blocked);
+  return fit.scene;
 }
 
 /** Leva o extra `index` da cena para a `superficie`, se ele cabe lá; senão recusa com o motivo. */

@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { SceneEditError, extraRule, extraRuleOf } from "./edit";
-import { addExtraWhereItFits, extraPlaceOptions, fitKey, hasPlaceChoice, sameFitScene } from "./extra-fit";
+import { SceneEditError, extraItems, extraRule, extraRuleOf, extraSurface } from "./edit";
+import {
+  addExtraWhereItFits,
+  extraPlaceOptions,
+  extraVariantFit,
+  fitKey,
+  hasPlaceChoice,
+  sameFitScene,
+  setExtraVariantWhereItFits,
+} from "./extra-fit";
 import { createEmptyScene, type Scene, type SceneItem } from "./schema";
 
 /** Uma cena com tudo o que tem cor ou forma: monitor, PC, extras, prateleira, fitas e luz. */
@@ -109,6 +117,51 @@ describe("hasPlaceChoice", () => {
 
   it("um modelo de outra categoria não troca a regra", () => {
     expect(extraRuleOf("lamp", "plant_hanging")).toEqual(extraRuleOf("lamp"));
+  });
+});
+
+describe("trocar a variante de um extra", () => {
+  const smallPlant: SceneItem = { slot: "extra", tipo: "planta", variante: "pequena", superficie: "chao" };
+  const headsets = (count: number, superficie?: "prateleira"): SceneItem[] =>
+    Array.from({ length: count }, () => ({ slot: "extra", tipo: "headset", ...(superficie && { superficie }) }));
+  const withShelf = (itens: SceneItem[]): Scene => ({ ...createEmptyScene(), prateleira: { cor: "#f1f1f1" }, itens });
+  const surfaceOf = (scene: Scene | null, index: number) => scene && extraSurface(extraItems(scene)[index]!);
+
+  it("fica onde está quando a variante nova cabe lá", () => {
+    const fit = extraVariantFit(withShelf([smallPlant]), 0, "media", null);
+    expect(fit.blocked).toBeNull();
+    expect(extraItems(fit.scene!)[0]).toMatchObject({ variante: "media" });
+    expect(surfaceOf(fit.scene, 0)).toBe("chao");
+  });
+
+  it("vai para a superfície da variante: a planta pendente sai do chão para a prateleira", () => {
+    expect(surfaceOf(extraVariantFit(withShelf([smallPlant]), 0, "pendente", null).scene, 0)).toBe("prateleira");
+  });
+
+  it("com a mesa cheia, o cacto (mesa ou prateleira) vai para a prateleira", () => {
+    const scene = withShelf([...headsets(6), smallPlant]);
+    expect(surfaceOf(extraVariantFit(scene, 6, "cacto", null).scene, 6)).toBe("prateleira");
+  });
+
+  it("sem lugar que caiba, a variante fica bloqueada com o motivo e a troca é recusada", () => {
+    const noShelf: Scene = { ...createEmptyScene(), itens: [smallPlant] };
+    expect(extraVariantFit(noShelf, 0, "pendente", null)).toEqual({
+      scene: null,
+      blocked: "Ligue a prateleira na seção Quarto.",
+    });
+    expect(() => setExtraVariantWhereItFits(noShelf, 0, "pendente", null)).toThrow(SceneEditError);
+
+    const fullShelf = withShelf([...headsets(4, "prateleira"), smallPlant]);
+    expect(extraVariantFit(fullShelf, 4, "pendente", null)).toEqual({
+      scene: null,
+      blocked: "A prateleira está cheia.",
+    });
+  });
+
+  it("a variante atual nunca é bloqueada, e variante que não existe é recusada", () => {
+    const noShelf: Scene = { ...createEmptyScene(), itens: [smallPlant] };
+    expect(extraVariantFit(noShelf, 0, "pequena", null)).toEqual({ scene: noShelf, blocked: null });
+    expect(() => extraVariantFit(noShelf, 0, "gigante", null)).toThrow(SceneEditError);
   });
 });
 
