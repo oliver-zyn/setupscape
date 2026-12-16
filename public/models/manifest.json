@@ -1623,6 +1623,44 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "cable_24pin",
+      "file": "cable_24pin.glb",
+      "category": "cable",
+      "triangles": 1238,
+      "size_kb": 6.2,
+      "dimensions_m": {
+        "x": 0.077,
+        "y": 0.068,
+        "z": 0.053
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "cable_pcie",
+      "file": "cable_pcie.glb",
+      "category": "cable",
+      "triangles": 756,
+      "size_kb": 5.0,
+      "dimensions_m": {
+        "x": 0.055,
+        "y": 0.161,
+        "z": 0.058
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "y"
+        ],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }
