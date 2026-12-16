@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useMemo } from "react";
-import { ITEM_SWATCHES, originalItemColor } from "@/lib/panel/colors";
+import { ITEM_SWATCHES } from "@/lib/panel/colors";
+import { fixedPieceColor } from "@/lib/pieces/resolve";
 import { roomDecorFit } from "@/lib/scene/assembly";
-import { ROOM_DECOR_PRODUCT_IDS, type RoomDecorLayout } from "@/lib/scene/room-decor";
+import { ROOM_DECOR_MODELS, type RoomDecorLayout } from "@/lib/scene/room-decor";
 import { ROOM_DECOR_PIECES, type RoomDecorPiece } from "@/lib/scene/schema";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ColorPicker } from "./ColorPicker";
@@ -76,7 +77,6 @@ interface DecorPieceControlProps {
 function DecorPieceControl({ piece, reason }: DecorPieceControlProps) {
   const reasonId = useId();
   const request = useSceneStore((state) => state.scene.decoracao?.[piece]);
-  const product = useSceneStore((state) => state.products.get(ROOM_DECOR_PRODUCT_IDS[piece]));
   const setRoomDecor = useSceneStore((state) => state.setRoomDecor);
   const setColor = useSceneStore((state) => state.setRoomDecorColor);
   const resetColor = useSceneStore((state) => state.resetRoomDecorColor);
@@ -104,7 +104,7 @@ function DecorPieceControl({ piece, reason }: DecorPieceControlProps) {
         <ColorPicker
           legend={text.color}
           value={request.cor ?? null}
-          original={originalItemColor(product)}
+          original={fixedPieceColor(ROOM_DECOR_MODELS[piece])}
           swatches={ITEM_SWATCHES}
           onChange={(cor) => setColor(piece, cor)}
           onReset={() => resetColor(piece)}
@@ -117,7 +117,6 @@ function DecorPieceControl({ piece, reason }: DecorPieceControlProps) {
 /** Onde o quarto vestido caberia na cena, com as peças do cache do store e o manifesto da cena. */
 function useRoomDecorFit(): RoomDecorLayout {
   const scene = useSceneStore((state) => state.scene);
-  const products = useSceneStore((state) => state.products);
   const manifest = useModelManifest();
-  return useMemo(() => roomDecorFit(scene, (id) => products.get(id), manifest), [scene, products, manifest]);
+  return useMemo(() => roomDecorFit(scene, manifest), [scene, manifest]);
 }

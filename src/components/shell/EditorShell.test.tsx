@@ -48,7 +48,6 @@ describe("EditorShell e a luz por zona", () => {
       /role="dialog"[^>]*aria-labelledby/,
       /aria-label="Painel do setup"/,
       /aria-label="Cena"/,
-      /<footer\b/,
     ]) {
       expect(inside, part.source).toMatch(part);
     }

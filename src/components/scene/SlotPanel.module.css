@@ -81,15 +81,6 @@
   display: flex;
 }
 
-.loadError {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-s);
-  color: var(--color-error);
-  font-size: var(--text-ui);
-}
-
 /* Linha de status só para leitores de tela: avisa a troca de grupo. */
 .status {
   position: absolute;

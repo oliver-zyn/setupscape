@@ -127,7 +127,7 @@ describe("fitas de LED no painel", () => {
   const withMonitor = (fitas?: Scene["fitas"]): Scene => ({
     ...createEmptyScene(),
     ...(fitas ? { fitas } : {}),
-    itens: [{ slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" }],
+    itens: [{ slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" }],
   });
 
   /** Os interruptores do grupo: rótulo, ligado e os atributos do `input`. */

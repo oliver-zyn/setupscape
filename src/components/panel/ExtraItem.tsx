@@ -2,57 +2,57 @@
 
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { CATEGORIES } from "@/lib/catalog/categories";
-import { displayName } from "@/lib/catalog/display";
-import { ITEM_SWATCHES, originalItemColor } from "@/lib/panel/colors";
+import { defaultItemColor, ITEM_SWATCHES } from "@/lib/panel/colors";
 import { editErrorMessage } from "@/lib/panel/errors";
 import { extraHiddenNotice } from "@/lib/panel/extras";
+import { describeExtra } from "@/lib/pieces/describe";
+import { EXTRA_TYPE_INFO, extraVariantOf, hasVariants } from "@/lib/pieces/options";
 import type { ExtraOutcome } from "@/lib/scene/assembly";
-import { extraSurfaceOf, isExtraCategory } from "@/lib/scene/edit";
+import { extraItems, extraSurface } from "@/lib/scene/edit";
 import { extraPlaceOptions, hasPlaceChoice, type ExtraPlaceOption } from "@/lib/scene/extra-fit";
 import type { SceneSurface } from "@/lib/scene/slots";
+import { isMeasure } from "@/lib/ui/measure";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ColorPicker } from "./ColorPicker";
 import { ExtraPlacePicker } from "./ExtraPlacePicker";
 import { ItemSummary } from "./ItemSummary";
 import { useModelManifest } from "./manifest-context";
+import { OptionPicker } from "./OptionPicker";
 import panel from "./panel.module.css";
 import { useFitScene } from "./useFitScene";
 
 interface ExtraItemProps {
-  produtoId: string;
-  productsLoading: boolean;
+  /** A posição do extra na lista de extras da cena. */
+  index: number;
   /** Onde a cena montada pôs o extra, ou por que ele não aparece. */
   outcome: ExtraOutcome | undefined;
-  onRemove: (produtoId: string) => void;
+  onRemove: (index: number) => void;
 }
 
 /**
- * Um extra da cena: resumo, "Onde fica", cor e remover. Se o extra deixou de
- * caber, ele continua na lista e um aviso (região de status) diz por quê.
+ * Um extra da cena: o nome, a variante (quando o tipo tem), "Onde fica", cor
+ * e remover. Se o extra deixou de caber, ele continua na lista e um aviso
+ * (região de status) diz por quê.
  */
-export function ExtraItem({ produtoId, productsLoading, outcome, onRemove }: ExtraItemProps) {
-  const item = useSceneStore((state) =>
-    state.scene.itens.find((entry) => entry.slot === "extra" && entry.produto_id === produtoId),
-  );
-  const product = useSceneStore((state) => state.products.get(produtoId));
+export function ExtraItem({ index, outcome, onRemove }: ExtraItemProps) {
+  const item = useSceneStore((state) => extraItems(state.scene)[index]);
   const setExtraColor = useSceneStore((state) => state.setExtraColor);
   const setExtraSurface = useSceneStore((state) => state.setExtraSurface);
-  const options = usePlaceOptions(produtoId);
+  const setExtraVariant = useSceneStore((state) => state.setExtraVariant);
+  const options = usePlaceOptions(index);
   const manifest = useModelManifest();
   const [error, setError] = useState<string | null>(null);
-  if (item?.slot !== "extra") return null;
-  const name = product ? displayName(product) : "extra";
-  const surface =
-    product && isExtraCategory(product.categoria)
-      ? extraSurfaceOf(product.categoria, item.superficie, product.modelo_3d_id)
-      : null;
-  const canMove = product !== undefined && hasPlaceChoice(product);
-  const hidden = outcome?.blocker ? extraHiddenNotice(name, outcome.superficie, outcome.blocker, canMove) : null;
+  if (!item) return null;
+  const info = EXTRA_TYPE_INFO[item.tipo];
+  const text = describeExtra(item);
+  const name = text.name;
+  const hidden = outcome?.blocker
+    ? extraHiddenNotice(name, outcome.superficie, outcome.blocker, hasPlaceChoice(item))
+    : null;
 
   function move(superficie: SceneSurface) {
     try {
-      setExtraSurface(produtoId, superficie, manifest);
+      setExtraSurface(index, superficie, manifest);
       setError(null);
     } catch (caught) {
       setError(editErrorMessage(caught));
@@ -61,10 +61,23 @@ export function ExtraItem({ produtoId, productsLoading, outcome, onRemove }: Ext
 
   return (
     <div className={panel.itemBox}>
-      {product && <p className={panel.tag}>{CATEGORIES[product.categoria].label}</p>}
-      <ItemSummary product={product} loading={productsLoading} size="ui" />
+      <p className={panel.tag}>{info.label}</p>
+      <ItemSummary text={text} size="ui" />
+      {hasVariants(item.tipo) && (
+        <OptionPicker
+          legend={info.variantLabel ?? "Estilo"}
+          spokenSuffix={`de ${name}`}
+          options={info.variants.map((variant) => ({
+            value: variant.id,
+            label: variant.label,
+            measure: isMeasure(variant.label),
+          }))}
+          value={extraVariantOf(item.tipo, item.variante).id}
+          onChange={(variante) => setExtraVariant(index, variante)}
+        />
+      )}
       {options.length > 1 && (
-        <ExtraPlacePicker options={options} value={surface} spokenSuffix={`de ${name}`} onChange={move} />
+        <ExtraPlacePicker options={options} value={extraSurface(item)} spokenSuffix={`de ${name}`} onChange={move} />
       )}
       {error && (
         <p className={panel.error} role="alert">
@@ -77,18 +90,17 @@ export function ExtraItem({ produtoId, productsLoading, outcome, onRemove }: Ext
       <ColorPicker
         legend={
           <>
-            Cor
-            {product && <span className="visually-hidden"> de {name}</span>}
+            Cor<span className="visually-hidden"> de {name}</span>
           </>
         }
         value={item.cor ?? null}
-        original={originalItemColor(product)}
+        original={defaultItemColor(item)}
         swatches={ITEM_SWATCHES}
-        onChange={(cor) => setExtraColor(produtoId, cor)}
-        onReset={() => setExtraColor(produtoId, null)}
+        onChange={(cor) => setExtraColor(index, cor)}
+        onReset={() => setExtraColor(index, null)}
       />
       <div className={panel.actions}>
-        <Button variant="ghost" onClick={() => onRemove(produtoId)}>
+        <Button variant="ghost" onClick={() => onRemove(index)}>
           Remover
           <span className="visually-hidden"> {name}</span>
         </Button>
@@ -98,18 +110,17 @@ export function ExtraItem({ produtoId, productsLoading, outcome, onRemove }: Ext
 }
 
 /**
- * As superfícies do extra (a regra do modelo ou da categoria), com o motivo
- * das que não cabem, com as peças do cache. Só refaz quando a forma da cena
- * muda (`useFitScene`). Peça de uma superfície só não tem o que escolher (o
- * aviso de "não cabe" vem do `outcome`): nada a simular.
+ * As superfícies do extra (a regra do tipo e da variante), com o motivo das
+ * que não cabem. Só refaz quando a forma da cena muda (`useFitScene`). Extra
+ * de uma superfície só não tem o que escolher (o aviso de "não cabe" vem do
+ * `outcome`): nada a simular.
  */
-function usePlaceOptions(produtoId: string): ExtraPlaceOption[] {
+function usePlaceOptions(index: number): ExtraPlaceOption[] {
   const scene = useFitScene();
-  const products = useSceneStore((state) => state.products);
   const manifest = useModelManifest();
   return useMemo(() => {
-    const product = products.get(produtoId);
-    if (!product || !hasPlaceChoice(product)) return [];
-    return extraPlaceOptions(scene, product, (id) => products.get(id), manifest);
-  }, [scene, products, manifest, produtoId]);
+    const item = extraItems(scene)[index];
+    if (!item || !hasPlaceChoice(item)) return [];
+    return extraPlaceOptions(scene, index, manifest);
+  }, [scene, manifest, index]);
 }

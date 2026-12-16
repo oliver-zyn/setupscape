@@ -26,7 +26,7 @@ interface SceneErrorBoundaryState {
  * ser criado, chunk do three.js que não carregou, modelo com erro). Na
  * primeira falha com efeitos ligados, cai para o nível baixo (sem compositor
  * nem sombras) e monta a cena de novo; se falhar também assim, mostra um
- * aviso no lugar dela, para o painel e o rodapé continuarem funcionando. Um
+ * aviso no lugar dela, para o painel e o cabeçalho continuarem funcionando. Um
  * erro dentro do laço de desenho (`useFrame`, `composer.render`) não chega
  * aqui: o R3F roda o laço fora do React.
  */

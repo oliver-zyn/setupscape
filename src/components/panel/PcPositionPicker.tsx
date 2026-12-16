@@ -102,15 +102,11 @@ export function PcPositionPicker({ posicao }: PcPositionPickerProps) {
   );
 }
 
-/** Por que o gabinete da cena não cabe em cada lado da mesa, com as peças do cache do store. */
+/** Por que o gabinete da cena não cabe em cada lado da mesa. */
 function useDeskBlockers(): DeskBlockers {
   const scene = useSceneStore((state) => state.scene);
-  const products = useSceneStore((state) => state.products);
   const manifest = useModelManifest();
-  return useMemo(
-    () => pcDeskFit(scene, (id) => products.get(id), manifest),
-    [scene, products, manifest],
-  );
+  return useMemo(() => pcDeskFit(scene, manifest), [scene, manifest]);
 }
 
 function reasonOf(

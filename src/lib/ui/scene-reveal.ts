@@ -13,15 +13,13 @@
 export const SCENE_PATIENCE_MS = 12_000;
 
 export interface FrameState {
-  /** Peças da cena ainda chegando do catálogo (o editor busca no navegador). */
-  waiting: boolean;
   /** Algum modelo (GLB, decodificador Draco) ainda baixando. */
   loadingModels: boolean;
 }
 
-/** O quadro desenhado já mostra a cena inteira: nada esperando o catálogo nem um modelo. */
-export function frameComplete({ waiting, loadingModels }: FrameState): boolean {
-  return !waiting && !loadingModels;
+/** O quadro desenhado já mostra a cena inteira: nenhum modelo baixando. */
+export function frameComplete({ loadingModels }: FrameState): boolean {
+  return !loadingModels;
 }
 
 export interface MountState {

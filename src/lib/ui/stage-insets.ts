@@ -3,7 +3,7 @@ import type { MotionTiming } from "./motion-tokens";
 /**
  * O palco do editor é a janela inteira e a interface fica por cima, nas
  * bordas: cabeçalho e aviso em cima, painéis nos lados (ou a gaveta embaixo,
- * no celular) e o rodapé na base. As faixas cobertas, em px do canvas, dizem
+ * no celular). As faixas cobertas, em px do canvas, dizem
  * à câmera onde fica o espaço livre para centrar o setup.
  */
 export interface StageInsets {
@@ -20,7 +20,6 @@ export interface ChromeSizes {
   header: number;
   /** Aviso de cópia sob o cabeçalho; 0 sem aviso. */
   notice: number;
-  footer: number;
   leftPanel: number;
   rightPanel: number;
   /** Coluna do seletor de peça, ao lado do painel de peças; 0 onde não há coluna. */
@@ -34,7 +33,6 @@ export interface ChromeSizes {
 export const NO_CHROME: ChromeSizes = {
   header: 0,
   notice: 0,
-  footer: 0,
   leftPanel: 0,
   rightPanel: 0,
   picker: 0,
@@ -86,14 +84,14 @@ export function stageInsets(sizes: ChromeSizes, layout: ShellLayout): StageInset
   const top = sizes.header + sizes.notice;
   if (layout.drawerMode) {
     const drawer = layout.drawerOpen ? sizes.drawerOpen : sizes.drawerPeek;
-    return { top, right: 0, bottom: drawer + sizes.footer, left: 0 };
+    return { top, right: 0, bottom: drawer, left: 0 };
   }
   const sides = layout.panelsOpen;
   const picker = pickerColumnShown(layout) ? sizes.picker : 0;
   return {
     top,
     right: sides ? sizes.rightPanel : 0,
-    bottom: sizes.footer,
+    bottom: 0,
     left: sides ? sizes.leftPanel + picker : 0,
   };
 }

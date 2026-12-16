@@ -26,7 +26,7 @@ import {
 import {
   MARKER_ACCENT,
   MARKER_TEXTS,
-  groupProductNames,
+  groupPieceNames,
   markerAccessibleName,
   type MarkerProjections,
   type SlotMarkerModel,
@@ -98,7 +98,6 @@ export function SlotLabels({
   const layer = useLayerBox(layerRef, MARKER_TEXTS);
   const coarse = useMediaQuery("(pointer: coarse)");
   const scene = useSceneStore((state) => state.scene);
-  const products = useSceneStore((state) => state.products);
   const metrics = MARKER_METRICS[coarse ? "coarse" : "fine"];
   const compact = freeSceneWidth(insets, layer) < COMPACT_SCENE_WIDTH;
 
@@ -135,13 +134,10 @@ export function SlotLabels({
       new Map(
         markers.map((marker) => [
           marker.groupId,
-          markerAccessibleName(
-            marker,
-            groupProductNames(marker.groupId, scene, (id) => products.get(id)),
-          ),
+          markerAccessibleName(marker, groupPieceNames(marker.groupId, scene)),
         ]),
       ),
-    [markers, scene, products],
+    [markers, scene],
   );
 
   const shown = markers.flatMap((marker) => {

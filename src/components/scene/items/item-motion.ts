@@ -1,14 +1,13 @@
 import type { Vec3 } from "@/lib/scene/anchors";
 import type { AssembledItem, ItemBody } from "@/lib/scene/assembly";
-import type { Scene } from "@/lib/scene/schema";
 import type { SlotId } from "@/lib/scene/slots";
-import { WRIST_REST_KEY } from "@/lib/scene/wrist-rest";
 import { easeInOut, springStep } from "../motion";
 
 /**
  * Como a peça aparece ou some:
  * - `enter`: peça nova cai de alguns centímetros, de 90% a 100% com uma mola;
- * - `swap_in`: a peça nova de uma troca cresce no lugar da antiga, sem cair;
+ * - `swap_in`: a peça nova de uma troca (outro formato, tamanho ou lugar)
+ *   cresce no lugar da antiga, sem cair;
  * - `exit`: a peça que sai (trocada ou removida) encolhe até sumir.
  */
 export type ItemMotionKind = "enter" | "swap_in" | "exit";
@@ -18,33 +17,12 @@ export interface ItemEntry {
   /** Chave do React: a da montagem e a revisão em que a peça apareceu. */
   id: string;
   item: AssembledItem;
-  /** A peça da cena desenhada ali: outra peça do mesmo modelo também é troca. */
-  productId: string | undefined;
   /**
    * A animação dada à peça; nula, a peça aparece no lugar. Continua aqui
    * depois de tocada (a montagem seguinte só copia a entrada): quem desenha
    * (`ItemMotion`) toca cada uma uma vez só.
    */
   motion: ItemMotionKind | null;
-}
-
-/** A peça da cena que um item desenhado mostra. */
-export type ProductOfItem = (item: AssembledItem) => string | undefined;
-
-/**
- * A peça de cada item pela cena; nos monitores, pela posição (`monitor-1` é
- * o segundo). Os extras ficam de fora: a chave deles já leva a peça
- * (`extra-<id>`), e outra peça é outro item.
- */
-export function productOfScene(scene: Scene): ProductOfItem {
-  return (item) => {
-    if (item.slot === "extra" || item.key === WRIST_REST_KEY) {
-      return undefined;
-    }
-    const sameSlot = scene.itens.filter((sceneItem) => sceneItem.slot === item.slot);
-    const index = item.slot === "monitor" ? Number(item.key.slice("monitor-".length)) : 0;
-    return sameSlot[index]?.produto_id;
-  };
 }
 
 /** As peças desenhadas e a revisão, que só cresce, das chaves novas. */
@@ -61,24 +39,20 @@ export interface ItemEntries {
 export const RELOCATION_HEIGHT = 0.05;
 
 /** A montagem inicial, ou de um setup aberto: tudo no lugar, sem animação. */
-export function initialEntries(
-  items: readonly AssembledItem[],
-  productOf: ProductOfItem,
-): ItemEntries {
-  return { revision: 0, entries: items.map((item) => entryOf(item, productOf, 0, null)) };
+export function initialEntries(items: readonly AssembledItem[]): ItemEntries {
+  return { revision: 0, entries: items.map((item) => entryOf(item, 0, null)) };
 }
 
 /**
  * As peças a desenhar depois de uma montagem nova. Com `animate`, peça nova
- * entra, peça trocada (outra peça, outro modelo, outra medida ou outro
+ * entra, peça trocada (outro modelo, outra medida, outras partes ou outro
  * lugar) sai enquanto a nova cresce, e peça que saiu da cena encolhe antes de sumir.
- * Sem `animate` (peças que chegaram do catálogo, menos movimento, qualidade
+ * Sem `animate` (montagem sem a cena mudar, menos movimento, qualidade
  * baixa), tudo troca direto; o que já estava saindo termina de sair.
  */
 export function reconcileEntries(
   previous: ItemEntries,
   items: readonly AssembledItem[],
-  productOf: ProductOfItem,
   animate: boolean,
 ): ItemEntries {
   const revision = previous.revision + 1;
@@ -93,17 +67,13 @@ export function reconcileEntries(
   for (const item of items) {
     const current = live.get(item.key);
     live.delete(item.key);
-    const productId = productOf(item);
     if (!current) {
-      entries.push(entryOf(item, productOf, revision, animate ? "enter" : null));
-    } else if (
-      !animate ||
-      (current.productId === productId && sameBodyInPlace(current.item, item))
-    ) {
-      entries.push({ ...current, item, productId });
+      entries.push(entryOf(item, revision, animate ? "enter" : null));
+    } else if (!animate || sameBodyInPlace(current.item, item)) {
+      entries.push({ ...current, item });
     } else {
       leaving.push({ ...current, motion: "exit" });
-      entries.push(entryOf(item, productOf, revision, "swap_in"));
+      entries.push(entryOf(item, revision, "swap_in"));
     }
   }
   if (animate) {
@@ -120,13 +90,8 @@ export function removeEntry<T extends ItemEntries>(state: T, id: string): T {
   return entries.length === state.entries.length ? state : { ...state, entries };
 }
 
-function entryOf(
-  item: AssembledItem,
-  productOf: ProductOfItem,
-  revision: number,
-  motion: ItemMotionKind | null,
-): ItemEntry {
-  return { id: `${item.key}@${revision}`, item, productId: productOf(item), motion };
+function entryOf(item: AssembledItem, revision: number, motion: ItemMotionKind | null): ItemEntry {
+  return { id: `${item.key}@${revision}`, item, motion };
 }
 
 /**

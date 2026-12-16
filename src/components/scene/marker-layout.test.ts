@@ -2,8 +2,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
-import type { CategoryId } from "@/lib/catalog/categories";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { DESK_ANCHORS } from "@/lib/scene/anchors";
 import { assembleScene, type AssembledScene } from "@/lib/scene/assembly";
@@ -271,31 +269,14 @@ function loadRealManifest(): ModelManifest {
 
 const MANIFEST = loadRealManifest();
 
-function product(id: string, categoria: CategoryId, modelo_3d_id: string | null): PublicProduct {
-  return { id, categoria, nome: id, marca: "Marca", specs: {}, modelo_3d_id, params_3d: {} };
-}
-
-const PRODUCTS = new Map(
-  [
-    product("gabinete", "pc_case", "pc_case_mid"),
-    product("monitor", "monitor", "monitor_27_flat"),
-    product("teclado", "keyboard", "keyboard_full"),
-    product("mouse", "mouse", "mouse_basic"),
-    product("cadeira", "chair", "chair_gaming"),
-    product("luminaria", "lamp", "lamp_desk"),
-    product("planta", "plant", "plant_small"),
-    product("poster", "poster", "poster_frame"),
-  ].map((item) => [item.id, item]),
-);
-
-const PC: SceneItem = { slot: "pc", produto_id: "gabinete", config: {} };
-const KEYBOARD: SceneItem = { slot: "teclado", produto_id: "teclado" };
-const MOUSE: SceneItem = { slot: "mouse", produto_id: "mouse" };
-const CHAIR: SceneItem = { slot: "cadeira", produto_id: "cadeira" };
-const extra = (produto_id: string): SceneItem => ({ slot: "extra", produto_id });
-/** Um monitor em paisagem, ou dois iguais lado a lado. */
+const PC: SceneItem = { slot: "pc", tamanho: "medio" };
+const KEYBOARD: SceneItem = { slot: "teclado", formato: "full" };
+const MOUSE: SceneItem = { slot: "mouse" };
+const CHAIR: SceneItem = { slot: "cadeira", tipo: "gamer" };
+const extra = (tipo: "luminaria" | "planta" | "poster"): SceneItem => ({ slot: "extra", tipo });
+/** Um monitor plano de 27" em paisagem, ou dois iguais lado a lado. */
 const monitor = (quantidade: 1 | 2): SceneItem[] =>
-  Array.from({ length: quantidade }, () => ({ slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }));
+  Array.from({ length: quantidade }, () => ({ slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" }));
 
 const FULL: SceneItem[] = [PC, ...monitor(1), KEYBOARD, MOUSE, CHAIR, extra("luminaria"), extra("planta"), extra("poster")];
 
@@ -328,7 +309,7 @@ function withoutFreeExtra(assembled: AssembledScene): AssembledScene {
 
 function markersOf(itens: SceneItem[]): SlotMarkerModel[] {
   return buildSlotMarkers(
-    withoutFreeExtra(assembleScene({ ...createEmptyScene(), itens }, (id) => PRODUCTS.get(id), MANIFEST)),
+    withoutFreeExtra(assembleScene({ ...createEmptyScene(), itens }, MANIFEST)),
   );
 }
 
@@ -718,18 +699,6 @@ describe("placeMarkers: todos os grupos cheios ou todos vazios", () => {
 });
 
 describe("placeMarkers: peça ainda sem caixa", () => {
-  it("catálogo ainda carregando (peça sem dados): a cena se comporta como vazia", () => {
-    const loading = buildSlotMarkers(assembleScene({ ...createEmptyScene(), itens: FULL }, () => undefined, MANIFEST));
-    const empty = markersOf([]);
-    expect(loading).toEqual(empty);
-    for (const view of CAMERA_VIEW_IDS) {
-      const camera = cameraFor(view, WIDE);
-      expect(placeMarkers(requestsFor(loading, projectMarkers(loading, camera, WIDE), WIDE, "fine"), WIDE)).toEqual(
-        placeMarkers(requestsFor(empty, projectMarkers(empty, camera, WIDE), WIDE, "fine"), WIDE),
-      );
-    }
-  });
-
   it("quadro de transição: o grupo já está cheio, mas a projeção ainda não tem a silhueta", () => {
     for (const view of CAMERA_VIEW_IDS) {
       const before = markersOf([]);
@@ -755,13 +724,7 @@ describe("placeMarkers: peça ainda sem caixa", () => {
   });
 
   it("peça sem modelo (caixa genérica) também tem silhueta, e o marcador desvia dela", () => {
-    const boxed = new Map(PRODUCTS);
-    for (const [id, item] of PRODUCTS) {
-      boxed.set(id, { ...item, modelo_3d_id: null });
-    }
-    const markers = buildSlotMarkers(
-      withoutFreeExtra(assembleScene({ ...createEmptyScene(), itens: FULL }, (id) => boxed.get(id), MANIFEST)),
-    );
+    const markers = buildSlotMarkers(withoutFreeExtra(assembleScene({ ...createEmptyScene(), itens: FULL }, null)));
     expect(markers.every((marker) => marker.filled && marker.ownBoxes.length > 0)).toBe(true);
     for (const view of CAMERA_VIEW_IDS) {
       const projections = projectMarkers(markers, cameraFor(view, WIDE), WIDE);

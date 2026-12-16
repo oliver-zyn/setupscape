@@ -14,7 +14,6 @@ import {
 const SIZES: ChromeSizes = {
   header: 52,
   notice: 30,
-  footer: 26,
   leftPanel: 300,
   rightPanel: 268,
   picker: 340,
@@ -27,16 +26,16 @@ describe("stageInsets", () => {
     expect(stageInsets(SIZES, { drawerMode: false, panelsOpen: true, drawerOpen: false })).toEqual({
       top: 82,
       right: 268,
-      bottom: 26,
+      bottom: 0,
       left: 300,
     });
   });
 
-  it("escondidos, sobram só cabeçalho, aviso e rodapé", () => {
+  it("escondidos, sobram só cabeçalho e aviso", () => {
     expect(stageInsets(SIZES, { drawerMode: false, panelsOpen: false, drawerOpen: true })).toEqual({
       top: 82,
       right: 0,
-      bottom: 26,
+      bottom: 0,
       left: 0,
     });
   });
@@ -45,7 +44,7 @@ describe("stageInsets", () => {
     expect(stageInsets(SIZES, { drawerMode: true, panelsOpen: true, drawerOpen: false })).toEqual({
       top: 82,
       right: 0,
-      bottom: 88 + 26,
+      bottom: 88,
       left: 0,
     });
   });
@@ -54,7 +53,7 @@ describe("stageInsets", () => {
     expect(stageInsets(SIZES, { drawerMode: true, panelsOpen: false, drawerOpen: true })).toEqual({
       top: 82,
       right: 0,
-      bottom: 464 + 26,
+      bottom: 464,
       left: 0,
     });
   });
@@ -62,7 +61,7 @@ describe("stageInsets", () => {
   it("com o seletor de peça aberto, a coluna dele soma ao painel de peças", () => {
     expect(
       stageInsets(SIZES, { drawerMode: false, panelsOpen: true, drawerOpen: false, pickerOpen: true }),
-    ).toEqual({ top: 82, right: 268, bottom: 26, left: 300 + 340 });
+    ).toEqual({ top: 82, right: 268, bottom: 0, left: 300 + 340 });
   });
 
   it("a coluna não conta com os painéis escondidos nem na gaveta (o seletor ocupa a própria gaveta)", () => {

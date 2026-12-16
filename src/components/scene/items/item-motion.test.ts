@@ -1,8 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
-import type { CategoryId } from "@/lib/catalog/categories";
 import { parseModelManifest } from "@/lib/models/manifest";
 import {
   assembleScene,
@@ -12,7 +10,6 @@ import {
 } from "@/lib/scene/assembly";
 import { createEmptyScene, type Scene, type SceneItem } from "@/lib/scene/schema";
 import { SLOT_IDS, type SlotId } from "@/lib/scene/slots";
-import { WRIST_REST_KEY } from "@/lib/scene/wrist-rest";
 import {
   advance,
   bodySignature,
@@ -23,7 +20,6 @@ import {
   initialEntries,
   MAX_FRAME_STEP_MS,
   poseTween,
-  productOfScene,
   reconcileEntries,
   removeEntry,
   REST_POSE,
@@ -33,7 +29,6 @@ import {
   startRunning,
   type ItemEntries,
   type ItemPose,
-  type ProductOfItem,
 } from "./item-motion";
 
 const BOX: BoxBody = {
@@ -78,13 +73,6 @@ function item(key: string, overrides: Partial<AssembledItem> = {}): AssembledIte
   };
 }
 
-/** Peça da cena de cada item, pela chave. */
-function byKey(ids: Record<string, string>): ProductOfItem {
-  return (placed) => ids[placed.key];
-}
-
-const PRODUCTS = byKey({ teclado: "kb-1", mouse: "ms-1" });
-
 function motions(state: ItemEntries) {
   return state.entries.map((entry) => [entry.item.key, entry.motion]);
 }
@@ -94,15 +82,15 @@ describe("montagem das peças desenhadas", () => {
   const mouse = item("mouse", { slot: "mouse", body: BOX });
 
   it("na montagem inicial, tudo aparece no lugar", () => {
-    expect(motions(initialEntries([keyboard, mouse], PRODUCTS))).toEqual([
+    expect(motions(initialEntries([keyboard, mouse]))).toEqual([
       ["teclado", null],
       ["mouse", null],
     ]);
   });
 
-  it("peça que só chegou do catálogo aparece no lugar, sem animação", () => {
-    const start = initialEntries([keyboard], PRODUCTS);
-    const next = reconcileEntries(start, [keyboard, mouse], PRODUCTS, false);
+  it("peça que aparece sem a cena mudar fica no lugar, sem animação", () => {
+    const start = initialEntries([keyboard]);
+    const next = reconcileEntries(start, [keyboard, mouse], false);
     expect(motions(next)).toEqual([
       ["teclado", null],
       ["mouse", null],
@@ -110,8 +98,8 @@ describe("montagem das peças desenhadas", () => {
   });
 
   it("peça escolhida por quem edita entra; as outras ficam como estavam", () => {
-    const start = initialEntries([keyboard], PRODUCTS);
-    const next = reconcileEntries(start, [keyboard, mouse], PRODUCTS, true);
+    const start = initialEntries([keyboard]);
+    const next = reconcileEntries(start, [keyboard, mouse], true);
     expect(motions(next)).toEqual([
       ["teclado", null],
       ["mouse", "enter"],
@@ -120,9 +108,9 @@ describe("montagem das peças desenhadas", () => {
   });
 
   it("troca de modelo no mesmo lugar: a antiga sai e a nova cresce, com chaves diferentes", () => {
-    const start = initialEntries([keyboard], PRODUCTS);
+    const start = initialEntries([keyboard]);
     const compact = item("teclado", { body: modelBody("keyboard_60") });
-    const next = reconcileEntries(start, [compact], PRODUCTS, true);
+    const next = reconcileEntries(start, [compact], true);
     expect(next.entries).toHaveLength(2);
     const [entering, leaving] = next.entries;
     expect(entering).toMatchObject({ item: compact, motion: "swap_in" });
@@ -132,52 +120,26 @@ describe("montagem das peças desenhadas", () => {
   });
 
   it("troca sem animação mantém a chave e troca o corpo direto", () => {
-    const start = initialEntries([keyboard], PRODUCTS);
+    const start = initialEntries([keyboard]);
     const compact = item("teclado", { body: modelBody("keyboard_60") });
-    const next = reconcileEntries(start, [compact], PRODUCTS, false);
+    const next = reconcileEntries(start, [compact], false);
     expect(next.entries).toEqual([
-      { id: start.entries[0]?.id, item: compact, productId: "kb-1", motion: null },
+      { id: start.entries[0]?.id, item: compact, motion: null },
     ]);
   });
 
   it("só a cor mudou: a mesma peça, sem troca", () => {
-    const start = initialEntries([keyboard], PRODUCTS);
+    const start = initialEntries([keyboard]);
     const white = item("teclado", { body: modelBody("keyboard_full", { color: "#ffffff" }) });
-    const next = reconcileEntries(start, [white], PRODUCTS, true);
+    const next = reconcileEntries(start, [white], true);
     expect(next.entries).toEqual([
-      { id: start.entries[0]?.id, item: white, productId: "kb-1", motion: null },
+      { id: start.entries[0]?.id, item: white, motion: null },
     ]);
-  });
-
-  it("outra peça do mesmo modelo também é troca, para quem escolheu ver a mudança", () => {
-    const start = initialEntries([keyboard], PRODUCTS);
-    const next = reconcileEntries(start, [keyboard], byKey({ teclado: "kb-2" }), true);
-    expect(motions(next)).toEqual([
-      ["teclado", "swap_in"],
-      ["teclado", "exit"],
-    ]);
-    expect(next.entries[0]?.productId).toBe("kb-2");
-  });
-
-  it("a peça de cada item vem da cena; os extras já têm a peça na chave", () => {
-    const productOf = productOfScene({
-      versao: 3,
-      quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
-      mesa: { modelo: "desk_120", cor: "#f4f1ea" },
-      itens: [
-        { slot: "teclado", produto_id: "kb-9" },
-        { slot: "extra", produto_id: "plant-1" },
-      ],
-    });
-    expect(productOf(keyboard)).toBe("kb-9");
-    expect(productOf(mouse)).toBeUndefined();
-    expect(productOf(item("extra-plant-1", { slot: "extra" }))).toBeUndefined();
-    expect(productOf(item(WRIST_REST_KEY, { slot: "teclado" }))).toBeUndefined();
   });
 
   it("peça removida por quem edita sai encolhendo e depois deixa a cena", () => {
-    const start = initialEntries([keyboard, mouse], PRODUCTS);
-    const next = reconcileEntries(start, [keyboard], PRODUCTS, true);
+    const start = initialEntries([keyboard, mouse]);
+    const next = reconcileEntries(start, [keyboard], true);
     expect(motions(next)).toEqual([
       ["teclado", null],
       ["mouse", "exit"],
@@ -188,16 +150,16 @@ describe("montagem das peças desenhadas", () => {
   });
 
   it("peça removida sem animação some na hora", () => {
-    const start = initialEntries([keyboard, mouse], PRODUCTS);
-    expect(motions(reconcileEntries(start, [keyboard], PRODUCTS, false))).toEqual([
+    const start = initialEntries([keyboard, mouse]);
+    expect(motions(reconcileEntries(start, [keyboard], false))).toEqual([
       ["teclado", null],
     ]);
   });
 
   it("a que está saindo termina de sair mesmo depois de uma montagem sem animação", () => {
-    const start = initialEntries([keyboard, mouse], PRODUCTS);
-    const leaving = reconcileEntries(start, [keyboard], PRODUCTS, true);
-    const next = reconcileEntries(leaving, [keyboard], PRODUCTS, false);
+    const start = initialEntries([keyboard, mouse]);
+    const leaving = reconcileEntries(start, [keyboard], true);
+    const next = reconcileEntries(leaving, [keyboard], false);
     expect(motions(next)).toEqual([
       ["teclado", null],
       ["mouse", "exit"],
@@ -205,9 +167,9 @@ describe("montagem das peças desenhadas", () => {
   });
 
   it("peça que volta enquanto a antiga sai entra de novo, com outra chave", () => {
-    const start = initialEntries([keyboard, mouse], PRODUCTS);
-    const leaving = reconcileEntries(start, [keyboard], PRODUCTS, true);
-    const back = reconcileEntries(leaving, [keyboard, mouse], PRODUCTS, true);
+    const start = initialEntries([keyboard, mouse]);
+    const leaving = reconcileEntries(start, [keyboard], true);
+    const back = reconcileEntries(leaving, [keyboard, mouse], true);
     expect(motions(back)).toEqual([
       ["teclado", null],
       ["mouse", "enter"],
@@ -217,7 +179,7 @@ describe("montagem das peças desenhadas", () => {
   });
 
   it("remover uma peça que não está lá não muda nada", () => {
-    const state = initialEntries([keyboard], PRODUCTS);
+    const state = initialEntries([keyboard]);
     expect(removeEntry(state, "outra@9")).toBe(state);
   });
 });
@@ -442,15 +404,15 @@ describe("trocas rápidas e remoção no meio", () => {
   const mouse = item("mouse", { slot: "mouse", body: BOX });
 
   it("escolher A e logo B: só B fica, as duas antigas saem, sem chave repetida", () => {
-    const start = initialEntries([keyboard], byKey({ teclado: "kb-0" }));
-    const first = reconcileEntries(start, [compact], byKey({ teclado: "kb-a" }), true);
-    const second = reconcileEntries(first, [tkl], byKey({ teclado: "kb-b" }), true);
+    const start = initialEntries([keyboard]);
+    const first = reconcileEntries(start, [compact], true);
+    const second = reconcileEntries(first, [tkl], true);
     expect(motions(second)).toEqual([
       ["teclado", "swap_in"],
       ["teclado", "exit"],
       ["teclado", "exit"],
     ]);
-    expect(second.entries.map((entry) => entry.productId)).toEqual(["kb-b", "kb-0", "kb-a"]);
+    expect(second.entries.map((entry) => entry.item)).toEqual([tkl, keyboard, compact]);
     const ids = second.entries.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
     // A peça A, que ainda crescia, continua o mesmo componente (mesma chave) e passa a sair.
@@ -464,20 +426,20 @@ describe("trocas rápidas e remoção no meio", () => {
   });
 
   it("depois das trocas rápidas, uma montagem sem animação não traz nenhuma peça de volta", () => {
-    const start = initialEntries([keyboard], byKey({ teclado: "kb-0" }));
-    const first = reconcileEntries(start, [compact], byKey({ teclado: "kb-a" }), true);
-    const second = reconcileEntries(first, [tkl], byKey({ teclado: "kb-b" }), true);
+    const start = initialEntries([keyboard]);
+    const first = reconcileEntries(start, [compact], true);
+    const second = reconcileEntries(first, [tkl], true);
     const exitIds = second.entries.filter((e) => e.motion === "exit").map((e) => e.id);
     const settled = exitIds.reduce(removeEntry, second);
-    const again = reconcileEntries(settled, [tkl], byKey({ teclado: "kb-b" }), false);
+    const again = reconcileEntries(settled, [tkl], false);
     expect(motions(again)).toEqual([["teclado", "swap_in"]]);
     expect(again.entries[0]?.id).toBe(second.entries[0]?.id);
   });
 
   it("remover a peça durante a entrada: a mesma chave passa a sair, sem recomeçar", () => {
-    const start = initialEntries([keyboard], PRODUCTS);
-    const added = reconcileEntries(start, [keyboard, mouse], PRODUCTS, true);
-    const removed = reconcileEntries(added, [keyboard], PRODUCTS, true);
+    const start = initialEntries([keyboard]);
+    const added = reconcileEntries(start, [keyboard, mouse], true);
+    const removed = reconcileEntries(added, [keyboard], true);
     expect(motions(removed)).toEqual([
       ["teclado", null],
       ["mouse", "exit"],
@@ -489,55 +451,37 @@ describe("trocas rápidas e remoção no meio", () => {
   });
 
   it("remover durante a entrada, sem animação, tira a peça na hora", () => {
-    const start = initialEntries([keyboard], PRODUCTS);
-    const added = reconcileEntries(start, [keyboard, mouse], PRODUCTS, true);
-    expect(motions(reconcileEntries(added, [keyboard], PRODUCTS, false))).toEqual([
+    const start = initialEntries([keyboard]);
+    const added = reconcileEntries(start, [keyboard, mouse], true);
+    expect(motions(reconcileEntries(added, [keyboard], false))).toEqual([
       ["teclado", null],
     ]);
   });
 });
 
-describe("trocas que não animam, pela montagem de verdade", () => {
+describe("trocas pela montagem de verdade", () => {
   const manifestFile = path.join(process.cwd(), "public", "models", "manifest.json");
   const parsed = parseModelManifest(JSON.parse(readFileSync(manifestFile, "utf8")));
   if (!parsed.ok) throw new Error("manifesto inválido");
   const manifest = parsed.manifest;
-
-  const products = new Map<string, PublicProduct>(
-    [
-      product("gabinete", "pc_case", "pc_case_mid", { cor: "#111111" }),
-      product("gpu-a", "gpu", "gpu_3fan", { cor: "#222222", escala: { x: 1.2 } }),
-      product("gpu-b", "gpu", "gpu_2fan", { cor: "#eeeeee" }),
-      product("teclado-a", "keyboard", "keyboard_full"),
-      product("teclado-b", "keyboard", "keyboard_60"),
-    ].map((entry) => [entry.id, entry]),
-  );
 
   function sceneWith(...itens: SceneItem[]): Scene {
     return { ...createEmptyScene(), itens };
   }
 
   function reconcileScenes(before: Scene, after: Scene): ItemEntries {
-    const start = initialEntries(
-      assembleScene(before, (id) => products.get(id), manifest).items,
-      productOfScene(before),
-    );
-    return reconcileEntries(
-      start,
-      assembleScene(after, (id) => products.get(id), manifest).items,
-      productOfScene(after),
-      true,
-    );
+    const start = initialEntries(assembleScene(before, manifest).items);
+    return reconcileEntries(start, assembleScene(after, manifest).items, true);
   }
 
-  const pc = (config: Extract<SceneItem, { slot: "pc" }>["config"]): SceneItem => ({
-    slot: "pc",
-    produto_id: "gabinete",
-    config,
-  });
+  type PcItem = Extract<SceneItem, { slot: "pc" }>;
+  const pc = (fields: Partial<Omit<PcItem, "slot">> = {}): SceneItem => ({ slot: "pc", tamanho: "medio", ...fields });
 
-  it("trocar a GPU não faz o gabinete sair e voltar", () => {
-    const next = reconcileScenes(sceneWith(pc({ gpu: "gpu-a" })), sceneWith(pc({ gpu: "gpu-b" })));
+  it("trocar a placa de vídeo (ventoinhas e cor) não faz o gabinete sair e voltar", () => {
+    const next = reconcileScenes(
+      sceneWith(pc({ placa_de_video: { ventoinhas: 3, cor: "#222222" } })),
+      sceneWith(pc({ placa_de_video: { ventoinhas: 2, cor: "#eeeeee" } })),
+    );
     expect(motions(next)).toEqual([["pc", null]]);
     expect(next.entries[0]?.id).toBe("pc@0");
     const body = next.entries[0]?.item.body;
@@ -546,59 +490,57 @@ describe("trocas que não animam, pela montagem de verdade", () => {
     });
   });
 
-  it("pôr ou tirar a GPU também não mexe no gabinete", () => {
-    expect(motions(reconcileScenes(sceneWith(pc({})), sceneWith(pc({ gpu: "gpu-a" }))))).toEqual([
-      ["pc", null],
-    ]);
-    expect(motions(reconcileScenes(sceneWith(pc({ gpu: "gpu-a" })), sceneWith(pc({}))))).toEqual([
-      ["pc", null],
-    ]);
+  it("pôr ou tirar a placa de vídeo também não mexe no gabinete", () => {
+    const withGpu = pc({ placa_de_video: { ventoinhas: 3 } });
+    expect(motions(reconcileScenes(sceneWith(pc()), sceneWith(withGpu)))).toEqual([["pc", null]]);
+    expect(motions(reconcileScenes(sceneWith(withGpu), sceneWith(pc())))).toEqual([["pc", null]]);
   });
 
-  it("trocar só a cor do gabinete não anima", () => {
-    const next = reconcileScenes(sceneWith(pc({})), sceneWith(pc({ cor: "#ff0000" })));
+  it("trocar só a cor ou o RGB do gabinete não anima", () => {
+    const next = reconcileScenes(sceneWith(pc()), sceneWith(pc({ cor: "#ff0000", rgb: "#00ffcc" })));
     expect(motions(next)).toEqual([["pc", null]]);
     expect(next.entries[0]?.item.body).toMatchObject({ color: "#ff0000" });
   });
 
-  it("trocar o teclado por outro formato é troca, com a antiga saindo", () => {
+  it("trocar o tamanho, o estilo ou a lateral do gabinete é troca, com o antigo saindo", () => {
+    for (const after of [pc({ tamanho: "grande" }), pc({ estilo: "vidro" }), pc({ lateral: "fechada" })]) {
+      expect(motions(reconcileScenes(sceneWith(pc()), sceneWith(after)))).toEqual([
+        ["pc", "swap_in"],
+        ["pc", "exit"],
+      ]);
+    }
+  });
+
+  it("trocar o teclado por outro formato é troca, com o antigo saindo", () => {
     const next = reconcileScenes(
-      sceneWith({ slot: "teclado", produto_id: "teclado-a" }),
-      sceneWith({ slot: "teclado", produto_id: "teclado-b" }),
+      sceneWith({ slot: "teclado", formato: "full" }),
+      sceneWith({ slot: "teclado", formato: "60" }),
     );
     expect(motions(next)).toEqual([
       ["teclado", "swap_in"],
       ["teclado", "exit"],
     ]);
   });
+
+  it("trocar só a cor do teclado não anima", () => {
+    const next = reconcileScenes(
+      sceneWith({ slot: "teclado", formato: "full" }),
+      sceneWith({ slot: "teclado", formato: "full", cor: "#f1f1f1" }),
+    );
+    expect(motions(next)).toEqual([["teclado", null]]);
+  });
 });
 
-function product(
-  id: string,
-  categoria: CategoryId,
-  modelo_3d_id: string | null,
-  params_3d: PublicProduct["params_3d"] = {},
-): PublicProduct {
-  return { id, categoria, nome: id, marca: "Marca", specs: {}, modelo_3d_id, params_3d };
-}
-
-describe("monitores: orientação e segundo monitor, pela montagem de verdade", () => {
+describe("monitores: formato, tamanho, orientação e segundo monitor, pela montagem de verdade", () => {
   const manifestFile = path.join(process.cwd(), "public", "models", "manifest.json");
   const parsed = parseModelManifest(JSON.parse(readFileSync(manifestFile, "utf8")));
   if (!parsed.ok) throw new Error("manifesto inválido");
   const manifest = parsed.manifest;
 
-  const products = new Map<string, PublicProduct>(
-    [
-      product("m27", "monitor", "monitor_27_flat"),
-      product("m24", "monitor", "monitor_27_flat", { escala: { x: 0.89, y: 0.89 } }),
-    ].map((entry) => [entry.id, entry]),
-  );
-  const lookup = (id: string) => products.get(id);
-
-  const at = (produto_id: string, orientacao: "paisagem" | "retrato" = "paisagem"): SceneItem => ({
+  const at = (tamanho: number, orientacao: "paisagem" | "retrato" = "paisagem"): SceneItem => ({
     slot: "monitor",
-    produto_id,
+    formato: "plano",
+    tamanho,
     orientacao,
   });
 
@@ -608,18 +550,13 @@ describe("monitores: orientação e segundo monitor, pela montagem de verdade", 
   }
 
   function reconcileScenes(before: Scene, after: Scene, animate: boolean): ItemEntries {
-    const start = initialEntries(assembleScene(before, lookup, manifest).items, productOfScene(before));
-    return reconcileEntries(
-      start,
-      assembleScene(after, lookup, manifest).items,
-      productOfScene(after),
-      animate,
-    );
+    const start = initialEntries(assembleScene(before, manifest).items);
+    return reconcileEntries(start, assembleScene(after, manifest).items, animate);
   }
 
   it("virar o segundo para retrato por edição: ele troca (sai e entra), o principal só desliza", () => {
-    const before = sceneWith(at("m27"), at("m24"));
-    const after = sceneWith(at("m27"), at("m24", "retrato"));
+    const before = sceneWith(at(27), at(24));
+    const after = sceneWith(at(27), at(24, "retrato"));
     const next = reconcileScenes(before, after, true);
     expect(motions(next)).toEqual([
       ["monitor-0", null],
@@ -628,28 +565,42 @@ describe("monitores: orientação e segundo monitor, pela montagem de verdade", 
     ]);
     const first = next.entries[0];
     expect(first?.id).toBe("monitor-0@0");
-    const [x] = assembleScene(before, lookup, manifest).items[0]?.position ?? [];
+    const [x] = assembleScene(before, manifest).items[0]?.position ?? [];
     expect(first?.item.position[0]).not.toBeCloseTo(x ?? 0, 6);
     const entering = next.entries[1]?.item.body;
     expect(entering?.kind === "model" && entering.portrait).toBe(true);
   });
 
   it("virar de volta para paisagem também é troca", () => {
-    const next = reconcileScenes(sceneWith(at("m27", "retrato")), sceneWith(at("m27")), true);
+    const next = reconcileScenes(sceneWith(at(27, "retrato")), sceneWith(at(27)), true);
     expect(motions(next)).toEqual([
       ["monitor-0", "swap_in"],
       ["monitor-0", "exit"],
     ]);
   });
 
+  it("trocar o tamanho ou o formato é troca; só a cor, não", () => {
+    expect(motions(reconcileScenes(sceneWith(at(27)), sceneWith(at(32)), true))).toEqual([
+      ["monitor-0", "swap_in"],
+      ["monitor-0", "exit"],
+    ]);
+    const curved: SceneItem = { slot: "monitor", formato: "curvo", tamanho: 27, orientacao: "paisagem" };
+    expect(motions(reconcileScenes(sceneWith(at(27)), sceneWith(curved), true))).toEqual([
+      ["monitor-0", "swap_in"],
+      ["monitor-0", "exit"],
+    ]);
+    const white: SceneItem = { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem", cor: "#f1f1f1" };
+    expect(motions(reconcileScenes(sceneWith(at(27)), sceneWith(white), true))).toEqual([["monitor-0", null]]);
+  });
+
   it("sem animação (menos movimento ou qualidade baixa), virar troca o corpo direto, sem a antiga saindo", () => {
-    const next = reconcileScenes(sceneWith(at("m27")), sceneWith(at("m27", "retrato")), false);
+    const next = reconcileScenes(sceneWith(at(27)), sceneWith(at(27, "retrato")), false);
     expect(motions(next)).toEqual([["monitor-0", null]]);
     expect(next.entries[0]?.id).toBe("monitor-0@0");
   });
 
   it("adicionar o segundo por edição: ele entra, e o principal fica com a mesma chave", () => {
-    const next = reconcileScenes(sceneWith(at("m27")), sceneWith(at("m27"), at("m27")), true);
+    const next = reconcileScenes(sceneWith(at(27)), sceneWith(at(27), at(27)), true);
     expect(motions(next)).toEqual([
       ["monitor-0", null],
       ["monitor-1", "enter"],
@@ -657,15 +608,10 @@ describe("monitores: orientação e segundo monitor, pela montagem de verdade", 
     expect(next.entries[0]?.id).toBe("monitor-0@0");
   });
 
-  it("cena de link com um monitor em retrato: as peças chegam do catálogo e aparecem no lugar, sem animar", () => {
-    const scene = sceneWith(at("m27"), at("m24", "retrato"));
-    const start = initialEntries(assembleScene(scene, () => undefined, manifest).items, productOfScene(scene));
-    const next = reconcileEntries(
-      start,
-      assembleScene(scene, lookup, manifest).items,
-      productOfScene(scene),
-      false,
-    );
+  it("cena de link com um monitor em retrato: os modelos 3D chegam depois e as peças aparecem no lugar, sem animar", () => {
+    const scene = sceneWith(at(27), at(24, "retrato"));
+    const start = initialEntries(assembleScene(scene, null).items);
+    const next = reconcileEntries(start, assembleScene(scene, manifest).items, false);
     expect(motions(next)).toEqual([
       ["monitor-0", null],
       ["monitor-1", null],
@@ -675,8 +621,8 @@ describe("monitores: orientação e segundo monitor, pela montagem de verdade", 
   });
 
   it("na montagem inicial de um link com retrato, nada anima", () => {
-    const scene = sceneWith(at("m27", "retrato"), at("m24", "retrato"));
-    expect(motions(initialEntries(assembleScene(scene, lookup, manifest).items, productOfScene(scene)))).toEqual([
+    const scene = sceneWith(at(27, "retrato"), at(24, "retrato"));
+    expect(motions(initialEntries(assembleScene(scene, manifest).items))).toEqual([
       ["monitor-0", null],
       ["monitor-1", null],
     ]);

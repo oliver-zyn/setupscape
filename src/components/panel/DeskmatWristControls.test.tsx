@@ -1,24 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
 import { createEmptyScene, type Scene } from "@/lib/scene/schema";
 import { SceneStoreProvider } from "@/store/SceneStoreProvider";
 import { DeskmatPatternPicker } from "./DeskmatPatternPicker";
 import { WRIST_REST_BLOCKED_REASONS, WristRestControls } from "./WristRestControls";
 
-const KEYBOARD: PublicProduct = {
-  id: "teclado-a",
-  categoria: "keyboard",
-  nome: "Teclado",
-  marca: "Genérica",
-  specs: {},
-  modelo_3d_id: "keyboard_full",
-  params_3d: {},
-};
-
-function render(scene: Scene, node: React.ReactNode, products: PublicProduct[] = [KEYBOARD]): string {
+function render(scene: Scene, node: React.ReactNode): string {
   return renderToStaticMarkup(
-    <SceneStoreProvider scene={scene} products={products}>
+    <SceneStoreProvider scene={scene}>
       {node}
     </SceneStoreProvider>,
   );
@@ -31,10 +20,11 @@ function radios(html: string): { label: string; checked: boolean }[] {
 }
 
 describe("DeskmatPatternPicker", () => {
-  const scene: Scene = { ...createEmptyScene(), itens: [{ slot: "tapete", produto_id: "desk-mat-90x40-preto" }] };
+  const mat = { slot: "tapete", tamanho: "90x40" } as const;
+  const scene: Scene = { ...createEmptyScene(), itens: [mat] };
 
   it("é o grupo Desenho (do tapete, para o leitor de tela) com Liso, Lua e estrelas e Geométrico", () => {
-    const html = render(scene, <DeskmatPatternPicker value={undefined} color={undefined} product={undefined} />);
+    const html = render(scene, <DeskmatPatternPicker value={undefined} item={mat} />);
     expect(html).toMatch(/<legend[^>]*>Desenho<span class="visually-hidden"> do tapete<\/span><\/legend>/);
     expect(radios(html)).toEqual([
       { label: "Liso", checked: true },
@@ -44,7 +34,7 @@ describe("DeskmatPatternPicker", () => {
   });
 
   it("marca o desenho da cena e desenha as miniaturas na proporção do tapete", () => {
-    const html = render(scene, <DeskmatPatternPicker value="geometrico" color="#7b2cbf" product={undefined} />);
+    const html = render(scene, <DeskmatPatternPicker value="geometrico" item={{ ...mat, cor: "#7b2cbf" }} />);
     expect(radios(html).find((radio) => radio.checked)?.label).toBe("Geométrico");
     expect(html).toContain('width="128" height="57" aria-hidden="true"');
   });
@@ -53,7 +43,7 @@ describe("DeskmatPatternPicker", () => {
 describe("WristRestControls", () => {
   const withKeyboard = (apoio?: { cor?: string }): Scene => ({
     ...createEmptyScene(),
-    itens: [{ slot: "teclado", produto_id: KEYBOARD.id, ...(apoio ? { apoio_pulso: apoio } : {}) }],
+    itens: [{ slot: "teclado", formato: "full", ...(apoio ? { apoio_pulso: apoio } : {}) }],
   });
 
   it("desligado: o interruptor Apoio de pulso, sem a cor", () => {
@@ -69,17 +59,17 @@ describe("WristRestControls", () => {
     expect(html).toContain("Cor do apoio de pulso");
   });
 
-  it("sem o teclado carregado: bloqueado, com o motivo ligado ao interruptor", () => {
-    const html = render(withKeyboard(), <WristRestControls />, []);
+  it("sem teclado na cena: bloqueado, com o motivo ligado ao interruptor", () => {
+    const html = render(createEmptyScene(), <WristRestControls />);
     const describedBy = /aria-disabled="true" aria-describedby="([^"]+)"/.exec(html)?.[1];
     expect(describedBy).toBeTruthy();
     expect(html).toContain(`id="${describedBy}"`);
     expect(html).toContain(WRIST_REST_BLOCKED_REASONS.sem_teclado);
   });
 
-  it("ligado e sem lugar: continua ligado (dá para tirar) e o aviso diz que não aparece", () => {
-    const html = render(withKeyboard({}), <WristRestControls />, []);
+  it("ligado e cabendo: a região de status fica vazia", () => {
+    const html = render(withKeyboard({}), <WristRestControls />);
     expect(html).not.toContain("aria-disabled");
-    expect(html).toContain(`O apoio de pulso não aparece. ${WRIST_REST_BLOCKED_REASONS.sem_teclado}`);
+    expect(html).toContain('<p role="status"></p>');
   });
 });

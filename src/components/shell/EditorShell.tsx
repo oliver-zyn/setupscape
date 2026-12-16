@@ -12,14 +12,8 @@ import {
 } from "react";
 import { ModelManifestContext } from "@/components/panel/manifest-context";
 import { PartPickerProvider, usePartPickerState } from "@/components/panel/PartPicker";
-import {
-  pickerOfGroup,
-  pickerOfItem,
-  sceneOpenFocus,
-  type PickerTarget,
-} from "@/components/panel/picker-keys";
+import { pickerOfGroup, pickerOfItem, type PickerTarget } from "@/components/panel/picker-keys";
 import { ScenePanel } from "@/components/panel/ScenePanel";
-import { useSceneProducts } from "@/components/panel/useSceneProducts";
 import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "@/components/scene/camera";
 import { useMediaQuery } from "@/components/scene/marker-hooks";
 import { SceneErrorBoundary } from "@/components/scene/SceneErrorBoundary";
@@ -30,7 +24,6 @@ import { useQualityMotion } from "@/components/scene/useViewPreferences";
 import { BaseSceneNotice } from "@/components/share/BaseSceneNotice";
 import { SaveSetupPopover } from "@/components/share/SaveSetupPopover";
 import { HeaderBar } from "@/components/ui/HeaderBar";
-import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import type { AssembledItem } from "@/lib/scene/assembly";
 import type { SlotGroupId } from "@/lib/scene/slots";
@@ -97,7 +90,6 @@ export function EditorShell({
   const scene = useSceneStore((state) => state.scene);
   const selectedGroup = useSceneStore((state) => state.selectedGroup);
   const selectGroup = useSceneStore((state) => state.selectGroup);
-  const products = useSceneProducts();
   const [view, setView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
 
   const drawerMode = useMediaQuery(MEDIA.drawer);
@@ -129,13 +121,12 @@ export function EditorShell({
   const headerControls = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLElement>(null);
   const notice = useRef<HTMLDivElement>(null);
-  const footer = useRef<HTMLElement>(null);
   const leftPanel = useRef<HTMLElement>(null);
   const rightPanel = useRef<HTMLElement>(null);
   const drawerBar = useRef<HTMLDivElement>(null);
   const drawer = useRef<HTMLDivElement>(null);
   const elements = useMemo<ChromeElements>(
-    () => ({ header, notice, footer, leftPanel, rightPanel, picker, drawerBar, drawer }),
+    () => ({ header, notice, leftPanel, rightPanel, picker, drawerBar, drawer }),
     [],
   );
 
@@ -207,10 +198,10 @@ export function EditorShell({
 
   /**
    * Clique na cena: o grupo abre no painel de peças, que aparece se estava
-   * escondido, e o seletor da peça abre na coluna ao lado (na gaveta, no
-   * lugar do painel, com o foco no título: sem teclado virtual sobre a cena).
-   * Esc ou "Fechar" devolvem o foco a quem abriu (o rótulo do marcador) ou,
-   * sem ele (o disco ou a peça 3D), ao botão do cartão.
+   * escondido, e, no marcador dos extras, "Adicionar extra" abre na coluna
+   * ao lado (na gaveta, no lugar do painel). Esc ou "Fechar" devolvem o foco
+   * a quem abriu (o rótulo do marcador) ou, sem ele (o disco 3D), ao botão
+   * do cartão.
    */
   function openFromScene({ group, key }: PickerTarget, opener: HTMLElement | null) {
     selectGroup(group);
@@ -223,7 +214,9 @@ export function EditorShell({
     } else if (!panelsOpen) {
       setPanels(true);
     }
-    partPicker.open(key, opener, sceneOpenFocus(drawerMode));
+    if (key) {
+      partPicker.open(key, opener);
+    }
   }
 
   function chooseTab(next: PanelTab) {
@@ -292,7 +285,6 @@ export function EditorShell({
                   }
                   onItemSelect={(item: AssembledItem) => openFromScene(pickerOfItem(item), null)}
                   onReady={onReady}
-                  waiting={products.status === "loading"}
                 />
               )}
             </SceneReveal>
@@ -320,7 +312,7 @@ export function EditorShell({
             <DrawerTabPanel ids={tabIds.pecas} inDrawer={drawerMode}>
               <ModelManifestContext value={manifest}>
                 <PartPickerProvider picker={partPicker}>
-                  <SlotPanel selectedGroup={selectedGroup} products={products} />
+                  <SlotPanel selectedGroup={selectedGroup} />
                 </PartPickerProvider>
               </ModelManifestContext>
             </DrawerTabPanel>
@@ -341,7 +333,6 @@ export function EditorShell({
           </aside>
         </div>
       </main>
-      <SiteFooter ref={footer} className={styles.footer} />
     </div>
   );
 }

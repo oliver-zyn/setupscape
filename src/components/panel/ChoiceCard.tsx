@@ -1,38 +1,28 @@
 "use client";
 
-import { useId, type ReactNode, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { Button } from "@/components/ui/Button";
-import type { PublicProduct } from "@/lib/catalog/api";
-import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
 import { categoryName } from "@/lib/panel/categories";
-import { useSceneStore } from "@/store/SceneStoreProvider";
+import { CATEGORIES, type CategoryId } from "@/lib/pieces/categories";
+import type { PieceText } from "@/lib/pieces/describe";
 import { ItemSummary, type SummarySize } from "./ItemSummary";
 import panel from "./panel.module.css";
-import { usePartPicker } from "./PartPicker";
-import type { PickerKey } from "./picker-keys";
-import { ProductSearch } from "./ProductSearch";
 
 interface ChoiceCardProps {
-  /** O que o cartão escolhe: dá o título, o nome nos botões e a busca. */
+  /** O que o cartão põe na cena: dá o título e o nome nos botões. */
   categoria: CategoryId;
-  /** Qual seletor é o deste cartão (a linha de um grupo vazio abre o primeiro). */
-  pickerKey: PickerKey;
   /** Título no lugar do nome da categoria ("Monitor 2"). */
   title?: string;
   /** Título só para leitores de tela, quando o grupo já tem o mesmo nome. */
   hideLabel?: boolean;
-  /** A peça principal do grupo tem o nome grande; as de dentro do PC, o da lista. */
+  /** A peça principal do grupo tem o nome grande; a placa de vídeo, o da lista. */
   size?: SummarySize;
-  /** A peça escolhida, se houver. */
-  produtoId: string | undefined;
-  productsLoading: boolean;
+  /** A peça na cena, descrita pelas opções; sem ela, o cartão vazio. */
+  text: PieceText | undefined;
   /** Texto do cartão sem peça. */
   emptyText?: string;
-  /**
-   * A peça escolhida no seletor; sem ele, `chooseProduct` do store. Um
-   * `SceneEditError` lançado aqui aparece no seletor, que fica aberto.
-   */
-  onChoose?: (product: PublicProduct) => void;
+  /** "Adicionar": põe a peça padrão, que as opções do cartão ajustam. */
+  onAdd: () => void;
   onRemove: () => void;
   /** Texto visível do botão de remover ("Remover segundo monitor"). */
   removeLabel?: string;
@@ -42,25 +32,24 @@ interface ChoiceCardProps {
   cardNotice?: string | null;
   /** O cartão, para quem precisa pôr o foco nele depois de criá-lo. */
   sectionRef?: Ref<HTMLElement>;
-  /** Ajustes da peça escolhida (formato, orientação, cor). */
+  /** As opções da peça na cena (formato, tamanho, cor). */
   children?: ReactNode;
 }
 
 /**
- * Um lugar de peça única no detalhe do grupo: título, resumo, escolher ou
- * trocar (que abre o seletor na coluna ao lado), remover e os ajustes. O
- * cartão continua à mostra com o seletor aberto.
+ * Um lugar de peça única no detalhe do grupo: título, o nome da peça em
+ * português com as características, adicionar ou remover e, embaixo, as
+ * opções dela. "Adicionar" põe a peça padrão; o botão vira "Remover" (e o
+ * contrário), e o foco fica nele.
  */
 export function ChoiceCard({
   categoria,
-  pickerKey,
   title = CATEGORIES[categoria].label,
   hideLabel = false,
   size = "lead",
-  produtoId,
-  productsLoading,
+  text,
   emptyText = "Nenhuma peça escolhida.",
-  onChoose,
+  onAdd,
   onRemove,
   removeLabel,
   removeNotice = null,
@@ -71,19 +60,18 @@ export function ChoiceCard({
   const headingId = useId();
   const noticeId = useId();
   const cardNoticeId = useId();
-  const product = useSceneStore((state) =>
-    produtoId === undefined ? undefined : state.products.get(produtoId),
-  );
-  const chooseProduct = useSceneStore((state) => state.chooseProduct);
-  const { open, triggerRef, fieldRef, controls, zone, toggle, close, closeOnEscape, focusAfterChange, portal } =
-    usePartPicker(pickerKey);
+  const actionsRef = useRef<HTMLDivElement>(null);
+  const [focusRequest, setFocusRequest] = useState<object | null>(null);
   const name = categoryName(categoria);
-  const action = produtoId === undefined ? "Escolher" : "Trocar";
 
-  function remove() {
-    onRemove();
-    // O mesmo botão vira "Escolher": o foco fica no cartão.
-    focusAfterChange();
+  // O botão trocou de nome (e de elemento): o foco vai para o novo, depois que o React o põe na página.
+  useEffect(() => {
+    if (focusRequest) actionsRef.current?.querySelector("button")?.focus();
+  }, [focusRequest]);
+
+  function act(apply: () => void) {
+    apply();
+    setFocusRequest({});
   }
 
   return (
@@ -96,33 +84,23 @@ export function ChoiceCard({
       <h3 id={headingId} className={hideLabel ? "visually-hidden" : panel.cardTitle}>
         {title}
       </h3>
-      {produtoId === undefined ? (
-        <p className={panel.muted}>{emptyText}</p>
-      ) : (
-        <ItemSummary product={product} loading={productsLoading} size={size} />
-      )}
+      {text === undefined ? <p className={panel.muted}>{emptyText}</p> : <ItemSummary text={text} size={size} />}
       {cardNotice && (
         <p id={cardNoticeId} className={panel.notice}>
           {cardNotice}
         </p>
       )}
-      <div className={panel.actions}>
-        <Button
-          ref={triggerRef}
-          variant="secondary"
-          aria-expanded={open}
-          aria-controls={open ? controls : undefined}
-          onClick={toggle}
-          onKeyDown={closeOnEscape}
-        >
-          {action}
-          <span className="visually-hidden"> {name}</span>
-        </Button>
-        {produtoId !== undefined && (
+      <div ref={actionsRef} className={panel.actions}>
+        {text === undefined ? (
+          <Button variant="secondary" onClick={() => act(onAdd)}>
+            Adicionar
+            <span className="visually-hidden"> {name}</span>
+          </Button>
+        ) : (
           <Button
             variant="ghost"
             aria-describedby={removeNotice ? noticeId : undefined}
-            onClick={remove}
+            onClick={() => act(onRemove)}
           >
             {removeLabel ?? (
               <>
@@ -133,24 +111,12 @@ export function ChoiceCard({
           </Button>
         )}
       </div>
-      {produtoId !== undefined && removeNotice && (
+      {text !== undefined && removeNotice && (
         <p id={noticeId} className={panel.notice}>
           {removeNotice}
         </p>
       )}
       {children}
-      {portal(
-        <ProductSearch
-          title={`${action} ${name}`}
-          zone={zone}
-          categories={[categoria]}
-          initialCategory={categoria}
-          chosenIds={produtoId === undefined ? undefined : new Set([produtoId])}
-          fieldRef={fieldRef}
-          onChoose={onChoose ?? chooseProduct}
-          onClose={close}
-        />,
-      )}
     </section>
   );
 }

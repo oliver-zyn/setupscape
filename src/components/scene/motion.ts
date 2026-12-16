@@ -45,9 +45,9 @@ export function easeInOut(progress: number): number {
 
 export interface SceneChangeMotion {
   /**
-   * A cena mudou desde a última montagem das peças: foi quem edita. Peça que
-   * só terminou de chegar do catálogo (montagem inicial, setup salvo, link)
-   * aparece no lugar.
+   * A cena mudou desde a última montagem das peças: foi quem edita. Uma
+   * montagem nova com a mesma cena (o manifesto dos modelos mudou) aparece
+   * no lugar.
    */
   sceneChanged: boolean;
   reducedMotion: boolean;

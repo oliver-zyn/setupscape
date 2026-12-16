@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import type { PublicProduct } from "@/lib/catalog/api";
+import { deskmatPiece } from "@/lib/pieces/resolve";
 import { boxSizeOf } from "@/lib/scene/assembly-body";
 import { DESKMAT_PATTERN_LABELS, drawDeskmatPattern, normalizeDeskmatColor } from "@/lib/scene/deskmat-pattern";
+import type { ItemOf } from "@/lib/scene/schema";
 import { DESKMAT_PATTERNS, type DeskmatPattern } from "@/lib/scene/slots";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import styles from "./DeskmatPatternPicker.module.css";
@@ -16,10 +17,8 @@ const THUMBNAIL_WIDTH = 128;
 interface DeskmatPatternPickerProps {
   /** O desenho da cena; sem ele, liso. */
   value: DeskmatPattern | undefined;
-  /** A cor escolhida para o tapete, se houver. */
-  color: string | undefined;
-  /** O tapete da cena, se já carregado (a cor e o tamanho das miniaturas). */
-  product: PublicProduct | undefined;
+  /** O tapete da cena: a cor e a proporção das miniaturas. */
+  item: Pick<ItemOf<"tapete">, "tamanho" | "cor">;
 }
 
 /**
@@ -28,11 +27,11 @@ interface DeskmatPatternPickerProps {
  * na cor e na proporção do tapete. São rádios nativos (as setas andam entre
  * as opções), no grupo "Desenho" ("Desenho do tapete" para o leitor de tela).
  */
-export function DeskmatPatternPicker({ value, color, product }: DeskmatPatternPickerProps) {
+export function DeskmatPatternPicker({ value, item }: DeskmatPatternPickerProps) {
   const name = useId();
   const setDeskmatPattern = useSceneStore((state) => state.setDeskmatPattern);
   const current: DeskmatPattern = value ?? "liso";
-  const mat = { color: normalizeDeskmatColor(color ?? product?.params_3d.cor), ...matSize(product) };
+  const mat = matOf(item);
   return (
     <fieldset className={picker.picker}>
       <legend className={picker.legend}>
@@ -57,11 +56,15 @@ export function DeskmatPatternPicker({ value, color, product }: DeskmatPatternPi
   );
 }
 
-/** Largura e fundo reais do tapete: o modelo-base com a escala do catálogo. */
-function matSize(product: PublicProduct | undefined): { width: number; depth: number } {
+/** A cor e a largura e o fundo reais do tapete: o modelo-base com a escala do tamanho. */
+function matOf(item: Pick<ItemOf<"tapete">, "tamanho" | "cor">): { color: string; width: number; depth: number } {
+  const { params } = deskmatPiece(item);
   const [width, , depth] = boxSizeOf("deskmat");
-  const escala = product?.params_3d.escala;
-  return { width: width * (escala?.x ?? 1), depth: depth * (escala?.z ?? 1) };
+  return {
+    color: normalizeDeskmatColor(params.cor),
+    width: width * (params.escala?.x ?? 1),
+    depth: depth * (params.escala?.z ?? 1),
+  };
 }
 
 interface PatternThumbnailProps {

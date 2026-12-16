@@ -1,3 +1,4 @@
+import { describeItem, describeMonitor } from "@/lib/pieces/describe";
 import {
   getSlotGroupMarker,
   type MarkerPlacement,
@@ -8,7 +9,6 @@ import {
   shownMonitors,
   type AssembledItem,
   type AssembledScene,
-  type ProductLookup,
 } from "@/lib/scene/assembly";
 import { monitorLines } from "@/lib/scene/monitors";
 import type { Scene } from "@/lib/scene/schema";
@@ -218,29 +218,13 @@ function isGroupFilled(group: SlotGroup, drawnSlots: ReadonlySet<SlotId>, extras
   return group.slots.some((slot) => drawnSlots.has(slot));
 }
 
-/** Marcas que não dizem nada: as peças feitas à mão do catálogo (luminária, planta). */
-const GENERIC_BRANDS = new Set(["genérica", "genérico", "generic"]);
-
-/** Nome de uma peça para ler em voz alta: com a marca, sem repeti-la. */
-function productName({ nome, marca }: { nome: string; marca: string }): string {
-  const brand = marca.trim().toLowerCase();
-  if (brand === "" || GENERIC_BRANDS.has(brand) || nome.toLowerCase().startsWith(brand)) {
-    return nome;
-  }
-  return `${marca.trim()} ${nome}`;
-}
-
 /**
- * Nomes das peças do grupo na cena, na ordem da cena; "2× ..." em dois
- * monitores da mesma peça (em qualquer orientação), um nome por monitor nos
- * diferentes, e o que não coube na mesa fica de fora, como na cena. Peça
- * que ainda não carregou fica de fora.
+ * Nomes das peças do grupo na cena, na ordem da cena, em português ("Teclado
+ * 65% preto"); "2× ..." em dois monitores iguais (em qualquer orientação), um
+ * nome por monitor nos diferentes, e o que não coube na mesa fica de fora,
+ * como na cena.
  */
-export function groupProductNames(
-  groupId: SlotGroupId,
-  scene: Scene,
-  lookup: ProductLookup,
-): string[] {
+export function groupPieceNames(groupId: SlotGroupId, scene: Scene): string[] {
   const group = SLOT_GROUPS.find((candidate) => candidate.id === groupId);
   const slots: readonly SlotId[] = group?.slots ?? [];
   const firstMonitor = scene.itens.find((item) => item.slot === "monitor");
@@ -249,42 +233,38 @@ export function groupProductNames(
       return [];
     }
     if (item.slot === "monitor") {
-      return item === firstMonitor ? monitorNames(scene, lookup) : [];
+      return item === firstMonitor ? monitorNames(scene) : [];
     }
-    const product = lookup(item.produto_id);
-    return product ? [productName(product)] : [];
+    return [describeItem(item).name];
   });
 }
 
-function monitorNames(scene: Scene, lookup: ProductLookup): string[] {
-  const lines = monitorLines(shownMonitors(scene, lookup), { byOrientation: false });
-  return lines.flatMap(({ produtoId, quantity, shown }) => {
+function monitorNames(scene: Scene): string[] {
+  const lines = monitorLines(shownMonitors(scene), { byOrientation: false });
+  return lines.flatMap(({ item, quantity, shown }) => {
     if (!shown) {
       return [];
     }
-    const product = lookup(produtoId);
-    if (!product) {
-      return [];
-    }
-    const name = productName(product);
+    const { name } = describeMonitor(item);
     return [quantity > 1 ? `${quantity}× ${name}` : name];
   });
 }
 
 /**
  * Nome acessível completo do marcador, mesmo com a etiqueta recolhida:
- * "Monitor: LG UltraGear 27GR75Q" no grupo preenchido, "Adicionar monitor"
- * no vazio e "Adicionar extra (Extras: ...)" com parte dos extras na cena.
+ * "Cadeira: Cadeira gamer vermelha" no grupo preenchido, "Adicionar
+ * monitor" no vazio e "Adicionar extra (Extras: ...)" com parte dos extras
+ * na cena.
  * Sempre começa pelo texto visível.
  */
 export function markerAccessibleName(
   marker: Pick<SlotMarkerModel, "label" | "groupLabel" | "filled">,
-  productNames: readonly string[],
+  pieceNames: readonly string[],
 ): string {
-  if (productNames.length === 0) {
+  if (pieceNames.length === 0) {
     return marker.label;
   }
-  const contents = `${marker.groupLabel}: ${productNames.join(", ")}`;
+  const contents = `${marker.groupLabel}: ${pieceNames.join(", ")}`;
   return marker.filled ? contents : `${marker.label} (${contents})`;
 }
 

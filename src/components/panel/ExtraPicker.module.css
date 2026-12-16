@@ -1,0 +1,157 @@
+/*
+ * "Adicionar extra" ocupa a coluna inteira (a casca põe o vidro forte, a
+ * posição e as margens): o título fica no topo, e só a lista rola. A zona é
+ * a do grupo que abriu (`data-accent`).
+ */
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  height: 100%;
+  min-height: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.title {
+  font-size: var(--text-lead);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+}
+
+/*
+ * Só a lista rola. Um respiro em volta para o anel de foco dos itens não ser
+ * cortado pela borda da rolagem.
+ */
+.results {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-s);
+  min-height: 0;
+  margin: 0 calc(-1 * var(--space-xs));
+  padding: var(--space-xs);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  list-style: none;
+}
+
+/* Item de lista: transparente, o hover e o pressionado por cima. */
+.result {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2xs);
+  width: 100%;
+  min-height: var(--row-height);
+  padding: var(--space-s);
+  border: 0;
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+/* Só com ponteiro de verdade: no toque, o hover ficaria preso no item tocado. */
+@media (hover: hover) {
+  .result:hover {
+    background-color: var(--color-hover);
+  }
+}
+
+.result:active {
+  background-color: var(--color-press);
+}
+
+.resultName {
+  font-size: var(--text-ui);
+  font-stretch: var(--stretch-condensed);
+  font-weight: 550;
+  line-height: var(--leading-ui);
+  overflow-wrap: anywhere;
+}
+
+.resultDetails {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+}
+
+/* No pressionado, só o texto principal (o secundário não passa ali). */
+.result:active .resultDetails {
+  color: var(--color-text);
+}
+
+/* Tipo com variantes: o item e, ao abrir, as variantes recuadas logo abaixo. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+}
+
+.groupHint {
+  color: var(--accent);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  line-height: var(--leading-ui);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2xs);
+  margin-left: var(--space-l);
+  list-style: none;
+}
+
+/*
+ * Abrir: as opções entram descendo poucos pixels. Fechar: somem do mesmo
+ * jeito e só então saem do fluxo (`display` discreto, onde o navegador
+ * suporta; nos outros, somem na hora).
+ */
+.options:not([hidden]) {
+  animation: drop-in var(--dur-base) var(--ease-out);
+}
+
+.options {
+  transition:
+    opacity var(--dur-fast) var(--ease-standard),
+    translate var(--dur-fast) var(--ease-standard),
+    display var(--dur-fast) allow-discrete;
+}
+
+.options[hidden] {
+  display: none;
+  opacity: 0;
+  translate: 0 calc(-1 * var(--shift));
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--shift));
+  }
+}
+
+.option {
+  min-height: var(--control-height);
+  padding-block: var(--space-xs);
+}
