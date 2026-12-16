@@ -191,6 +191,43 @@ BACK_T = 0.015
 PANO_BEVEL = 0.004
 RAD = (0.124, 0.027, 0.006, 0.008)  # radiador: largura, espessura, folga até o vidro e até frente e trás
 
+# Interior detalhado (tarefa 012): encaixes das peças internas (motherboard.py, psu.py,
+# case_fan.py, aio_radiator.py, gpu_riser.py). As medidas abaixo são as dessas peças.
+PSU_HEIGHT = {"atx": 0.0875, "sfx": 0.065}  # altura da fonte com a grade da ventoinha
+DETAIL_FAN_DEPTH = 0.025  # ventoinha de gabinete (fan_120 e fan_140)
+DETAIL_FAN_PITCH = 0.126  # de centro a centro, ventoinhas de 120 mm em fila
+DETAIL_RADIATOR = {2: 0.275, 3: 0.395}  # comprimento do radiador por ventoinhas (aio_rad_240 e aio_rad_360)
+CPU_BELOW_TOP = 0.072  # do topo da placa-mãe ao processador (motherboard.CPU)
+REAR_FAN_FROM_BOARD = 0.11  # do plano de montagem da placa ao centro da ventoinha de trás
+TOP_FAN_FROM_BOARD = 0.075  # do plano de montagem ao centro das ventoinhas e do radiador do topo
+VERTICAL_GPU = (0.077, 0.02)  # socket_gpu_vertical: do vidro (x) e do piso (z)
+DETAIL_MARGIN = 0.004  # folga entre peças vizinhas do interior detalhado
+SMALLER_BOARDS = {"eatx": ("atx", "matx", "itx"), "atx": ("atx", "matx", "itx"), "matx": ("matx", "itx"), "itx": ("itx",)}
+
+
+@dataclass(frozen=True)
+class Detail:
+    """Interior detalhado de um tipo: onde vão as peças internas (os encaixes socket_*)."""
+
+    board_gap: float | None  # do teto da cavidade ao topo da placa-mãe (None: logo acima da fonte)
+    top_fans: int = 0  # ventoinhas no teto (socket_fan_top_N)
+    front_fans: int = 0  # ventoinhas na parede da frente, por dentro (socket_fan_front_N)
+    module_fans: bool = False  # ventoinhas da frente no módulo, no lugar das part_fan_N
+    rad_top: int = 0  # maior radiador no teto (ventoinhas; 0: sem socket_rad_top)
+    rad_front: int = 0  # maior radiador na frente (0: sem socket_rad_front)
+    psu: str = "floor"  # fonte: "floor" (no piso), "sfx" (SFX no alto da frente) ou "" (sem)
+
+
+DETAIL = {
+    CLASSIC: Detail(None, front_fans=3, rad_front=3),
+    "mesh": Detail(0.031, top_fans=2, front_fans=2, rad_front=2),
+    "glass": Detail(0.031, top_fans=2, module_fans=True, rad_front=2),
+    "panoramic": Detail(0.055, top_fans=3, rad_top=3, psu=""),
+    "compact": Detail(0.004, psu="sfx"),
+    "mini": Detail(0.031, top_fans=2, front_fans=2, rad_front=2),
+    "full": Detail(0.06, top_fans=3, module_fans=True, rad_top=3, rad_front=3),
+}
+
 
 @dataclass(frozen=True)
 class Kind:
@@ -555,6 +592,101 @@ def layout_for(width: float, height: float, depth: float, kind: Kind) -> Layout:
     )
 
 
+def site_point(point: Sequence[float]) -> tuple[float, float, float]:
+    """Ponto do Blender no sistema do site, arredondado para o manifesto."""
+    x, y, z = point
+    return (round(x, 4), round(z, 4), round(-y, 4))
+
+
+def detail_sockets(width: float, height: float, depth: float, kind_name: str) -> list[tuple[str, tuple[float, float, float]]]:
+    """Encaixes do interior detalhado (sistema do site), na ordem do manifesto.
+
+    Placa-mãe: socket_mb_<tamanho> no canto de cima e de trás do plano de montagem, um por
+    tamanho que cabe (todos no mesmo ponto). Fonte: socket_psu no centro da borda de baixo
+    da face de trás. Ventoinhas e radiadores: no centro da face de montagem. GPU vertical:
+    socket_gpu_vertical, onde fica o socket_pcie da GPU girada. Giros em STYLE_KIT, "Interior
+    do PC". ValueError se o tipo não comportar as peças."""
+    detail = DETAIL[kind_name]
+    if kind_name == CLASSIC:
+        shell = classic_shell(width, height, depth)
+        cavity, board_kind, rear, part_fans, radiator = shell.cavity, "atx", True, (), None
+        floor = cavity.z0 + PSU_HEIGHT["atx"] + DETAIL_MARGIN / 2.0  # a fonte fica à mostra, atrás e embaixo
+        front_floor = cavity.z0  # a fonte fica atrás: na frente, as peças vão até o piso
+        board_floor = floor
+    else:
+        kind = KINDS[kind_name]
+        layout = layout_for(width, height, depth, kind)
+        shell = kind_shell(width, height, depth, kind) if kind.front != "panoramic" else None
+        cavity, board_kind, rear, part_fans, radiator = layout.cavity, kind.board, kind.rear_fan, layout.part_fans, layout.radiator
+        floor = cavity.z0 + DETAIL_FAN_DEPTH + DETAIL_MARGIN if kind.bottom_fans else layout.floor_top
+        front_floor = floor
+        board_floor = cavity.z0 if kind.bottom_fans else floor
+    plane = cavity.x1 - STANDOFF
+    center_x = (cavity.x0 + cavity.x1) / 2.0
+    board_rear = cavity.y1 - BOARD_EDGE
+    if detail.board_gap is None:
+        board_top = board_floor + BOARDS["atx"][1]
+    else:
+        board_top = cavity.z1 - detail.board_gap
+    sockets: list[tuple[str, tuple[float, float, float]]] = []
+    for size in SMALLER_BOARDS[board_kind]:
+        board_y, board_z = BOARDS[size]
+        if board_top - board_z >= board_floor - 1e-9 and board_rear - board_y >= cavity.y0 + DETAIL_MARGIN:
+            sockets.append((f"socket_mb_{size}", (plane, board_rear, board_top)))
+    if not sockets:
+        raise ValueError("a placa-mãe do tipo não cabe no interior detalhado")
+    if detail.psu == "floor":
+        # Sob a cobertura a fonte afunda no piso (fica escondida), sem passar do fundo do corpo.
+        psu_z = min(cavity.z0, max(FOOT_HEIGHT + 0.0005, floor - PSU_HEIGHT["atx"] - DETAIL_MARGIN / 2.0))
+        sockets.append(("socket_psu", (center_x, cavity.y1, psu_z)))
+    elif detail.psu == "sfx":
+        board_front = board_rear - BOARDS[board_kind][0]
+        sockets.append(("socket_psu", (center_x, board_front - DETAIL_MARGIN, cavity.z1 - PSU_HEIGHT["sfx"] - DETAIL_MARGIN / 2.0)))
+    half = FAN120
+    if detail.module_fans:
+        opening = shell.opening
+        in_front = MESH_RECESS + 2.0 * MESH_THICKNESS if KINDS[kind_name].front == "mesh" else 0.0
+        face = max(opening.y1 - DETAIL_FAN_DEPTH, opening.y0 + in_front + 0.003)
+        for index, (center, _radius, _facing) in enumerate(part_fans, start=1):
+            sockets.append((f"socket_fan_front_{index}", (center[0], face, center[2])))
+    for index in range(detail.front_fans):
+        z = front_floor + DETAIL_MARGIN + half + (detail.front_fans - 1 - index) * DETAIL_FAN_PITCH
+        if z + half > cavity.z1:
+            raise ValueError("as ventoinhas da frente não cabem no tipo")
+        sockets.append((f"socket_fan_front_{index + 1}", (center_x, cavity.y0, z)))
+    top_x = plane - TOP_FAN_FROM_BOARD
+    if radiator is not None:
+        top_x = radiator.center[0]
+        top_ys = list(fan_row(detail.top_fans, half, radiator.center[1]))
+    else:
+        top_ys = [cavity.y1 - DETAIL_MARGIN - half - k * DETAIL_FAN_PITCH for k in range(detail.top_fans)]
+    for index, y in enumerate(top_ys, start=1):
+        if y - half < cavity.y0 + DETAIL_MARGIN:
+            raise ValueError("as ventoinhas do topo não cabem no tipo")
+        sockets.append((f"socket_fan_top_{index}", (top_x, y, cavity.z1)))
+    if rear:
+        rear_x = max(plane - REAR_FAN_FROM_BOARD, cavity.x0 + DETAIL_MARGIN + half)
+        sockets.append(("socket_fan_rear", (rear_x, cavity.y1, board_top - CPU_BELOW_TOP)))
+    for index, (center, _radius, facing) in enumerate(part_fans, start=1):
+        if facing == "+z":
+            sockets.append((f"socket_fan_bottom_{index}", tuple(center)))
+    if detail.rad_top:
+        length = DETAIL_RADIATOR[detail.rad_top]
+        y = radiator.center[1] if radiator is not None else cavity.y1 - DETAIL_MARGIN - length / 2.0
+        if y - length / 2.0 < cavity.y0:
+            raise ValueError("o radiador do topo não cabe no tipo")
+        sockets.append(("socket_rad_top", (top_x, y, cavity.z1)))
+    if detail.rad_front:
+        length = DETAIL_RADIATOR[detail.rad_front]
+        z = front_floor + DETAIL_MARGIN + length / 2.0
+        if z + length / 2.0 > cavity.z1:
+            raise ValueError("o radiador da frente não cabe no tipo")
+        sockets.append(("socket_rad_front", (center_x, cavity.y0, z)))
+    gpu_x, gpu_z = VERTICAL_GPU
+    sockets.append(("socket_gpu_vertical", (cavity.x0 + gpu_x, cavity.y1, floor + gpu_z)))
+    return [(name, site_point(point)) for name, point in sockets]
+
+
 def check(width: float, height: float, depth: float, kind: str = DEFAULT_KIND) -> None:
     """Recusa medidas fora da faixa (roda antes de limpar a cena de trabalho)."""
     sk.finite_positive(width=width, height=height, depth=depth)
@@ -562,10 +694,9 @@ def check(width: float, height: float, depth: float, kind: str = DEFAULT_KIND) -
         raise ValueError("gabinete pequeno demais: mínimo 0,14 x 0,25 x 0,25 m")
     if width > 0.35 or height > 0.75 or depth > 0.7:
         raise ValueError("gabinete grande demais: máximo 0,35 x 0,75 x 0,70 m")
-    if kind != CLASSIC:
-        if kind not in KINDS:
-            raise ValueError(f"tipo desconhecido: {kind!r} (use {', '.join((CLASSIC, *KINDS))})")
-        layout_for(width, height, depth, KINDS[kind])
+    if kind != CLASSIC and kind not in KINDS:
+        raise ValueError(f"tipo desconhecido: {kind!r} (use {', '.join((CLASSIC, *KINDS))})")
+    detail_sockets(width, height, depth, kind)  # confere também o layout simplificado do tipo
 
 
 @dataclass(frozen=True)
@@ -760,13 +891,17 @@ def build_classic(
     top_details(case, shell, mats)
     rear_details(case, shell, mats)
     feet(case, (shell.body_cx, shell.body_cy), (shell.body_w, shell.body_d), BODY_BEVEL, mats.dark)
-    # Ventoinha de exaustão por dentro, com o anel aceso (RGB), vista pelo vidro.
+    objects = [case.to_object(f"{model_id}_body", scene)]
+    # Ventoinha de exaustão por dentro, com o anel aceso (RGB), vista pelo vidro: o interior
+    # simplificado do clássico (<id>_lod_interior).
     fan = rear_fan(width, height, depth)
     if fan is not None:
-        add_fan(case, *fan, "-y", mats.rgb, mats.dark)
-    objects = [case.to_object(f"{model_id}_body", scene)]
+        inner = sk.MeshBuilder()
+        add_fan(inner, *fan, "-y", mats.rgb, mats.dark)
+        objects.append(inner.to_object(f"{model_id}_lod_interior", scene))
     objects.extend(side_parts(scene, shell.side_x, classic_side_span(shell), mats))
     objects.append(sk.socket("socket_gpu", gpu_socket_position(width, height, depth), scene))
+    objects.extend(sk.socket(name, position, scene) for name, position in detail_sockets(width, height, depth, CLASSIC))
     return objects
 
 
@@ -909,13 +1044,19 @@ def add_ring(
         builder.ring(radii[0], radii[1], depth, (0.0, 0.0, depth / 2.0), mat, FAN_SEGMENTS, drop=("-z",))
 
 
-def interior(case: sk.MeshBuilder, layout: Layout, kind: Kind, mats: Materials) -> None:
-    """Placa-mãe, cobertura da fonte, cooler, memória, radiador e ventoinhas fixas."""
-    cavity, board = layout.cavity, layout.board
-    case.box(board.size, board.center, mats.dark, drop=("+x",))
+def psu_shroud(case: sk.MeshBuilder, layout: Layout, kind: Kind, mats: Materials) -> None:
+    """Cobertura da fonte, no corpo: fica também com o interior detalhado."""
     if kind.shroud:
+        cavity = layout.cavity
         shroud = Box(cavity.x0 + 0.002, cavity.x1, cavity.y0, cavity.y1, cavity.z0, layout.floor_top)
         case.box(shroud.size, shroud.center, mats.paint, drop=("+x", "-z", "+y", "-y"))
+
+
+def interior(case: sk.MeshBuilder, layout: Layout, kind: Kind, mats: Materials) -> None:
+    """O interior simplificado de longe (<id>_lod_interior): placa-mãe, cooler, memória,
+    radiador e ventoinhas fixas."""
+    cavity, board = layout.cavity, layout.board
+    case.box(board.size, board.center, mats.dark, drop=("+x",))
     face = board.x0
     zone_z0, zone_z1 = layout.zone
     zone_mid = (zone_z0 + zone_z1) / 2.0
@@ -985,8 +1126,10 @@ def build_kind(
         span = classic_side_span(shell)
         side_x = shell.side_x
         glass_drop = ("+x",)
-    interior(case, layout, kind, mats)
-    objects = [case.to_object(f"{model_id}_body", scene)]
+    psu_shroud(case, layout, kind, mats)
+    inner = sk.MeshBuilder()
+    interior(inner, layout, kind, mats)
+    objects = [case.to_object(f"{model_id}_body", scene), inner.to_object(f"{model_id}_lod_interior", scene)]
     objects.extend(side_parts(scene, side_x, span, mats, glass_drop))
     for index, (center, radius, facing) in enumerate(layout.part_fans, start=1):
         fan = sk.MeshBuilder()
@@ -995,7 +1138,12 @@ def build_kind(
     if kind.wood:
         objects.append(wood_part(scene, kind_shell(width, height, depth, kind), mats))
     objects.append(sk.socket("socket_gpu", layout.gpu_socket, scene))
+    objects.extend(sk.socket(name, position, scene) for name, position in detail_sockets(width, height, depth, name_of(kind)))
     return objects
+
+
+def name_of(kind: Kind) -> str:
+    return next(name for name, value in KINDS.items() if value is kind)
 
 
 def build(

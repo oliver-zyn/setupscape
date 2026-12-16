@@ -78,7 +78,7 @@
       "file": "pc_case_mid.glb",
       "category": "pc_case",
       "triangles": 560,
-      "size_kb": 9.8,
+      "size_kb": 12.0,
       "dimensions_m": {
         "x": 0.21,
         "y": 0.45,
@@ -97,7 +97,17 @@
         ]
       },
       "sockets": [
-        "socket_gpu"
+        "socket_fan_front_1",
+        "socket_fan_front_2",
+        "socket_fan_front_3",
+        "socket_fan_rear",
+        "socket_gpu",
+        "socket_gpu_vertical",
+        "socket_mb_atx",
+        "socket_mb_itx",
+        "socket_mb_matx",
+        "socket_psu",
+        "socket_rad_front"
       ]
     },
     {
@@ -625,7 +635,7 @@
       "file": "case_mid_mesh.glb",
       "category": "pc_case",
       "triangles": 1290,
-      "size_kb": 15.0,
+      "size_kb": 17.1,
       "dimensions_m": {
         "x": 0.21,
         "y": 0.46,
@@ -645,7 +655,18 @@
         ]
       },
       "sockets": [
-        "socket_gpu"
+        "socket_fan_front_1",
+        "socket_fan_front_2",
+        "socket_fan_rear",
+        "socket_fan_top_1",
+        "socket_fan_top_2",
+        "socket_gpu",
+        "socket_gpu_vertical",
+        "socket_mb_atx",
+        "socket_mb_itx",
+        "socket_mb_matx",
+        "socket_psu",
+        "socket_rad_front"
       ]
     },
     {
@@ -653,7 +674,7 @@
       "file": "case_panoramic.glb",
       "category": "pc_case",
       "triangles": 2306,
-      "size_kb": 23.3,
+      "size_kb": 26.0,
       "dimensions_m": {
         "x": 0.28,
         "y": 0.45,
@@ -675,7 +696,19 @@
         ]
       },
       "sockets": [
-        "socket_gpu"
+        "socket_fan_bottom_1",
+        "socket_fan_bottom_2",
+        "socket_fan_bottom_3",
+        "socket_fan_rear",
+        "socket_fan_top_1",
+        "socket_fan_top_2",
+        "socket_fan_top_3",
+        "socket_gpu",
+        "socket_gpu_vertical",
+        "socket_mb_atx",
+        "socket_mb_itx",
+        "socket_mb_matx",
+        "socket_rad_top"
       ]
     },
     {
@@ -683,7 +716,7 @@
       "file": "case_compact.glb",
       "category": "pc_case",
       "triangles": 620,
-      "size_kb": 11.3,
+      "size_kb": 12.8,
       "dimensions_m": {
         "x": 0.18,
         "y": 0.3,
@@ -702,7 +735,10 @@
         ]
       },
       "sockets": [
-        "socket_gpu"
+        "socket_gpu",
+        "socket_gpu_vertical",
+        "socket_mb_itx",
+        "socket_psu"
       ]
     },
     {
@@ -710,7 +746,7 @@
       "file": "case_mini.glb",
       "category": "pc_case",
       "triangles": 880,
-      "size_kb": 12.0,
+      "size_kb": 14.6,
       "dimensions_m": {
         "x": 0.2,
         "y": 0.4,
@@ -729,7 +765,17 @@
         ]
       },
       "sockets": [
-        "socket_gpu"
+        "socket_fan_front_1",
+        "socket_fan_front_2",
+        "socket_fan_rear",
+        "socket_fan_top_1",
+        "socket_fan_top_2",
+        "socket_gpu",
+        "socket_gpu_vertical",
+        "socket_mb_itx",
+        "socket_mb_matx",
+        "socket_psu",
+        "socket_rad_front"
       ]
     },
     {
@@ -737,7 +783,7 @@
       "file": "case_full.glb",
       "category": "pc_case",
       "triangles": 2088,
-      "size_kb": 22.3,
+      "size_kb": 24.7,
       "dimensions_m": {
         "x": 0.24,
         "y": 0.58,
@@ -759,7 +805,21 @@
         ]
       },
       "sockets": [
-        "socket_gpu"
+        "socket_fan_front_1",
+        "socket_fan_front_2",
+        "socket_fan_front_3",
+        "socket_fan_rear",
+        "socket_fan_top_1",
+        "socket_fan_top_2",
+        "socket_fan_top_3",
+        "socket_gpu",
+        "socket_gpu_vertical",
+        "socket_mb_atx",
+        "socket_mb_itx",
+        "socket_mb_matx",
+        "socket_psu",
+        "socket_rad_front",
+        "socket_rad_top"
       ]
     },
     {
@@ -767,7 +827,7 @@
       "file": "case_mid_glass.glb",
       "category": "pc_case",
       "triangles": 1622,
-      "size_kb": 20.9,
+      "size_kb": 23.0,
       "dimensions_m": {
         "x": 0.22,
         "y": 0.47,
@@ -789,7 +849,19 @@
         ]
       },
       "sockets": [
-        "socket_gpu"
+        "socket_fan_front_1",
+        "socket_fan_front_2",
+        "socket_fan_front_3",
+        "socket_fan_rear",
+        "socket_fan_top_1",
+        "socket_fan_top_2",
+        "socket_gpu",
+        "socket_gpu_vertical",
+        "socket_mb_atx",
+        "socket_mb_itx",
+        "socket_mb_matx",
+        "socket_psu",
+        "socket_rad_front"
       ]
     },
     {

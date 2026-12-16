@@ -248,7 +248,9 @@ def render(night: bool) -> str:
         objects += case + gpu
         hide += [f"{tag}_{name}" for name in ("part_side_panel", *hidden)]
     scene.view_layers[0].update()
-    shown = [obj for obj in objects if obj.name not in hide]
+    # O interior simplificado (<id>_lod_interior) fica dentro do corpo: fora do enquadramento,
+    # que faz a média dos cantos de cada objeto (com ele, a câmera andaria sem nada mudar).
+    shown = [obj for obj in objects if obj.name not in hide and not obj.name.endswith("_lod_interior")]
     name = NIGHT_ID if night else SET_ID
     return sk.render_preview(
         name, objects, scene, RESOLUTION, hide=hide, sun_from=PILOT["SUN_FROM"], camera_at=framing(shown), night=night
