@@ -202,6 +202,14 @@ CATEGORIES = (
     "dreamcatcher",
     "star_projector",
     "wrist_rest",
+    "motherboard",  # peças internas do PC (tarefa 012): montadas como instaladas no gabinete
+    "cpu_cooler",
+    "radiator",
+    "ram",
+    "psu",
+    "case_fan",
+    "cable",
+    "gpu_riser",
 )
 
 # Orçamento de triângulos do STYLE_KIT. publish() recusa categoria sem limite aqui.
@@ -237,6 +245,15 @@ TRIANGLE_BUDGET = {
     "dreamcatcher": 800,
     "star_projector": 600,
     "wrist_rest": 300,  # apoio de pulso (T90)
+    # Peças internas (tarefa 012, STYLE_KIT "Interior do PC"): só aparecem com a câmera de dentro.
+    "motherboard": 3000,
+    "cpu_cooler": 2500,
+    "radiator": 3000,  # com as ventoinhas
+    "ram": 400,  # cada pente (até 4)
+    "psu": 1200,
+    "case_fan": 800,  # cada ventoinha (até ~8 num gabinete)
+    "cable": 1500,
+    "gpu_riser": 800,
 }
 # Modelos com limite próprio, diferente do da categoria (STYLE_KIT). O de um modelo-base vale
 # também para as variantes dele; uma variante com limite próprio aqui usa o dela.
@@ -250,6 +267,12 @@ MODEL_BUDGET = {
     "lamp_small": 1000,  # acessórios de accessories.py (STYLE_KIT, "Rodada 3b: acessórios")
     "plant_hanging": 2000,
     "plant_shelf": 1200,
+    "cooler_tower_dual": 3500,  # variantes das peças internas (STYLE_KIT, "Interior do PC")
+    "cooler_low": 1500,
+    "aio_pump": 1500,
+    "aio_rad_120": 1500,
+    "aio_rad_240": 2200,
+    "cable_pcie": 1200,
 }
 
 # Ids planejados no STYLE_KIT ("Contrato com o site" e "Rodada 2: modelos novos"): cada um
@@ -299,6 +322,14 @@ PLANNED_IDS = (
     "dreamcatcher",
     "star_projector",
     "wrist_rest",
+    "mb_atx",  # modelos-base das peças internas (tarefa 012), um por script
+    "cooler_tower",
+    "aio_rad_240",
+    "ram_stick",
+    "gpu_riser",
+    "psu_atx",
+    "fan_120",
+    "cable_24pin",
 )
 
 SNAKE_CASE = re.compile(r"^[a-z0-9]+(_[a-z0-9]+)*$")
@@ -583,10 +614,8 @@ def sphere_profile(radius: float, steps: int = 5) -> list[tuple[float, float]]:
     return [(radius * math.sin(math.pi * k / steps), -radius * math.cos(math.pi * k / steps)) for k in range(steps + 1)]
 
 
-def _smooth_runs(points: list[Vector], closed: bool) -> list[list[Vector]]:
-    """Corta o perfil nos cantos vivos (virada maior que SHARP_TURN graus) e devolve os
-    trechos suaves. Perfil fechado sem canto vivo é cortado no primeiro ponto (fica uma
-    emenda ali)."""
+def _sharp_corners(points: list[Vector], closed: bool) -> list[int]:
+    """Índices dos cantos vivos do perfil (virada maior que SHARP_TURN graus)."""
     count = len(points)
 
     def turn(k: int) -> float:
@@ -596,7 +625,15 @@ def _smooth_runs(points: list[Vector], closed: bool) -> list[list[Vector]]:
             return 0.0
         return math.degrees(before.angle(after))
 
-    corners = [k for k in (range(count) if closed else range(1, count - 1)) if turn(k) > SHARP_TURN]
+    return [k for k in (range(count) if closed else range(1, count - 1)) if turn(k) > SHARP_TURN]
+
+
+def _smooth_runs(points: list[Vector], closed: bool) -> list[list[Vector]]:
+    """Corta o perfil nos cantos vivos (virada maior que SHARP_TURN graus) e devolve os
+    trechos suaves. Perfil fechado sem canto vivo é cortado no primeiro ponto (fica uma
+    emenda ali)."""
+    count = len(points)
+    corners = _sharp_corners(points, closed)
     if closed:
         start = corners[0] if corners else 0
         points = points[start:] + points[:start] + [points[start]]
@@ -1004,6 +1041,64 @@ class MeshBuilder:
                     face.normal_flip()
                 face.smooth = False
                 self._merge(cap, [mat])
+
+    def sweep(
+        self,
+        profile: Sequence[Sequence[float]],
+        path: Sequence[Sequence[float]],
+        mat: bpy.types.Material | None = None,
+        up: Sequence[float] = (0.0, 0.0, 1.0),
+        caps: tuple[bool, bool] = (True, True),
+        smooth: bool = True,
+    ) -> None:
+        """Seção fechada varrida ao longo de um caminho: cabos, tubos e mangueiras.
+
+        profile: pontos (u, v) da seção em volta do eixo, em sentido anti-horário (u para a
+        direita, v para cima), sem repetir o primeiro. path: pontos 3D do caminho (2 ou mais,
+        sem repetidos seguidos). O quadro segue o caminho por transporte paralelo: no
+        primeiro ponto, v aponta para up (projetado no plano da seção) e u = v x tangente.
+        As normais saem para fora. caps: tampa plana no começo e no fim. smooth: laterais
+        suaves (cabo redondo), com aresta viva onde a seção vira mais que SHARP_TURN graus
+        (como em lathe: o vão entre dois fios de uma fita), ou todas facetadas (False).
+        """
+        points = [Vector(p) for p in path]
+        if len(points) < 2 or len(profile) < 3:
+            raise ValueError("sweep precisa de 2 ou mais pontos no caminho e 3 ou mais na seção")
+        tangents = []
+        for index in range(len(points)):
+            before = points[max(index - 1, 0)]
+            after = points[min(index + 1, len(points) - 1)]
+            tangent = after - before
+            if tangent.length < 1e-12:
+                raise ValueError("sweep: pontos repetidos no caminho")
+            tangents.append(tangent.normalized())
+        normal = Vector(up) - tangents[0] * Vector(up).dot(tangents[0])
+        if normal.length < 1e-9:
+            raise ValueError("sweep: up paralelo ao começo do caminho")
+        normal.normalize()
+        frames = []
+        for index, (point, tangent) in enumerate(zip(points, tangents, strict=True)):
+            if index:
+                normal = tangents[index - 1].rotation_difference(tangent) @ normal
+                normal = (normal - tangent * normal.dot(tangent)).normalized()
+            frames.append((point, normal.cross(tangent), normal))
+        rows = [[point + side * u + normal * v for u, v in profile] for point, side, normal in frames]
+        section = [Vector((u, v)) for u, v in profile]
+        if smooth and _sharp_corners(section, closed=True):
+            for run in _smooth_runs(section, closed=True):
+                self.grid([[point + side * p.x + normal * p.y for p in run] for point, side, normal in frames], mat)
+        else:
+            self.grid(rows, mat, wrap_points=True, smooth=smooth)
+        for keep, row, outward in ((caps[0], rows[0], -tangents[0]), (caps[1], rows[-1], tangents[-1])):
+            if not keep:
+                continue
+            cap = bmesh.new()
+            face = cap.faces.new([cap.verts.new(p) for p in row])
+            face.normal_update()
+            if face.normal.dot(outward) < 0.0:
+                face.normal_flip()
+            face.smooth = False
+            self._merge(cap, [mat])
 
     @contextmanager
     def transformed(self, matrix: Matrix) -> Iterator["MeshBuilder"]:

@@ -36,6 +36,16 @@ export const MODEL_CATEGORIES = [
   "dreamcatcher",
   "star_projector",
   "wrist_rest",
+  // Peças internas do PC (tarefa 012), montadas como instaladas no gabinete:
+  // contrato em STYLE_KIT.md, "Interior do PC", e ids em interior-models.ts.
+  "motherboard",
+  "cpu_cooler",
+  "radiator",
+  "ram",
+  "psu",
+  "case_fan",
+  "cable",
+  "gpu_riser",
 ] as const;
 
 export type ModelCategory = (typeof MODEL_CATEGORIES)[number];
