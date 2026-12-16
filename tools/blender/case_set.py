@@ -97,7 +97,13 @@ def build_case(scene: bpy.types.Scene, case_id: str, tag: str = "") -> list[bpy.
 
 
 def build_gpu(scene: bpy.types.Scene, name: str, fans: int, slots: float, length: float = GPU_LENGTH) -> list[bpy.types.Object]:
-    return GPU["build"](scene, model_id=name, fans=fans, slots=slots, length=length)
+    """Monta a GPU; os encaixes dela (socket_pcie, socket_power) viram <name>_socket_*, para
+    caber mais de uma na cena."""
+    objects = GPU["build"](scene, model_id=name, fans=fans, slots=slots, length=length)
+    for obj in objects:
+        if obj.name.startswith("socket_"):
+            obj.name = f"{name}_{obj.name}"
+    return objects
 
 
 def socket_of(objects: Sequence[bpy.types.Object]) -> Vector:

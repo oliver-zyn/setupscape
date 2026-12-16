@@ -9,6 +9,8 @@
     "fan_120_rgb": "fan_120",
     "fan_140": "fan_120",
     "fan_140_rgb": "fan_120",
+    "gpu_1fan": "gpu_2fan",
+    "gpu_blower": "gpu_2fan",
     "monitor_27_curved": "monitor_27_flat",
     "monitor_arm_double": "monitor_arm_single",
     "monitor_superwide_curved": "monitor_27_flat",

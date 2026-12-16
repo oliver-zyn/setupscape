@@ -124,8 +124,8 @@
       "id": "gpu_2fan",
       "file": "gpu_2fan.glb",
       "category": "gpu",
-      "triangles": 870,
-      "size_kb": 9.1,
+      "triangles": 1574,
+      "size_kb": 13.3,
       "dimensions_m": {
         "x": 0.3,
         "y": 0.041,
@@ -138,14 +138,17 @@
         ],
         "parts": []
       },
-      "sockets": []
+      "sockets": [
+        "socket_pcie",
+        "socket_power"
+      ]
     },
     {
       "id": "gpu_3fan",
       "file": "gpu_3fan.glb",
       "category": "gpu",
-      "triangles": 1222,
-      "size_kb": 10.0,
+      "triangles": 2036,
+      "size_kb": 15.1,
       "dimensions_m": {
         "x": 0.3,
         "y": 0.051,
@@ -158,7 +161,10 @@
         ],
         "parts": []
       },
-      "sockets": []
+      "sockets": [
+        "socket_pcie",
+        "socket_power"
+      ]
     },
     {
       "id": "mouse_basic",
@@ -1228,6 +1234,52 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "gpu_1fan",
+      "file": "gpu_1fan.glb",
+      "category": "gpu",
+      "triangles": 934,
+      "size_kb": 10.9,
+      "dimensions_m": {
+        "x": 0.2,
+        "y": 0.041,
+        "z": 0.121
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": [
+        "socket_pcie",
+        "socket_power"
+      ]
+    },
+    {
+      "id": "gpu_blower",
+      "file": "gpu_blower.glb",
+      "category": "gpu",
+      "triangles": 770,
+      "size_kb": 10.2,
+      "dimensions_m": {
+        "x": 0.267,
+        "y": 0.041,
+        "z": 0.121
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "x"
+        ],
+        "parts": []
+      },
+      "sockets": [
+        "socket_pcie",
+        "socket_power"
+      ]
     },
     {
       "id": "fan_120_rgb",
