@@ -2,12 +2,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildSlotMarkers, itemBoxes, type Box3D } from "@/components/scene/markers";
-import { toPublicProduct, type PublicProduct } from "@/lib/catalog/api";
-import type { CategoryId } from "@/lib/catalog/categories";
-import { CATALOG_DIR, MANUAL_FILE } from "@/lib/catalog/files";
-import { CatalogFileSchema } from "@/lib/catalog/product";
 import { CASE_MODEL_IDS, CASE_MODELS, type CaseModelId } from "@/lib/models/case-models";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
+import {
+  CHAIR_TYPES,
+  type CaseShape,
+  type ChairType,
+  type DeskmatSize,
+  type MonitorFormat,
+} from "@/lib/pieces/options";
 import { DESK_ANCHORS, ROOM } from "./anchors";
 import { assembleScene, sizeOf, type AssembledItem, type AssembledScene, type ModelBody } from "./assembly";
 import { PC_LEG_GAP, PC_MOUSE_GAP } from "./assembly-pc";
@@ -26,65 +29,36 @@ const MANIFEST: ModelManifest = (() => {
   return result.manifest;
 })();
 
-const MANUAL = new Map(
-  CatalogFileSchema.parse(JSON.parse(readFileSync(path.join(ROOT, CATALOG_DIR, MANUAL_FILE), "utf8")))
-    .produtos.map((item) => [item.id, toPublicProduct(item)]),
-);
+/** O formato de cada modelo da família: o tamanho e, na torre média, o estilo. */
+const CASE_SHAPES: Readonly<Record<CaseModelId, CaseShape>> = {
+  pc_case_mid: { tamanho: "medio" },
+  case_mid_mesh: { tamanho: "medio", estilo: "malha" },
+  case_mid_glass: { tamanho: "medio", estilo: "vidro" },
+  case_panoramic: { tamanho: "medio", estilo: "panoramico" },
+  case_compact: { tamanho: "compacto" },
+  case_mini: { tamanho: "mini" },
+  case_full: { tamanho: "grande" },
+};
 
-function manual(id: string): PublicProduct {
-  const found = MANUAL.get(id);
-  if (!found) throw new Error(`${id} fora do manual.json`);
-  return found;
+type PcItem = Extract<SceneItem, { slot: "pc" }>;
+
+function pcItem(id: CaseModelId, fields: Partial<Omit<PcItem, "slot">> = {}): SceneItem {
+  return { slot: "pc", ...CASE_SHAPES[id], placa_de_video: { ventoinhas: 3 }, ...fields };
 }
 
-function product(
-  id: string,
-  categoria: CategoryId,
-  modelo_3d_id: string | null,
-  params_3d: PublicProduct["params_3d"] = {},
-): PublicProduct {
-  return { id, categoria, nome: id, marca: "Marca", specs: {}, modelo_3d_id, params_3d };
-}
-
-/** Um gabinete de cada modelo da família, como a T96 vai apontar o catálogo. */
-const caseOf = (id: CaseModelId) => `gabinete-${id}`;
-const CASES = CASE_MODEL_IDS.map((id) => product(caseOf(id), "pc_case", id, { partes: { part_glass_panel: true } }));
-
-/** GPU de 0,36 m (escala 1,2 sobre a GPU-base de 0,30 m). */
-const GPU_36 = product("gpu-36", "gpu", "gpu_3fan", { escala: { x: 1.2 } });
-const PRODUCTS = [
-  ...CASES,
-  GPU_36,
-  product("gpu-base", "gpu", "gpu_2fan"),
-  product("gpu-38", "gpu", "gpu_3fan", { escala: { x: 1.28 } }),
-  product("gpu-caixa", "gpu", null, { escala: { x: 1.2 } }),
-  product("monitor-27", "monitor", "monitor_27_flat"),
-  product("monitor-34", "monitor", "monitor_ultrawide_flat"),
-  product("monitor-27-largo", "monitor", "monitor_27_flat", { escala: { x: 1.06, y: 1.06 } }),
-  product("teclado", "keyboard", "keyboard_full"),
-  product("mouse", "mouse", "mouse_basic"),
-  product("cadeira-gamer", "chair", "chair_gaming"),
-  product("cadeira-ergo", "chair", "chair_ergonomic"),
-  manual("mousepad-25x21-preto"),
-  manual("desk-mat-90x40-preto"),
-];
-const BY_ID = new Map(PRODUCTS.map((item) => [item.id, item]));
-const lookup = (id: string) => BY_ID.get(id);
-
-const pcItem = (produto_id: string, gpu = GPU_36.id): SceneItem => ({ slot: "pc", produto_id, config: { gpu } });
-const monitors = (produto_id: string, count: number): SceneItem[] =>
-  Array.from({ length: count }, () => ({ slot: "monitor", produto_id, orientacao: "paisagem" }));
-const slotItem = (slot: "teclado" | "mouse" | "tapete" | "cadeira", produto_id: string): SceneItem => ({
-  slot,
-  produto_id,
-});
+const monitors = (formato: MonitorFormat, tamanho: number, count: number): SceneItem[] =>
+  Array.from({ length: count }, () => ({ slot: "monitor", formato, tamanho, orientacao: "paisagem" }));
+const KEYBOARD: SceneItem = { slot: "teclado", formato: "full" };
+const MOUSE: SceneItem = { slot: "mouse" };
+const mat = (tamanho: DeskmatSize): SceneItem => ({ slot: "tapete", tamanho });
+const chair = (tipo: ChairType): SceneItem => ({ slot: "cadeira", tipo });
 
 const MONITOR_SETS = {
   "sem monitor": [],
-  'um 27"': monitors("monitor-27", 1),
-  'dois 27"': monitors("monitor-27", 2),
-  'um 34"': monitors("monitor-34", 1),
-  'dois 34"': monitors("monitor-34", 2),
+  'um 27"': monitors("plano", 27, 1),
+  'dois 27"': monitors("plano", 27, 2),
+  'um 34"': monitors("ultrawide_plano", 34, 1),
+  'dois 34"': monitors("ultrawide_plano", 34, 2),
 } as const satisfies Readonly<Record<string, readonly SceneItem[]>>;
 type MonitorSet = keyof typeof MONITOR_SETS;
 const MONITOR_SET_NAMES = Object.keys(MONITOR_SETS) as MonitorSet[];
@@ -95,7 +69,7 @@ function sceneOn(desk: DeskModelId, itens: readonly SceneItem[]): Scene {
 }
 
 function assemble(desk: DeskModelId, ...itens: SceneItem[]): AssembledScene {
-  return assembleScene(sceneOn(desk, itens), lookup, MANIFEST);
+  return assembleScene(sceneOn(desk, itens), MANIFEST);
 }
 
 function drawnPc(assembled: AssembledScene): AssembledItem {
@@ -169,26 +143,25 @@ function caseProblems(desk: DeskModelId, assembled: AssembledScene): string[] {
 }
 
 describe("gabinetes da família em cada mesa: nada se cruza", () => {
-  const mats = [null, "mousepad-25x21-preto", "desk-mat-90x40-preto"];
-  const chairs = ["cadeira-gamer", "cadeira-ergo"];
+  const mats = [null, "25x21", "90x40"] as const;
 
   it.each(DESK_MODEL_IDS)(
     "%s: cada modelo, com cada conjunto de monitores, tapete e cadeira, sem cruzar perna, parede, tampo, monitores ou mouse",
     (desk) => {
       const problems = CASE_MODEL_IDS.flatMap((id) =>
         MONITOR_SET_NAMES.flatMap((set) =>
-          mats.flatMap((mat) =>
-            chairs.flatMap((chair) => {
+          mats.flatMap((size) =>
+            CHAIR_TYPES.flatMap((tipo) => {
               const assembled = assemble(
                 desk,
-                pcItem(caseOf(id)),
+                pcItem(id),
                 ...MONITOR_SETS[set],
-                slotItem("teclado", "teclado"),
-                slotItem("mouse", "mouse"),
-                ...(mat ? [slotItem("tapete", mat)] : []),
-                slotItem("cadeira", chair),
+                KEYBOARD,
+                MOUSE,
+                ...(size ? [mat(size)] : []),
+                chair(tipo),
               );
-              return caseProblems(desk, assembled).map((problem) => `${id}, ${set}, ${mat ?? "sem tapete"}, ${chair}: ${problem}`);
+              return caseProblems(desk, assembled).map((problem) => `${id}, ${set}, ${size ?? "sem tapete"}, ${tipo}: ${problem}`);
             }),
           ),
         ),
@@ -211,7 +184,7 @@ describe("gabinete no chão: x pelo tamanho, longe da perna", () => {
   it.each(DESK_MODEL_IDS)("%s: cada modelo no x da tabela, no z do contrato", (desk) => {
     const anchors = DESK_ANCHORS[desk];
     for (const id of CASE_MODEL_IDS) {
-      const pc = drawnPc(assemble(desk, pcItem(caseOf(id)), ...MONITOR_SETS['dois 27"']));
+      const pc = drawnPc(assemble(desk, pcItem(id), ...MONITOR_SETS['dois 27"']));
       const expectedX = FLOOR_X[desk][id] ?? FLOOR_X[desk].default;
       expect(pc.position[0], id).toBeCloseTo(expectedX, 9);
       expect([pc.position[1], pc.position[2]], id).toEqual([0, anchors.pcFloor.position[2]]);
@@ -222,7 +195,7 @@ describe("gabinete no chão: x pelo tamanho, longe da perna", () => {
   });
 
   it("o panorâmico, mais largo que o espaço do contrato, anda para a esquerda: 0,375, 0,475 e 0,575", () => {
-    const xs = DESK_MODEL_IDS.map((desk) => drawnPc(assemble(desk, pcItem(caseOf("case_panoramic")), ...MONITOR_SETS['dois 27"'])).position[0]);
+    const xs = DESK_MODEL_IDS.map((desk) => drawnPc(assemble(desk, pcItem("case_panoramic"), ...MONITOR_SETS['dois 27"'])).position[0]);
     expect(xs).toEqual([0.375, 0.375, 0.475, 0.575, 0.575]);
   });
 
@@ -230,7 +203,7 @@ describe("gabinete no chão: x pelo tamanho, longe da perna", () => {
     for (const desk of DESK_MODEL_IDS) {
       const anchors = DESK_ANCHORS[desk];
       for (const id of ["pc_case_mid", "case_mid_mesh", "case_compact", "case_mini"] as const) {
-        const assembled = assemble(desk, pcItem(caseOf(id)), ...MONITOR_SETS['dois 27"']);
+        const assembled = assemble(desk, pcItem(id), ...MONITOR_SETS['dois 27"']);
         expect(assembled.slotAnchors.pc, `${desk} ${id}`).toBe(anchors.pcFloor);
       }
     }
@@ -238,22 +211,10 @@ describe("gabinete no chão: x pelo tamanho, longe da perna", () => {
 
   it("o case_full no chão: a traseira na borda de trás do tampo, a 2 cm da parede de fundo", () => {
     for (const desk of DESK_MODEL_IDS) {
-      const box = caseBox(drawnPc(assemble(desk, pcItem(caseOf("case_full")), ...MONITOR_SETS['dois 27"'])));
+      const box = caseBox(drawnPc(assemble(desk, pcItem("case_full"), ...MONITOR_SETS['dois 27"'])));
       expect(box.min[2], desk).toBeGreaterThanOrEqual(ROOM.backWallZ + WALL_CLEARANCE - EPS);
       expect(box.max[1], desk).toBeCloseTo(0.58, 9);
     }
-  });
-
-  it("um gabinete mais fundo que a borda de trás do tampo anda para a frente no chão", () => {
-    const deep = product("gabinete-fundo", "pc_case", "case_full", { escala: { z: 1.1 } });
-    const assembled = assembleScene(
-      sceneOn("desk_120", [pcItem(deep.id), ...MONITOR_SETS['dois 27"']]),
-      (id) => (id === deep.id ? deep : lookup(id)),
-      MANIFEST,
-    );
-    const box = caseBox(drawnPc(assembled));
-    expect(box.min[2]).toBeCloseTo(-0.3, 9);
-    expect(drawnPc(assembled).position[2]).toBeCloseTo(-0.3 + (0.5 * 1.1) / 2, 9);
   });
 });
 
@@ -282,7 +243,7 @@ describe("gabinete sobre a mesa: só se couber inteiro no tampo", () => {
 
   it.each(DESK_MODEL_IDS)("%s: na mesa ou no chão, como na tabela", (desk) => {
     for (const set of MONITOR_SET_NAMES) {
-      const floor = CASE_MODEL_IDS.filter((id) => onFloor(drawnPc(assemble(desk, pcItem(caseOf(id)), ...MONITOR_SETS[set]))));
+      const floor = CASE_MODEL_IDS.filter((id) => onFloor(drawnPc(assemble(desk, pcItem(id), ...MONITOR_SETS[set]))));
       expect(floor, set).toEqual(TO_FLOOR[desk][set]);
     }
   });
@@ -290,7 +251,7 @@ describe("gabinete sobre a mesa: só se couber inteiro no tampo", () => {
   it.each(DESK_MODEL_IDS)("%s: o que fica na mesa fica no socket_pc, dentro do tampo", (desk) => {
     const anchors = DESK_ANCHORS[desk];
     for (const id of CASE_MODEL_IDS) {
-      const assembled = assemble(desk, pcItem(caseOf(id)));
+      const assembled = assemble(desk, pcItem(id));
       const pc = drawnPc(assembled);
       if (onFloor(pc)) continue;
       expect(assembled.slotAnchors.pc, id).toBe(anchors.pc);
@@ -301,7 +262,7 @@ describe("gabinete sobre a mesa: só se couber inteiro no tampo", () => {
   });
 
   it("o case_full na desk_120 encosta a traseira na borda de trás do tampo (0,50 m de fundo) e cabe", () => {
-    const area = footprint(drawnPc(assemble("desk_120", pcItem(caseOf("case_full")))));
+    const area = footprint(drawnPc(assemble("desk_120", pcItem("case_full"))));
     expect(area.minZ).toBeCloseTo(-0.3, 9);
     expect(area.maxZ).toBeCloseTo(0.2, 9);
   });
@@ -310,36 +271,25 @@ describe("gabinete sobre a mesa: só se couber inteiro no tampo", () => {
     const mouse = DESK_ANCHORS.desk_120.mouse.position;
     const left = 0.45 - 0.28 / 2;
     expect(left).toBeLessThan(mouse[0] + 0.065 / 2 + PC_MOUSE_GAP);
-    for (const itens of [[], [slotItem("teclado", "teclado"), slotItem("mouse", "mouse")]]) {
-      const assembled = assemble("desk_120", pcItem(caseOf("case_panoramic")), ...itens);
+    for (const itens of [[], [KEYBOARD, MOUSE]]) {
+      const assembled = assemble("desk_120", pcItem("case_panoramic"), ...itens);
       expect(onFloor(drawnPc(assembled))).toBe(true);
       // No socket_pc, o panorâmico cobriria o mouse desenhado.
       const drawnMouse = assembled.items.find((item) => item.slot === "mouse");
       const atSocket = { minX: left, maxX: 0.45 + 0.28 / 2, minZ: -0.05 - 0.43 / 2, maxZ: -0.05 + 0.43 / 2 };
       if (drawnMouse) expect(overlaps(atSocket, footprint(drawnMouse))).toBe(true);
     }
-    expect(onFloor(drawnPc(assemble("desk_140", pcItem(caseOf("case_panoramic")))))).toBe(false);
+    expect(onFloor(drawnPc(assemble("desk_140", pcItem("case_panoramic"))))).toBe(false);
   });
 
-  it("o case_full, mais largo, desce ao lado de um monitor em que o pc_case_mid ainda cabe", () => {
-    const wide = monitors("monitor-27-largo", 1);
-    expect(onFloor(drawnPc(assemble("desk_120", pcItem(caseOf("pc_case_mid")), ...wide)))).toBe(false);
-    const full = drawnPc(assemble("desk_120", pcItem(caseOf("case_full")), ...wide));
-    expect(onFloor(full)).toBe(true);
-    expect(full.position[0]).toBeCloseTo(0.395, 9);
-  });
-
-  it("o case_full mais fundo (escala z 1,1, 0,55 m) passaria da borda de trás: desce para o chão, mesmo sem monitor", () => {
-    const deep = product("gabinete-fundo", "pc_case", "case_full", { escala: { z: 1.1 } });
-    for (const desk of DESK_MODEL_IDS) {
-      const assembled = assembleScene(
-        sceneOn(desk, [pcItem(deep.id)]),
-        (id) => (id === deep.id ? deep : lookup(id)),
-        MANIFEST,
-      );
-      expect(onFloor(drawnPc(assembled)), desk).toBe(true);
-      expect(caseBox(drawnPc(assembled)).min[2], desk).toBeCloseTo(DESK_ANCHORS[desk].top.minZ, 9);
+  it("o compacto, mais estreito, fica na mesa ao lado de um ultrawide plano de 29\" em que os outros descem", () => {
+    const ultrawide = monitors("ultrawide_plano", 29, 1);
+    expect(onFloor(drawnPc(assemble("desk_120", pcItem("case_compact"), ...ultrawide)))).toBe(false);
+    for (const id of CASE_MODEL_IDS.filter((candidate) => candidate !== "case_compact")) {
+      expect(onFloor(drawnPc(assemble("desk_120", pcItem(id), ...ultrawide))), id).toBe(true);
     }
+    const full = drawnPc(assemble("desk_120", pcItem("case_full"), ...ultrawide));
+    expect(full.position[0]).toBeCloseTo(0.395, 9);
   });
 
   it("sem gabinete na cena, o marcador do PC usa o pc_case_mid", () => {
@@ -351,91 +301,71 @@ describe("gabinete sobre a mesa: só se couber inteiro no tampo", () => {
 });
 
 describe("GPU que cabe no gabinete", () => {
-  function gpuLength(caseId: string, gpu: string, caseProduct?: PublicProduct): number {
-    const assembled = assembleScene(
-      sceneOn("desk_120", [pcItem(caseProduct?.id ?? caseId, gpu)]),
-      (id) => (caseProduct && id === caseProduct.id ? caseProduct : lookup(id)),
-      MANIFEST,
-    );
+  function gpuLength(id: CaseModelId, ventoinhas: 2 | 3): number {
+    const assembled = assemble("desk_120", pcItem(id, { placa_de_video: { ventoinhas } }));
     const [attachment] = modelBody(drawnPc(assembled)).attachments;
     if (!attachment) throw new Error("sem GPU");
     return sizeOf(attachment.body)[0];
   }
 
-  it("uma GPU de 0,36 m fica com 0,31 m no compacto e com 0,35 m no micro-ATX", () => {
-    expect(gpuLength(caseOf("case_compact"), GPU_36.id)).toBeCloseTo(0.31, 9);
-    expect(gpuLength(caseOf("case_mini"), GPU_36.id)).toBeCloseTo(0.35, 9);
-  });
-
-  it("nos gabinetes em que cabe, a GPU de 0,36 m fica como veio", () => {
-    for (const id of ["pc_case_mid", "case_mid_mesh", "case_mid_glass", "case_panoramic", "case_full"] as const) {
-      expect(gpuLength(caseOf(id), GPU_36.id), id).toBeCloseTo(0.36, 9);
-    }
-  });
-
-  it("a GPU mais comprida do catálogo (0,384 m) vai até o máximo de cada modelo", () => {
+  it("a GPU de 2 e a de 3 ventoinhas (0,30 m) cabem em todos os modelos, como vieram", () => {
     for (const id of CASE_MODEL_IDS) {
-      expect(gpuLength(caseOf(id), "gpu-38"), id).toBeCloseTo(Math.min(0.384, CASE_MODELS[id].maxGpuLength), 9);
+      expect(CASE_MODELS[id].maxGpuLength, id).toBeGreaterThanOrEqual(0.3);
+      expect(gpuLength(id, 2), id).toBeCloseTo(0.3, 9);
+      expect(gpuLength(id, 3), id).toBeCloseTo(0.3, 9);
     }
   });
 
-  it("a GPU-base de 0,30 m cabe em todos, com os parâmetros do catálogo", () => {
-    for (const id of CASE_MODEL_IDS) {
-      expect(gpuLength(caseOf(id), "gpu-base"), id).toBeCloseTo(0.3, 9);
+  it("a GPU é do modelo das ventoinhas escolhidas", () => {
+    for (const ventoinhas of [2, 3] as const) {
+      const [attachment] = modelBody(drawnPc(assemble("desk_120", pcItem("case_mid_glass", { placa_de_video: { ventoinhas } })))).attachments;
+      expect(attachment?.body.kind === "model" ? attachment.body.model.id : null).toBe(`gpu_${ventoinhas}fan`);
     }
-  });
-
-  it("a caixa da GPU sem modelo também é limitada", () => {
-    expect(gpuLength(caseOf("case_compact"), "gpu-caixa")).toBeCloseTo(0.31, 9);
-  });
-
-  it("o gabinete com escala em z aceita a GPU na mesma proporção", () => {
-    const longer = product("compacto-fundo", "pc_case", "case_compact", { escala: { z: 1.1 } });
-    expect(gpuLength(longer.id, GPU_36.id, longer)).toBeCloseTo(0.31 * 1.1, 9);
   });
 });
 
-describe("partes dos gabinetes novos na cena", () => {
-  function partsOf(params: PublicProduct["params_3d"], modelId: CaseModelId) {
-    const item = product("gabinete-partes", "pc_case", modelId, params);
-    const assembled = assembleScene(
-      sceneOn("desk_120", [pcItem(item.id)]),
-      (id) => (id === item.id ? item : lookup(id)),
-      MANIFEST,
-    );
-    return modelBody(drawnPc(assembled)).parts;
+describe("partes dos gabinetes na cena", () => {
+  function partsOf(id: CaseModelId, fields: Partial<Omit<PcItem, "slot">> = {}) {
+    return modelBody(drawnPc(assemble("desk_120", pcItem(id, fields)))).parts;
   }
 
-  it("as ventoinhas seguem o catálogo, e o vidro forçado não apaga as outras partes", () => {
+  it("as ventoinhas escolhidas aparecem, as outras somem, e a lateral fechada troca o vidro pela tampa", () => {
     const fans = { part_fan_1: true, part_fan_2: true, part_fan_3: false };
-    expect(partsOf({ partes: { ...fans, part_glass_panel: true } }, "case_mid_glass")).toEqual({
+    expect(partsOf("case_mid_glass", { ventoinhas: 2 })).toEqual({
       ...fans,
       part_glass_panel: true,
       part_side_panel: false,
     });
-    expect(partsOf({ partes: { ...fans, part_glass_panel: false } }, "case_full")).toEqual({
+    expect(partsOf("case_full", { ventoinhas: 2, lateral: "fechada" })).toEqual({
       ...fans,
       part_glass_panel: false,
       part_side_panel: true,
     });
   });
 
-  it("a frente de madeira aparece só quando o catálogo pede", () => {
-    expect(partsOf({ partes: { part_front_wood: true } }, "case_mid_mesh").part_front_wood).toBe(true);
-    expect(partsOf({ partes: { part_front_wood: false } }, "case_mid_mesh").part_front_wood).toBe(false);
-  });
-
-  it("parte de outro modelo não entra (o pc_case_mid ignora as ventoinhas)", () => {
-    expect(partsOf({ partes: { part_fan_1: false, part_front_wood: true } }, "pc_case_mid")).toEqual({
+  it("sem escolha, as 3 ventoinhas e a lateral de vidro", () => {
+    expect(partsOf("case_panoramic")).toEqual({
+      part_fan_1: true,
+      part_fan_2: true,
+      part_fan_3: true,
       part_glass_panel: true,
       part_side_panel: false,
     });
+  });
+
+  it("a frente de madeira aparece só no estilo madeira", () => {
+    expect(partsOf("case_mid_mesh", { estilo: "madeira" }).part_front_wood).toBe(true);
+    expect(partsOf("case_mid_mesh").part_front_wood).toBe(false);
+  });
+
+  it("o modelo sem ventoinhas não recebe as partes delas", () => {
+    expect(partsOf("pc_case_mid")).toEqual({ part_glass_panel: true, part_side_panel: false });
   });
 });
 
 describe("marcador e card com a caixa do modelo escolhido", () => {
   it.each(DESK_MODEL_IDS)("%s: o case_full no chão entra inteiro no enquadramento do card", (desk) => {
-    const assembled = assemble(desk, pcItem(caseOf("case_full")), ...MONITOR_SETS['dois 27"']);
+    const assembled = assemble(desk, pcItem("case_full"), ...MONITOR_SETS['dois 27"']);
     const box = caseBox(drawnPc(assembled));
     expect(box.max[1]).toBeCloseTo(0.58, 9);
     expect(framingBoxes(assembled.items, desk).some((frame) => boxInside(box, frame))).toBe(true);
@@ -443,7 +373,7 @@ describe("marcador e card com a caixa do modelo escolhido", () => {
 
   it.each(DESK_MODEL_IDS)("%s: o marcador do PC aponta o case_full e o rótulo fica acima dele", (desk) => {
     for (const set of ["sem monitor", 'dois 27"'] as const) {
-      const assembled = assemble(desk, pcItem(caseOf("case_full")), ...MONITOR_SETS[set]);
+      const assembled = assemble(desk, pcItem("case_full"), ...MONITOR_SETS[set]);
       const pc = drawnPc(assembled);
       const marker = buildSlotMarkers(assembled).find((entry) => entry.groupId === "pc");
       expect(marker?.placement.position, set).toEqual(pc.position);

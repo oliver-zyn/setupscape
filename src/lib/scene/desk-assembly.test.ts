@@ -2,11 +2,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { itemBoxes, type Box3D } from "@/components/scene/markers";
-import { toPublicProduct, type PublicProduct } from "@/lib/catalog/api";
-import type { CategoryId } from "@/lib/catalog/categories";
-import { CATALOG_DIR, MANUAL_FILE } from "@/lib/catalog/files";
-import { monitorScale } from "@/lib/catalog/models3d";
-import { CatalogFileSchema } from "@/lib/catalog/product";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { DESK_ANCHORS, ROOM, type Vec3 } from "./anchors";
 import {
@@ -16,7 +11,6 @@ import {
   sizeOf,
   type AssembledItem,
   type AssembledScene,
-  type ProductLookup,
 } from "./assembly";
 import { footprint, MOUSEPAD_CASE_GAP, MOUSEPAD_MAX_WIDTH, overlaps } from "./assembly-peripherals";
 import {
@@ -45,71 +39,41 @@ function loadManifest(): ModelManifest {
 
 const MANIFEST = loadManifest();
 
-function product(
-  id: string,
-  categoria: CategoryId,
-  modelo_3d_id: string,
-  params_3d: PublicProduct["params_3d"] = {},
-): PublicProduct {
-  return { id, categoria, nome: id, marca: "Marca", specs: {}, modelo_3d_id, params_3d };
+/** Uma opção da cena com um nome para as mensagens dos testes. */
+interface Option {
+  id: string;
+  item: SceneItem;
 }
 
-/** Os tapetes genéricos do `manual.json`, com a escala que o catálogo dá a cada tamanho. */
-const MANUAL = new Map(
-  CatalogFileSchema.parse(JSON.parse(readFileSync(path.join(ROOT, CATALOG_DIR, MANUAL_FILE), "utf8")))
-    .produtos.map((item) => [item.id, toPublicProduct(item)]),
-);
+const option = (id: string, item: SceneItem): Option => ({ id, item });
 
-function manual(id: string): PublicProduct {
-  const found = MANUAL.get(id);
-  if (!found) {
-    throw new Error(`${id} fora do manual.json`);
-  }
-  return found;
-}
-
-/** Monitores pelo tamanho, com a escala do catálogo sobre o modelo de 27". */
+/** Monitores pelo tamanho: o plano escala sobre o de 27"; o ultrawide é o plano de 34". */
 const MONITORS = {
-  '24"': product("monitor-24", "monitor", "monitor_27_flat", { escala: monitorScale(24) }),
-  '27"': product("monitor-27", "monitor", "monitor_27_flat"),
-  '32"': product("monitor-32", "monitor", "monitor_27_flat", { escala: monitorScale(32) }),
-  ultrawide: product("monitor-34-uw", "monitor", "monitor_27_flat", {
-    escala: monitorScale(34, { width: 21, height: 9 }),
-  }),
+  '24"': { formato: "plano", tamanho: 24 },
+  '27"': { formato: "plano", tamanho: 27 },
+  '32"': { formato: "plano", tamanho: 32 },
+  ultrawide: { formato: "ultrawide_plano", tamanho: 34 },
 } as const;
 type MonitorSize = keyof typeof MONITORS;
 const MONITOR_SIZES = Object.keys(MONITORS) as MonitorSize[];
 
-const KEYBOARDS = ["keyboard_60", "keyboard_65", "keyboard_75", "keyboard_tkl", "keyboard_full"].map(
-  (modelId) => product(`teclado-${modelId}`, "keyboard", modelId),
+const KEYBOARDS = (["60", "65", "75", "tkl", "full"] as const).map((formato) =>
+  option(`teclado-${formato}`, { slot: "teclado", formato }),
 );
-const MATS = [
-  "mousepad-25x21-preto",
-  "desk-mat-80x30-preto",
-  "desk-mat-90x40-preto",
-  "desk-mat-120x60-preto",
-].map(manual);
-const CASE = product("gabinete", "pc_case", "pc_case_mid");
-const GPU = product("gpu", "gpu", "gpu_3fan");
-const MOUSE = product("mouse", "mouse", "mouse_basic");
-const CHAIRS = [product("cadeira-gamer", "chair", "chair_gaming"), product("cadeira-ergo", "chair", "chair_ergonomic")];
-const LAMP = product("luminaria", "lamp", "lamp_desk");
-const HEADSET = product("headset", "headset", "headset_basic");
-const PLANT = product("planta", "plant", "plant_small");
-const POSTER = product("poster", "poster", "poster_frame");
+const MATS = (["25x21", "80x30", "90x40", "120x60"] as const).map((tamanho) =>
+  option(`tapete-${tamanho}`, { slot: "tapete", tamanho }),
+);
+const MOUSE = option("mouse", { slot: "mouse" });
+const CHAIRS = [option("cadeira-gamer", { slot: "cadeira", tipo: "gamer" }), option("cadeira-ergonomica", { slot: "cadeira", tipo: "ergonomica" })];
+const LAMP = option("luminaria", { slot: "extra", tipo: "luminaria" });
+const HEADSET = option("headset", { slot: "extra", tipo: "headset" });
+const PLANT = option("planta", { slot: "extra", tipo: "planta" });
+const POSTER = option("poster", { slot: "extra", tipo: "poster" });
 
-const ALL = [...Object.values(MONITORS), ...KEYBOARDS, ...MATS, CASE, GPU, MOUSE, ...CHAIRS, LAMP, HEADSET, PLANT, POSTER];
-const BY_ID = new Map(ALL.map((item) => [item.id, item]));
-const lookup: ProductLookup = (id) => BY_ID.get(id);
-
-const pcItem: SceneItem = { slot: "pc", produto_id: CASE.id, config: { gpu: GPU.id } };
+const pcItem: SceneItem = { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 3 } };
 /** Um monitor em paisagem, ou dois iguais lado a lado. */
 const monitorItem = (size: MonitorSize, quantidade: 1 | 2): SceneItem[] =>
-  Array.from({ length: quantidade }, () => ({ slot: "monitor", produto_id: MONITORS[size].id, orientacao: "paisagem" }));
-const slotItem = (slot: "teclado" | "mouse" | "tapete" | "cadeira" | "extra", item: PublicProduct): SceneItem => ({
-  slot,
-  produto_id: item.id,
-});
+  Array.from({ length: quantidade }, () => ({ slot: "monitor", ...MONITORS[size], orientacao: "paisagem" }));
 
 function sceneOn(desk: string, itens: SceneItem[]): Scene {
   const empty = createEmptyScene();
@@ -117,7 +81,7 @@ function sceneOn(desk: string, itens: SceneItem[]): Scene {
 }
 
 function assemble(desk: string, ...itens: SceneItem[]): AssembledScene {
-  return assembleScene(sceneOn(desk, itens), lookup, MANIFEST);
+  return assembleScene(sceneOn(desk, itens), MANIFEST);
 }
 
 function drawn(assembled: AssembledScene, key: string): AssembledItem {
@@ -201,7 +165,7 @@ function problemsOf(id: DeskModelId, assembled: AssembledScene): string[] {
   for (const item of assembled.items) {
     const [, y] = item.position;
     const area = footprint(item);
-    if (y === 0 || item.key === "extra-poster") {
+    if (y === 0 || item.key === "extra-poster-1") {
       continue;
     }
     // Nada flutua: no tampo, ou sobre o tapete se cruza o contorno dele.
@@ -257,8 +221,8 @@ function combinations(): { label: string; itens: SceneItem[] }[] {
     ),
   ];
   const extraSets = [
-    { label: "luminária, planta e pôster", itens: [LAMP, PLANT, POSTER].map((item) => slotItem("extra", item)), chair: CHAIRS[0] },
-    { label: "headset", itens: [slotItem("extra", HEADSET)], chair: CHAIRS[1] },
+    { label: "luminária, planta e pôster", itens: [LAMP, PLANT, POSTER].map((item) => item.item), chair: CHAIRS[0] },
+    { label: "headset", itens: [HEADSET.item], chair: CHAIRS[1] },
   ];
   return monitorSets.flatMap((monitors) =>
     [true, false].flatMap((withPc) =>
@@ -269,10 +233,10 @@ function combinations(): { label: string; itens: SceneItem[] }[] {
             itens: [
               ...(withPc ? [pcItem] : []),
               ...monitors.itens,
-              slotItem("teclado", keyboard),
-              slotItem("mouse", MOUSE),
-              ...(mat ? [slotItem("tapete", mat)] : []),
-              ...(extras.chair ? [slotItem("cadeira", extras.chair)] : []),
+              keyboard.item,
+              MOUSE.item,
+              ...(mat ? [mat.item] : []),
+              ...(extras.chair ? [extras.chair.item] : []),
               ...extras.itens,
             ],
           })),
@@ -330,14 +294,14 @@ describe("assembleScene: encaixes da mesa escolhida", () => {
   it.each(DESK_MODEL_IDS)("%s: cadeira, planta e pôster nos lugares da mesa", (id) => {
     const assembled = assemble(
       id,
-      slotItem("cadeira", CHAIRS[0] ?? MOUSE),
-      slotItem("extra", PLANT),
-      slotItem("extra", POSTER),
+      (CHAIRS[0] ?? MOUSE).item,
+      PLANT.item,
+      POSTER.item,
     );
     expect(drawn(assembled, "cadeira").position).toEqual(DESK_ANCHORS[id].cadeira.position);
     expect(drawn(assembled, "cadeira").rotationY).toBe(Math.PI);
-    expect(drawn(assembled, "extra-planta").position).toEqual(DESK_ANCHORS[id].extras.floor.position);
-    expect(drawn(assembled, "extra-poster").position[2]).toBeCloseTo(ROOM.backWallZ + 0.01, 9);
+    expect(drawn(assembled, "extra-planta-1").position).toEqual(DESK_ANCHORS[id].extras.floor.position);
+    expect(drawn(assembled, "extra-poster-1").position[2]).toBeCloseTo(ROOM.backWallZ + 0.01, 9);
   });
 
   it("mesa desconhecida ou sem modelo monta igual à desk_120", () => {
@@ -399,10 +363,10 @@ describe("assembleScene: extra da mesa em cada mesa", () => {
     "%s: a luminária vai para a frente com dois 27\" e fica no socket_extra com um",
     (id) => {
       const anchors = DESK_ANCHORS[id];
-      expect(drawn(assemble(id, ...monitorItem('27"', 1), slotItem("extra", LAMP)), "extra-luminaria").position).toEqual(
+      expect(drawn(assemble(id, ...monitorItem('27"', 1), LAMP.item), "extra-luminaria-1").position).toEqual(
         anchors.extras.desk.position,
       );
-      expect(drawn(assemble(id, ...monitorItem('27"', 2), slotItem("extra", LAMP)), "extra-luminaria").position).toEqual(
+      expect(drawn(assemble(id, ...monitorItem('27"', 2), LAMP.item), "extra-luminaria-1").position).toEqual(
         anchors.extraFront.position,
       );
     },
@@ -418,14 +382,14 @@ describe("assembleScene: extra da mesa em cada mesa", () => {
           "desk_120",
           pcItem,
           ...monitorItem("ultrawide", 2),
-          slotItem("teclado", KEYBOARDS[4] ?? MOUSE),
-          slotItem("mouse", MOUSE),
-          ...(mat ? [slotItem("tapete", mat)] : []),
-          slotItem("cadeira", CHAIRS[1] ?? MOUSE),
-          slotItem("extra", extra),
+          (KEYBOARDS[4] ?? MOUSE).item,
+          MOUSE.item,
+          ...(mat ? [mat.item] : []),
+          (CHAIRS[1] ?? MOUSE).item,
+          extra.item,
         );
         expect(drawn(assembled, "pc").position, label).toEqual(anchors.pcFloor.position);
-        const front = drawn(assembled, `extra-${extra.id}`);
+        const front = drawn(assembled, `extra-${extra.id}-1`);
         expect([front.position[0], front.position[2]], label).toEqual([
           anchors.extraFront.position[0],
           anchors.extraFront.position[2],
@@ -441,8 +405,8 @@ describe("assembleScene: extra da mesa em cada mesa", () => {
   it("na L, a luminária e o headset ficam no braço com qualquer monitor", () => {
     for (const extra of [LAMP, HEADSET]) {
       for (const size of MONITOR_SIZES) {
-        const assembled = assemble("desk_l", ...monitorItem(size, 2), slotItem("extra", extra));
-        expect(drawn(assembled, `extra-${extra.id}`).position).toEqual([-0.55, 0.75, 0.35]);
+        const assembled = assemble("desk_l", ...monitorItem(size, 2), extra.item);
+        expect(drawn(assembled, `extra-${extra.id}-1`).position).toEqual([-0.55, 0.75, 0.35]);
       }
     }
   });
@@ -452,7 +416,7 @@ describe("assembleScene: mousepad e gabinete na mesa", () => {
   const mousepad = MATS[0] ?? MOUSE;
 
   it("o mousepad é o tapete de até 50 cm", () => {
-    expect(sizeOf(drawn(assemble("desk_120", slotItem("tapete", mousepad)), "tapete").body)[0]).toBeLessThanOrEqual(
+    expect(sizeOf(drawn(assemble("desk_120", mousepad.item), "tapete").body)[0]).toBeLessThanOrEqual(
       MOUSEPAD_MAX_WIDTH,
     );
   });
@@ -462,9 +426,9 @@ describe("assembleScene: mousepad e gabinete na mesa", () => {
     const assembled = assemble(
       "desk_120",
       pcItem,
-      slotItem("teclado", keyboard),
-      slotItem("mouse", MOUSE),
-      slotItem("tapete", mousepad),
+      keyboard.item,
+      MOUSE.item,
+      mousepad.item,
     );
     const pad = drawn(assembled, "tapete");
     const pc = drawn(assembled, "pc");
@@ -476,15 +440,15 @@ describe("assembleScene: mousepad e gabinete na mesa", () => {
   });
 
   it("sem gabinete na mesa, o mousepad continua centrado sob o mouse", () => {
-    const assembled = assemble("desk_120", slotItem("mouse", MOUSE), slotItem("tapete", mousepad));
+    const assembled = assemble("desk_120", MOUSE.item, mousepad.item);
     expect(drawn(assembled, "tapete").position[0]).toBeCloseTo(drawn(assembled, "mouse").position[0], 9);
-    const onFloor = assemble("desk_120", pcItem, ...monitorItem('27"', 2), slotItem("mouse", MOUSE), slotItem("tapete", mousepad));
+    const onFloor = assemble("desk_120", pcItem, ...monitorItem('27"', 2), MOUSE.item, mousepad.item);
     expect(drawn(onFloor, "tapete").position[0]).toBeCloseTo(drawn(onFloor, "mouse").position[0], 9);
   });
 
   it.each(DESK_MODEL_IDS)("%s: com o gabinete no tampo, mousepad e gabinete nunca se cruzam e o mouse fica nele", (id) => {
     for (const keyboard of KEYBOARDS) {
-      const assembled = assemble(id, pcItem, slotItem("teclado", keyboard), slotItem("mouse", MOUSE), slotItem("tapete", mousepad));
+      const assembled = assemble(id, pcItem, keyboard.item, MOUSE.item, mousepad.item);
       const pad = footprint(drawn(assembled, "tapete"));
       expect(overlaps(pad, footprint(drawn(assembled, "pc"))), keyboard.id).toBe(false);
       expect(drawn(assembled, "pc").position[1], keyboard.id).toBe(DESK_TOP_Y);
@@ -504,9 +468,9 @@ describe("assembleScene: mousepad e gabinete na mesa", () => {
               id,
               pcItem,
               ...monitorItem(size, quantidade),
-              slotItem("teclado", keyboard),
-              slotItem("mouse", MOUSE),
-              slotItem("tapete", mousepad),
+              keyboard.item,
+              MOUSE.item,
+              mousepad.item,
             );
             const pc = drawn(assembled, "pc");
             if (pc.position[1] !== DESK_TOP_Y) continue;
@@ -570,13 +534,13 @@ describe("gabinete no chão e cadeira, com as medidas do contrato", () => {
 
   it.each(DESK_MODEL_IDS)("%s: as duas cadeiras ficam no vão, sem bater no gaveteiro nem no braço", (id) => {
     for (const chair of CHAIRS) {
-      const assembled = assemble(id, slotItem("cadeira", chair));
+      const assembled = assemble(id, chair.item);
       expect(chairProblems(id, drawn(assembled, "cadeira")), chair.id).toEqual([]);
     }
   });
 
   it("na gaveteiro, a frente da cadeira fica à frente do gaveteiro (z 0,23)", () => {
-    const boxes = itemBoxes(drawn(assemble("desk_120_drawers", slotItem("cadeira", CHAIRS[0] ?? MOUSE)), "cadeira"));
+    const boxes = itemBoxes(drawn(assemble("desk_120_drawers", (CHAIRS[0] ?? MOUSE).item), "cadeira"));
     const drawers: Box3D = { min: [-0.555, 0, -0.27], max: [-0.155, 0.75, 0.23] };
     expect(boxes.some((box) => boxesCross(box, drawers))).toBe(false);
   });
@@ -610,8 +574,8 @@ describe("assembleScene: o que os marcadores recebem", () => {
   });
 
   it.each(DESK_MODEL_IDS)("%s: teclado, mouse e tapete apontam os mesmos objetos entre montagens", (id) => {
-    const first = assemble(id, slotItem("teclado", KEYBOARDS[4] ?? MOUSE));
-    const second = assemble(id, slotItem("teclado", KEYBOARDS[4] ?? MOUSE), slotItem("mouse", MOUSE));
+    const first = assemble(id, (KEYBOARDS[4] ?? MOUSE).item);
+    const second = assemble(id, (KEYBOARDS[4] ?? MOUSE).item, MOUSE.item);
     expect(first.slotAnchors.teclado).toBe(DESK_ANCHORS[id].keyboard);
     expect(second.slotAnchors.teclado).toBe(first.slotAnchors.teclado);
     expect(second.slotAnchors.mouse).toBe(DESK_ANCHORS[id].mouse);

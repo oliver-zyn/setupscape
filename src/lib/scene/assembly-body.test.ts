@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORIES } from "@/lib/catalog/categories";
+import { CATEGORIES } from "@/lib/pieces/categories";
 import { SCALE_MIN } from "@/lib/models/contract";
 import { KEYBOARD_LAYOUTS, KEYBOARD_WIDTH_M } from "@/lib/models/keyboard-layouts";
 import type { ModelEntry, ModelManifest } from "@/lib/models/manifest";
@@ -144,23 +144,13 @@ describe("resolveBody: caixa genérica na largura do formato", () => {
 });
 
 describe("assembleScene: teclado por formato na cena", () => {
-  const sixtyFive = {
-    id: "teclado-65",
-    categoria: "keyboard" as const,
-    nome: "Teclado 65%",
-    marca: "Marca",
-    specs: { formato: "65%", layout: "65" },
-    modelo_3d_id: "keyboard_65",
-    params_3d: { cor: "#eeeeee" },
-  };
-  const lookup = (id: string) => (id === sixtyFive.id ? sixtyFive : undefined);
   const scene: Scene = {
     ...createEmptyScene(),
-    itens: [{ slot: "teclado", produto_id: sixtyFive.id, cor: "#ff0000" }],
+    itens: [{ slot: "teclado", formato: "65", cor: "#ff0000" }],
   };
 
   function keyboardItem(manifest: ModelManifest | null) {
-    const items = assembleScene(scene, lookup, manifest).items;
+    const items = assembleScene(scene, manifest).items;
     expect(items).toHaveLength(1);
     const [item] = items;
     if (!item) throw new Error("sem teclado na cena");

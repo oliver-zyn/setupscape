@@ -1,21 +1,14 @@
-import type { PublicProduct } from "@/lib/catalog/api";
-import { keyboardFormatModel, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import type { ModelManifest } from "@/lib/models/manifest";
-import type { ModelParams } from "@/lib/models/params";
+import { deskmatPiece, keyboardPiece, mousePiece } from "@/lib/pieces/resolve";
 import type { DeskAnchors, SlotAnchor, Vec3 } from "./anchors";
 import {
   boxSizeOf,
   findItem,
+  pieceBody,
   placed,
-  productOf,
-  resolveBody,
   sizeOf,
-  withColor,
   type AssembledItem,
-  type DrawnCategory,
   type ItemBody,
-  type ItemOf,
-  type ProductLookup,
 } from "./assembly-body";
 import type { TopRect } from "./desks";
 import type { Scene } from "./schema";
@@ -46,7 +39,7 @@ const EPSILON = 1e-9;
 export type PeripheralSockets = Pick<DeskAnchors, "keyboard" | "mouse" | "deskmat" | "top">;
 
 export interface AssembledPeripherals {
-  /** Teclado (e o apoio de pulso dele), mouse e tapete, os que estiverem na cena e carregados. */
+  /** Teclado (e o apoio de pulso dele), mouse e tapete, os que estiverem na cena. */
   items: AssembledItem[];
   /** Onde cada um está ou entraria (o mouse ao lado do teclado desenhado). */
   anchors: { teclado: SlotAnchor; mouse: SlotAnchor; tapete: SlotAnchor };
@@ -62,15 +55,18 @@ export interface AssembledPeripherals {
  */
 export function assemblePeripherals(
   scene: Scene,
-  lookup: ProductLookup,
   manifest: ModelManifest | null,
   sockets: PeripheralSockets,
   caseArea: TopRect | null = null,
 ): AssembledPeripherals {
   const keyboardItem = findItem(scene, "teclado");
-  const keyboard = bodyOf(keyboardItem, "keyboard", lookup, manifest);
-  const mouse = bodyOf(findItem(scene, "mouse"), "mouse", lookup, manifest);
-  const deskmat = bodyOf(findItem(scene, "tapete"), "deskmat", lookup, manifest);
+  const mouseItem = findItem(scene, "mouse");
+  const deskmatItem = findItem(scene, "tapete");
+  const keyboard = keyboardItem ? pieceBody(keyboardPiece(keyboardItem), manifest) : null;
+  const mouse = mouseItem ? pieceBody(mousePiece(mouseItem), manifest) : null;
+  const deskmat = deskmatItem
+    ? withDeskmatPattern(pieceBody(deskmatPiece(deskmatItem), manifest), deskmatItem.desenho)
+    : null;
   // Sem mouse, o marcador aponta onde o mouse-base entraria.
   const mouseSize = mouse ? sizeOf(mouse) : boxSizeOf("mouse");
   const mouseAt = mouseAnchor(sockets, keyboard ? sizeOf(keyboard)[0] : null, mouseSize[0]);
@@ -79,7 +75,7 @@ export function assemblePeripherals(
     : sockets.deskmat;
   const wristRest = placeWristRest(keyboard ? sockets.keyboard : null, keyboard ? sizeOf(keyboard) : null, sockets.top);
   const wristRestDrawn =
-    keyboardItem && wristRest.blocker === null ? wristRestBody(keyboardItem, wristRest.scaleX, lookup, manifest) : null;
+    keyboardItem && wristRest.blocker === null ? wristRestBody(keyboardItem, wristRest.scaleX, manifest) : null;
   return {
     items: [
       ...(keyboard ? [placed("teclado", "teclado", sockets.keyboard, keyboard)] : []),
@@ -240,43 +236,6 @@ export function clampCenter(center: number, size: number, min: number, max: numb
     return low;
   }
   return center > high + EPSILON ? high : center;
-}
-
-/**
- * Modelo e parâmetros do teclado no formato escolhido na cena: o modelo do
- * formato e a escala dele (só o 96% estreita o completo) no lugar dos da
- * peça; cor e partes continuam as do catálogo. Sem formato ("Auto"), os da
- * peça, como o catálogo inferiu.
- */
-export function keyboardInFormat(
-  product: Pick<PublicProduct, "modelo_3d_id" | "params_3d">,
-  formato: KeyboardFormat | undefined,
-): { modelId: string | null; params: ModelParams } {
-  if (formato === undefined) {
-    return { modelId: product.modelo_3d_id, params: product.params_3d };
-  }
-  const { modelId, escala } = keyboardFormatModel(formato);
-  const params = { ...product.params_3d };
-  delete params.escala;
-  return { modelId, params: escala ? { ...params, escala } : params };
-}
-
-function bodyOf(
-  item: ItemOf<"teclado" | "mouse" | "tapete"> | undefined,
-  categoria: Extract<DrawnCategory, "keyboard" | "mouse" | "deskmat">,
-  lookup: ProductLookup,
-  manifest: ModelManifest | null,
-): ItemBody | null {
-  const product = item && productOf(lookup, item.produto_id, categoria);
-  if (!item || !product) {
-    return null;
-  }
-  const { modelId, params } =
-    item.slot === "teclado"
-      ? keyboardInFormat(product, item.formato)
-      : { modelId: product.modelo_3d_id, params: product.params_3d };
-  const body = resolveBody(categoria, modelId, withColor(params, item.cor), manifest);
-  return item.slot === "tapete" ? withDeskmatPattern(body, item.desenho) : body;
 }
 
 /**

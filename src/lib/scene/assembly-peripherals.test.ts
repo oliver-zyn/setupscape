@@ -1,12 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { toPublicProduct, type PublicProduct } from "@/lib/catalog/api";
-import type { CategoryId } from "@/lib/catalog/categories";
-import { CATALOG_DIR, MANUAL_FILE } from "@/lib/catalog/files";
-import { CatalogFileSchema } from "@/lib/catalog/product";
-import { KEYBOARD_LAYOUTS, keyboardModelId } from "@/lib/models/keyboard-layouts";
+import { KEYBOARD_FORMATS, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
+import { DESKMAT_SIZE_INFO, DESKMAT_SIZES, type DeskmatSize } from "@/lib/pieces/options";
 import {
   DESK_ANCHORS,
   type Vec3,
@@ -44,47 +41,23 @@ function loadManifest(): ModelManifest {
 const MANIFEST = loadManifest();
 const THICKNESS = MANIFEST.models.find((model) => model.id === "deskmat")?.dimensions_m.y ?? NaN;
 
-/** Os tapetes genéricos do catálogo, como chegam ao navegador. */
-const DESKMATS: PublicProduct[] = CatalogFileSchema.parse(
-  JSON.parse(readFileSync(path.join(process.cwd(), CATALOG_DIR, MANUAL_FILE), "utf8")),
-)
-  .produtos.filter((item) => item.categoria === "deskmat")
-  .map(toPublicProduct);
+/** Um tapete de cada tamanho. */
+const SIZES = DESKMAT_SIZES;
 
-/** Um tapete de cada tamanho (o preto). */
-const SIZES = DESKMATS.filter((item) => item.id.endsWith("-preto"));
-
-function product(id: string, categoria: CategoryId, modelo_3d_id: string | null): PublicProduct {
-  return { id, categoria, nome: id, marca: "Genérica", specs: {}, modelo_3d_id, params_3d: {} };
-}
-
-const KEYBOARDS = KEYBOARD_LAYOUTS.map((layout) =>
-  product(`teclado-${layout}`, "keyboard", keyboardModelId(layout)),
-);
-const OTHERS = [
-  product("mouse", "mouse", "mouse_basic"),
-  product("monitor", "monitor", "monitor_27_flat"),
-  product("gabinete", "pc_case", "pc_case_mid"),
-  product("luminaria", "lamp", "lamp_desk"),
-  product("headset", "headset", "headset_basic"),
-  product("cadeira", "chair", "chair_gaming"),
-  product("planta", "plant", "plant_small"),
-  product("poster", "poster", "poster_frame"),
-];
-const PRODUCTS = new Map([...DESKMATS, ...KEYBOARDS, ...OTHERS].map((item) => [item.id, item]));
-const lookup = (id: string) => PRODUCTS.get(id);
+/** Todos os formatos de teclado. */
+const KEYBOARDS = KEYBOARD_FORMATS;
 
 function sceneWith(...itens: SceneItem[]): Scene {
   return { ...createEmptyScene(), itens };
 }
 
-const keyboard = (id: string): SceneItem => ({ slot: "teclado", produto_id: id });
-const mouse: SceneItem = { slot: "mouse", produto_id: "mouse" };
-const mat = (id: string): SceneItem => ({ slot: "tapete", produto_id: id });
-const FULL_KEYBOARD = keyboard("teclado-full");
+const keyboard = (formato: KeyboardFormat): SceneItem => ({ slot: "teclado", formato });
+const mouse: SceneItem = { slot: "mouse" };
+const mat = (tamanho: DeskmatSize): SceneItem => ({ slot: "tapete", tamanho });
+const FULL_KEYBOARD = keyboard("full");
 
 function assemble(...itens: SceneItem[]): AssembledScene {
-  return assembleScene(sceneWith(...itens), lookup, MANIFEST);
+  return assembleScene(sceneWith(...itens), MANIFEST);
 }
 
 function drawn(assembled: AssembledScene, key: string): AssembledItem {
@@ -95,8 +68,8 @@ function drawn(assembled: AssembledScene, key: string): AssembledItem {
   return found;
 }
 
-function sizeOfMat(id: string): Vec3 {
-  return sizeOf(drawn(assemble(mat(id)), "tapete").body);
+function sizeOfMat(tamanho: DeskmatSize): Vec3 {
+  return sizeOf(drawn(assemble(mat(tamanho)), "tapete").body);
 }
 
 function inside(inner: TopRect, outer: TopRect): boolean {
@@ -121,35 +94,21 @@ function intersects3d(a: AssembledItem, b: AssembledItem): boolean {
   return overlaps(p, q) && p.minY < q.maxY - EPS && q.minY < p.maxY - EPS;
 }
 
-describe("tapetes do catálogo", () => {
-  it("tem mousepad 25 × 21 e desk mats 80 × 30, 90 × 40 e 120 × 60, em três cores", () => {
-    expect(SIZES.map((item) => item.id)).toEqual([
-      "mousepad-25x21-preto",
-      "desk-mat-80x30-preto",
-      "desk-mat-90x40-preto",
-      "desk-mat-120x60-preto",
-    ]);
-    expect(DESKMATS).toHaveLength(12);
-    for (const item of DESKMATS) {
-      expect(item.marca).toBe("Genérica");
-      expect(item.modelo_3d_id).toBe("deskmat");
-      expect(item.params_3d.cor).toMatch(/^#[0-9a-f]{6}$/);
-    }
+describe("tamanhos do tapete", () => {
+  it("tem mousepad 25 × 21 e desk mats 80 × 30, 90 × 40 e 120 × 60", () => {
+    expect(SIZES).toEqual(["25x21", "80x30", "90x40", "120x60"]);
   });
 
-  it.each(DESKMATS.map((item) => [item.id, item] as const))(
-    "%s: o modelo escalado tem as medidas das specs e a espessura do manifesto",
-    (id, item) => {
-      const [width, height, depth] = sizeOfMat(id);
-      expect(Math.abs(width - Number(item.specs.largura_cm) / 100)).toBeLessThanOrEqual(0.001);
-      expect(Math.abs(depth - Number(item.specs.profundidade_cm) / 100)).toBeLessThanOrEqual(0.001);
-      expect(height).toBe(THICKNESS);
-    },
-  );
+  it.each(SIZES)("%s: o modelo escalado tem as medidas do tamanho e a espessura do manifesto", (tamanho) => {
+    const [width, height, depth] = sizeOfMat(tamanho);
+    expect(Math.abs(width - DESKMAT_SIZE_INFO[tamanho].widthCm / 100)).toBeLessThanOrEqual(0.001);
+    expect(Math.abs(depth - DESKMAT_SIZE_INFO[tamanho].depthCm / 100)).toBeLessThanOrEqual(0.001);
+    expect(height).toBe(THICKNESS);
+  });
 
   it("só o 25 × 21 é mousepad", () => {
-    const mousepads = SIZES.filter((item) => sizeOfMat(item.id)[0] <= MOUSEPAD_MAX_WIDTH);
-    expect(mousepads.map((item) => item.id)).toEqual(["mousepad-25x21-preto"]);
+    const mousepads = SIZES.filter((tamanho) => sizeOfMat(tamanho)[0] <= MOUSEPAD_MAX_WIDTH);
+    expect(mousepads).toEqual(["25x21"]);
   });
 });
 
@@ -164,7 +123,7 @@ describe("assembleScene: onde fica o tapete", () => {
   });
 
   it("o mousepad fica sob o mouse, no socket_mouse com o teclado completo", () => {
-    const assembled = assemble(FULL_KEYBOARD, mouse, mat("mousepad-25x21-preto"));
+    const assembled = assemble(FULL_KEYBOARD, mouse, mat("25x21"));
     const pad = drawn(assembled, "tapete");
     expect(pad.position).toEqual(DESK_ANCHORS.desk_120.mouse.position);
     expect(assembled.slotAnchors.tapete.position).toEqual(pad.position);
@@ -173,17 +132,17 @@ describe("assembleScene: onde fica o tapete", () => {
   });
 
   it("sem mouse, o mousepad fica onde o mouse entraria", () => {
-    const assembled = assemble(keyboard("teclado-60"), mat("mousepad-25x21-preto"));
+    const assembled = assemble(keyboard("60"), mat("25x21"));
     expect(drawn(assembled, "tapete").position).toEqual(assembled.slotAnchors.mouse.position);
   });
 
   it("o desk mat fica no socket_deskmat", () => {
-    const assembled = assemble(mat("desk-mat-90x40-preto"));
+    const assembled = assemble(mat("90x40"));
     expect(drawn(assembled, "tapete").position).toEqual(DESK_ANCHORS.desk_120.deskmat.position);
   });
 
   it("o 120 × 60 fica centrado no tampo da desk_120", () => {
-    const [x, y, z] = drawn(assemble(mat("desk-mat-120x60-preto")), "tapete").position;
+    const [x, y, z] = drawn(assemble(mat("120x60")), "tapete").position;
     expect(x).toBeCloseTo(0, 3);
     expect(y).toBe(DESK_TOP_Y);
     expect(z).toBeCloseTo(0, 9);
@@ -197,8 +156,7 @@ describe("assembleScene: onde fica o tapete", () => {
       ),
     };
     const assembled = assembleScene(
-      sceneWith(FULL_KEYBOARD, mat("desk-mat-90x40-preto")),
-      lookup,
+      sceneWith(FULL_KEYBOARD, mat("90x40")),
       thick,
     );
     expect(drawn(assembled, "teclado").position[1]).toBeCloseTo(DESK_TOP_Y + 0.008, 9);
@@ -209,7 +167,7 @@ describe("assembleScene: onde fica o tapete", () => {
       ...MANIFEST,
       models: MANIFEST.models.filter((model) => model.id !== "deskmat"),
     };
-    const assembled = assembleScene(sceneWith(FULL_KEYBOARD, mat("desk-mat-80x30-preto")), lookup, noModel);
+    const assembled = assembleScene(sceneWith(FULL_KEYBOARD, mat("80x30")), noModel);
     const body = drawn(assembled, "tapete").body;
     expect(body.kind).toBe("box");
     const [width, height, depth] = sizeOf(body);
@@ -219,19 +177,15 @@ describe("assembleScene: onde fica o tapete", () => {
   });
 
   it("pinta o tapete com a cor escolhida na cena", () => {
-    const assembled = assemble({ slot: "tapete", produto_id: "desk-mat-90x40-preto", cor: "#c0392b" });
+    const assembled = assemble({ slot: "tapete", tamanho: "90x40", cor: "#c0392b" });
     const { body } = drawn(assembled, "tapete");
     expect(body.kind).toBe("model");
     expect(body.color).toBe("#c0392b");
   });
-
-  it("peça de outra categoria no slot do tapete não aparece", () => {
-    expect(assemble(mat("mouse")).items).toEqual([]);
-  });
 });
 
 describe("assembleScene: o mouse perto do teclado", () => {
-  it.each(KEYBOARDS.map((item) => [item.id, item.id] as const))(
+  it.each(KEYBOARDS.map((formato) => [formato, formato] as const))(
     "%s: o mouse fica à direita, com a folga do teclado completo, sem cruzar",
     (_label, id) => {
       const assembled = assemble(keyboard(id), mouse);
@@ -243,9 +197,9 @@ describe("assembleScene: o mouse perto do teclado", () => {
   );
 
   it("nos formatos menores o mouse chega mais perto do centro que no completo", () => {
-    const mouseX = (id: string) => drawn(assemble(keyboard(id), mouse), "mouse").position[0];
-    for (const layout of ["60", "65", "75", "tkl"]) {
-      expect(mouseX(`teclado-${layout}`)).toBeLessThan(mouseX("teclado-full"));
+    const mouseX = (id: KeyboardFormat) => drawn(assemble(keyboard(id), mouse), "mouse").position[0];
+    for (const formato of ["60", "65", "75", "tkl", "96"] as const) {
+      expect(mouseX(formato), formato).toBeLessThan(mouseX("full"));
     }
   });
 });
@@ -253,15 +207,14 @@ describe("assembleScene: o mouse perto do teclado", () => {
 describe("tapete em cada mesa do contrato", () => {
   const MOUSE_WIDTH = 0.065;
 
-  it.each(DESK_MODEL_IDS.flatMap((desk) => SIZES.map((item) => [desk, item.id] as const)))(
+  it.each(DESK_MODEL_IDS.flatMap((desk) => SIZES.map((tamanho) => [desk, tamanho] as const)))(
     "%s com %s: dentro do tampo principal, sob o mouse ou sob teclado e mouse",
     (deskId, matId) => {
       const sockets = DESK_ANCHORS[deskId];
       const top = mainTopRect(DESK_LAYOUTS[deskId]);
-      for (const keyboardProduct of KEYBOARDS) {
+      for (const formato of KEYBOARDS) {
         const assembled = assemblePeripherals(
-          sceneWith(keyboard(keyboardProduct.id), mouse, mat(matId)),
-          lookup,
+          sceneWith(keyboard(formato), mouse, mat(matId)),
           MANIFEST,
           sockets,
         );
@@ -271,7 +224,7 @@ describe("tapete em cada mesa do contrato", () => {
         const mouseItem = byKey.get("mouse");
         if (!matItem || !keyboardItem || !mouseItem) throw new Error("faltou peça");
         const area = footprint(matItem);
-        const label = `${deskId} ${matId} ${keyboardProduct.id}`;
+        const label = `${deskId} ${matId} ${formato}`;
         expect(inside(area, top), label).toBe(true);
         expect(inside(footprint(mouseItem), area), label).toBe(true);
         if (area.maxX - area.minX <= MOUSEPAD_MAX_WIDTH) {
@@ -287,7 +240,7 @@ describe("tapete em cada mesa do contrato", () => {
 
   it("na desk_l o 120 × 60 não vai para o braço, mesmo com a caixa da mesa indo até z = 0,70", () => {
     const sockets = DESK_ANCHORS.desk_l;
-    const { items } = assemblePeripherals(sceneWith(mat("desk-mat-120x60-preto")), lookup, MANIFEST, sockets);
+    const { items } = assemblePeripherals(sceneWith(mat("120x60")), MANIFEST, sockets);
     const [matItem] = items;
     if (!matItem) throw new Error("sem tapete");
     const area = footprint(matItem);
@@ -298,7 +251,7 @@ describe("tapete em cada mesa do contrato", () => {
 
   it("nas mesas fundas o desk mat vai junto com o socket_deskmat", () => {
     const at = (deskId: (typeof DESK_MODEL_IDS)[number]) =>
-      assemblePeripherals(sceneWith(mat("desk-mat-90x40-preto")), lookup, MANIFEST, DESK_ANCHORS[deskId])
+      assemblePeripherals(sceneWith(mat("90x40")), MANIFEST, DESK_ANCHORS[deskId])
         .anchors.tapete.position;
     expect(at("desk_140")).toEqual([0.1, 0.75, 0.2]);
     expect(at("desk_l")).toEqual([0.2, 0.75, 0.1]);
@@ -308,41 +261,41 @@ describe("tapete em cada mesa do contrato", () => {
 describe("assembleScene: nada atravessa nada, nada flutua", () => {
   const monitorOptions = [
     { label: "sem monitor", itens: [] },
-    { label: "um monitor", itens: [{ slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }] },
-    { label: "dois monitores", itens: [{ slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" }] },
+    { label: "um monitor", itens: [{ slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" }] },
+    { label: "dois monitores", itens: [{ slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" }, { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" }] },
   ] as const satisfies readonly { label: string; itens: readonly SceneItem[] }[];
   const pcOptions = [
     { label: "sem gabinete", itens: [] },
-    { label: "gabinete", itens: [{ slot: "pc", produto_id: "gabinete", config: {} }] },
+    { label: "gabinete", itens: [{ slot: "pc", tamanho: "medio" }] },
   ] as const satisfies readonly { label: string; itens: readonly SceneItem[] }[];
   const extraOptions = [
     { label: "sem extra", itens: [] },
-    { label: "luminária", itens: [{ slot: "extra", produto_id: "luminaria" }] },
+    { label: "luminária", itens: [{ slot: "extra", tipo: "luminaria" }] },
     {
       label: "headset e planta",
       itens: [
-        { slot: "extra", produto_id: "headset" },
-        { slot: "extra", produto_id: "planta" },
+        { slot: "extra", tipo: "headset" },
+        { slot: "extra", tipo: "planta" },
       ],
     },
   ] as const satisfies readonly { label: string; itens: readonly SceneItem[] }[];
-  const matOptions = [null, ...SIZES.map((item) => item.id)];
+  const matOptions = [null, ...SIZES];
 
   const cases = matOptions.flatMap((matId) =>
-    KEYBOARDS.flatMap((keyboardProduct) =>
+    KEYBOARDS.flatMap((formato) =>
       monitorOptions.flatMap((monitors) =>
         pcOptions.flatMap((pcs) =>
           extraOptions.map((extras) => ({
-            label: [matId ?? "sem tapete", keyboardProduct.id, monitors.label, pcs.label, extras.label].join(
+            label: [matId ?? "sem tapete", formato, monitors.label, pcs.label, extras.label].join(
               " | ",
             ),
             itens: [
               ...pcs.itens,
               ...monitors.itens,
-              keyboard(keyboardProduct.id),
+              keyboard(formato),
               mouse,
               ...(matId ? [mat(matId)] : []),
-              { slot: "cadeira", produto_id: "cadeira" } as const,
+              { slot: "cadeira", tipo: "gamer" } as const,
               ...extras.itens,
             ],
           })),
@@ -367,7 +320,7 @@ describe("assembleScene: nada atravessa nada, nada flutua", () => {
   it.each(cases)("$label", ({ itens }) => {
     const parsed = parseScene(sceneWith(...itens));
     if (!parsed.ok) throw new Error(parsed.error);
-    const assembled = assembleScene(parsed.scene, lookup, MANIFEST);
+    const assembled = assembleScene(parsed.scene, MANIFEST);
     const matItem = assembled.items.find((item) => item.slot === "tapete");
     // Nas opções deste teste, tudo o que não está no tampo está no chão.
     const onTop = assembled.items.filter(
@@ -454,17 +407,17 @@ describe("tapete em cada mesa, com e sem teclado e mouse", () => {
   const combos = [
     { label: "sozinho", itens: [] },
     { label: "só mouse", itens: [mouse] },
-    ...KEYBOARDS.map((item) => ({ label: `só ${item.id}`, itens: [keyboard(item.id)] })),
-    ...KEYBOARDS.map((item) => ({ label: `${item.id} e mouse`, itens: [keyboard(item.id), mouse] })),
+    ...KEYBOARDS.map((formato) => ({ label: `só ${formato}`, itens: [keyboard(formato)] })),
+    ...KEYBOARDS.map((formato) => ({ label: `${formato} e mouse`, itens: [keyboard(formato), mouse] })),
   ];
 
-  it.each(DESK_MODEL_IDS.flatMap((desk) => SIZES.map((item) => [desk, item.id] as const)))(
+  it.each(DESK_MODEL_IDS.flatMap((desk) => SIZES.map((tamanho) => [desk, tamanho] as const)))(
     "%s com %s: nunca sai do tampo principal e quem está nele tem a base no topo do tapete",
     (deskId, matId) => {
       const sockets = DESK_ANCHORS[deskId];
       const top = mainTopRect(DESK_LAYOUTS[deskId]);
       for (const { label, itens } of combos) {
-        const { items } = assemblePeripherals(sceneWith(...itens, mat(matId)), lookup, MANIFEST, sockets);
+        const { items } = assemblePeripherals(sceneWith(...itens, mat(matId)), MANIFEST, sockets);
         const matItem = items.find((item) => item.slot === "tapete");
         if (!matItem) throw new Error(`${label}: sem tapete`);
         const area = footprint(matItem);
@@ -480,10 +433,10 @@ describe("tapete em cada mesa, com e sem teclado e mouse", () => {
     },
   );
 
-  it.each(SIZES.map((item) => item.id))("desk_l com %s: nada do tapete passa de z = 0,30 (o braço)", (matId) => {
+  it.each(SIZES)("desk_l com %s: nada do tapete passa de z = 0,30 (o braço)", (matId) => {
     const sockets = DESK_ANCHORS.desk_l;
     for (const { label, itens } of combos) {
-      const { items } = assemblePeripherals(sceneWith(...itens, mat(matId)), lookup, MANIFEST, sockets);
+      const { items } = assemblePeripherals(sceneWith(...itens, mat(matId)), MANIFEST, sockets);
       const matItem = items.find((item) => item.slot === "tapete");
       if (!matItem) throw new Error(`${label}: sem tapete`);
       expect(footprint(matItem).maxZ, label).toBeLessThanOrEqual(0.3 + EPS);

@@ -1,4 +1,5 @@
 import { DEFAULT_ROOM_LIGHT_COLOR } from "@/lib/panel/colors";
+import { fixedPiece } from "@/lib/pieces/resolve";
 import { SCALE_MAX, SCALE_MIN } from "@/lib/models/contract";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { MONITOR_VESA } from "@/lib/models/monitor-arm-models";
@@ -12,12 +13,10 @@ import {
 import { ROOM, type Vec3 } from "./anchors";
 import {
   MONITOR_PANEL,
-  productOf,
-  resolveBody,
+  pieceBody,
   type AssembledItem,
   type BoxBody,
   type ItemBody,
-  type ProductLookup,
 } from "./assembly-body";
 import {
   DESK_LAYOUTS,
@@ -41,9 +40,6 @@ import { WALL_SHELF_SIZE, WALL_SHELF_SOCKETS, type ShelfPlacement } from "./wall
  * e barra de luz do monitor"). Nenhuma luz nova: o brilho é o `emissive_strip`
  * do modelo, o bloom e os decalques.
  */
-
-/** A peça do catálogo (`data/catalog/manual.json`) que a montagem usa, pelo id fixo. */
-export const LED_STRIP_PRODUCT_ID = "fita-de-led";
 
 export const LED_STRIP_PLACES = ["mesa", "monitor", "prateleira"] as const;
 
@@ -82,19 +78,6 @@ export function monitorStripWithoutMonitor(scene: Scene): boolean {
  */
 export function shelfStripWithoutShelf(scene: Scene): boolean {
   return scene.fitas?.prateleira === true && scene.prateleira === undefined;
-}
-
-/**
- * A peça da fita (para o cache, a lista e o card), quando alguma fita pode
- * ser desenhada: a da mesa, a de trás do monitor com monitor na cena ou a da
- * prateleira com prateleira na cena.
- */
-export function ledStripProductIds(scene: Scene): string[] {
-  const drawable =
-    scene.fitas?.mesa === true ||
-    (scene.fitas?.monitor === true && !monitorStripWithoutMonitor(scene)) ||
-    (scene.fitas?.prateleira === true && !shelfStripWithoutShelf(scene));
-  return drawable ? [LED_STRIP_PRODUCT_ID] : [];
 }
 
 /**
@@ -193,23 +176,21 @@ const HALO_MARGIN = { x: 0.5, y: 0.45 } as const;
 /**
  * As fitas acesas e os decalques delas, a partir das peças já montadas (os
  * monitores no lugar final, no pé ou no braço) e da prateleira desenhada
- * (`shelf`; `null` sem ela). Sem a peça da fita no cache, nada aparece, como
- * as outras peças.
+ * (`shelf`; `null` sem ela).
  */
 export function assembleLedStrips(
   scene: Scene,
   desk: DeskModelId,
   items: readonly AssembledItem[],
-  lookup: ProductLookup,
   manifest: ModelManifest | null,
   shelf: ShelfPlacement | null = null,
 ): LedStripAssembly {
-  const product = ledStripsOn(scene) ? productOf(lookup, LED_STRIP_PRODUCT_ID, "led_strip") : undefined;
-  if (!product) {
+  if (!ledStripsOn(scene)) {
     return NO_LED_STRIPS;
   }
+  const piece = fixedPiece("led_strip");
   const body = (length: number): ItemBody =>
-    hangingBody(resolveBody("led_strip", product.modelo_3d_id, { ...product.params_3d, escala: { x: length } }, manifest));
+    hangingBody(pieceBody({ ...piece, params: { ...piece.params, escala: { x: length } } }, manifest));
   const strips: AssembledStrip[] = [];
   const glow: GlowDecal[] = [];
   if (scene.fitas?.mesa === true) {

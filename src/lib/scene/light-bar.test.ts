@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { DEFAULT_ROOM_LIGHT_COLOR } from "@/lib/panel/colors";
 import { extraHiddenNotice } from "@/lib/panel/extras";
-import { assemblyProductIds } from "@/lib/panel/scene-products";
 import { buildPartsList } from "@/lib/parts/parts-list";
+import type { MonitorFormat } from "@/lib/pieces/options";
+import { monitorPiece } from "@/lib/pieces/resolve";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { createSceneStore } from "@/store/scene-store";
 import { monitorTopSupport } from "./accessory-spots";
@@ -29,9 +29,7 @@ import {
   DEFAULT_LIGHT_BAR_COLOR,
   LIGHT_BAR_FACE_TILT,
   LIGHT_BAR_KEY,
-  LIGHT_BAR_PRODUCT_ID,
   lightBarColor,
-  lightBarProductIds,
   lightBarScaleX,
   webcamShiftBesideBar,
 } from "./light-bar";
@@ -47,28 +45,23 @@ const MANIFEST: ModelManifest = (() => {
   return result.manifest;
 })();
 
-const MANUAL = (
-  JSON.parse(readFileSync(path.join(ROOT, "data", "catalog", "manual.json"), "utf8")) as { produtos: PublicProduct[] }
-).produtos;
+/** Os monitores dos casos, pelo formato e pelas polegadas. */
+const MONITORS = {
+  m27: { formato: "plano", tamanho: 27 },
+  m32: { formato: "plano", tamanho: 32 },
+  m27c: { formato: "curvo", tamanho: 27 },
+  m34: { formato: "ultrawide_curvo", tamanho: 34 },
+  m34f: { formato: "ultrawide_plano", tamanho: 34 },
+  m49: { formato: "superwide_curvo", tamanho: 49 },
+} as const satisfies Record<string, { formato: MonitorFormat; tamanho: number }>;
 
-function product(id: string, modelo: string, params_3d = {}): PublicProduct {
-  return { id, categoria: "monitor", nome: id, marca: "Marca", specs: {}, modelo_3d_id: modelo, params_3d };
-}
+type MonitorName = keyof typeof MONITORS;
 
-const PRODUCTS: PublicProduct[] = [
-  ...MANUAL,
-  product("m27", "monitor_27_flat"),
-  product("m27-alto", "monitor_27_flat", { escala: { y: 1.1 } }),
-  product("m27c", "monitor_27_curved"),
-  product("m34", "monitor_ultrawide_curved"),
-  product("m34f", "monitor_ultrawide_flat"),
-  product("m49", "monitor_superwide_curved"),
-];
-const lookup = (id: string) => PRODUCTS.find((entry) => entry.id === id);
-const WEBCAM = "webcam-preta";
+/** A webcam é o único extra das cenas: o índice 0 e a chave da 1ª webcam. */
+const WEBCAM_KEY = "extra-webcam-1";
 
-function monitor(id: string, orientacao: MonitorOrientation = "paisagem", suporte?: MonitorStand): SceneItem {
-  return { slot: "monitor", produto_id: id, orientacao, ...(suporte ? { suporte } : {}) };
+function monitor(name: MonitorName, orientacao: MonitorOrientation = "paisagem", suporte?: MonitorStand): SceneItem {
+  return { slot: "monitor", ...MONITORS[name], orientacao, ...(suporte ? { suporte } : {}) };
 }
 
 function sceneWith(itens: SceneItem[], extra: Partial<Scene> = {}, desk: DeskModelId = "desk_120"): Scene {
@@ -80,7 +73,7 @@ const withBar = (itens: SceneItem[], cor?: string, extra: Partial<Scene> = {}) =
   sceneWith(itens, { ...extra, barra_luz: cor === undefined ? {} : { cor } });
 
 function assemble(scene: Scene) {
-  return assembleScene(scene, lookup, MANIFEST);
+  return assembleScene(scene, MANIFEST);
 }
 
 function itemOf(scene: Scene, key: string): AssembledItem | undefined {
@@ -110,20 +103,11 @@ describe("barra de luz: schema e migração", () => {
     expect(badKey.ok ? "" : badKey.error).toMatch(/barra_luz/);
   });
 
-  it("v1 e v2 migram sem barra", () => {
-    const v2 = { ...sceneWith([monitor("m27")]), versao: 2 };
-    const parsed = parseScene(v2);
-    expect(parsed.ok && parsed.scene.barra_luz).toBeUndefined();
-    const v1 = { ...v2, versao: 1, itens: [{ slot: "monitor", produto_id: "m27" }] };
-    const parsedV1 = parseScene(v1);
-    expect(parsedV1.ok && "barra_luz" in parsedV1.scene).toBe(false);
-  });
-
   it("sem o campo, a montagem é a mesma de antes (nenhuma peça, luz ou poça nova)", () => {
-    const plain = assemble(sceneWith([monitor("m27"), { slot: "extra", produto_id: WEBCAM }]));
+    const plain = assemble(sceneWith([monitor("m27"), { slot: "extra", tipo: "webcam" }]));
     expect(plain.lightBar).toBeNull();
     expect(plain.items.some((item) => item.key === LIGHT_BAR_KEY)).toBe(false);
-    expect(plain.extras.find((entry) => entry.produtoId === WEBCAM)?.blocker).toBeNull();
+    expect(plain.extras.find((entry) => entry.index === 0)?.blocker).toBeNull();
   });
 });
 
@@ -147,13 +131,13 @@ describe("barra de luz: edição", () => {
     expect(() => edit.setLightBarColor(withBar([monitor("m27")]), "roxo")).toThrow("cor inválida");
   });
 
-  it("tirar o último monitor apaga a barra; tirar só o 2º ou trocar o produto a mantém", () => {
+  it("tirar o último monitor apaga a barra; tirar só o 2º ou trocar o formato a mantém", () => {
     const pair = withBar([monitor("m27"), monitor("m27")], "#ff00aa");
     expect(edit.removeMonitor(pair, 1).barra_luz).toEqual({ cor: "#ff00aa" });
     expect(edit.removeMonitor(pair, 0).barra_luz).toEqual({ cor: "#ff00aa" });
     expect("barra_luz" in edit.removeMonitor(edit.removeMonitor(pair, 1), 0)).toBe(false);
     expect("barra_luz" in edit.removeSlotItem(pair, "monitor")).toBe(false);
-    expect(edit.setMonitorProduct(pair, 0, "m34", "paisagem").barra_luz).toEqual({ cor: "#ff00aa" });
+    expect(edit.setMonitorFormat(pair, 0, "ultrawide_curvo").barra_luz).toEqual({ cor: "#ff00aa" });
   });
 
   it("o store liga, pinta e tira a barra junto com o último monitor", () => {
@@ -179,19 +163,16 @@ describe("barra de luz: cor e peça", () => {
     expect(lightBarColor(withBar([]))).toBeNull();
   });
 
-  it("a peça entra no cache, na lista (após o monitor) e no card só com a barra num monitor", () => {
+  it("a peça entra na lista (após o monitor) e no card só com a barra num monitor", () => {
     const scene = withBar([monitor("m27")], "#00ff88");
-    expect(lightBarProductIds(scene)).toEqual([LIGHT_BAR_PRODUCT_ID]);
-    expect(assemblyProductIds(scene)).toContain(LIGHT_BAR_PRODUCT_ID);
-    expect(lightBarProductIds(withBar([]))).toEqual([]);
-    const lines = buildPartsList(scene, lookup).find((group) => group.id === "monitor")?.lines ?? [];
+    const lines = buildPartsList(scene).find((group) => group.id === "monitor")?.lines ?? [];
     expect(lines.map((line) => line.key)).toEqual(["monitor", "monitor:barra_luz"]);
-    expect(lines[1]).toMatchObject({ status: "ready", name: expect.stringContaining("Barra de luz"), color: "#00ff88" });
-    expect(cardParts(scene, lookup).map((part) => part.label)).toContain("Barra de luz");
+    expect(lines[1]).toMatchObject({ name: expect.stringContaining("Barra de luz"), color: "#00ff88" });
+    expect(cardParts(scene).map((part) => part.label)).toContain("Barra de luz");
     for (const empty of [withBar([]), sceneWith([monitor("m27")])]) {
-      const keys = buildPartsList(empty, lookup).flatMap((group) => group.lines.map((line) => line.key));
+      const keys = buildPartsList(empty).flatMap((group) => group.lines.map((line) => line.key));
       expect(keys).not.toContain("monitor:barra_luz");
-      expect(cardParts(empty, lookup).map((part) => part.label)).not.toContain("Barra de luz");
+      expect(cardParts(empty).map((part) => part.label)).not.toContain("Barra de luz");
     }
   });
 });
@@ -206,7 +187,7 @@ describe("barra de luz: lugar no monitor 1", () => {
 
   it("no ponto de apoio do monitor 1, com y × escala y, em todos os monitores e mesas", () => {
     for (const desk of DESK_MODEL_IDS) {
-      for (const id of ["m27", "m27-alto", "m27c", "m34", "m34f", "m49"]) {
+      for (const id of ["m27", "m32", "m27c", "m34", "m34f", "m49"] as const) {
         const scene = withBar([monitor(id)]);
         const placed = assemble({ ...scene, mesa: { ...scene.mesa, modelo: desk } });
         const screen = placed.items.find((item) => item.key === "monitor-0")!;
@@ -220,8 +201,10 @@ describe("barra de luz: lugar no monitor 1", () => {
         expect(bar.body.kind === "model" && bar.body.scale[0]).toBe(1);
       }
     }
-    const tall = itemOf(withBar([monitor("m27-alto")]), "monitor-0")!;
-    expect(monitorTopSupport(tall.body)[1]).toBeCloseTo(0.4657 * 1.1, 6);
+    const tall = itemOf(withBar([monitor("m32")]), "monitor-0")!;
+    const scaleY = monitorPiece(MONITORS.m32).params.escala?.y ?? Number.NaN;
+    expect(scaleY).toBeGreaterThan(1);
+    expect(monitorTopSupport(tall.body)[1]).toBeCloseTo(0.4657 * scaleY, 6);
   });
 
   it("em retrato fica no centro da borda de cima, mais curta; no braço, no monitor posado", () => {
@@ -254,18 +237,18 @@ describe("barra de luz: lugar no monitor 1", () => {
 });
 
 describe("barra de luz: webcam no topo do monitor", () => {
-  const webcamOf = (scene: Scene) => assemble(scene).items.find((item) => item.key === `extra-${WEBCAM}`);
-  const webcam = { slot: "extra", produto_id: WEBCAM } as const;
+  const webcamOf = (scene: Scene) => assemble(scene).items.find((item) => item.key === WEBCAM_KEY);
+  const webcam = { slot: "extra", tipo: "webcam" } as const;
 
   it("nos ultrawide e no superwide, a webcam vai para o lado da barra (|x| ≥ 0,27)", () => {
-    for (const id of ["m34", "m34f", "m49"]) {
+    for (const id of ["m34", "m34f", "m49"] as const) {
       const scene = withBar([monitor(id), webcam]);
       const screen = itemOf(scene, "monitor-0")!;
       expect(webcamShiftBesideBar(screen), id).toBeGreaterThanOrEqual(0.27);
       const cam = webcamOf(scene)!;
       expect(cam.position[0] - screen.position[0], id).toBeGreaterThanOrEqual(0.27 - 1e-9);
       expect(cam.position[1], id).toBeCloseTo(screen.position[1] + monitorTopSupport(screen.body)[1], 6);
-      expect(assemble(scene).extras.find((entry) => entry.produtoId === WEBCAM)?.blocker).toBeNull();
+      expect(assemble(scene).extras.find((entry) => entry.index === 0)?.blocker).toBeNull();
     }
   });
 
@@ -284,7 +267,7 @@ describe("barra de luz: webcam no topo do monitor", () => {
   it("num monitor mais estreito, a webcam fica guardada com o aviso; sem a barra, volta ao centro", () => {
     for (const scene of [withBar([monitor("m27"), webcam]), withBar([monitor("m27", "retrato"), webcam])]) {
       expect(webcamOf(scene)).toBeUndefined();
-      expect(assemble(scene).extras.find((entry) => entry.produtoId === WEBCAM)).toMatchObject({
+      expect(assemble(scene).extras.find((entry) => entry.index === 0)).toMatchObject({
         blocker: "barra_luz",
         encaixe: null,
       });
@@ -298,7 +281,7 @@ describe("barra de luz: webcam no topo do monitor", () => {
   });
 
   it("pôr a webcam com a barra num monitor estreito é recusado com o motivo", () => {
-    expect(() => addExtraWhereItFits(withBar([monitor("m27")]), lookup(WEBCAM)!, lookup, MANIFEST)).toThrow(
+    expect(() => addExtraWhereItFits(withBar([monitor("m27")]), { tipo: "webcam" }, MANIFEST)).toThrow(
       "A barra de luz ocupa o topo do monitor.",
     );
   });

@@ -1,20 +1,26 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
-import { productOfScene, sameBodyInPlace } from "@/components/scene/items/item-motion";
-import { groupProductNames } from "@/components/scene/markers";
+import { sameBodyInPlace } from "@/components/scene/items/item-motion";
+import { groupPieceNames } from "@/components/scene/markers";
 import { buildPartsList } from "@/lib/parts/parts-list";
+import { MONITOR_FORMAT_MODELS, type MonitorFormat } from "@/lib/pieces/options";
+import { monitorPiece } from "@/lib/pieces/resolve";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { DESK_ANCHORS, ROOM } from "./anchors";
 import { assembleScene, monitorsFit, shownMonitors, sizeOf, type AssembledItem } from "./assembly";
 import { MONITOR_GAP, monitorStandWidth } from "./assembly-monitors";
-import { MONITOR_ARM_PRODUCT_IDS } from "./monitor-arm";
 import { MONITOR_PANEL } from "./assembly-body";
 import { DESK_MODEL_IDS, type DeskModelId } from "./desks";
-import { addSecondMonitor, setDeskModel, setMonitorOrientation } from "./edit";
-import { allowsPortrait, portraitBlock } from "./monitors";
+import {
+  addSecondMonitor,
+  setDeskModel,
+  setMonitorFormat,
+  setMonitorOrientation,
+  setMonitorSize,
+} from "./edit";
+import { portraitBlock } from "./monitors";
 import { createEmptyScene, parseScene, type Scene, type SceneItem } from "./schema";
 import type { MonitorOrientation } from "./slots";
 
@@ -25,40 +31,26 @@ const MANIFEST: ModelManifest = (() => {
   return result.manifest;
 })();
 
-function monitorProduct(
-  id: string,
-  escala: { x?: number; y?: number } | undefined,
-  modelo = "monitor_27_flat",
-): PublicProduct {
-  return {
-    id,
-    categoria: "monitor",
-    nome: id,
-    marca: "Marca",
-    specs: {},
-    modelo_3d_id: modelo,
-    params_3d: escala ? { escala } : {},
-  } as unknown as PublicProduct;
-}
+/** Cada formato em cada tamanho que o editor oferece. */
+const MONITORS = {
+  m24: { formato: "plano", tamanho: 24 },
+  m27: { formato: "plano", tamanho: 27 },
+  m32: { formato: "plano", tamanho: 32 },
+  m24c: { formato: "curvo", tamanho: 24 },
+  m27c: { formato: "curvo", tamanho: 27 },
+  m32c: { formato: "curvo", tamanho: 32 },
+  m29f: { formato: "ultrawide_plano", tamanho: 29 },
+  m34f: { formato: "ultrawide_plano", tamanho: 34 },
+  m34c: { formato: "ultrawide_curvo", tamanho: 34 },
+  m38c: { formato: "ultrawide_curvo", tamanho: 38 },
+  m49s: { formato: "superwide_curvo", tamanho: 49 },
+} as const satisfies Readonly<Record<string, { formato: MonitorFormat; tamanho: number }>>;
+type MonitorName = keyof typeof MONITORS;
+const MONITOR_NAMES = Object.keys(MONITORS) as MonitorName[];
 
-const PRODUCTS = {
-  m24: monitorProduct("m24", { x: 0.89, y: 0.89 }),
-  m27: monitorProduct("m27", undefined),
-  m34: monitorProduct("m34", { x: 1.33, y: 0.99 }),
-  m43: monitorProduct("m43", { x: 1.59, y: 1.59 }),
-  m49: monitorProduct("m49", { x: 2 }),
-  // A família da T98: a escala vale sobre a tela nominal de cada modelo.
-  m27c: monitorProduct("m27c", undefined, "monitor_27_curved"),
-  m34f: monitorProduct("m34f", undefined, "monitor_ultrawide_flat"),
-  m34c: monitorProduct("m34c", undefined, "monitor_ultrawide_curved"),
-  m45c: monitorProduct("m45c", { x: 1.31, y: 1.31 }, "monitor_ultrawide_curved"),
-  m49s: monitorProduct("m49s", undefined, "monitor_superwide_curved"),
-};
-const lookup = (id: string) => Object.values(PRODUCTS).find((product) => product.id === id);
-
-const monitor = (produto_id: string, orientacao: MonitorOrientation = "paisagem"): SceneItem => ({
+const monitor = (name: MonitorName, orientacao: MonitorOrientation = "paisagem"): SceneItem => ({
   slot: "monitor",
-  produto_id,
+  ...MONITORS[name],
   orientacao,
 });
 
@@ -68,13 +60,23 @@ function sceneOn(desk: DeskModelId, ...itens: SceneItem[]): Scene {
 }
 
 function monitorsOf(scene: Scene, manifest: ModelManifest | null = MANIFEST): AssembledItem[] {
-  return assembleScene(scene, lookup, manifest).items.filter((item) => item.slot === "monitor");
+  return assembleScene(scene, manifest).items.filter((item) => item.slot === "monitor");
 }
 
 function edges(item: AssembledItem): { left: number; right: number } {
   const [width] = sizeOf(item.body);
   return { left: item.position[0] - width / 2, right: item.position[0] + width / 2 };
 }
+
+/** Meia largura do pé do monitor: a do modelo do formato, vezes a escala x. */
+function standHalf(name: MonitorName): number {
+  const piece = monitorPiece(MONITORS[name]);
+  return (monitorStandWidth(MONITOR_FORMAT_MODELS[MONITORS[name].formato]) * (piece.params.escala?.x ?? 1)) / 2;
+}
+
+/** Só o plano vai para retrato: os outros pedem paisagem. */
+const portraitOrNot = (name: MonitorName): MonitorOrientation =>
+  MONITORS[name].formato === "plano" ? "retrato" : "paisagem";
 
 describe("retrato", () => {
   it("o modelo gira só o painel: a largura no tampo é a altura do painel e a borda de baixo fica na mesma folga", () => {
@@ -98,50 +100,39 @@ describe("retrato", () => {
     });
   });
 
-  it("ultrawide não fica em retrato: uma cena vinda de fora desenha em paisagem", () => {
-    expect(allowsPortrait(PRODUCTS.m34)).toBe(false);
-    expect(allowsPortrait(PRODUCTS.m49)).toBe(false);
-    expect(allowsPortrait(PRODUCTS.m43)).toBe(true);
-    const [drawn] = monitorsOf(sceneOn("desk_120", monitor("m34", "retrato")));
-    expect(drawn?.body.kind === "model" && drawn.body.portrait).toBe(false);
+  it("pelo formato: só o plano vai para retrato; ultrawide, superwide e curvo não", () => {
+    expect(portraitBlock("plano")).toBeNull();
+    expect(portraitBlock("ultrawide_plano")).toBe("ultrawide");
+    expect(portraitBlock("ultrawide_curvo")).toBe("ultrawide");
+    expect(portraitBlock("superwide_curvo")).toBe("ultrawide");
+    expect(portraitBlock("curvo")).toBe("curvo");
   });
 
-  it("pelo modelo: só o 27\" plano vai para retrato; ultrawide, superwide e curvo não", () => {
-    expect(portraitBlock(PRODUCTS.m27)).toBeNull();
-    expect(portraitBlock(PRODUCTS.m34f)).toBe("ultrawide");
-    expect(portraitBlock(PRODUCTS.m34c)).toBe("ultrawide");
-    expect(portraitBlock(PRODUCTS.m49s)).toBe("ultrawide");
-    expect(portraitBlock(PRODUCTS.m27c)).toBe("curvo");
-    // Sem modelo da família, a regra antiga da razão da escala.
-    expect(portraitBlock({ modelo_3d_id: null, params_3d: { escala: { x: 2 } } })).toBe("ultrawide");
-    expect(portraitBlock({ modelo_3d_id: null, params_3d: {} })).toBeNull();
-  });
-
-  it.each([null, MANIFEST])("cena salva com o curvo em retrato abre em paisagem, sem erro (manifesto %#)", (manifest) => {
+  it("o schema recusa o retrato fora do plano; uma cena que chega assim mesmo desenha em paisagem", () => {
     const saved = parseScene(JSON.parse(JSON.stringify(sceneOn("desk_120", monitor("m27c", "retrato")))));
-    if (!saved.ok) throw new Error(saved.error);
-    const [drawn] = monitorsOf(saved.scene, manifest);
-    const [width] = drawn ? sizeOf(drawn.body) : [0];
-    expect(width).toBeCloseTo(0.617, 9);
-    expect(shownMonitors(saved.scene, lookup)[0]?.portrait).toBe(false);
+    expect(saved).toEqual({ ok: false, error: "itens[0].orientacao: só o monitor plano fica em retrato" });
+    for (const manifest of [null, MANIFEST]) {
+      const scene = sceneOn("desk_120", monitor("m34f", "retrato"));
+      const [drawn] = monitorsOf(scene, manifest);
+      expect(drawn?.body.kind === "model" && drawn.body.portrait).toBe(false);
+      expect(shownMonitors(scene)[0]?.portrait).toBe(false);
+    }
   });
 
-  it("virar retrato é troca para a animação, e cada monitor tem a própria peça", () => {
+  it("virar retrato é troca para a animação", () => {
     const landscape = sceneOn("desk_120", monitor("m27"), monitor("m24"));
     const portrait = setMonitorOrientation(landscape, 1, "retrato");
     const before = monitorsOf(landscape)[1];
     const after = monitorsOf(portrait)[1];
     if (!before || !after) throw new Error("sem o segundo monitor");
     expect(sameBodyInPlace(before, after)).toBe(false);
-    expect(productOfScene(landscape)(before)).toBe("m24");
-    expect(productOfScene(landscape)(monitorsOf(landscape)[0] as AssembledItem)).toBe("m27");
   });
 });
 
 describe("dois monitores lado a lado", () => {
   it("um 27\" em paisagem e um 24\" em retrato: o segundo à direita, com a folga, e o marcador no centro do conjunto", () => {
     const scene = sceneOn("desk_140", monitor("m27"), monitor("m24", "retrato"));
-    const assembled = assembleScene(scene, lookup, MANIFEST);
+    const assembled = assembleScene(scene, MANIFEST);
     const [first, second] = assembled.items.filter((item) => item.slot === "monitor");
     if (!first || !second) throw new Error("faltou monitor");
     expect(first.key).toBe("monitor-0");
@@ -154,7 +145,7 @@ describe("dois monitores lado a lado", () => {
 
   it.each(DESK_MODEL_IDS)("%s: dois em retrato cabem, centrados no encaixe", (desk) => {
     const scene = sceneOn(desk, monitor("m27", "retrato"), monitor("m27", "retrato"));
-    expect(monitorsFit(scene, lookup, MANIFEST)).toBe(true);
+    expect(monitorsFit(scene, MANIFEST)).toBe(true);
     const drawn = monitorsOf(scene);
     expect(drawn).toHaveLength(2);
     const [first, second] = drawn.map(edges);
@@ -162,16 +153,15 @@ describe("dois monitores lado a lado", () => {
   });
 
   it.each(DESK_MODEL_IDS)("%s: dois 49\" não cabem; só o principal aparece, com o pé no tampo e a tela fora da parede", (desk) => {
-    const scene = sceneOn(desk, monitor("m49"), monitor("m49"));
-    expect(monitorsFit(scene, lookup, MANIFEST)).toBe(false);
+    const scene = sceneOn(desk, monitor("m49s"), monitor("m49s"));
+    expect(monitorsFit(scene, MANIFEST)).toBe(false);
     const drawn = monitorsOf(scene);
     expect(drawn.map((item) => item.key)).toEqual(["monitor-0"]);
     const [only] = drawn;
     if (!only) throw new Error("sem monitor");
     const { top } = DESK_ANCHORS[desk];
-    const standHalf = (monitorStandWidth("monitor_27_flat") * 2) / 2;
-    expect(only.position[0] - standHalf).toBeGreaterThanOrEqual(top.minX - 1e-9);
-    expect(only.position[0] + standHalf).toBeLessThanOrEqual(top.maxX + 1e-9);
+    expect(only.position[0] - standHalf("m49s")).toBeGreaterThanOrEqual(top.minX - 1e-9);
+    expect(only.position[0] + standHalf("m49s")).toBeLessThanOrEqual(top.maxX + 1e-9);
     expect(edges(only).left).toBeGreaterThanOrEqual(ROOM.leftWallX);
   });
 
@@ -190,25 +180,23 @@ describe("dois monitores lado a lado", () => {
 
   it.each(DESK_MODEL_IDS)("%s: dois superwide (49\" 32:9) nunca cabem, com ou sem o manifesto", (desk) => {
     const scene = sceneOn(desk, monitor("m49s"), monitor("m49s"));
-    expect(monitorsFit(scene, lookup, MANIFEST)).toBe(false);
-    expect(monitorsFit(scene, lookup, null)).toBe(false);
+    expect(monitorsFit(scene, MANIFEST)).toBe(false);
+    expect(monitorsFit(scene, null)).toBe(false);
     expect(monitorsOf(scene).map((item) => item.key)).toEqual(["monitor-0"]);
   });
 
   it.each(DESK_MODEL_IDS)("%s: todo par que cabe tem os pés no tampo e as telas entre as paredes", (desk) => {
-    const ids = Object.keys(PRODUCTS);
-    for (const a of ids) {
-      for (const b of ids) {
-        for (const orientacao of ["paisagem", "retrato"] as const) {
+    for (const a of MONITOR_NAMES) {
+      for (const b of MONITOR_NAMES) {
+        for (const orientacao of ["paisagem", portraitOrNot(b)] as const) {
           const scene = sceneOn(desk, monitor(a), monitor(b, orientacao));
           const drawn = monitorsOf(scene);
-          expect(drawn).toHaveLength(monitorsFit(scene, lookup, MANIFEST) ? 2 : 1);
+          expect(drawn).toHaveLength(monitorsFit(scene, MANIFEST) ? 2 : 1);
           const { top } = DESK_ANCHORS[desk];
           for (const item of drawn) {
-            const product = lookup(item.key === "monitor-0" ? a : b);
-            const standHalf = (monitorStandWidth(product?.modelo_3d_id) * (product?.params_3d.escala?.x ?? 1)) / 2;
-            expect(item.position[0] - standHalf).toBeGreaterThanOrEqual(top.minX - 1e-9);
-            expect(item.position[0] + standHalf).toBeLessThanOrEqual(top.maxX + 1e-9);
+            const half = standHalf(item.key === "monitor-0" ? a : b);
+            expect(item.position[0] - half).toBeGreaterThanOrEqual(top.minX - 1e-9);
+            expect(item.position[0] + half).toBeLessThanOrEqual(top.maxX + 1e-9);
             expect(edges(item).left).toBeGreaterThanOrEqual(ROOM.leftWallX - 1e-9);
           }
         }
@@ -217,12 +205,11 @@ describe("dois monitores lado a lado", () => {
   });
 
   it.each(DESK_MODEL_IDS)("%s: sem o manifesto (servidor), as caixas decidem e põem igual ao modelo", (desk) => {
-    const ids = Object.keys(PRODUCTS);
-    for (const a of ids) {
-      for (const b of ids) {
-        for (const orientacao of ["paisagem", "retrato"] as const) {
+    for (const a of MONITOR_NAMES) {
+      for (const b of MONITOR_NAMES) {
+        for (const orientacao of ["paisagem", portraitOrNot(a)] as const) {
           const scene = sceneOn(desk, monitor(a, orientacao), monitor(b));
-          expect(monitorsFit(scene, lookup, null)).toBe(monitorsFit(scene, lookup, MANIFEST));
+          expect(monitorsFit(scene, null)).toBe(monitorsFit(scene, MANIFEST));
           const xs = (manifest: ModelManifest | null) => monitorsOf(scene, manifest).map((item) => item.position);
           expect(xs(null)).toEqual(xs(MANIFEST));
         }
@@ -230,103 +217,102 @@ describe("dois monitores lado a lado", () => {
     }
   });
 
-  it("o painel confere a edição antes: dois 43\" não cabem na desk_140, com um em retrato cabem", () => {
-    const one = sceneOn("desk_140", monitor("m43"));
-    expect(monitorsFit(addSecondMonitor(one), lookup, MANIFEST)).toBe(false);
-    const portrait = sceneOn("desk_140", monitor("m43"), monitor("m43", "retrato"));
-    expect(monitorsFit(portrait, lookup, MANIFEST)).toBe(true);
-    expect(monitorsFit(setMonitorOrientation(portrait, 1, "paisagem"), lookup, MANIFEST)).toBe(false);
+  it('o painel confere a edição antes: dois ultrawides de 38" não cabem na desk_120; com o segundo plano em retrato, cabem', () => {
+    const one = sceneOn("desk_120", monitor("m38c"));
+    const pair = addSecondMonitor(one);
+    expect(monitorsFit(pair, MANIFEST)).toBe(false);
+    const mixed = setMonitorOrientation(setMonitorSize(setMonitorFormat(pair, 1, "plano"), 1, 32), 1, "retrato");
+    expect(monitorsFit(mixed, MANIFEST)).toBe(true);
+    expect(monitorsFit(setMonitorOrientation(mixed, 1, "paisagem"), MANIFEST)).toBe(true);
+    expect(monitorsFit(setDeskModel(pair, "desk_140"), MANIFEST)).toBe(true);
   });
 });
 
 /** As linhas de monitor da lista de peças: nome com a nota e quantidade. */
-function monitorListLines(scene: Scene): (readonly [string, number] | null)[] {
-  const lines = buildPartsList(scene, lookup).find((group) => group.id === "monitor")?.lines ?? [];
-  return lines.map((line) => (line.status === "ready" ? ([line.name, line.quantity] as const) : null));
+function monitorListLines(scene: Scene): (readonly [string, number])[] {
+  const lines = buildPartsList(scene).find((group) => group.id === "monitor")?.lines ?? [];
+  return lines.map((line) => [line.name, line.quantity] as const);
 }
 
-describe("o par que não cabe na mesa", () => {
-  it("troca de mesa: dois 43\" cabem na desk_160; na desk_140 o segundo sai da cena, da lista do 2×, do card e do marcador", () => {
-    const wide = sceneOn("desk_160", monitor("m43"), monitor("m43"));
-    expect(monitorsOf(wide)).toHaveLength(2);
-    expect(shownMonitors(wide, lookup).map((entry) => entry.shown)).toEqual([true, true]);
-    expect(monitorListLines(wide)).toEqual([["Marca m43", 2]]);
+const UW38 = 'Monitor ultrawide curvo de 38" preto';
 
-    const narrow = setDeskModel(wide, "desk_140");
+describe("o par que não cabe na mesa", () => {
+  it('troca de mesa: dois ultrawides de 38" cabem na desk_140; na desk_120 o segundo sai da cena, da lista do 2×, do card e do marcador', () => {
+    const wide = sceneOn("desk_140", monitor("m38c"), monitor("m38c"));
+    expect(monitorsOf(wide)).toHaveLength(2);
+    expect(shownMonitors(wide).map((entry) => entry.shown)).toEqual([true, true]);
+    expect(monitorListLines(wide)).toEqual([[UW38, 2]]);
+
+    const narrow = setDeskModel(wide, "desk_120");
     expect(narrow.itens.filter((item) => item.slot === "monitor")).toHaveLength(2);
     expect(monitorsOf(narrow).map((item) => item.key)).toEqual(["monitor-0"]);
-    expect(shownMonitors(narrow, lookup).map((entry) => entry.shown)).toEqual([true, false]);
+    expect(shownMonitors(narrow).map((entry) => entry.shown)).toEqual([true, false]);
     expect(monitorListLines(narrow)).toEqual([
-      ["Marca m43", 1],
-      ["Marca m43 (não coube na mesa)", 1],
+      [UW38, 1],
+      [`${UW38} (não coube na mesa)`, 1],
     ]);
-    expect(cardParts(narrow, lookup).map((part) => part.name)).toEqual(["Marca m43"]);
-    expect(groupProductNames("monitor", narrow, lookup)).toEqual(["Marca m43"]);
+    expect(cardParts(narrow).map((part) => part.name)).toEqual([UW38]);
+    expect(groupPieceNames("monitor", narrow)).toEqual([UW38]);
   });
 
-  it("link da versão 1 com 2× 49\": a cena desenha um, e lista, card e marcador contam um", () => {
-    const empty = createEmptyScene();
-    const result = parseScene({
-      ...empty,
-      versao: 1,
-      mesa: { ...empty.mesa, modelo: "desk_160" },
-      itens: [{ slot: "monitor", produto_id: "m49", quantidade: 2 }],
-    });
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    const scene = result.scene;
+  it('dois superwides de 49": a cena desenha um, e lista, card e marcador contam um', () => {
+    const scene = sceneOn("desk_160", monitor("m49s"), monitor("m49s"));
+    const name = 'Monitor superwide curvo de 49" preto';
     expect(monitorsOf(scene)).toHaveLength(1);
-    expect(shownMonitors(scene, lookup).map((entry) => entry.shown)).toEqual([true, false]);
+    expect(shownMonitors(scene).map((entry) => entry.shown)).toEqual([true, false]);
     expect(monitorListLines(scene)).toEqual([
-      ["Marca m49", 1],
-      ["Marca m49 (não coube na mesa)", 1],
+      [name, 1],
+      [`${name} (não coube na mesa)`, 1],
     ]);
-    expect(cardParts(scene, lookup).map((part) => part.name)).toEqual(["Marca m49"]);
-    expect(groupProductNames("monitor", scene, lookup)).toEqual(["Marca m49"]);
+    expect(cardParts(scene).map((part) => part.name)).toEqual([name]);
+    expect(groupPieceNames("monitor", scene)).toEqual([name]);
   });
 });
+
+const M27 = 'Monitor plano de 27" preto';
+const M24 = 'Monitor plano de 24" preto';
 
 describe("lista de peças e card", () => {
   it("dois iguais viram 2×; diferentes ficam um por linha, com o retrato marcado", () => {
     const same = sceneOn("desk_120", monitor("m27"), monitor("m27"));
-    expect(buildPartsList(same, lookup).find((group) => group.id === "monitor")?.lines).toMatchObject([
-      { status: "ready", quantity: 2 },
-    ]);
-    expect(cardParts(same, lookup).map((part) => part.name)).toEqual(["2× Marca m27"]);
+    expect(monitorListLines(same)).toEqual([[M27, 2]]);
+    expect(cardParts(same).map((part) => part.name)).toEqual([`2× ${M27}`]);
     const mixed = sceneOn("desk_120", monitor("m27"), monitor("m24", "retrato"));
-    const lines = buildPartsList(mixed, lookup).find((group) => group.id === "monitor")?.lines ?? [];
-    expect(lines.map((line) => (line.status === "ready" ? [line.name, line.quantity] : null))).toEqual([
-      ["Marca m27", 1],
-      ["Marca m24 (retrato)", 1],
+    expect(monitorListLines(mixed)).toEqual([
+      [M27, 1],
+      [`${M24} (retrato)`, 1],
     ]);
-    expect(cardParts(mixed, lookup).map((part) => part.name)).toEqual(["Marca m27", "Marca m24"]);
+    expect(cardParts(mixed).map((part) => part.name)).toEqual([M27, M24]);
   });
 
-  it("a mesma peça em paisagem e em retrato: duas linhas na lista, 2× no card e no marcador", () => {
+  it("o mesmo monitor em paisagem e em retrato: duas linhas na lista, 2× no card e no marcador", () => {
     const scene = sceneOn("desk_120", monitor("m24"), monitor("m24", "retrato"));
     expect(monitorListLines(scene)).toEqual([
-      ["Marca m24", 1],
-      ["Marca m24 (retrato)", 1],
+      [M24, 1],
+      [`${M24} (retrato)`, 1],
     ]);
-    expect(cardParts(scene, lookup).map((part) => part.name)).toEqual(["2× Marca m24"]);
-    expect(groupProductNames("monitor", scene, lookup)).toEqual(["2× Marca m24"]);
+    expect(cardParts(scene).map((part) => part.name)).toEqual([`2× ${M24}`]);
+    expect(groupPieceNames("monitor", scene)).toEqual([`2× ${M24}`]);
   });
 
-  it("ultrawide pedindo retrato (cena vinda de fora) aparece em paisagem também na lista", () => {
-    const scene = sceneOn("desk_120", monitor("m34", "retrato"));
-    expect(monitorListLines(scene)).toEqual([["Marca m34", 1]]);
-    const pair = sceneOn("desk_160", monitor("m27"), monitor("m27", "retrato"));
-    expect(monitorListLines(pair)).toEqual([
-      ["Marca m27", 1],
-      ["Marca m27 (retrato)", 1],
+  it("outra cor é outro monitor: uma linha para cada", () => {
+    const scene = sceneOn("desk_120", monitor("m27"), { ...monitor("m27"), cor: "#f1f1f1" } as SceneItem);
+    expect(monitorListLines(scene)).toEqual([
+      [M27, 1],
+      ['Monitor plano de 27" branco', 1],
     ]);
+  });
+
+  it("ultrawide pedindo retrato (cena que não passou pelo schema) aparece em paisagem também na lista", () => {
+    const scene = sceneOn("desk_120", monitor("m34f", "retrato"));
+    expect(monitorListLines(scene)).toEqual([['Monitor ultrawide plano de 34" preto', 1]]);
   });
 });
 
 describe("papel de parede nas telas (T88)", () => {
-  const dressed = (produto_id: string, orientacao: MonitorOrientation, papel_de_parede: "floresta" | "galaxia", suporte?: "braco"): SceneItem => ({
+  const dressed = (name: MonitorName, orientacao: MonitorOrientation, papel_de_parede: "floresta" | "galaxia", suporte?: "braco"): SceneItem => ({
     slot: "monitor",
-    produto_id,
+    ...MONITORS[name],
     orientacao,
     papel_de_parede,
     ...(suporte ? { suporte } : {}),
@@ -347,10 +333,8 @@ describe("papel de parede nas telas (T88)", () => {
   });
 
   it("no braço e na caixa genérica: o braço mantém o papel; a caixa fica sem ele", () => {
-    const arm = monitorProduct(MONITOR_ARM_PRODUCT_IDS.single, undefined, "monitor_arm_single");
-    const withArm = (id: string) => (id === arm.id ? { ...arm, categoria: "monitor_arm" } as PublicProduct : lookup(id));
     const armedScene = sceneOn("desk_l", dressed("m27", "retrato", "floresta", "braco"));
-    const [armed] = assembleScene(armedScene, withArm, MANIFEST).items.filter((item) => item.slot === "monitor");
+    const [armed] = monitorsOf(armedScene);
     expect(armed?.body.kind === "model" && armed.body.parts.part_stand).toBe(false);
     expect(armed?.body).toMatchObject({ portrait: true, wallpaper: { theme: "floresta" } });
 

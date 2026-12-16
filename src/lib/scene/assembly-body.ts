@@ -1,5 +1,5 @@
-import type { PublicProduct } from "@/lib/catalog/api";
-import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
+import { CATEGORIES, type CategoryId } from "@/lib/pieces/categories";
+import type { Piece } from "@/lib/pieces/resolve";
 import { accessoryBoxOf, ACCESSORY_BOXES, centerAndSize } from "@/lib/models/accessory-models";
 import { SCALE_MAX, SCALE_MIN } from "@/lib/models/contract";
 import type { ModelEntry, ModelManifest } from "@/lib/models/manifest";
@@ -14,12 +14,9 @@ import {
 } from "@/lib/models/params";
 import { resolveModel, scaleOnBase } from "@/lib/models/substitute";
 import type { SlotAnchor, Vec3 } from "./anchors";
-import type { Scene, SceneItem } from "./schema";
+import type { ItemOf, Scene, SceneItem } from "./schema";
 import type { DeskmatPatternSpec } from "./deskmat-pattern";
 import type { MonitorWallpaper, SlotId } from "./slots";
-
-/** Peça já carregada pelo id; `undefined` enquanto não chega do catálogo. */
-export type ProductLookup = (produtoId: string) => PublicProduct | undefined;
 
 /** Caixa genérica no lugar de uma peça sem modelo. */
 export interface BoxBody {
@@ -105,16 +102,13 @@ export interface AssembledItem {
   body: ItemBody;
 }
 
-/** Categorias com algo a desenhar; as outras peças do PC só ficam na lista. */
-export type DrawnCategory = Exclude<CategoryId, "cpu" | "ram" | "storage" | "psu">;
-
-export type ItemOf<S extends SceneItem["slot"]> = Extract<SceneItem, { slot: S }>;
+export type { ItemOf } from "./schema";
 
 /**
  * Caixa genérica de cada categoria, nas medidas aproximadas do modelo-base
- * (a escala do catálogo vale sobre elas, como nos modelos).
+ * (a escala da peça vale sobre elas, como nos modelos).
  */
-const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
+const BOX_SIZES: Readonly<Record<CategoryId, Vec3>> = {
   pc_case: [0.21, 0.45, 0.45],
   gpu: [0.3, 0.041, 0.12],
   monitor: [0.615, 0.466, 0.06],
@@ -158,7 +152,7 @@ const BOX_SIZES: Readonly<Record<DrawnCategory, Vec3>> = {
  * microfone tem a origem no grampo, na borda de trás, e o braço vai para a
  * frente; a webcam, no topo do monitor, e desce atrás dele.
  */
-const BOX_CENTERS: Partial<Readonly<Record<DrawnCategory, Vec3>>> = {
+const BOX_CENTERS: Partial<Readonly<Record<CategoryId, Vec3>>> = {
   // O eixo da barra de luz, acima e um pouco à frente do ponto de apoio (STYLE_KIT).
   monitor_light_bar: [0, 0.021, 0.0105],
   mic_arm: centerAndSize(ACCESSORY_BOXES.mic_arm).center,
@@ -175,13 +169,13 @@ const BOX_CENTERS: Partial<Readonly<Record<DrawnCategory, Vec3>>> = {
 export const MONITOR_PANEL = { height: 0.3607, lift: 0.105 } as const;
 
 /** Medidas da caixa da categoria sem escala, para a peça que ainda não existe. */
-export function boxSizeOf(categoria: DrawnCategory): Vec3 {
+export function boxSizeOf(categoria: CategoryId): Vec3 {
   return BOX_SIZES[categoria];
 }
 
 /**
  * Caixa do monitor sem escala: a largura e a altura do modelo da família
- * (a escala do catálogo vale sobre a tela nominal dele), para a caixa decidir
+ * (a escala da peça vale sobre a tela nominal dele), para a caixa decidir
  * igual ao modelo; sem modelo da família, a da categoria.
  */
 export function monitorBoxSize(modelId: string | null | undefined): Vec3 {
@@ -205,7 +199,7 @@ function caseBoxSize(modelId: string | null | undefined): Vec3 {
  * família, e os acessórios nas do modelo deles (`ACCESSORY_BOXES`): a caixa
  * decide igual ao modelo, com ou sem o manifesto.
  */
-function baseBoxSize(categoria: DrawnCategory, modelId: string | null): Vec3 {
+function baseBoxSize(categoria: CategoryId, modelId: string | null): Vec3 {
   if (categoria === "monitor") return monitorBoxSize(modelId);
   if (categoria === "pc_case") return caseBoxSize(modelId);
   const accessory = accessoryBoxOf(modelId);
@@ -213,7 +207,7 @@ function baseBoxSize(categoria: DrawnCategory, modelId: string | null): Vec3 {
 }
 
 /** Centro da caixa sem escala fora do meio da base: o do acessório, senão o da categoria (`BOX_CENTERS`). */
-function baseBoxCenter(categoria: DrawnCategory, modelId: string | null): Vec3 | undefined {
+function baseBoxCenter(categoria: CategoryId, modelId: string | null): Vec3 | undefined {
   const accessory = accessoryBoxOf(modelId);
   return accessory ? centerAndSize(accessory).center : BOX_CENTERS[categoria];
 }
@@ -282,16 +276,6 @@ export function findItem<S extends SceneItem["slot"]>(
   return scene.itens.find((item): item is ItemOf<S> => item.slot === slot);
 }
 
-/** A peça, se carregada e da categoria esperada. */
-export function productOf(
-  lookup: ProductLookup,
-  produtoId: string,
-  categoria: DrawnCategory,
-): PublicProduct | undefined {
-  const product = lookup(produtoId);
-  return product?.categoria === categoria ? product : undefined;
-}
-
 /**
  * Modelo do manifesto, se existir e for da mesma categoria da peça; sem ele,
  * o modelo-base que o substitui (um `keyboard_60` vira o `keyboard_full`
@@ -301,7 +285,7 @@ export function productOf(
  * em `params.cor`.
  */
 export function resolveBody(
-  categoria: DrawnCategory,
+  categoria: CategoryId,
   modelId: string | null,
   params: ModelParams,
   manifest: ModelManifest | null,
@@ -327,11 +311,11 @@ export function resolveBody(
 
 /**
  * Caixa da categoria (nas medidas `base`, com o centro em `offCenter` ou no
- * meio da base), na cor da categoria, com a escala do catálogo em todos os
+ * meio da base), na cor da categoria, com a escala da peça em todos os
  * eixos (sem `scale_axes`, não há eixo proibido).
  */
 function genericBox(
-  categoria: DrawnCategory,
+  categoria: CategoryId,
   base: Vec3,
   escala: ModelParams["escala"],
   offCenter: Vec3 | undefined,
@@ -358,9 +342,9 @@ function clampScale(value: number | undefined): number {
   return Math.min(SCALE_MAX, Math.max(SCALE_MIN, value));
 }
 
-/** A cor escolhida na cena manda sobre a do catálogo. */
-export function withColor(params: ModelParams, cor: string | undefined): ModelParams {
-  return cor === undefined ? params : { ...params, cor };
+/** O corpo de uma peça resolvida pelas opções da cena (`pieces/resolve.ts`). */
+export function pieceBody(piece: Piece, manifest: ModelManifest | null): ItemBody {
+  return resolveBody(piece.categoria, piece.modelId, piece.params, manifest);
 }
 
 export function placed(

@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import type { Vec3 } from "./anchors";
 import { assembleScene, sizeOf, type AssembledItem } from "./assembly";
@@ -16,32 +15,10 @@ const MANIFEST: ModelManifest = (() => {
   return result.manifest;
 })();
 
-function product(id: string, categoria: string, modelo: string): PublicProduct {
-  return {
-    id,
-    categoria,
-    nome: id,
-    marca: "Marca",
-    specs: {},
-    modelo_3d_id: modelo,
-    params_3d: {},
-  } as unknown as PublicProduct;
-}
-
-const PRODUCTS = [
-  product("gabinete", "pc_case", "pc_case_mid"),
-  product("m27", "monitor", "monitor_27_flat"),
-  product("cadeira", "chair", "chair_gaming"),
-  product("teclado", "keyboard", "keyboard_full"),
-  product("planta", "plant", "plant_small"),
-  product("luminaria", "lamp", "lamp_desk"),
-];
-const lookup = (id: string) => PRODUCTS.find((entry) => entry.id === id);
-
 function itemsOn(desk: DeskModelId, itens: SceneItem[]): readonly AssembledItem[] {
   const empty = createEmptyScene();
   const scene: Scene = { ...empty, mesa: { ...empty.mesa, modelo: desk }, itens };
-  return assembleScene(scene, lookup, MANIFEST).items;
+  return assembleScene(scene, MANIFEST).items;
 }
 
 function expectBox(box: SubjectBox | undefined, min: Vec3, max: Vec3) {
@@ -71,10 +48,11 @@ describe("framingBoxes: a mesa", () => {
 });
 
 describe("framingBoxes: as peças", () => {
-  const pc: SceneItem = { slot: "pc", produto_id: "gabinete", config: {} };
+  const pc: SceneItem = { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 3 } };
   const monitor = (orientacao: "paisagem" | "retrato"): SceneItem => ({
     slot: "monitor",
-    produto_id: "m27",
+    formato: "plano",
+    tamanho: 27,
     orientacao,
   });
 
@@ -83,9 +61,9 @@ describe("framingBoxes: as peças", () => {
       pc,
       monitor("paisagem"),
       monitor("paisagem"),
-      { slot: "cadeira", produto_id: "cadeira" },
-      { slot: "teclado", produto_id: "teclado" },
-      { slot: "extra", produto_id: "planta" },
+      { slot: "cadeira", tipo: "gamer" },
+      { slot: "teclado", formato: "full" },
+      { slot: "extra", tipo: "planta" },
     ]);
     expect(items.map((item) => item.slot)).toEqual(
       expect.arrayContaining(["pc", "monitor", "monitor", "cadeira", "teclado", "extra"]),
@@ -94,7 +72,7 @@ describe("framingBoxes: as peças", () => {
   });
 
   it("a cadeira girada para a mesa ocupa a caixa do modelo em volta do encaixe", () => {
-    const items = itemsOn("desk_120", [{ slot: "cadeira", produto_id: "cadeira" }]);
+    const items = itemsOn("desk_120", [{ slot: "cadeira", tipo: "gamer" }]);
     const [, chair] = framingBoxes(items, "desk_120");
     const [width, height, depth] = sizeOf(items[0]!.body);
     const [x, , z] = items[0]!.position;

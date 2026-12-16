@@ -1,48 +1,60 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORIES, CATEGORY_IDS } from "../catalog/categories";
+import { EXTRA_CATEGORY_IDS } from "../pieces/categories";
+import { EXTRA_TYPE_INFO, EXTRA_TYPES, MONITOR_FORMATS, MONITOR_SIZES } from "../pieces/options";
 import {
   addExtra,
-  addPcStorage,
+  addSecondMonitor,
+  addSlotItem,
+  defaultItem,
   EXTRA_PLACEMENTS,
+  extraRule,
+  extraSurface,
   extraSurfaceOf,
-  setExtraSurface,
   followRoomLightWithHexPanel,
   followRoomLightWithStrips,
-  resetWallShelfColor,
-  setHexPanel,
-  setHexPanelColor,
-  setWallShelf,
-  setWallShelfColor,
-  placementOf,
   removeExtra,
-  removePcStorage,
+  removeMonitor,
   removeRoomLight,
   removeSlotItem,
+  resetWallShelfColor,
   SceneEditError,
+  setCaseFans,
+  setCaseSide,
+  setCaseSize,
+  setCaseStyle,
+  setChairType,
   setDeskColor,
+  setDeskmatSize,
   setDeskModel,
   setDrawerSide,
   setExtraColor,
+  setExtraSurface,
+  setExtraVariant,
+  setGpu,
+  setGpuColor,
+  setGpuFans,
+  setHexPanel,
+  setHexPanelColor,
+  setKeyboardFormat,
   setLedStrip,
   setLedStripColor,
-  addSecondMonitor,
-  removeMonitor,
+  setMonitorColor,
+  setMonitorFormat,
   setMonitorOrientation,
-  setMonitorProduct,
+  setMonitorSize,
   setMonitorStand,
   setMonitorWallpaper,
-  setDeskmatSize,
-  setPcPart,
   setPcPosition,
   setPcRgb,
   setRoomLightColor,
   setRoomLightIntensity,
   setSlotColor,
-  setSlotItem,
   setWallColor,
+  setWallShelf,
+  setWallShelfColor,
 } from "./edit";
 import type { DeskModelId } from "./desks";
-import { createEmptyScene, DEFAULT_ROOM_LIGHT_INTENSITY, parseScene, type Scene } from "./schema";
+import { createEmptyScene, DEFAULT_ROOM_LIGHT_INTENSITY, parseScene, type Scene, type SceneItem } from "./schema";
 import { SLOT_IDS, SLOTS } from "./slots";
 
 /** Congela a cena inteira: qualquer mutação lança erro em módulo ESM. */
@@ -67,247 +79,416 @@ function sceneWith(itens: Scene["itens"]): Scene {
   return frozen({ ...createEmptyScene(), itens });
 }
 
-const extraIds = (scene: Scene) =>
-  scene.itens.filter((item) => item.slot === "extra").map((item) => item.produto_id);
+/** Os extras da cena como "tipo" ou "tipo:variante", na ordem. */
+const extraTypes = (scene: Scene) =>
+  scene.itens.flatMap((item) => (item.slot === "extra" ? [item.variante ? `${item.tipo}:${item.variante}` : item.tipo] : []));
 
-describe("mapa de categorias", () => {
-  it("cada categoria de extra tem superfície, e só elas (a fita de LED, escondida, entra pelo painel da cena)", () => {
-    const extras = CATEGORY_IDS.filter((id) => CATEGORIES[id].slot === "extra" && CATEGORIES[id].hidden !== true);
-    expect(Object.keys(EXTRA_PLACEMENTS).sort()).toEqual([...extras].sort());
+/** Um monitor plano nas polegadas e na orientação. */
+const plano = (tamanho: 24 | 27 | 32, orientacao: "paisagem" | "retrato" = "paisagem") =>
+  ({ slot: "monitor", formato: "plano", tamanho, orientacao }) as const;
+
+describe("regras de lugar dos extras", () => {
+  it("cada categoria de extra tem a regra dela, e só elas", () => {
+    expect(Object.keys(EXTRA_PLACEMENTS).sort()).toEqual([...EXTRA_CATEGORY_IDS].sort());
   });
 
-  it("diz onde cada categoria entra na cena", () => {
-    expect(placementOf("pc_case")).toEqual({ kind: "slot", slot: "pc" });
-    expect(placementOf("monitor")).toEqual({ kind: "slot", slot: "monitor" });
-    expect(placementOf("keyboard")).toEqual({ kind: "slot", slot: "teclado" });
-    expect(placementOf("mouse")).toEqual({ kind: "slot", slot: "mouse" });
-    expect(placementOf("deskmat")).toEqual({ kind: "slot", slot: "tapete" });
-    expect(placementOf("chair")).toEqual({ kind: "slot", slot: "cadeira" });
-    expect(placementOf("gpu")).toEqual({ kind: "pc_config", key: "gpu" });
-    expect(placementOf("storage")).toEqual({ kind: "pc_config", key: "armazenamento" });
-    expect(placementOf("lamp")).toEqual({ kind: "extra", superficie: "mesa" });
-    expect(placementOf("headset")).toEqual({ kind: "extra", superficie: "mesa" });
-    expect(placementOf("plant")).toEqual({ kind: "extra", superficie: "chao" });
-    expect(placementOf("poster")).toEqual({ kind: "extra", superficie: "parede" });
+  it("cada tipo de extra, em cada variante, tem a padrão entre as permitidas", () => {
+    for (const tipo of EXTRA_TYPES) {
+      for (const { id } of EXTRA_TYPE_INFO[tipo].variants) {
+        const rule = extraRule({ tipo, variante: id });
+        expect(rule.permitidas, `${tipo} ${id}`).toContain(rule.padrao);
+      }
+    }
+  });
+
+  it("diz onde cada extra entra sem escolha", () => {
+    expect(extraRule({ tipo: "luminaria" }).padrao).toBe("mesa");
+    expect(extraRule({ tipo: "headset" }).padrao).toBe("mesa");
+    expect(extraRule({ tipo: "planta" }).padrao).toBe("chao");
+    expect(extraRule({ tipo: "poster" }).padrao).toBe("parede");
+    expect(extraRule({ tipo: "planta", variante: "cacto" })).toMatchObject({ padrao: "mesa", permitidas: ["mesa", "prateleira"] });
+    expect(extraRule({ tipo: "planta", variante: "pendente" })).toMatchObject({ padrao: "prateleira", permitidas: ["prateleira"] });
+  });
+
+  it("sem o campo (ou com um que a regra não aceita), vale a padrão", () => {
+    expect(extraSurfaceOf("plant", undefined)).toBe("chao");
+    expect(extraSurfaceOf("plant", "mesa")).toBe("mesa");
+    expect(extraSurfaceOf("poster", "mesa")).toBe("parede");
+    expect(extraSurface({ tipo: "planta", variante: "pendente", superficie: "chao" })).toBe("prateleira");
   });
 });
 
 describe("item de um slot", () => {
-  it("adiciona um item novo com os padrões do schema", () => {
+  it("\"Adicionar\" põe a peça padrão de cada slot, e a cena segue válida", () => {
     let scene = frozen(createEmptyScene());
-    scene = setSlotItem(scene, "pc", "gabinete-a");
-    scene = setSlotItem(scene, "monitor", "monitor-a");
-    scene = setSlotItem(scene, "teclado", "teclado-a");
+    for (const slot of ["pc", "monitor", "teclado", "mouse", "tapete", "cadeira"] as const) {
+      scene = addSlotItem(scene, slot);
+    }
     expect(expectValid(scene).itens).toEqual([
-      { slot: "pc", produto_id: "gabinete-a", config: {} },
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-      { slot: "teclado", produto_id: "teclado-a" },
+      { slot: "pc", tamanho: "medio" },
+      plano(27),
+      { slot: "teclado", formato: "full" },
+      { slot: "mouse" },
+      { slot: "tapete", tamanho: "90x40" },
+      { slot: "cadeira", tipo: "gamer" },
     ]);
   });
 
-  it("substitui no lugar e apaga a cor escolhida antes", () => {
-    const scene = sceneWith([
-      { slot: "mouse", produto_id: "mouse-a", cor: "#ff0000" },
-      { slot: "cadeira", produto_id: "cadeira-a" },
-    ]);
-    expect(expectValid(setSlotItem(scene, "mouse", "mouse-b")).itens).toEqual([
-      { slot: "mouse", produto_id: "mouse-b" },
-      { slot: "cadeira", produto_id: "cadeira-a" },
-    ]);
-  });
-
-  it("no PC troca o gabinete, mantém as peças e apaga a cor", () => {
-    const scene = sceneWith([
-      {
-        slot: "pc",
-        produto_id: "gabinete-a",
-        config: { gpu: "rtx", armazenamento: ["ssd"], cor: "#ffffff" },
-      },
-    ]);
-    expect(expectValid(setSlotItem(scene, "pc", "gabinete-b")).itens).toEqual([
-      { slot: "pc", produto_id: "gabinete-b", config: { gpu: "rtx", armazenamento: ["ssd"] } },
-    ]);
-  });
-
-  it("no monitor mantém a orientação", () => {
-    const scene = sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }]);
-    expect(setSlotItem(scene, "monitor", "monitor-b").itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-b", orientacao: "paisagem" },
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-    ]);
-  });
-
-  it("o mesmo produto de novo mantém a cena e a cor", () => {
-    const scene = sceneWith([{ slot: "teclado", produto_id: "teclado-a", cor: "#00ff00" }]);
-    expect(setSlotItem(scene, "teclado", "teclado-a")).toBe(scene);
+  it("com o slot ocupado, \"Adicionar\" não muda nada (nem a cor)", () => {
+    const scene = sceneWith([{ slot: "teclado", formato: "60", cor: "#00ff00" }]);
+    expect(addSlotItem(scene, "teclado")).toBe(scene);
   });
 
   it("remove o item do slot; remover o que não existe não muda nada", () => {
-    const scene = sceneWith([
-      { slot: "teclado", produto_id: "teclado-a" },
-      { slot: "mouse", produto_id: "mouse-a" },
-    ]);
-    expect(expectValid(removeSlotItem(scene, "teclado")).itens).toEqual([
-      { slot: "mouse", produto_id: "mouse-a" },
-    ]);
+    const scene = sceneWith([{ slot: "teclado", formato: "tkl" }, { slot: "mouse" }]);
+    expect(expectValid(removeSlotItem(scene, "teclado")).itens).toEqual([{ slot: "mouse" }]);
     expect(removeSlotItem(scene, "cadeira")).toBe(scene);
   });
 
-  it("recusa id fora do formato", () => {
-    const scene = frozen(createEmptyScene());
-    expect(() => setSlotItem(scene, "pc", "Gabinete A")).toThrow(SceneEditError);
-    expect(() => setSlotItem(scene, "pc", "")).toThrow(SceneEditError);
+  it("os dois monitores saem juntos pelo slot", () => {
+    const scene = sceneWith([plano(27), plano(24, "retrato"), { slot: "mouse" }]);
+    expect(expectValid(removeSlotItem(scene, "monitor")).itens).toEqual([{ slot: "mouse" }]);
+  });
+
+  it("o item padrão de cada slot passa no schema", () => {
+    for (const slot of ["pc", "monitor", "teclado", "mouse", "tapete", "cadeira"] as const) {
+      expectValid(sceneWith([defaultItem(slot)]));
+    }
   });
 });
 
-describe("tapete (mousepad ou desk mat)", () => {
-  const MAT = "desk-mat-90x40-preto";
+describe("gabinete", () => {
+  const pc = (fields: Partial<Extract<SceneItem, { slot: "pc" }>> = {}): Scene =>
+    sceneWith([{ slot: "pc", tamanho: "medio", ...fields }]);
+  const pcOf = (scene: Scene) => scene.itens.find((item) => item.slot === "pc");
 
-  it("entra como item opcional e sai com removeSlotItem", () => {
-    const scene = sceneWith([{ slot: "teclado", produto_id: "teclado-a" }]);
-    const withMat = expectValid(setSlotItem(scene, "tapete", MAT));
-    expect(withMat.itens).toEqual([
-      { slot: "teclado", produto_id: "teclado-a" },
-      { slot: "tapete", produto_id: MAT },
-    ]);
-    expect(expectValid(removeSlotItem(withMat, "tapete")).itens).toEqual(scene.itens);
+  it("o estilo da torre média; o clássico tira o campo", () => {
+    const glass = expectValid(setCaseStyle(pc(), "vidro"));
+    expect(pcOf(glass)).toEqual({ slot: "pc", tamanho: "medio", estilo: "vidro" });
+    expect(pcOf(expectValid(setCaseStyle(glass, "classico")))).toEqual({ slot: "pc", tamanho: "medio" });
+    expect(setCaseStyle(glass, "vidro")).toBe(glass);
+    const plain = pc();
+    expect(setCaseStyle(plain, "classico")).toBe(plain);
   });
 
-  it("aceita cor própria e volta à do produto com null", () => {
-    const scene = sceneWith([{ slot: "tapete", produto_id: MAT }]);
-    const colored = expectValid(setSlotColor(scene, "tapete", "#C0392B"));
-    expect(colored.itens).toEqual([{ slot: "tapete", produto_id: MAT, cor: "#c0392b" }]);
-    expect(setSlotColor(colored, "tapete", null).itens).toEqual(scene.itens);
+  it("fora da torre média, o estilo não existe e sai ao trocar o tamanho", () => {
+    expect(() => setCaseStyle(pc({ tamanho: "mini" }), "vidro")).toThrow("o estilo só existe na torre média");
+    const scene = pc({ estilo: "madeira", cor: "#8b5a2b", rgb: "#ff3d3d" });
+    expect(pcOf(expectValid(setCaseSize(scene, "compacto")))).toEqual({
+      slot: "pc",
+      tamanho: "compacto",
+      cor: "#8b5a2b",
+      rgb: "#ff3d3d",
+    });
+    expect(setCaseSize(scene, "medio")).toBe(scene);
   });
 
-  it("trocar o tamanho mantém a cor escolhida; trocar pela busca a apaga", () => {
-    const scene = sceneWith([{ slot: "tapete", produto_id: MAT, cor: "#c0392b" }]);
-    expect(expectValid(setDeskmatSize(scene, "desk-mat-120x60-preto")).itens).toEqual([
-      { slot: "tapete", produto_id: "desk-mat-120x60-preto", cor: "#c0392b" },
-    ]);
-    expect(setSlotItem(scene, "tapete", "desk-mat-120x60-preto").itens).toEqual([
-      { slot: "tapete", produto_id: "desk-mat-120x60-preto" },
-    ]);
+  it("a lateral: fechada grava o campo, vidro o tira; o panorâmico só tem vidro", () => {
+    const closed = expectValid(setCaseSide(pc(), "fechada"));
+    expect(pcOf(closed)).toEqual({ slot: "pc", tamanho: "medio", lateral: "fechada" });
+    expect(pcOf(setCaseSide(closed, "vidro"))).toEqual({ slot: "pc", tamanho: "medio" });
+    expect(setCaseSide(closed, "fechada")).toBe(closed);
+    const panoramic = pc({ estilo: "panoramico" });
+    expect(setCaseSide(panoramic, "vidro")).toBe(panoramic);
+    expect(() => setCaseSide(panoramic, "fechada")).toThrow("o panorâmico só tem a lateral de vidro");
+    // Ir para o panorâmico com a lateral fechada: a lateral sai.
+    expect(pcOf(expectValid(setCaseStyle(closed, "panoramico")))).toEqual({ slot: "pc", tamanho: "medio", estilo: "panoramico" });
   });
 
-  it("o mesmo tamanho não muda nada; sem tapete ou com id inválido, recusa", () => {
-    const scene = sceneWith([{ slot: "tapete", produto_id: MAT }]);
-    expect(setDeskmatSize(scene, MAT)).toBe(scene);
-    expect(() => setDeskmatSize(sceneWith([]), MAT)).toThrow(SceneEditError);
-    expect(() => setDeskmatSize(scene, "Desk Mat")).toThrow(SceneEditError);
+  it("as ventoinhas da frente: 0 a 3, a padrão (3) tira o campo; só nos gabinetes que as mostram", () => {
+    const glass = pc({ estilo: "vidro" });
+    const one = expectValid(setCaseFans(glass, 1));
+    expect(pcOf(one)).toEqual({ slot: "pc", tamanho: "medio", estilo: "vidro", ventoinhas: 1 });
+    expect(pcOf(setCaseFans(one, 3))).toEqual({ slot: "pc", tamanho: "medio", estilo: "vidro" });
+    expect(setCaseFans(glass, 3)).toBe(glass);
+    expect(pcOf(expectValid(setCaseFans(pc({ tamanho: "grande" }), 0)))).toEqual({ slot: "pc", tamanho: "grande", ventoinhas: 0 });
+    expect(() => setCaseFans(pc(), 2)).toThrow("este gabinete não tem ventoinhas à mostra");
+    expect(() => setCaseFans(glass, 4 as never)).toThrow(SceneEditError);
+    // Para um gabinete sem ventoinhas à mostra, a escolha sai.
+    expect(pcOf(expectValid(setCaseStyle(one, "malha")))).toEqual({ slot: "pc", tamanho: "medio", estilo: "malha" });
+  });
+
+  it("sem gabinete, as opções dele pedem o gabinete; valores fora da lista são recusados", () => {
+    const empty = sceneWith([]);
+    for (const run of [
+      () => setCaseSize(empty, "mini"),
+      () => setCaseStyle(empty, "vidro"),
+      () => setCaseSide(empty, "fechada"),
+      () => setCaseFans(empty, 2),
+      () => setGpu(empty, true),
+    ]) {
+      expect(run).toThrow("ponha o gabinete antes de configurar o PC");
+    }
+    expect(() => setCaseSize(pc(), "enorme" as never)).toThrow(SceneEditError);
+    expect(() => setCaseStyle(pc(), "neon" as never)).toThrow(SceneEditError);
+    expect(() => setCaseSide(pc(), "aberta" as never)).toThrow(SceneEditError);
   });
 });
 
-describe("extras por superfície", () => {
-  it("acrescenta os extras na ordem, sem trocar o da mesma superfície", () => {
-    let scene = frozen(createEmptyScene());
-    scene = addExtra(scene, { id: "luminaria", categoria: "lamp" });
-    scene = addExtra(scene, { id: "headset", categoria: "headset" });
-    scene = addExtra(scene, { id: "planta", categoria: "plant" });
-    scene = addExtra(scene, { id: "poster", categoria: "poster" });
-    expect(extraIds(expectValid(scene))).toEqual(["luminaria", "headset", "planta", "poster"]);
+describe("placa de vídeo", () => {
+  const pc = sceneWith([{ slot: "pc", tamanho: "medio", cor: "#ffffff" }]);
+  const gpuOf = (scene: Scene) => {
+    const item = scene.itens.find((candidate) => candidate.slot === "pc");
+    return item?.slot === "pc" ? item.placa_de_video : undefined;
+  };
+
+  it("põe a placa com 3 ventoinhas, troca para 2, pinta e tira (a cor vai junto)", () => {
+    const on = expectValid(setGpu(pc, true));
+    expect(gpuOf(on)).toEqual({ ventoinhas: 3 });
+    const two = expectValid(setGpuFans(on, 2));
+    expect(gpuOf(two)).toEqual({ ventoinhas: 2 });
+    const white = expectValid(setGpuColor(two, "#FFFFFF"));
+    expect(gpuOf(white)).toEqual({ ventoinhas: 2, cor: "#ffffff" });
+    expect(gpuOf(setGpuColor(white, null))).toEqual({ ventoinhas: 2 });
+    expect(expectValid(setGpu(white, false))).toEqual(pc);
   });
 
-  it("grava a superfície só quando não é a padrão da categoria", () => {
+  it("repetir o estado devolve a mesma cena", () => {
+    expect(setGpu(pc, false)).toBe(pc);
+    const on = frozen(setGpu(pc, true));
+    expect(setGpu(on, true)).toBe(on);
+    expect(setGpuFans(on, 3)).toBe(on);
+    expect(setGpuColor(on, null)).toBe(on);
+  });
+
+  it("sem placa, as opções dela pedem a placa; valores fora da lista são recusados", () => {
+    expect(() => setGpuFans(pc, 2)).toThrow("o PC está sem placa de vídeo: ponha a placa antes");
+    expect(() => setGpuColor(pc, "#ffffff")).toThrow(SceneEditError);
+    const on = setGpu(pc, true);
+    expect(() => setGpuFans(on, 1 as never)).toThrow(SceneEditError);
+    expect(() => setGpuColor(on, "branco")).toThrow(SceneEditError);
+    expect(() => setGpu(pc, "sim" as never)).toThrow(SceneEditError);
+  });
+
+  it("trocar o tamanho ou o estilo do gabinete mantém a placa", () => {
+    const on = setGpu(pc, true);
+    expect(gpuOf(setCaseSize(on, "compacto"))).toEqual({ ventoinhas: 3 });
+    expect(gpuOf(setCaseStyle(on, "panoramico"))).toEqual({ ventoinhas: 3 });
+  });
+});
+
+describe("monitores", () => {
+  const one = sceneWith([plano(27, "retrato")]);
+
+  it("o segundo entra logo depois do principal, como cópia em paisagem (formato, polegadas e cor)", () => {
+    const scene = sceneWith([{ ...plano(32, "retrato"), cor: "#ffffff" }, { slot: "mouse" }]);
+    const two = expectValid(addSecondMonitor(scene));
+    expect(two.itens).toEqual([
+      { ...plano(32, "retrato"), cor: "#ffffff" },
+      { ...plano(32), cor: "#ffffff" },
+      { slot: "mouse" },
+    ]);
+    expect(addSecondMonitor(two)).toBe(two);
+    expect(() => addSecondMonitor(frozen(createEmptyScene()))).toThrow(SceneEditError);
+  });
+
+  it("o formato: as polegadas ficam se o formato novo as tem; senão, as padrão dele", () => {
+    const curved = expectValid(setMonitorFormat(sceneWith([plano(32)]), 0, "curvo"));
+    expect(curved.itens).toEqual([{ slot: "monitor", formato: "curvo", tamanho: 32, orientacao: "paisagem" }]);
+    const wide = expectValid(setMonitorFormat(curved, 0, "ultrawide_curvo"));
+    expect(wide.itens).toEqual([{ slot: "monitor", formato: "ultrawide_curvo", tamanho: 34, orientacao: "paisagem" }]);
+    expect(setMonitorFormat(wide, 0, "ultrawide_curvo")).toBe(wide);
+  });
+
+  it("fora do plano, o retrato volta para paisagem; o plano guarda o retrato", () => {
+    for (const formato of MONITOR_FORMATS.filter((candidate) => candidate !== "plano")) {
+      const next = expectValid(setMonitorFormat(one, 0, formato));
+      expect(next.itens[0]).toMatchObject({ formato, orientacao: "paisagem" });
+      expect(() => setMonitorOrientation(next, 0, "retrato")).toThrow("só o monitor plano fica em retrato");
+    }
+    expect(expectValid(setMonitorSize(one, 0, 24)).itens).toEqual([plano(24, "retrato")]);
+  });
+
+  it("sem monitor, o formato põe o principal nas polegadas padrão; o segundo precisa existir", () => {
+    const empty = frozen(createEmptyScene());
+    expect(expectValid(setMonitorFormat(empty, 0, "superwide_curvo")).itens).toEqual([
+      { slot: "monitor", formato: "superwide_curvo", tamanho: 49, orientacao: "paisagem" },
+    ]);
+    expect(() => setMonitorFormat(empty, 1, "plano")).toThrow("adicione o segundo monitor antes de escolher o formato dele");
+    expect(() => setMonitorFormat(one, 0, "oval" as never)).toThrow(SceneEditError);
+  });
+
+  it("as polegadas: só as do formato; as mesmas devolvem a mesma cena", () => {
+    for (const formato of MONITOR_FORMATS) {
+      const scene = frozen(setMonitorFormat(sceneWith([]), 0, formato));
+      for (const tamanho of MONITOR_SIZES[formato]) {
+        expectValid(setMonitorSize(scene, 0, tamanho));
+      }
+    }
+    expect(setMonitorSize(one, 0, 27)).toBe(one);
+    expect(() => setMonitorSize(one, 0, 34)).toThrow("tamanho inválido para o monitor plano: use 24, 27, 32 polegadas");
+    expect(() => setMonitorSize(sceneWith([]), 0, 27)).toThrow("escolha o monitor antes do tamanho");
+  });
+
+  it("a cor de cada monitor; null volta à padrão", () => {
+    const two = frozen(addSecondMonitor(sceneWith([plano(27)])));
+    const white = expectValid(setMonitorColor(two, 1, "#FFFFFF"));
+    expect(white.itens).toEqual([plano(27), { ...plano(27), cor: "#ffffff" }]);
+    expect(setMonitorColor(white, 1, null).itens).toEqual(two.itens);
+    expect(setMonitorColor(two, 0, null)).toBe(two);
+    expect(() => setMonitorColor(one, 1, "#ffffff")).toThrow("escolha o monitor antes da cor");
+    expect(() => setMonitorColor(one, 0, "branco")).toThrow(SceneEditError);
+  });
+
+  it("muda a orientação de um monitor só", () => {
+    const two = expectValid(addSecondMonitor(one));
+    const next = expectValid(setMonitorOrientation(two, 1, "retrato"));
+    expect(next.itens).toEqual([plano(27, "retrato"), plano(27, "retrato")]);
+    expect(setMonitorOrientation(next, 1, "retrato")).toBe(next);
+    expect(() => setMonitorOrientation(next, 0, "deitado" as never)).toThrow(SceneEditError);
+    expect(() => setMonitorOrientation(one, 1, "retrato")).toThrow(SceneEditError);
+  });
+
+  it("remove um monitor; sem o principal, o segundo passa a ser o principal", () => {
+    const two = expectValid(setMonitorSize(expectValid(addSecondMonitor(one)), 1, 24));
+    expect(expectValid(removeMonitor(two, 1)).itens).toEqual(one.itens);
+    expect(expectValid(removeMonitor(two, 0)).itens).toEqual([plano(24)]);
+    expect(removeMonitor(one, 1)).toBe(one);
+  });
+});
+
+describe("teclado, tapete e cadeira", () => {
+  it("o formato do teclado mantém a cor e o apoio de pulso", () => {
+    const scene = sceneWith([{ slot: "teclado", formato: "full", cor: "#7b2cbf", apoio_pulso: {} }]);
+    expect(expectValid(setKeyboardFormat(scene, "65")).itens).toEqual([
+      { slot: "teclado", formato: "65", cor: "#7b2cbf", apoio_pulso: {} },
+    ]);
+    expect(setKeyboardFormat(scene, "full")).toBe(scene);
+    expect(() => setKeyboardFormat(sceneWith([]), "65")).toThrow("ponha um teclado antes do formato");
+    expect(() => setKeyboardFormat(scene, "50" as never)).toThrow(SceneEditError);
+  });
+
+  it("o tamanho do tapete mantém a cor e o desenho", () => {
+    const scene = sceneWith([{ slot: "tapete", tamanho: "90x40", cor: "#c0392b", desenho: "lua_estrelas" }]);
+    expect(expectValid(setDeskmatSize(scene, "120x60")).itens).toEqual([
+      { slot: "tapete", tamanho: "120x60", cor: "#c0392b", desenho: "lua_estrelas" },
+    ]);
+    expect(setDeskmatSize(scene, "90x40")).toBe(scene);
+    expect(() => setDeskmatSize(sceneWith([]), "25x21")).toThrow("ponha um mousepad ou desk mat antes do tamanho");
+    expect(() => setDeskmatSize(scene, "200x100" as never)).toThrow(SceneEditError);
+  });
+
+  it("o tipo da cadeira mantém a cor", () => {
+    const scene = sceneWith([{ slot: "cadeira", tipo: "gamer", cor: "#d62828" }]);
+    expect(expectValid(setChairType(scene, "ergonomica")).itens).toEqual([
+      { slot: "cadeira", tipo: "ergonomica", cor: "#d62828" },
+    ]);
+    expect(setChairType(scene, "gamer")).toBe(scene);
+    expect(() => setChairType(sceneWith([]), "gamer")).toThrow("ponha uma cadeira antes do tipo");
+    expect(() => setChairType(scene, "banco" as never)).toThrow(SceneEditError);
+  });
+});
+
+describe("extras", () => {
+  it("acrescenta os extras na ordem, sem trocar o da mesma superfície; o mesmo tipo pode repetir", () => {
     let scene = frozen(createEmptyScene());
-    scene = addExtra(scene, { id: "luminaria", categoria: "lamp" }, "mesa");
-    scene = addExtra(scene, { id: "planta", categoria: "plant" }, "prateleira");
-    const extras = expectValid(scene).itens.filter((item) => item.slot === "extra");
-    expect(extras).toEqual([
-      { slot: "extra", produto_id: "luminaria" },
-      { slot: "extra", produto_id: "planta", superficie: "prateleira" },
+    scene = addExtra(scene, { tipo: "luminaria" });
+    scene = addExtra(scene, { tipo: "headset" });
+    scene = addExtra(scene, { tipo: "planta" });
+    scene = addExtra(scene, { tipo: "poster" });
+    scene = addExtra(scene, { tipo: "luminaria", variante: "cogumelo" });
+    expect(extraTypes(expectValid(scene))).toEqual(["luminaria", "headset", "planta", "poster", "luminaria:cogumelo"]);
+  });
+
+  it("grava a superfície e a variante só quando não são as padrão", () => {
+    let scene = frozen(createEmptyScene());
+    scene = addExtra(scene, { tipo: "luminaria", variante: "articulada" }, "mesa");
+    scene = addExtra(scene, { tipo: "planta" }, "prateleira");
+    scene = addExtra(scene, { tipo: "poster", variante: "a2" });
+    expect(expectValid(scene).itens).toEqual([
+      { slot: "extra", tipo: "luminaria" },
+      { slot: "extra", tipo: "planta", superficie: "prateleira" },
+      { slot: "extra", tipo: "poster", variante: "a2" },
     ]);
   });
 
-  it("recusa superfície que a categoria não aceita", () => {
+  it("recusa superfície que o extra não aceita, tipo desconhecido e variante de outro tipo", () => {
     const scene = frozen(createEmptyScene());
-    expect(() => addExtra(scene, { id: "poster", categoria: "poster" }, "mesa")).toThrow(SceneEditError);
-    expect(() => addExtra(scene, { id: "luminaria", categoria: "lamp" }, "chao")).toThrow(SceneEditError);
-  });
-
-  it("o mesmo extra de novo não muda nada, nem a ordem nem a cor", () => {
-    const scene = frozen(
-      sceneWith([{ slot: "extra", produto_id: "luminaria", cor: "#123456" }, { slot: "extra", produto_id: "planta" }]),
-    );
-    expect(addExtra(scene, { id: "luminaria", categoria: "lamp" })).toBe(scene);
+    expect(() => addExtra(scene, { tipo: "poster" }, "mesa")).toThrow(SceneEditError);
+    expect(() => addExtra(scene, { tipo: "luminaria" }, "chao")).toThrow(SceneEditError);
+    expect(() => addExtra(scene, { tipo: "vaso" as never })).toThrow("tipo de extra inválido");
+    expect(() => addExtra(scene, { tipo: "luminaria", variante: "a2" })).toThrow('variante inválida para o extra "luminaria"');
+    expect(() => addExtra(scene, { tipo: "headset", variante: "padrao" })).toThrow(SceneEditError);
   });
 
   it("até 12 extras; o 13º é recusado sem mudar a cena", () => {
     let scene = frozen(createEmptyScene());
     for (let index = 0; index < SLOTS.extra.maxItems; index += 1) {
-      scene = addExtra(scene, { id: `extra-${index}`, categoria: "headset" });
+      scene = addExtra(scene, { tipo: "headset" });
     }
-    expect(extraIds(expectValid(scene))).toHaveLength(12);
-    expect(() => addExtra(scene, { id: "mais-um", categoria: "lamp" })).toThrow(/12 extras/);
+    expect(extraTypes(expectValid(scene))).toHaveLength(12);
+    expect(() => addExtra(scene, { tipo: "luminaria" })).toThrow(/12 extras/);
   });
 
-  it("recusa categoria que não é extra", () => {
-    const scene = frozen(createEmptyScene());
-    expect(() => addExtra(scene, { id: "rtx", categoria: "gpu" })).toThrow(SceneEditError);
+  it("troca a variante pelo índice e mantém a cor; a padrão tira o campo", () => {
+    const scene = sceneWith([{ slot: "extra", tipo: "poster", cor: "#ffffff" }, { slot: "extra", tipo: "planta" }]);
+    const a2 = expectValid(setExtraVariant(scene, 0, "a2"));
+    expect(a2.itens[0]).toEqual({ slot: "extra", tipo: "poster", variante: "a2", cor: "#ffffff" });
+    expect(setExtraVariant(a2, 0, "a2")).toBe(a2);
+    expect(expectValid(setExtraVariant(a2, 0, "a3")).itens[0]).toEqual({ slot: "extra", tipo: "poster", cor: "#ffffff" });
+    expect(() => setExtraVariant(scene, 0, "pequena")).toThrow(SceneEditError);
+    expect(() => setExtraVariant(sceneWith([{ slot: "extra", tipo: "headset" }]), 0, "padrao")).toThrow(
+      'o extra "headset" não tem variante',
+    );
+    expect(() => setExtraVariant(scene, 5, "a2")).toThrow(SceneEditError);
+  });
+
+  it("a variante nova leva o extra para a superfície padrão dela, se a atual não serve", () => {
+    const onFloor = sceneWith([{ slot: "extra", tipo: "planta" }]);
+    expect(expectValid(setExtraVariant(onFloor, 0, "pendente")).itens[0]).toEqual({ slot: "extra", tipo: "planta", variante: "pendente" });
+    const onShelf = sceneWith([{ slot: "extra", tipo: "planta", superficie: "prateleira" }]);
+    expect(expectValid(setExtraVariant(onShelf, 0, "cacto")).itens[0]).toEqual({
+      slot: "extra",
+      tipo: "planta",
+      variante: "cacto",
+      superficie: "prateleira",
+    });
   });
 
   it("leva o extra para outra superfície, no mesmo lugar da lista; a padrão tira o campo", () => {
-    const scene = frozen(sceneWith([{ slot: "extra", produto_id: "planta" }, { slot: "extra", produto_id: "luminaria" }]));
-    const moved = expectValid(setExtraSurface(scene, "planta", "plant", "prateleira"));
-    expect(moved.itens[0]).toEqual({ slot: "extra", produto_id: "planta", superficie: "prateleira" });
-    expect(setExtraSurface(moved, "planta", "plant", "prateleira")).toBe(moved);
-    expect(expectValid(setExtraSurface(moved, "planta", "plant", "chao")).itens[0]).toEqual({
-      slot: "extra",
-      produto_id: "planta",
-    });
-    expect(() => setExtraSurface(scene, "planta", "plant", "parede")).toThrow(SceneEditError);
-    expect(() => setExtraSurface(scene, "sumiu", "plant", "mesa")).toThrow(SceneEditError);
+    const scene = sceneWith([{ slot: "extra", tipo: "planta" }, { slot: "extra", tipo: "luminaria" }]);
+    const moved = expectValid(setExtraSurface(scene, 0, "prateleira"));
+    expect(moved.itens[0]).toEqual({ slot: "extra", tipo: "planta", superficie: "prateleira" });
+    expect(setExtraSurface(moved, 0, "prateleira")).toBe(moved);
+    expect(expectValid(setExtraSurface(moved, 0, "chao")).itens[0]).toEqual({ slot: "extra", tipo: "planta" });
+    expect(() => setExtraSurface(scene, 0, "parede")).toThrow(SceneEditError);
+    expect(() => setExtraSurface(scene, 2, "mesa")).toThrow(SceneEditError);
   });
 
-  it("sem o campo (ou com um que a categoria não aceita), vale a padrão da categoria", () => {
-    expect(extraSurfaceOf("plant", undefined)).toBe("chao");
-    expect(extraSurfaceOf("plant", "mesa")).toBe("mesa");
-    expect(extraSurfaceOf("poster", "mesa")).toBe("parede");
-  });
-
-  it("remove o extra pelo id", () => {
-    const scene = sceneWith([
-      { slot: "extra", produto_id: "luminaria" },
-      { slot: "extra", produto_id: "planta" },
-    ]);
-    expect(extraIds(expectValid(removeExtra(scene, "luminaria")))).toEqual(["planta"]);
-    expect(removeExtra(scene, "poster")).toBe(scene);
+  it("remove o extra pelo índice; fora da lista, não muda nada", () => {
+    const scene = sceneWith([{ slot: "extra", tipo: "luminaria" }, { slot: "extra", tipo: "planta" }]);
+    expect(extraTypes(expectValid(removeExtra(scene, 0)))).toEqual(["planta"]);
+    expect(removeExtra(scene, 2)).toBe(scene);
+    expect(removeExtra(scene, -1)).toBe(scene);
   });
 });
 
 describe("cores", () => {
   const scene = sceneWith([
-    { slot: "pc", produto_id: "gabinete-a", config: { gpu: "rtx" } },
-    { slot: "teclado", produto_id: "teclado-a" },
-    { slot: "extra", produto_id: "luminaria" },
+    { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 3 } },
+    { slot: "teclado", formato: "tkl" },
+    { slot: "extra", tipo: "luminaria" },
   ]);
 
   it("pinta o item do slot e normaliza para minúsculas", () => {
     const next = expectValid(setSlotColor(scene, "teclado", "#AABBCC"));
-    expect(next.itens[1]).toEqual({ slot: "teclado", produto_id: "teclado-a", cor: "#aabbcc" });
+    expect(next.itens[1]).toEqual({ slot: "teclado", formato: "tkl", cor: "#aabbcc" });
   });
 
-  it("no PC a cor vai para o config, sem perder as peças", () => {
+  it("no PC a cor é a do gabinete, sem mexer na placa", () => {
     const next = expectValid(setSlotColor(scene, "pc", "#ffffff"));
-    expect(next.itens[0]).toEqual({
-      slot: "pc",
-      produto_id: "gabinete-a",
-      config: { gpu: "rtx", cor: "#ffffff" },
-    });
+    expect(next.itens[0]).toEqual({ slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 3 }, cor: "#ffffff" });
     expect(expectValid(setSlotColor(next, "pc", null)).itens[0]).toEqual(scene.itens[0]);
   });
 
-  it("null volta à cor do produto", () => {
-    const pintada = setSlotColor(scene, "teclado", "#123456");
-    expect(expectValid(setSlotColor(pintada, "teclado", null)).itens[1]).toEqual({
-      slot: "teclado",
-      produto_id: "teclado-a",
-    });
+  it("null volta à cor padrão da peça", () => {
+    const painted = setSlotColor(scene, "teclado", "#123456");
+    expect(expectValid(setSlotColor(painted, "teclado", null)).itens[1]).toEqual({ slot: "teclado", formato: "tkl" });
   });
 
-  it("pinta um extra pelo id", () => {
-    const next = expectValid(setExtraColor(scene, "luminaria", "#00ff00"));
-    expect(next.itens[2]).toEqual({ slot: "extra", produto_id: "luminaria", cor: "#00ff00" });
+  it("pinta um extra pelo índice", () => {
+    const next = expectValid(setExtraColor(scene, 0, "#00ff00"));
+    expect(next.itens[2]).toEqual({ slot: "extra", tipo: "luminaria", cor: "#00ff00" });
   });
 
   it("parede e mesa", () => {
@@ -330,147 +511,25 @@ describe("cores", () => {
   });
 
   it("repetir a cor atual devolve a mesma cena", () => {
-    let pintada = setExtraColor(scene, "luminaria", "#00ff00");
-    pintada = setSlotColor(pintada, "pc", "#ffffff");
-    pintada = setSlotColor(pintada, "teclado", "#aabbcc");
-    pintada = frozen(setDeskColor(setWallColor(pintada, "#101010"), "#202020"));
-    expect(setWallColor(pintada, "#101010")).toBe(pintada);
-    expect(setDeskColor(pintada, "#202020")).toBe(pintada);
-    expect(setSlotColor(pintada, "teclado", "#AABBCC")).toBe(pintada);
-    expect(setSlotColor(pintada, "pc", "#FFFFFF")).toBe(pintada);
-    expect(setExtraColor(pintada, "luminaria", "#00ff00")).toBe(pintada);
+    let painted = setExtraColor(scene, 0, "#00ff00");
+    painted = setSlotColor(painted, "pc", "#ffffff");
+    painted = setSlotColor(painted, "teclado", "#aabbcc");
+    painted = frozen(setDeskColor(setWallColor(painted, "#101010"), "#202020"));
+    expect(setWallColor(painted, "#101010")).toBe(painted);
+    expect(setDeskColor(painted, "#202020")).toBe(painted);
+    expect(setSlotColor(painted, "teclado", "#AABBCC")).toBe(painted);
+    expect(setSlotColor(painted, "pc", "#FFFFFF")).toBe(painted);
+    expect(setExtraColor(painted, 0, "#00ff00")).toBe(painted);
     expect(setSlotColor(scene, "teclado", null)).toBe(scene);
     expect(setSlotColor(scene, "pc", null)).toBe(scene);
-    expect(setExtraColor(scene, "luminaria", null)).toBe(scene);
+    expect(setExtraColor(scene, 0, null)).toBe(scene);
   });
 
   it("recusa cor fora do formato e item que não está na cena", () => {
     expect(() => setSlotColor(scene, "teclado", "red")).toThrow(SceneEditError);
     expect(() => setWallColor(scene, "#fff")).toThrow(SceneEditError);
     expect(() => setSlotColor(scene, "mouse", "#000000")).toThrow(SceneEditError);
-    expect(() => setExtraColor(scene, "planta", "#000000")).toThrow(SceneEditError);
-  });
-});
-
-describe("monitores", () => {
-  const one = sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" }]);
-  const paisagem = (produto_id: string) => ({ slot: "monitor", produto_id, orientacao: "paisagem" }) as const;
-
-  it("adiciona o segundo logo depois do principal, como cópia em paisagem", () => {
-    const scene = sceneWith([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" },
-      { slot: "mouse", produto_id: "mouse-a" },
-    ]);
-    const two = expectValid(addSecondMonitor(scene));
-    expect(two.itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" },
-      paisagem("monitor-a"),
-      { slot: "mouse", produto_id: "mouse-a" },
-    ]);
-    expect(addSecondMonitor(two)).toBe(two);
-    expect(() => addSecondMonitor(frozen(createEmptyScene()))).toThrow(SceneEditError);
-  });
-
-  it("troca a peça de cada monitor e mantém a orientação, salvo se pedir outra", () => {
-    const two = expectValid(addSecondMonitor(one));
-    const second = expectValid(setMonitorProduct(two, 1, "monitor-b"));
-    expect(second.itens).toEqual([one.itens[0], paisagem("monitor-b")]);
-    const first = expectValid(setMonitorProduct(second, 0, "monitor-c", "paisagem"));
-    expect(first.itens).toEqual([paisagem("monitor-c"), paisagem("monitor-b")]);
-    expect(setMonitorProduct(second, 1, "monitor-b")).toBe(second);
-  });
-
-  it("o principal entra numa cena sem monitor; o segundo precisa existir", () => {
-    const empty = frozen(createEmptyScene());
-    expect(expectValid(setMonitorProduct(empty, 0, "monitor-a")).itens).toEqual([paisagem("monitor-a")]);
-    expect(() => setMonitorProduct(empty, 1, "monitor-a")).toThrow(SceneEditError);
-    expect(() => setMonitorProduct(one, 0, "Monitor A")).toThrow(SceneEditError);
-    expect(() => setMonitorProduct(one, 2 as never, "monitor-a")).toThrow(SceneEditError);
-  });
-
-  it("muda a orientação de um monitor só", () => {
-    const two = expectValid(addSecondMonitor(one));
-    const next = expectValid(setMonitorOrientation(two, 1, "retrato"));
-    expect(next.itens).toEqual([one.itens[0], { ...paisagem("monitor-a"), orientacao: "retrato" }]);
-    expect(setMonitorOrientation(next, 1, "retrato")).toBe(next);
-    expect(() => setMonitorOrientation(next, 0, "deitado" as never)).toThrow(SceneEditError);
-    expect(() => setMonitorOrientation(one, 1, "retrato")).toThrow(SceneEditError);
-  });
-
-  it("remove um monitor; sem o principal, o segundo passa a ser o principal", () => {
-    const two = expectValid(setMonitorProduct(expectValid(addSecondMonitor(one)), 1, "monitor-b"));
-    expect(expectValid(removeMonitor(two, 1)).itens).toEqual(one.itens);
-    expect(expectValid(removeMonitor(two, 0)).itens).toEqual([paisagem("monitor-b")]);
-    expect(removeMonitor(one, 1)).toBe(one);
-    expect(removeSlotItem(two, "monitor").itens).toEqual([]);
-  });
-
-  it("setSlotItem troca só o principal e mantém a orientação dele", () => {
-    const two = expectValid(addSecondMonitor(one));
-    expect(expectValid(setSlotItem(two, "monitor", "monitor-b")).itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato" },
-      paisagem("monitor-a"),
-    ]);
-  });
-});
-
-describe("config do PC", () => {
-  const scene = sceneWith([{ slot: "pc", produto_id: "gabinete-a", config: {} }]);
-  const pcConfig = (next: Scene) => {
-    const pc = next.itens.find((item) => item.slot === "pc");
-    return pc?.slot === "pc" ? pc.config : undefined;
-  };
-
-  it("define e remove processador, placa, memória e fonte", () => {
-    let next = setPcPart(scene, "cpu", "ryzen");
-    next = setPcPart(next, "gpu", "rtx");
-    next = setPcPart(next, "ram", "ddr5");
-    next = setPcPart(next, "fonte", "fonte-750");
-    expect(pcConfig(expectValid(next))).toEqual({
-      cpu: "ryzen",
-      gpu: "rtx",
-      ram: "ddr5",
-      fonte: "fonte-750",
-    });
-    expect(pcConfig(expectValid(setPcPart(next, "gpu", null)))).toEqual({
-      cpu: "ryzen",
-      ram: "ddr5",
-      fonte: "fonte-750",
-    });
-  });
-
-  it("armazenamento: até 4, repetidos valem, remove por posição", () => {
-    let next = scene;
-    for (const id of ["ssd", "ssd", "hd", "nvme"]) next = addPcStorage(next, id);
-    expect(pcConfig(expectValid(next))?.armazenamento).toEqual(["ssd", "ssd", "hd", "nvme"]);
-    expect(() => addPcStorage(next, "outro")).toThrow(SceneEditError);
-
-    next = removePcStorage(next, 1);
-    expect(pcConfig(expectValid(next))?.armazenamento).toEqual(["ssd", "hd", "nvme"]);
-    expect(removePcStorage(next, 9)).toBe(next);
-  });
-
-  it("sem armazenamento, a chave some", () => {
-    const next = removePcStorage(addPcStorage(scene, "ssd"), 0);
-    expect(pcConfig(expectValid(next))).toEqual({});
-  });
-
-  it("a mesma peça, ou remover peça ausente, devolve a mesma cena", () => {
-    const comCpu = frozen(setPcPart(scene, "cpu", "ryzen"));
-    expect(setPcPart(comCpu, "cpu", "ryzen")).toBe(comCpu);
-    expect(setPcPart(comCpu, "gpu", null)).toBe(comCpu);
-  });
-
-  it("sem gabinete não há config", () => {
-    const empty = frozen(createEmptyScene());
-    expect(() => setPcPart(empty, "cpu", "ryzen")).toThrow(SceneEditError);
-    expect(() => addPcStorage(empty, "ssd")).toThrow(SceneEditError);
-    expect(removePcStorage(empty, 0)).toBe(empty);
-  });
-
-  it("recusa id fora do formato", () => {
-    expect(() => setPcPart(scene, "cpu", "Ryzen 7")).toThrow(SceneEditError);
-    expect(() => addPcStorage(scene, "a".repeat(65))).toThrow(SceneEditError);
+    expect(() => setExtraColor(scene, 1, "#000000")).toThrow(SceneEditError);
   });
 });
 
@@ -481,27 +540,16 @@ const MAX_EDITOR_ITEMS = SLOT_IDS.reduce((total, slot) => total + SLOTS[slot].ma
 const FULL_SCENE: Scene = {
   ...createEmptyScene(),
   itens: [
-    {
-      slot: "pc",
-      produto_id: "gabinete-a",
-      config: {
-        cpu: "ryzen",
-        gpu: "rtx",
-        ram: "ddr5",
-        fonte: "fonte-750",
-        armazenamento: ["ssd", "ssd"],
-        cor: "#ffffff",
-      },
-    },
-    { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-    { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato" },
-    { slot: "teclado", produto_id: "teclado-a", cor: "#111111" },
-    { slot: "mouse", produto_id: "mouse-a", cor: "#222222" },
-    { slot: "tapete", produto_id: "desk-mat-90x40-preto", cor: "#555555" },
-    { slot: "cadeira", produto_id: "cadeira-a", cor: "#333333" },
-    { slot: "extra", produto_id: "headset", cor: "#444444" },
-    { slot: "extra", produto_id: "planta" },
-    { slot: "extra", produto_id: "poster" },
+    { slot: "pc", tamanho: "medio", estilo: "vidro", cor: "#ffffff", placa_de_video: { ventoinhas: 2 } },
+    plano(27),
+    plano(24, "retrato"),
+    { slot: "teclado", formato: "65", cor: "#111111" },
+    { slot: "mouse", cor: "#222222" },
+    { slot: "tapete", tamanho: "90x40", cor: "#555555" },
+    { slot: "cadeira", tipo: "gamer", cor: "#333333" },
+    { slot: "extra", tipo: "headset", cor: "#444444" },
+    { slot: "extra", tipo: "planta" },
+    { slot: "extra", tipo: "poster" },
   ],
 };
 
@@ -512,34 +560,41 @@ function frozenCopy(scene: Scene): Scene {
 
 describe("nenhuma edição muta a entrada e o resultado sempre é válido", () => {
   const edits: [string, (scene: Scene) => Scene][] = [
-    ["setSlotItem troca o gabinete", (s) => setSlotItem(s, "pc", "gabinete-b")],
-    ["setSlotItem troca o monitor", (s) => setSlotItem(s, "monitor", "monitor-b")],
-    ["setSlotItem troca o teclado", (s) => setSlotItem(s, "teclado", "teclado-b")],
-    ["setSlotItem com o mesmo produto", (s) => setSlotItem(s, "mouse", "mouse-a")],
+    ["addSlotItem de slot ocupado", (s) => addSlotItem(s, "mouse")],
     ["removeSlotItem", (s) => removeSlotItem(s, "cadeira")],
     ["removeSlotItem do PC", (s) => removeSlotItem(s, "pc")],
-    ["addExtra na mesma superfície", (s) => addExtra(s, { id: "luminaria", categoria: "lamp" })],
-    ["addExtra do mesmo extra", (s) => addExtra(s, { id: "planta", categoria: "plant" })],
-    ["removeExtra", (s) => removeExtra(s, "poster")],
+    ["setCaseSize", (s) => setCaseSize(s, "grande")],
+    ["setCaseStyle", (s) => setCaseStyle(s, "panoramico")],
+    ["setCaseSide", (s) => setCaseSide(s, "fechada")],
+    ["setCaseFans", (s) => setCaseFans(s, 0)],
+    ["setGpu tira", (s) => setGpu(s, false)],
+    ["setGpuFans", (s) => setGpuFans(s, 3)],
+    ["setGpuColor", (s) => setGpuColor(s, "#ABCDEF")],
+    ["setMonitorFormat", (s) => setMonitorFormat(s, 1, "ultrawide_plano")],
+    ["setMonitorSize", (s) => setMonitorSize(s, 0, 32)],
+    ["setMonitorColor", (s) => setMonitorColor(s, 0, "#ABCDEF")],
+    ["setMonitorOrientation", (s) => setMonitorOrientation(s, 0, "retrato")],
+    ["removeMonitor", (s) => removeMonitor(s, 0)],
+    ["setKeyboardFormat", (s) => setKeyboardFormat(s, "tkl")],
+    ["setDeskmatSize", (s) => setDeskmatSize(s, "120x60")],
+    ["setChairType", (s) => setChairType(s, "ergonomica")],
+    ["addExtra na mesma superfície", (s) => addExtra(s, { tipo: "luminaria" })],
+    ["addExtra do mesmo tipo", (s) => addExtra(s, { tipo: "planta", variante: "media" })],
+    ["removeExtra", (s) => removeExtra(s, 2)],
+    ["setExtraVariant", (s) => setExtraVariant(s, 2, "a4")],
+    ["setExtraSurface", (s) => setExtraSurface(s, 1, "mesa")],
     ["setSlotColor no PC", (s) => setSlotColor(s, "pc", "#ABCDEF")],
     ["setSlotColor null no PC", (s) => setSlotColor(s, "pc", null)],
     ["setSlotColor na cadeira", (s) => setSlotColor(s, "cadeira", "#abcdef")],
     ["setSlotColor null no mouse", (s) => setSlotColor(s, "mouse", null)],
-    ["setSlotItem troca o tapete", (s) => setSlotItem(s, "tapete", "mousepad-25x21-preto")],
     ["setSlotColor no tapete", (s) => setSlotColor(s, "tapete", "#ABCDEF")],
-    ["setDeskmatSize", (s) => setDeskmatSize(s, "desk-mat-120x60-preto")],
     ["removeSlotItem do tapete", (s) => removeSlotItem(s, "tapete")],
-    ["setExtraColor", (s) => setExtraColor(s, "planta", "#00FF00")],
-    ["setExtraColor null", (s) => setExtraColor(s, "headset", null)],
+    ["setExtraColor", (s) => setExtraColor(s, 1, "#00FF00")],
+    ["setExtraColor null", (s) => setExtraColor(s, 0, null)],
     ["setWallColor", (s) => setWallColor(s, "#ABCDEF")],
     ["setDeskColor", (s) => setDeskColor(s, "#abcdef")],
     ["setRoomLightColor", (s) => setRoomLightColor(s, "#9050FF")],
     ["removeRoomLight sem luz", (s) => removeRoomLight(s)],
-    ["setMonitorOrientation", (s) => setMonitorOrientation(s, 0, "retrato")],
-    ["setPcPart troca", (s) => setPcPart(s, "cpu", "intel-i5")],
-    ["setPcPart remove", (s) => setPcPart(s, "gpu", null)],
-    ["addPcStorage", (s) => addPcStorage(s, "ssd")],
-    ["removePcStorage", (s) => removePcStorage(s, 0)],
   ];
 
   it.each(edits)("%s", (_name, apply) => {
@@ -558,101 +613,9 @@ describe("limite de itens da cena", () => {
   });
 
   it("na cena com 3 extras, um extra a mais se soma aos outros", () => {
-    let scene = frozenCopy(FULL_SCENE);
-    scene = setSlotItem(scene, "cadeira", "cadeira-b");
-    scene = addExtra(scene, { id: "luminaria", categoria: "lamp" });
+    const scene = addExtra(frozenCopy(FULL_SCENE), { tipo: "luminaria" });
     expect(expectValid(scene).itens).toHaveLength(11);
-    expect(extraIds(scene)).toEqual(["headset", "planta", "poster", "luminaria"]);
-  });
-});
-
-describe("item de um slot, casos de borda", () => {
-  it.each(["teclado", "mouse", "cadeira"] as const)(
-    "trocar o produto do slot %s apaga a cor; o mesmo produto mantém",
-    (slot) => {
-      const scene = frozenCopy(FULL_SCENE);
-      const changed = expectValid(setSlotItem(scene, slot, "outro-produto"));
-      expect(changed.itens.find((item) => item.slot === slot)).toEqual({
-        slot,
-        produto_id: "outro-produto",
-      });
-      expect(setSlotItem(scene, slot, `${slot}-a`)).toBe(scene);
-    },
-  );
-
-  it("o mesmo gabinete de novo não apaga a cor nem as peças", () => {
-    const scene = frozenCopy(FULL_SCENE);
-    expect(setSlotItem(scene, "pc", "gabinete-a")).toBe(scene);
-  });
-
-  it("monitor novo começa com 1 unidade", () => {
-    const next = setSlotItem(frozen(createEmptyScene()), "monitor", "monitor-a");
-    expect(expectValid(next).itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-    ]);
-  });
-
-  it("remover o PC leva as peças junto: o próximo gabinete começa vazio", () => {
-    const withoutPc = removeSlotItem(frozenCopy(FULL_SCENE), "pc");
-    expect(withoutPc.itens.some((item) => item.slot === "pc")).toBe(false);
-    const next = expectValid(setSlotItem(withoutPc, "pc", "gabinete-b"));
-    expect(next.itens.at(-1)).toEqual({ slot: "pc", produto_id: "gabinete-b", config: {} });
-  });
-});
-
-describe("extras por superfície, casos de borda", () => {
-  it("recusa id fora do formato sem olhar a cena", () => {
-    const scene = frozen(createEmptyScene());
-    for (const id of ["", "Luminaria", "a,b", "a".repeat(65)]) {
-      expect(() => addExtra(scene, { id, categoria: "lamp" })).toThrow(SceneEditError);
-    }
-  });
-});
-
-describe("PC sem gabinete", () => {
-  it("cor do PC também exige o gabinete", () => {
-    const empty = frozen(createEmptyScene());
-    expect(() => setSlotColor(empty, "pc", "#ffffff")).toThrow(SceneEditError);
-    expect(() => setPcPart(empty, "gpu", null)).toThrow(SceneEditError);
-  });
-});
-
-describe("armazenamento, casos de borda", () => {
-  const pcScene = sceneWith([{ slot: "pc", produto_id: "gabinete-a", config: {} }]);
-  const storage = (scene: Scene) => {
-    const pc = scene.itens.find((item) => item.slot === "pc");
-    return pc?.slot === "pc" ? pc.config.armazenamento : undefined;
-  };
-
-  it("aceita o mesmo id 4 vezes e recusa a quinta sem mudar a cena", () => {
-    let scene = pcScene;
-    for (let i = 0; i < 4; i += 1) scene = addPcStorage(scene, "ssd");
-    expect(storage(expectValid(scene))).toEqual(["ssd", "ssd", "ssd", "ssd"]);
-    const frozenFull = frozenCopy(scene);
-    expect(() => addPcStorage(frozenFull, "ssd")).toThrow(SceneEditError);
-    expect(storage(frozenFull)).toHaveLength(4);
-  });
-
-  it("remove só a posição pedida entre ids repetidos", () => {
-    const scene = sceneWith([
-      { slot: "pc", produto_id: "gabinete-a", config: { armazenamento: ["ssd", "hd", "ssd"] } },
-    ]);
-    expect(storage(expectValid(removePcStorage(scene, 2)))).toEqual(["ssd", "hd"]);
-    expect(storage(expectValid(removePcStorage(scene, 0)))).toEqual(["hd", "ssd"]);
-  });
-
-  it.each([-1, 3, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
-    "índice %s fora da faixa não muda nada",
-    (index) => {
-      const scene = sceneWith([
-        { slot: "pc", produto_id: "gabinete-a", config: { armazenamento: ["ssd", "hd", "ssd"] } },
-      ]);
-      expect(removePcStorage(scene, index)).toBe(scene);
-    },
-  );
-
-  it("PC sem armazenamento: remover não muda nada", () => {
-    expect(removePcStorage(pcScene, 0)).toBe(pcScene);
+    expect(extraTypes(scene)).toEqual(["headset", "planta", "poster", "luminaria"]);
   });
 });
 
@@ -663,84 +626,57 @@ describe("cores inválidas", () => {
   it.each(invalid)("recusa %j em todos os setters de cor", (cor) => {
     expect(() => setSlotColor(scene, "teclado", cor)).toThrow(SceneEditError);
     expect(() => setSlotColor(scene, "pc", cor)).toThrow(SceneEditError);
-    expect(() => setExtraColor(scene, "planta", cor)).toThrow(SceneEditError);
+    expect(() => setGpuColor(scene, cor)).toThrow(SceneEditError);
+    expect(() => setMonitorColor(scene, 0, cor)).toThrow(SceneEditError);
+    expect(() => setExtraColor(scene, 1, cor)).toThrow(SceneEditError);
     expect(() => setWallColor(scene, cor)).toThrow(SceneEditError);
     expect(() => setDeskColor(scene, cor)).toThrow(SceneEditError);
   });
 
   it("normaliza maiúsculas também no extra e na cor do PC", () => {
-    const next = expectValid(setExtraColor(setSlotColor(scene, "pc", "#ABCDEF"), "planta", "#FEDCBA"));
+    const next = expectValid(setExtraColor(setSlotColor(scene, "pc", "#ABCDEF"), 1, "#FEDCBA"));
     const pc = next.itens.find((item) => item.slot === "pc");
-    expect(pc?.slot === "pc" && pc.config.cor).toBe("#abcdef");
-    expect(next.itens.find((item) => item.produto_id === "planta")).toEqual({
+    expect(pc?.slot === "pc" && pc.cor).toBe("#abcdef");
+    expect(next.itens.find((item) => item.slot === "extra" && item.tipo === "planta")).toEqual({
       slot: "extra",
-      produto_id: "planta",
+      tipo: "planta",
       cor: "#fedcba",
     });
   });
 });
 
-describe("ids inválidos", () => {
-  const invalid = ["", "Gabinete", "a b", "-abc", "_abc", "a,b", "../x", "ação", "a".repeat(65)];
-  const scene = frozenCopy(FULL_SCENE);
-
-  it.each(invalid)("recusa %j em todas as edições que recebem id", (id) => {
-    expect(() => setSlotItem(scene, "pc", id)).toThrow(SceneEditError);
-    expect(() => setSlotItem(scene, "mouse", id)).toThrow(SceneEditError);
-    expect(() => addExtra(scene, { id, categoria: "plant" })).toThrow(SceneEditError);
-    expect(() => setPcPart(scene, "cpu", id)).toThrow(SceneEditError);
-    expect(() => addPcStorage(removePcStorage(scene, 0), id)).toThrow(SceneEditError);
-  });
-
-  it("aceita o id no limite de 64 caracteres", () => {
-    const id = "a".repeat(64);
-    expect(expectValid(setSlotItem(scene, "mouse", id)).itens.find((item) => item.slot === "mouse")).toEqual({
-      slot: "mouse",
-      produto_id: id,
-    });
-  });
-});
-
 describe("chamadas vindas de JS sem tipos", () => {
-  const scene = sceneWith([
-    { slot: "pc", produto_id: "gabinete-a", config: {} },
-    { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-  ]);
+  const scene = sceneWith([{ slot: "pc", tamanho: "medio" }, plano(27)]);
   const loose = <T>(value: unknown) => value as T;
 
-  it("valor que não é texto vira SceneEditError", () => {
-    expect(() => setSlotItem(scene, "mouse", loose(42))).toThrow(SceneEditError);
-    expect(() => setPcPart(scene, "cpu", loose({}))).toThrow(SceneEditError);
-    expect(() => addExtra(scene, { id: loose(null), categoria: "lamp" })).toThrow(
-      SceneEditError,
-    );
+  it("valor que não é da lista vira SceneEditError", () => {
+    expect(() => addExtra(scene, { tipo: loose(null) })).toThrow(SceneEditError);
     expect(() => addExtra(scene, loose(null))).toThrow(SceneEditError);
+    expect(() => addExtra(scene, { tipo: "poster", variante: loose(2) })).toThrow(SceneEditError);
     expect(() => setWallColor(scene, loose(0xffffff))).toThrow(SceneEditError);
     expect(() => setWallColor(scene, loose({ toString: () => "#ffffff" }))).toThrow(SceneEditError);
+    expect(() => setCaseSize(scene, loose(1))).toThrow(SceneEditError);
+    expect(() => setMonitorSize(scene, 0, loose("27"))).toThrow(SceneEditError);
+    expect(() => setMonitorFormat(scene, 0, loose(null))).toThrow(SceneEditError);
   });
 
-  it("slot ou peça fora da lista vira SceneEditError", () => {
-    expect(() => setSlotItem(scene, loose("extra"), "luminaria")).toThrow(SceneEditError);
-    const comExtra = sceneWith([{ slot: "extra", produto_id: "luminaria" }]);
-    expect(() => removeSlotItem(comExtra, loose("extra"))).toThrow(SceneEditError);
+  it("slot fora da lista vira SceneEditError", () => {
+    expect(() => addSlotItem(scene, loose("extra"))).toThrow(SceneEditError);
+    const withExtra = sceneWith([{ slot: "extra", tipo: "luminaria" }]);
+    expect(() => removeSlotItem(withExtra, loose("extra"))).toThrow(SceneEditError);
     expect(() => setSlotColor(scene, loose("monitor"), "#000000")).toThrow(SceneEditError);
-    expect(() => setPcPart(scene, loose("armazenamento"), "ssd")).toThrow(SceneEditError);
   });
 });
 
 describe("suporte do monitor (T82)", () => {
-  const twoMonitors = () =>
-    sceneWith([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-      { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato" },
-    ]);
+  const twoMonitors = () => sceneWith([plano(27), plano(24, "retrato")]);
 
   it("braço grava o suporte em todos os monitores; pé tira o campo e a cena volta a ser a antiga", () => {
     const before = twoMonitors();
     const armed = expectValid(setMonitorStand(before, "braco"));
     expect(armed.itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", suporte: "braco" },
-      { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato", suporte: "braco" },
+      { ...plano(27), suporte: "braco" },
+      { ...plano(24, "retrato"), suporte: "braco" },
     ]);
     const back = expectValid(setMonitorStand(armed, "pe"));
     expect(back).toEqual(before);
@@ -757,40 +693,35 @@ describe("suporte do monitor (T82)", () => {
   });
 
   it("um \"pe\" explícito (link feito à mão) também sai com o pé", () => {
-    const scene = sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", suporte: "pe" }]);
-    expect(setMonitorStand(scene, "pe").itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-    ]);
+    const scene = sceneWith([{ ...plano(27), suporte: "pe" }]);
+    expect(setMonitorStand(scene, "pe").itens).toEqual([plano(27)]);
   });
 
   it("o segundo monitor herda o suporte do primeiro", () => {
-    const armed = setMonitorStand(sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" }]), "braco");
+    const armed = setMonitorStand(sceneWith([plano(27, "retrato")]), "braco");
     expect(expectValid(addSecondMonitor(armed)).itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "retrato", suporte: "braco" },
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", suporte: "braco" },
+      { ...plano(27, "retrato"), suporte: "braco" },
+      { ...plano(27), suporte: "braco" },
     ]);
-    const onStand = addSecondMonitor(sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }]));
+    const onStand = addSecondMonitor(sceneWith([plano(27)]));
     expect(onStand.itens.some((item) => "suporte" in item)).toBe(false);
   });
 
-  it("trocar o produto mantém o suporte e a orientação, pelo slot e pelo índice", () => {
+  it("trocar o formato, as polegadas ou a cor mantém o suporte", () => {
     const armed = setMonitorStand(twoMonitors(), "braco");
-    expect(expectValid(setSlotItem(armed, "monitor", "monitor-c")).itens[0]).toEqual({
+    expect(expectValid(setMonitorFormat(armed, 0, "curvo")).itens[0]).toEqual({
       slot: "monitor",
-      produto_id: "monitor-c",
+      formato: "curvo",
+      tamanho: 27,
       orientacao: "paisagem",
       suporte: "braco",
     });
-    expect(expectValid(setMonitorProduct(armed, 1, "monitor-c")).itens[1]).toEqual({
-      slot: "monitor",
-      produto_id: "monitor-c",
-      orientacao: "retrato",
+    expect(expectValid(setMonitorSize(armed, 1, 32)).itens[1]).toEqual({ ...plano(32, "retrato"), suporte: "braco" });
+    expect(expectValid(setMonitorColor(armed, 1, "#ffffff")).itens[1]).toEqual({
+      ...plano(24, "retrato"),
       suporte: "braco",
+      cor: "#ffffff",
     });
-  });
-
-  it("o braço não se escolhe no painel: a categoria não tem lugar na cena", () => {
-    expect(() => placementOf("monitor_arm")).toThrow(SceneEditError);
   });
 });
 
@@ -840,7 +771,7 @@ describe("luz colorida do quarto", () => {
 });
 
 describe("fitas de LED", () => {
-  const MONITOR = { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" } as const;
+  const MONITOR = plano(27);
   const withMonitor = (fitas?: Scene["fitas"]) =>
     frozen({ ...createEmptyScene(), ...(fitas ? { fitas } : {}), itens: [MONITOR] });
 
@@ -899,19 +830,15 @@ describe("fitas de LED", () => {
 });
 
 describe("papel de parede do monitor (T88)", () => {
-  const twoMonitors = () =>
-    sceneWith([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-      { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato" },
-    ]);
+  const twoMonitors = () => sceneWith([plano(27), plano(24, "retrato")]);
 
   it("cada monitor guarda o seu; \"Padrão\" (null) tira o campo e a cena volta a ser a antiga", () => {
     const before = twoMonitors();
     const forest = expectValid(setMonitorWallpaper(before, 0, "floresta"));
     const both = expectValid(setMonitorWallpaper(forest, 1, "galaxia"));
     expect(both.itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", papel_de_parede: "floresta" },
-      { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato", papel_de_parede: "galaxia" },
+      { ...plano(27), papel_de_parede: "floresta" },
+      { ...plano(24, "retrato"), papel_de_parede: "galaxia" },
     ]);
     const back = expectValid(setMonitorWallpaper(setMonitorWallpaper(both, 0, null), 1, null));
     expect(back).toEqual(before);
@@ -927,29 +854,23 @@ describe("papel de parede do monitor (T88)", () => {
     expect(() => setMonitorWallpaper(dark, 0, "neve" as never)).toThrow(SceneEditError);
   });
 
-  it("trocar a peça mantém o papel; o segundo monitor começa com o papel do primeiro", () => {
-    const single = setMonitorWallpaper(
-      sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" }]),
-      0,
-      "jogo",
-    );
-    expect(setMonitorProduct(single, 0, "monitor-c").itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-c", orientacao: "retrato", papel_de_parede: "jogo" },
-    ]);
-    expect(setSlotItem(single, "monitor", "monitor-d").itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-d", orientacao: "retrato", papel_de_parede: "jogo" },
+  it("trocar o formato ou as polegadas mantém o papel; o segundo monitor começa com o papel do primeiro", () => {
+    const single = setMonitorWallpaper(sceneWith([plano(27, "retrato")]), 0, "jogo");
+    expect(setMonitorSize(single, 0, 32).itens).toEqual([{ ...plano(32, "retrato"), papel_de_parede: "jogo" }]);
+    expect(setMonitorFormat(single, 0, "ultrawide_curvo").itens).toEqual([
+      { slot: "monitor", formato: "ultrawide_curvo", tamanho: 34, orientacao: "paisagem", papel_de_parede: "jogo" },
     ]);
     expect(expectValid(addSecondMonitor(single)).itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "retrato", papel_de_parede: "jogo" },
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", papel_de_parede: "jogo" },
+      { ...plano(27, "retrato"), papel_de_parede: "jogo" },
+      { ...plano(27), papel_de_parede: "jogo" },
     ]);
-    const plain = addSecondMonitor(sceneWith([{ slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }]));
+    const plain = addSecondMonitor(sceneWith([plano(27)]));
     expect(plain.itens.some((item) => "papel_de_parede" in item)).toBe(false);
   });
 });
 
 describe("setPcPosition", () => {
-  const pc: Scene["itens"][number] = { slot: "pc", produto_id: "gabinete", config: { gpu: "rtx" } };
+  const pc: Scene["itens"][number] = { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 3 } };
 
   it("grava a posição e null volta ao automático, sem o campo", () => {
     const scene = sceneWith([pc]);
@@ -970,33 +891,34 @@ describe("setPcPosition", () => {
   });
 
   it("pede o gabinete e recusa posição desconhecida", () => {
-    expect(() => setPcPosition(sceneWith([]), "chao")).toThrow("escolha o gabinete antes de configurar o PC");
+    expect(() => setPcPosition(sceneWith([]), "chao")).toThrow("ponha o gabinete antes de configurar o PC");
     expect(() => setPcPosition(sceneWith([pc]), "mesa" as never)).toThrow(SceneEditError);
   });
 
-  it("trocar o gabinete mantém a posição; tirar o PC leva junto", () => {
+  it("trocar o tamanho ou o estilo do gabinete mantém a posição; tirar o PC leva junto", () => {
     const scene = frozen(setPcPosition(sceneWith([pc]), "mesa_esquerda"));
-    expect(setSlotItem(scene, "pc", "outro-gabinete").itens[0]).toEqual({
+    expect(setCaseSize(scene, "mini").itens[0]).toEqual({
       slot: "pc",
-      produto_id: "outro-gabinete",
-      config: { gpu: "rtx" },
+      tamanho: "mini",
+      placa_de_video: { ventoinhas: 3 },
       posicao: "mesa_esquerda",
     });
+    expect(setCaseStyle(scene, "madeira").itens[0]).toEqual({ ...pc, estilo: "madeira", posicao: "mesa_esquerda" });
     expect(removeSlotItem(scene, "pc").itens).toEqual([]);
   });
 });
 
 describe("setPcRgb", () => {
-  const pc: Scene["itens"][number] = { slot: "pc", produto_id: "gabinete", config: { gpu: "rtx", cor: "#ffffff" } };
+  const pc: Scene["itens"][number] = { slot: "pc", tamanho: "medio", cor: "#ffffff", placa_de_video: { ventoinhas: 3 } };
 
   it("grava a cor em minúsculas, \"ambiente\" segue a luz do quarto e null volta ao padrão, sem o campo", () => {
     const red = expectValid(setPcRgb(frozen(sceneWith([pc])), "#FF3D3D"));
-    expect(red.itens[0]).toEqual({ ...pc, config: { ...pc.config, rgb: "#ff3d3d" } });
+    expect(red.itens[0]).toEqual({ ...pc, rgb: "#ff3d3d" });
     const room = expectValid(setPcRgb(frozen(red), "ambiente"));
-    expect(room.itens[0]).toEqual({ ...pc, config: { ...pc.config, rgb: "ambiente" } });
+    expect(room.itens[0]).toEqual({ ...pc, rgb: "ambiente" });
     const standard = expectValid(setPcRgb(frozen(room), null));
     expect(standard.itens[0]).toEqual(pc);
-    expect(standard.itens[0]?.slot === "pc" && Object.hasOwn(standard.itens[0].config, "rgb")).toBe(false);
+    expect(Object.hasOwn(standard.itens[0]!, "rgb")).toBe(false);
   });
 
   it("a mesma escolha devolve a mesma cena", () => {
@@ -1009,19 +931,16 @@ describe("setPcRgb", () => {
   });
 
   it("pede o gabinete e recusa cor inválida", () => {
-    expect(() => setPcRgb(sceneWith([]), "#ff3d3d")).toThrow("escolha o gabinete antes de configurar o PC");
+    expect(() => setPcRgb(sceneWith([]), "#ff3d3d")).toThrow("ponha o gabinete antes de configurar o PC");
     for (const rgb of ["vermelho", "#f00", "AMBIENTE", ""]) {
       expect(() => setPcRgb(sceneWith([pc]), rgb)).toThrow(SceneEditError);
     }
   });
 
-  it("trocar o gabinete mantém a cor do RGB (a do gabinete volta à original); tirar o PC leva junto", () => {
+  it("trocar o tamanho ou o estilo do gabinete mantém a cor do RGB e a do gabinete; tirar o PC leva junto", () => {
     const scene = frozen(setPcRgb(sceneWith([pc]), "ambiente"));
-    expect(setSlotItem(scene, "pc", "outro-gabinete").itens[0]).toEqual({
-      slot: "pc",
-      produto_id: "outro-gabinete",
-      config: { gpu: "rtx", rgb: "ambiente" },
-    });
+    expect(setCaseSize(scene, "grande").itens[0]).toEqual({ ...pc, tamanho: "grande", rgb: "ambiente" });
+    expect(setCaseStyle(scene, "vidro").itens[0]).toEqual({ ...pc, estilo: "vidro", rgb: "ambiente" });
     expect(removeSlotItem(scene, "pc").itens).toEqual([]);
   });
 });

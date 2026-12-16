@@ -1,15 +1,13 @@
 import type { ModelManifest } from "@/lib/models/manifest";
+import { chairPiece } from "@/lib/pieces/resolve";
 import { DESK_ANCHORS, type AnchorSurface, type SlotAnchor } from "./anchors";
 import {
   findItem,
+  pieceBody,
   placed,
-  productOf,
-  resolveBody,
   sizeOf,
-  withColor,
   type AssembledItem,
   type ItemOf,
-  type ProductLookup,
 } from "./assembly-body";
 import {
   asksHangingPlant,
@@ -67,7 +65,6 @@ export type {
   ItemBody,
   ModelBody,
   ModelPose,
-  ProductLookup,
 } from "./assembly-body";
 export { localBoxOf, sizeOf } from "./assembly-body";
 export { DESK_EXTRA_GAP } from "./assembly-extras";
@@ -103,9 +100,9 @@ export interface AssembledScene {
   /** Não cabe mais nenhum extra: o marcador "Adicionar extra" fica como preenchido. */
   extrasFull: boolean;
   /**
-   * Onde cada extra da cena com a peça carregada ficou (o encaixe) ou por
-   * que não aparece, na ordem da cena: o que não coube fica guardado na
-   * cena, não é desenhado e o painel avisa.
+   * Onde cada extra da cena ficou (o encaixe) ou por que não aparece, na
+   * ordem da cena: o que não coube fica guardado na cena, não é desenhado e
+   * o painel avisa.
    */
   extras: readonly ExtraOutcome[];
   /** Altura (y) do topo do monitor desenhado (sem o braço); `null` sem monitor. */
@@ -143,21 +140,16 @@ export interface AssembledScene {
 }
 
 /**
- * Monta a lista do que desenhar a partir da cena, das peças e do manifesto,
- * nos encaixes da mesa da cena (`mesa.modelo`; a `desk_120` se o site não a
- * conhece). Mesa e quarto ficam de fora (são sempre desenhados). Peça que
- * ainda não está em `lookup` ou de categoria que não cabe no slot não
- * aparece. Peça sem modelo no manifesto (ou de outra categoria) vira a caixa
- * da categoria.
+ * Monta a lista do que desenhar a partir da cena (cada peça pelas opções
+ * dela, `pieces/resolve.ts`) e do manifesto, nos encaixes da mesa da cena
+ * (`mesa.modelo`; a `desk_120` se o site não a conhece). Mesa e quarto ficam
+ * de fora (são sempre desenhados). Peça sem modelo no manifesto (ou de outra
+ * categoria) vira a caixa da categoria.
  */
-export function assembleScene(
-  scene: Scene,
-  lookup: ProductLookup,
-  manifest: ModelManifest | null,
-): AssembledScene {
-  const base = assembleBase(scene, lookup, manifest);
+export function assembleScene(scene: Scene, manifest: ModelManifest | null): AssembledScene {
+  const base = assembleBase(scene, manifest);
   const { desk, anchors, monitors, pc, peripherals, entries, first, bar } = base;
-  const wall = placeWall(scene, base, lookup, manifest);
+  const wall = placeWall(scene, base, manifest);
   const { surroundings, late } = wall;
   const decorLayout = placeRoomDecor(
     desk,
@@ -165,7 +157,7 @@ export function assembleScene(
     base.items,
     new Set([MONITOR_ARM_KEY, ...first.clamped]),
   );
-  const roomDecor = assembleRoomDecor(scene, decorLayout, lookup, manifest);
+  const roomDecor = assembleRoomDecor(scene, decorLayout, manifest);
   const { items, wallShelf, ledStrips } = mountOnSlatPanel(roomDecor.slatPanel ? decorLayout.slatPanel : null, {
     items: [...base.items, ...late.wall, ...late.shelf],
     shelfItemKeys: new Set(late.shelf.map((item) => item.key)),
@@ -183,13 +175,8 @@ export function assembleScene(
     anchors,
     extraCount: scene.itens.filter((item) => item.slot === "extra").length,
   });
-  const order = new Map(
-    scene.itens.filter((item) => item.slot === "extra").map((item, index) => [item.produto_id, index]),
-  );
-  const extras = [...first.outcomes, ...late.outcomes].sort(
-    (a, b) => (order.get(a.produtoId) ?? 0) - (order.get(b.produtoId) ?? 0),
-  );
-  const starIds = new Set(entries.filter((entry) => entry.categoria === "star_projector").map((entry) => entry.item.produto_id));
+  const extras = [...first.outcomes, ...late.outcomes].sort((a, b) => a.index - b.index);
+  const stars = new Set(entries.filter((entry) => entry.categoria === "star_projector").map((entry) => entry.index));
   return {
     items,
     slotAnchors: {
@@ -210,7 +197,7 @@ export function assembleScene(
     ledStrips,
     wallShelf,
     roomDecor,
-    starProjector: extras.some((outcome) => outcome.blocker === null && starIds.has(outcome.produtoId)),
+    starProjector: extras.some((outcome) => outcome.blocker === null && stars.has(outcome.index)),
     lightBar: bar ? lightBarGlow(bar, desk) : null,
   };
 }
@@ -220,17 +207,17 @@ export function assembleScene(
  * peças, os extras da mesa e do chão e o 1º pôster, já sobre o tapete. É o
  * que a prateleira e as fitas olham para achar o lugar delas.
  */
-function assembleBase(scene: Scene, lookup: ProductLookup, manifest: ModelManifest | null) {
+function assembleBase(scene: Scene, manifest: ModelManifest | null) {
   const desk = resolveDeskModel(scene.mesa.modelo);
   const anchors = DESK_ANCHORS[desk];
-  const { monitors, entries, lead, monitorLeft, pc } = beforeCase(scene, lookup, manifest);
-  const peripherals = assemblePeripherals(scene, lookup, manifest, anchors, caseOnTop(pc.items));
+  const { monitors, entries, lead, monitorLeft, pc } = beforeCase(scene, manifest);
+  const peripherals = assemblePeripherals(scene, manifest, anchors, caseOnTop(pc.items));
   const fixed = [
     ...pc.items,
     ...monitors.items,
     ...(monitors.arm ? [monitors.arm] : []),
     ...peripherals.items,
-    ...assembleChair(findItem(scene, "cadeira"), lookup, manifest, anchors.cadeira),
+    ...assembleChair(findItem(scene, "cadeira"), manifest, anchors.cadeira),
   ];
   const placedFirst = placeFirstExtras(entries, lead, fixed, desk, anchors);
   const raised = raiseOverDeskmat(
@@ -240,7 +227,7 @@ function assembleBase(scene: Scene, lookup: ProductLookup, manifest: ModelManife
   );
   // A webcam e a barra de luz vão no monitor já na altura final (o tapete pode tê-lo levantado).
   const onMonitor = placeMonitorExtras(entries, raised, scene.barra_luz !== undefined);
-  const bar = placeLightBar(scene, raised.find((item) => item.key === MAIN_MONITOR_KEY), lookup, manifest);
+  const bar = placeLightBar(scene, raised.find((item) => item.key === MAIN_MONITOR_KEY), manifest);
   const first = { ...placedFirst, outcomes: [...placedFirst.outcomes, ...onMonitor.outcomes] };
   const items = [...raised, ...onMonitor.items, ...(bar ? [bar] : [])];
   return { desk, anchors, monitors, pc, peripherals, entries, first, monitorLeft, items, bar };
@@ -263,13 +250,8 @@ interface WallAssembly {
  * altura de sempre, e a planta que não tem lugar lá fica guardada com o
  * motivo (`folhagem`, `cheia`…).
  */
-function placeWall(
-  scene: Scene,
-  base: AssembledBase,
-  lookup: ProductLookup,
-  manifest: ModelManifest | null,
-): WallAssembly {
-  const at = (raiseForPlant: boolean) => assembleWall(scene, base, lookup, manifest, raiseForPlant);
+function placeWall(scene: Scene, base: AssembledBase, manifest: ModelManifest | null): WallAssembly {
+  const at = (raiseForPlant: boolean) => assembleWall(scene, base, manifest, raiseForPlant);
   if (scene.prateleira === undefined || !asksHangingPlant(base.entries)) return at(false);
   const raised = at(true);
   if (!showsHangingPlant(base.entries, raised.late)) return at(false);
@@ -281,12 +263,11 @@ function placeWall(
 function assembleWall(
   scene: Scene,
   { desk, anchors, items, entries }: AssembledBase,
-  lookup: ProductLookup,
   manifest: ModelManifest | null,
   raiseForPlant: boolean,
 ): WallAssembly {
-  const wallShelf = assembleWallShelf(scene, desk, items, lookup, manifest, raiseForPlant);
-  const ledStrips = assembleLedStrips(scene, desk, items, lookup, manifest, wallShelf.shelf ? wallShelf.layout.shelf : null);
+  const wallShelf = assembleWallShelf(scene, desk, items, manifest, raiseForPlant);
+  const ledStrips = assembleLedStrips(scene, desk, items, manifest, wallShelf.shelf ? wallShelf.layout.shelf : null);
   const surroundings: LateSurroundings = {
     shelfAsked: scene.prateleira !== undefined,
     shelf: scene.prateleira === undefined ? null : wallShelf.layout.shelf,
@@ -302,13 +283,9 @@ function assembleWall(
  * painel da cena usa para bloquear o interruptor que não cabe e dizer o
  * motivo.
  */
-export function wallShelfFit(
-  scene: Scene,
-  lookup: ProductLookup,
-  manifest: ModelManifest | null = null,
-): WallShelfLayout {
+export function wallShelfFit(scene: Scene, manifest: ModelManifest | null = null): WallShelfLayout {
   const asked: Scene = { ...scene, prateleira: { ...scene.prateleira, painel: true } };
-  return placeWall(asked, assembleBase(asked, lookup, manifest), lookup, manifest).wallShelf.layout;
+  return placeWall(asked, assembleBase(asked, manifest), manifest).wallShelf.layout;
 }
 
 /**
@@ -316,11 +293,11 @@ export function wallShelfFit(
  * a lista de peças e o card. Sem o manifesto: as caixas têm as medidas dos
  * modelos, e a decisão é a mesma da cena.
  */
-export function wallShelfShown(scene: Scene, lookup: ProductLookup): WallShelfShown {
+export function wallShelfShown(scene: Scene): WallShelfShown {
   if (scene.prateleira === undefined) {
     return { shelf: false, panel: false, strip: false };
   }
-  return wallShelfShownOf(scene, assembleScene(scene, lookup, null).wallShelf.layout);
+  return wallShelfShownOf(scene, assembleScene(scene, null).wallShelf.layout);
 }
 
 /**
@@ -328,12 +305,8 @@ export function wallShelfShown(scene: Scene, lookup: ProductLookup): WallShelfSh
  * está (pedidos ou não): o painel da cena usa para bloquear o interruptor
  * que não cabe e dizer o motivo.
  */
-export function roomDecorFit(
-  scene: Scene,
-  lookup: ProductLookup,
-  manifest: ModelManifest | null = null,
-): RoomDecorLayout {
-  return assembleScene(scene, lookup, manifest).roomDecor.layout;
+export function roomDecorFit(scene: Scene, manifest: ModelManifest | null = null): RoomDecorLayout {
+  return assembleScene(scene, manifest).roomDecor.layout;
 }
 
 /**
@@ -341,11 +314,11 @@ export function roomDecorFit(
  * Sem o manifesto: as caixas têm as medidas dos modelos, e a decisão é a
  * mesma da cena.
  */
-export function roomDecorShown(scene: Scene, lookup: ProductLookup): RoomDecorShown {
+export function roomDecorShown(scene: Scene): RoomDecorShown {
   if (scene.decoracao === undefined) {
     return { tapete: false, banquinho: false, painel_ripado: false };
   }
-  return roomDecorShownOf(scene, assembleScene(scene, lookup, null).roomDecor.layout);
+  return roomDecorShownOf(scene, assembleScene(scene, null).roomDecor.layout);
 }
 
 /**
@@ -353,18 +326,14 @@ export function roomDecorShown(scene: Scene, lookup: ProductLookup): RoomDecorSh
  * por que não: o painel usa para bloquear o interruptor que não cabe e dizer
  * o motivo. Só olha o teclado e a mesa (o gabinete e os extras não mudam).
  */
-export function wristRestFit(
-  scene: Scene,
-  lookup: ProductLookup,
-  manifest: ModelManifest | null = null,
-): WristRestLayout {
+export function wristRestFit(scene: Scene, manifest: ModelManifest | null = null): WristRestLayout {
   const anchors = DESK_ANCHORS[resolveDeskModel(scene.mesa.modelo)];
-  return assemblePeripherals(scene, lookup, manifest, anchors).wristRest;
+  return assemblePeripherals(scene, manifest, anchors).wristRest;
 }
 
 /** A cena desenha o apoio de pulso (pedido, com o teclado na cena e cabendo), para a lista de peças e o card. */
-export function wristRestShown(scene: Scene, lookup: ProductLookup): boolean {
-  return asksWristRest(scene) && wristRestFit(scene, lookup).blocker === null;
+export function wristRestShown(scene: Scene): boolean {
+  return asksWristRest(scene) && wristRestFit(scene).blocker === null;
 }
 
 /**
@@ -376,12 +345,12 @@ export function wristRestShown(scene: Scene, lookup: ProductLookup): boolean {
  * lugar de sempre e o par não cabe. Os outros extras da mesa vêm depois e
  * desviam do gabinete.
  */
-function beforeCase(scene: Scene, lookup: ProductLookup, manifest: ModelManifest | null) {
+function beforeCase(scene: Scene, manifest: ModelManifest | null) {
   const desk = resolveDeskModel(scene.mesa.modelo);
   const anchors = DESK_ANCHORS[desk];
-  const monitors = assembleMonitors(scene, lookup, manifest, anchors);
+  const monitors = assembleMonitors(scene, manifest, anchors);
   const span = spanOf(monitors.items);
-  const entries = extraEntries(scene, lookup, manifest);
+  const entries = extraEntries(scene, manifest);
   const monitorLeft = span?.left ?? null;
   const around = (lead: LeadExtra | null): PcSurroundings => ({
     monitors: span,
@@ -391,7 +360,7 @@ function beforeCase(scene: Scene, lookup: ProductLookup, manifest: ModelManifest
   });
   const withLead = (lead: LeadExtra | null) => {
     const surroundings = around(lead);
-    return { lead, surroundings, pc: assemblePc(findItem(scene, "pc"), lookup, manifest, surroundings, anchors) };
+    return { lead, surroundings, pc: assemblePc(findItem(scene, "pc"), manifest, surroundings, anchors) };
   };
   const plain = withLead(leadingDeskExtra(entries, monitorLeft, anchors));
   const monitorSet = [...monitors.items, ...(monitors.arm ? [monitors.arm] : [])];
@@ -415,17 +384,16 @@ function samePlace(a: LeadExtra | null, b: LeadExtra | null): boolean {
 
 /**
  * Por que o gabinete da cena não cabe em cada lado do tampo (`null`: cabe),
- * como `assembleScene` decide; `null` sem gabinete carregado. O painel usa
- * para bloquear a posição que não cabe e dizer o motivo.
+ * como `assembleScene` decide; `null` sem gabinete. O painel usa para
+ * bloquear a posição que não cabe e dizer o motivo.
  */
 export function pcDeskFit(
   scene: Scene,
-  lookup: ProductLookup,
   manifest: ModelManifest | null = null,
 ): Readonly<Record<PcDeskPosition, PcBlocker | null>> | null {
   const anchors = DESK_ANCHORS[resolveDeskModel(scene.mesa.modelo)];
-  const { surroundings } = beforeCase(scene, lookup, manifest);
-  return pcDeskBlockers(findItem(scene, "pc"), lookup, manifest, surroundings, anchors);
+  const { surroundings } = beforeCase(scene, manifest);
+  return pcDeskBlockers(findItem(scene, "pc"), manifest, surroundings, anchors);
 }
 
 /** O contorno do gabinete desenhado no tampo; `null` sem gabinete ou com ele no chão. */
@@ -436,18 +404,10 @@ function caseOnTop(pcItems: readonly AssembledItem[]): TopRect | null {
 
 function assembleChair(
   item: ItemOf<"cadeira"> | undefined,
-  lookup: ProductLookup,
   manifest: ModelManifest | null,
   anchor: SlotAnchor,
 ): AssembledItem[] {
-  const categoria = "chair";
-  const product = item && productOf(lookup, item.produto_id, categoria);
-  if (!item || !product) {
-    return [];
-  }
-  const params = withColor(product.params_3d, item.cor);
-  const body = resolveBody(categoria, product.modelo_3d_id, params, manifest);
-  return [placed("cadeira", "cadeira", anchor, body)];
+  return item ? [placed("cadeira", "cadeira", anchor, pieceBody(chairPiece(item), manifest))] : [];
 }
 
 interface MonitorSpan {

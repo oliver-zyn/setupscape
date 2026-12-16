@@ -2,17 +2,17 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { BoxGeometry, Group, Mesh, Object3D, Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { groupProductNames, buildSlotMarkers } from "@/components/scene/markers";
-import type { PublicProduct } from "@/lib/catalog/api";
-import { CATEGORIES } from "@/lib/catalog/categories";
-import { sceneProductIds } from "@/lib/panel/scene-products";
+import { groupPieceNames, buildSlotMarkers } from "@/components/scene/markers";
 import { buildPartsList, partsListAsText } from "@/lib/parts/parts-list";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { applyJointPoses, applyPanelPose } from "@/lib/models/instance";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { armNodes, MONITOR_ARM, MONITOR_VESA, type MonitorArmModelId } from "@/lib/models/monitor-arm-models";
-import { isMonitorModelId, MONITOR_MODELS } from "@/lib/models/monitor-models";
+import { MONITOR_MODELS, type MonitorModelId } from "@/lib/models/monitor-models";
 import { findModel } from "@/lib/models/params";
+import { CATEGORIES } from "@/lib/pieces/categories";
+import type { MonitorFormat } from "@/lib/pieces/options";
+import { monitorPiece } from "@/lib/pieces/resolve";
 import { ROOM, type Vec3 } from "./anchors";
 import {
   assembleScene,
@@ -27,8 +27,7 @@ import {
 import { MONITOR_PANEL } from "./assembly-body";
 import { DESK_LAYOUTS, DESK_MODEL_IDS, DESK_TOP_Y, mainTopRect, type DeskModelId } from "./desks";
 import { framingBoxes } from "./framing-subject";
-import { MONITOR_ARM_PRODUCT_IDS, monitorArmProductIds } from "./monitor-arm";
-import { createEmptyScene, type Scene, type SceneItem } from "./schema";
+import { createEmptyScene, type ItemOf, type Scene, type SceneItem } from "./schema";
 import type { MonitorOrientation, MonitorStand } from "./slots";
 
 const ROOT = process.cwd();
@@ -40,49 +39,22 @@ const MANIFEST: ModelManifest = (() => {
   return result.manifest;
 })();
 
-const MANUAL = (
-  JSON.parse(readFileSync(path.join(ROOT, "data", "catalog", "manual.json"), "utf8")) as { produtos: PublicProduct[] }
-).produtos;
+/** Os monitores dos casos, pelo formato e pelas polegadas. */
+const MONITORS = {
+  m27: { formato: "plano", tamanho: 27 },
+  m27c: { formato: "curvo", tamanho: 27 },
+  m34c: { formato: "ultrawide_curvo", tamanho: 34 },
+  m38c: { formato: "ultrawide_curvo", tamanho: 38 },
+  m49s: { formato: "superwide_curvo", tamanho: 49 },
+} as const satisfies Record<string, { formato: MonitorFormat; tamanho: number }>;
 
-function manual(id: string): PublicProduct {
-  const product = MANUAL.find((candidate) => candidate.id === id);
-  if (!product) throw new Error(`${id} fora do manual.json`);
-  return product;
-}
-
-function monitorProduct(id: string, modelo: string, escala?: { x: number; y: number }): PublicProduct {
-  return {
-    id,
-    categoria: "monitor",
-    nome: id,
-    marca: "Marca",
-    specs: {},
-    modelo_3d_id: modelo,
-    params_3d: escala ? { escala } : {},
-  };
-}
-
-const PRODUCTS: PublicProduct[] = [
-  monitorProduct("m27", "monitor_27_flat"),
-  monitorProduct("m27c", "monitor_27_curved"),
-  monitorProduct("m34c", "monitor_ultrawide_curved"),
-  monitorProduct("m49s", "monitor_superwide_curved"),
-  monitorProduct("m24", "monitor_27_flat", { x: 0.89, y: 0.89 }),
-  monitorProduct("m43", "monitor_27_flat", { x: 1.59, y: 1.59 }),
-  manual(MONITOR_ARM_PRODUCT_IDS.single),
-  manual(MONITOR_ARM_PRODUCT_IDS.double),
-  manual("desk-mat-120x60-azul"),
-  { id: "teclado", categoria: "keyboard", nome: "teclado", marca: "Marca", specs: {}, modelo_3d_id: "keyboard_full", params_3d: {} },
-  { id: "mouse", categoria: "mouse", nome: "mouse", marca: "Marca", specs: {}, modelo_3d_id: "mouse_basic", params_3d: {} },
-];
-const lookup = (id: string) => PRODUCTS.find((product) => product.id === id);
-const withoutArms = (id: string) => (id.startsWith("braco-") ? undefined : lookup(id));
+type MonitorName = keyof typeof MONITORS;
 
 const monitor = (
-  produto_id: string,
+  name: MonitorName,
   orientacao: MonitorOrientation = "paisagem",
   suporte: MonitorStand | null = "braco",
-): SceneItem => ({ slot: "monitor", produto_id, orientacao, ...(suporte ? { suporte } : {}) });
+): SceneItem => ({ slot: "monitor", ...MONITORS[name], orientacao, ...(suporte ? { suporte } : {}) });
 
 function sceneOn(desk: DeskModelId, ...itens: SceneItem[]): Scene {
   const empty = createEmptyScene();
@@ -93,7 +65,11 @@ function sceneOn(desk: DeskModelId, ...itens: SceneItem[]): Scene {
 function onStand(scene: Scene): Scene {
   return {
     ...scene,
-    itens: scene.itens.map((item) => (item.slot === "monitor" ? monitor(item.produto_id, item.orientacao, null) : item)),
+    itens: scene.itens.map((item) => {
+      if (item.slot !== "monitor") return item;
+      const { suporte: _suporte, ...standing } = item;
+      return standing;
+    }),
   };
 }
 
@@ -169,10 +145,11 @@ function posed(arm: AssembledItem): PosedArm {
  * Ponto VESA do monitor montado, no sistema do site. Em retrato, pelo
  * próprio `applyPanelPose` sobre uma malha do tamanho do painel do GLB.
  */
-function vesaOf(item: AssembledItem, product: PublicProduct, portrait: boolean): Vector3 {
-  const id = isMonitorModelId(product.modelo_3d_id) ? product.modelo_3d_id : "monitor_27_flat";
-  const scaleX = product.params_3d.escala?.x ?? 1;
-  const scaleY = product.params_3d.escala?.y ?? 1;
+function vesaOf(item: AssembledItem, monitorItem: ItemOf<"monitor">, portrait: boolean): Vector3 {
+  const { modelId, params } = monitorPiece(monitorItem);
+  const id = modelId as MonitorModelId;
+  const scaleX = params.escala?.x ?? 1;
+  const scaleY = params.escala?.y ?? 1;
   const { y, z } = MONITOR_VESA[id];
   const width = MONITOR_MODELS[id].width;
   const height = MONITOR_PANEL.height;
@@ -197,8 +174,8 @@ const EPS = 1e-9;
 function expectArmMounted(scene: Scene, expectedModel: MonitorArmModelId): AssembledScene {
   const desk = DESK_LAYOUTS[scene.mesa.modelo as DeskModelId];
   const top = mainTopRect(desk);
-  const assembled = assembleScene(scene, lookup, MANIFEST);
-  const before = assembleScene(onStand(scene), lookup, MANIFEST);
+  const assembled = assembleScene(scene, MANIFEST);
+  const before = assembleScene(onStand(scene), MANIFEST);
   const arm = armOf(assembled);
   expect(arm?.body.kind === "model" && arm.body.model.id).toBe(expectedModel);
   if (!arm || arm.body.kind !== "model" || !arm.body.pose) throw new Error("sem braço");
@@ -222,18 +199,17 @@ function expectArmMounted(scene: Scene, expectedModel: MonitorArmModelId): Assem
   const pose = posed(arm);
   const backZ = Math.min(
     ...monitors.map((item) => {
-      const product = lookup(scene.itens.filter((entry) => entry.slot === "monitor")[Number(item.key.slice(-1))]?.produto_id ?? "");
-      const id = isMonitorModelId(product?.modelo_3d_id) ? product.modelo_3d_id : "monitor_27_flat";
+      const entry = scene.itens.filter((candidate) => candidate.slot === "monitor")[Number(item.key.slice(-1))];
+      const id = (entry ? monitorPiece(entry).modelId : "monitor_27_flat") as MonitorModelId;
       return item.position[2] + MONITOR_VESA[id].z;
     }),
   );
-  const shown = shownMonitors(scene, lookup);
+  const shown = shownMonitors(scene);
   const plates = [...pose.plates];
   monitors.forEach((item, index) => {
     const reference = standing[index];
     const shownMonitor = shown[index];
-    const product = shownMonitor && lookup(shownMonitor.item.produto_id);
-    if (!reference || !shownMonitor || !product) throw new Error("monitor sem par");
+    if (!reference || !shownMonitor) throw new Error("monitor sem par");
     // Mesmo x e a altura do pé sem tapete (no ar, o tapete não o levanta); no máximo vem para a frente.
     expect(item.position[0]).toBeCloseTo(reference.position[0], 9);
     expect(item.position[1]).toBe(DESK_TOP_Y);
@@ -241,7 +217,7 @@ function expectArmMounted(scene: Scene, expectedModel: MonitorArmModelId): Assem
     expect(item.position[2] - reference.position[2]).toBeLessThanOrEqual(0.25 + EPS);
     expect(item.body.kind === "model" && item.body.parts.part_stand).toBe(false);
     // A placa de um dos braços encosta no ponto VESA dele (até 1 mm), virada para a frente.
-    const vesa = vesaOf(item, product, shownMonitor.portrait);
+    const vesa = vesaOf(item, shownMonitor.item, shownMonitor.portrait);
     const plateIndex = plates.findIndex((plate) => plate.position.distanceTo(vesa) <= MM);
     expect(plateIndex, `${item.key}: placa a ${Math.min(...plates.map((plate) => plate.position.distanceTo(vesa)))} m`).toBeGreaterThanOrEqual(0);
     const [plate] = plates.splice(plateIndex, 1);
@@ -270,7 +246,7 @@ function expectArmMounted(scene: Scene, expectedModel: MonitorArmModelId): Assem
   return assembled;
 }
 
-const SINGLE_MONITORS = ["m27", "m27c", "m34c", "m49s"] as const;
+const SINGLE_MONITORS = ["m27", "m27c", "m34c", "m49s"] as const satisfies readonly MonitorName[];
 
 describe("um monitor no braço simples, nas cinco mesas", () => {
   for (const desk of DESK_MODEL_IDS) {
@@ -291,8 +267,8 @@ describe("um monitor no braço simples, nas cinco mesas", () => {
   it("nas mesas fundas o monitor fica no mesmo lugar; na de 60 cm, vem 5 mm para a frente (braço dobrado)", () => {
     const shiftOn = (desk: DeskModelId) => {
       const scene = sceneOn(desk, monitor("m27"));
-      const [armed] = monitorsOf(assembleScene(scene, lookup, MANIFEST));
-      const [standing] = monitorsOf(assembleScene(onStand(scene), lookup, MANIFEST));
+      const [armed] = monitorsOf(assembleScene(scene, MANIFEST));
+      const [standing] = monitorsOf(assembleScene(onStand(scene), MANIFEST));
       return (armed?.position[2] ?? 0) - (standing?.position[2] ?? 0);
     };
     expect(shiftOn("desk_140")).toBeCloseTo(0, 9);
@@ -321,9 +297,13 @@ describe("dois monitores no braço duplo", () => {
     expectArmMounted(sceneOn("desk_160", monitor("m34c"), monitor("m34c")), "monitor_arm_double");
   });
 
+  it("dois ultrawides curvos de 38\" na desk_140", () => {
+    expectArmMounted(sceneOn("desk_140", monitor("m38c"), monitor("m38c")), "monitor_arm_double");
+  });
+
   it("só um dos dois no braço (link feito à mão): o simples, só para ele", () => {
     const scene = sceneOn("desk_160", monitor("m27", "paisagem", null), monitor("m27"));
-    const assembled = assembleScene(scene, lookup, MANIFEST);
+    const assembled = assembleScene(scene, MANIFEST);
     const arm = armOf(assembled);
     expect(arm?.body.kind === "model" && arm.body.model.id).toBe("monitor_arm_single");
     const [first, second] = monitorsOf(assembled);
@@ -339,49 +319,32 @@ describe("o que não muda", () => {
   it("sem suporte, ou com \"pe\", a cena monta exatamente como antes, sem braço", () => {
     const plain = sceneOn("desk_120", monitor("m27", "paisagem", null), monitor("m27", "retrato", null));
     const explicit = sceneOn("desk_120", monitor("m27", "paisagem", "pe"), monitor("m27", "retrato", "pe"));
-    const assembled = assembleScene(plain, lookup, MANIFEST);
-    expect(assembleScene(explicit, lookup, MANIFEST)).toEqual(assembled);
+    const assembled = assembleScene(plain, MANIFEST);
+    expect(assembleScene(explicit, MANIFEST)).toEqual(assembled);
     expect(armOf(assembled)).toBeUndefined();
-    expect(monitorArmOf(plain, lookup)).toBeNull();
-    expect(sceneProductIds(plain)).toEqual(["m27"]);
+    expect(monitorArmOf(plain)).toBeNull();
   });
 
   it("as regras da T38 continuam: cabe igual com ou sem braço, e dois 49\" ficam só com o principal", () => {
     for (const desk of DESK_MODEL_IDS) {
-      for (const pair of [["m27", "m34c"], ["m34c", "m34c"], ["m49s", "m27"], ["m43", "m43"]] as const) {
+      for (const pair of [["m27", "m34c"], ["m34c", "m34c"], ["m49s", "m27"], ["m38c", "m38c"]] as const) {
         const scene = sceneOn(desk, monitor(pair[0]), monitor(pair[1]));
-        expect(monitorsFit(scene, lookup), `${desk} ${pair.join("+")}`).toBe(monitorsFit(onStand(scene), lookup));
+        expect(monitorsFit(scene), `${desk} ${pair.join("+")}`).toBe(monitorsFit(onStand(scene)));
       }
     }
     const superwides = sceneOn("desk_160", monitor("m49s"), monitor("m49s"));
-    const assembled = assembleScene(superwides, lookup, MANIFEST);
+    const assembled = assembleScene(superwides, MANIFEST);
     expect(monitorsOf(assembled)).toHaveLength(1);
     expect(armOf(assembled)?.body.kind === "model" && armOf(assembled)?.body).toMatchObject({
       model: { id: "monitor_arm_single" },
     });
-    expect(monitorArmOf(superwides, lookup)).toBe("single");
-  });
-
-  it("par largo demais para o alcance (dois 43\" na desk_160): os monitores ficam no pé", () => {
-    const scene = sceneOn("desk_160", monitor("m43"), monitor("m43"));
-    expect(monitorsFit(scene, lookup)).toBe(true);
-    const assembled = assembleScene(scene, lookup, MANIFEST);
-    expect(armOf(assembled)).toBeUndefined();
-    expect(monitorsOf(assembled)).toEqual(monitorsOf(assembleScene(onStand(scene), lookup, MANIFEST)));
-    expect(monitorArmOf(scene, lookup)).toBeNull();
-  });
-
-  it("antes de a peça do braço carregar, os monitores ficam no pé", () => {
-    const scene = sceneOn("desk_120", monitor("m27"));
-    const assembled = assembleScene(scene, withoutArms, MANIFEST);
-    expect(armOf(assembled)).toBeUndefined();
-    expect(monitorsOf(assembled)).toEqual(monitorsOf(assembleScene(onStand(scene), lookup, MANIFEST)));
+    expect(monitorArmOf(superwides)).toBe("single");
   });
 
   it("sem o manifesto, o braço é a caixa do poste na cor da categoria, no mesmo lugar", () => {
     const scene = sceneOn("desk_160", monitor("m27"), monitor("m27"));
-    const withModels = assembleScene(scene, lookup, MANIFEST);
-    const boxes = assembleScene(scene, lookup, null);
+    const withModels = assembleScene(scene, MANIFEST);
+    const boxes = assembleScene(scene, null);
     const arm = armOf(boxes);
     expect(arm?.body).toMatchObject({ kind: "box", color: CATEGORIES.monitor_arm.boxColor });
     expect(arm?.position).toEqual(armOf(withModels)?.position);
@@ -389,7 +352,7 @@ describe("o que não muda", () => {
   });
 
   it("o tapete não levanta o braço nem os monitores que ele segura", () => {
-    const scene = sceneOn("desk_120", monitor("m27"), monitor("m27"), { slot: "tapete", produto_id: "desk-mat-120x60-azul" });
+    const scene = sceneOn("desk_120", monitor("m27"), monitor("m27"), { slot: "tapete", tamanho: "120x60", cor: "#3a86ff" });
     const assembled = expectArmMounted(scene, "monitor_arm_double");
     expect(armOf(assembled)?.position[1]).toBe(DESK_TOP_Y);
     for (const item of monitorsOf(assembled)) expect(item.position[1]).toBe(DESK_TOP_Y);
@@ -399,41 +362,35 @@ describe("o que não muda", () => {
 describe("lista de peças, card, marcador e enquadramento", () => {
   const scene = sceneOn("desk_160", monitor("m27"), monitor("m27", "retrato"));
 
-  it("as peças do braço entram na carga da cena: o simples com um monitor, os dois com dois", () => {
-    expect(monitorArmProductIds(sceneOn("desk_120", monitor("m27")))).toEqual([MONITOR_ARM_PRODUCT_IDS.single]);
-    expect(sceneProductIds(scene)).toEqual(["m27", MONITOR_ARM_PRODUCT_IDS.double, MONITOR_ARM_PRODUCT_IDS.single]);
-  });
-
   it("a lista mostra o braço no grupo do monitor, e o texto copiado também", () => {
-    const groups = buildPartsList(scene, lookup);
+    const groups = buildPartsList(scene);
     const monitorGroup = groups.find((group) => group.id === "monitor");
     const armLine = monitorGroup?.lines.at(-1);
-    expect(armLine).toMatchObject({ status: "ready", name: "Braço articulado duplo", categoryLabel: "Suporte do monitor" });
+    expect(armLine).toMatchObject({ name: "Braço articulado duplo", categoryLabel: "Suporte do monitor" });
     expect(partsListAsText(groups)).toContain("- Suporte do monitor: Braço articulado duplo");
-    // Antes de a peça carregar, a linha espera.
-    const loading = buildPartsList(scene, withoutArms).find((group) => group.id === "monitor")?.lines.at(-1);
-    expect(loading).toMatchObject({ status: "loading", categoryLabel: "Suporte do monitor" });
+    const single = buildPartsList(sceneOn("desk_120", monitor("m27"))).find((group) => group.id === "monitor");
+    expect(single?.lines.at(-1)).toMatchObject({ name: "Braço articulado simples" });
   });
 
   it("o card mostra o braço no grupo do monitor, logo depois dele", () => {
-    const parts = cardParts(scene, lookup);
+    const parts = cardParts(scene);
     const index = parts.findIndex((part) => part.name === "Braço articulado duplo");
     expect(parts[index]).toEqual({ label: "Suporte do monitor", group: "monitor", name: "Braço articulado duplo" });
     expect(parts[index - 1]?.group).toBe("monitor");
     // O marcador do monitor continua só com os monitores.
-    expect(groupProductNames("monitor", scene, lookup)).toEqual(["2× Marca m27"]);
+    expect(groupPieceNames("monitor", scene)).toEqual(['2× Monitor plano de 27" preto']);
   });
 
   it("o enquadramento do card inclui o braço e o marcador do monitor fica acima do poste", () => {
-    const assembled = assembleScene(scene, lookup, MANIFEST);
+    const assembled = assembleScene(scene, MANIFEST);
     const poleTop = DESK_TOP_Y + MONITOR_ARM.poleTop;
     const boxes = framingBoxes(assembled.items, "desk_160");
     expect(boxes.some((box) => box.max[1] >= poleTop && box.min[2] <= (armOf(assembled)?.position[2] ?? 0))).toBe(true);
     const singleScene = sceneOn("desk_160", monitor("m27"));
-    const single = assembleScene(singleScene, lookup, MANIFEST);
+    const single = assembleScene(singleScene, MANIFEST);
     const marker = buildSlotMarkers(single).find((candidate) => candidate.groupId === "monitor");
     expect(marker?.labelPosition[1]).toBeGreaterThan(poleTop);
-    expect(single.monitorTop).toBe(assembleScene(onStand(singleScene), lookup, MANIFEST).monitorTop);
+    expect(single.monitorTop).toBe(assembleScene(onStand(singleScene), MANIFEST).monitorTop);
   });
 });
 
@@ -513,18 +470,17 @@ function zRange(item: AssembledItem): [number, number] {
 
 describe("combinações reais: ida e volta da cinemática e o teclado", () => {
   it.each(REAL_CASES)("$name: as juntas, refeitas pelas medidas do STYLE_KIT, põem cada placa no ponto VESA, de frente", ({ scene }) => {
-    const assembled = assembleScene(scene, lookup, MANIFEST);
+    const assembled = assembleScene(scene, MANIFEST);
     const arm = armOf(assembled);
     if (!arm || arm.body.kind !== "model" || !arm.body.pose) throw new Error("sem braço");
     const plates = chainFromStyleKit(arm);
-    const shown = shownMonitors(scene, lookup);
+    const shown = shownMonitors(scene);
     const monitors = monitorsOf(assembled);
     expect(plates).toHaveLength(monitors.length);
     monitors.forEach((item, index) => {
       const entry = shown[index];
-      const product = entry && lookup(entry.item.produto_id);
-      if (!entry || !product) throw new Error("monitor sem peça");
-      const vesa = vesaOf(item, product, entry.portrait);
+      if (!entry) throw new Error("monitor sem par");
+      const vesa = vesaOf(item, entry.item, entry.portrait);
       const distances = plates.map((plate) => plate.position.distanceTo(vesa));
       const nearest = distances.indexOf(Math.min(...distances));
       expect(distances[nearest], item.key).toBeLessThanOrEqual(MM);
@@ -536,10 +492,10 @@ describe("combinações reais: ida e volta da cinemática e o teclado", () => {
   it.each(REAL_CASES)("$name: avança o esperado, fica no tampo e a frente do painel fica atrás do teclado e do mouse", ({ scene, shift }) => {
     const withPeripherals: Scene = {
       ...scene,
-      itens: [...scene.itens, { slot: "teclado", produto_id: "teclado" }, { slot: "mouse", produto_id: "mouse" }],
+      itens: [...scene.itens, { slot: "teclado", formato: "full" }, { slot: "mouse" }],
     };
-    const assembled = assembleScene(withPeripherals, lookup, MANIFEST);
-    const standing = assembleScene(onStand(withPeripherals), lookup, MANIFEST);
+    const assembled = assembleScene(withPeripherals, MANIFEST);
+    const standing = assembleScene(onStand(withPeripherals), MANIFEST);
     expect(armOf(assembled)).toBeDefined();
     const top = mainTopRect(DESK_LAYOUTS[scene.mesa.modelo as DeskModelId]);
     const keyboard = assembled.items.find((item) => item.slot === "teclado");

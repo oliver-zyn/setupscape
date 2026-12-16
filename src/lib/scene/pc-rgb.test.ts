@@ -3,11 +3,11 @@ import { DEFAULT_ROOM_LIGHT_COLOR } from "@/lib/panel/colors";
 import { pcRgbColor } from "./pc-rgb";
 import { createEmptyScene, type Scene } from "./schema";
 
-function withPc(config: Extract<Scene["itens"][number], { slot: "pc" }>["config"], ambiente?: Scene["ambiente"]): Scene {
+function withPc(fields: { cor?: string; rgb?: string }, ambiente?: Scene["ambiente"]): Scene {
   return {
     ...createEmptyScene(),
     ...(ambiente ? { ambiente } : {}),
-    itens: [{ slot: "pc", produto_id: "gabinete", config }],
+    itens: [{ slot: "pc", tamanho: "medio", ...fields }],
   };
 }
 

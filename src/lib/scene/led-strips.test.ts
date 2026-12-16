@@ -1,8 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
-import { sceneProductIds } from "@/lib/panel/scene-products";
 import { buildPartsList } from "@/lib/parts/parts-list";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
@@ -13,13 +11,12 @@ import { assembleScene, MONITOR_ARM_KEY, type AssembledItem, type AssembledScene
 import { DESK_LAYOUTS, DESK_MODEL_IDS, DESK_TOP_Y, mainTopRect, type DeskModelId } from "./desks";
 import {
   DESK_STRIP_BACK_INSET,
-  LED_STRIP_PRODUCT_ID,
   ledStripColor,
-  ledStripProductIds,
   type AssembledStrip,
 } from "./led-strips";
 import { createEmptyScene, type Scene, type SceneItem } from "./schema";
 import type { MonitorOrientation, MonitorStand } from "./slots";
+import type { MonitorFormat } from "@/lib/pieces/options";
 
 const ROOT = process.cwd();
 
@@ -30,32 +27,15 @@ const MANIFEST: ModelManifest = (() => {
   return result.manifest;
 })();
 
-const MANUAL = (
-  JSON.parse(readFileSync(path.join(ROOT, "data", "catalog", "manual.json"), "utf8")) as { produtos: PublicProduct[] }
-).produtos;
+/** Os monitores pelo modelo: o plano de 27", o ultrawide curvo de 34" e o superwide de 49". */
+const MONITORS = {
+  m27: { formato: "plano", tamanho: 27 },
+  m34c: { formato: "ultrawide_curvo", tamanho: 34 },
+  m49s: { formato: "superwide_curvo", tamanho: 49 },
+} as const satisfies Record<string, { formato: MonitorFormat; tamanho: number }>;
 
-function manual(id: string): PublicProduct {
-  const product = MANUAL.find((candidate) => candidate.id === id);
-  if (!product) throw new Error(`${id} fora do manual.json`);
-  return product;
-}
-
-function monitorProduct(id: string, modelo: string): PublicProduct {
-  return { id, categoria: "monitor", nome: id, marca: "Marca", specs: {}, modelo_3d_id: modelo, params_3d: {} };
-}
-
-const PRODUCTS: PublicProduct[] = [
-  monitorProduct("m27", "monitor_27_flat"),
-  monitorProduct("m34c", "monitor_ultrawide_curved"),
-  monitorProduct("m49s", "monitor_superwide_curved"),
-  manual(LED_STRIP_PRODUCT_ID),
-  manual("braco-articulado-simples"),
-  manual("braco-articulado-duplo"),
-];
-const lookup = (id: string) => PRODUCTS.find((product) => product.id === id);
-
-function monitor(produto_id: string, orientacao: MonitorOrientation = "paisagem", suporte?: MonitorStand): SceneItem {
-  return { slot: "monitor", produto_id, orientacao, ...(suporte ? { suporte } : {}) };
+function monitor(name: keyof typeof MONITORS, orientacao: MonitorOrientation = "paisagem", suporte?: MonitorStand): SceneItem {
+  return { slot: "monitor", ...MONITORS[name], orientacao, ...(suporte ? { suporte } : {}) };
 }
 
 function sceneWith(
@@ -69,7 +49,7 @@ function sceneWith(
 }
 
 function assemble(scene: Scene, manifest: ModelManifest | null = MANIFEST): AssembledScene {
-  return assembleScene(scene, lookup, manifest);
+  return assembleScene(scene, manifest);
 }
 
 const monitorsOf = (assembled: AssembledScene): AssembledItem[] =>
@@ -85,13 +65,11 @@ function stripSpan(strip: AssembledStrip): { minX: number; maxX: number; minY: n
 }
 
 describe("fitas de LED: cor, peça e cena sem fitas", () => {
-  it("sem fitas (ou com todas apagadas), nada muda: sem fitas, sem decalques e sem peça a carregar", () => {
+  it("sem fitas (ou com todas apagadas), nada muda: sem fitas e sem decalques", () => {
     for (const fitas of [undefined, { mesa: false, monitor: false }]) {
       const scene = sceneWith(fitas, [monitor("m27")]);
       expect(assemble(scene).ledStrips).toEqual({ items: [], glow: [] });
       expect(ledStripColor(scene)).toBeNull();
-      expect(ledStripProductIds(scene)).toEqual([]);
-      expect(sceneProductIds(scene)).not.toContain(LED_STRIP_PRODUCT_ID);
     }
   });
 
@@ -102,23 +80,19 @@ describe("fitas de LED: cor, peça e cena sem fitas", () => {
     expect(ledStripColor(sceneWith({ mesa: true, cor: "#ff4fa8" }, [], "desk_120", lit))).toBe("#ff4fa8");
   });
 
-  it("só a fita atrás do monitor, sem monitor na cena: nada é desenhado nem pedido ao catálogo", () => {
+  it("só a fita atrás do monitor, sem monitor na cena: nada é desenhado nem entra na lista", () => {
     const scene = sceneWith({ monitor: true });
-    expect(ledStripProductIds(scene)).toEqual([]);
     expect(assemble(scene).ledStrips).toEqual({ items: [], glow: [] });
-    expect(buildPartsList(scene, lookup)).toEqual([]);
-    expect(ledStripProductIds(sceneWith({ monitor: true }, [monitor("m27")]))).toEqual([LED_STRIP_PRODUCT_ID]);
+    expect(buildPartsList(scene)).toEqual([]);
+    expect(assemble(sceneWith({ monitor: true }, [monitor("m27")])).ledStrips.items).toHaveLength(1);
   });
 
-  it("a peça é genérica, de categoria escondida, com o modelo led_strip, e entra nas peças da cena", () => {
-    const product = manual(LED_STRIP_PRODUCT_ID);
-    expect(product).toMatchObject({ categoria: "led_strip", nome: "Fita de LED", marca: "Genérica", modelo_3d_id: "led_strip" });
-    expect(sceneProductIds(sceneWith({ mesa: true }))).toEqual([LED_STRIP_PRODUCT_ID]);
-  });
-
-  it("sem a peça no cache, nenhuma fita nem decalque aparece", () => {
+  it("sem o GLB da fita, ela aparece como uma caixa fina no mesmo lugar", () => {
     const scene = sceneWith({ mesa: true });
-    expect(assembleScene(scene, () => undefined, MANIFEST).ledStrips.items).toEqual([]);
+    const [box] = assembleScene(scene, null).ledStrips.items;
+    const [model] = assemble(scene).ledStrips.items;
+    expect(box?.body.kind).toBe("box");
+    expect(box?.position).toEqual(model?.position);
   });
 });
 
@@ -218,11 +192,11 @@ describe("fita atrás do monitor", () => {
     expect(items).toHaveLength(monitors.length);
     expect(glow).toHaveLength(monitors.length);
     expect(items.map((strip) => strip.key)).toEqual(monitorsOf(assembled).map((item) => `fita-${item.key}`));
-    const line = buildPartsList(scene, lookup)
+    const line = buildPartsList(scene)
       .flatMap((group) => group.lines)
-      .find((entry) => entry.status === "ready" && entry.name === "Fita de LED");
+      .find((entry) => entry.name === "Fita de LED");
     expect(line?.quantity).toBe(items.length);
-    const card = cardParts(scene, lookup).find((part) => part.label === "Fita de LED");
+    const card = cardParts(scene).find((part) => part.label === "Fita de LED");
     expect(card?.name).toBe(items.length > 1 ? `${items.length}× Fita de LED` : "Fita de LED");
   });
 
@@ -254,16 +228,16 @@ describe("fita atrás do monitor", () => {
 describe("fitas na lista de peças e no card", () => {
   it("uma linha \"Fita de LED\" nos extras, contando a da mesa e a de cada monitor, com a cor delas", () => {
     const scene = sceneWith({ mesa: true, monitor: true, cor: "#ff4fa8" }, [monitor("m27"), monitor("m27")]);
-    const extras = buildPartsList(scene, lookup).find((group) => group.id === "extras");
+    const extras = buildPartsList(scene).find((group) => group.id === "extras");
     expect(extras?.lines).toEqual([
-      expect.objectContaining({ status: "ready", name: "Fita de LED", quantity: 3, color: "#ff4fa8" }),
+      expect.objectContaining({ name: "Fita de LED", quantity: 3, color: "#ff4fa8" }),
     ]);
-    expect(cardParts(scene, lookup)).toContainEqual(expect.objectContaining({ label: "Fita de LED", name: "3× Fita de LED" }));
+    expect(cardParts(scene)).toContainEqual(expect.objectContaining({ label: "Fita de LED", name: "3× Fita de LED" }));
   });
 
   it("sem fita acesa, nem a lista nem o card falam dela", () => {
     const scene = sceneWith(undefined, [monitor("m27")]);
-    expect(buildPartsList(scene, lookup).some((group) => group.id === "extras")).toBe(false);
-    expect(cardParts(scene, lookup).some((part) => part.label === "Fita de LED")).toBe(false);
+    expect(buildPartsList(scene).some((group) => group.id === "extras")).toBe(false);
+    expect(cardParts(scene).some((part) => part.label === "Fita de LED")).toBe(false);
   });
 });

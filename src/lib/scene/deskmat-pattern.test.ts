@@ -79,7 +79,7 @@ function recordingContext() {
 
 const DESK_MAT: Omit<DeskmatPatternSpec, "theme"> = { color: "#1e1f24", width: 0.9, depth: 0.4 };
 const MOUSEPAD: Omit<DeskmatPatternSpec, "theme"> = { color: "#2f5fd0", width: 0.25, depth: 0.21 };
-const CATALOG_COLORS = ["#1e1f24", "#8a8d93", "#2f5fd0"] as const;
+const DESKMAT_COLORS = ["#1e1f24", "#8a8d93", "#2f5fd0"] as const;
 const EDGE_COLORS = ["#000000", "#ffffff", "#767676", "#737373", "#ff0000", "#00ff00", "#4a4e69"] as const;
 
 function draw(spec: DeskmatPatternSpec, resolution = 512) {
@@ -112,7 +112,7 @@ describe("desenho do desk mat gerado em código", () => {
   });
 
   it.each(["lua_estrelas", "geometrico"] as const)("%s usa só a cor do tapete e os tons dela", (theme) => {
-    for (const color of CATALOG_COLORS) {
+    for (const color of DESKMAT_COLORS) {
       const tones = deskmatTones(color);
       const { colors } = draw({ theme, ...DESK_MAT, color });
       expect(new Set(colors)).toEqual(
@@ -199,7 +199,7 @@ describe("cor fora do formato", () => {
 });
 
 describe("tons do desenho", () => {
-  it.each([...CATALOG_COLORS, ...EDGE_COLORS])("%s: contraste suave, crescente do discreto ao forte", (color) => {
+  it.each([...DESKMAT_COLORS, ...EDGE_COLORS])("%s: contraste suave, crescente do discreto ao forte", (color) => {
     const tones = deskmatTones(color);
     const ratios = [tones.faint, tones.soft, tones.bright].map((tone) => contrastRatio(tone, color));
     expect(ratios[0]).toBeGreaterThan(1.1);
@@ -209,7 +209,7 @@ describe("tons do desenho", () => {
   });
 
   it("clareia no tapete escuro e escurece no claro", () => {
-    for (const color of [...CATALOG_COLORS, ...EDGE_COLORS]) {
+    for (const color of [...DESKMAT_COLORS, ...EDGE_COLORS]) {
       const lighter = relativeLuminance(deskmatTones(color).bright) > relativeLuminance(color);
       expect(lighter).toBe(relativeLuminance(color) <= LIGHT_MAT_LUMINANCE);
     }

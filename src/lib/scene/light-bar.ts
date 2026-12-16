@@ -3,17 +3,16 @@ import { SCALE_MIN } from "@/lib/models/contract";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { isMonitorModelId, MONITOR_MODELS } from "@/lib/models/monitor-models";
 import { DEFAULT_ROOM_LIGHT_COLOR } from "@/lib/panel/colors";
+import { fixedPiece } from "@/lib/pieces/resolve";
 import { monitorTopAnchor } from "./accessory-spots";
 import type { Vec3 } from "./anchors";
 import {
   MONITOR_PANEL,
+  pieceBody,
   placed,
-  productOf,
-  resolveBody,
   sizeOf,
   type AssembledItem,
   type ItemBody,
-  type ProductLookup,
 } from "./assembly-body";
 import { DESK_LAYOUTS, DESK_TOP_Y, mainTopRect, toNanometer, type DeskModelId } from "./desks";
 import type { GlowDecal } from "./led-strips";
@@ -28,8 +27,6 @@ import { LIGHT_BAR_FOLLOWS_ROOM, type Scene } from "./schema";
  * luz do monitor").
  */
 
-/** A peça do catálogo (`data/catalog/manual.json`) que a montagem usa, pelo id fixo. */
-export const LIGHT_BAR_PRODUCT_ID = "barra-de-luz-para-monitor";
 /** A chave da barra entre as peças desenhadas: estável, fora das dos monitores (`monitor-<i>`). */
 export const LIGHT_BAR_KEY = "monitor:barra_luz";
 /** A luz da barra sem cor escolhida: a branca quente da emissão do GLB (STYLE_KIT). */
@@ -82,11 +79,6 @@ export function lightBarColor(scene: Scene): string | null {
   return cor === LIGHT_BAR_FOLLOWS_ROOM ? (scene.ambiente?.cor ?? DEFAULT_ROOM_LIGHT_COLOR) : cor;
 }
 
-/** A peça da barra (para o cache, a lista e o card), quando ela aparece. */
-export function lightBarProductIds(scene: Scene): string[] {
-  return lightBarAsked(scene) ? [LIGHT_BAR_PRODUCT_ID] : [];
-}
-
 /**
  * Largura da borda de cima do monitor desenhado: a do painel em paisagem e a
  * altura dele em retrato (a lateral fica em cima). Na caixa genérica, a
@@ -120,20 +112,17 @@ export function webcamShiftBesideBar(monitor: AssembledItem): number | null {
 
 /**
  * A barra no ponto de apoio do monitor 1 (`monitorTopAnchor`), com o giro
- * dele, na escala da borda de cima. `null` sem barra pedida, sem o monitor
- * ou sem a peça no cache.
+ * dele, na escala da borda de cima. `null` sem barra pedida ou sem o monitor.
  */
 export function placeLightBar(
   scene: Scene,
   monitor: AssembledItem | undefined,
-  lookup: ProductLookup,
   manifest: ModelManifest | null,
 ): AssembledItem | null {
   if (scene.barra_luz === undefined || !monitor) return null;
-  const product = productOf(lookup, LIGHT_BAR_PRODUCT_ID, "monitor_light_bar");
-  if (!product) return null;
+  const piece = fixedPiece("monitor_light_bar");
   const escala = { x: lightBarScaleX(monitorTopEdgeWidth(monitor.body)) };
-  const body = resolveBody("monitor_light_bar", product.modelo_3d_id, { ...product.params_3d, escala }, manifest);
+  const body = pieceBody({ ...piece, params: { ...piece.params, escala } }, manifest);
   return placed(LIGHT_BAR_KEY, "monitor", monitorTopAnchor(monitor), body);
 }
 

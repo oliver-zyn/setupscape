@@ -1,8 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
-import { sceneProductIds } from "@/lib/panel/scene-products";
 import { buildPartsList } from "@/lib/parts/parts-list";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
@@ -10,7 +8,6 @@ import { ROOM } from "./anchors";
 import { assembleScene, wallShelfFit, wallShelfShown, type AssembledItem } from "./assembly";
 import { DESK_LAYOUTS, DESK_MODEL_IDS, mainTopRect, type DeskModelId } from "./desks";
 import { itemBox } from "./framing-subject";
-import { LED_STRIP_PRODUCT_ID } from "./led-strips";
 import {
   sceneLightingPreset,
   glowKindOf,
@@ -26,7 +23,6 @@ import { createEmptyScene, type Scene, type SceneItem } from "./schema";
 import type { MonitorOrientation, MonitorStand } from "./slots";
 import {
   HEX_PANEL_GAP,
-  HEX_PANEL_PRODUCT_ID,
   HEX_PANEL_SIZE,
   hexPanelColor,
   placeWallShelf,
@@ -34,10 +30,8 @@ import {
   SHELF_BOTTOM,
   SHELF_BOTTOM_WITH_PANEL,
   SHELF_CLEARANCE,
-  WALL_SHELF_PRODUCT_ID,
   WALL_SHELF_SIZE,
   wallShelfItemWidth,
-  wallShelfProductIds,
   wallShelfSockets,
   type WallShelfLayout,
 } from "./wall-shelf";
@@ -51,28 +45,18 @@ const MANIFEST: ModelManifest = (() => {
   return result.manifest;
 })();
 
-const MANUAL = (
-  JSON.parse(readFileSync(path.join(ROOT, "data", "catalog", "manual.json"), "utf8")) as { produtos: PublicProduct[] }
-).produtos;
+/** Os monitores dos casos, pelo formato e pelas polegadas. */
+const MONITORS = {
+  m27: { formato: "plano", tamanho: 27 },
+  m32: { formato: "plano", tamanho: 32 },
+  m34c: { formato: "ultrawide_curvo", tamanho: 34 },
+  m49s: { formato: "superwide_curvo", tamanho: 49 },
+} as const;
 
-function monitorProduct(id: string, modelo: string, escala?: number): PublicProduct {
-  const params_3d = escala === undefined ? {} : { escala: { x: escala, y: escala } };
-  return { id, categoria: "monitor", nome: id, marca: "Marca", specs: {}, modelo_3d_id: modelo, params_3d };
-}
+const POSTER: SceneItem = { slot: "extra", tipo: "poster" };
 
-const PRODUCTS: PublicProduct[] = [
-  ...MANUAL,
-  monitorProduct("m27", "monitor_27_flat"),
-  monitorProduct("m32", "monitor_27_flat", 32 / 27),
-  monitorProduct("m34c", "monitor_ultrawide_curved"),
-  monitorProduct("m49s", "monitor_superwide_curved"),
-];
-const lookup = (id: string) => PRODUCTS.find((product) => product.id === id);
-
-const POSTER: SceneItem = { slot: "extra", produto_id: "poster-moldura-preta" };
-
-function monitor(produto_id: string, orientacao: MonitorOrientation = "paisagem", suporte?: MonitorStand): SceneItem {
-  return { slot: "monitor", produto_id, orientacao, ...(suporte ? { suporte } : {}) };
+function monitor(name: keyof typeof MONITORS, orientacao: MonitorOrientation = "paisagem", suporte?: MonitorStand): SceneItem {
+  return { slot: "monitor", ...MONITORS[name], orientacao, ...(suporte ? { suporte } : {}) };
 }
 
 function sceneWith(itens: SceneItem[], desk: DeskModelId = "desk_120", extra: Partial<Scene> = {}): Scene {
@@ -112,7 +96,7 @@ function wallRect(item: AssembledItem): Rect {
 }
 
 function layoutOf(scene: Scene): { layout: WallShelfLayout; items: readonly AssembledItem[] } {
-  const assembled = assembleScene({ ...scene, prateleira: { painel: true } }, lookup, MANIFEST);
+  const assembled = assembleScene({ ...scene, prateleira: { painel: true } }, MANIFEST);
   return { layout: assembled.wallShelf.layout, items: assembled.items };
 }
 
@@ -272,28 +256,12 @@ describe("prateleira: encaixes para os objetos (T86)", () => {
 });
 
 describe("prateleira: montagem, peças, lista e card", () => {
-  it("sem o campo, nada muda: nada desenhado, nenhuma peça pedida", () => {
+  it("sem o campo, nada muda: nada desenhado", () => {
     const scene = sceneWith([monitor("m27")]);
-    const assembled = assembleScene(scene, lookup, MANIFEST);
+    const assembled = assembleScene(scene, MANIFEST);
     expect(assembled.wallShelf).toMatchObject({ shelf: null, panel: null, glow: [] });
-    expect(wallShelfProductIds(scene)).toEqual([]);
     expect(hexPanelColor(scene)).toBeNull();
-    expect(wallShelfShown(scene, lookup)).toEqual({ shelf: false, panel: false, strip: false });
-  });
-
-  it("a peças são genéricas, de categoria escondida, com os modelos wall_shelf e hex_panel", () => {
-    expect(lookup(WALL_SHELF_PRODUCT_ID)).toMatchObject({
-      categoria: "wall_shelf",
-      nome: "Prateleira flutuante",
-      marca: "Genérica",
-      modelo_3d_id: "wall_shelf",
-    });
-    expect(lookup(HEX_PANEL_PRODUCT_ID)).toMatchObject({
-      categoria: "hex_panel",
-      nome: "Painel hexagonal de LED",
-      marca: "Genérica",
-      modelo_3d_id: "hex_panel",
-    });
+    expect(wallShelfShown(scene)).toEqual({ shelf: false, panel: false, strip: false });
   });
 
   it("com prateleira, painel e fita: os modelos na parede, a fita no socket_strip e o halo do painel", () => {
@@ -301,10 +269,7 @@ describe("prateleira: montagem, peças, lista e card", () => {
       prateleira: { cor: "#1e1f24", painel: true, cor_painel: "#ff4fa8" },
       fitas: { prateleira: true },
     });
-    expect(sceneProductIds(scene)).toEqual(
-      expect.arrayContaining([WALL_SHELF_PRODUCT_ID, HEX_PANEL_PRODUCT_ID, LED_STRIP_PRODUCT_ID]),
-    );
-    const { wallShelf, ledStrips } = assembleScene(scene, lookup, MANIFEST);
+    const { wallShelf, ledStrips } = assembleScene(scene, MANIFEST);
     const { shelf, panel, layout } = wallShelf;
     if (shelf?.body.kind !== "model" || panel?.body.kind !== "model") throw new Error("sem os modelos");
     expect(shelf.body.model.id).toBe("wall_shelf");
@@ -319,27 +284,27 @@ describe("prateleira: montagem, peças, lista e card", () => {
     expect(ledStrips.glow.map((decal) => decal.name)).toContain("brilho_fita_prateleira");
     expect(hexPanelColor(scene)).toBe("#ff4fa8");
 
-    const extras = buildPartsList(scene, lookup).find((group) => group.id === "extras");
-    const names = extras?.lines.map((line) => (line.status === "ready" ? line.name : line.key));
-    expect(names).toEqual(["Prateleira flutuante", "Painel hexagonal de LED", "Fita de LED"]);
-    const card = cardParts(scene, lookup, 20).map((part) => part.name);
-    expect(card).toEqual(expect.arrayContaining(["Prateleira flutuante", "Painel hexagonal de LED", "Fita de LED"]));
+    const extras = buildPartsList(scene).find((group) => group.id === "extras");
+    const names = extras?.lines.map((line) => line.name);
+    expect(names).toEqual(["Prateleira flutuante preta", "Painel hexagonal de LED", "Fita de LED"]);
+    const card = cardParts(scene, 20).map((part) => part.name);
+    expect(card).toEqual(expect.arrayContaining(["Prateleira flutuante preta", "Painel hexagonal de LED", "Fita de LED"]));
   });
 
   it("a fita da prateleira soma na quantidade de fitas", () => {
     const scene = sceneWith([monitor("m27")], "desk_120", { prateleira: {}, fitas: { mesa: true, prateleira: true } });
-    const extras = buildPartsList(scene, lookup).find((group) => group.id === "extras");
+    const extras = buildPartsList(scene).find((group) => group.id === "extras");
     expect(extras?.lines.find((line) => line.key === "extra:fitas")?.quantity).toBe(2);
   });
 
   it("sem lugar na parede, nada aparece nem entra na lista, e o painel da cena sabe o motivo", () => {
     const scene = sceneWith([monitor("m32", "retrato")], "desk_120", { prateleira: { painel: true }, fitas: { prateleira: true } });
-    const { wallShelf, ledStrips } = assembleScene(scene, lookup, MANIFEST);
+    const { wallShelf, ledStrips } = assembleScene(scene, MANIFEST);
     expect(wallShelf).toMatchObject({ shelf: null, panel: null, glow: [] });
     expect(ledStrips.items).toEqual([]);
-    expect(wallShelfShown(scene, lookup)).toEqual({ shelf: false, panel: false, strip: false });
-    expect(buildPartsList(scene, lookup).find((group) => group.id === "extras")).toBeUndefined();
-    expect(wallShelfFit(scene, lookup, MANIFEST)).toMatchObject({ shelfBlocker: "altura", panelBlocker: "prateleira" });
+    expect(wallShelfShown(scene)).toEqual({ shelf: false, panel: false, strip: false });
+    expect(buildPartsList(scene).find((group) => group.id === "extras")).toBeUndefined();
+    expect(wallShelfFit(scene, MANIFEST)).toMatchObject({ shelfBlocker: "altura", panelBlocker: "prateleira" });
   });
 
   it("a cor do painel: a própria, senão a da luz do quarto (também com \"ambiente\"), senão o roxo padrão", () => {

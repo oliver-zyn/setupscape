@@ -1,13 +1,7 @@
 import type { ModelManifest } from "@/lib/models/manifest";
+import { fixedPiece } from "@/lib/pieces/resolve";
 import type { SlotAnchor, Vec3 } from "./anchors";
-import {
-  productOf,
-  resolveBody,
-  withColor,
-  type ItemBody,
-  type ItemOf,
-  type ProductLookup,
-} from "./assembly-body";
+import { pieceBody, type ItemBody, type ItemOf } from "./assembly-body";
 import { toNanometer, type TopRect } from "./desks";
 import type { Scene } from "./schema";
 
@@ -17,9 +11,6 @@ import type { Scene } from "./schema";
  * regra dos +3 mm, em `raiseOverDeskmat`). As medidas seguem o STYLE_KIT
  * ("Rodada 3b: quarto vestido e apoio de pulso", `wrist_rest`).
  */
-
-/** A peça do catálogo (`data/catalog/manual.json`) que a montagem usa. */
-export const WRIST_REST_PRODUCT_ID = "apoio-de-pulso";
 
 /** Chave do apoio na montagem (fica no slot do teclado: o clique abre o grupo dele). */
 export const WRIST_REST_KEY = "teclado:apoio_pulso";
@@ -71,22 +62,19 @@ export function placeWristRest(
 }
 
 /**
- * O corpo do apoio: o modelo do catálogo na cor escolhida (sem ela, a do
- * catálogo), com a escala x da montagem. `null` enquanto a peça não chega do
- * catálogo.
+ * O corpo do apoio: o `wrist_rest` na cor escolhida (sem ela, a padrão da
+ * peça), com a escala x da montagem. `null` sem o apoio pedido.
  */
 export function wristRestBody(
   keyboard: ItemOf<"teclado">,
   scaleX: number,
-  lookup: ProductLookup,
   manifest: ModelManifest | null,
 ): ItemBody | null {
-  const product = productOf(lookup, WRIST_REST_PRODUCT_ID, "wrist_rest");
-  if (!product || keyboard.apoio_pulso === undefined) {
+  if (keyboard.apoio_pulso === undefined) {
     return null;
   }
-  const params = withColor(product.params_3d, keyboard.apoio_pulso.cor);
-  return resolveBody("wrist_rest", product.modelo_3d_id, { ...params, escala: { x: scaleX } }, manifest);
+  const piece = fixedPiece("wrist_rest", keyboard.apoio_pulso.cor);
+  return pieceBody({ ...piece, params: { ...piece.params, escala: { x: scaleX } } }, manifest);
 }
 
 /** O teclado da cena pede o apoio de pulso. */
@@ -94,7 +82,3 @@ export function asksWristRest(scene: Scene): boolean {
   return scene.itens.some((item) => item.slot === "teclado" && item.apoio_pulso !== undefined);
 }
 
-/** A peça do apoio, quando a cena o pede (para o catálogo carregar). */
-export function wristRestProductIds(scene: Scene): string[] {
-  return asksWristRest(scene) ? [WRIST_REST_PRODUCT_ID] : [];
-}

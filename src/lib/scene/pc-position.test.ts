@@ -2,11 +2,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { itemBoxes, type Box3D } from "@/components/scene/markers";
-import { toPublicProduct, type PublicProduct } from "@/lib/catalog/api";
-import type { CategoryId } from "@/lib/catalog/categories";
-import { CATALOG_DIR, MANUAL_FILE } from "@/lib/catalog/files";
-import { monitorScale } from "@/lib/catalog/models3d";
-import { CatalogFileSchema } from "@/lib/catalog/product";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { DESK_ANCHORS } from "./anchors";
 import {
@@ -14,12 +9,11 @@ import {
   pcDeskFit,
   type AssembledItem,
   type AssembledScene,
-  type ProductLookup,
 } from "./assembly";
 import { footprint, overlaps } from "./assembly-peripherals";
 import { DESK_MODEL_IDS, drawersOnRight, type DeskModelId } from "./desks";
 import { deskStrip } from "./led-strips";
-import { createEmptyScene, type Scene, type SceneItem } from "./schema";
+import { createEmptyScene, type ItemOf, type Scene, type SceneItem } from "./schema";
 import type { DrawerSide, MonitorStand, PcPosition } from "./slots";
 
 const EPS = 1e-9;
@@ -39,66 +33,10 @@ function loadManifest(): ModelManifest {
 }
 
 const MANIFEST = loadManifest();
-const MANUAL = new Map(
-  CatalogFileSchema.parse(
-    JSON.parse(readFileSync(path.join(ROOT, CATALOG_DIR, MANUAL_FILE), "utf8")),
-  ).produtos.map((item) => [item.id, toPublicProduct(item)]),
-);
-
-function product(
-  id: string,
-  categoria: CategoryId,
-  modelo_3d_id: string,
-  params_3d: PublicProduct["params_3d"] = {},
-) {
-  return {
-    id,
-    categoria,
-    nome: id,
-    marca: "Marca",
-    specs: {},
-    modelo_3d_id,
-    params_3d,
-  } satisfies PublicProduct;
-}
-
-const CASE = product("gabinete", "pc_case", "pc_case_mid");
-const WIDE_CASE = product("gabinete-largo", "pc_case", "pc_case_mid", {
-  escala: { x: 1.4 },
-});
-const DEEP_CASE = product("gabinete-fundo", "pc_case", "pc_case_mid", {
-  escala: { z: 1.5 },
-});
-const MONITOR_24 = product("monitor-24", "monitor", "monitor_27_flat", {
-  escala: monitorScale(24),
-});
-const MONITOR_32 = product("monitor-32", "monitor", "monitor_27_flat", {
-  escala: monitorScale(32),
-});
-const KEYBOARD = product("teclado", "keyboard", "keyboard_full");
-const MOUSE = product("mouse", "mouse", "mouse_basic");
-const LAMP = product("luminaria", "lamp", "lamp_desk");
-const ARMS = ["braco-articulado-simples", "braco-articulado-duplo"].map(
-  (id) => {
-    const found = MANUAL.get(id);
-    if (!found) throw new Error(`${id} fora do manual.json`);
-    return found;
-  },
-);
-const BY_ID = new Map(
-  [
-    CASE,
-    WIDE_CASE,
-    DEEP_CASE,
-    MONITOR_24,
-    MONITOR_32,
-    KEYBOARD,
-    MOUSE,
-    LAMP,
-    ...ARMS,
-  ].map((item) => [item.id, item]),
-);
-const lookup: ProductLookup = (id) => BY_ID.get(id);
+/** O gabinete dos casos: a torre média clássica. */
+const CASE: ItemOf<"pc"> = { slot: "pc", tamanho: "medio" };
+/** O panorâmico, largo: à direita, bate no mouse da desk_120. */
+const PANORAMIC_CASE: ItemOf<"pc"> = { slot: "pc", tamanho: "medio", estilo: "panoramico" };
 
 interface Setup {
   desk: DeskModelId;
@@ -106,8 +44,9 @@ interface Setup {
   gaveteiro?: DrawerSide;
   monitors?: number;
   suporte?: MonitorStand;
-  monitor?: string;
-  pc?: string;
+  /** Polegadas do monitor plano. */
+  monitor?: number;
+  pc?: ItemOf<"pc"> | null;
   extras?: SceneItem[];
 }
 
@@ -117,20 +56,16 @@ function sceneOf({
   gaveteiro,
   monitors = 1,
   suporte,
-  monitor = MONITOR_24.id,
-  pc = CASE.id,
+  monitor = 24,
+  pc = CASE,
   extras = [],
 }: Setup): Scene {
   const empty = createEmptyScene();
-  const pcItem: SceneItem = {
-    slot: "pc",
-    produto_id: pc,
-    config: {},
-    ...(posicao ? { posicao } : {}),
-  };
+  const pcItems: SceneItem[] = pc ? [{ ...pc, ...(posicao ? { posicao } : {}) }] : [];
   const monitorItems = Array.from({ length: monitors }, (): SceneItem => ({
     slot: "monitor",
-    produto_id: monitor,
+    formato: "plano",
+    tamanho: monitor,
     orientacao: "paisagem",
     ...(suporte ? { suporte } : {}),
   }));
@@ -138,10 +73,10 @@ function sceneOf({
     ...empty,
     mesa: { ...empty.mesa, modelo: desk, ...(gaveteiro ? { gaveteiro } : {}) },
     itens: [
-      pcItem,
+      ...pcItems,
       ...monitorItems,
-      { slot: "teclado", produto_id: KEYBOARD.id },
-      { slot: "mouse", produto_id: MOUSE.id },
+      { slot: "teclado", formato: "full" },
+      { slot: "mouse" },
       ...extras,
     ],
   };
@@ -215,10 +150,10 @@ describe("posição do gabinete nas cinco mesas", () => {
     "$desk, $posicao, $monitors monitor(es) no $suporte, gaveteiro à $gaveteiro",
     (setup) => {
       const scene = sceneOf(setup);
-      const assembled = assembleScene(scene, lookup, MANIFEST);
+      const assembled = assembleScene(scene, MANIFEST);
       const pc = pcOf(assembled);
       const anchors = DESK_ANCHORS[setup.desk];
-      const blockers = pcDeskFit(scene, lookup, MANIFEST);
+      const blockers = pcDeskFit(scene, MANIFEST);
       expect(blockers).not.toBeNull();
       const onTop = pc.position[1] > 0;
       const right = drawersOnRight(setup.desk, setup.gaveteiro);
@@ -235,7 +170,6 @@ describe("posição do gabinete nas cinco mesas", () => {
         // Automático (pedido ou recusado): igual à cena sem `posicao`.
         const auto = assembleScene(
           sceneOf({ ...setup, posicao: undefined }),
-          lookup,
           MANIFEST,
         );
         expect(pc.position).toEqual(pcOf(auto).position);
@@ -268,7 +202,6 @@ describe("lugares e recusas", () => {
       const pc = pcOf(
         assembleScene(
           sceneOf({ desk, posicao: "mesa_esquerda" }),
-          lookup,
           MANIFEST,
         ),
       );
@@ -281,7 +214,6 @@ describe("lugares e recusas", () => {
     const left = pcOf(
       assembleScene(
         sceneOf({ desk: "desk_120_drawers", posicao: "chao" }),
-        lookup,
         MANIFEST,
       ),
     );
@@ -292,7 +224,6 @@ describe("lugares e recusas", () => {
           posicao: "chao",
           gaveteiro: "direita",
         }),
-        lookup,
         MANIFEST,
       ),
     );
@@ -304,7 +235,6 @@ describe("lugares e recusas", () => {
     const plain = pcOf(
       assembleScene(
         sceneOf({ desk: "desk_120", posicao: "chao", gaveteiro: "direita" }),
-        lookup,
         MANIFEST,
       ),
     );
@@ -315,46 +245,32 @@ describe("lugares e recusas", () => {
     const scene = sceneOf({
       desk: "desk_120",
       posicao: "mesa_esquerda",
-      monitor: MONITOR_32.id,
+      monitor: 32,
     });
-    expect(pcDeskFit(scene, lookup, MANIFEST)).toEqual({
+    expect(pcDeskFit(scene, MANIFEST)).toEqual({
       mesa_direita: "monitor",
       mesa_esquerda: "monitor",
     });
-    expect(pcOf(assembleScene(scene, lookup, MANIFEST)).position[1]).toBe(0);
+    expect(pcOf(assembleScene(scene, MANIFEST)).position[1]).toBe(0);
   });
 
-  it("o extra da mesa bloqueia a esquerda; o teclado, o gabinete largo; o tampo, o fundo", () => {
-    const lamp: SceneItem = { slot: "extra", produto_id: LAMP.id };
+  it("o extra da mesa bloqueia a esquerda; o mouse, o gabinete largo à direita", () => {
+    const lamp: SceneItem = { slot: "extra", tipo: "luminaria" };
     expect(
-      pcDeskFit(sceneOf({ desk: "desk_120", extras: [lamp] }), lookup, MANIFEST)
+      pcDeskFit(sceneOf({ desk: "desk_120", extras: [lamp] }), MANIFEST)
         ?.mesa_esquerda,
     ).toBe("extra");
     expect(
-      pcDeskFit(
-        sceneOf({ desk: "desk_120", monitors: 0, pc: WIDE_CASE.id }),
-        lookup,
-        MANIFEST,
-      )?.mesa_esquerda,
-    ).toBe("teclado_mouse");
-    expect(
-      pcDeskFit(
-        sceneOf({ desk: "desk_120", pc: DEEP_CASE.id }),
-        lookup,
-        MANIFEST,
-      ),
-    ).toEqual({
-      mesa_direita: "borda",
-      mesa_esquerda: "borda",
-    });
+      pcDeskFit(sceneOf({ desk: "desk_120", monitors: 0, pc: PANORAMIC_CASE }), MANIFEST),
+    ).toEqual({ mesa_direita: "teclado_mouse", mesa_esquerda: null });
   });
 
   it("o braço posado bloqueia o lado que ele ocupa", () => {
     const scene = sceneOf({ desk: "desk_120", monitors: 2, suporte: "braco" });
-    const assembled = assembleScene(scene, lookup, MANIFEST);
+    const assembled = assembleScene(scene, MANIFEST);
     const arm = assembled.items.find((item) => item.key === "monitor-arm");
     expect(arm).toBeDefined();
-    const blockers = pcDeskFit(scene, lookup, MANIFEST)!;
+    const blockers = pcDeskFit(scene, MANIFEST)!;
     for (const side of ["mesa_direita", "mesa_esquerda"] as const) {
       if (blockers[side] !== null) continue;
       const pc = pcOf(
@@ -365,7 +281,6 @@ describe("lugares e recusas", () => {
             suporte: "braco",
             posicao: side,
           }),
-          lookup,
           MANIFEST,
         ),
       );
@@ -373,9 +288,9 @@ describe("lugares e recusas", () => {
     }
   });
 
-  it("sem gabinete carregado, não há o que conferir", () => {
+  it("sem gabinete, não há o que conferir", () => {
     expect(
-      pcDeskFit(sceneOf({ desk: "desk_120", pc: "outro" }), lookup, MANIFEST),
+      pcDeskFit(sceneOf({ desk: "desk_120", pc: null }), MANIFEST),
     ).toBeNull();
   });
 });

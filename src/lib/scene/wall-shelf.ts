@@ -1,15 +1,8 @@
 import { DEFAULT_ROOM_LIGHT_COLOR } from "@/lib/panel/colors";
 import type { ModelManifest } from "@/lib/models/manifest";
+import { fixedPiece } from "@/lib/pieces/resolve";
 import { ROOM, type Vec3 } from "./anchors";
-import {
-  productOf,
-  resolveBody,
-  withColor,
-  type AssembledItem,
-  type BoxBody,
-  type ItemBody,
-  type ProductLookup,
-} from "./assembly-body";
+import { pieceBody, type AssembledItem, type BoxBody, type ItemBody } from "./assembly-body";
 import { DESK_LAYOUTS, mainTopRect, toNanometer, type DeskModelId } from "./desks";
 import { itemBox, type SubjectBox } from "./framing-subject";
 import type { GlowDecal } from "./led-strips";
@@ -23,10 +16,6 @@ import { HEX_PANEL_FOLLOWS_ROOM, type Scene } from "./schema";
  * prateleira flutuante e painel hexagonal de LED"). Nenhuma luz nova: o
  * painel acende pelo `emissive_hex`, o bloom e o halo na parede.
  */
-
-/** As peças do catálogo (`data/catalog/manual.json`) que a montagem usa, pelo id fixo. */
-export const WALL_SHELF_PRODUCT_ID = "prateleira-flutuante";
-export const HEX_PANEL_PRODUCT_ID = "painel-hexagonal-de-led";
 
 /** O `wall_shelf` sem escala: largura (x), espessura (y) e fundo (z). */
 export const WALL_SHELF_SIZE = { width: 0.8, thickness: 0.025, depth: 0.2 } as const;
@@ -365,13 +354,6 @@ export function hexPanelColor(scene: Scene): string | null {
   return own !== undefined && own !== HEX_PANEL_FOLLOWS_ROOM ? own : (scene.ambiente?.cor ?? DEFAULT_ROOM_LIGHT_COLOR);
 }
 
-/** As peças da prateleira (para o cache), quando a cena a pede: ela e, com o painel ligado, ele. */
-export function wallShelfProductIds(scene: Scene): string[] {
-  const shelf = scene.prateleira;
-  if (!shelf) return [];
-  return shelf.painel === true ? [WALL_SHELF_PRODUCT_ID, HEX_PANEL_PRODUCT_ID] : [WALL_SHELF_PRODUCT_ID];
-}
-
 /** O que a cena desenha da prateleira: ela, o painel e a fita na borda. */
 export interface WallShelfShown {
   shelf: boolean;
@@ -410,38 +392,35 @@ export interface WallShelfAssembly {
 
 /**
  * A prateleira e o painel da cena, a partir das peças já montadas: só o que
- * a cena pede, cabe na parede e tem a peça no cache, como as outras peças.
- * Com uma planta pendente nela (`hanging`), a prateleira sobe para os ramos.
+ * a cena pede e cabe na parede. Com uma planta pendente nela (`hanging`), a
+ * prateleira sobe para os ramos.
  */
 export function assembleWallShelf(
   scene: Scene,
   desk: DeskModelId,
   items: readonly AssembledItem[],
-  lookup: ProductLookup,
   manifest: ModelManifest | null,
   hanging = false,
 ): WallShelfAssembly {
   const request = scene.prateleira;
   const layout = placeWallShelf(desk, items, { panel: request?.painel === true, hanging });
-  const shelfProduct = request && layout.shelf ? productOf(lookup, WALL_SHELF_PRODUCT_ID, "wall_shelf") : undefined;
-  if (!request || !layout.shelf || !shelfProduct) {
+  if (!request || !layout.shelf) {
     return { layout, shelf: null, panel: null, glow: [] };
   }
-  const params = withColor(shelfProduct.params_3d, request.cor);
+  const shelfPiece = fixedPiece("wall_shelf", request.cor);
   const escala = { x: layout.shelf.width / WALL_SHELF_SIZE.width };
   const shelf: AssembledWallPiece = {
     key: "prateleira",
     position: layout.shelf.position,
-    body: againstWall(resolveBody("wall_shelf", shelfProduct.modelo_3d_id, { ...params, escala }, manifest), "base"),
+    body: againstWall(pieceBody({ ...shelfPiece, params: { ...shelfPiece.params, escala } }, manifest), "base"),
   };
-  const panelProduct = layout.panel ? productOf(lookup, HEX_PANEL_PRODUCT_ID, "hex_panel") : undefined;
-  if (!layout.panel || !panelProduct) {
+  if (!layout.panel) {
     return { layout, shelf, panel: null, glow: [] };
   }
   const panel: AssembledWallPiece = {
     key: "painel-hexagonal",
     position: layout.panel.position,
-    body: againstWall(resolveBody("hex_panel", panelProduct.modelo_3d_id, panelProduct.params_3d, manifest), "center"),
+    body: againstWall(pieceBody(fixedPiece("hex_panel"), manifest), "center"),
   };
   return { layout, shelf, panel, glow: [hexHalo(layout.panel)] };
 }

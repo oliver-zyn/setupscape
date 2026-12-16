@@ -1,14 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { toPublicProduct, type PublicProduct } from "@/lib/catalog/api";
-import { IMPORTED_CATEGORY_IDS } from "@/lib/catalog/categories";
-import { CATALOG_DIR, MANUAL_FILE, importedFileName } from "@/lib/catalog/files";
-import { CatalogFileSchema } from "@/lib/catalog/product";
 import { KEYBOARD_FORMATS } from "@/lib/models/keyboard-layouts";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
-import { assemblyProductIds } from "@/lib/panel/scene-products";
 import { buildPartsList } from "@/lib/parts/parts-list";
+import { fixedPieceColor } from "@/lib/pieces/resolve";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { DESK_ANCHORS } from "./anchors";
 import { assembleScene, sizeOf, wristRestFit, wristRestShown, type AssembledScene } from "./assembly";
@@ -18,9 +14,7 @@ import {
   placeWristRest,
   WRIST_REST_GAP,
   WRIST_REST_KEY,
-  WRIST_REST_PRODUCT_ID,
   WRIST_REST_SIZE,
-  wristRestProductIds,
 } from "./wrist-rest";
 
 const ROOT = process.cwd();
@@ -34,22 +28,9 @@ function loadManifest(): ModelManifest {
 
 const MANIFEST = loadManifest();
 
-/** O catálogo inteiro (importado e manual), como o navegador recebe. */
-const BY_ID = new Map<string, PublicProduct>(
-  [...IMPORTED_CATEGORY_IDS.map(importedFileName), MANUAL_FILE]
-    .flatMap(
-      (name) =>
-        CatalogFileSchema.parse(JSON.parse(readFileSync(path.join(ROOT, CATALOG_DIR, name), "utf8")))
-          .produtos,
-    )
-    .map((item) => [item.id, toPublicProduct(item)]),
-);
-const lookup = (id: string) => BY_ID.get(id);
-
-const KEYBOARD_ID = "9bc6ce5e-0c9c-4351-bb08-772739394415";
-const MOUSE_ID = "c58492fe-a3cd-4a85-96dc-00c069b3b286";
-const DESK_MAT_ID = "desk-mat-90x40-preto";
-const MOUSEPAD_ID = "mousepad-25x21-preto";
+const MOUSE: SceneItem = { slot: "mouse" };
+const DESK_MAT: SceneItem = { slot: "tapete", tamanho: "90x40" };
+const MOUSEPAD: SceneItem = { slot: "tapete", tamanho: "25x21" };
 const THICKNESS = 0.003;
 
 function sceneWith(desk: DeskModelId, itens: SceneItem[]): Scene {
@@ -57,7 +38,7 @@ function sceneWith(desk: DeskModelId, itens: SceneItem[]): Scene {
 }
 
 function keyboard(extra: Partial<Extract<SceneItem, { slot: "teclado" }>> = {}): SceneItem {
-  return { slot: "teclado", produto_id: KEYBOARD_ID, ...extra };
+  return { slot: "teclado", formato: "full", ...extra };
 }
 
 function itemOf(assembled: AssembledScene, key: string) {
@@ -98,10 +79,10 @@ describe("apoio de pulso na cena, em todas as mesas e formatos de teclado", () =
       for (const withMat of [true, false]) {
         const itens: SceneItem[] = [
           keyboard({ formato, apoio_pulso: {} }),
-          { slot: "mouse", produto_id: MOUSE_ID },
-          ...(withMat ? [{ slot: "tapete", produto_id: DESK_MAT_ID } as const] : []),
+          MOUSE,
+          ...(withMat ? [DESK_MAT] : []),
         ];
-        const assembled = assembleScene(sceneWith(desk, itens), lookup, MANIFEST);
+        const assembled = assembleScene(sceneWith(desk, itens), MANIFEST);
         const keys = itemOf(assembled, "teclado");
         const rest = itemOf(assembled, WRIST_REST_KEY);
         expect(keys && rest, `${desk} ${formato}`).toBeTruthy();
@@ -131,11 +112,11 @@ describe("apoio de pulso na cena, em todas as mesas e formatos de teclado", () =
   it("teclado e mouse sobem os mesmos 3 mm com e sem o apoio; o resto da cena não muda", () => {
     for (const desk of DESK_MODEL_IDS) {
       const base: SceneItem[] = [
-        { slot: "mouse", produto_id: MOUSE_ID },
-        { slot: "tapete", produto_id: DESK_MAT_ID },
+        MOUSE,
+        DESK_MAT,
       ];
-      const without = assembleScene(sceneWith(desk, [keyboard(), ...base]), lookup, MANIFEST);
-      const withRest = assembleScene(sceneWith(desk, [keyboard({ apoio_pulso: {} }), ...base]), lookup, MANIFEST);
+      const without = assembleScene(sceneWith(desk, [keyboard(), ...base]), MANIFEST);
+      const withRest = assembleScene(sceneWith(desk, [keyboard({ apoio_pulso: {} }), ...base]), MANIFEST);
       expect(withRest.items.filter((item) => item.key !== WRIST_REST_KEY)).toEqual(without.items);
       expect(itemOf(without, "teclado")?.position[1]).toBeCloseTo(DESK_ANCHORS[desk].topY + THICKNESS, 9);
       expect(itemOf(without, "mouse")?.position[1]).toBeCloseTo(DESK_ANCHORS[desk].topY + THICKNESS, 9);
@@ -145,73 +126,63 @@ describe("apoio de pulso na cena, em todas as mesas e formatos de teclado", () =
   it("com o mousepad sob o mouse (longe do teclado), o apoio fica no tampo", () => {
     const scene = sceneWith("desk_120", [
       keyboard({ apoio_pulso: {} }),
-      { slot: "mouse", produto_id: MOUSE_ID },
-      { slot: "tapete", produto_id: MOUSEPAD_ID },
+      MOUSE,
+      MOUSEPAD,
     ]);
-    const assembled = assembleScene(scene, lookup, MANIFEST);
+    const assembled = assembleScene(scene, MANIFEST);
     expect(itemOf(assembled, WRIST_REST_KEY)?.position[1]).toBeCloseTo(DESK_ANCHORS.desk_120.topY, 9);
     expect(itemOf(assembled, "mouse")?.position[1]).toBeCloseTo(DESK_ANCHORS.desk_120.topY + THICKNESS, 9);
   });
 
-  it("a cor escolhida vai para o apoio; sem ela, a do catálogo", () => {
+  it("a cor escolhida vai para o apoio; sem ela, a padrão da peça", () => {
     const colorOf = (apoio: { cor?: string }) => {
-      const body = itemOf(assembleScene(sceneWith("desk_120", [keyboard({ apoio_pulso: apoio })]), lookup, MANIFEST), WRIST_REST_KEY)?.body;
+      const body = itemOf(assembleScene(sceneWith("desk_120", [keyboard({ apoio_pulso: apoio })]), MANIFEST), WRIST_REST_KEY)?.body;
       return body?.kind === "model" ? body.color : undefined;
     };
     expect(colorOf({ cor: "#7b2cbf" })).toBe("#7b2cbf");
-    expect(colorOf({})).toBe(BY_ID.get(WRIST_REST_PRODUCT_ID)?.params_3d.cor);
+    expect(colorOf({})).toBe(fixedPieceColor("wrist_rest"));
   });
 
-  it("sem o campo, sem apoio; sem o teclado carregado, também não; sem manifesto, a caixa da categoria", () => {
-    expect(itemOf(assembleScene(sceneWith("desk_120", [keyboard()]), lookup, MANIFEST), WRIST_REST_KEY)).toBeUndefined();
+  it("sem o campo, sem apoio; sem teclado, o motivo; sem manifesto, a caixa da categoria", () => {
+    expect(itemOf(assembleScene(sceneWith("desk_120", [keyboard()]), MANIFEST), WRIST_REST_KEY)).toBeUndefined();
     const asked = sceneWith("desk_120", [keyboard({ apoio_pulso: {} })]);
-    const noKeyboard = (id: string) => (id === KEYBOARD_ID ? undefined : lookup(id));
-    expect(itemOf(assembleScene(asked, noKeyboard, MANIFEST), WRIST_REST_KEY)).toBeUndefined();
-    expect(wristRestFit(asked, noKeyboard).blocker).toBe("sem_teclado");
-    const box = itemOf(assembleScene(asked, lookup, null), WRIST_REST_KEY)?.body;
+    expect(wristRestFit(sceneWith("desk_120", [MOUSE])).blocker).toBe("sem_teclado");
+    const box = itemOf(assembleScene(asked, null), WRIST_REST_KEY)?.body;
     expect(box?.kind).toBe("box");
   });
 
-  it("cabe em todas as mesas com o teclado do catálogo (o painel não bloqueia)", () => {
+  it("cabe em todas as mesas com todos os formatos de teclado (o painel não bloqueia)", () => {
     for (const desk of DESK_MODEL_IDS) {
-      expect(wristRestFit(sceneWith(desk, [keyboard()]), lookup).blocker).toBeNull();
+      for (const formato of KEYBOARD_FORMATS) {
+        expect(wristRestFit(sceneWith(desk, [keyboard({ formato })])).blocker, `${desk} ${formato}`).toBeNull();
+      }
     }
   });
 });
 
-describe("apoio de pulso: catálogo, lista de peças e card", () => {
+describe("apoio de pulso: lista de peças e card", () => {
   const asked = sceneWith("desk_120", [
-    { slot: "pc", produto_id: "c367e788-8d65-4083-870a-18d7ad974525", config: {} },
+    { slot: "pc", tamanho: "medio" },
     keyboard({ apoio_pulso: { cor: "#7b2cbf" } }),
-    { slot: "mouse", produto_id: MOUSE_ID },
+    MOUSE,
   ]);
 
-  it("é uma peça escondida do catálogo manual, com o modelo wrist_rest", () => {
-    const product = BY_ID.get(WRIST_REST_PRODUCT_ID);
-    expect(product).toMatchObject({ categoria: "wrist_rest", nome: "Apoio de pulso", modelo_3d_id: "wrist_rest" });
-  });
-
-  it("a cena pede a peça só com o apoio ligado", () => {
-    expect(wristRestProductIds(asked)).toEqual([WRIST_REST_PRODUCT_ID]);
-    expect(assemblyProductIds(asked)).toContain(WRIST_REST_PRODUCT_ID);
-    expect(assemblyProductIds(sceneWith("desk_120", [keyboard()]))).not.toContain(WRIST_REST_PRODUCT_ID);
-  });
-
   it("aparece na lista de peças logo depois do teclado, com a cor, e no card", () => {
-    expect(wristRestShown(asked, lookup)).toBe(true);
-    const peripherals = buildPartsList(asked, lookup).find((group) => group.id === "perifericos");
+    expect(wristRestShown(asked)).toBe(true);
+    const peripherals = buildPartsList(asked).find((group) => group.id === "perifericos");
     const keys = peripherals?.lines.map((line) => line.key);
     expect(keys?.slice(0, 2)).toEqual(["teclado", "teclado:apoio_pulso"]);
     const line = peripherals?.lines[1];
-    expect(line && "name" in line ? line.name : undefined).toBe("Apoio de pulso");
-    expect(cardParts(asked, lookup, 10).map((part) => part.label)).toContain("Apoio de pulso");
+    expect(line?.name).toBe("Apoio de pulso roxo");
+    expect(line?.color).toBe("#7b2cbf");
+    expect(cardParts(asked, 10).map((part) => part.label)).toContain("Apoio de pulso");
   });
 
   it("sem o apoio (ou sem teclado), nem na lista nem no card", () => {
-    const plain = sceneWith("desk_120", [keyboard(), { slot: "mouse", produto_id: MOUSE_ID }]);
-    expect(wristRestShown(plain, lookup)).toBe(false);
-    const all = buildPartsList(plain, lookup).flatMap((group) => group.lines.map((line) => line.key));
+    const plain = sceneWith("desk_120", [keyboard(), MOUSE]);
+    expect(wristRestShown(plain)).toBe(false);
+    const all = buildPartsList(plain).flatMap((group) => group.lines.map((line) => line.key));
     expect(all).not.toContain("teclado:apoio_pulso");
-    expect(cardParts(plain, lookup, 10).map((part) => part.label)).not.toContain("Apoio de pulso");
+    expect(cardParts(plain, 10).map((part) => part.label)).not.toContain("Apoio de pulso");
   });
 });

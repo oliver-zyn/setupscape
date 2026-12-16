@@ -1,7 +1,7 @@
-import type { PublicProduct } from "@/lib/catalog/api";
 import type { ModelManifest } from "@/lib/models/manifest";
 import {
   MONITOR_ARM,
+  MONITOR_ARM_MODEL_OF,
   MONITOR_VESA,
   type MonitorArmKind,
 } from "@/lib/models/monitor-arm-models";
@@ -11,30 +11,28 @@ import {
   MONITOR_MODELS,
   monitorModelOf,
 } from "@/lib/models/monitor-models";
+import { fixedPiece, monitorPiece, type Piece } from "@/lib/pieces/resolve";
 import { DESK_ANCHORS, ROOM, type DeskAnchors, type SlotAnchor, type Vec3 } from "./anchors";
 import {
   inPortrait,
   MONITOR_PANEL,
   monitorBoxSize,
+  pieceBody,
   placed,
-  productOf,
-  resolveBody,
   sizeOf,
   type AssembledItem,
   type ItemBody,
-  type ProductLookup,
 } from "./assembly-body";
 import { clampCenter } from "./assembly-peripherals";
 import { resolveDeskModel, toNanometer, type TopRect } from "./desks";
 import {
   armBox,
   armJointPoses,
-  MONITOR_ARM_PRODUCT_IDS,
   solveArms,
   type ArmSegment,
   type ArmTarget,
 } from "./monitor-arm";
-import { allowsPortrait, monitorItems, type ShownMonitor } from "./monitors";
+import { inPortraitOnScene, monitorItems, type ShownMonitor } from "./monitors";
 import type { Scene } from "./schema";
 import type { MonitorWallpaper } from "./slots";
 import { screenAspectOf } from "./wallpaper";
@@ -84,8 +82,8 @@ export interface AssembledMonitors {
   arm: AssembledItem | null;
   /**
    * O braço que os monitores desenhados pedem (`suporte: "braco"`) e que
-   * alcança a placa de cada um, mesmo antes de a peça do braço carregar;
-   * `null` sem monitor no braço ou se o braço não alcança.
+   * alcança a placa de cada um; `null` sem monitor no braço ou se o braço
+   * não alcança.
    */
   armKind: MonitorArmKind | null;
   /** Chaves dos monitores presos no braço desenhado: não se apoiam no tampo. */
@@ -138,44 +136,38 @@ function pairAllowed(bodies: readonly MonitorBody[]): boolean {
  */
 export function assembleMonitors(
   scene: Scene,
-  lookup: ProductLookup,
   manifest: ModelManifest | null,
   anchors: MonitorAnchors,
 ): AssembledMonitors {
-  const bodies = monitorItems(scene).flatMap((item, index): MonitorBody[] => {
-    const product = productOf(lookup, item.produto_id, "monitor");
-    if (!product) {
-      return [];
-    }
-    const portrait = item.orientacao === "retrato" && allowsPortrait(product);
-    const landscape = resolveBody("monitor", product.modelo_3d_id, product.params_3d, manifest);
+  const bodies = monitorItems(scene).map((item, index): MonitorBody => {
+    const piece = monitorPiece(item);
+    const portrait = inPortraitOnScene(item);
+    const landscape = pieceBody(piece, manifest);
     const body = withWallpaper(portrait ? inPortrait(landscape) : landscape, item.papel_de_parede);
-    const [boxWidth, boxHeight] = monitorBoxSize(product.modelo_3d_id);
+    const [boxWidth, boxHeight] = monitorBoxSize(piece.modelId);
     const scaleX = sizeOf(landscape)[0] / boxWidth;
     const scaleY = sizeOf(landscape)[1] / boxHeight;
-    return [
-      {
-        key: `monitor-${index}`,
-        body,
-        width: sizeOf(body)[0],
-        standHalf: (monitorStandWidth(product.modelo_3d_id) * scaleX) / 2,
-        superwide: product.modelo_3d_id === "monitor_superwide_curved",
-        armed: item.suporte === "braco",
-        vesa: vesaPoint(product.modelo_3d_id, scaleX, scaleY, portrait),
-        standless: () => withWallpaper(standlessBody(product, portrait, manifest), item.papel_de_parede),
-      },
-    ];
+    return {
+      key: `monitor-${index}`,
+      body,
+      width: sizeOf(body)[0],
+      standHalf: (monitorStandWidth(piece.modelId) * scaleX) / 2,
+      superwide: piece.modelId === "monitor_superwide_curved",
+      armed: item.suporte === "braco",
+      vesa: vesaPoint(piece.modelId, scaleX, scaleY, portrait),
+      standless: () => withWallpaper(standlessBody(piece, portrait, manifest), item.papel_de_parede),
+    };
   });
   if (bodies.length === 0) {
     return { items: [], anchor: anchors.monitor, fits: true, arm: null, armKind: null, onArm: [], armArea: null };
   }
   const all = pairAllowed(bodies) ? placeSet(bodies, anchors) : null;
   if (all) {
-    return withArm({ ...all, fits: true }, bodies, anchors, lookup, manifest);
+    return withArm({ ...all, fits: true }, bodies, anchors, manifest);
   }
   const main = bodies.slice(0, 1);
   const placedMain = placeSet(main, anchors) ?? placeAt(main, preferredCenter(main, anchors), anchors);
-  return withArm({ ...placedMain, fits: false }, main, anchors, lookup, manifest);
+  return withArm({ ...placedMain, fits: false }, main, anchors, manifest);
 }
 
 /**
@@ -183,9 +175,9 @@ export function assembleMonitors(
  * montagem; `null` com os monitores no pé. A lista de peças e o card contam
  * a partir daqui.
  */
-export function monitorArmOf(scene: Scene, lookup: ProductLookup): MonitorArmKind | null {
+export function monitorArmOf(scene: Scene): MonitorArmKind | null {
   const anchors: MonitorAnchors = DESK_ANCHORS[resolveDeskModel(scene.mesa.modelo)];
-  return assembleMonitors(scene, lookup, null, anchors).armKind;
+  return assembleMonitors(scene, null, anchors).armKind;
 }
 
 /**
@@ -193,28 +185,23 @@ export function monitorArmOf(scene: Scene, lookup: ProductLookup): MonitorArmKin
  * paredes), como `assembleScene` os desenha. Sem o manifesto, vale a caixa
  * genérica, que tem as mesmas medidas do modelo em paisagem e em retrato.
  */
-export function monitorsFit(
-  scene: Scene,
-  lookup: ProductLookup,
-  manifest: ModelManifest | null = null,
-): boolean {
+export function monitorsFit(scene: Scene, manifest: ModelManifest | null = null): boolean {
   const anchors: MonitorAnchors = DESK_ANCHORS[resolveDeskModel(scene.mesa.modelo)];
-  return assembleMonitors(scene, lookup, manifest, anchors).fits;
+  return assembleMonitors(scene, manifest, anchors).fits;
 }
 
 /**
  * Os monitores da cena como a montagem os desenha: o segundo que não cabe
- * ao lado do principal não aparece, e o ultrawide e o curvo ficam em paisagem. A lista
- * de peças, o card e o marcador contam a partir daqui.
+ * ao lado do principal não aparece. A lista de peças, o card e o marcador
+ * contam a partir daqui.
  */
-export function shownMonitors(scene: Scene, lookup: ProductLookup): ShownMonitor[] {
-  const fits = monitorsFit(scene, lookup);
-  return monitorItems(scene).map((item, index) => {
-    const product = productOf(lookup, item.produto_id, "monitor");
-    const portrait =
-      item.orientacao === "retrato" && (product === undefined || allowsPortrait(product));
-    return { item, portrait, shown: fits || index === 0 };
-  });
+export function shownMonitors(scene: Scene): ShownMonitor[] {
+  const fits = monitorsFit(scene);
+  return monitorItems(scene).map((item, index) => ({
+    item,
+    portrait: inPortraitOnScene(item),
+    shown: fits || index === 0,
+  }));
 }
 
 /** Os monitores no lugar, antes do braço. */
@@ -285,7 +272,7 @@ function placeAt(
 
 /**
  * Ponto VESA do monitor (tabela do STYLE_KIT), relativo à origem dele: a
- * altura escala com o y do catálogo e a profundidade não escala. Em retrato,
+ * altura escala com o y da peça e a profundidade não escala. Em retrato,
  * o centro do painel girado, como `applyPanelPose` o põe: a borda de baixo
  * na folga de sempre e a largura do painel na vertical. Sem modelo da
  * família, o do `monitor_27_flat`.
@@ -310,21 +297,14 @@ function withWallpaper(body: ItemBody, theme: MonitorWallpaper | undefined): Ite
   return { ...body, wallpaper: { theme, aspect: screenAspectOf(body.model.id) } };
 }
 
-/** O monitor no braço: o mesmo corpo, com o `part_stand` escondido pelo `params_3d.partes`. */
-function standlessBody(
-  product: PublicProduct,
-  portrait: boolean,
-  manifest: ModelManifest | null,
-): ItemBody {
-  const params = {
-    ...product.params_3d,
-    partes: { ...product.params_3d.partes, part_stand: false },
-  };
-  const landscape = resolveBody("monitor", product.modelo_3d_id, params, manifest);
+/** O monitor no braço: o mesmo corpo, com o `part_stand` escondido nas partes. */
+function standlessBody(piece: Piece, portrait: boolean, manifest: ModelManifest | null): ItemBody {
+  const params = { ...piece.params, partes: { ...piece.params.partes, part_stand: false } };
+  const landscape = pieceBody({ ...piece, params }, manifest);
   return portrait ? inPortrait(landscape) : landscape;
 }
 
-/** Onde o braço se prende e como fica, antes de saber se a peça dele carregou. */
+/** Onde o braço se prende e como fica. */
 interface ArmMount {
   kind: MonitorArmKind;
   /** Origem do braço: eixo do poste, no topo do tampo, `edgeOffset` à frente da borda de trás. */
@@ -346,17 +326,12 @@ function withArm(
   set: Omit<AssembledMonitors, "arm" | "armKind" | "onArm" | "armArea">,
   bodies: readonly MonitorBody[],
   anchors: MonitorAnchors,
-  lookup: ProductLookup,
   manifest: ModelManifest | null,
 ): AssembledMonitors {
   const onStand: AssembledMonitors = { ...set, arm: null, armKind: null, onArm: [], armArea: null };
   const mount = planArmMount(set.items, bodies, anchors);
   if (!mount) {
     return onStand;
-  }
-  const product = productOf(lookup, MONITOR_ARM_PRODUCT_IDS[mount.kind], "monitor_arm");
-  if (!product) {
-    return { ...onStand, armKind: mount.kind };
   }
   const onArm: string[] = [];
   const items = set.items.map((item, index) => {
@@ -377,7 +352,7 @@ function withArm(
     ...set,
     items,
     anchor,
-    arm: armItem(product, mount, anchors, manifest),
+    arm: armItem(mount, anchors, manifest),
     armKind: mount.kind,
     onArm,
     armArea: armAreaOf(mount),
@@ -439,12 +414,11 @@ function planArmMount(
 
 /** O braço na cena: o modelo posado ou, sem ele, a caixa do poste na cor da categoria. */
 function armItem(
-  product: PublicProduct,
-  { origin, segments }: ArmMount,
+  { kind, origin, segments }: ArmMount,
   anchors: MonitorAnchors,
   manifest: ModelManifest | null,
 ): AssembledItem {
-  const body = resolveBody("monitor_arm", product.modelo_3d_id, product.params_3d, manifest);
+  const body = pieceBody(fixedPiece(MONITOR_ARM_MODEL_OF[kind]), manifest);
   const posed: ItemBody =
     body.kind === "model"
       ? { ...body, pose: { joints: armJointPoses(segments), box: armBox(segments) } }
