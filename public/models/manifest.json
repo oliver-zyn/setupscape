@@ -1661,6 +1661,24 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "gpu_riser",
+      "file": "gpu_riser.glb",
+      "category": "gpu_riser",
+      "triangles": 110,
+      "size_kb": 3.5,
+      "dimensions_m": {
+        "x": 0.052,
+        "y": 0.028,
+        "z": 0.14
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }
