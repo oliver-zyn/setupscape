@@ -93,7 +93,10 @@ EXPANSION = {
     "matx": ((0, "x16"), (1, "x1"), (3, "x16")),
     "itx": ((0, "x16"),),
 }
-GPU_EDGE = 0.016  # do plano de montagem até a borda PCIe da GPU (pc_case_mid: GPU_MOBO_CLEARANCE - STANDOFF)
+# Do plano de montagem até a borda PCIe da GPU: 0,5 mm acima do topo do slot principal (com o
+# reforço de metal), como uma placa encaixada. É 2,4 mm mais perto da placa que o socket_gpu
+# do gabinete (GPU_MOBO_CLEARANCE - STANDOFF = 16 mm), que fica como estava para a vista de longe.
+GPU_EDGE = PCB + PCIE_SLOT[1] + 0.0005 + 0.0005
 BRACKET_BEHIND = 0.008  # do fundo da placa até o plano do suporte da GPU (pc_case_mid.BOARD_EDGE)
 PLUG_24 = (0.0095, 0.052, 0.0134)  # conector de 24 pinos: u, w, altura
 PLUG_24_W = 0.105  # centro (w)
@@ -160,8 +163,9 @@ def heatsinks(board: Board, size: str, mats: Materials) -> None:
     cpu_u, cpu_w = CPU[size]
     io_end = IO_END[size]
     board.block((0.002, io_end), (0.004, 0.095), (PCB, IO_COVER), mats.metal, bevel=0.002)
-    for w0, w1, depth in ((0.095, 0.118, 0.03), (0.12, 0.138, 0.026), (0.14, 0.158, 0.022)):
-        board.block((0.0, depth), (w0, w1), (PCB, PCB + 0.014), mats.dark)  # portas do painel traseiro
+    # Portas do painel traseiro; as de baixo param 2 mm antes do backplate da GPU no slot.
+    for w0, w1, depth in ((0.095, 0.118, 0.03), (0.12, 0.138, 0.026), (0.14, 0.154, 0.022)):
+        board.block((0.0, depth), (w0, w1), (PCB, PCB + 0.014), mats.dark)
     top = (io_end + 0.002, min(cpu_u + 0.055, ram_slot_us(size)[0] - RAM_SLOT[0] / 2.0 - 0.003))
     board.block(top, VRM_TOP, (PCB, VRM), mats.metal, bevel=0.002)
     for k in range(5):
@@ -243,7 +247,10 @@ def connectors(board: Board, size: str, mats: Materials) -> None:
 def mounting_holes(board: Board, size: str, mats: Materials) -> None:
     length, height = BOARDS[size]
     front = length - 0.008
-    for u, w in ((front, 0.01), (front, 0.155 if height > 0.2 else height - 0.008), (front, height - 0.01), (0.008, height - 0.01)):
+    holes = [(front, 0.01), (front, height - 0.01), (0.008, height - 0.01)]
+    if height > 0.2:  # o furo do meio da borda da frente (na ITX ele cairia sobre o de baixo)
+        holes.insert(1, (front, 0.155))
+    for u, w in holes:
         board.ring(u, w, PCB + DETAIL, mats.metal)
 
 
