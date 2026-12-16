@@ -85,7 +85,11 @@ export function ExtrasCard() {
   );
 }
 
-/** Chave do React: o tipo e quantos dele vêm antes (tirar um do meio não troca os outros de lugar). */
+/**
+ * Chave do React: o tipo e quantos dele vêm antes. Tirar um extra não mexe na
+ * chave dos outros tipos; os do mesmo tipo que vêm depois herdam a dele (a
+ * cena não guarda id por extra).
+ */
 function extraKey(extras: readonly ItemOf<"extra">[], index: number): string {
   const extra = extras[index];
   const before = extras.slice(0, index).filter((other) => other.tipo === extra?.tipo).length;
