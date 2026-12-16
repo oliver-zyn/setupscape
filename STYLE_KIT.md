@@ -59,6 +59,7 @@ Minimalista e estilizado, formas simples, cores sólidas, sem texturas e sem det
 | Painel hexagonal de LED (`hex_panel`, rodada 3b) | 600 |
 | Acessórios (rodada 3b): relógio retrô 1.200, luminária pequena 1.000, caixa de som 1.200 (cada uma do par), microfone com braço 1.800, webcam 600, suporte de headset 700, controle 1.500, figura 1.200, planta pendente 2.000, planta de prateleira 1.200 | tabela em "Rodada 3b: acessórios" |
 | Quarto vestido e apoio de pulso (rodada 3b): tapete 400, banquinho 900, painel ripado 600, apanhador de sonhos 800, projetor de estrelas 600, apoio de pulso 300 | tabela em "Rodada 3b: quarto vestido e apoio de pulso" |
+| Peças internas (tarefa 012): placa-mãe 3.000, cooler 2.500 (torre dupla 3.500, baixo 1.500, bomba 1.500), radiador com as ventoinhas 3.000 (120: 1.500, 240: 2.200), memória 400, fonte 1.200, ventoinha 800, cabo 1.500 (PCIe e PCIe vertical 1.200), riser 800 | tabela em "Interior do PC" |
 
 Cena inteira abaixo de ~100 mil triângulos. Tamanho do GLB: idealmente abaixo de 150 KB cada, com compressão meshopt ou Draco quando disponível.
 
@@ -269,8 +270,8 @@ As medidas da tabela são as do `dimensions_m` do manifesto. Ajuste: o `case_ful
 - **Contrato de sempre.** Origem no centro da base (z = 0), frente para -Y no Blender (+Z no site), caixa envolvente exata (os detalhes saltados ficam dentro dela), `scale_axes` `["x", "y", "z"]` como no `pc_case_mid`. `paint_main` na estrutura: corpo, painéis, moldura do módulo da frente, base, teto e câmara da fonte do panorâmico e cobertura da fonte. Fixos: interior `<id>_interior` (corpo escuro), telas de ventilação, pés, placa-mãe, pás e miolo das ventoinhas `<id>_vent` (tela desligada), cooler, memória, radiador e tampa da bomba `<id>_metal` (cinza neutro), malha `<id>_mesh` (corpo escuro), ripas `<id>_wood` (madeira da paleta) e botão `<id>_light` (acento, sem emissão). Espelhado com `scale.x = -1`, como o site faz, continua certo (conferido no `case_set.png`).
 - **Vidro único.** Todo vidro do modelo usa o mesmo `<id>_glass` (`sk.glass`, `alphaMode` BLEND): a lateral (`part_glass_panel`) e, no `case_mid_glass` e no `case_panoramic`, a frente, que é fixa e fica no `<id>_body`. No site, tirar `castShadow` de toda malha com material transparente, não só do `part_glass_panel`, senão o vidro da frente escurece o interior.
 - **Lateral -X.** O par `part_glass_panel` (vidro) e `part_side_panel` (tampa `paint_main` 1 mm por dentro do vidro) no mesmo lugar, como no `pc_case_mid`; o site mostra um ou outro. No `case_panoramic` os dois vão da face da frente até a parede de trás, entre a base e o teto: a ponta da frente do vidro lateral encosta no vidro da frente, e o canto fica sem coluna.
-- **Interior só onde o vidro mostra.** Placa-mãe escura na parede +X (no panorâmico, na divisória escura da câmara da fonte, que fica fechada e sem nada dentro), cooler (torre com ventoinha de frente, baixo com a ventoinha de 92 mm virada para o vidro no compacto, bomba com anel aceso no panorâmico), dois pentes de memória com o topo (virado para o vidro) aceso, cobertura da fonte em `paint_main` (8 cm; 7,5 no `case_mini`; 10 no `case_full`; nenhuma no compacto e no panorâmico) e ventoinha de exaustão de 120 mm na parede de trás (fixa; o compacto não tem). O panorâmico tem ainda o radiador de 360 mm no teto, por dentro, com 3 ventoinhas fixas viradas para baixo, e uma faixa de luz vertical na frente da câmara da fonte; a tela do topo fica sobre o radiador.
-- **Ventoinhas.** Anel em `emissive_rgb` (o mesmo material das faixas: nenhum `emissive_*` novo), pás e miolo escuros. Nos tipos, o anel sai 20 mm da superfície (no `pc_case_mid`, 6 mm), para a parede de fora dele também brilhar vista de lado. Cada ventoinha que o site pode esconder é um objeto `part_fan_N`, e o site mostra as N primeiras pelo número de ventoinhas da peça: no `case_mid_glass`, 3 de 120 mm atrás do vidro da frente, viradas para a frente, de cima para baixo; no `case_full`, 3 de 140 mm logo atrás da malha, viradas para a frente, de cima para baixo, aparecendo pelos furos; no `case_panoramic`, 3 de 120 mm no piso, viradas para cima, da frente para trás. As demais (exaustão, cooler, radiador) são fixas no `<id>_body`.
+- **Interior só onde o vidro mostra.** Desde a tarefa 012 fica no nó `<id>_lod_interior`, que o site troca pelas peças de verdade de perto ("Interior do PC"). Placa-mãe escura na parede +X (no panorâmico, na divisória escura da câmara da fonte, que fica fechada e sem nada dentro), cooler (torre com ventoinha de frente, baixo com a ventoinha de 92 mm virada para o vidro no compacto, bomba com anel aceso no panorâmico), dois pentes de memória com o topo (virado para o vidro) aceso, cobertura da fonte em `paint_main` (8 cm; 7,5 no `case_mini`; 10 no `case_full`; nenhuma no compacto e no panorâmico) e ventoinha de exaustão de 120 mm na parede de trás (fixa; o compacto não tem). O panorâmico tem ainda o radiador de 360 mm no teto, por dentro, com 3 ventoinhas fixas viradas para baixo, e uma faixa de luz vertical na frente da câmara da fonte; a tela do topo fica sobre o radiador.
+- **Ventoinhas.** Anel em `emissive_rgb` (o mesmo material das faixas: nenhum `emissive_*` novo), pás e miolo escuros. Nos tipos, o anel sai 20 mm da superfície (no `pc_case_mid`, 6 mm), para a parede de fora dele também brilhar vista de lado. Cada ventoinha que o site pode esconder é um objeto `part_fan_N`, e o site mostra as N primeiras pelo número de ventoinhas da peça: no `case_mid_glass`, 3 de 120 mm atrás do vidro da frente, viradas para a frente, de cima para baixo; no `case_full`, 3 de 140 mm logo atrás da malha, viradas para a frente, de cima para baixo, aparecendo pelos furos; no `case_panoramic`, 3 de 120 mm no piso, viradas para cima, da frente para trás. As demais (exaustão, cooler, radiador) são fixas, no `<id>_lod_interior` (tarefa 012).
 - **Malha e madeira.** A frente de malha é um módulo com moldura `paint_main` e barras cruzadas (passo de 9 mm, furos de ~5,5 mm, furos de verdade até o fundo escuro do módulo), sem textura. `part_front_wood` (só no `case_mid_mesh`): 7 ripas verticais de madeira no rebaixo de 8 mm da moldura, sobre a malha, sem mudar a caixa envolvente; o site mostra na "frente de madeira" e esconde nos outros.
 - **`socket_gpu`.** Mesma convenção do `pc_case_mid`: a ponta do suporte traseiro da GPU-base, encostada por dentro na parede de trás, com a borda PCIe a 22 mm da parede da placa-mãe; a GPU corre ao longo de Z, girada -90° em Y pelo site, com as ventoinhas para baixo. Nos tipos a altura sai de cima para baixo: a zona do processador (cooler, memória e ventoinha de trás, 0,12 m; 0,095 m no compacto) fica sob o teto (no `case_full`, sob uma folga de 5 cm; no panorâmico, sob o radiador e as ventoinhas dele), e a GPU mais grossa aceita (3,5 slots) cabe logo abaixo dela, com pelo menos 2 cm até a cobertura da fonte ou as ventoinhas do piso. Conferido pelo `case_set.py`: a `gpu_2fan`, a `gpu_3fan`, uma de 3,5 slots e a mais comprida que cabe (até 0,40 m) não cruzam nada do gabinete.
 - **GPU máxima.** Da parede de trás à da frente do corpo, por dentro (no `case_mid_glass` e no `case_full`, as ventoinhas da frente ficam no módulo da frente, fora do caminho). No `case_compact` a GPU-base de 300 mm cabe com 1 cm de folga; acima de 0,31 m (escala x 1,03) ela atravessaria a frente, e por isso o site limita o comprimento da GPU ao máximo do modelo (tabela `src/lib/models/case-models.ts`, que acompanha a escala z do gabinete; o `pc_case_mid` aceita 0,40 m).
@@ -496,3 +497,117 @@ Sem modelo novo: os quadros extras reaproveitam o `poster_frame`. O `poster_fram
 ### Prévias
 
 Em `tools/blender/previews/`: `rug_fluffy.png` e `stool.png` (3/4); `slat_panel.png` (sozinho e numa parede escura), `dreamcatcher.png` (sozinho e numa parede escura), `star_projector.png` (de dia e de noite, com bloom) e `wrist_rest.png` (sozinho e na frente do `keyboard_full` sobre o `deskmat`). `room_decor_sheet.png`: os seis no `room_basic` com `desk_120`, `chair_gaming`, `monitor_27_flat`, `deskmat`, `keyboard_full` e `mouse_basic` (tapete sob a cadeira e a mesa, banquinho sob a mesa, painel ripado atrás da mesa, apanhador na parede de fundo, projetor no `socket_extra`, apoio de pulso na frente do teclado), de dia e de noite, mais o tampo de perto e o vão sob a mesa. Gerar: `room_decor.py -- --sheets`, depois de publicar os seis.
+
+## Interior do PC (tarefa 012)
+
+Peças internas para ver o PC por dentro (a personalização do interior é a tarefa 013). Cada família sai de um script paramétrico em `tools/blender/`, com as variantes no `FAMILY` do script e registradas em `tools/blender/variants.json`. Sem marca, logotipo ou cópia de produto real: volumes genéricos com medidas reais (placas ATX 305 × 244 mm, mATX 244 × 244 e ITX 170 × 170; pente de 133 mm; fonte ATX 150 × 86 × 140 e SFX 125 × 63,5 × 100; ventoinhas de 120 e 140 × 25 mm; radiador com ventoinhas × 120 mm + 35 mm dos tanques).
+
+### Modelos
+
+Triângulos do GLB (entre parênteses, o limite do modelo); medidas `dimensions_m` (x × y × z do site, em metros).
+
+| Id | Script | Categoria | Triângulos | GLB | Medidas | Encaixes e partes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mb_atx` | `motherboard.py` | `motherboard` | 800 (3.000) | 7,4 KB | 0,036 × 0,305 × 0,244 | `socket_cpu`, `socket_ram_1` a `_4`, `socket_pcie_x16`, `socket_24pin` |
+| `mb_matx` | `motherboard.py` | `motherboard` | 790 (3.000) | 7,4 KB | 0,036 × 0,244 × 0,244 | os mesmos da ATX |
+| `mb_itx` | `motherboard.py` | `motherboard` | 526 (3.000) | 6,1 KB | 0,036 × 0,17 × 0,17 | `socket_ram_1` e `_2`; os outros iguais |
+| `cooler_tower` | `cpu_cooler.py` | `cpu_cooler` | 1.504 (2.500) | 12,4 KB | 0,156 × 0,128 × 0,077 | nenhum |
+| `cooler_tower_dual` | `cpu_cooler.py` | `cpu_cooler` | 2.024 (3.500) | 14,4 KB | 0,156 × 0,128 × 0,119 | nenhum |
+| `cooler_low` | `cpu_cooler.py` | `cpu_cooler` | 1.108 (1.500) | 11,0 KB | 0,05 × 0,092 × 0,092 | nenhum |
+| `aio_pump` | `cpu_cooler.py` | `cpu_cooler` | 754 (1.500) | 8,8 KB | 0,036 × 0,076 × 0,06 | `socket_hose_a`, `socket_hose_b`; `part_pump_ring`, `part_pump_screen` |
+| `aio_rad_120` | `aio_radiator.py` | `radiator` | 1.096 (1.500) | 11,0 KB | 0,126 × 0,054 × 0,155 | `socket_hose_a`, `socket_hose_b` |
+| `aio_rad_240` | `aio_radiator.py` | `radiator` | 1.638 (2.200) | 13,4 KB | 0,126 × 0,054 × 0,275 | `socket_hose_a`, `socket_hose_b` |
+| `aio_rad_360` | `aio_radiator.py` | `radiator` | 2.180 (3.000) | 15,6 KB | 0,126 × 0,054 × 0,395 | `socket_hose_a`, `socket_hose_b` |
+| `ram_stick` | `ram_stick.py` | `ram` | 148 (400) | 3,0 KB | 0,035 × 0,133 × 0,007 | nenhum |
+| `ram_stick_rgb` | `ram_stick.py` | `ram` | 182 (400) | 4,1 KB | 0,043 × 0,133 × 0,007 | nenhum |
+| `gpu_2fan` (revisada) | `gpu_2fan.py` | `gpu` | 1.574 (2.500) | 13,3 KB | 0,30 × 0,041 × 0,121 | `socket_pcie`, `socket_power` |
+| `gpu_3fan` (revisada) | `gpu_3fan.py` | `gpu` | 2.036 (2.500) | 15,1 KB | 0,30 × 0,051 × 0,121 | `socket_pcie`, `socket_power` |
+| `gpu_1fan` | `gpu_2fan.py` | `gpu` | 934 (2.500) | 10,9 KB | 0,20 × 0,041 × 0,121 | `socket_pcie`, `socket_power` |
+| `gpu_blower` | `gpu_2fan.py` | `gpu` | 770 (2.500) | 10,2 KB | 0,267 × 0,041 × 0,121 | `socket_pcie`, `socket_power` |
+| `gpu_riser` | `gpu_riser.py` | `gpu_riser` | 110 (800) | 3,5 KB | 0,052 × 0,022 × 0,14 | nenhum |
+| `psu_atx` | `psu.py` | `psu` | 606 (1.200) | 5,7 KB | 0,15 × 0,088 × 0,143 | nenhum |
+| `psu_sfx` | `psu.py` | `psu` | 586 (1.200) | 5,6 KB | 0,125 × 0,065 × 0,103 | nenhum |
+| `fan_120`, `fan_140` | `case_fan.py` | `case_fan` | 542 (800) | 5,8 KB | 0,12 (0,14) × 0,025 × 0,12 (0,14) | nenhum |
+| `fan_120_rgb`, `fan_140_rgb` | `case_fan.py` | `case_fan` | 798 (800) | 7,6 KB | 0,12 (0,14) × 0,025 × 0,12 (0,14) | nenhum |
+| `cable_24pin` | `cable_ext.py` | `cable` | 1.238 (1.500) | 6,2 KB | 0,077 × 0,068 × 0,053 | nenhum |
+| `cable_pcie` | `cable_ext.py` | `cable` | 756 (1.200) | 5,0 KB | 0,055 × 0,161 × 0,058 | nenhum; `scale_axes` `["y"]` |
+| `cable_pcie_vertical` | `cable_ext.py` | `cable` | 1.008 (1.200) | 5,8 KB | 0,048 × 0,192 × 0,058 | nenhum; `scale_axes` `["y"]` |
+
+As GPUs `gpu_2fan` e `gpu_3fan` foram revisadas com os mesmos ids e o mesmo contrato (origem, caixa envolvente, cores, `scale_axes` `["x"]`, giro no `socket_gpu`): ganharam pás curvas, aletas e placa à mostra, conector de energia e os dois encaixes. De longe são as mesmas. As mangueiras do water cooler não são GLB: o site desenha (receita abaixo).
+
+### Contrato comum
+
+- **Montadas como instaladas** num gabinete em pé, no sistema do site (Y para cima, vidro em -X, frente do gabinete em +Z). A origem de cada peça é o ponto que vai no encaixe; quase todas entram sem giro (giros na tabela abaixo). Placa-mãe: verso no plano de montagem (x = 0), componentes para -X, origem no canto de cima e de trás. Cooler e bomba: origem no topo do processador (`socket_cpu`), crescem para -X. Memória: origem no centro da borda de baixo, no `socket_ram_N`. Fonte: origem no centro da borda de baixo da face de trás, ventoinha no piso (para a ventoinha para cima, `rotation.z = Math.PI` e subir a fonte pela altura dela, `dimensions_m.y`). Ventoinha e radiador: origem no centro da face de montagem, corpo para -Y (como no teto). Riser: origem no `socket_gpu_vertical`. Cabos: origem no plugue.
+- **Cores.** Todas têm `paint_main` (o site recolore): padrão `body_dark`, menos GPUs e cabos (`body_light`). Na ventoinha, `paint_main` pega quadro, pás e miolo (ventoinha preta ou branca); no cabo, os fios trançados. Os outros materiais levam o prefixo do id (`<id>_metal`, `<id>_dark`, `<id>_fins`, `<id>_blades`, `<id>_core`, `<id>_tubes`, `<id>_hub`, `<id>_ribbon`) e o site não mexe neles.
+- **Luz só em `emissive_rgb`** (nenhum `emissive_*` novo): faixa da tampa da torre, anel da ventoinha do cooler baixo, anel e tela da bomba, barra do `ram_stick_rgb`, anel das `fan_*_rgb` e faixa das GPUs. Na bomba, `part_pump_ring` (anel) e `part_pump_screen` (tela, dentro do anel) são partes: o site escolhe quais mostrar.
+- **Escala.** As peças não herdam a escala do gabinete; os encaixes do gabinete já acompanham a escala e o espelhamento dele (`scale.x = -1`, como a GPU hoje), e a peça vai na posição do mundo do encaixe, dentro do grupo espelhado. Só esticam a GPU (x, pelo catálogo; o `socket_pcie` fica em x = 0, então não sai do lugar) e os cabos PCIe (y, pela fórmula abaixo).
+- **Encaixes só de posição.** Os `socket_*` dos gabinetes e das peças são empties sem giro; os giros são os da tabela.
+
+### Encaixes dos gabinetes
+
+O interior simplificado de cada gabinete (placa, cooler, memórias, radiador e ventoinhas fixas; no `pc_case_mid`, só a ventoinha de trás) fica no nó `<id>_lod_interior`, separado do `<id>_body`: o site o esconde quando monta as peças. As `part_fan_N` continuam no mesmo lugar dos `socket_fan_*` correspondentes (frente no `case_mid_glass` e no `case_full`, piso no `case_panoramic`). Encaixes novos (posição no sistema do site, relativa à origem do gabinete):
+
+- `socket_mb_atx`, `socket_mb_matx`, `socket_mb_itx`: um por tamanho que cabe, todos no mesmo ponto (canto de cima e de trás da placa, no plano da bandeja).
+- `socket_psu`: origem da fonte (o panorâmico não tem: a fonte fica na câmara fechada).
+- `socket_fan_front_N`, `socket_fan_top_N`, `socket_fan_rear`, `socket_fan_bottom_N` (panorâmico): centro da face de montagem de cada ventoinha. Na frente, no módulo das `part_fan_N` (passo de 126 mm; 146 mm com as de 140) ou por dentro da parede da frente.
+- `socket_rad_top`, `socket_rad_front`: centro da face de montagem do maior radiador do lugar; os menores entram centrados no mesmo ponto.
+- `socket_gpu_vertical`: onde vai o `socket_pcie` da GPU na vertical (e a origem do `gpu_riser`).
+- `socket_floor`: a altura do piso onde terminam os cabos da GPU (topo da cobertura da fonte; no clássico, o piso de dentro).
+- `socket_gpu` (antigo) não mudou: é onde a GPU fica de longe.
+
+| Gabinete | Placas | Fonte | Ventoinhas (`socket_fan_*`) | Radiador (maior) | GPU vertical | Cooler |
+| --- | --- | --- | --- | --- | --- | --- |
+| `pc_case_mid` | ATX, mATX, ITX | `psu_atx` (sem cobertura: à mostra, atrás e embaixo) | frente 1 a 3, traseira | frente, 360 | sim | torre, torre dupla, AIO na frente |
+| `case_mid_mesh` | ATX, mATX, ITX | `psu_atx` | frente 1 e 2, topo 1 e 2, traseira | frente, 240 | sim | torre, torre dupla, AIO na frente |
+| `case_mid_glass` | ATX, mATX, ITX | `psu_atx` | frente 1 a 3, topo 1 e 2, traseira | frente, 240 | sim | torre, torre dupla, AIO na frente |
+| `case_panoramic` | ATX, mATX, ITX | nenhuma à vista | piso 1 a 3, topo 1 a 3, traseira | teto, 360 | sim | torre, torre dupla, AIO no teto |
+| `case_compact` | ITX | `psu_sfx` (no alto da frente) | nenhum | nenhum | sim | só `cooler_low` |
+| `case_mini` | mATX, ITX | `psu_atx` | frente 1 e 2, topo 1 e 2, traseira | frente, 240 | não | torre, torre dupla, AIO na frente |
+| `case_full` | ATX, mATX, ITX | `psu_atx` | frente 1 a 3 (140 mm), topo 1 a 3, traseira | teto e frente, 360 | sim | torre, torre dupla, AIO no teto ou na frente |
+
+`src/lib/models/interior-models.ts` (`CASE_INTERIOR`) tem esta tabela para o site, e o teste confere com os encaixes dos GLBs.
+
+### Regras de montagem
+
+- Uma placa-mãe, no `socket_mb_<tamanho>`; cooler ou bomba no `socket_cpu` da placa; memória em `socket_ram_1` a `_N` (4 na ATX e na mATX, 2 na ITX); `cable_24pin` no `socket_24pin`.
+- GPU no slot (o `socket_pcie` dela no `socket_pcie_x16` da placa) ou na vertical (o `gpu_riser` e o `socket_pcie` da GPU no `socket_gpu_vertical`). Sem placa detalhada, a GPU continua no `socket_gpu`.
+- Um radiador por vez (um AIO tem uma bomba): no teto ou na frente, do tamanho que o usuário escolher até o maior do lugar. As ventoinhas daquele lugar saem (`socket_fan_top_N` com o radiador no teto, `socket_fan_front_N` na frente); no `case_mini`, o radiador da frente tira também a `socket_fan_top_2` (o tanque fica logo abaixo dela).
+- Ventoinhas de 120 mm em todos os encaixes, menos a frente do `case_full` (140 mm); com ou sem anel RGB.
+- A torre e a torre dupla cabem até o vidro em todos menos o compacto (só o `cooler_low`); o `case_mini` não tem GPU vertical (ela bateria no cooler torre e na ventoinha de trás).
+- `tools/blender/interior_set.py` monta cada gabinete em todas essas configurações (placa maior, 4 memórias RGB, `gpu_3fan`, fonte, todas as ventoinhas livres, cabos e, nos AIOs, cada radiador até o maior com as mangueiras) e confere triângulo contra triângulo que nada se cruza, fora os pares que se encostam de propósito.
+
+### Giros
+
+Euler do three.js (`rotation.set(x, y, z, ordem)`); as peças fora da tabela entram sem giro.
+
+| Peça | Encaixe | Giro |
+| --- | --- | --- |
+| Ventoinha no teto | `socket_fan_top_N` | (0, 0, 0) |
+| Ventoinha na frente | `socket_fan_front_N` | (π/2, 0, 0): o corpo vai para trás |
+| Ventoinha atrás | `socket_fan_rear` | (−π/2, 0, 0): o corpo vai para a frente |
+| Ventoinha no piso | `socket_fan_bottom_N` | (π, 0, 0): o corpo sobe |
+| Radiador no teto | `socket_rad_top` | (0, 0, 0) |
+| Radiador na frente | `socket_rad_front` | (π/2, π, 0): de pé, corpo para dentro, tanque das saídas em cima |
+| GPU no slot | `socket_pcie_x16` da placa | (0, −π/2, 0), como no `socket_gpu` |
+| GPU na vertical | `socket_gpu_vertical` | (0, −π/2, −π/2, `"ZYX"`): ventoinhas para o vidro, conectores para cima |
+
+A GPU vai para que o `socket_pcie` dela, já girado, caia no encaixe: posição = encaixe − giro × `socket_pcie`.
+
+### Cabos
+
+- `cable_24pin`: origem no `socket_24pin` da placa, sem giro e sem escala.
+- `cable_pcie` (GPU no slot) e `cable_pcie_vertical` (GPU na vertical): origem no `socket_power` da GPU instalada (posição do mundo, já com giro e escala da GPU), sem giro. A descida sem escala é de 0,15 m (0,14 m no vertical); o site estica `scale.y = (y do socket_power − y do socket_floor) / descida` para o cabo terminar no `socket_floor`. Os dois plugues servem as GPUs de dois conectores; na `gpu_1fan` (um conector) o segundo plugue fica de fora: o site desloca o cabo meio plugue.
+
+### Mangueiras do water cooler (o site desenha)
+
+As saídas da bomba apontam para +Y (sem giro); as do radiador, para −Y antes do giro dele. Para cada par, uma `CatmullRomCurve3` centrípeta (aberta) pelos pontos A, A + 0,012 a, M, B + 0,03 b e B, com A e B as saídas (`socket_hose_a`/`_b` no mundo), a e b as direções delas já giradas e M o meio dos dois pontos do meio afastado da placa 0,03 m na direção do vidro (−X do gabinete; +X depois do espelhamento). Pares pela posição, não pelo nome: a saída da bomba mais perto do radiador vai na saída do radiador mais perto da placa, e a outra mangueira ganha 0,016 m a mais de afastamento e passa por fora. Tubo: `TubeGeometry(curva, 48, 0.006, 10, false)` (raio de 6 mm) em material escuro fosco (`body_dark`, rugosidade 0,7), ~960 triângulos cada. `hoseControlPoints` em `src/lib/models/interior-models.ts` faz essa conta; o `interior_set.py` usa a mesma e confere que as mangueiras passam por cima das memórias sem tocar em nada.
+
+### Orçamento e longe/perto
+
+- **Longe (hoje, sem mudança):** o gabinete com o `<id>_lod_interior` e as `part_fan_N`, a GPU no `socket_gpu`; nenhum GLB do interior é baixado. A regressão visual (e2e) de longe continua igual: por fora os gabinetes são os mesmos (as prévias dos 7 saem idênticas pixel a pixel às de antes) e o simplificado só mudou de nó.
+- **Perto (proposta para a tarefa 013):** quando o usuário abre o interior (com o vidro à vista; com a tampa sólida não há o que mostrar), o site baixa sob demanda só os GLBs escolhidos (3 a 16 KB cada), esconde o `<id>_lod_interior` e as `part_fan_N` e monta as peças pelos encaixes. Ao sair, volta ao simplificado.
+- **Medido no `interior_set.py`** (gabinete mais interior completo, todas as ventoinhas, 4 memórias RGB e `gpu_3fan`): de 6,9 mil triângulos (compacto a ar) a ~15 mil (`case_full` com AIO de 360 e as mangueiras), e de 34 a 64 chamadas de desenho (uma por material de cada malha). O interior soma no máximo ~13 mil triângulos ao gabinete: a cena continua abaixo de ~100 mil. Se as chamadas de desenho pesarem, as ventoinhas e as memórias repetidas são as candidatas a `InstancedMesh`.
+
+### Prévias
+
+Em `tools/blender/previews/`: uma por modelo (`<id>.png`), mais `interior_contato.png` (folha de contato dos modelos novos e revisados), `interior_gabinetes.png` (os 7 gabinetes montados a ar, vistos de trás, sem a lateral), `interior_ar.png` (`pc_case_mid` com placa ATX, cooler torre, 4 memórias RGB, `gpu_3fan`, fonte, ventoinhas e cabos, de frente e de trás) e `interior_aio.png` (`case_panoramic` com AIO de 360 no teto e a `gpu_3fan` na vertical, de frente e de baixo). Gerar e conferir: `interior_set.py` (com `-- --check-only`, só a conferência), depois de publicar os modelos.
