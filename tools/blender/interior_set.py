@@ -13,8 +13,8 @@ Não exporta nem mexe no manifesto: importa os GLBs publicados em public/models,
    até o socket_floor). Procura cruzamento triângulo contra triângulo (BVH) entre as peças
    e com o gabinete, menos os pares que se encostam de propósito (MATES; ventoinhas
    vizinhas só contam se entrarem uma na outra); a GPU confere com o gabinete 1 mm à frente
-   da parede de trás (encostar no suporte não conta). Imprime os triângulos de cada
-   montagem, com o gabinete.
+   da parede de trás (encostar no suporte não conta). Imprime os triângulos e as chamadas
+   de desenho (uma por material de cada malha) de cada montagem, com o gabinete.
 2. Folha de contato: as prévias dos modelos novos e revisados (CONTACT), em
    previews/interior_contato.png, e os 7 gabinetes montados "a ar" vistos de trás, em
    previews/interior_gabinetes.png.
@@ -453,11 +453,14 @@ def check_case(case_id: str) -> list[str]:
             try:
                 assemble(assembly, case_id, build)
                 found = collisions(assembly)
-                triangles = sk.count_triangles(obj for piece in assembly.pieces for obj in meshes(piece))
+                visible = [obj for piece in assembly.pieces for obj in meshes(piece)]
+                triangles = sk.count_triangles(visible)
+                # Uma chamada de desenho por material de cada malha (como o three.js desenha o GLB).
+                draws = sum(len({slot.material for slot in obj.material_slots}) for obj in visible)
             finally:
                 assembly.close()
         result = ", ".join(found) if found else "nada se cruza"
-        print(f"{case_id} ({build.name}): {triangles} triângulos com o gabinete; {result}")
+        print(f"{case_id} ({build.name}): {triangles} triângulos e {draws} desenhos com o gabinete; {result}")
         problems += [f"{case_id} ({build.name}): {item}" for item in found]
     return problems
 
