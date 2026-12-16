@@ -67,6 +67,19 @@ para lateral e frente; anéis das ventoinhas em emissive_rgb, pás e miolo escur
 Variantes publicadas (FAMILY): o --id de uma delas completa sozinho os parâmetros dela e
 recusa outros valores, e cada uma tem orçamento próprio de triângulos (BUDGET).
 
+Interior detalhado (tarefa 012; tabela DETAIL, contrato em STYLE_KIT.md, "Interior do PC"):
+o interior simplificado (placa, cooler, memórias, ventoinha de trás do clássico) fica num
+nó próprio, <id>_lod_interior, que o site esconde quando monta as peças de verdade; a
+cobertura da fonte e o resto do corpo não mudam, e por fora o gabinete fica igual. As
+peças entram pelos encaixes (só posição; giros no STYLE_KIT): socket_mb_<atx|matx|itx>
+(um por tamanho que cabe, no mesmo ponto), socket_psu, socket_fan_front_N (no módulo da
+frente, no lugar das part_fan_N, ou por dentro da parede da frente), socket_fan_top_N,
+socket_fan_rear, socket_fan_bottom_N (panorâmico), socket_rad_top, socket_rad_front,
+socket_gpu_vertical (menos no mini) e socket_floor (a altura do piso onde os cabos da GPU
+terminam: topo da cobertura, piso de dentro no clássico). O clássico não tem cobertura: a fonte fica à mostra,
+atrás e embaixo; no compacto a SFX fica no alto da frente. Os encaixes acompanham a escala e
+o espelhamento do gabinete; as peças não herdam a escala.
+
 Executar: veja tools/blender/README.md. Exemplos:
     blender --background --factory-startup --python tools/blender/pc_case_mid.py -- --id case_panoramic
     blender --background --factory-startup --python tools/blender/pc_case_mid.py -- --id pc_case_mini --height 0.38 --depth 0.38
@@ -196,6 +209,7 @@ RAD = (0.124, 0.027, 0.006, 0.008)  # radiador: largura, espessura, folga até o
 PSU_HEIGHT = {"atx": 0.0875, "sfx": 0.065}  # altura da fonte com a grade da ventoinha
 DETAIL_FAN_DEPTH = 0.025  # ventoinha de gabinete (fan_120 e fan_140)
 DETAIL_FAN_PITCH = 0.126  # de centro a centro, ventoinhas de 120 mm em fila
+DETAIL_FAN_SIZE = {FAN120: 0.12, FAN140: 0.14}  # lado de fan_120 e fan_140, pelo raio do anel simplificado
 DETAIL_RADIATOR = {2: 0.275, 3: 0.395}  # comprimento do radiador por ventoinhas (aio_rad_240 e aio_rad_360)
 CPU_BELOW_TOP = 0.072  # do topo da placa-mãe ao processador (motherboard.CPU)
 REAR_FAN_FROM_BOARD = 0.11  # do plano de montagem da placa ao centro da ventoinha de trás
@@ -216,6 +230,7 @@ class Detail:
     rad_top: int = 0  # maior radiador no teto (ventoinhas; 0: sem socket_rad_top)
     rad_front: int = 0  # maior radiador na frente (0: sem socket_rad_front)
     psu: str = "floor"  # fonte: "floor" (no piso), "sfx" (SFX no alto da frente) ou "" (sem)
+    vertical_gpu: bool = True  # socket_gpu_vertical (no mini, a GPU de 3 ventoinhas bate no cooler torre)
 
 
 DETAIL = {
@@ -224,7 +239,7 @@ DETAIL = {
     "glass": Detail(0.031, top_fans=2, module_fans=True, rad_front=2),
     "panoramic": Detail(0.055, top_fans=3, rad_top=3, psu=""),
     "compact": Detail(0.004, psu="sfx"),
-    "mini": Detail(0.031, top_fans=2, front_fans=2, rad_front=2),
+    "mini": Detail(0.031, top_fans=2, front_fans=2, rad_front=2, vertical_gpu=False),
     "full": Detail(0.06, top_fans=3, module_fans=True, rad_top=3, rad_front=3),
 }
 
@@ -604,8 +619,9 @@ def detail_sockets(width: float, height: float, depth: float, kind_name: str) ->
     Placa-mãe: socket_mb_<tamanho> no canto de cima e de trás do plano de montagem, um por
     tamanho que cabe (todos no mesmo ponto). Fonte: socket_psu no centro da borda de baixo
     da face de trás. Ventoinhas e radiadores: no centro da face de montagem. GPU vertical:
-    socket_gpu_vertical, onde fica o socket_pcie da GPU girada. Giros em STYLE_KIT, "Interior
-    do PC". ValueError se o tipo não comportar as peças."""
+    socket_gpu_vertical, onde fica o socket_pcie da GPU girada. socket_floor: no meio do piso
+    onde os cabos da GPU terminam (só a altura importa). Giros em STYLE_KIT, "Interior do
+    PC". ValueError se o tipo não comportar as peças."""
     detail = DETAIL[kind_name]
     if kind_name == CLASSIC:
         shell = classic_shell(width, height, depth)
@@ -647,8 +663,13 @@ def detail_sockets(width: float, height: float, depth: float, kind_name: str) ->
         opening = shell.opening
         in_front = MESH_RECESS + 2.0 * MESH_THICKNESS if KINDS[kind_name].front == "mesh" else 0.0
         face = max(opening.y1 - DETAIL_FAN_DEPTH, opening.y0 + in_front + 0.003)
-        for index, (center, _radius, _facing) in enumerate(part_fans, start=1):
-            sockets.append((f"socket_fan_front_{index}", (center[0], face, center[2])))
+        # Mesma fila das part_fan_N (de cima para baixo), com o passo das ventoinhas de verdade.
+        size = DETAIL_FAN_SIZE[KINDS[kind_name].front_fan_radius]
+        zs = list(reversed(fan_row(len(part_fans), size / 2.0, (opening.z0 + opening.z1) / 2.0)))
+        if zs[0] + size / 2.0 > shell.module.z1 or zs[-1] - size / 2.0 < shell.module.z0:
+            raise ValueError("as ventoinhas do módulo da frente não cabem no tipo")
+        for index, ((x, _y, _z), z) in enumerate(zip([fan[0] for fan in part_fans], zs), start=1):
+            sockets.append((f"socket_fan_front_{index}", (x, face, z)))
     for index in range(detail.front_fans):
         z = front_floor + DETAIL_MARGIN + half + (detail.front_fans - 1 - index) * DETAIL_FAN_PITCH
         if z + half > cavity.z1:
@@ -682,8 +703,11 @@ def detail_sockets(width: float, height: float, depth: float, kind_name: str) ->
         if z + length / 2.0 > cavity.z1:
             raise ValueError("o radiador da frente não cabe no tipo")
         sockets.append(("socket_rad_front", (center_x, cavity.y0, z)))
-    gpu_x, gpu_z = VERTICAL_GPU
-    sockets.append(("socket_gpu_vertical", (cavity.x0 + gpu_x, cavity.y1, floor + gpu_z)))
+    if detail.vertical_gpu:
+        gpu_x, gpu_z = VERTICAL_GPU
+        sockets.append(("socket_gpu_vertical", (cavity.x0 + gpu_x, cavity.y1, floor + gpu_z)))
+    # Piso onde os cabos da GPU terminam (topo da cobertura; piso de dentro no clássico).
+    sockets.append(("socket_floor", (center_x, (cavity.y0 + cavity.y1) / 2.0, front_floor)))
     return [(name, site_point(point)) for name, point in sockets]
 
 
