@@ -75,9 +75,12 @@ peças entram pelos encaixes (só posição; giros no STYLE_KIT): socket_mb_<atx
 (um por tamanho que cabe, no mesmo ponto), socket_psu, socket_fan_front_N (no módulo da
 frente, no lugar das part_fan_N, ou por dentro da parede da frente), socket_fan_top_N,
 socket_fan_rear, socket_fan_bottom_N (panorâmico), socket_rad_top, socket_rad_front,
-socket_gpu_vertical (menos no mini) e socket_floor (a altura do piso onde os cabos da GPU
-terminam: topo da cobertura, piso de dentro no clássico). O clássico não tem cobertura: a fonte fica à mostra,
-atrás e embaixo; no compacto a SFX fica no alto da frente. Os encaixes acompanham a escala e
+socket_gpu_vertical (menos no mini), socket_floor (a altura do piso onde termina o cabo da
+GPU no slot: topo da cobertura, piso de dentro no clássico, base ao lado das ventoinhas do
+piso no panorâmico) e socket_floor_vertical (o do cabo da GPU na vertical: no panorâmico,
+sobre as ventoinhas do piso). O clássico não tem cobertura: a fonte fica à mostra, atrás e
+embaixo; no compacto a SFX fica no alto da frente. Em medidas fora das publicadas, as
+ventoinhas da frente e do teto e os radiadores ficam só até onde cabem. Os encaixes acompanham a escala e
 o espelhamento do gabinete; as peças não herdam a escala.
 
 Executar: veja tools/blender/README.md. Exemplos:
@@ -210,7 +213,7 @@ PSU_HEIGHT = {"atx": 0.0875, "sfx": 0.065}  # altura da fonte com a grade da ven
 DETAIL_FAN_DEPTH = 0.025  # ventoinha de gabinete (fan_120 e fan_140)
 DETAIL_FAN_PITCH = 0.126  # de centro a centro, ventoinhas de 120 mm em fila
 DETAIL_FAN_SIZE = {FAN120: 0.12, FAN140: 0.14}  # lado de fan_120 e fan_140, pelo raio do anel simplificado
-DETAIL_RADIATOR = {2: 0.275, 3: 0.395}  # comprimento do radiador por ventoinhas (aio_rad_240 e aio_rad_360)
+DETAIL_RADIATOR = {1: 0.155, 2: 0.275, 3: 0.395}  # comprimento do radiador por ventoinhas (aio_rad_120 a aio_rad_360)
 CPU_BELOW_TOP = 0.072  # do topo da placa-mãe ao processador (motherboard.CPU)
 REAR_FAN_FROM_BOARD = 0.11  # do plano de montagem da placa ao centro da ventoinha de trás
 TOP_FAN_FROM_BOARD = 0.075  # do plano de montagem ao centro das ventoinhas e do radiador do topo
@@ -619,9 +622,14 @@ def detail_sockets(width: float, height: float, depth: float, kind_name: str) ->
     Placa-mãe: socket_mb_<tamanho> no canto de cima e de trás do plano de montagem, um por
     tamanho que cabe (todos no mesmo ponto). Fonte: socket_psu no centro da borda de baixo
     da face de trás. Ventoinhas e radiadores: no centro da face de montagem. GPU vertical:
-    socket_gpu_vertical, onde fica o socket_pcie da GPU girada. socket_floor: no meio do piso
-    onde os cabos da GPU terminam (só a altura importa). Giros em STYLE_KIT, "Interior do
-    PC". ValueError se o tipo não comportar as peças."""
+    socket_gpu_vertical, onde fica o socket_pcie da GPU girada. socket_floor e
+    socket_floor_vertical: no meio do piso onde termina o cabo da GPU no slot e o da GPU na
+    vertical (só a altura importa). Giros em STYLE_KIT, "Interior do PC".
+
+    Nas medidas publicadas cabe tudo o que a linha de DETAIL pede; em outras medidas (uma
+    variante mais baixa ou mais rasa), as ventoinhas da parede da frente e do teto e os
+    radiadores ficam só até onde cabem, e sem lugar nem para a ITX o gabinete fica sem
+    encaixes do interior. ValueError se as ventoinhas do módulo da frente não couberem."""
     detail = DETAIL[kind_name]
     if kind_name == CLASSIC:
         shell = classic_shell(width, height, depth)
@@ -637,11 +645,16 @@ def detail_sockets(width: float, height: float, depth: float, kind_name: str) ->
         floor = cavity.z0 + DETAIL_FAN_DEPTH + DETAIL_MARGIN if kind.bottom_fans else layout.floor_top
         front_floor = floor
         board_floor = cavity.z0 if kind.bottom_fans else floor
+    # Cabo da GPU no slot: desce ao lado do vidro, até a cobertura (no clássico, o piso; no
+    # panorâmico, a base ao lado das ventoinhas do piso). O da GPU na vertical desce atrás dela
+    # até o piso onde o riser fica (no panorâmico, sobre as ventoinhas do piso).
+    cable_floor = cavity.z0 if kind_name != CLASSIC and KINDS[kind_name].bottom_fans else front_floor
+    vertical_cable_floor = floor if kind_name != CLASSIC and KINDS[kind_name].bottom_fans else front_floor
     plane = cavity.x1 - STANDOFF
     center_x = (cavity.x0 + cavity.x1) / 2.0
     board_rear = cavity.y1 - BOARD_EDGE
-    if detail.board_gap is None:
-        board_top = board_floor + BOARDS["atx"][1]
+    if detail.board_gap is None:  # logo acima da fonte, sem passar do teto numa variante mais baixa
+        board_top = min(board_floor + BOARDS["atx"][1], cavity.z1 - DETAIL_MARGIN)
     else:
         board_top = cavity.z1 - detail.board_gap
     sockets: list[tuple[str, tuple[float, float, float]]] = []
@@ -650,7 +663,7 @@ def detail_sockets(width: float, height: float, depth: float, kind_name: str) ->
         if board_top - board_z >= board_floor - 1e-9 and board_rear - board_y >= cavity.y0 + DETAIL_MARGIN:
             sockets.append((f"socket_mb_{size}", (plane, board_rear, board_top)))
     if not sockets:
-        raise ValueError("a placa-mãe do tipo não cabe no interior detalhado")
+        return []  # variante baixa demais até para a ITX: fica sem interior detalhado (só o de longe)
     if detail.psu == "floor":
         # Sob a cobertura a fonte afunda no piso (fica escondida), sem passar do fundo do corpo.
         psu_z = min(cavity.z0, max(FOOT_HEIGHT + 0.0005, floor - PSU_HEIGHT["atx"] - DETAIL_MARGIN / 2.0))
@@ -658,11 +671,15 @@ def detail_sockets(width: float, height: float, depth: float, kind_name: str) ->
     elif detail.psu == "sfx":
         board_front = board_rear - BOARDS[board_kind][0]
         sockets.append(("socket_psu", (center_x, board_front - DETAIL_MARGIN, cavity.z1 - PSU_HEIGHT["sfx"] - DETAIL_MARGIN / 2.0)))
-    half = FAN120
+    half = DETAIL_FAN_SIZE[FAN120] / 2.0  # meia ventoinha de 120 mm (fan_120)
     if detail.module_fans:
         opening = shell.opening
         in_front = MESH_RECESS + 2.0 * MESH_THICKNESS if KINDS[kind_name].front == "mesh" else 0.0
         face = max(opening.y1 - DETAIL_FAN_DEPTH, opening.y0 + in_front + 0.003)
+        # Módulo mais raso que a ventoinha (case_full: 3 mm): o fundo dela entra na parede de
+        # trás do módulo, que é maciça (MODULE_BACK), sem aparecer do outro lado.
+        if face + DETAIL_FAN_DEPTH > opening.y1 + MODULE_BACK - 0.003:
+            raise ValueError("módulo da frente raso demais para as ventoinhas do interior detalhado")
         # Mesma fila das part_fan_N (de cima para baixo), com o passo das ventoinhas de verdade.
         size = DETAIL_FAN_SIZE[KINDS[kind_name].front_fan_radius]
         zs = list(reversed(fan_row(len(part_fans), size / 2.0, (opening.z0 + opening.z1) / 2.0)))
@@ -670,20 +687,21 @@ def detail_sockets(width: float, height: float, depth: float, kind_name: str) ->
             raise ValueError("as ventoinhas do módulo da frente não cabem no tipo")
         for index, ((x, _y, _z), z) in enumerate(zip([fan[0] for fan in part_fans], zs), start=1):
             sockets.append((f"socket_fan_front_{index}", (x, face, z)))
-    for index in range(detail.front_fans):
-        z = front_floor + DETAIL_MARGIN + half + (detail.front_fans - 1 - index) * DETAIL_FAN_PITCH
-        if z + half > cavity.z1:
-            raise ValueError("as ventoinhas da frente não cabem no tipo")
+    front_fans = detail.front_fans
+    while front_fans and front_floor + DETAIL_MARGIN + 2.0 * half + (front_fans - 1) * DETAIL_FAN_PITCH > cavity.z1:
+        front_fans -= 1  # variante mais baixa: só as que cabem
+    for index in range(front_fans):
+        z = front_floor + DETAIL_MARGIN + half + (front_fans - 1 - index) * DETAIL_FAN_PITCH
         sockets.append((f"socket_fan_front_{index + 1}", (center_x, cavity.y0, z)))
     top_x = plane - TOP_FAN_FROM_BOARD
     if radiator is not None:
+        # Sob o radiador do panorâmico: as do radiador simplificado, a 120 mm de passo (lado a lado).
         top_x = radiator.center[0]
-        top_ys = list(fan_row(detail.top_fans, half, radiator.center[1]))
+        top_ys = list(fan_row(detail.top_fans, FAN120, radiator.center[1]))
     else:
         top_ys = [cavity.y1 - DETAIL_MARGIN - half - k * DETAIL_FAN_PITCH for k in range(detail.top_fans)]
+        top_ys = [y for y in top_ys if y - half >= cavity.y0 + DETAIL_MARGIN]  # variante mais rasa: só as que cabem
     for index, y in enumerate(top_ys, start=1):
-        if y - half < cavity.y0 + DETAIL_MARGIN:
-            raise ValueError("as ventoinhas do topo não cabem no tipo")
         sockets.append((f"socket_fan_top_{index}", (top_x, y, cavity.z1)))
     if rear:
         rear_x = max(plane - REAR_FAN_FROM_BOARD, cavity.x0 + DETAIL_MARGIN + half)
@@ -691,23 +709,26 @@ def detail_sockets(width: float, height: float, depth: float, kind_name: str) ->
     for index, (center, _radius, facing) in enumerate(part_fans, start=1):
         if facing == "+z":
             sockets.append((f"socket_fan_bottom_{index}", tuple(center)))
-    if detail.rad_top:
-        length = DETAIL_RADIATOR[detail.rad_top]
+    # Radiadores: o maior da linha de DETAIL que couber (variante menor: um menor, ou nenhum).
+    for fans in range(detail.rad_top, 0, -1):
+        length = DETAIL_RADIATOR[fans]
         y = radiator.center[1] if radiator is not None else cavity.y1 - DETAIL_MARGIN - length / 2.0
-        if y - length / 2.0 < cavity.y0:
-            raise ValueError("o radiador do topo não cabe no tipo")
-        sockets.append(("socket_rad_top", (top_x, y, cavity.z1)))
-    if detail.rad_front:
-        length = DETAIL_RADIATOR[detail.rad_front]
+        if y - length / 2.0 >= cavity.y0:
+            sockets.append(("socket_rad_top", (top_x, y, cavity.z1)))
+            break
+    for fans in range(detail.rad_front, 0, -1):
+        length = DETAIL_RADIATOR[fans]
         z = front_floor + DETAIL_MARGIN + length / 2.0
-        if z + length / 2.0 > cavity.z1:
-            raise ValueError("o radiador da frente não cabe no tipo")
-        sockets.append(("socket_rad_front", (center_x, cavity.y0, z)))
+        if z + length / 2.0 <= cavity.z1:
+            sockets.append(("socket_rad_front", (center_x, cavity.y0, z)))
+            break
     if detail.vertical_gpu:
         gpu_x, gpu_z = VERTICAL_GPU
         sockets.append(("socket_gpu_vertical", (cavity.x0 + gpu_x, cavity.y1, floor + gpu_z)))
-    # Piso onde os cabos da GPU terminam (topo da cobertura; piso de dentro no clássico).
-    sockets.append(("socket_floor", (center_x, (cavity.y0 + cavity.y1) / 2.0, front_floor)))
+    # Pisos onde terminam os cabos da GPU (no slot e na vertical).
+    sockets.append(("socket_floor", (center_x, (cavity.y0 + cavity.y1) / 2.0, cable_floor)))
+    if detail.vertical_gpu:
+        sockets.append(("socket_floor_vertical", (center_x, (cavity.y0 + cavity.y1) / 2.0, vertical_cable_floor)))
     return [(name, site_point(point)) for name, point in sockets]
 
 
