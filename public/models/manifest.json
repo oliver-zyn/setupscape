@@ -1410,6 +1410,84 @@
         "socket_ram_1",
         "socket_ram_2"
       ]
+    },
+    {
+      "id": "cooler_tower",
+      "file": "cooler_tower.glb",
+      "category": "cpu_cooler",
+      "triangles": 1504,
+      "size_kb": 12.4,
+      "dimensions_m": {
+        "x": 0.156,
+        "y": 0.128,
+        "z": 0.077
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "cooler_tower_dual",
+      "file": "cooler_tower_dual.glb",
+      "category": "cpu_cooler",
+      "triangles": 2024,
+      "size_kb": 14.4,
+      "dimensions_m": {
+        "x": 0.156,
+        "y": 0.128,
+        "z": 0.119
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "cooler_low",
+      "file": "cooler_low.glb",
+      "category": "cpu_cooler",
+      "triangles": 1108,
+      "size_kb": 11.0,
+      "dimensions_m": {
+        "x": 0.05,
+        "y": 0.092,
+        "z": 0.092
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "aio_pump",
+      "file": "aio_pump.glb",
+      "category": "cpu_cooler",
+      "triangles": 754,
+      "size_kb": 8.8,
+      "dimensions_m": {
+        "x": 0.036,
+        "y": 0.076,
+        "z": 0.06
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": [
+          "part_pump_ring",
+          "part_pump_screen"
+        ]
+      },
+      "sockets": [
+        "socket_hose_a",
+        "socket_hose_b"
+      ]
     }
   ]
 }
