@@ -39,7 +39,7 @@ const { fakeJpeg } = await import("@/test/jpeg");
 const ADAPTERS_KEY = Symbol.for("setupscape.adapters");
 const SCENE = {
   ...createEmptyScene(),
-  itens: [{ slot: "cadeira", produto_id: "cadeira-a" }],
+  itens: [{ slot: "cadeira", tipo: "gamer" }],
 };
 let dir: string;
 

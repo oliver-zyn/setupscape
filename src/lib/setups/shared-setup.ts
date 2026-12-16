@@ -1,7 +1,3 @@
-import { toPublicProduct, type PublicProduct } from "@/lib/catalog/api";
-import type { CatalogRepository } from "@/lib/catalog/repository";
-import { sceneProductIds } from "@/lib/panel/scene-products";
-import type { PartsGroup } from "@/lib/parts/parts-list";
 import { createEmptyScene, type Scene } from "@/lib/scene/schema";
 import type { SetupRepository } from "./repository";
 import type { PublicSetup } from "./setup";
@@ -9,49 +5,23 @@ import { isValidSlug } from "./slug";
 
 export interface SharedSetupData {
   setup: PublicSetup;
-  /** As peças da cena que o catálogo tem, só com os campos públicos. */
-  products: PublicProduct[];
-  /** Ids da cena que o catálogo não tem mais (a peça foi tirada ou renomeada). */
-  missingProductIds: string[];
 }
 
 export interface SharedSetupDeps {
   setups: Pick<SetupRepository, "getBySlug">;
-  catalog: Pick<CatalogRepository, "getByIds">;
 }
 
 /**
- * Dados da página pública `/s/[slug]`: o setup e as peças da cena, lidas no
- * servidor. Slug inválido, setup inexistente ou expirado: null.
+ * Dados da página pública `/s/[slug]`: o setup, lido no servidor. Slug
+ * inválido, setup inexistente, expirado ou gravado numa versão antiga da
+ * cena (o repositório não o lê): null.
  */
 export async function loadSharedSetup(
   slug: string,
   deps: SharedSetupDeps,
 ): Promise<SharedSetupData | null> {
   const setup = await deps.setups.getBySlug(slug);
-  if (setup === null) return null;
-  const ids = sceneProductIds(setup.cena);
-  const products = (await deps.catalog.getByIds(ids)).map(toPublicProduct);
-  const found = new Set(products.map((product) => product.id));
-  return {
-    setup,
-    products,
-    missingProductIds: ids.filter((id) => !found.has(id)),
-  };
-}
-
-/**
- * A lista sem as linhas de peças que o catálogo não tem (na página pública
- * todas as peças já vêm do servidor: linha sem peça nunca vai carregar).
- * Grupos que ficam vazios saem.
- */
-export function withoutUnavailableParts(groups: readonly PartsGroup[]): PartsGroup[] {
-  return groups
-    .map((group) => ({
-      ...group,
-      lines: group.lines.filter((line) => line.status === "ready"),
-    }))
-    .filter((group) => group.lines.length > 0);
+  return setup === null ? null : { setup };
 }
 
 export type BaseScene =

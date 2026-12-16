@@ -128,8 +128,8 @@ const EXPIRES_AT = new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS);
 const SCENE = {
   ...createEmptyScene(),
   itens: [
-    { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-    { slot: "extra", produto_id: "planta-a" },
+    { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" }, { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
+    { slot: "extra", tipo: "planta" },
   ],
 };
 
@@ -453,7 +453,7 @@ describe("Montar o meu (?base) a partir de um setup sem conta", () => {
     at(EXPIRES_AT);
     expect(await getSetupRepository().getBySlug(original)).toBeNull();
     expect((await getSetupRepository().getBySlug(copy))?.cena.itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
+      { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" }, { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
     ]);
   });
 

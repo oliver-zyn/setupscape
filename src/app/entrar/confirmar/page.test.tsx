@@ -122,7 +122,7 @@ describe("/entrar/confirmar com o setup do retorno salvo neste navegador (T57)",
   const BROWSER_KEY = generateToken();
 
   async function savedHere(): Promise<{ slug: string; secret: string }> {
-    const cena = { ...createEmptyScene(), itens: [{ slot: "mouse" as const, produto_id: "mouse-a" }] };
+    const cena = { ...createEmptyScene(), itens: [{ slot: "mouse" as const }] };
     const { setup, segredo } = await getSetupRepository().create({ cena, dono_id: null });
     if (segredo === null) throw new Error("setup sem dono precisa vir com segredo");
     browserCookies.set(`setupscape_edicao_${setup.slug}`, segredo);
