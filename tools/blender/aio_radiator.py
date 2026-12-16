@@ -9,11 +9,13 @@ ventoinhas. Comprimento: ventoinhas x 120 mm + 35 mm dos tanques.
 Montado como instalado no teto do gabinete (sistema do site): a face de montagem fica em
 y = 0, com o núcleo descendo até y = -0,027 e as ventoinhas até y = -0,052; o comprimento
 corre em Z, com o tanque das saídas na frente (+Z). Origem no centro da face de montagem.
-Na frente do gabinete o site gira rotation.x = +Math.PI / 2: o radiador fica de pé, com o
-corpo para dentro e as saídas embaixo, apontando para dentro (STYLE_KIT, "Interior do PC").
+Na frente do gabinete o site gira rotation (Math.PI / 2, Math.PI, 0): o radiador fica de pé,
+com o corpo para dentro e o tanque em cima, com as saídas apontando para dentro (STYLE_KIT,
+"Interior do PC"). Os menores ficam centrados no mesmo encaixe do maior.
 
 Encaixes: socket_hose_a e socket_hose_b na ponta das saídas (apontam para -Y antes do giro).
-A mangueira liga socket_hose_a da bomba (aio_pump) a socket_hose_a do radiador, e b a b.
+As mangueiras ligam as saídas da bomba (aio_pump) às do radiador pela receita do STYLE_KIT
+(o par sai pela posição das saídas, não pelo nome).
 
 Executar: veja tools/blender/README.md. Exemplos:
     blender --background --factory-startup --python tools/blender/aio_radiator.py

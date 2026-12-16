@@ -19,9 +19,9 @@ Montado como instalado (sistema do site): origem no centro do topo do processado
 torre) fica em +Z, para a frente do gabinete. Entra sem giro.
 
 Na bomba, as saídas apontam para cima (+Y no site), na borda de cima do bloco: a mangueira
-sai de socket_hose_a/b nessa direção. Para levar as saídas para a frente (radiador na
-frente do gabinete), o site gira a bomba em X (no eixo do processador) de 90 graus:
-rotation.x = +Math.PI / 2 aponta as saídas para +Z.
+sai de socket_hose_a/b nessa direção. A bomba entra sem giro com o radiador no teto ou na
+frente: as mangueiras sobem e passam por cima das memórias pela receita do STYLE_KIT
+("Interior do PC"), conferida no interior_set.py.
 
 Executar: veja tools/blender/README.md. Exemplos:
     blender --background --factory-startup --python tools/blender/cpu_cooler.py
