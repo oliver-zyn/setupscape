@@ -23,6 +23,7 @@
     "monitor_superwide_curved": "monitor_27_flat",
     "monitor_ultrawide_curved": "monitor_27_flat",
     "monitor_ultrawide_flat": "monitor_27_flat",
+    "psu_sfx": "psu_atx",
     "ram_stick_rgb": "ram_stick"
   }
 }

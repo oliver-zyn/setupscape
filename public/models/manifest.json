@@ -1587,6 +1587,42 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "psu_atx",
+      "file": "psu_atx.glb",
+      "category": "psu",
+      "triangles": 606,
+      "size_kb": 5.7,
+      "dimensions_m": {
+        "x": 0.15,
+        "y": 0.088,
+        "z": 0.143
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "psu_sfx",
+      "file": "psu_sfx.glb",
+      "category": "psu",
+      "triangles": 586,
+      "size_kb": 5.6,
+      "dimensions_m": {
+        "x": 0.125,
+        "y": 0.065,
+        "z": 0.103
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }
