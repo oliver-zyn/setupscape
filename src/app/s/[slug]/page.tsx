@@ -15,13 +15,11 @@ import { buildPartsList, partsListAsText } from "@/lib/parts/parts-list";
 import { readEditSecret } from "@/lib/setups/edit-cookie";
 import { expirationLabel } from "@/lib/setups/expiration-label";
 import { setupPath } from "@/lib/setups/share-path";
-import { withoutUnavailableParts } from "@/lib/setups/shared-setup";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { sharedSetupHeading, sharedSetupMetadata } from "@/lib/share-card/metadata";
 import { shortSetupLink } from "@/lib/share-card/short-link";
 import { PANELS_COOKIE_NAME, parsePanelsState } from "@/lib/ui/panels";
 import { claimSetupAction } from "../actions";
-import styles from "./page.module.css";
 import { getPublicOrigin, getSharedSetup } from "./shared-setup-request";
 
 /**
@@ -37,7 +35,7 @@ export async function generateMetadata({ params }: PageProps<"/s/[slug]">): Prom
 
 /**
  * Link público do setup, só leitura e sem login, no palco inteiro como o
- * editor. Só `PublicSetup` e `PublicProduct` vão para o navegador; o segredo
+ * editor. Só o `PublicSetup` vai para o navegador; o segredo
  * de edição fica no cookie httpOnly e aqui só se confere se ele existe. O
  * link do card e do "Copiar link" vem da origem pública (APP_URL), nunca da
  * barra do navegador. No computador, o painel à mostra ou escondido vem do
@@ -49,16 +47,14 @@ export default async function SharedSetupPage({ params }: PageProps<"/s/[slug]">
   const data = await getSharedSetup(slug);
   if (data === null) notFound();
 
-  const { setup, products, missingProductIds } = data;
+  const { setup } = data;
   const [manifest, user, jar, origin] = await Promise.all([
     loadModelManifest(),
     getCurrentUser(),
     cookies(),
     getPublicOrigin(),
   ]);
-  const byId = new Map(products.map((product) => [product.id, product]));
-  const lookup = (id: string) => byId.get(id);
-  const groups = withoutUnavailableParts(buildPartsList(setup.cena, lookup));
+  const groups = buildPartsList(setup.cena);
   const expiresLabel = expirationLabel(setup.expira_em);
   const savedHere = readEditSecret(jar, setup.slug, process.env) !== null;
   const claimMode: ClaimMode =
@@ -85,27 +81,14 @@ export default async function SharedSetupPage({ params }: PageProps<"/s/[slug]">
             card={{
               title: setup.titulo,
               link: shortSetupLink(origin, setup.slug),
-              parts: cardParts(setup.cena, lookup),
+              parts: cardParts(setup.cena),
             }}
           />
         }
         panelTools={groups.length > 0 && <CopyPartsButton text={partsListAsText(groups)} />}
-        panel={
-          <>
-            <PartsList groups={groups} />
-            {missingProductIds.length > 0 && (
-              <p className={styles.missing}>{missingPartsText(missingProductIds.length)}</p>
-            )}
-          </>
-        }
-        scene={{ slug: setup.slug, scene: setup.cena, products, manifest }}
+        panel={<PartsList groups={groups} />}
+        scene={{ slug: setup.slug, scene: setup.cena, manifest }}
       />
     </ShareCardProvider>
   );
-}
-
-function missingPartsText(count: number): string {
-  return count === 1
-    ? "1 peça deste setup não está mais no catálogo e ficou de fora."
-    : `${count} peças deste setup não estão mais no catálogo e ficaram de fora.`;
 }

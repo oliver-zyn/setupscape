@@ -1,6 +1,5 @@
 import { SiteHeader } from "@/components/auth/SiteHeader";
 import { ButtonLink } from "@/components/ui/Button";
-import { SiteFooter } from "@/components/ui/SiteFooter";
 import styles from "./page.module.css";
 
 /** Slug que não existe, inválido ou de setup sem conta que passou dos 7 dias. */
@@ -19,7 +18,6 @@ export default function SharedSetupNotFound() {
           </ButtonLink>
         </div>
       </main>
-      <SiteFooter />
     </>
   );
 }

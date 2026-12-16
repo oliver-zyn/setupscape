@@ -1,10 +1,6 @@
 import { headers } from "next/headers";
 import { ImageResponse } from "next/og";
-import {
-  getCatalogRepository,
-  getSetupImageStore,
-  getSetupRepository,
-} from "@/lib/server/repositories";
+import { getSetupImageStore, getSetupRepository } from "@/lib/server/repositories";
 import {
   CARD_COLORS,
   CARD_LED_GLOW_ALPHA,
@@ -58,7 +54,6 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const [content, origin, fonts] = await Promise.all([
     loadOgCardContent(slug, () => ({
       setups: getSetupRepository(),
-      catalog: getCatalogRepository(),
       images: getSetupImageStore(),
     })),
     publicOrigin(),

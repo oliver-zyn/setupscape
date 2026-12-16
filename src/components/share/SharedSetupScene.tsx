@@ -1,7 +1,6 @@
 "use client";
 
 import type { CameraViewId } from "@/components/scene/camera";
-import type { PublicProduct } from "@/lib/catalog/api";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { Scene } from "@/lib/scene/schema";
 import type { StageFrame } from "@/lib/ui/stage-insets";
@@ -16,8 +15,6 @@ import styles from "./share.module.css";
 export interface SharedSetupSceneData {
   slug: string;
   scene: Scene;
-  /** Peças da cena lidas no servidor (só os campos públicos). */
-  products: readonly PublicProduct[];
   manifest: ModelManifest | null;
 }
 
@@ -33,14 +30,12 @@ interface SharedSetupSceneProps extends SharedSetupSceneData {
 /**
  * A cena 3D do link público, só leitura, ocupando o palco inteiro, sem
  * nenhum controle por cima (vista, luz e qualidade ficam na casca). O store
- * nasce com as peças vindas do servidor (nada de buscar o catálogo no
- * navegador) e é refeito para cada slug. A captura da cena vai para o menu
- * do card de imagem. Até o primeiro quadro completo, o carregamento.
+ * é refeito para cada slug. A captura da cena vai para o menu do card de
+ * imagem. Até o primeiro quadro completo, o carregamento.
  */
 export function SharedSetupScene({
   slug,
   scene,
-  products,
   manifest,
   view,
   frame,
@@ -48,7 +43,7 @@ export function SharedSetupScene({
 }: SharedSetupSceneProps) {
   const { setSnapshot, markSceneFailed } = useShareCard();
   return (
-    <SceneStoreProvider key={slug} scene={scene} products={products}>
+    <SceneStoreProvider key={slug} scene={scene}>
       <section className={styles.stage} aria-label="Cena 3D do setup" data-shortcut-scope="">
         <SceneErrorBoundary onError={markSceneFailed}>
           <SceneReveal framed={framed}>

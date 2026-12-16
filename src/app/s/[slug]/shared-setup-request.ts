@@ -1,17 +1,15 @@
 import "server-only";
 import { headers } from "next/headers";
 import { cache } from "react";
-import { getCatalogRepository, getSetupRepository } from "@/lib/server/repositories";
+import { getSetupRepository } from "@/lib/server/repositories";
 import { resolvePublicOrigin } from "@/lib/setups/public-origin";
 import { loadSharedSetup } from "@/lib/setups/shared-setup";
 
 /**
- * O setup do link e as peças dele, lidos uma vez por pedido: a metadata (o
- * título) e a página usam a mesma leitura.
+ * O setup do link, lido uma vez por pedido: a metadata (o título) e a página
+ * usam a mesma leitura.
  */
-export const getSharedSetup = cache((slug: string) =>
-  loadSharedSetup(slug, { setups: getSetupRepository(), catalog: getCatalogRepository() }),
-);
+export const getSharedSetup = cache((slug: string) => loadSharedSetup(slug, { setups: getSetupRepository() }));
 
 /**
  * Origem pública dos links desta página (card, "Copiar link", prévia). Em
