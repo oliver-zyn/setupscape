@@ -22,6 +22,7 @@ import {
   type SetupMutationResult,
   type SetupRecord,
 } from "./setup";
+import { SCENE_VERSION } from "../scene/schema";
 import { generateSlug, isValidSlug } from "./slug";
 
 export const SETUPS_FILE = "setups.json";
@@ -65,6 +66,8 @@ const UTF8_BOM = "\uFEFF";
  *   expiração incoerentes, slug ou id repetido): fica de fora das consultas,
  *   mas é regravado como está, para o dono corrigir à mão. Um aviso vai para
  *   o log quando a contagem muda.
+ * - Setup de uma versão de cena anterior (não há migração) também fica de
+ *   fora, e o sem dono sai na limpeza quando expira, como os válidos.
  */
 export function createFileSetupRepository(options: FileSetupRepositoryOptions): SetupRepository {
   const file = path.join(options.dir, SETUPS_FILE);
@@ -234,12 +237,29 @@ export function createFileSetupRepository(options: FileSetupRepositoryOptions): 
     async deleteExpired(agora) {
       return run(async (state) => {
         const kept = state.setups.filter((record) => !isExpired(record, agora));
-        const removed = state.setups.length - kept.length;
-        if (removed > 0) await save({ setups: kept, ignored: state.ignored });
+        const keptIgnored = state.ignored.filter((raw) => !isExpiredOldVersion(raw, agora));
+        const removed =
+          state.setups.length - kept.length + (state.ignored.length - keptIgnored.length);
+        if (removed > 0) await save({ setups: kept, ignored: keptIgnored });
         return removed;
       });
     },
   };
+}
+
+/**
+ * Registro de uma versão de cena anterior à atual com `expira_em` legível e
+ * já vencido. Sem migração ele nunca mais abre, então expira como um setup
+ * válido; os outros registros inválidos ficam para correção manual.
+ */
+function isExpiredOldVersion(raw: unknown, agora: Date): boolean {
+  if (typeof raw !== "object" || raw === null) return false;
+  const { expira_em: expiraEm, cena } = raw as { expira_em?: unknown; cena?: unknown };
+  if (typeof expiraEm !== "string" || typeof cena !== "object" || cena === null) return false;
+  const { versao } = cena as { versao?: unknown };
+  if (typeof versao !== "number" || versao >= SCENE_VERSION) return false;
+  const expiresAt = Date.parse(expiraEm);
+  return !Number.isNaN(expiresAt) && agora.getTime() >= expiresAt;
 }
 
 function parseJson(text: string): unknown {
