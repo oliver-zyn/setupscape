@@ -1334,6 +1334,82 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "mb_atx",
+      "file": "mb_atx.glb",
+      "category": "motherboard",
+      "triangles": 800,
+      "size_kb": 7.4,
+      "dimensions_m": {
+        "x": 0.036,
+        "y": 0.305,
+        "z": 0.244
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": [
+        "socket_24pin",
+        "socket_cpu",
+        "socket_pcie_x16",
+        "socket_ram_1",
+        "socket_ram_2",
+        "socket_ram_3",
+        "socket_ram_4"
+      ]
+    },
+    {
+      "id": "mb_matx",
+      "file": "mb_matx.glb",
+      "category": "motherboard",
+      "triangles": 790,
+      "size_kb": 7.4,
+      "dimensions_m": {
+        "x": 0.036,
+        "y": 0.244,
+        "z": 0.244
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": [
+        "socket_24pin",
+        "socket_cpu",
+        "socket_pcie_x16",
+        "socket_ram_1",
+        "socket_ram_2",
+        "socket_ram_3",
+        "socket_ram_4"
+      ]
+    },
+    {
+      "id": "mb_itx",
+      "file": "mb_itx.glb",
+      "category": "motherboard",
+      "triangles": 526,
+      "size_kb": 6.1,
+      "dimensions_m": {
+        "x": 0.036,
+        "y": 0.17,
+        "z": 0.17
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": [
+        "socket_24pin",
+        "socket_cpu",
+        "socket_pcie_x16",
+        "socket_ram_1",
+        "socket_ram_2"
+      ]
     }
   ]
 }
