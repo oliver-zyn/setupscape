@@ -54,7 +54,7 @@
   --color-scrim: rgb(22 24 48 / 0.42);
   --color-vignette: rgb(22 24 48 / 0.32);
   /*
-   * Faixa para texto direto sobre o palco (rodapé, título e aviso do /s): o
+   * Faixa para texto direto sobre o palco (título e aviso do /s): o
    * texto fica na parte opaca, por exemplo de um gradiente dela até o
    * transparente. Sem ela, texto sobre o palco só no vidro.
    */

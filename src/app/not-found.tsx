@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/auth/SiteHeader";
 import { ButtonLink } from "@/components/ui/Button";
-import { SiteFooter } from "@/components/ui/SiteFooter";
 import styles from "./not-found.module.css";
 
 export const metadata: Metadata = {
@@ -26,7 +25,6 @@ export default function NotFound() {
           </ButtonLink>
         </section>
       </main>
-      <SiteFooter />
     </>
   );
 }
