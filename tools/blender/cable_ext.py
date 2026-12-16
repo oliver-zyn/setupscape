@@ -5,8 +5,10 @@ trançados (12 x 2, com o relevo de cada fio) que sai para o vidro, faz a curva 
 frente e volta para a bandeja, onde passa pelo passa-cabo de borracha; um pente prende os
 fios no meio da volta. Variante cable_pcie: dois plugues de 8 pinos na placa de vídeo, com
 duas fitas de 4 x 2 fios que saem para o vidro, descem e entram no passa-cabo da cobertura
-da fonte. Fios em paint_main (o site recolore; padrão body_light), plugues, pente e
-passa-cabos em <id>_dark.
+da fonte. Variante cable_pcie_vertical: os mesmos plugues para a GPU na vertical (conectores
+para cima); as fitas sobem, fazem a curva em U para a bandeja e descem atrás da GPU até o
+passa-cabo da cobertura. Fios em paint_main (o site recolore; padrão body_light), plugues,
+pente e passa-cabos em <id>_dark.
 
 Sistema do site, origem no plugue:
     cable_24pin  origem no socket_24pin da placa-mãe (topo do conector), sem giro. O plugue
@@ -14,15 +16,18 @@ Sistema do site, origem no plugue:
                  passa-cabo fica 35 mm à frente do conector (+Z).
     cable_pcie   origem no socket_power da GPU instalada (face dos conectores, virada para
                  o vidro), sem giro. A fita desce 0,15 m (scale_axes ["y"]: o site estica
-                 até a cobertura da fonte). Com a GPU na vertical (conectores para cima), o
-                 site gira o cabo 180 graus em torno do eixo (1, -1, 0) / raiz de 2: a fita
-                 sobe e a descida vira o caminho até a bandeja (+X).
-    Os dois plugues de cable_pcie servem as GPUs de 2 e 3 ventoinhas (dois conectores);
+                 até a cobertura da fonte).
+    cable_pcie_vertical  origem no socket_power da GPU na vertical (face dos conectores,
+                 virada para cima), sem giro. A descida fica 30 mm para a bandeja (+X),
+                 atrás da GPU, e vai 0,14 m abaixo da origem: com a GPU no riser, é a
+                 cobertura da fonte (scale_axes ["y"], como no cable_pcie).
+    Os dois plugues dos cabos PCIe servem as GPUs de 2 e 3 ventoinhas (dois conectores);
     nas de um conector, o segundo plugue fica de fora: o site desloca o cabo meio plugue.
 
 Executar: veja tools/blender/README.md. Exemplos:
     blender --background --factory-startup --python tools/blender/cable_ext.py
     blender --background --factory-startup --python tools/blender/cable_ext.py -- --id cable_pcie
+    blender --background --factory-startup --python tools/blender/cable_ext.py -- --id cable_pcie_vertical
 """
 
 from __future__ import annotations
@@ -49,14 +54,14 @@ importlib.reload(sk)  # pega edições do kit ao rodar de novo na mesma sessão 
 MODEL_ID = "cable_24pin"
 # Prévia: de frente para o lado do vidro (o cabo como se vê pela lateral do gabinete).
 MODEL = sk.ModelSpec(MODEL_ID, "cable", preview_rotation=(0.0, 0.0, 90.0))
-# cable_pcie estica em Y no site (a descida até a cobertura da fonte).
+# Os cabos PCIe esticam em Y no site (a descida até a cobertura da fonte).
 PCIE_MODEL = sk.ModelSpec(MODEL_ID, "cable", scale_axes=("y",), preview_rotation=(0.0, 0.0, 90.0))
 
-KINDS = ("24pin", "pcie")
+KINDS = ("24pin", "pcie", "pcie_vertical")
 DEFAULT_KIND = "24pin"
 DEFAULT_COLOR = "body_light"
 
-FAMILY = {"cable_pcie": {"kind": "pcie"}}
+FAMILY = {"cable_pcie": {"kind": "pcie"}, "cable_pcie_vertical": {"kind": "pcie_vertical"}}
 
 WIRE = 0.0043  # diâmetro de um fio trançado
 # Relevo de um fio na face de fora da fita: (posição no fio, altura em fração da metade da
@@ -80,6 +85,8 @@ BEND_RADIUS = 0.015
 BEND_STEPS = 5
 GROMMET_PCIE = ((0.024, 0.058), (0.013, 0.047), 0.003)  # externo (x, z), abertura (x, z), espessura
 COMB_PCIE = (0.012, 0.004, 0.05)
+DROP_VERTICAL = 0.14  # GPU no riser: do socket_power até a cobertura (riser 0,02 + GPU 0,12)
+U_STEPS = 8
 
 
 @dataclass(frozen=True)
@@ -183,6 +190,24 @@ def build_pcie(builder: sk.MeshBuilder, mats: Materials) -> None:
     frame(builder, (bottom_x, -DROP + grommet_t / 2.0, 0.0), (1, 0, 2), outer, inner, grommet_t, mats.dark)
 
 
+def build_pcie_vertical(builder: sk.MeshBuilder, mats: Materials) -> None:
+    height, thick, width = PLUG_PCIE
+    down_x = 2.0 * BEND_RADIUS
+    for side in (-1.0, 1.0):
+        z = side * (width + PLUG_GAP) / 2.0
+        site_box(builder, (thick, height, width), (0.0, height / 2.0, z), mats.dark)
+        path = [(0.0, height - 0.002, z), (0.0, BEND_OUT, z)]
+        for step in range(1, U_STEPS + 1):
+            angle = math.pi * step / U_STEPS
+            path.append((BEND_RADIUS - BEND_RADIUS * math.cos(angle), BEND_OUT + BEND_RADIUS * math.sin(angle), z))
+        path += [(down_x, -DROP_VERTICAL / 2.0, z), (down_x, -DROP_VERTICAL - 0.005, z)]
+        # Fita larga em Z e fina em X; o relevo fica do lado de fora da curva (o do vidro na subida).
+        builder.sweep(ribbon(4, 1.0), [blender(*p) for p in path], mats.paint, up=(-1.0, 0.0, 0.0), caps=(False, False))
+    site_box(builder, COMB_PCIE, (down_x, -DROP_VERTICAL / 2.0, 0.0), mats.dark)
+    outer, inner, grommet_t = GROMMET_PCIE
+    frame(builder, (down_x, -DROP_VERTICAL + grommet_t / 2.0, 0.0), (1, 0, 2), outer, inner, grommet_t, mats.dark)
+
+
 def check(kind: str) -> None:
     """Recusa tipo desconhecido (roda antes de limpar a cena de trabalho)."""
     if kind not in KINDS:
@@ -199,7 +224,7 @@ def build(
     check(kind)
     mats = materials(model_id, color)
     builder = sk.MeshBuilder()
-    (build_pcie if kind == "pcie" else build_24pin)(builder, mats)
+    {"24pin": build_24pin, "pcie": build_pcie, "pcie_vertical": build_pcie_vertical}[kind](builder, mats)
     return [builder.to_object(f"{model_id}_body", scene)]
 
 
@@ -210,17 +235,17 @@ def make_parser() -> sk.ArgumentParser:
         "--id completa sozinho: " + ", ".join(FAMILY),
         color=DEFAULT_COLOR,
     )
-    parser.add_argument("--kind", choices=KINDS, default=DEFAULT_KIND, help="24 pinos da placa-mãe ou PCIe da GPU")
+    parser.add_argument("--kind", choices=KINDS, default=DEFAULT_KIND, help="24 pinos da placa-mãe ou PCIe da GPU (no slot ou na vertical)")
     return parser
 
 
 def spec_for(parser: argparse.ArgumentParser, args: Sequence[str]) -> sk.ModelSpec:
-    """O cabo PCIe publica com scale_axes ["y"]; o de 24 pinos, sem escala."""
+    """Os cabos PCIe publicam com scale_axes ["y"]; o de 24 pinos, sem escala."""
     try:
         known, _rest = parser.parse_known_args(list(args))
     except (SystemExit, ValueError):
         return MODEL  # o run() mostra o erro dos argumentos
-    return PCIE_MODEL if known.kind == "pcie" else MODEL
+    return PCIE_MODEL if known.kind.startswith("pcie") else MODEL
 
 
 def main(argv: Sequence[str] | None = None) -> dict | None:

@@ -4,6 +4,7 @@
     "aio_rad_120": "aio_rad_240",
     "aio_rad_360": "aio_rad_240",
     "cable_pcie": "cable_24pin",
+    "cable_pcie_vertical": "cable_24pin",
     "case_compact": "pc_case_mid",
     "case_full": "pc_case_mid",
     "case_mid_glass": "pc_case_mid",

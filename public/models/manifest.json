@@ -1751,6 +1751,26 @@
         "parts": []
       },
       "sockets": []
+    },
+    {
+      "id": "cable_pcie_vertical",
+      "file": "cable_pcie_vertical.glb",
+      "category": "cable",
+      "triangles": 1008,
+      "size_kb": 5.8,
+      "dimensions_m": {
+        "x": 0.048,
+        "y": 0.192,
+        "z": 0.058
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [
+          "y"
+        ],
+        "parts": []
+      },
+      "sockets": []
     }
   ]
 }

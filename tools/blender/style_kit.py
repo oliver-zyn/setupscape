@@ -273,6 +273,7 @@ MODEL_BUDGET = {
     "aio_rad_120": 1500,
     "aio_rad_240": 2200,
     "cable_pcie": 1200,
+    "cable_pcie_vertical": 1200,
 }
 
 # Ids planejados no STYLE_KIT ("Contrato com o site" e "Rodada 2: modelos novos"): cada um
