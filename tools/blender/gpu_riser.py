@@ -48,6 +48,7 @@ RAIL = (0.03, 0.0025, 0.005, 0.145)  # trilho: largura, espessura, começo e fim
 FEET = (0.024, (0.02, 0.12), 0.01)  # pés: largura, começo (z) de cada um e comprimento
 RIBBON = (0.06, 0.0012, 0.01)  # fita: largura (z), espessura e raio da curva
 RIBBON_RUN = 0.03  # quanto a fita anda para a bandeja antes de descer
+RIBBON_INTO = 0.0015  # quanto a fita entra na cobertura (a fonte fica 2 mm abaixo dela)
 
 
 @dataclass(frozen=True)
@@ -100,7 +101,7 @@ def build(
     for step in range(1, 5):
         angle = 0.5 * math.pi * step / 4
         path.append((width / 2.0 + RIBBON_RUN - radius + radius * math.sin(angle), level - radius + radius * math.cos(angle)))
-    path.append((width / 2.0 + RIBBON_RUN, -FLOOR - 0.008))
+    path.append((width / 2.0 + RIBBON_RUN, -FLOOR - RIBBON_INTO))
     section = [(ribbon_w / 2.0, ribbon_t / 2.0), (-ribbon_w / 2.0, ribbon_t / 2.0), (-ribbon_w / 2.0, -ribbon_t / 2.0), (ribbon_w / 2.0, -ribbon_t / 2.0)]
     # No Blender: site (x, y, z) -> (x, -z, y); a fita fica larga em Z do site e fina em Y.
     riser.sweep(section, [(x, -middle_z, y) for x, y in path], mats.ribbon, up=(0.0, 0.0, 1.0), caps=(False, True))
