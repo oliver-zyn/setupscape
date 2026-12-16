@@ -1,6 +1,8 @@
 {
   "variants": {
     "aio_pump": "cooler_tower",
+    "aio_rad_120": "aio_rad_240",
+    "aio_rad_360": "aio_rad_240",
     "case_compact": "pc_case_mid",
     "case_full": "pc_case_mid",
     "case_mid_glass": "pc_case_mid",

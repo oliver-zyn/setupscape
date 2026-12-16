@@ -1488,6 +1488,69 @@
         "socket_hose_a",
         "socket_hose_b"
       ]
+    },
+    {
+      "id": "aio_rad_240",
+      "file": "aio_rad_240.glb",
+      "category": "radiator",
+      "triangles": 1638,
+      "size_kb": 13.4,
+      "dimensions_m": {
+        "x": 0.126,
+        "y": 0.054,
+        "z": 0.275
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": [
+        "socket_hose_a",
+        "socket_hose_b"
+      ]
+    },
+    {
+      "id": "aio_rad_120",
+      "file": "aio_rad_120.glb",
+      "category": "radiator",
+      "triangles": 1096,
+      "size_kb": 11.0,
+      "dimensions_m": {
+        "x": 0.126,
+        "y": 0.054,
+        "z": 0.155
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": [
+        "socket_hose_a",
+        "socket_hose_b"
+      ]
+    },
+    {
+      "id": "aio_rad_360",
+      "file": "aio_rad_360.glb",
+      "category": "radiator",
+      "triangles": 2180,
+      "size_kb": 15.6,
+      "dimensions_m": {
+        "x": 0.126,
+        "y": 0.054,
+        "z": 0.395
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": [
+        "socket_hose_a",
+        "socket_hose_b"
+      ]
     }
   ]
 }
