@@ -5,34 +5,44 @@ trançados (12 x 2, com o relevo de cada fio) que sai para o vidro, faz a curva 
 frente e volta para a bandeja, onde passa pelo passa-cabo de borracha; um pente prende os
 fios no meio da volta. Variante cable_pcie: dois plugues de 8 pinos na placa de vídeo, com
 duas fitas de 4 x 2 fios que saem para o vidro, descem e entram no passa-cabo da cobertura
-da fonte. Variante cable_pcie_vertical: os mesmos plugues para a GPU na vertical (conectores
-para cima); as fitas sobem, fazem a curva em U para a bandeja e descem atrás da GPU até o
-passa-cabo da cobertura. Fios em paint_main (o site recolore; padrão body_light), plugues,
-pente e passa-cabos em <id>_dark.
+da fonte. Variante cable_pcie_angled: os mesmos plugues em L, com as fitas descendo logo da
+face de baixo do plugue, para os gabinetes estreitos (case_compact e case_mini), onde a curva
+do cable_pcie passaria do vidro. Variante cable_pcie_vertical: os mesmos plugues para a GPU
+na vertical (conectores para cima); as fitas sobem, fazem a curva em U para a bandeja e
+descem atrás da GPU até o passa-cabo da cobertura. Fios em paint_main (o site recolore;
+padrão body_light), plugues, pente e passa-cabos em <id>_dark.
 
 Sistema do site, origem no plugue:
     cable_24pin  origem no socket_24pin da placa-mãe (topo do conector), sem giro. O plugue
                  vai até x = -0,02; a bandeja fica em x = +0,021 (espaçadores de 6 mm), e o
                  passa-cabo fica 35 mm à frente do conector (+Z).
     cable_pcie   origem no socket_power da GPU instalada (face dos conectores, virada para
-                 o vidro), sem giro. A fita desce 0,15 m (scale_axes ["y"]: o site estica
-                 até a cobertura da fonte).
+                 o vidro), sem giro. A fita sai 28 mm para o vidro, faz a curva e desce a
+                 43 mm da origem; o passa-cabo fica 0,15 m abaixo da origem.
+    cable_pcie_angled  o mesmo lugar e giro; a fita desce a 12,7 mm da origem e o cabo não
+                 passa de 20,7 mm (o cable_pcie vai a 55 mm).
     cable_pcie_vertical  origem no socket_power da GPU na vertical (face dos conectores,
                  virada para cima), sem giro. A descida fica 30 mm para a bandeja (+X),
-                 atrás da GPU, e vai 0,14 m abaixo da origem: com a GPU no riser, é a
-                 cobertura da fonte (scale_axes ["y"], como no cable_pcie).
-    Os dois plugues dos cabos PCIe servem as GPUs de 2 e 3 ventoinhas (dois conectores);
-    nas de um conector, o segundo plugue fica de fora: o site desloca o cabo meio plugue.
+                 atrás da GPU, e vai 0,14 m abaixo da origem: com a GPU no riser, é o piso
+                 onde o riser fica.
+    Descida dos cabos PCIe: plugues e curva ficam no <id>_body; a fita reta e o pente, no nó
+    <id>_drop (origem no topo da fita reta); o passa-cabo, no nó <id>_foot (origem no piso).
+    Os dois são filhos do <id>_body, só com translação. O site põe o <id>_foot na altura do
+    piso do gabinete (socket_floor ou socket_floor_vertical) e estica o <id>_drop em y até
+    ele: plugues, curva e passa-cabo não deformam (STYLE_KIT, "Interior do PC").
+    Os dois plugues dos cabos PCIe servem as GPUs de dois conectores (gpu_2fan e gpu_3fan);
+    nas de um (gpu_1fan e gpu_blower), o site desloca o cabo meio passo de plugue (11,5 mm)
+    para a ponta da GPU e o segundo plugue fica de fora.
 
 Executar: veja tools/blender/README.md. Exemplos:
     blender --background --factory-startup --python tools/blender/cable_ext.py
     blender --background --factory-startup --python tools/blender/cable_ext.py -- --id cable_pcie
+    blender --background --factory-startup --python tools/blender/cable_ext.py -- --id cable_pcie_angled
     blender --background --factory-startup --python tools/blender/cable_ext.py -- --id cable_pcie_vertical
 """
 
 from __future__ import annotations
 
-import argparse
 import importlib
 import math
 import os
@@ -54,14 +64,15 @@ importlib.reload(sk)  # pega edições do kit ao rodar de novo na mesma sessão 
 MODEL_ID = "cable_24pin"
 # Prévia: de frente para o lado do vidro (o cabo como se vê pela lateral do gabinete).
 MODEL = sk.ModelSpec(MODEL_ID, "cable", preview_rotation=(0.0, 0.0, 90.0))
-# Os cabos PCIe esticam em Y no site (a descida até a cobertura da fonte).
-PCIE_MODEL = sk.ModelSpec(MODEL_ID, "cable", scale_axes=("y",), preview_rotation=(0.0, 0.0, 90.0))
-
-KINDS = ("24pin", "pcie", "pcie_vertical")
+KINDS = ("24pin", "pcie", "pcie_angled", "pcie_vertical")
 DEFAULT_KIND = "24pin"
 DEFAULT_COLOR = "body_light"
 
-FAMILY = {"cable_pcie": {"kind": "pcie"}, "cable_pcie_vertical": {"kind": "pcie_vertical"}}
+FAMILY = {
+    "cable_pcie": {"kind": "pcie"},
+    "cable_pcie_angled": {"kind": "pcie_angled"},
+    "cable_pcie_vertical": {"kind": "pcie_vertical"},
+}
 
 WIRE = 0.0043  # diâmetro de um fio trançado
 # Relevo de um fio na face de fora da fita: (posição no fio, altura em fração da metade da
@@ -84,9 +95,32 @@ BEND_OUT = 0.028
 BEND_RADIUS = 0.015
 BEND_STEPS = 5
 GROMMET_PCIE = ((0.024, 0.058), (0.013, 0.047), 0.003)  # externo (x, z), abertura (x, z), espessura
+GROMMET_ANGLED = ((0.016, 0.058), (0.0105, 0.047), 0.003)  # mais estreito: cabe até o vidro
 COMB_PCIE = (0.012, 0.004, 0.05)
-DROP_VERTICAL = 0.14  # GPU no riser: do socket_power até a cobertura (riser 0,02 + GPU 0,12)
+ANGLED_INSET = 0.001  # no plugue em L, a fita desce 1 mm para dentro da ponta do plugue
+DROP_VERTICAL = 0.14  # GPU no riser: do socket_power até o piso do riser (riser 0,02 + GPU 0,12)
+FOOT_INTO = 0.005  # a fita passa isto do piso, dentro do passa-cabo
 U_STEPS = 8
+
+
+@dataclass(frozen=True)
+class Drop:
+    """Descida de um cabo PCIe (sistema do site, relativa à origem do cabo)."""
+
+    x: float  # x da fita reta
+    top: float  # y do topo da fita reta: origem do nó <id>_drop
+    floor: float  # y do piso: origem do nó <id>_foot
+    up: tuple[float, float, float]  # lado v da seção na descida (Blender): o do relevo
+    grommet: tuple[tuple[float, float], tuple[float, float], float]
+
+
+DROPS = {
+    # Depois da curva para baixo, o relevo fica para o vidro (-X).
+    "pcie": Drop(-BEND_OUT - BEND_RADIUS, -BEND_RADIUS, -DROP, (-1.0, 0.0, 0.0), GROMMET_PCIE),
+    "pcie_angled": Drop(-(PLUG_PCIE[0] - WIRE - ANGLED_INSET), 0.0, -DROP, (-1.0, 0.0, 0.0), GROMMET_ANGLED),
+    # Depois da curva em U, o relevo fica para a bandeja (+X).
+    "pcie_vertical": Drop(2.0 * BEND_RADIUS, BEND_OUT, -DROP_VERTICAL, (1.0, 0.0, 0.0), GROMMET_PCIE),
+}
 
 
 @dataclass(frozen=True)
@@ -180,14 +214,17 @@ def build_pcie(builder: sk.MeshBuilder, mats: Materials) -> None:
         for step in range(1, BEND_STEPS + 1):
             angle = 0.5 * math.pi * step / BEND_STEPS
             path.append((-BEND_OUT - BEND_RADIUS * math.sin(angle), -BEND_RADIUS + BEND_RADIUS * math.cos(angle), z))
-        bottom_x = -BEND_OUT - BEND_RADIUS
-        path += [(bottom_x, -DROP / 2.0, z), (bottom_x, -DROP - 0.005, z)]
-        # Fita larga em Z (o comprimento da placa) e fina em Y; no Blender, v = +Z.
+        # Fita larga em Z (o comprimento da placa) e fina em Y; no Blender, v = +Z. Termina
+        # no começo da descida (DROPS["pcie"]), que fica no nó <id>_drop.
         builder.sweep(ribbon(4, 1.0), [blender(*p) for p in path], mats.paint, up=(0.0, 0.0, 1.0), caps=(False, False))
-    bottom_x = -BEND_OUT - BEND_RADIUS
-    site_box(builder, COMB_PCIE, (bottom_x, -DROP / 2.0, 0.0), mats.dark)
-    outer, inner, grommet_t = GROMMET_PCIE
-    frame(builder, (bottom_x, -DROP + grommet_t / 2.0, 0.0), (1, 0, 2), outer, inner, grommet_t, mats.dark)
+
+
+def build_pcie_angled(builder: sk.MeshBuilder, mats: Materials) -> None:
+    """Plugues em L: a fita (no nó <id>_drop) desce logo da face de baixo do plugue."""
+    height, thick, width = PLUG_PCIE
+    for side in (-1.0, 1.0):
+        z = side * (width + PLUG_GAP) / 2.0
+        site_box(builder, (height, thick, width), (-height / 2.0, 0.0, z), mats.dark)
 
 
 def build_pcie_vertical(builder: sk.MeshBuilder, mats: Materials) -> None:
@@ -200,12 +237,27 @@ def build_pcie_vertical(builder: sk.MeshBuilder, mats: Materials) -> None:
         for step in range(1, U_STEPS + 1):
             angle = math.pi * step / U_STEPS
             path.append((BEND_RADIUS - BEND_RADIUS * math.cos(angle), BEND_OUT + BEND_RADIUS * math.sin(angle), z))
-        path += [(down_x, -DROP_VERTICAL / 2.0, z), (down_x, -DROP_VERTICAL - 0.005, z)]
-        # Fita larga em Z e fina em X; o relevo fica do lado de fora da curva (o do vidro na subida).
+        # Fita larga em Z e fina em X; o relevo fica do lado de fora da curva (o do vidro na
+        # subida). Termina em (down_x, BEND_OUT), o começo da descida (nó <id>_drop).
         builder.sweep(ribbon(4, 1.0), [blender(*p) for p in path], mats.paint, up=(-1.0, 0.0, 0.0), caps=(False, False))
-    site_box(builder, COMB_PCIE, (down_x, -DROP_VERTICAL / 2.0, 0.0), mats.dark)
-    outer, inner, grommet_t = GROMMET_PCIE
-    frame(builder, (down_x, -DROP_VERTICAL + grommet_t / 2.0, 0.0), (1, 0, 2), outer, inner, grommet_t, mats.dark)
+
+
+def drop_parts(scene: bpy.types.Scene, model_id: str, mats: Materials, drop: Drop) -> list[bpy.types.Object]:
+    """Nós <id>_drop (fitas retas e pente, do topo da descida até o piso) e <id>_foot
+    (passa-cabo e a ponta das fitas, do piso para baixo), na origem de cada um."""
+    width = PLUG_PCIE[2]
+    zs = [side * (width + PLUG_GAP) / 2.0 for side in (-1.0, 1.0)]
+    length = drop.top - drop.floor
+    ribbons = sk.MeshBuilder()
+    foot = sk.MeshBuilder()
+    for z in zs:
+        straight = [blender(0.0, 0.0, z), blender(0.0, -length / 2.0, z), blender(0.0, -length, z)]
+        ribbons.sweep(ribbon(4, 1.0), straight, mats.paint, up=drop.up, caps=(False, False))
+        foot.sweep(ribbon(4, 1.0), [blender(0.0, 0.0, z), blender(0.0, -FOOT_INTO, z)], mats.paint, up=drop.up, caps=(False, False))
+    site_box(ribbons, COMB_PCIE, (0.0, -length / 2.0, 0.0), mats.dark)
+    outer, inner, grommet_t = drop.grommet
+    frame(foot, (0.0, grommet_t / 2.0, 0.0), (1, 0, 2), outer, inner, grommet_t, mats.dark)
+    return [ribbons.to_object(f"{model_id}_drop", scene), foot.to_object(f"{model_id}_foot", scene)]
 
 
 def check(kind: str) -> None:
@@ -224,8 +276,18 @@ def build(
     check(kind)
     mats = materials(model_id, color)
     builder = sk.MeshBuilder()
-    {"24pin": build_24pin, "pcie": build_pcie, "pcie_vertical": build_pcie_vertical}[kind](builder, mats)
-    return [builder.to_object(f"{model_id}_body", scene)]
+    builders = {"24pin": build_24pin, "pcie": build_pcie, "pcie_angled": build_pcie_angled, "pcie_vertical": build_pcie_vertical}
+    builders[kind](builder, mats)
+    body = builder.to_object(f"{model_id}_body", scene)
+    objects = [body]
+    drop = DROPS.get(kind)
+    if drop is not None:
+        children = drop_parts(scene, model_id, mats, drop)
+        for child, y in zip(children, (drop.top, drop.floor), strict=True):
+            child.parent = body
+            child.location = blender(drop.x, y, 0.0)
+        objects += children
+    return objects
 
 
 def make_parser() -> sk.ArgumentParser:
@@ -235,17 +297,10 @@ def make_parser() -> sk.ArgumentParser:
         "--id completa sozinho: " + ", ".join(FAMILY),
         color=DEFAULT_COLOR,
     )
-    parser.add_argument("--kind", choices=KINDS, default=DEFAULT_KIND, help="24 pinos da placa-mãe ou PCIe da GPU (no slot ou na vertical)")
+    parser.add_argument(
+        "--kind", choices=KINDS, default=DEFAULT_KIND, help="24 pinos da placa-mãe ou PCIe da GPU (no slot, em L ou na vertical)"
+    )
     return parser
-
-
-def spec_for(parser: argparse.ArgumentParser, args: Sequence[str]) -> sk.ModelSpec:
-    """Os cabos PCIe publicam com scale_axes ["y"]; o de 24 pinos, sem escala."""
-    try:
-        known, _rest = parser.parse_known_args(list(args))
-    except (SystemExit, ValueError):
-        return MODEL  # o run() mostra o erro dos argumentos
-    return PCIE_MODEL if known.kind.startswith("pcie") else MODEL
 
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
@@ -254,7 +309,7 @@ def main(argv: Sequence[str] | None = None) -> dict | None:
     args = list(sk.script_args() if argv is None else argv)
     if not {"-h", "--help"} & set(args):
         args = sk.family_args(parser, args, FAMILY)
-    return sk.run(spec_for(parser, args), parser, check, build, args)
+    return sk.run(MODEL, parser, check, build, args)
 
 
 if __name__ == "__main__":

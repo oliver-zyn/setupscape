@@ -1730,8 +1730,8 @@
       "id": "cable_pcie",
       "file": "cable_pcie.glb",
       "category": "cable",
-      "triangles": 756,
-      "size_kb": 5.0,
+      "triangles": 840,
+      "size_kb": 8.6,
       "dimensions_m": {
         "x": 0.055,
         "y": 0.161,
@@ -1739,9 +1739,7 @@
       },
       "params": {
         "color": true,
-        "scale_axes": [
-          "y"
-        ],
+        "scale_axes": [],
         "parts": []
       },
       "sockets": []
@@ -1768,8 +1766,8 @@
       "id": "cable_pcie_vertical",
       "file": "cable_pcie_vertical.glb",
       "category": "cable",
-      "triangles": 1008,
-      "size_kb": 5.8,
+      "triangles": 1092,
+      "size_kb": 9.5,
       "dimensions_m": {
         "x": 0.048,
         "y": 0.192,
@@ -1777,9 +1775,25 @@
       },
       "params": {
         "color": true,
-        "scale_axes": [
-          "y"
-        ],
+        "scale_axes": [],
+        "parts": []
+      },
+      "sockets": []
+    },
+    {
+      "id": "cable_pcie_angled",
+      "file": "cable_pcie_angled.glb",
+      "category": "cable",
+      "triangles": 336,
+      "size_kb": 5.7,
+      "dimensions_m": {
+        "x": 0.021,
+        "y": 0.161,
+        "z": 0.058
+      },
+      "params": {
+        "color": true,
+        "scale_axes": [],
         "parts": []
       },
       "sockets": []

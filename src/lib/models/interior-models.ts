@@ -18,7 +18,7 @@ export const RADIATOR_MODEL_IDS = ["aio_rad_120", "aio_rad_240", "aio_rad_360"] 
 export const RAM_MODEL_IDS = ["ram_stick", "ram_stick_rgb"] as const;
 export const PSU_MODEL_IDS = ["psu_atx", "psu_sfx"] as const;
 export const CASE_FAN_MODEL_IDS = ["fan_120", "fan_120_rgb", "fan_140", "fan_140_rgb"] as const;
-export const CABLE_MODEL_IDS = ["cable_24pin", "cable_pcie", "cable_pcie_vertical"] as const;
+export const CABLE_MODEL_IDS = ["cable_24pin", "cable_pcie", "cable_pcie_angled", "cable_pcie_vertical"] as const;
 export const GPU_RISER_MODEL_IDS = ["gpu_riser"] as const;
 /** As GPUs do interior: as duas revisadas (mesmo id e contrato de antes) e as duas novas. */
 export const INTERIOR_GPU_MODEL_IDS = ["gpu_2fan", "gpu_3fan", "gpu_1fan", "gpu_blower"] as const;
@@ -77,6 +77,21 @@ export function boardSocket(size: BoardSize): string {
 /** Encaixes das GPUs: socket_pcie (a borda dos contatos) e socket_power (a face dos conectores). */
 export const GPU_SOCKETS = { pcie: "socket_pcie", power: "socket_power" } as const;
 
+/** Conectores de energia de 8 pinos de cada GPU (os cabos PCIe têm dois plugues). */
+export const GPU_POWER_PLUGS: Readonly<Record<(typeof INTERIOR_GPU_MODEL_IDS)[number], 1 | 2>> = {
+  gpu_2fan: 2,
+  gpu_3fan: 2,
+  gpu_1fan: 1,
+  gpu_blower: 1,
+};
+
+/**
+ * Nas GPUs de um conector, o site desloca o cabo PCIe este tanto (meio passo de
+ * plugue) para a ponta da GPU, no Z do gabinete (no slot e na vertical, a ponta
+ * fica em +Z): um plugue no conector e o outro de fora.
+ */
+export const SINGLE_PLUG_SHIFT = 0.0115;
+
 /** Saídas da bomba e dos radiadores, nas pontas, onde a mangueira começa. */
 export const HOSE_SOCKETS = ["socket_hose_a", "socket_hose_b"] as const;
 
@@ -117,13 +132,19 @@ export interface CaseInterior {
   radiatorFront: 0 | 1 | 2 | 3;
   /** O cooler torre (e o duplo) cabe até o vidro; senão, só o cooler baixo ou o AIO. */
   tower: boolean;
-  /** Tem o socket_gpu_vertical (o riser e a GPU na vertical). */
+  /** Tem o socket_gpu_vertical (o riser e a GPU na vertical) e o socket_floor_vertical. */
   verticalGpu: boolean;
   /** Encaixes de ventoinha que ficam vazios com radiador na frente. */
   radiatorFrontBlocks: readonly string[];
+  /** Cabo da GPU no slot: o de plugue em L nos estreitos, onde a curva do cable_pcie passaria do vidro. */
+  pcieCable: "cable_pcie" | "cable_pcie_angled";
 }
 
-/** O que cada gabinete aceita no interior detalhado (`interior_set.py` confere todas as combinações). */
+/**
+ * O que cada gabinete aceita no interior detalhado. `tools/blender/interior_set.py`
+ * monta todas essas combinações, confere que nada se cruza e que as regras dele
+ * (cooler, radiadores, ventoinhas, cabo) batem com esta tabela: mude os dois juntos.
+ */
 export const CASE_INTERIOR: Readonly<Record<CaseModelId, CaseInterior>> = {
   pc_case_mid: {
     boards: ["atx", "matx", "itx"],
@@ -134,6 +155,7 @@ export const CASE_INTERIOR: Readonly<Record<CaseModelId, CaseInterior>> = {
     tower: true,
     verticalGpu: true,
     radiatorFrontBlocks: [],
+    pcieCable: "cable_pcie",
   },
   case_mid_mesh: {
     boards: ["atx", "matx", "itx"],
@@ -144,6 +166,7 @@ export const CASE_INTERIOR: Readonly<Record<CaseModelId, CaseInterior>> = {
     tower: true,
     verticalGpu: true,
     radiatorFrontBlocks: [],
+    pcieCable: "cable_pcie",
   },
   case_mid_glass: {
     boards: ["atx", "matx", "itx"],
@@ -154,6 +177,7 @@ export const CASE_INTERIOR: Readonly<Record<CaseModelId, CaseInterior>> = {
     tower: true,
     verticalGpu: true,
     radiatorFrontBlocks: [],
+    pcieCable: "cable_pcie",
   },
   case_panoramic: {
     boards: ["atx", "matx", "itx"],
@@ -164,6 +188,7 @@ export const CASE_INTERIOR: Readonly<Record<CaseModelId, CaseInterior>> = {
     tower: true,
     verticalGpu: true,
     radiatorFrontBlocks: [],
+    pcieCable: "cable_pcie",
   },
   case_compact: {
     boards: ["itx"],
@@ -174,6 +199,7 @@ export const CASE_INTERIOR: Readonly<Record<CaseModelId, CaseInterior>> = {
     tower: false,
     verticalGpu: true,
     radiatorFrontBlocks: [],
+    pcieCable: "cable_pcie_angled",
   },
   case_mini: {
     boards: ["matx", "itx"],
@@ -184,6 +210,7 @@ export const CASE_INTERIOR: Readonly<Record<CaseModelId, CaseInterior>> = {
     tower: true,
     verticalGpu: false,
     radiatorFrontBlocks: ["socket_fan_top_2"],
+    pcieCable: "cable_pcie_angled",
   },
   case_full: {
     boards: ["atx", "matx", "itx"],
@@ -194,6 +221,7 @@ export const CASE_INTERIOR: Readonly<Record<CaseModelId, CaseInterior>> = {
     tower: true,
     verticalGpu: true,
     radiatorFrontBlocks: [],
+    pcieCable: "cable_pcie",
   },
 };
 
@@ -232,18 +260,49 @@ export function fanTurnOf(socket: string): EulerTuple | undefined {
   return undefined;
 }
 
+export type PcieCableId = "cable_pcie" | "cable_pcie_angled" | "cable_pcie_vertical";
+
 /**
- * Descida dos cabos PCIe sem escala, do socket_power até o passa-cabo. O site
- * estica scale.y para a descida terminar no socket_floor do gabinete.
+ * Descida dos cabos PCIe, na altura (y) relativa ao plugue, sem ajuste: `top` é
+ * o topo da fita reta (origem do nó <id>_drop) e `floor`, o passa-cabo (origem
+ * do nó <id>_foot). Os dois nós são filhos do <id>_body, só com translação.
  */
-export const CABLE_DROP: Readonly<Record<"cable_pcie" | "cable_pcie_vertical", number>> = {
-  cable_pcie: 0.15,
-  cable_pcie_vertical: 0.14,
+export const PCIE_CABLE_DROP: Readonly<Record<PcieCableId, { top: number; floor: number }>> = {
+  cable_pcie: { top: -0.015, floor: -0.15 },
+  cable_pcie_angled: { top: 0, floor: -0.15 },
+  cable_pcie_vertical: { top: 0.028, floor: -0.14 },
 };
 
-/** scale.y do cabo PCIe para ir do socket_power (y) até o socket_floor (y). */
-export function cableStretch(cable: keyof typeof CABLE_DROP, powerY: number, floorY: number): number {
-  return (powerY - floorY) / CABLE_DROP[cable];
+/** Piso de cada cabo PCIe no gabinete: o do slot e o da GPU na vertical. */
+export const PCIE_CABLE_FLOOR: Readonly<Record<PcieCableId, "socket_floor" | "socket_floor_vertical">> = {
+  cable_pcie: "socket_floor",
+  cable_pcie_angled: "socket_floor",
+  cable_pcie_vertical: "socket_floor_vertical",
+};
+
+export function cableDropNode(cable: PcieCableId): string {
+  return `${cable}_drop`;
+}
+
+export function cableFootNode(cable: PcieCableId): string {
+  return `${cable}_foot`;
+}
+
+/**
+ * Ajuste do cabo PCIe posto no socket_power (y do mundo `powerY`) para a
+ * descida terminar no piso (`floorY`, o y do socket de PCIE_CABLE_FLOOR): o
+ * <id>_foot vai para `footY` e o <id>_drop estica `dropScaleY` em y. Plugues,
+ * curva e passa-cabo não deformam.
+ */
+export function pcieCablePose(
+  cable: PcieCableId,
+  powerY: number,
+  floorY: number,
+): { dropScaleY: number; footY: number } {
+  const { top, floor } = PCIE_CABLE_DROP[cable];
+  const footY = floorY - powerY;
+  if (footY >= top) throw new Error(`${cable}: o piso fica acima do começo da descida`);
+  return { dropScaleY: (top - footY) / (top - floor), footY };
 }
 
 /**

@@ -6,8 +6,8 @@ import { CASE_MODEL_IDS } from "./case-models";
 import { MODEL_CATEGORIES } from "./contract";
 import {
   boardSocket,
-  CABLE_DROP,
-  cableStretch,
+  cableDropNode,
+  cableFootNode,
   CASE_FAN_MODEL_IDS,
   CASE_FAN_SIZE,
   CASE_INTERIOR,
@@ -23,6 +23,10 @@ import {
   lodInteriorNode,
   MOTHERBOARD_OF,
   MOTHERBOARD_SOCKETS,
+  PCIE_CABLE_DROP,
+  PCIE_CABLE_FLOOR,
+  pcieCablePose,
+  type PcieCableId,
   PUMP_OUTLET,
   PUMP_PARTS,
   RADIATOR_FANS,
@@ -46,13 +50,45 @@ const MANIFEST: ModelManifest = (() => {
 interface GltfNode {
   name?: string;
   translation?: [number, number, number];
+  scale?: number[];
+  rotation?: number[];
+  children?: number[];
+  mesh?: number;
 }
 
-/** Só o bloco JSON do GLB: os nós, sem decodificar malhas. */
-function nodesOf(id: string): GltfNode[] {
+interface GltfJson {
+  nodes: GltfNode[];
+  meshes: { primitives: { attributes: { POSITION: number } }[] }[];
+  accessors: { min?: number[]; max?: number[] }[];
+}
+
+/** Só o bloco JSON do GLB, sem decodificar malhas. */
+function gltfOf(id: string): GltfJson {
   const buffer = readFileSync(path.join(MODELS_DIR, modelOf(id).file));
   const length = buffer.readUInt32LE(12);
-  return (JSON.parse(buffer.subarray(20, 20 + length).toString("utf8")) as { nodes: GltfNode[] }).nodes;
+  return JSON.parse(buffer.subarray(20, 20 + length).toString("utf8")) as GltfJson;
+}
+
+function nodesOf(id: string): GltfNode[] {
+  return gltfOf(id).nodes;
+}
+
+function nodeOf(id: string, name: string): GltfNode {
+  const node = nodesOf(id).find((candidate) => candidate.name === name);
+  if (!node) throw new Error(`${id} sem ${name}`);
+  return node;
+}
+
+/** Caixa de um nó raiz com malha (min e max do POSITION, mais a translação do nó). */
+function boundsOf(id: string, name: string): { min: number[]; max: number[] } {
+  const gltf = gltfOf(id);
+  const node = nodeOf(id, name);
+  const offset = node.translation ?? [0, 0, 0];
+  const primitives = gltf.meshes[node.mesh ?? -1]?.primitives ?? [];
+  const accessors = primitives.map((primitive) => gltf.accessors[primitive.attributes.POSITION]);
+  const min = [0, 1, 2].map((k) => Math.min(...accessors.map((a) => a?.min?.[k] ?? Infinity)) + (offset[k] ?? 0));
+  const max = [0, 1, 2].map((k) => Math.max(...accessors.map((a) => a?.max?.[k] ?? -Infinity)) + (offset[k] ?? 0));
+  return { min, max };
 }
 
 function modelOf(id: string) {
@@ -112,12 +148,30 @@ describe("ids do interior no manifesto", () => {
     expect([x, z]).toEqual([CASE_FAN_SIZE[id], CASE_FAN_SIZE[id]]);
   });
 
-  it("só os cabos PCIe esticam, e só em Y", () => {
-    expect(modelOf("cable_24pin").params.scale_axes).toEqual([]);
-    for (const id of Object.keys(CABLE_DROP)) {
-      expect(modelOf(id).params.scale_axes, id).toEqual(["y"]);
+  it("nenhum cabo estica inteiro", () => {
+    for (const id of INTERIOR_MODELS_BY_CATEGORY.cable) {
+      expect(modelOf(id).params.scale_axes, id).toEqual([]);
     }
   });
+
+  it.each(Object.keys(PCIE_CABLE_DROP) as PcieCableId[])(
+    "%s: descida e passa-cabo em nós filhos do corpo, na altura da tabela, só com translação",
+    (id) => {
+      const nodes = nodesOf(id);
+      const body = nodeOf(id, `${id}_body`);
+      const children = (body.children ?? []).map((index) => nodes[index]?.name);
+      expect(children.sort()).toEqual([cableDropNode(id), cableFootNode(id)].sort());
+      const drop = nodeOf(id, cableDropNode(id));
+      const foot = nodeOf(id, cableFootNode(id));
+      expect(drop.translation?.[1]).toBeCloseTo(PCIE_CABLE_DROP[id].top, 5);
+      expect(foot.translation?.[1]).toBeCloseTo(PCIE_CABLE_DROP[id].floor, 5);
+      expect(drop.translation?.[0]).toBeCloseTo(foot.translation?.[0] ?? NaN, 5);
+      for (const node of [body, drop, foot]) {
+        expect(node.rotation).toBeUndefined();
+        expect(node.scale).toBeUndefined();
+      }
+    },
+  );
 });
 
 describe("CASE_INTERIOR: o que cada gabinete aceita", () => {
@@ -135,6 +189,7 @@ describe("CASE_INTERIOR: o que cada gabinete aceita", () => {
     expect(sockets.includes("socket_rad_top")).toBe(interior.radiatorTop > 0);
     expect(sockets.includes("socket_rad_front")).toBe(interior.radiatorFront > 0);
     expect(sockets.includes("socket_gpu_vertical")).toBe(interior.verticalGpu);
+    expect(sockets.includes("socket_floor_vertical")).toBe(interior.verticalGpu);
     expect(sockets).toEqual(expect.arrayContaining(["socket_floor", "socket_gpu", ...interior.radiatorFrontBlocks]));
     for (const name of sockets.filter((socket) => socket.startsWith("socket_fan_"))) {
       expect(fanTurnOf(name), `${id} ${name}`).toBeDefined();
@@ -163,12 +218,36 @@ describe("CASE_INTERIOR: o que cada gabinete aceita", () => {
     }
   });
 
-  it("o socket_floor fica abaixo do slot da GPU, no piso ou na cobertura", () => {
+  it("os pisos dos cabos ficam abaixo da GPU, no slot e na vertical", () => {
     for (const id of CASE_MODEL_IDS) {
       const floor = socketAt(id, "socket_floor")[1];
       expect(floor, id).toBeGreaterThan(0);
       expect(floor, id).toBeLessThan(socketAt(id, "socket_gpu")[1]);
+      if (CASE_INTERIOR[id].verticalGpu) {
+        const vertical = socketAt(id, "socket_floor_vertical")[1];
+        expect(vertical, id).toBeGreaterThanOrEqual(floor);
+        expect(vertical, id).toBeLessThan(socketAt(id, "socket_gpu_vertical")[1]);
+      }
     }
+  });
+
+  it.each(CASE_MODEL_IDS)("%s: as ventoinhas da frente têm o lado da tabela, 6 mm entre elas", (id) => {
+    const heights = modelOf(id)
+      .sockets.filter((name) => name.startsWith("socket_fan_front_"))
+      .map((name) => socketAt(id, name)[1])
+      .sort((a, b) => a - b);
+    for (let index = 1; index < heights.length; index += 1) {
+      expect((heights[index] ?? 0) - (heights[index - 1] ?? 0)).toBeCloseTo(CASE_INTERIOR[id].frontFan + 0.006, 3);
+    }
+  });
+
+  it.each(CASE_MODEL_IDS)("%s: o cooler torre cabe até o vidro só onde a tabela diz", (id) => {
+    const board = CASE_INTERIOR[id].boards[0];
+    if (!board) throw new Error(`${id} sem placa`);
+    const cpuX = socketAt(id, boardSocket(board))[0] + socketAt(MOTHERBOARD_OF[board], MOTHERBOARD_SOCKETS.cpu)[0];
+    const glassX = boundsOf(id, "part_glass_panel").max[0] ?? NaN;
+    const towerTop = cpuX - modelOf("cooler_tower_dual").dimensions_m.x;
+    expect(towerTop > glassX, id).toBe(CASE_INTERIOR[id].tower);
   });
 });
 
@@ -199,10 +278,23 @@ describe("INTERIOR_TURNS: os giros do contrato", () => {
 });
 
 describe("cabos e mangueiras", () => {
-  it("cableStretch: a descida vai do socket_power até o socket_floor", () => {
-    expect(cableStretch("cable_pcie", 0.258, 0.108)).toBeCloseTo(1, 6);
-    expect(cableStretch("cable_pcie_vertical", 0.2455, 0.1055)).toBeCloseTo(1, 6);
-    expect(cableStretch("cable_pcie", 0.258, 0.026)).toBeCloseTo(0.232 / 0.15, 6);
+  it("pcieCablePose: o passa-cabo no piso e só a fita reta esticada", () => {
+    expect(pcieCablePose("cable_pcie", 0.258, 0.108)).toEqual({ dropScaleY: expect.closeTo(1, 6), footY: expect.closeTo(-0.15, 6) });
+    expect(pcieCablePose("cable_pcie_vertical", 0.2455, 0.1055).dropScaleY).toBeCloseTo(1, 6);
+    const low = pcieCablePose("cable_pcie", 0.258, 0.026);
+    expect(low.footY).toBeCloseTo(-0.232, 6);
+    expect(low.dropScaleY).toBeCloseTo((0.232 - 0.015) / 0.135, 6);
+    expect(pcieCablePose("cable_pcie_angled", 0.11, 0.026).dropScaleY).toBeCloseTo(0.084 / 0.15, 6);
+    expect(() => pcieCablePose("cable_pcie", 0.1, 0.1)).toThrow();
+  });
+
+  it("cada cabo PCIe tem o piso dele no gabinete; os estreitos levam o de plugue em L", () => {
+    expect(PCIE_CABLE_FLOOR.cable_pcie_vertical).toBe("socket_floor_vertical");
+    for (const id of CASE_MODEL_IDS) {
+      expect(modelOf(id).sockets, id).toContain(PCIE_CABLE_FLOOR[CASE_INTERIOR[id].pcieCable]);
+    }
+    expect(CASE_INTERIOR.case_compact.pcieCable).toBe("cable_pcie_angled");
+    expect(CASE_INTERIOR.case_mini.pcieCable).toBe("cable_pcie_angled");
   });
 
   it("hoseControlPoints: pares sem cruzar, ponta a ponta, com a de fora mais afastada da placa", () => {
