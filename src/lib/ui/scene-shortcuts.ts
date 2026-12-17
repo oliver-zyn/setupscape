@@ -1,4 +1,4 @@
-import { keyBelongsElsewhere, type ShortcutEvent } from "./panels";
+import { keyBelongsElsewhere, type ShortcutEvent } from "./shortcuts";
 
 /**
  * Atalhos da cena no editor: `V` alterna a vista (Frente e 3/4) e `L`, a luz
