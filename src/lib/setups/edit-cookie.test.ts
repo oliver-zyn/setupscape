@@ -10,6 +10,7 @@ import {
   editCookieName,
   editCookieOptions,
   editCookiesToDrop,
+  hasEditCookies,
   readEditSecret,
   type EditCookieJar,
 } from "./edit-cookie";
@@ -455,5 +456,19 @@ describe("editCookiesToDrop", () => {
       expect(editCookiesToDrop(list, HTTPS_PRODUCTION)).toEqual([]);
       expect(editCookiesToDrop(hostNames(3), DEV_ENV)).toEqual([]);
     });
+  });
+});
+
+describe("hasEditCookies", () => {
+  it("vê um cookie de edição com o nome deste ambiente", () => {
+    expect(hasEditCookies(["tema", "setupscape_edicao_Ab3dE5gH9k"], DEV_ENV)).toBe(true);
+    expect(hasEditCookies(["__Host-setupscape_edicao_Ab3dE5gH9k"], HTTPS_PRODUCTION)).toBe(true);
+  });
+
+  it("sem cookie de edição, ou com o nome de outro ambiente, não", () => {
+    expect(hasEditCookies([], DEV_ENV)).toBe(false);
+    expect(hasEditCookies(["setupscape_sessao", "setupscape_tema"], DEV_ENV)).toBe(false);
+    expect(hasEditCookies(["setupscape_edicao_Ab3dE5gH9k"], HTTPS_PRODUCTION)).toBe(false);
+    expect(hasEditCookies([EDIT_COOKIE_PREFIX], DEV_ENV)).toBe(false);
   });
 });

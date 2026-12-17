@@ -125,3 +125,12 @@ export async function claimWithEditCookie(input: {
   jar.delete(cookieDeletion(base, env));
   return result.ok ? "claimed" : result.reason;
 }
+
+/**
+ * Este navegador já salvou algum setup sem conta: há um cookie de edição com
+ * o nome deste ambiente (o valor não importa aqui).
+ */
+export function hasEditCookies(cookieNames: readonly string[], env: CookieEnv): boolean {
+  const prefix = cookieName(EDIT_COOKIE_PREFIX, env);
+  return cookieNames.some((name) => name.startsWith(prefix) && name.length > prefix.length);
+}
