@@ -1,0 +1,82 @@
+/*
+ * O que é só dos cartões de grupo (os controles ficam em
+ * `ui/controls.module.css`): a pilha do grupo, o texto de abertura,
+ * "Adicionar decoração" com a contagem e o erro de uma escolha recusada.
+ */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+}
+
+/* A escolha de qual peça mostrar (o monitor principal ou o segundo), antes dela. */
+.switcher {
+  margin-bottom: var(--space-l);
+}
+
+.lead {
+  max-width: 38ch;
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  color: var(--color-text-muted);
+}
+
+.error {
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+  color: var(--color-error);
+}
+
+.add {
+  display: flex;
+  flex-direction: column;
+}
+
+.counter {
+  font-family: var(--font-mono);
+}
+
+.addList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.addChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  min-height: var(--control-height-s);
+  padding: 0 var(--space-m) 0 var(--space-s);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-hover);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-ui);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.addChip > svg {
+  width: var(--icon-size-s);
+  height: var(--icon-size-s);
+  color: var(--color-text-muted);
+}
+
+.addChip[data-blocked] {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .addChip:not([data-blocked]):hover {
+    background: var(--color-press);
+  }
+}
+
+@media (width < 720px) {
+  .addChip {
+    min-height: var(--hit-min);
+  }
+}
