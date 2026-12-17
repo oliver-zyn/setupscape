@@ -18,9 +18,12 @@ import {
   assembleScene,
   localBoxOf,
   MONITOR_ARM_KEY,
+  MONITOR_GAP,
   monitorArmOf,
   monitorsFit,
+  SECOND_MONITOR_TURN,
   shownMonitors,
+  sizeOf,
   type AssembledItem,
   type AssembledScene,
 } from "./assembly";
@@ -28,6 +31,7 @@ import { MONITOR_PANEL } from "./assembly-body";
 import { DESK_LAYOUTS, DESK_MODEL_IDS, DESK_TOP_Y, mainTopRect, type DeskModelId } from "./desks";
 import { framingBoxes } from "./framing-subject";
 import { createEmptyScene, type ItemOf, type Scene, type SceneItem } from "./schema";
+import { boxSolid, overlapOnTop, panelSolid, solidCorners, solidsCross, type Solid } from "@/test/monitor-solids";
 import type { MonitorOrientation, MonitorStand } from "./slots";
 
 const ROOT = process.cwd();
@@ -41,8 +45,11 @@ const MANIFEST: ModelManifest = (() => {
 
 /** Os monitores dos casos, pelo formato e pelas polegadas. */
 const MONITORS = {
+  m24: { formato: "plano", tamanho: 24 },
   m27: { formato: "plano", tamanho: 27 },
+  m32: { formato: "plano", tamanho: 32 },
   m27c: { formato: "curvo", tamanho: 27 },
+  m34f: { formato: "ultrawide_plano", tamanho: 34 },
   m34c: { formato: "ultrawide_curvo", tamanho: 34 },
   m38c: { formato: "ultrawide_curvo", tamanho: 38 },
   m49s: { formato: "superwide_curvo", tamanho: 49 },
@@ -156,6 +163,7 @@ function vesaOf(item: AssembledItem, monitorItem: ItemOf<"monitor">, portrait: b
   const height = MONITOR_PANEL.height;
   const group = new Group();
   group.position.set(...item.position);
+  group.rotation.set(0, item.rotationY, 0);
   group.scale.set(scaleX, scaleY, 1);
   const panel = new Group();
   panel.name = `${id}_body`;
@@ -170,6 +178,35 @@ function vesaOf(item: AssembledItem, monitorItem: ItemOf<"monitor">, portrait: b
 
 const MM = 0.001;
 const EPS = 1e-9;
+
+/** O ponto (x, z) do mundo no sistema do monitor (girado com ele): x para a direita da tela, z para onde ela olha. */
+function toMonitor(item: AssembledItem, x: number, z: number): [number, number] {
+  const [dx, dz] = [x - item.position[0], z - item.position[2]];
+  const [cos, sin] = [Math.cos(item.rotationY), Math.sin(item.rotationY)];
+  return [dx * cos - dz * sin, dx * sin + dz * cos];
+}
+
+/**
+ * O cotovelo não encosta na traseira dos monitores: fica `elbowRadius` atrás
+ * do plano da carcaça de trás (o do ponto VESA) de cada monitor que ele tem
+ * na frente (pela largura da tela, no sistema dela) e, fora de todos, do
+ * mais perto; e a coluna dele não cruza o painel de nenhum.
+ */
+function elbowProblems(elbow: Vector3, monitors: readonly AssembledItem[], backOf: (item: AssembledItem) => number): string[] {
+  const { elbowRadius } = MONITOR_ARM;
+  const local = monitors.map((item) => ({ item, at: toMonitor(item, elbow.x, elbow.z), half: sizeOf(item.body)[0] / 2 }));
+  const inFront = local.filter(({ at: [x], half }) => Math.abs(x) <= half);
+  const [nearest] = [...local].sort((a, b) => Math.abs(a.at[0]) - a.half - (Math.abs(b.at[0]) - b.half));
+  const problems = (inFront.length > 0 ? inFront : nearest ? [nearest] : [])
+    .filter(({ item, at: [, z] }) => z + elbowRadius > backOf(item) + EPS)
+    .map(({ item, at: [, z] }) => `cotovelo a ${(backOf(item) - z).toFixed(4)} m da traseira do ${item.key}`);
+  const column: Solid = { name: "cotovelo", center: [elbow.x, elbow.y, elbow.z], half: [elbowRadius, 0.05, elbowRadius], rotationY: 0 };
+  for (const item of monitors) {
+    const panel = panelSolid(item);
+    if (panel && overlapOnTop(column, panel)) problems.push(`cotovelo no painel do ${item.key}`);
+  }
+  return problems;
+}
 
 /** Tudo o que a T82 pede de uma cena com braço. */
 function expectArmMounted(scene: Scene, expectedModel: MonitorArmModelId): AssembledScene {
@@ -200,39 +237,48 @@ function expectArmMounted(scene: Scene, expectedModel: MonitorArmModelId): Assem
   const standing = monitorsOf(before);
   expect(monitors).toHaveLength(standing.length);
   const pose = posed(arm);
-  const backZ = Math.min(
-    ...monitors.map((item) => {
-      const entry = scene.itens.filter((candidate) => candidate.slot === "monitor")[Number(item.key.slice(-1))];
-      const id = (entry ? monitorPiece(entry).modelId : "monitor_27_flat") as MonitorModelId;
-      return item.position[2] + MONITOR_VESA[id].z;
-    }),
-  );
+  const backOf = (item: AssembledItem) => {
+    const entry = scene.itens.filter((candidate) => candidate.slot === "monitor")[Number(item.key.slice(-1))];
+    return MONITOR_VESA[(entry ? monitorPiece(entry).modelId : "monitor_27_flat") as MonitorModelId].z;
+  };
   const shown = shownMonitors(scene);
   const plates = [...pose.plates];
+  // O braço que só alcança o par reto o deixa assim (dois 38" no duplo); no pé, o segundo fica girado.
+  const straightened = monitors.some((item, index) => item.rotationY !== standing[index]?.rotationY);
   monitors.forEach((item, index) => {
     const reference = standing[index];
     const shownMonitor = shown[index];
     if (!reference || !shownMonitor) throw new Error("monitor sem par");
     // Mesmo x e a altura do pé sem tapete (no ar, o tapete não o levanta); no máximo vem para a frente.
-    expect(item.position[0]).toBeCloseTo(reference.position[0], 9);
+    if (!straightened) expect(item.position[0]).toBeCloseTo(reference.position[0], 9);
     expect(item.position[1]).toBe(DESK_TOP_Y);
-    expect(item.position[2]).toBeGreaterThanOrEqual(reference.position[2] - EPS);
+    if (!straightened) expect(item.position[2]).toBeGreaterThanOrEqual(reference.position[2] - EPS);
     expect(item.position[2] - reference.position[2]).toBeLessThanOrEqual(0.25 + EPS);
     expect(item.body.kind === "model" && item.body.parts.part_stand).toBe(false);
-    // A placa de um dos braços encosta no ponto VESA dele (até 1 mm), virada para a frente.
+    // A placa de um dos braços encosta no ponto VESA dele (até 1 mm), virada para onde ele olha.
     const vesa = vesaOf(item, shownMonitor.item, shownMonitor.portrait);
     const plateIndex = plates.findIndex((plate) => plate.position.distanceTo(vesa) <= MM);
     expect(plateIndex, `${item.key}: placa a ${Math.min(...plates.map((plate) => plate.position.distanceTo(vesa)))} m`).toBeGreaterThanOrEqual(0);
     const [plate] = plates.splice(plateIndex, 1);
-    expect(plate?.facing.z).toBeCloseTo(1, 6);
+    expect(plate?.facing.x).toBeCloseTo(Math.sin(item.rotationY), 6);
+    expect(plate?.facing.y).toBeCloseTo(0, 6);
+    expect(plate?.facing.z).toBeCloseTo(Math.cos(item.rotationY), 6);
   });
   expect(plates).toHaveLength(0);
+  if (straightened) {
+    // Reto, como antes do giro: lado a lado, com a folga entre as bordas, na mesma altura (z).
+    const [main, second] = monitors;
+    if (!main || !second) throw new Error("o par reto sem os dois");
+    expect(second.rotationY).toBe(0);
+    expect(second.position[0] - sizeOf(second.body)[0] / 2 - (main.position[0] + sizeOf(main.body)[0] / 2)).toBeCloseTo(MONITOR_GAP, 9);
+    expect(second.position[2]).toBe(main.position[2]);
+  }
 
   // Cotovelos: nem atrás da parede, nem na traseira dos monitores; colares na faixa e separados; arfagem na faixa.
   for (const elbow of pose.elbows) {
     expect(elbow.z - MONITOR_ARM.elbowRadius).toBeGreaterThanOrEqual(ROOM.backWallZ - EPS);
     expect(elbow.z - poleZ).toBeGreaterThanOrEqual(-MONITOR_ARM.elbowBehindPole - EPS);
-    expect(elbow.z + MONITOR_ARM.elbowRadius).toBeLessThanOrEqual(backZ + EPS);
+    expect(elbowProblems(elbow, monitors, backOf)).toEqual([]);
   }
   const lowers = arm.body.pose.joints.filter((joint) => joint.node.endsWith("_lower"));
   const collars = lowers.map((joint) => joint.position?.[1] ?? Number.NaN);
@@ -300,8 +346,36 @@ describe("dois monitores no braço duplo", () => {
     expectArmMounted(sceneOn("desk_160", monitor("m34c"), monitor("m34c")), "monitor_arm_double");
   });
 
-  it("dois ultrawides curvos de 38\" na desk_140", () => {
-    expectArmMounted(sceneOn("desk_140", monitor("m38c"), monitor("m38c")), "monitor_arm_double");
+  it("dois ultrawides curvos de 38\" na desk_140: girado o braço não alcança o segundo; o par fica reto, como antes, no duplo", () => {
+    const scene = sceneOn("desk_140", monitor("m38c"), monitor("m38c"));
+    const assembled = expectArmMounted(scene, "monitor_arm_double");
+    expect(monitorsOf(assembled).map((item) => item.rotationY)).toEqual([0, 0]);
+    expect(monitorsOf(assembleScene(onStand(scene), MANIFEST)).map((item) => item.rotationY)).toEqual([0, -SECOND_MONITOR_TURN]);
+  });
+
+  it("o segundo girado no duplo: a placa vira com ele; o poste fica no vão ou, se dali o braço pede mais avanço, onde os punhos ficam à mesma distância", () => {
+    const gapOf = (main: AssembledItem) => main.position[0] + sizeOf(main.body)[0] / 2 + MONITOR_GAP / 2;
+    // 27" e 27" em retrato na 160: o poste no meio do vão entre a borda do principal e a quina de dentro do segundo.
+    const portrait = expectArmMounted(sceneOn("desk_160", monitor("m27"), monitor("m27", "retrato")), "monitor_arm_double");
+    const [main, second] = monitorsOf(portrait);
+    if (!main || !second) throw new Error("sem o par");
+    expect(second.rotationY).toBe(-SECOND_MONITOR_TURN);
+    expect(armOf(portrait)?.position[0]).toBeCloseTo(gapOf(main), 9);
+    // Dois ultrawides de 34" na 160: do vão, o segundo (girado, mais à frente) fica longe; o poste vai para a direita.
+    for (const scene of [sceneOn("desk_160", monitor("m34c"), monitor("m34c")), sceneOn("desk_120", monitor("m27"), monitor("m27"))]) {
+      const wide = expectArmMounted(scene, "monitor_arm_double");
+      const [wideMain] = monitorsOf(wide);
+      const arm = armOf(wide);
+      if (!wideMain || !arm) throw new Error("sem o par");
+      expect(arm.position[0]).toBeGreaterThan(gapOf(wideMain) + 0.01);
+      const reach = posed(arm).plates.map(({ position, facing }) =>
+        Math.hypot(
+          position.x - MONITOR_ARM.headReach * facing.x - arm.position[0],
+          position.z - MONITOR_ARM.headReach * facing.z - arm.position[2],
+        ),
+      );
+      expect(Math.abs((reach[0] ?? 0) - (reach[1] ?? 1))).toBeLessThan(MM);
+    }
   });
 
   it("só um dos dois no braço (link feito à mão): o simples, só para ele", () => {
@@ -315,6 +389,38 @@ describe("dois monitores no braço duplo", () => {
     expect(arm?.position[0]).toBeCloseTo(second?.position[0] ?? Number.NaN, 9);
     // Cotovelo para fora: longe do monitor no pé.
     expect((posed(arm as AssembledItem).elbows[0]?.x ?? 0) - (arm?.position[0] ?? 0)).toBeGreaterThan(0.2);
+  });
+});
+
+describe("todo par no braço duplo, em todas as mesas", () => {
+  const names = Object.keys(MONITORS) as MonitorName[];
+  /** O 49" com um ultrawide grande: largo demais para o alcance dos dois braços, girado ou reto (como antes do giro). */
+  const beyondReach = (a: MonitorName, b: MonitorName) =>
+    [a, b].includes("m49s") && [a, b].some((name) => name === "m34f" || name === "m34c" || name === "m38c");
+
+  it.each(DESK_MODEL_IDS)("%s: o duplo segura todo par que cabe (placa no VESA, virada como o monitor, cotovelos atrás) e nada cruza o teclado nem o mouse", (desk) => {
+    for (const a of names) {
+      for (const b of names) {
+        for (const second of ["paisagem", MONITORS[b].formato === "plano" ? "retrato" : "paisagem"] as const) {
+          const scene = sceneOn(desk, monitor(a), monitor(b, second), { slot: "teclado", formato: "full" }, { slot: "mouse" });
+          if (!monitorsFit(scene) || (a === "m49s" && b === "m49s")) continue;
+          const label = `${a} + ${b} ${second}`;
+          if (beyondReach(a, b)) {
+            expect(armOf(assembleScene(scene, MANIFEST)), label).toBeUndefined();
+            continue;
+          }
+          const assembled = expectArmMounted(scene, "monitor_arm_double");
+          const peripherals = assembled.items.filter((item) => item.slot === "teclado" || item.slot === "mouse");
+          for (const item of monitorsOf(assembled)) {
+            const panel = panelSolid(item);
+            if (!panel) throw new Error("sem o painel");
+            for (const peripheral of peripherals) {
+              expect(solidsCross(panel, boxSolid(peripheral)), `${label}: ${item.key} × ${peripheral.key}`).toBe(false);
+            }
+          }
+        }
+      }
+    }
   });
 });
 
@@ -401,9 +507,9 @@ describe("lista de peças, card, marcador e enquadramento", () => {
 const REAL_CASES: { name: string; scene: Scene; shift: number }[] = [
   { name: "um 27\" na desk_160", scene: sceneOn("desk_160", monitor("m27")), shift: 0 },
   { name: "um 27\" na desk_120 (60 cm)", scene: sceneOn("desk_120", monitor("m27")), shift: 0.005 },
-  { name: "27\" + 27\" em retrato na desk_160", scene: sceneOn("desk_160", monitor("m27"), monitor("m27", "retrato")), shift: 0.14 },
-  { name: "dois 27\" na desk_120", scene: sceneOn("desk_120", monitor("m27"), monitor("m27")), shift: 0.155 },
-  { name: "dois ultrawides curvos na desk_160", scene: sceneOn("desk_160", monitor("m34c"), monitor("m34c")), shift: 0.08 },
+  { name: "27\" + 27\" em retrato na desk_160", scene: sceneOn("desk_160", monitor("m27"), monitor("m27", "retrato")), shift: 0.135 },
+  { name: "dois 27\" na desk_120", scene: sceneOn("desk_120", monitor("m27"), monitor("m27")), shift: 0.135 },
+  { name: "dois ultrawides curvos na desk_160", scene: sceneOn("desk_160", monitor("m34c"), monitor("m34c")), shift: 0.025 },
 ];
 
 /**
@@ -472,7 +578,7 @@ function zRange(item: AssembledItem): [number, number] {
 }
 
 describe("combinações reais: ida e volta da cinemática e o teclado", () => {
-  it.each(REAL_CASES)("$name: as juntas, refeitas pelas medidas do STYLE_KIT, põem cada placa no ponto VESA, de frente", ({ scene }) => {
+  it.each(REAL_CASES)("$name: as juntas, refeitas pelas medidas do STYLE_KIT, põem cada placa no ponto VESA, virada como o monitor", ({ scene }) => {
     const assembled = assembleScene(scene, MANIFEST);
     const arm = armOf(assembled);
     if (!arm || arm.body.kind !== "model" || !arm.body.pose) throw new Error("sem braço");
@@ -487,12 +593,13 @@ describe("combinações reais: ida e volta da cinemática e o teclado", () => {
       const distances = plates.map((plate) => plate.position.distanceTo(vesa));
       const nearest = distances.indexOf(Math.min(...distances));
       expect(distances[nearest], item.key).toBeLessThanOrEqual(MM);
-      expect(plates[nearest]?.facing.z).toBeCloseTo(1, 6);
-      expect(Math.hypot(plates[nearest]?.facing.x ?? 1, plates[nearest]?.facing.y ?? 1)).toBeLessThan(1e-6);
+      expect(plates[nearest]?.facing.x).toBeCloseTo(Math.sin(item.rotationY), 6);
+      expect(plates[nearest]?.facing.z).toBeCloseTo(Math.cos(item.rotationY), 6);
+      expect(Math.abs(plates[nearest]?.facing.y ?? 1)).toBeLessThan(1e-6);
     });
   });
 
-  it.each(REAL_CASES)("$name: avança o esperado, fica no tampo e a frente do painel fica atrás do teclado e do mouse", ({ scene, shift }) => {
+  it.each(REAL_CASES)("$name: avança o esperado, fica no tampo; o principal fica atrás do teclado e do mouse, e o segundo, girado, no máximo passa por cima deles, no ar", ({ scene, shift }) => {
     const withPeripherals: Scene = {
       ...scene,
       itens: [...scene.itens, { slot: "teclado", formato: "full" }, { slot: "mouse" }],
@@ -514,13 +621,24 @@ describe("combinações reais: ida e volta da cinemática e o teclado", () => {
       const modelId = item.body.kind === "model" ? item.body.model.id : "";
       expect(item.position[2] - (reference?.position[2] ?? Number.NaN), item.key).toBeCloseTo(shift, 9);
       // Dentro do tampo: a origem e a frente do painel (o corpo sem o pé, que está escondido).
-      const front = item.position[2] + panelFrontOf(modelId);
       const [x, , z]: Vec3 = item.position;
       expect(x).toBeGreaterThan(top.minX);
       expect(x).toBeLessThan(top.maxX);
       expect(z).toBeGreaterThan(top.minZ);
-      expect(front).toBeLessThan(top.maxZ);
-      expect(front, `${item.key}: frente do painel em ${front.toFixed(3)}, teclado/mouse a partir de ${peripheralsBack.toFixed(3)}`).toBeLessThan(peripheralsBack);
+      if (item.rotationY === 0) {
+        const front = item.position[2] + panelFrontOf(modelId);
+        expect(front).toBeLessThan(top.maxZ);
+        expect(front, `${item.key}: frente do painel em ${front.toFixed(3)}, teclado/mouse a partir de ${peripheralsBack.toFixed(3)}`).toBeLessThan(peripheralsBack);
+        return;
+      }
+      // O segundo, girado: o braço o puxa para a frente com o principal, e a borda de fora vem ainda mais;
+      // o painel pode passar por cima do mouse, mas no ar, sem encostar nele nem no teclado.
+      const panel = panelSolid(item);
+      if (!panel) throw new Error("sem o painel");
+      expect(Math.max(...solidCorners(panel).map(([, cornerZ]) => cornerZ))).toBeLessThan(top.maxZ);
+      for (const peripheral of [keyboard, mouse]) {
+        expect(solidsCross(panel, boxSolid(peripheral)), `${item.key} × ${peripheral.key}`).toBe(false);
+      }
     });
   });
 });

@@ -5,13 +5,15 @@ import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { sameBodyInPlace } from "@/components/scene/items/item-motion";
 import { groupPieceNames } from "@/components/scene/markers";
 import { buildPartsList } from "@/lib/parts/parts-list";
+import { MONITOR_MODELS } from "@/lib/models/monitor-models";
 import { MONITOR_FORMAT_MODELS, type MonitorFormat } from "@/lib/pieces/options";
 import { monitorPiece } from "@/lib/pieces/resolve";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { DESK_ANCHORS, ROOM } from "./anchors";
 import { assembleScene, monitorsFit, shownMonitors, sizeOf, type AssembledItem } from "./assembly";
-import { MONITOR_GAP, monitorStandWidth } from "./assembly-monitors";
+import { MONITOR_GAP, monitorStandWidth, SECOND_MONITOR_TURN } from "./assembly-monitors";
 import { MONITOR_PANEL } from "./assembly-body";
+import { clampCenter } from "./assembly-peripherals";
 import { DESK_MODEL_IDS, type DeskModelId } from "./desks";
 import {
   addSecondMonitor,
@@ -22,6 +24,15 @@ import {
 } from "./edit";
 import { portraitBlock } from "./monitors";
 import { createEmptyScene, parseScene, type Scene, type SceneItem } from "./schema";
+import {
+  monitorSolids,
+  overlapOnTop,
+  panelSolid,
+  solidCorners,
+  solidsCross,
+  standSolid,
+  type Solid,
+} from "@/test/monitor-solids";
 import type { MonitorOrientation } from "./slots";
 
 const MANIFEST: ModelManifest = (() => {
@@ -74,9 +85,147 @@ function standHalf(name: MonitorName): number {
   return (monitorStandWidth(MONITOR_FORMAT_MODELS[MONITORS[name].formato]) * (piece.params.escala?.x ?? 1)) / 2;
 }
 
+/** Os cantos de uma parte do monitor no plano do tampo (x, z). */
+function cornersOf(solid: Solid | null): [number, number][] {
+  if (!solid) throw new Error("monitor sem o modelo da família");
+  return solidCorners(solid);
+}
+
+/** Plano da parede da direita (o quarto acaba ali). */
+const RIGHT_WALL_X = ROOM.leftWallX + ROOM.width;
+
 /** Só o plano vai para retrato: os outros pedem paisagem. */
 const portraitOrNot = (name: MonitorName): MonitorOrientation =>
   MONITORS[name].formato === "plano" ? "retrato" : "paisagem";
+
+/** A quina da frente de dentro do painel do segundo monitor (a mais à esquerda): em torno dela, ele gira. */
+function innerCorner(second: AssembledItem): [number, number] {
+  const [corner] = cornersOf(panelSolid(second)).sort(([a], [b]) => a - b);
+  if (!corner) throw new Error("painel sem cantos");
+  return corner;
+}
+
+const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+
+/** O par pelo nome: `m32R+m49s` é um 32" em retrato e um 49" em paisagem, nessa ordem. */
+const pairName = (a: MonitorName, first: MonitorOrientation, b: MonitorName, second: MonitorOrientation) =>
+  `${a}${first === "retrato" ? "R" : ""}+${b}${second === "retrato" ? "R" : ""}`;
+
+/**
+ * A frente do tampo que é do teclado e do mouse, pelas medidas do contrato:
+ * do teclado completo (0,44 × 0,13) no encaixe ao mouse (0,065 × 0,125) no
+ * encaixe dele, até a borda da frente.
+ */
+function peripheralArea(desk: DeskModelId) {
+  const { keyboard, mouse, top } = DESK_ANCHORS[desk];
+  return {
+    minX: keyboard.position[0] - 0.22,
+    maxX: mouse.position[0] + 0.0325,
+    minZ: Math.min(keyboard.position[2] - 0.065, mouse.position[2] - 0.0625),
+    maxZ: top.maxZ,
+  };
+}
+
+/** A caixa (alinhada) da frente do teclado e do mouse, como caixa orientada, da altura do tampo para cima. */
+function peripheralSolid(desk: DeskModelId): Solid {
+  const area = peripheralArea(desk);
+  return {
+    name: "frente do teclado e do mouse",
+    center: [(area.minX + area.maxX) / 2, 1, (area.minZ + area.maxZ) / 2],
+    half: [(area.maxX - area.minX) / 2, 1, (area.maxZ - area.minZ) / 2],
+    rotationY: 0,
+  };
+}
+
+/**
+ * O par cabe reto, lado a lado com a folga (como antes do giro): há um x em
+ * que os dois pés ficam no tampo e as duas telas entre as paredes. Dois 49"
+ * nunca dividem a mesa. As medidas vêm de cada monitor montado sozinho.
+ */
+function fitsStraight(desk: DeskModelId, scene: Scene): boolean {
+  const pair = scene.itens.filter((item) => item.slot === "monitor");
+  if (pair.every((item) => item.slot === "monitor" && item.formato === "superwide_curvo")) return false;
+  const [main, second] = pair.map((item) => monitorsOf(sceneOn(desk, item))[0]);
+  if (!main || !second) return false;
+  const { top } = DESK_ANCHORS[desk];
+  const width = (item: AssembledItem) => sizeOf(item.body)[0];
+  const halfStand = (item: AssembledItem) => Math.max(...cornersOf(standSolid(item)).map(([x]) => x)) - item.position[0];
+  // Relativo ao centro do principal: o centro do segundo e as pontas dos pés e das telas.
+  const secondX = width(main) / 2 + MONITOR_GAP + width(second) / 2;
+  const low = Math.max(top.minX + halfStand(main), ROOM.leftWallX + width(main) / 2);
+  const high = Math.min(top.maxX - secondX - halfStand(second), RIGHT_WALL_X - secondX - width(second) / 2);
+  return low <= high + 1e-9;
+}
+
+/**
+ * Tudo o que está errado nos monitores da cena montada: os pés (girados com o
+ * monitor) fora do tampo, a tela além das paredes; um só, fora do lugar de
+ * sempre ou girado; com dois, o principal reto e o segundo girado em torno da
+ * quina de dentro, a `MONITOR_GAP` do principal, sem nenhuma parte cruzar a
+ * outra, o par fora do encaixe sem precisar e o marcador fora do centro.
+ */
+function placementProblems(desk: DeskModelId, scene: Scene): string[] {
+  const assembled = assembleScene(scene, MANIFEST);
+  const drawn = assembled.items.filter((item) => item.slot === "monitor");
+  const { top, monitor: socket } = DESK_ANCHORS[desk];
+  const problems: string[] = [];
+  for (const item of drawn) {
+    const stand = cornersOf(standSolid(item));
+    if (stand.some(([x, z]) => x < top.minX - 1e-9 || x > top.maxX + 1e-9 || z < top.minZ - 1e-9 || z > top.maxZ + 1e-9)) {
+      problems.push(`${item.key}: o pé sai do tampo`);
+    }
+    const panel = cornersOf(panelSolid(item));
+    if (panel.some(([x, z]) => x < ROOM.leftWallX - 1e-9 || x > RIGHT_WALL_X + 1e-9 || z < ROOM.backWallZ - 1e-9)) {
+      problems.push(`${item.key}: a tela passa da parede`);
+    }
+    // No pé, nada do monitor entra na frente do teclado e do mouse.
+    for (const part of [standSolid(item), panelSolid(item)]) {
+      if (part && overlapOnTop(part, peripheralSolid(desk))) problems.push(`${part.name} na frente do teclado e do mouse`);
+    }
+  }
+  const [main, second] = drawn;
+  if (!main) return [...problems, "sem o principal"];
+  const preferred = clampCenter(socket.position[0], sizeOf(main.body)[0], top.minX, top.maxX);
+  if (main.rotationY !== 0) problems.push("o principal girou");
+  if (!second) {
+    if (!near(main.position[0], preferred)) problems.push(`sozinho, fora do encaixe: ${main.position[0]}`);
+    return problems;
+  }
+  if (second.rotationY === 0) {
+    // Reto, como antes do giro: lado a lado, com a folga entre as bordas, na mesma altura (z).
+    if (!near(edges(second).left - edges(main).right, MONITOR_GAP) || second.position[2] !== main.position[2]) {
+      problems.push("o segundo reto fora do lado do principal");
+    }
+  } else {
+    if (second.rotationY !== -SECOND_MONITOR_TURN) problems.push(`o segundo com giro ${second.rotationY}`);
+    const [innerX, innerZ] = innerCorner(second);
+    const mainFront = Math.max(...cornersOf(panelSolid(main)).map(([, z]) => z));
+    if (!near(innerX - edges(main).right, MONITOR_GAP) || !near(innerZ, mainFront)) {
+      problems.push(`a quina de dentro do segundo em (${innerX}, ${innerZ})`);
+    }
+  }
+  const mainParts = monitorSolids(main);
+  const secondParts = monitorSolids(second);
+  for (const a of mainParts) {
+    for (const b of secondParts) {
+      if (solidsCross(a, b)) problems.push(`${a.name} atravessa ${b.name}`);
+    }
+  }
+  const [mainPanel, secondPanel] = [panelSolid(main), panelSolid(second)];
+  if (mainPanel && secondPanel && overlapOnTop(mainPanel, secondPanel)) problems.push("as telas se cruzam no plano do tampo");
+  // Fora do encaixe só se precisou: o par encosta num limite do lado para onde andou.
+  const shift = main.position[0] - preferred;
+  const standXs = drawn.flatMap((item) => cornersOf(standSolid(item)).map(([x]) => x));
+  const panelXs = drawn.flatMap((item) => cornersOf(panelSolid(item)).map(([x]) => x));
+  const atLimit =
+    shift < 0
+      ? near(Math.max(...standXs), top.maxX) || near(Math.max(...panelXs), RIGHT_WALL_X)
+      : near(Math.min(...standXs), top.minX) || near(Math.min(...panelXs), ROOM.leftWallX);
+  if (Math.abs(shift) > 1e-9 && !atLimit) problems.push(`o par andou ${shift} sem precisar`);
+  const center = (Math.min(...panelXs) + Math.max(...panelXs)) / 2;
+  if (!near(assembled.slotAnchors.monitor.position[0], center)) problems.push("o marcador fora do centro do par");
+  return problems;
+}
 
 describe("retrato", () => {
   it("o modelo gira só o painel: a largura no tampo é a altura do painel e a borda de baixo fica na mesma folga", () => {
@@ -95,7 +244,7 @@ describe("retrato", () => {
     const standing = MONITOR_PANEL.lift + 0.615;
     expect(drawn?.body).toMatchObject({
       kind: "box",
-      size: [MONITOR_PANEL.height, standing, 0.06],
+      size: [MONITOR_PANEL.height, standing, MONITOR_MODELS.monitor_27_flat.depth],
       center: [0, standing / 2, 0],
     });
   });
@@ -129,27 +278,137 @@ describe("retrato", () => {
   });
 });
 
+describe("o segundo monitor, girado para a cadeira", () => {
+  it("gira 20°, no meio da faixa de 15° a 25°", () => {
+    expect(SECOND_MONITOR_TURN).toBeCloseTo((20 * Math.PI) / 180, 12);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: um monitor só fica como antes, reto, no encaixe puxado para dentro do tampo", (desk) => {
+    for (const name of MONITOR_NAMES) {
+      for (const orientacao of ["paisagem", portraitOrNot(name)] as const) {
+        const scene = sceneOn(desk, monitor(name, orientacao));
+        expect(placementProblems(desk, scene), `${name} ${orientacao}`).toEqual([]);
+        const [only] = monitorsOf(scene);
+        if (only?.position[0] === DESK_ANCHORS[desk].monitor.position[0]) {
+          expect(assembleScene(scene, MANIFEST).slotAnchors.monitor).toBe(DESK_ANCHORS[desk].monitor);
+        }
+      }
+    }
+  });
+
+  it("a borda de fora vem para a frente: a frente da tela do segundo sobe 20° da quina de dentro para a de fora", () => {
+    const [, second] = monitorsOf(sceneOn("desk_160", monitor("m27"), monitor("m27")));
+    if (!second) throw new Error("sem o segundo");
+    const panel = panelSolid(second);
+    if (!panel) throw new Error("sem o painel");
+    // Os dois cantos da frente: os de z maior no sistema do painel, a quina de dentro primeiro.
+    const front = solidCorners(panel)
+      .filter((_, index) => index >= 2)
+      .sort(([a], [b]) => a - b);
+    const [[x0, z0] = [0, 0], [x1, z1] = [0, 0]] = front;
+    expect(Math.atan2(z1 - z0, x1 - x0)).toBeCloseTo(SECOND_MONITOR_TURN, 9);
+    expect(z1).toBeGreaterThan(z0 + 0.2);
+  });
+
+  it("na 160, o par de 27\" cabe com o principal no encaixe; na 120, anda o mínimo para o pé do segundo caber", () => {
+    const wide = monitorsOf(sceneOn("desk_160", monitor("m27"), monitor("m27")));
+    expect(wide[0]?.position[0]).toBe(DESK_ANCHORS.desk_160.monitor.position[0]);
+    const narrow = monitorsOf(sceneOn("desk_120", monitor("m27"), monitor("m27")));
+    const [, second] = narrow;
+    if (!second) throw new Error("sem o segundo");
+    expect(narrow[0]?.position[0]).toBeLessThan(DESK_ANCHORS.desk_120.monitor.position[0] - 0.1);
+    expect(Math.max(...cornersOf(standSolid(second)).map(([x]) => x))).toBeCloseTo(DESK_ANCHORS.desk_120.top.maxX, 9);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: todo par que cabia antes do giro continua cabendo (girado ou, se não dá, reto)", (desk) => {
+    for (const a of MONITOR_NAMES) {
+      for (const b of MONITOR_NAMES) {
+        for (const [first, second] of [
+          ["paisagem", "paisagem"],
+          [portraitOrNot(a), "paisagem"],
+          ["paisagem", portraitOrNot(b)],
+          [portraitOrNot(a), portraitOrNot(b)],
+        ] as const) {
+          const scene = sceneOn(desk, monitor(a, first), monitor(b, second));
+          // Cabia reto, lado a lado: os pés no tampo e as telas entre as paredes em algum x.
+          expect(monitorsOf(scene).length === 2, pairName(a, first, b, second)).toBe(fitsStraight(desk, scene));
+        }
+      }
+    }
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: todo par de planos (24\", 27\" e 32\", paisagem ou retrato) fica com o segundo girado", (desk) => {
+    const flats = ["m24", "m27", "m32"] as const;
+    for (const a of flats) {
+      for (const b of flats) {
+        for (const first of ["paisagem", "retrato"] as const) {
+          for (const second of ["paisagem", "retrato"] as const) {
+            const [, drawn] = monitorsOf(sceneOn(desk, monitor(a, first), monitor(b, second)));
+            expect(drawn?.rotationY, pairName(a, first, b, second)).toBe(-SECOND_MONITOR_TURN);
+          }
+        }
+      }
+    }
+  });
+
+  it("nas mesas fundas, o segundo só fica reto com um 49\" e um ultrawide de 34\" na 140; na 120, o grande que girado chegaria na frente do teclado fica reto", () => {
+    const straightOn = (desk: DeskModelId) =>
+      MONITOR_NAMES.flatMap((a) =>
+        MONITOR_NAMES.flatMap((b) => {
+          const [, second] = monitorsOf(sceneOn(desk, monitor(a), monitor(b)));
+          return second?.rotationY === 0 ? [pairName(a, "paisagem", b, "paisagem")] : [];
+        }),
+      );
+    expect(straightOn("desk_160")).toEqual([]);
+    expect(straightOn("desk_140")).toEqual(["m34f+m49s", "m34c+m49s"]);
+    // Dois 34" planos na 120: girado, o segundo entraria na frente do teclado e do mouse.
+    const [, second] = monitorsOf(sceneOn("desk_120", monitor("m34f"), monitor("m34f")));
+    if (!second) throw new Error("sem o segundo");
+    expect(second.rotationY).toBe(0);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: todo par, no pé, nos dois sentidos: principal no encaixe ou o mínimo fora, quina de dentro com a folga, nada cruza", (desk) => {
+    for (const a of MONITOR_NAMES) {
+      for (const b of MONITOR_NAMES) {
+        for (const [first, second] of [
+          ["paisagem", "paisagem"],
+          [portraitOrNot(a), "paisagem"],
+          ["paisagem", portraitOrNot(b)],
+          [portraitOrNot(a), portraitOrNot(b)],
+        ] as const) {
+          const scene = sceneOn(desk, monitor(a, first), monitor(b, second));
+          expect(placementProblems(desk, scene), pairName(a, first, b, second)).toEqual([]);
+        }
+      }
+    }
+  });
+});
+
 describe("dois monitores lado a lado", () => {
-  it("um 27\" em paisagem e um 24\" em retrato: o segundo à direita, com a folga, e o marcador no centro do conjunto", () => {
+  it("um 27\" em paisagem e um 24\" em retrato: o principal no encaixe, o segundo à direita, girado, com a folga na quina, e o marcador no centro do conjunto", () => {
     const scene = sceneOn("desk_140", monitor("m27"), monitor("m24", "retrato"));
     const assembled = assembleScene(scene, MANIFEST);
     const [first, second] = assembled.items.filter((item) => item.slot === "monitor");
     if (!first || !second) throw new Error("faltou monitor");
     expect(first.key).toBe("monitor-0");
     expect(second.key).toBe("monitor-1");
-    expect(edges(second).left - edges(first).right).toBeCloseTo(MONITOR_GAP, 9);
-    const center = (edges(first).left + edges(second).right) / 2;
-    expect(assembled.slotAnchors.monitor.position[0]).toBeCloseTo(center, 9);
-    expect(center).toBeCloseTo(DESK_ANCHORS.desk_140.monitor.position[0], 9);
+    expect(first.position[0]).toBe(DESK_ANCHORS.desk_140.monitor.position[0]);
+    expect(first.rotationY).toBe(0);
+    expect(second.rotationY).toBe(-SECOND_MONITOR_TURN);
+    const [innerX, innerZ] = innerCorner(second);
+    expect(innerX - edges(first).right).toBeCloseTo(MONITOR_GAP, 9);
+    expect(innerZ).toBeCloseTo(first.position[2] + MONITOR_MODELS.monitor_27_flat.front, 9);
+    const outer = Math.max(...cornersOf(panelSolid(second)).map(([x]) => x));
+    expect(assembled.slotAnchors.monitor.position[0]).toBeCloseTo((edges(first).left + outer) / 2, 9);
   });
 
-  it.each(DESK_MODEL_IDS)("%s: dois em retrato cabem, centrados no encaixe", (desk) => {
+  it.each(DESK_MODEL_IDS)("%s: dois em retrato cabem, com o principal no encaixe", (desk) => {
     const scene = sceneOn(desk, monitor("m27", "retrato"), monitor("m27", "retrato"));
     expect(monitorsFit(scene, MANIFEST)).toBe(true);
     const drawn = monitorsOf(scene);
     expect(drawn).toHaveLength(2);
-    const [first, second] = drawn.map(edges);
-    expect(((first?.left ?? 0) + (second?.right ?? 0)) / 2).toBeCloseTo(DESK_ANCHORS[desk].monitor.position[0], 9);
+    expect(drawn[0]?.position[0]).toBeCloseTo(DESK_ANCHORS[desk].monitor.position[0], 9);
+    expect(drawn.map((item) => item.rotationY)).toEqual([0, -SECOND_MONITOR_TURN]);
   });
 
   it.each(DESK_MODEL_IDS)("%s: dois 49\" não cabem; só o principal aparece, com o pé no tampo e a tela fora da parede", (desk) => {
@@ -189,29 +448,24 @@ describe("dois monitores lado a lado", () => {
     for (const a of MONITOR_NAMES) {
       for (const b of MONITOR_NAMES) {
         for (const orientacao of ["paisagem", portraitOrNot(b)] as const) {
-          const scene = sceneOn(desk, monitor(a), monitor(b, orientacao));
+          const scene = sceneOn(desk, monitor(a, portraitOrNot(a)), monitor(b, orientacao));
           const drawn = monitorsOf(scene);
           expect(drawn).toHaveLength(monitorsFit(scene, MANIFEST) ? 2 : 1);
-          const { top } = DESK_ANCHORS[desk];
-          for (const item of drawn) {
-            const half = standHalf(item.key === "monitor-0" ? a : b);
-            expect(item.position[0] - half).toBeGreaterThanOrEqual(top.minX - 1e-9);
-            expect(item.position[0] + half).toBeLessThanOrEqual(top.maxX + 1e-9);
-            expect(edges(item).left).toBeGreaterThanOrEqual(ROOM.leftWallX - 1e-9);
-          }
+          expect(placementProblems(desk, scene), pairName(a, portraitOrNot(a), b, orientacao)).toEqual([]);
         }
       }
     }
   });
 
-  it.each(DESK_MODEL_IDS)("%s: sem o manifesto (servidor), as caixas decidem e põem igual ao modelo", (desk) => {
+  it.each(DESK_MODEL_IDS)("%s: sem o manifesto (servidor), as caixas decidem e põem igual ao modelo, com o mesmo giro", (desk) => {
     for (const a of MONITOR_NAMES) {
       for (const b of MONITOR_NAMES) {
         for (const orientacao of ["paisagem", portraitOrNot(a)] as const) {
           const scene = sceneOn(desk, monitor(a, orientacao), monitor(b));
           expect(monitorsFit(scene, null)).toBe(monitorsFit(scene, MANIFEST));
-          const xs = (manifest: ModelManifest | null) => monitorsOf(scene, manifest).map((item) => item.position);
-          expect(xs(null)).toEqual(xs(MANIFEST));
+          const poses = (manifest: ModelManifest | null) =>
+            monitorsOf(scene, manifest).map((item) => [item.position, item.rotationY]);
+          expect(poses(null)).toEqual(poses(MANIFEST));
         }
       }
     }
