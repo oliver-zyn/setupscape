@@ -102,8 +102,27 @@ describe("marca, rótulos e vinheta", () => {
     expect(SHARED.get("--label-tracking")).toBe(`${CARD_LABEL_TRACKING_EM}em`);
     expect(CARD_WORDMARK.text).toBe("setupscape");
     const vignette = SHARED.get("--stage-vignette") ?? "";
-    expect(vignette).toContain(`at ${CARD_VIGNETTE.centerX * 100}% ${CARD_VIGNETTE.centerY * 100}%`);
-    expect(vignette).toContain(`transparent ${CARD_VIGNETTE.clearUntil * 100}%`);
+    expect(vignette).toContain(`farthest-corner at ${CARD_VIGNETTE.centerX * 100}% ${CARD_VIGNETTE.centerY * 100}%`);
+    expect(vignette).toContain("var(--stage-vignette-stops)");
+    expect(SHARED.get("--stage-vignette-stops")).toBe(
+      `transparent ${CARD_VIGNETTE.clearUntil * 100}%, var(--color-vignette)`,
+    );
+  });
+
+  it("o holofote do palco tem o centro e a elipse da vinheta, em frações do espaço livre", () => {
+    const fraction = (name: string) => Number(SHARED.get(name));
+    expect(fraction("--stage-vignette-center-x")).toBe(CARD_VIGNETTE.centerX);
+    expect(fraction("--stage-vignette-center-y")).toBe(CARD_VIGNETTE.centerY);
+    // A elipse do `farthest-corner` é proporcional aos lados: qualquer espaço livre dá as mesmas frações.
+    for (const [width, height] of [
+      [1000, 600],
+      [916, 690],
+      [390, 300],
+    ] as const) {
+      const { rx, ry } = vignetteEllipse(width, height);
+      expect(fraction("--stage-vignette-radius-x")).toBeCloseTo(rx / width, 4);
+      expect(fraction("--stage-vignette-radius-y")).toBeCloseTo(ry / height, 4);
+    }
   });
 
   it("a elipse da vinheta passa pelo canto mais longe, com a proporção dos lados mais perto", () => {

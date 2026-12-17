@@ -37,6 +37,7 @@ import { SceneLedStrips } from "./SceneLedStrips";
 import { SceneLighting, type LightBarLight } from "./SceneLighting";
 import { SceneStars } from "./SceneStars";
 import styles from "./SceneCanvas.module.css";
+import { StageVignette } from "./StageVignette";
 
 /**
  * Tom neutro: preserva as cores escolhidas na cena. Com o pós-processamento,
@@ -225,7 +226,7 @@ export function SceneCanvas({
         <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>
         {onReady && <ReadyProbe onReady={onReady} />}
       </Canvas>
-      <div className={styles.vignette} aria-hidden="true" data-testid="vinheta-do-palco" />
+      <StageVignette testId="vinheta-do-palco" />
     </>
   );
 }

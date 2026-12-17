@@ -1,0 +1,41 @@
+/*
+ * A vinheta do palco: escurece as bordas, como um holofote na mesa. Cobre o
+ * palco inteiro, sob o vidro do cartão, da doca e da folha também, para
+ * nunca deixar divisa. O holofote fica no espaço livre entre a interface
+ * (`--stage-inset-*`, da casca; o de cima não conta: a vinheta começa no
+ * topo da janela, sob a faixa do cabeçalho): centro e elipse em frações
+ * dele (`--stage-vignette-center-*` e `--stage-vignette-radius-*`), e fora
+ * da elipse a cor cheia. As faixas passam por propriedades registradas
+ * (`--vignette-*`, no `globals.css`): o holofote desliza no passo dos painéis.
+ */
+.vignette {
+  --vignette-left: var(--stage-inset-left, 0px);
+  --vignette-right: var(--stage-inset-right, 0px);
+  --vignette-bottom: var(--stage-inset-bottom, 0px);
+
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    calc((100% - var(--vignette-left) - var(--vignette-right)) * var(--stage-vignette-radius-x))
+      calc((100% - var(--vignette-bottom)) * var(--stage-vignette-radius-y))
+      at
+      calc(
+        var(--vignette-left) + (100% - var(--vignette-left) - var(--vignette-right)) *
+          var(--stage-vignette-center-x)
+      )
+      calc((100% - var(--vignette-bottom)) * var(--stage-vignette-center-y)),
+    var(--stage-vignette-stops)
+  );
+  pointer-events: none;
+  transition:
+    --vignette-left var(--dur-panel) var(--panel-ease, var(--ease-standard)),
+    --vignette-right var(--dur-panel) var(--panel-ease, var(--ease-standard)),
+    --vignette-bottom var(--dur-panel) var(--panel-ease, var(--ease-standard));
+}
+
+/* No alto contraste do sistema, a cena fica sem a sombra decorativa. */
+@media (forced-colors: active) {
+  .vignette {
+    display: none;
+  }
+}

@@ -23,6 +23,28 @@
   initial-value: #191a26;
 }
 
+/*
+ * As faixas cobertas do palco, como a vinheta as vê (`StageVignette`):
+ * comprimentos registrados, para o holofote deslizar no passo dos painéis.
+ */
+@property --vignette-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --vignette-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --vignette-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 :root {
   color-scheme: light;
 
@@ -254,15 +276,23 @@
   --panel-top: calc(var(--header-height) - var(--space-s));
 
   /*
-   * Fundo do palco: a vinheta escurece as bordas do espaço livre, como um
-   * holofote na mesa (por cima do canvas, sob os marcadores e os painéis), e
-   * vale também no carregamento e no /entrar. Sem imagem: só o gradiente.
+   * Fundo do palco: a vinheta escurece as bordas, como um holofote na mesa
+   * (por cima do canvas, sob os marcadores e os painéis), e vale também no
+   * carregamento e no /entrar. Sem imagem: só o gradiente.
    */
-  --stage-vignette: radial-gradient(
-    farthest-corner at 50% 45%,
-    transparent 40%,
-    var(--color-vignette)
-  );
+  --stage-vignette-stops: transparent 40%, var(--color-vignette);
+  --stage-vignette: radial-gradient(farthest-corner at 50% 45%, var(--stage-vignette-stops));
+  /*
+   * Com a interface por cima do palco, o holofote fica no espaço livre (a
+   * janela sem as faixas cobertas): o centro em frações da largura e da
+   * altura dele e a elipse da `--stage-vignette` nele (a do `farthest-corner`,
+   * que passa pelos cantos), em frações dos mesmos lados. Fora dela, a cor
+   * cheia até a borda da janela (`StageVignette`).
+   */
+  --stage-vignette-center-x: 0.5;
+  --stage-vignette-center-y: 0.45;
+  --stage-vignette-radius-x: 0.7896;
+  --stage-vignette-radius-y: 0.7106;
 
   /*
    * Apelidos da rodada 2 que as telas ainda não refeitas usam (marcadores, 404). Onde o valor antigo não tem
