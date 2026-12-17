@@ -51,13 +51,13 @@ describe("slots", () => {
     expect(MONITOR_ORIENTATIONS).toEqual(["paisagem", "retrato"]);
   });
 
-  it("agrupa os slots nos 5 grupos da interface", () => {
+  it("agrupa os slots nos 5 grupos com marcador", () => {
     expect(SLOT_GROUPS.map((group) => group.label)).toEqual([
       "PC",
       "Monitor",
-      "Teclado e mouse",
+      "Periféricos",
       "Cadeira",
-      "Extras",
+      "Decoração",
     ]);
     expect(SLOT_GROUPS.find((g) => g.id === "perifericos")?.slots).toEqual([
       "teclado",

@@ -23,6 +23,7 @@ import type {
   RadiatorSize,
   RamCount,
 } from "@/lib/pieces/interior";
+import type { EditorGroupId } from "@/lib/editor/groups";
 import type { DeskModelId } from "@/lib/scene/desks";
 import * as edit from "@/lib/scene/edit";
 import * as interior from "@/lib/scene/edit-interior";
@@ -45,20 +46,19 @@ import type {
   MonitorWallpaper,
   PcPosition,
   SceneSurface,
-  SlotGroupId,
 } from "@/lib/scene/slots";
 
 export interface SceneStoreState {
   /** A cena em edição: única fonte de verdade para renderizar e salvar. */
   scene: Scene;
-  /** Grupo de slots aberto no painel. */
-  selectedGroup: SlotGroupId | null;
+  /** Grupo do editor aberto no cartão (ou na folha, no celular). */
+  selectedGroup: EditorGroupId | null;
   /** "Ver por dentro" aberto: a câmera no interior do PC. Fecha quando o PC sai ou a cena troca. */
   interiorView: boolean;
 }
 
 export interface SceneStoreActions {
-  selectGroup(group: SlotGroupId | null): void;
+  selectGroup(group: EditorGroupId | null): void;
   /** Abre ou fecha o "Ver por dentro"; sem PC na cena, fica fechado. */
   setInteriorView(open: boolean): void;
   /** Põe a peça padrão do slot ("Adicionar"); com o slot ocupado, não muda nada. */
@@ -160,6 +160,8 @@ export interface SceneStoreActions {
   setGpuKind(kind: GpuKind): void;
   setGpuMount(montagem: GpuMount): void;
   setGpuRgb(on: boolean): void;
+  /** "Luz colorida" do gabinete: o RGB de todas as peças de dentro, aceso ou apagado. */
+  setPcLights(on: boolean): void;
   /*
    * O interior do PC (`edit-interior.ts`): o que não cabe no gabinete é
    * recusado com o motivo do painel; o padrão tira o campo.
@@ -286,6 +288,7 @@ export function createSceneStore(initialScene: Scene): SceneStoreApi {
       setGpuKind: (kind) => change((scene) => interior.setGpuKind(scene, kind)),
       setGpuMount: (montagem) => change((scene) => interior.setGpuMount(scene, montagem)),
       setGpuRgb: (on) => change((scene) => interior.setGpuRgb(scene, on)),
+      setPcLights: (on) => change((scene) => interior.setPcLights(scene, on)),
       setBoardSize: (tamanho) => change((scene) => interior.setBoardSize(scene, tamanho)),
       setBoardColor: (cor) => change((scene) => interior.setBoardColor(scene, cor)),
       setCoolerType: (tipo) => change((scene) => interior.setCoolerType(scene, tipo)),

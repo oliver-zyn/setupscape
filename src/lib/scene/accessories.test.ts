@@ -284,7 +284,7 @@ describe("acessórios: microfone com braço", () => {
     expect(notice(SPEAKERS, "lados")).not.toContain("Onde fica");
     // Quem tem outra superfície (o cacto: mesa ou prateleira) continua com a dica.
     expect(extraHiddenNotice(describeExtra(CACTUS).name, "mesa", "sem_espaco", hasPlaceChoice(CACTUS))).toContain(
-      'Escolha outro lugar em "Onde fica" ou tire outro extra.',
+      'Escolha outro lugar em "Onde fica" ou tire outra decoração.',
     );
   });
 });

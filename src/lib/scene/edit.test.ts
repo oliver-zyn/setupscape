@@ -127,7 +127,7 @@ describe("item de um slot", () => {
       scene = addSlotItem(scene, slot);
     }
     expect(expectValid(scene).itens).toEqual([
-      { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 2 } },
+      { slot: "pc", tamanho: "medio", rgb: "ambiente", placa_de_video: { ventoinhas: 2 } },
       plano(27),
       { slot: "teclado", formato: "full" },
       { slot: "mouse" },
@@ -449,7 +449,7 @@ describe("extras", () => {
       scene = addExtra(scene, { tipo: "headset" });
     }
     expect(extraTypes(expectValid(scene))).toHaveLength(12);
-    expect(() => addExtra(scene, { tipo: "luminaria" })).toThrow(/12 extras/);
+    expect(() => addExtra(scene, { tipo: "luminaria" })).toThrow(/12 decorações/);
   });
 
   it("troca a variante pelo índice e mantém a cor; a padrão tira o campo", () => {

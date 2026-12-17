@@ -98,7 +98,7 @@ test.describe("vários extras por superfície", () => {
     const place = places(page).first();
     const shelf = place.getByRole("radio", { name: "Prateleira", exact: true });
     await expect(shelf).toHaveAttribute("aria-disabled", "true");
-    await expect(place.getByText("Prateleira: Ligue a prateleira na seção Quarto.")).toBeVisible();
+    await expect(place.getByText("Prateleira: Ponha a prateleira em Decoração.")).toBeVisible();
     await expect(place.getByRole("radio", { name: "Mesa", exact: true })).toBeChecked();
   });
 });

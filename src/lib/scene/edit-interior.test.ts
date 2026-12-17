@@ -14,6 +14,7 @@ import {
   setGpuKind,
   setGpuMount,
   setGpuRgb,
+  setPcLights,
   setPsuColor,
   setPumpFace,
   setRadiatorPlace,
@@ -22,6 +23,7 @@ import {
   setRamCount,
   setRamRgb,
 } from "./edit-interior";
+import { pcLightsOn, resolveInterior } from "@/lib/pieces/interior";
 import { createEmptyScene, parseScene, type ItemOf, type Scene } from "./schema";
 
 type PcItem = ItemOf<"pc">;
@@ -256,5 +258,29 @@ describe("trocar de gabinete ajusta o interior", () => {
   it("a placa menor que o novo padrão fica; o estilo da torre média também ajusta", () => {
     const itx = setBoardSize(sceneWith({ estilo: "panoramico" }), "itx");
     expect(validPc(setCaseStyle(itx, "malha")).interior).toEqual({ placa_mae: { tamanho: "itx" } });
+  });
+});
+
+describe("luz colorida do gabinete", () => {
+  it("apaga e acende o RGB de todas as peças de dentro, com a placa de vídeo", () => {
+    const scene = sceneWith({ placa_de_video: { ventoinhas: 2 } });
+    expect(pcLightsOn(resolveInterior(validPc(scene)))).toBe(true);
+    const off = setPcLights(scene, false);
+    const pc = validPc(off);
+    expect(pc.interior).toEqual({ cooler: { rgb: false }, memoria: { rgb: false }, ventoinhas: { rgb: false } });
+    expect(pc.placa_de_video).toEqual({ ventoinhas: 2, rgb: false });
+    expect(pcLightsOn(resolveInterior(pc))).toBe(false);
+    expect(validPc(setPcLights(off, true))).toEqual(validPc(scene));
+  });
+
+  it("sem placa de vídeo, só as peças de dentro; já acesa, a mesma cena", () => {
+    const scene = sceneWith();
+    expect(setPcLights(scene, true)).toBe(scene);
+    expect(validPc(setPcLights(scene, false)).placa_de_video).toBeUndefined();
+  });
+
+  it("basta uma peça acesa para a luz contar como ligada", () => {
+    const scene = setCoolerRgb(setPcLights(sceneWith(), false), true);
+    expect(pcLightsOn(resolveInterior(validPc(scene)))).toBe(true);
   });
 });

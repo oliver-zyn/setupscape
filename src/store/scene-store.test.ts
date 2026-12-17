@@ -8,7 +8,7 @@ const at = (tamanho: 24 | 27 | 32, orientacao: "paisagem" | "retrato") =>
   ({ slot: "monitor", formato: "plano", tamanho, orientacao }) as const;
 
 /** O PC que "Adicionar" põe: a torre média com a placa de vídeo de 2 ventoinhas. */
-const NEW_PC = { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 2 } } as const;
+const NEW_PC = { slot: "pc", tamanho: "medio", rgb: "ambiente", placa_de_video: { ventoinhas: 2 } } as const;
 
 describe("store da cena", () => {
   it("começa com a cena recebida e sem grupo escolhido", () => {
@@ -50,7 +50,7 @@ describe("store da cena", () => {
       quarto: { modelo: "room_basic", cor_parede: "#101010" },
       mesa: { modelo: "desk_l", cor: "#202020" },
       itens: [
-        { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 2 }, cor: "#ffffff" },
+        { slot: "pc", tamanho: "medio", rgb: "ambiente", placa_de_video: { ventoinhas: 2 }, cor: "#ffffff" },
         at(27, "paisagem"),
         at(27, "paisagem"),
         { slot: "extra", id: "e1", tipo: "luminaria", cor: "#00ff00" },
@@ -76,6 +76,7 @@ describe("store da cena", () => {
         estilo: "vidro",
         lateral: "fechada",
         ventoinhas: 1,
+        rgb: "ambiente",
         placa_de_video: { ventoinhas: 2, cor: "#ffffff" },
       },
     ]);
@@ -84,11 +85,11 @@ describe("store da cena", () => {
     const { scene } = store.getState();
     expect(parseScene(scene)).toEqual({ ok: true, scene });
     expect(scene.itens).toEqual([
-      { slot: "pc", tamanho: "grande", lateral: "fechada", ventoinhas: 1, placa_de_video: { ventoinhas: 2, cor: "#ffffff" } },
+      { slot: "pc", tamanho: "grande", lateral: "fechada", ventoinhas: 1, rgb: "ambiente", placa_de_video: { ventoinhas: 2, cor: "#ffffff" } },
     ]);
     expect(() => store.getState().setCaseStyle("madeira")).toThrow("o estilo só existe na torre média");
     store.getState().setGpu(false);
-    expect(store.getState().scene.itens).toEqual([{ slot: "pc", tamanho: "grande", lateral: "fechada", ventoinhas: 1 }]);
+    expect(store.getState().scene.itens).toEqual([{ slot: "pc", tamanho: "grande", lateral: "fechada", ventoinhas: 1, rgb: "ambiente" }]);
     expect(() => store.getState().setGpuFans(2)).toThrow(SceneEditError);
   });
 
@@ -128,6 +129,7 @@ describe("store da cena", () => {
       {
         slot: "pc",
         tamanho: "grande",
+        rgb: "ambiente",
         placa_de_video: { ventoinhas: 1, turbina: true, montagem: "vertical" },
         interior: {
           cooler: { tipo: "water_cooler", lugar: "frente", bomba: "tela" },
@@ -217,7 +219,8 @@ describe("store da cena", () => {
     expect(parseScene(scene)).toEqual({ ok: true, scene });
     expect(scene.itens).toEqual([{ ...NEW_PC, rgb: "ambiente" }]);
     actions.setPcRgb(null);
-    expect(store.getState().scene.itens).toEqual([NEW_PC]);
+    // Sem `rgb`, o azul de sempre (o PC novo segue o quarto, com "ambiente").
+    expect(store.getState().scene.itens).toEqual([{ ...NEW_PC, rgb: undefined }]);
     expect(() => store.getState().setPcRgb("vermelho")).toThrow(SceneEditError);
   });
 
@@ -249,7 +252,7 @@ describe("store da cena", () => {
     const store = createSceneStore(createEmptyScene());
     const before = store.getState().scene;
     expect(() => store.getState().addExtra({ tipo: "luminaria" }, "prateleira")).toThrow(
-      "Ligue a prateleira na seção Quarto.",
+      "Ponha a prateleira em Decoração.",
     );
     expect(store.getState().scene).toBe(before);
   });
@@ -258,7 +261,7 @@ describe("store da cena", () => {
     const store = createSceneStore(createEmptyScene());
     const actions = store.getState();
     actions.addExtra({ tipo: "luminaria" });
-    expect(() => actions.setExtraSurface(0, "prateleira")).toThrow("Ligue a prateleira na seção Quarto.");
+    expect(() => actions.setExtraSurface(0, "prateleira")).toThrow("Ponha a prateleira em Decoração.");
     actions.setWallShelf(true);
     store.getState().setExtraSurface(0, "prateleira");
     expect(store.getState().scene.itens).toEqual([{ slot: "extra", id: "e1", tipo: "luminaria", superficie: "prateleira" }]);

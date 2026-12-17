@@ -218,7 +218,8 @@ export function extraItems(scene: Scene): ItemOf<"extra">[] {
 export function defaultItem(slot: MainSlotId): SceneItem {
   switch (slot) {
     case "pc":
-      return { slot, tamanho: "medio", placa_de_video: { ventoinhas: DEFAULT_GPU_FANS } };
+      // O PC novo acende na cor da luz do quarto; a cor própria fica em "Mais opções".
+      return { slot, tamanho: "medio", rgb: PC_RGB_FOLLOWS_ROOM, placa_de_video: { ventoinhas: DEFAULT_GPU_FANS } };
     case "monitor":
       return {
         slot,
@@ -567,7 +568,7 @@ export function addExtra(scene: Scene, extra: ExtraChoice, superficie?: SceneSur
   const rule = extraRule(choice);
   const target = checkSurface(choice, superficie ?? rule.padrao);
   if (extraItems(scene).length >= MAX_EXTRAS) {
-    throw new SceneEditError(`a cena já tem ${MAX_EXTRAS} extras: tire um antes de pôr outro`);
+    throw new SceneEditError(`a cena já tem ${MAX_EXTRAS} decorações: tire uma antes de pôr outra`);
   }
   const added: SceneItem = { slot: "extra", id: nextExtraId(scene), ...choice, ...surfaceField(rule, target) };
   return { ...scene, itens: [...scene.itens, added] };

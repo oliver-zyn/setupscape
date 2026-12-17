@@ -116,22 +116,23 @@ interface SlotGroup {
 }
 
 /**
- * Os 5 grupos do painel de escolha, na ordem em que aparecem. O marcador de
- * cada grupo aponta os `slots` dele.
+ * Os 5 grupos de peças que têm marcador na cena, na ordem da doca do editor
+ * (`EDITOR_GROUPS`, que junta a mesa e o quarto). O marcador de cada grupo
+ * aponta os `slots` dele; os extras ficam no grupo Decoração.
  */
 export const SLOT_GROUPS = [
   { id: "pc", label: "PC", slots: ["pc"] },
   { id: "monitor", label: "Monitor", slots: ["monitor"] },
-  { id: "perifericos", label: "Teclado e mouse", slots: ["teclado", "mouse"] },
+  { id: "perifericos", label: "Periféricos", slots: ["teclado", "mouse"] },
   { id: "cadeira", label: "Cadeira", slots: ["cadeira"] },
-  { id: "extras", label: "Extras", slots: ["extra"] },
+  { id: "extras", label: "Decoração", slots: ["extra"] },
 ] as const satisfies readonly SlotGroup[];
 
 export type SlotGroupId = (typeof SLOT_GROUPS)[number]["id"];
 
 /**
  * Itens opcionais que o painel do grupo mostra depois dos slots dele, mas que
- * o marcador do grupo não conta: o tapete fica no painel "Teclado e mouse".
+ * o marcador do grupo não conta: o tapete fica no grupo "Periféricos".
  */
 export const GROUP_OPTIONAL_SLOTS: Readonly<Partial<Record<SlotGroupId, readonly SlotId[]>>> = {
   perifericos: ["tapete"],

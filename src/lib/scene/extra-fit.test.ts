@@ -147,7 +147,7 @@ describe("trocar a variante de um extra", () => {
     const noShelf: Scene = { ...createEmptyScene(), itens: [smallPlant] };
     expect(extraVariantFit(noShelf, 0, "pendente", null)).toEqual({
       scene: null,
-      blocked: "Ligue a prateleira na seção Quarto.",
+      blocked: "Ponha a prateleira em Decoração.",
     });
     expect(() => setExtraVariantWhereItFits(noShelf, 0, "pendente", null)).toThrow(SceneEditError);
 
