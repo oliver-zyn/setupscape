@@ -1,14 +1,16 @@
 import { defineConfig } from "@playwright/test";
 
-/** Porta do servidor de desenvolvimento dos testes (E2E_PORT, padrão 3210). */
-const PORT = Number(process.env.E2E_PORT ?? 3210);
-const BASE_URL = `http://localhost:${PORT}`;
+/** Porta do servidor dos testes (E2E_PORT, padrão 3210). */
+export const PORT = Number(process.env.E2E_PORT ?? 3210);
+export const BASE_URL = `http://localhost:${PORT}`;
 
 /**
  * Testes de ponta a ponta (pasta `e2e/`), só no Chromium: um projeto de
  * computador e um de celular com toque. Se o servidor da porta já estiver de
  * pé, ele é reaproveitado e nunca é encerrado pelos testes. Antes dos testes,
- * o global-setup grava as vitrines que faltam (npm run seed:vitrines).
+ * o global-setup grava as vitrines que faltam (npm run seed:vitrines). Aqui o
+ * servidor é o `next dev`; `playwright.prod.config.ts` (npm run test:e2e:prod)
+ * roda os mesmos testes contra o build de produção.
  */
 export default defineConfig({
   testDir: "e2e",

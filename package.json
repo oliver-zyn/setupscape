@@ -13,6 +13,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:prod": "playwright test -c playwright.prod.config.ts",
     "limpar:expirados": "tsx --tsconfig scripts/tsconfig.server.json scripts/cleanup-expired.ts",
     "seed:vitrines": "tsx --tsconfig scripts/tsconfig.server.json scripts/seed-vitrines.ts"
   },
