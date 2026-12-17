@@ -152,11 +152,11 @@ function pairAllowed(bodies: readonly MonitorBody[]): boolean {
  * girado para a cadeira em torno da quina de dentro (`setPoses`). Se assim um
  * pé sai do tampo ou uma tela passa das paredes, o conjunto anda junto o
  * mínimo para caber. O par que girado não cabe (um pé fora do tampo, uma
- * tela além da parede ou na frente do teclado e do mouse: os grandes na
- * desk_120) ou que o braço pedido só alcança reto (dois 38" no duplo) fica
- * com o segundo reto, lado a lado, como antes do giro; se nem assim cabe
- * (dois 49"), só o principal aparece. Ultrawide ou curvo em retrato (cena
- * vinda de fora) fica em paisagem.
+ * tela além da parede, da borda da frente do tampo ou na frente do teclado e
+ * do mouse: os grandes na desk_120) ou que o braço pedido só alcança reto
+ * (dois 38" no duplo) fica com o segundo reto, lado a lado, como antes do
+ * giro; se nem assim cabe (dois 49"), só o principal aparece. Ultrawide ou
+ * curvo em retrato (cena vinda de fora) fica em paisagem.
  */
 export function assembleMonitors(
   scene: Scene,
@@ -316,8 +316,10 @@ function panelCorners(pose: SetPose): TopPoint[] {
  * teclado completo (o mais largo e o mais fundo) à direita do mouse no
  * encaixe dele, da traseira dos dois até a borda da frente da mesa. Vale com
  * qualquer teclado, ou sem ele, para os monitores não mudarem com o teclado.
- * Girado, o segundo traz a borda de fora (e o pé) para a frente: nenhuma
- * parte dele entra aqui.
+ * No lugar do conjunto (`placeSet`), nenhuma parte dos monitores entra aqui
+ * (girado, o segundo traz a borda de fora e o pé para a frente). No braço, o
+ * avanço dele (`withArm`) pode levar uma tela por cima desta faixa, no ar,
+ * sem tocar o teclado nem o mouse.
  */
 export function peripheralZone({ keyboard, mouse, top }: MonitorAnchors): TopRect {
   const [keyboardWidth, , keyboardDepth] = boxSizeOf("keyboard");
@@ -363,8 +365,8 @@ function preferredCenter(main: MonitorBody, { monitor, top }: MonitorAnchors): n
  * `turn`; se assim um pé sai do tampo ou uma tela passa das paredes, o
  * conjunto anda junto em x o mínimo para caber, com o principal o mais perto
  * possível do encaixe. `null` se não há lugar assim, se um pé sai do tampo
- * pela frente ou por trás, ou se um pé ou uma tela entra na frente do
- * teclado e do mouse (`peripheralZone`).
+ * pela frente ou por trás, se uma tela passa da borda da frente dele, ou se
+ * um pé ou uma tela entra na frente do teclado e do mouse (`peripheralZone`).
  */
 function placeSet(
   bodies: readonly MonitorBody[],
@@ -380,7 +382,7 @@ function placeSet(
   const panels = set.flatMap(panelCorners);
   const outOfDepth =
     stands.some(([, dz]) => z + dz < top.minZ - EPSILON || z + dz > top.maxZ + EPSILON) ||
-    panels.some(([, dz]) => z + dz < ROOM.backWallZ - EPSILON);
+    panels.some(([, dz]) => z + dz < ROOM.backWallZ - EPSILON || z + dz > top.maxZ + EPSILON);
   if (outOfDepth) {
     return null;
   }
@@ -465,8 +467,11 @@ interface ArmMount {
  * ou onde os punhos ficam à mesma distância dele (`doublePoles`). Cada
  * monitor fica no mesmo x e na mesma altura de antes, com a placa VESA do
  * braço no ponto VESA dele (girada com ele); se o cotovelo bateria na parede
- * ou na traseira dos monitores, os monitores no braço avançam o mínimo.
- * Sem pose possível (um par largo demais para o alcance), ficam no pé.
+ * ou na traseira dos monitores, os monitores no braço avançam o mínimo. Ao
+ * avançar, uma tela pode passar por cima da frente do teclado e do mouse, no
+ * ar, mas não da borda da frente do tampo. Sem pose possível (um par largo
+ * demais para o alcance, ou que só caberia com a tela além da frente), ficam
+ * no pé.
  */
 function withArm(
   set: Omit<AssembledMonitors, "arm" | "armKind" | "onArm" | "armArea">,
@@ -558,6 +563,10 @@ function planArmMount(
   for (let step = 0; step <= ARM_MAX_SHIFT_STEPS; step += 1) {
     const shift = step * ARM_SHIFT_STEP;
     const forward = (body: MonitorBody) => (body.armed ? shift : 0);
+    // Avançar mais só leva a tela mais para a frente: passou da borda da frente do tampo, não há pose.
+    if (armed.some(({ item, body }) => frontOf(item, body) + shift > top.maxZ + EPSILON)) {
+      return null;
+    }
     // No mundo: o ponto VESA de cada monitor (girado com ele) e o punho, `headReach` atrás da placa.
     const vesaOf = ({ item, body }: (typeof drawn)[number]): Vec3 => {
       const [x, y, z] = item.position;
@@ -597,6 +606,11 @@ function planArmMount(
     }
   }
   return null;
+}
+
+/** O z da frente da tela do monitor no lugar, girada com ele (a quina de fora, no segundo). */
+function frontOf({ position: [x, , z], rotationY }: AssembledItem, body: MonitorBody): number {
+  return Math.max(...panelCorners({ entry: body, offset: [x, z], rotationY }).map(([, pz]) => pz));
 }
 
 /** O braço na cena: o modelo posado ou, sem ele, a caixa do poste na cor da categoria. */

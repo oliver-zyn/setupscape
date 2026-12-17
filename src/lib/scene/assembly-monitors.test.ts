@@ -159,7 +159,8 @@ function fitsStraight(desk: DeskModelId, scene: Scene): boolean {
 
 /**
  * Tudo o que está errado nos monitores da cena montada: os pés (girados com o
- * monitor) fora do tampo, a tela além das paredes; um só, fora do lugar de
+ * monitor) fora do tampo, a tela além das paredes ou da borda da frente do
+ * tampo; um só, fora do lugar de
  * sempre ou girado; com dois, o principal reto e o segundo girado em torno da
  * quina de dentro, a `MONITOR_GAP` do principal, sem nenhuma parte cruzar a
  * outra, o par fora do encaixe sem precisar e o marcador fora do centro.
@@ -177,6 +178,9 @@ function placementProblems(desk: DeskModelId, scene: Scene): string[] {
     const panel = cornersOf(panelSolid(item));
     if (panel.some(([x, z]) => x < ROOM.leftWallX - 1e-9 || x > RIGHT_WALL_X + 1e-9 || z < ROOM.backWallZ - 1e-9)) {
       problems.push(`${item.key}: a tela passa da parede`);
+    }
+    if (panel.some(([, z]) => z > top.maxZ + 1e-9)) {
+      problems.push(`${item.key}: a tela passa da frente do tampo`);
     }
     // No pé, nada do monitor entra na frente do teclado e do mouse.
     for (const part of [standSolid(item), panelSolid(item)]) {
@@ -351,7 +355,7 @@ describe("o segundo monitor, girado para a cadeira", () => {
     }
   });
 
-  it("nas mesas fundas, o segundo só fica reto com um 49\" e um ultrawide de 34\" na 140; na 120, o grande que girado chegaria na frente do teclado fica reto", () => {
+  it("nas mesas fundas, o segundo só fica reto com um 49\" e um ultrawide de 34\" na 140, ou com o 38\" ao lado do 49\" na 160 (girado, passaria da frente do tampo); na 120, o grande que girado chegaria na frente do teclado fica reto", () => {
     const straightOn = (desk: DeskModelId) =>
       MONITOR_NAMES.flatMap((a) =>
         MONITOR_NAMES.flatMap((b) => {
@@ -359,7 +363,7 @@ describe("o segundo monitor, girado para a cadeira", () => {
           return second?.rotationY === 0 ? [pairName(a, "paisagem", b, "paisagem")] : [];
         }),
       );
-    expect(straightOn("desk_160")).toEqual([]);
+    expect(straightOn("desk_160")).toEqual(["m49s+m38c"]);
     expect(straightOn("desk_140")).toEqual(["m34f+m49s", "m34c+m49s"]);
     // Dois 34" planos na 120: girado, o segundo entraria na frente do teclado e do mouse.
     const [, second] = monitorsOf(sceneOn("desk_120", monitor("m34f"), monitor("m34f")));

@@ -398,7 +398,7 @@ describe("todo par no braço duplo, em todas as mesas", () => {
   const beyondReach = (a: MonitorName, b: MonitorName) =>
     [a, b].includes("m49s") && [a, b].some((name) => name === "m34f" || name === "m34c" || name === "m38c");
 
-  it.each(DESK_MODEL_IDS)("%s: o duplo segura todo par que cabe (placa no VESA, virada como o monitor, cotovelos atrás) e nada cruza o teclado nem o mouse", (desk) => {
+  it.each(DESK_MODEL_IDS)("%s: o duplo segura todo par que cabe (placa no VESA, virada como o monitor, cotovelos atrás), nenhuma tela passa da frente do tampo e nada cruza o teclado nem o mouse", (desk) => {
     for (const a of names) {
       for (const b of names) {
         for (const second of ["paisagem", MONITORS[b].formato === "plano" ? "retrato" : "paisagem"] as const) {
@@ -411,9 +411,12 @@ describe("todo par no braço duplo, em todas as mesas", () => {
           }
           const assembled = expectArmMounted(scene, "monitor_arm_double");
           const peripherals = assembled.items.filter((item) => item.slot === "teclado" || item.slot === "mouse");
+          const front = mainTopRect(DESK_LAYOUTS[desk]).maxZ;
           for (const item of monitorsOf(assembled)) {
             const panel = panelSolid(item);
             if (!panel) throw new Error("sem o painel");
+            const panelFront = Math.max(...solidCorners(panel).map(([, z]) => z));
+            expect(panelFront, `${label}: ${item.key} passa da frente do tampo`).toBeLessThanOrEqual(front + 1e-9);
             for (const peripheral of peripherals) {
               expect(solidsCross(panel, boxSolid(peripheral)), `${label}: ${item.key} × ${peripheral.key}`).toBe(false);
             }
