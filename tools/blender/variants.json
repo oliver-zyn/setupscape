@@ -1,15 +1,32 @@
 {
   "variants": {
+    "aio_pump": "cooler_tower",
+    "aio_rad_120": "aio_rad_240",
+    "aio_rad_360": "aio_rad_240",
+    "cable_pcie": "cable_24pin",
+    "cable_pcie_angled": "cable_24pin",
+    "cable_pcie_vertical": "cable_24pin",
     "case_compact": "pc_case_mid",
     "case_full": "pc_case_mid",
     "case_mid_glass": "pc_case_mid",
     "case_mid_mesh": "pc_case_mid",
     "case_mini": "pc_case_mid",
     "case_panoramic": "pc_case_mid",
+    "cooler_low": "cooler_tower",
+    "cooler_tower_dual": "cooler_tower",
+    "fan_120_rgb": "fan_120",
+    "fan_140": "fan_120",
+    "fan_140_rgb": "fan_120",
+    "gpu_1fan": "gpu_2fan",
+    "gpu_blower": "gpu_2fan",
+    "mb_itx": "mb_atx",
+    "mb_matx": "mb_atx",
     "monitor_27_curved": "monitor_27_flat",
     "monitor_arm_double": "monitor_arm_single",
     "monitor_superwide_curved": "monitor_27_flat",
     "monitor_ultrawide_curved": "monitor_27_flat",
-    "monitor_ultrawide_flat": "monitor_27_flat"
+    "monitor_ultrawide_flat": "monitor_27_flat",
+    "psu_sfx": "psu_atx",
+    "ram_stick_rgb": "ram_stick"
   }
 }

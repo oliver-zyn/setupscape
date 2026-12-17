@@ -97,7 +97,13 @@ def build_case(scene: bpy.types.Scene, case_id: str, tag: str = "") -> list[bpy.
 
 
 def build_gpu(scene: bpy.types.Scene, name: str, fans: int, slots: float, length: float = GPU_LENGTH) -> list[bpy.types.Object]:
-    return GPU["build"](scene, model_id=name, fans=fans, slots=slots, length=length)
+    """Monta a GPU; os encaixes dela (socket_pcie, socket_power) viram <name>_socket_*, para
+    caber mais de uma na cena."""
+    objects = GPU["build"](scene, model_id=name, fans=fans, slots=slots, length=length)
+    for obj in objects:
+        if obj.name.startswith("socket_"):
+            obj.name = f"{name}_{obj.name}"
+    return objects
 
 
 def socket_of(objects: Sequence[bpy.types.Object]) -> Vector:
@@ -242,7 +248,9 @@ def render(night: bool) -> str:
         objects += case + gpu
         hide += [f"{tag}_{name}" for name in ("part_side_panel", *hidden)]
     scene.view_layers[0].update()
-    shown = [obj for obj in objects if obj.name not in hide]
+    # O interior simplificado (<id>_lod_interior) fica dentro do corpo: fora do enquadramento,
+    # que faz a média dos cantos de cada objeto (com ele, a câmera andaria sem nada mudar).
+    shown = [obj for obj in objects if obj.name not in hide and not obj.name.endswith("_lod_interior")]
     name = NIGHT_ID if night else SET_ID
     return sk.render_preview(
         name, objects, scene, RESOLUTION, hide=hide, sun_from=PILOT["SUN_FROM"], camera_at=framing(shown), night=night
