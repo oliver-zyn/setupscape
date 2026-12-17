@@ -36,10 +36,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     savedHere,
     savedInAccount: false,
   });
-  const savedInAccount =
-    mayOpen && user !== null
-      ? (await getSetupRepository().listByOwner(user.id, { limite: 1 })).total > 0
-      : false;
+  const savedInAccount = mayOpen && user !== null ? await hasSavedSetups(user.id) : false;
 
   return (
     <SceneWorkspace
@@ -53,4 +50,17 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       galleryOnArrival={mayOpen && !savedInAccount}
     />
   );
+}
+
+/**
+ * Se a conta já tem algum setup salvo: só decide se a galeria abre sozinha.
+ * Uma falha do repositório não derruba o editor; na dúvida, a galeria não abre.
+ */
+async function hasSavedSetups(ownerId: string): Promise<boolean> {
+  try {
+    return (await getSetupRepository().listByOwner(ownerId, { limite: 1 })).total > 0;
+  } catch (error) {
+    console.error("[setups] não deu para ver os setups da conta; a galeria não abre sozinha", error);
+    return true;
+  }
 }
