@@ -30,9 +30,18 @@ const aroundZ: Turn = ([x, y, z], angle) => {
 /**
  * O ponto girado pelo Euler. Na ordem "XYZ" do three.js, a matriz é
  * Rx · Ry · Rz: o ponto gira primeiro em Z, depois em Y e por fim em X. Na
- * "ZYX", o contrário.
+ * "ZYX", o contrário. Uma ordem nova no `EulerTuple` precisa de um caso aqui
+ * (o `never` reprova no typecheck).
  */
 export function rotateByEuler(point: Vec3, [x, y, z, order]: EulerTuple): Vec3 {
-  if (order === "XYZ") return aroundX(aroundY(aroundZ(point, z), y), x);
-  return aroundZ(aroundY(aroundX(point, x), y), z);
+  switch (order) {
+    case "XYZ":
+      return aroundX(aroundY(aroundZ(point, z), y), x);
+    case "ZYX":
+      return aroundZ(aroundY(aroundX(point, x), y), z);
+    default: {
+      const unknown: never = order;
+      throw new Error(`ordem de Euler sem giro: ${String(unknown)}`);
+    }
+  }
 }
