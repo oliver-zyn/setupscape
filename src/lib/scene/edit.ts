@@ -576,10 +576,19 @@ export function addExtra(scene: Scene, extra: ExtraChoice, superficie?: SceneSur
  * `id` é a chave estável do extra; os sem id ficam com a chave antiga).
  */
 export function nextExtraId(scene: Scene): string {
-  const used = extraItems(scene).map((extra) => /^e(\d+)$/.exec(extra.id ?? "")?.[1]);
+  const ids = new Set(extraItems(scene).map((extra) => extra.id));
+  const used = [...ids].map((id) => /^e(\d+)$/.exec(id ?? "")?.[1]);
   const highest = used.reduce((max, digits) => (digits === undefined ? max : Math.max(max, Number(digits))), 0);
-  return `e${highest + 1}`;
+  const next = `e${highest + 1}`;
+  if (Number.isSafeInteger(highest + 1) && next.length <= MAX_EXTRA_ID_LENGTH) return next;
+  // Um id importado no limite: o menor `eN` livre (são no máximo 12 extras).
+  let n = 1;
+  while (ids.has(`e${n}`)) n++;
+  return `e${n}`;
 }
+
+/** O `id` do extra tem até 16 caracteres (o schema). */
+const MAX_EXTRA_ID_LENGTH = 16;
 
 /** Tira o extra na posição `index` da lista de extras; fora da lista, não muda nada. */
 export function removeExtra(scene: Scene, index: number): Scene {

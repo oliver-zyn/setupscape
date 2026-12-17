@@ -424,6 +424,15 @@ describe("extras", () => {
     expect(expectValid(setExtraSurface(added, 3, "mesa")).itens[3]).toMatchObject({ id: "e8" });
   });
 
+  it("com um id importado no limite de 16, o novo fica com o menor eN livre e a cena continua válida", () => {
+    const scene = sceneWith([
+      { slot: "extra", id: "e999999999999999", tipo: "planta" },
+      { slot: "extra", id: "e1", tipo: "poster" },
+    ]);
+    expect(nextExtraId(scene)).toBe("e2");
+    expect(expectValid(addExtra(scene, { tipo: "luminaria" })).itens[2]).toMatchObject({ id: "e2" });
+  });
+
   it("recusa superfície que o extra não aceita, tipo desconhecido e variante de outro tipo", () => {
     const scene = frozen(createEmptyScene());
     expect(() => addExtra(scene, { tipo: "poster" }, "mesa")).toThrow(SceneEditError);
