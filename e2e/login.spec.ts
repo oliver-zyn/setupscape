@@ -107,8 +107,8 @@ async function openLoginDialog(page: Page): Promise<Locator> {
   return dialog;
 }
 
-/** Abre o link do e-mail, confirma só com "Entrar" e espera voltar para `returnTo`. */
-async function confirmAndReturn(page: Page, confirmPath: string, email: string, returnTo: string) {
+/** Abre o link do e-mail e confirma só com "Entrar", sem pergunta; espera voltar para `returnTo`. */
+async function confirmOnly(page: Page, confirmPath: string, email: string, returnTo: string) {
   await page.goto(confirmPath);
   await expect(page.getByRole("heading", { name: "Confirmar acesso", level: 1 })).toBeVisible();
   const main = page.getByRole("main");
@@ -117,10 +117,23 @@ async function confirmAndReturn(page: Page, confirmPath: string, email: string, 
   await expect(main.getByRole("button", { name: "Só entrar" })).toHaveCount(0);
   await main.getByRole("button", { name: "Entrar", exact: true }).click();
   await page.waitForURL((url) => `${url.pathname}${url.search}` === returnTo);
+}
+
+/** `confirmOnly` e, de volta, a conta no cabeçalho: "Sair" e o e-mail no lugar do "Entrar". */
+async function confirmAndReturn(page: Page, confirmPath: string, email: string, returnTo: string) {
+  await confirmOnly(page, confirmPath, email, returnTo);
   const account = accountNav(page);
   await expect(account.getByRole("button", { name: "Sair" })).toBeVisible();
   await expect(account).toContainText(email);
   await expect(account.getByRole("link", { name: "Entrar" })).toHaveCount(0);
+}
+
+/** O menu "Ajustes" do editor, aberto; no celular, a conta mora nele. */
+async function openSettings(page: Page): Promise<Locator> {
+  await page.getByRole("button", { name: "Ajustes", exact: true }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  return menu;
 }
 
 test.describe("login sem JavaScript, pela rota /entrar", () => {
@@ -141,7 +154,11 @@ test.describe("login sem JavaScript, pela rota /entrar", () => {
 });
 
 test.describe("login pelo diálogo do cabeçalho", () => {
-  test("no editor: abre por cima sem navegar, prende o foco, fecha com Esc e com o véu, e volta para o editor", async ({ page }) => {
+  test("no editor: abre por cima sem navegar, prende o foco, fecha com Esc e com o véu, e volta para o editor", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, "no celular, a conta do editor fica no menu Ajustes");
     test.setTimeout(150_000);
     await page.goto("/?base=Vitrine001");
     const href = await loginLink(page).getAttribute("href");
@@ -191,6 +208,28 @@ test.describe("login pelo diálogo do cabeçalho", () => {
     await expect(loginLink(page)).toBeFocused();
 
     await confirmAndReturn(page, confirmPath, email, "/?base=Vitrine001");
+  });
+
+  test("no editor do celular: \"Entrar\" fica em Ajustes, leva a /entrar com o retorno e, de volta, Ajustes traz \"Sair da conta\"", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "no computador, a conta fica no cabeçalho");
+    test.setTimeout(150_000);
+    await page.goto("/?base=Vitrine001");
+    // O cabeçalho de 390 px não tem lugar para a conta.
+    await expect(loginLink(page)).toBeHidden();
+    let menu = await openSettings(page);
+    await menu.getByRole("menuitem", { name: "Entrar", exact: true }).click();
+    await page.waitForURL((url) => url.pathname === "/entrar");
+    expect(new URL(page.url()).searchParams.get("voltar")).toBe("/?base=Vitrine001");
+
+    const email = uniqueEmail("cel");
+    const confirmPath = await requestMagicLink(page.getByRole("region", { name: LOGIN_TITLE }), email);
+    await confirmOnly(page, confirmPath, email, "/?base=Vitrine001");
+    menu = await openSettings(page);
+    await expect(menu.getByRole("menuitem", { name: "Sair da conta", exact: true })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Entrar", exact: true })).toHaveCount(0);
   });
 
   test("no link do setup: pede o link pelo diálogo e volta para o setup", async ({ page }) => {

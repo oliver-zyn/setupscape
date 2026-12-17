@@ -140,15 +140,17 @@ test.describe("painel \"Peças do setup\"", () => {
     await expect(page.getByRole("button", { name: "Esconder painéis" })).toBeVisible();
   });
 
-  test("a escolha fica no cookie do editor: escondido, a página já abre assim", async ({ page, isMobile }) => {
+  test("a escolha vale só nesta visita: recarregada, a página volta com o painel à mostra", async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(isMobile, "no celular, o painel é a gaveta");
     await page.goto("/s/Vitrine002");
     await page.getByRole("button", { name: "Esconder painéis" }).click();
     await expect(setupPartsPanel(page)).toBeHidden();
-    await page.reload();
     await expect(page.getByRole("button", { name: "Mostrar painéis" })).toBeVisible();
-    await expect(setupPartsPanel(page)).toBeHidden();
-    await page.getByRole("button", { name: "Mostrar painéis" }).click();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Esconder painéis" })).toHaveAttribute("aria-expanded", "true");
     await expect(setupPartsPanel(page)).toBeVisible();
   });
 
