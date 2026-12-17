@@ -1,23 +1,30 @@
 import type { Ref } from "react";
-import { LightingSetting, ViewSetting } from "@/components/panel/SceneSettings";
 import type { CameraViewId } from "@/components/scene/camera";
+import type { LightingMode } from "@/lib/scene/lighting";
+import { LightingSetting, ViewSetting } from "./SceneSettings";
 import styles from "./HeaderSceneControls.module.css";
 
 interface HeaderSceneControlsProps {
   view: CameraViewId;
   onViewChange: (view: CameraViewId) => void;
+  lighting: LightingMode;
+  onLightingChange: (lighting: LightingMode) => void;
   ref?: Ref<HTMLDivElement>;
 }
 
 /**
- * Vista e luz no cabeçalho, à direita e antes do tema: a cena fica limpa e
- * os dois controles continuam a um clique (e nos atalhos `V` e `L`). No
- * editor, só com os painéis escondidos (com eles à mostra, estão no painel
- * da cena); na página do setup, sempre. A qualidade fica só no painel. No
- * celular não aparecem: lá vão para a gaveta, que o cabeçalho de 390 px não
- * tem lugar.
+ * Vista e luz no cabeçalho da página do setup, à direita e antes do tema: a
+ * cena fica limpa e os dois controles continuam a um clique (e nos atalhos
+ * `V` e `L`). No celular não aparecem: lá vão para a gaveta, que o
+ * cabeçalho de 390 px não tem lugar.
  */
-export function HeaderSceneControls({ view, onViewChange, ref }: HeaderSceneControlsProps) {
+export function HeaderSceneControls({
+  view,
+  onViewChange,
+  lighting,
+  onLightingChange,
+  ref,
+}: HeaderSceneControlsProps) {
   return (
     <div ref={ref} className={styles.controls}>
       <ViewSetting
@@ -26,7 +33,7 @@ export function HeaderSceneControls({ view, onViewChange, ref }: HeaderSceneCont
         value={view}
         onChange={onViewChange}
       />
-      <LightingSetting layout="fit" legendClassName="visually-hidden" />
+      <LightingSetting layout="fit" legendClassName="visually-hidden" value={lighting} onChange={onLightingChange} />
     </div>
   );
 }

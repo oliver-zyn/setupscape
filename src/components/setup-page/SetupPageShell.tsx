@@ -9,20 +9,21 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { LightingSetting, QualitySetting, ViewSetting } from "@/components/panel/SceneSettings";
 import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "@/components/scene/camera";
 import { useMediaQuery } from "@/components/scene/marker-hooks";
-import { useQualityMotion } from "@/components/scene/useViewPreferences";
+import { useLightingPreference, useQualityMotion } from "@/components/scene/useViewPreferences";
 import { SharedSetupScene, type SharedSetupSceneData } from "@/components/share/SharedSetupScene";
 import { HeaderSceneControls } from "@/components/shell/HeaderSceneControls";
+import { LightingSetting, ViewSetting } from "@/components/shell/SceneSettings";
 import { PanelsToggle } from "@/components/shell/PanelsToggle";
 import { useChromeSizes, type ChromeElements } from "@/components/shell/useChromeSizes";
 import { useShellShortcuts } from "@/components/shell/useShellShortcuts";
 import { HeaderBar } from "@/components/ui/HeaderBar";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import type { LightingMode } from "@/lib/scene/lighting";
+import { sceneLighting } from "@/lib/scene/scene-light";
 import { MEDIA } from "@/lib/ui/breakpoints";
 import { readMotionTiming, type MotionTiming } from "@/lib/ui/motion-tokens";
-import { panelsCookie, panelsStateOf, type PanelsState } from "@/lib/ui/panels";
 import { stageInsets, type StageFrame } from "@/lib/ui/stage-insets";
 import { headingSize } from "./heading-size";
 import styles from "./SetupPageShell.module.css";
@@ -34,8 +35,6 @@ export const SETUP_PANEL_TITLE = "Peças do setup";
 export const SETUP_DRAWER_HANDLE = "Peças";
 
 interface SetupPageShellProps {
-  /** Preferência do painel no computador, lida do cookie no servidor (a mesma do editor). */
-  initialPanels: PanelsState;
   /** Entrar ou a conta, renderizada no servidor. */
   account: ReactNode;
   /** Título do setup, ou "Setup compartilhado". */
@@ -56,18 +55,16 @@ interface SetupPageShellProps {
  * janela inteira e a interface fica por cima, nas bordas. Em cima, o aviso
  * e o título grande, com as ações ao lado. Nada fica por cima da cena.
  *
- * No computador, vista e luz ficam no cabeçalho, sempre à mostra, no mesmo
- * controle do editor; à esquerda, o painel "Peças do setup", com a
- * qualidade presa à base, que o botão de menu (ou `\`) mostra e esconde,
- * com a preferência no mesmo cookie do editor. No celular, o painel é uma
- * gaveta inferior com a alça "Peças", que sempre começa recolhida (estado
- * só desta visita, separado do editor); vista, luz e qualidade ficam no fim
- * dela, porque o cabeçalho de 390 px não tem lugar. `V` e `L` alternam vista
- * e luz em qualquer estado. A câmera recentra o setup no espaço livre,
- * medido do DOM, no mesmo passo do painel.
+ * No computador, vista e luz ficam no cabeçalho, sempre à mostra; à
+ * esquerda, o painel "Peças do setup", que o botão de menu (ou `\`) mostra
+ * e esconde. No celular, o painel é uma gaveta inferior com a alça "Peças",
+ * que sempre começa recolhida; vista e luz ficam no fim dela, porque o
+ * cabeçalho de 390 px não tem lugar. Painel e gaveta valem só nesta visita.
+ * A luz abre na do setup (`luz`), ou na preferência de quem olha se o setup
+ * não diz. `V` e `L` alternam vista e luz em qualquer estado. A câmera
+ * recentra o setup no espaço livre, medido do DOM, no mesmo passo do painel.
  */
 export function SetupPageShell({
-  initialPanels,
   account,
   heading,
   notice,
@@ -77,9 +74,14 @@ export function SetupPageShell({
   scene,
 }: SetupPageShellProps) {
   const drawerMode = useMediaQuery(MEDIA.drawer);
-  const [panelsOpen, setPanelsOpen] = useState(initialPanels === "abertos");
+  // O painel começa à mostra e a escolha vale só nesta visita.
+  const [panelsOpen, setPanelsOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [view, setView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
+  // Abre na luz do setup (ou na preferência, se o setup não diz); trocar vale só nesta visita.
+  const preference = useLightingPreference();
+  const [chosenLighting, setLighting] = useState<LightingMode | null>(null);
+  const lighting = chosenLighting ?? sceneLighting(scene.scene, preference);
   // Na Baixa, nada anima: o painel, a gaveta e a câmera trocam direto.
   useQualityMotion();
   const [motion, setMotion] = useState<MotionTiming | null>(null);
@@ -114,16 +116,13 @@ export function SetupPageShell({
   );
   const frame = useMemo<StageFrame>(() => ({ insets, motion }), [insets, motion]);
 
-  /** O painel do computador, com a escolha guardada no cookie do editor. */
+  /** O painel do computador. */
   function setPanels(open: boolean) {
     if (!open) {
       returnFocus(panelRef, toggleRef);
     }
     setMotion(panelMotion(open));
     setPanelsOpen(open);
-    document.cookie = panelsCookie(panelsStateOf(open), {
-      secure: window.location.protocol === "https:",
-    });
   }
 
   /** A gaveta do celular: só nesta visita, sem cookie. Recolhida, o cabeçalho dela fica à mostra. */
@@ -143,7 +142,13 @@ export function SetupPageShell({
     }
   }
 
-  const announcement = useShellShortcuts({ onTogglePanels: toggle, view, onViewChange: setView });
+  const announcement = useShellShortcuts({
+    onBackslash: toggle,
+    view,
+    onViewChange: setView,
+    lighting,
+    onLightingChange: setLighting,
+  });
 
   const bandStyle = { "--band-height": `${sizes.notice}px` } as CSSProperties;
 
@@ -151,7 +156,7 @@ export function SetupPageShell({
     <div
       className={styles.shell}
       style={bandStyle}
-      data-panels={panelsStateOf(panelsOpen)}
+      data-panels={panelsOpen ? "abertos" : "escondidos"}
       data-drawer={drawerOpen ? "aberta" : "recolhida"}
     >
       <HeaderBar
@@ -166,7 +171,12 @@ export function SetupPageShell({
           />
         }
       >
-        <HeaderSceneControls view={view} onViewChange={setView} />
+        <HeaderSceneControls
+          view={view}
+          onViewChange={setView}
+          lighting={lighting}
+          onLightingChange={setLighting}
+        />
         <ThemeToggle />
         {account}
       </HeaderBar>
@@ -183,7 +193,7 @@ export function SetupPageShell({
             <div className={styles.actions}>{actions}</div>
           </div>
         </div>
-        <SharedSetupScene {...scene} view={view} frame={frame} framed={framed} />
+        <SharedSetupScene {...scene} view={view} frame={frame} framed={framed} lighting={lighting} />
         <aside
           ref={panelRef}
           id={panelId}
@@ -211,13 +221,10 @@ export function SetupPageShell({
           </div>
           <div ref={panelContent} id={contentId} className={styles.panelContent}>
             <div className={styles.panelBody}>{panel}</div>
-            <div className={styles.settings}>
-              {/* No computador, vista e luz moram no cabeçalho. */}
-              <div className={styles.drawerSettings}>
-                <ViewSetting legendClassName={styles.label} value={view} onChange={setView} />
-                <LightingSetting legendClassName={styles.label} />
-              </div>
-              <QualitySetting legendClassName={styles.label} />
+            {/* No computador, vista e luz moram no cabeçalho; no celular, aqui. */}
+            <div className={`${styles.settings} ${styles.drawerSettings}`}>
+              <ViewSetting legendClassName={styles.label} value={view} onChange={setView} />
+              <LightingSetting legendClassName={styles.label} value={lighting} onChange={setLighting} />
             </div>
           </div>
         </aside>

@@ -4,7 +4,6 @@ import { PartsList } from "@/components/parts/PartsList";
 import { ShareCardProvider } from "@/components/share/ShareCardProvider";
 import { buildPartsList } from "@/lib/parts/parts-list";
 import { createEmptyScene, parseScene } from "@/lib/scene/schema";
-import type { PanelsState } from "@/lib/ui/panels";
 import { SetupPageShell } from "./SetupPageShell";
 
 function scene() {
@@ -20,13 +19,12 @@ function scene() {
 }
 
 /** O HTML do servidor: a primeira pintura, antes de qualquer JavaScript. */
-function render(initialPanels: PanelsState): string {
+function render(): string {
   const setupScene = scene();
   const groups = buildPartsList(setupScene);
   return renderToStaticMarkup(
     <ShareCardProvider>
       <SetupPageShell
-        initialPanels={initialPanels}
         account={<a href="/entrar">Entrar</a>}
         heading="Meu canto"
         notice={null}
@@ -61,22 +59,19 @@ function groups(html: string): string[] {
   return [...html.matchAll(/<fieldset\b[^>]*><legend[^>]*>([^<]+)<\/legend>/g)].map((match) => match[1]!);
 }
 
-describe("SetupPageShell: a primeira pintura segue a preferência dos painéis", () => {
-  it.each([
-    ["abertos", "true", "Esconder painéis"],
-    ["escondidos", "false", "Mostrar painéis"],
-  ] as const)("painel %s no computador; a gaveta do celular sempre recolhida", (state, expanded, toggleName) => {
-    const html = render(state);
+describe("SetupPageShell: a primeira pintura", () => {
+  it("painel à mostra no computador a cada visita (nada guardado); a gaveta do celular recolhida", () => {
+    const html = render();
     const root = html.slice(0, html.indexOf(">") + 1);
-    expect(root).toContain(`data-panels="${state}"`);
+    expect(root).toContain('data-panels="abertos"');
     expect(root).toContain('data-drawer="recolhida"');
 
-    const toggle = openingTag(html, new RegExp(`aria-label="${toggleName}"`));
-    expect(attribute(toggle, "aria-expanded")).toBe(expanded);
+    const toggle = openingTag(html, /aria-label="Esconder painéis"/);
+    expect(attribute(toggle, "aria-expanded")).toBe("true");
     const panel = openingTag(html, new RegExp(`id="${attribute(toggle, "aria-controls")}"`));
     expect(panel).toMatch(/^<aside\b/);
 
-    // A alça tem nome próprio e não segue o cookie do editor.
+    // A alça tem nome próprio.
     const handle = openingTag(html, /aria-label="Peças"/);
     expect(handle).toMatch(/^<button\b/);
     expect(attribute(handle, "aria-expanded")).toBe("false");
@@ -86,7 +81,7 @@ describe("SetupPageShell: a primeira pintura segue a preferência dos painéis",
   });
 
   it("o painel tem o nome do título dele, e o título do setup é o h1", () => {
-    const html = render("abertos");
+    const html = render();
     const panel = /<aside\b[^>]*>/.exec(html)?.[0] ?? "";
     const title = openingTag(html, new RegExp(`id="${attribute(panel, "aria-labelledby")}"`));
     expect(title).toMatch(/^<h2\b/);
@@ -95,44 +90,41 @@ describe("SetupPageShell: a primeira pintura segue a preferência dos painéis",
   });
 
   it("cabeçalho e palco da cena ficam dentro da casca", () => {
-    const html = render("abertos");
+    const html = render();
     for (const part of [/<header\b/, /aria-label="Cena 3D do setup"/, /<main\b/]) {
       expect(html, part.source).toMatch(part);
     }
   });
 });
 
-describe("SetupPageShell: vista, luz e qualidade fora da cena", () => {
-  it.each(["abertos", "escondidos"] as const)(
-    "com o painel %s, vista e luz ficam no cabeçalho, antes do tema, com os atalhos",
-    (state) => {
-      const header = element(render(state), "header", /class="[^"]*header/);
-      expect(groups(header)).toEqual(["Vista", "Luz"]);
-      expect(header.indexOf("<legend")).toBeLessThan(header.indexOf("Ativar tema escuro"));
-      expect(header).toMatch(/aria-keyshortcuts="V"/);
-      expect(header).toMatch(/aria-keyshortcuts="L"/);
-    },
-  );
+describe("SetupPageShell: vista e luz fora da cena", () => {
+  it("vista e luz ficam no cabeçalho, antes do tema, com os atalhos", () => {
+    const header = element(render(), "header", /class="[^"]*header/);
+    expect(groups(header)).toEqual(["Vista", "Luz"]);
+    expect(header.indexOf("<legend")).toBeLessThan(header.indexOf("Ativar tema escuro"));
+    expect(header).toMatch(/aria-keyshortcuts="V"/);
+    expect(header).toMatch(/aria-keyshortcuts="L"/);
+  });
 
-  it("a qualidade fica no painel, depois da lista; vista e luz também, para a gaveta do celular", () => {
-    const panel = element(render("abertos"), "aside", /aria-labelledby="/);
-    expect(groups(panel)).toEqual(["Vista", "Luz", "Qualidade"]);
+  it("vista e luz também ficam no painel, depois da lista, para a gaveta do celular; a qualidade, não", () => {
+    const panel = element(render(), "aside", /aria-labelledby="/);
+    expect(groups(panel)).toEqual(["Vista", "Luz"]);
     expect(panel.indexOf(">Vista<")).toBeGreaterThan(panel.indexOf("Monitor plano de 27"));
   });
 
   it("nada vai para o palco no HTML do servidor: nenhum botão nem grupo por cima da cena", () => {
-    const stage = element(render("abertos"), "section", /aria-label="Cena 3D do setup"/);
+    const stage = element(render(), "section", /aria-label="Cena 3D do setup"/);
     expect(groups(stage)).toEqual([]);
     expect(stage).not.toMatch(/<(button|input)\b/);
   });
 
   it("os atalhos anunciam a vista e a luz novas numa região de status, vazia de início", () => {
-    expect(render("abertos")).toMatch(/<main\b[^>]*><p role="status" class="[^"]+"><\/p>/);
+    expect(render()).toMatch(/<main\b[^>]*><p role="status" class="[^"]+"><\/p>/);
   });
 });
 
 describe("PartsList na página do setup", () => {
-  const html = render("abertos");
+  const html = render();
 
   it("cada grupo mora na zona de cor de mesmo nome", () => {
     expect(openingTag(html, /data-accent="monitor"/)).toMatch(/^<section\b/);

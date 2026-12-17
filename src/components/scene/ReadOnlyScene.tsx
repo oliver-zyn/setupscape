@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import type { ModelManifest } from "@/lib/models/manifest";
+import type { LightingMode } from "@/lib/scene/lighting";
 import { assembleScene } from "@/lib/scene/assembly";
 import { resolveDeskModel } from "@/lib/scene/desks";
 import type { StageFrame } from "@/lib/ui/stage-insets";
@@ -28,16 +29,17 @@ export interface ReadOnlySceneProps {
   frame?: StageFrame;
   /** Primeiro quadro com a cena inteira (`SceneCanvas`): o palco tira o carregamento. */
   onReady?: () => void;
+  /** Dia ou noite: a do setup, até a pessoa trocar no cabeçalho. */
+  lighting: LightingMode;
 }
 
 /**
- * A cena do store sem a camada de edição: nada por cima do canvas. Vista,
- * luz e qualidade são escolhidas fora, na casca da página; a luz e a
- * qualidade chegam pelas preferências guardadas no navegador.
+ * A cena do store sem a camada de edição: nada por cima do canvas. Vista e
+ * luz são escolhidas fora, na casca da página; a qualidade chega pela
+ * preferência guardada no navegador.
  */
-export function ReadOnlyScene({ manifest, view, onSnapshotReady, frame, onReady }: ReadOnlySceneProps) {
+export function ReadOnlyScene({ manifest, view, onSnapshotReady, frame, onReady, lighting }: ReadOnlySceneProps) {
   const scene = useSceneStore((state) => state.scene);
-  const lighting = useViewStore((state) => state.lighting);
   const markEffectsFailed = useViewStore((state) => state.markEffectsFailed);
   const quality = useSceneQuality();
   const assembled = useMemo(() => assembleScene(scene, manifest), [scene, manifest]);
