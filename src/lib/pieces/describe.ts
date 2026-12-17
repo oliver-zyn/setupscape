@@ -129,7 +129,7 @@ export interface PieceText {
 }
 
 /** O nome com a cor no meio: o que vem antes, a cor e o complemento. */
-function named(head: string, cor: string, form: ColorForm, tail = ""): string {
+export function named(head: string, cor: string, form: ColorForm, tail = ""): string {
   return [head, colorName(cor, form), tail].filter((part) => part !== "").join(" ");
 }
 
@@ -164,12 +164,19 @@ export function describeCase(item: ItemOf<"pc">): PieceText {
   };
 }
 
+/**
+ * A placa de vídeo pelo tipo e pela cor ("Placa de vídeo preta com 2
+ * ventoinhas", "Placa de vídeo branca de turbina"), com ", na vertical"
+ * quando ela vai no suporte; o RGB apagado vai nos detalhes.
+ */
 export function describeGpu(gpu: SceneGpu): PieceText {
+  const kind = gpu.turbina ? "de turbina" : `com ${fans(gpu.ventoinhas)}`;
+  const name = named("Placa de vídeo", gpu.cor ?? GPU_DEFAULT_COLOR, "f", kind);
   return {
     label: "Placa de vídeo",
-    name: named("Placa de vídeo", gpu.cor ?? GPU_DEFAULT_COLOR, "f", `com ${fans(gpu.ventoinhas)}`),
+    name: gpu.montagem === "vertical" ? `${name}, na vertical` : name,
     measure: null,
-    details: [],
+    details: gpu.rgb === false ? ["RGB apagado"] : [],
   };
 }
 
