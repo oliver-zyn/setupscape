@@ -1,0 +1,97 @@
+/*
+ * A barra da câmera: vidro flutuante, como a doca. O escolhido tem o
+ * fundo elevado e o anel de dentro no acento; o foco, o contorno de fora
+ * (o global).
+ */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  padding: var(--space-xs);
+  border-radius: var(--radius-pop);
+  background: var(--color-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-float);
+}
+
+.segment {
+  display: flex;
+  gap: var(--space-2xs);
+}
+
+.option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-width: var(--control-height-s);
+  height: var(--control-height-s);
+  padding: 0 var(--space-m);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-meta);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.option svg {
+  width: var(--icon-size-s);
+  height: var(--icon-size-s);
+}
+
+.option[data-pressed] {
+  background: var(--color-raised);
+  color: var(--color-text);
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    var(--shadow-overlay);
+}
+
+@media (hover: hover) {
+  .option:not([data-pressed]):hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+}
+
+.divider {
+  width: 1px;
+  height: var(--icon-size);
+  margin: 0 var(--space-2xs);
+  background: var(--color-line);
+}
+
+.short {
+  display: none;
+}
+
+/* Celular: alvos de 44 px, "Dentro" curto e a luz só no ícone. */
+@media (width < 720px) {
+  .option {
+    min-width: var(--hit-min);
+    height: var(--hit-min);
+  }
+
+  .long {
+    display: none;
+  }
+
+  .short {
+    display: inline;
+  }
+}
+
+@media (forced-colors: active) {
+  .option[data-pressed] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+}
