@@ -46,12 +46,14 @@ import {
   PC_RGB_FOLLOWS_ROOM,
   ROOM_DECOR_PIECES,
   ROOM_LIGHT_INTENSITY_RANGE,
+  SCENE_LIGHTS,
   type ItemOf,
   type LightBarColor,
   type PcRgb,
   type RoomDecorPiece,
   type Scene,
   type SceneItem,
+  type SceneLight,
   type SceneWallShelf,
 } from "./schema";
 import {
@@ -746,6 +748,12 @@ export function setDeskmatPattern(scene: Scene, desenho: DeskmatPattern): Scene 
 }
 
 // --- Quarto, mesa e luzes ------------------------------------------------------------
+
+/** A luz em que o setup abre (`luz`): de dia ou de noite. */
+export function setSceneLight(scene: Scene, luz: SceneLight): Scene {
+  checkOneOf(luz, SCENE_LIGHTS, "luz da cena inválida");
+  return scene.luz === luz ? scene : { ...scene, luz };
+}
 
 export function setWallColor(scene: Scene, cor: string): Scene {
   const corParede = normalizeColor(cor);

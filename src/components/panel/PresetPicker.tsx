@@ -7,7 +7,6 @@ import type { EditorPreset } from "@/lib/presets/schema";
 import { SceneEditError } from "@/lib/scene/edit";
 import { applyPreset } from "@/store/apply-preset";
 import { useSceneStoreApi } from "@/store/SceneStoreProvider";
-import { useViewStore } from "@/store/view-store";
 import styles from "./PresetPicker.module.css";
 
 /** O que recebe foco por Tab dentro do diálogo. */
@@ -27,7 +26,6 @@ interface PresetPickerProps {
  */
 export function PresetPicker({ presets, onApplied }: PresetPickerProps) {
   const store = useSceneStoreApi();
-  const setLighting = useViewStore((state) => state.setLighting);
   const titleId = useId();
   const leadId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -52,7 +50,7 @@ export function PresetPicker({ presets, onApplied }: PresetPickerProps) {
     try {
       applying.current = true;
       dialogRef.current?.close();
-      onApplied(applyPreset(store, setLighting, preset));
+      onApplied(applyPreset(store, preset));
     } catch (failure) {
       applying.current = false;
       if (!(failure instanceof SceneEditError)) throw failure;

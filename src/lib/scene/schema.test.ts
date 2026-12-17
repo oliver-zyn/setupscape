@@ -7,10 +7,12 @@ import {
   NEW_SCENE_WALL_COLOR,
   parseScene,
   PC_RGB_FOLLOWS_ROOM,
+  SCENE_LIGHTS,
   SCENE_VERSION,
   SceneSchema,
   type PcRgb,
   type Scene,
+  type SceneLight,
   type SceneItem,
   type SlotId,
 } from "@/lib/scene/schema";
@@ -1151,5 +1153,34 @@ describe("cor do RGB do PC (rgb)", () => {
   it("o tipo é a cor ou \"ambiente\", opcional", () => {
     expectTypeOf<PcRgb>().toEqualTypeOf<string>();
     expectTypeOf<Extract<SceneItem, { slot: "pc" }>["rgb"]>().toEqualTypeOf<string | undefined>();
+  });
+});
+
+describe("luz da cena (luz)", () => {
+  const withLight = (luz: unknown) => ({ ...createEmptyScene(), luz });
+
+  it("sem o campo, a cena abre igual e não ganha a luz escrita", () => {
+    const input = createEmptyScene();
+    const scene = expectScene(structuredClone(input));
+    expect(Object.hasOwn(scene, "luz")).toBe(false);
+    expect(JSON.stringify(scene)).toBe(JSON.stringify(input));
+  });
+
+  it.each(SCENE_LIGHTS)("aceita %j e devolve igual, indo e voltando pelo JSON", (luz) => {
+    const scene = expectScene(withLight(luz));
+    expect(scene).toEqual(withLight(luz));
+    expect(SceneSchema.parse(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+  });
+
+  it.each(["day", "night", "Dia", "NOITE", "", null, 1, true, { luz: "dia" }])(
+    "recusa %j em pt-BR",
+    (luz) => {
+      expect(expectError(withLight(luz))).toBe("luz: luz da cena inválida: use dia ou noite");
+    },
+  );
+
+  it("o tipo aceita só dia, noite ou nada", () => {
+    expectTypeOf<Scene["luz"]>().toEqualTypeOf<SceneLight | undefined>();
+    expectTypeOf<SceneLight>().toEqualTypeOf<"dia" | "noite">();
   });
 });

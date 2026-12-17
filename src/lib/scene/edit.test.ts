@@ -53,6 +53,7 @@ import {
   setWallColor,
   setWallShelf,
   setWallShelfColor,
+  setSceneLight,
 } from "./edit";
 import type { DeskModelId } from "./desks";
 import { createEmptyScene, DEFAULT_ROOM_LIGHT_INTENSITY, parseScene, type Scene, type SceneItem } from "./schema";
@@ -1044,5 +1045,24 @@ describe("prateleira e painel hexagonal", () => {
     expect(resetWallShelfColor(plain)).toBe(plain);
     expect(followRoomLightWithHexPanel(plain)).toBe(plain);
     expect(setHexPanel(plain, false)).toBe(plain);
+  });
+});
+
+describe("setSceneLight", () => {
+  it("grava a luz em que o setup abre, sem mexer no resto", () => {
+    const scene = frozen(createEmptyScene());
+    const night = expectValid(setSceneLight(scene, "noite"));
+    expect(night).toEqual({ ...scene, luz: "noite" });
+    expect(expectValid(setSceneLight(night, "dia")).luz).toBe("dia");
+  });
+
+  it("a mesma luz devolve a mesma cena", () => {
+    const night = frozen({ ...createEmptyScene(), luz: "noite" as const });
+    expect(setSceneLight(night, "noite")).toBe(night);
+  });
+
+  it("luz estranha lança erro sem mudar a cena", () => {
+    const scene = frozen(createEmptyScene());
+    expect(() => setSceneLight(scene, "night" as never)).toThrow(SceneEditError);
   });
 });

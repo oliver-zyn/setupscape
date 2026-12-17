@@ -29,7 +29,14 @@ import * as interior from "@/lib/scene/edit-interior";
 import { addExtraWhereItFits, moveExtraWhereItFits, setExtraVariantWhereItFits } from "@/lib/scene/extra-fit";
 import type { LedStripPlace } from "@/lib/scene/led-strips";
 import type { MonitorIndex } from "@/lib/scene/monitors";
-import { parseScene, type LightBarColor, type PcRgb, type RoomDecorPiece, type Scene } from "@/lib/scene/schema";
+import {
+  parseScene,
+  type LightBarColor,
+  type PcRgb,
+  type RoomDecorPiece,
+  type Scene,
+  type SceneLight,
+} from "@/lib/scene/schema";
 import type {
   DeskmatPattern,
   DrawerSide,
@@ -76,6 +83,8 @@ export interface SceneStoreActions {
   setSlotColor(slot: edit.ColorableSlotId, cor: string | null): void;
   setExtraColor(index: number, cor: string | null): void;
   setWallColor(cor: string): void;
+  /** A luz em que o setup abre e fica salvo: de dia ou de noite. */
+  setSceneLight(luz: SceneLight): void;
   /** Cor da luz do quarto; a primeira liga a luz com a intensidade padrão. */
   setRoomLightColor(cor: string): void;
   /** Intensidade da luz do quarto, de 0 a 1 (só com uma cor escolhida). */
@@ -228,6 +237,7 @@ export function createSceneStore(initialScene: Scene): SceneStoreApi {
       setSlotColor: (slot, cor) => change((scene) => edit.setSlotColor(scene, slot, cor)),
       setExtraColor: (index, cor) => change((scene) => edit.setExtraColor(scene, index, cor)),
       setWallColor: (cor) => change((scene) => edit.setWallColor(scene, cor)),
+      setSceneLight: (luz) => change((scene) => edit.setSceneLight(scene, luz)),
       setRoomLightColor: (cor) => change((scene) => edit.setRoomLightColor(scene, cor)),
       setRoomLightIntensity: (intensidade) =>
         change((scene) => edit.setRoomLightIntensity(scene, intensidade)),
