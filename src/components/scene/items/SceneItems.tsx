@@ -79,6 +79,14 @@ export function SceneItems({ items, onSelect, onHoverSlot }: SceneItemsProps) {
   }, []);
 
   const [hovered, setHovered] = useState<string | null>(null);
+  // Sem `onSelect` (modo de visualização, interior do PC), as peças não ouvem
+  // o ponteiro: a peça sob ele sai de "apontada", ou ficaria assim na volta.
+  const selectable = onSelect !== undefined;
+  const [wasSelectable, setWasSelectable] = useState(selectable);
+  if (wasSelectable !== selectable) {
+    setWasSelectable(selectable);
+    setHovered(null);
+  }
   const pointer = useMemo<ItemPointer | undefined>(
     () =>
       onSelect && {
