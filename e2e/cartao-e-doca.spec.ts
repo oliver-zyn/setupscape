@@ -318,6 +318,22 @@ test.describe("folha do grupo no celular", () => {
       .toBe(Math.round(cameraClosed.y));
   });
 
+  test("com o foco na folha (não modal), V troca a vista e \\ entra no modo de visualização", async ({ page }) => {
+    await gotoEditor(page);
+    const sheet = await openGroup(page, "Monitor");
+    const title = sheet.getByRole("heading", { level: 2, name: "Monitor", exact: true });
+    await expect(title).toBeFocused();
+    await expect(cameraViewButton(page, "3/4 (três quartos)")).toHaveAttribute("aria-pressed", "true");
+
+    await page.keyboard.press("v");
+    await expect(cameraViewButton(page, "Frente")).toHaveAttribute("aria-pressed", "true");
+    await title.focus();
+    await page.keyboard.press("\\");
+    await expectOnlyEditButton(page);
+    await page.keyboard.press("Escape");
+    await expectEditing(page);
+  });
+
   test("arrastar a folha para baixo com o dedo a recolhe", async ({ page }) => {
     await gotoEditor(page);
     const sheet = await openGroup(page, "Mesa");
