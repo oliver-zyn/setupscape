@@ -73,7 +73,7 @@ export function qualityNote({ preference, deviceLevel, effectsFailed }: QualityC
     return "Os efeitos falharam neste navegador; a cena está na Baixa.";
   }
   if (preference === "auto") {
-    return `No Auto, a cena se ajusta ao aparelho e baixa a qualidade se ficar lenta. Aqui, ela usa a ${QUALITY_PREFERENCE_LABELS[deviceLevel]}.`;
+    return `No Auto, a cena se ajusta ao aparelho. Aqui, ela usa a ${QUALITY_PREFERENCE_LABELS[deviceLevel]}.`;
   }
   return "";
 }

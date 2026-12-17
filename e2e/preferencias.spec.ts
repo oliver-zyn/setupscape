@@ -115,7 +115,7 @@ async function openSettings(page: Page): Promise<Locator> {
 }
 
 const AUTO_NOTE =
-  /^No Auto, a cena se ajusta ao aparelho e baixa a qualidade se ficar lenta\. Aqui, ela usa a (Alta|Média|Baixa)\.$/;
+  /^No Auto, a cena se ajusta ao aparelho\. Aqui, ela usa a (Alta|Média|Baixa)\.$/;
 
 /** As opções de qualidade (o grupo de rádios dentro de "Qualidade da cena"), descritas pela nota do Auto. */
 function qualityChoices(menu: Locator): Locator {
