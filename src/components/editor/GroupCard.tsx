@@ -38,6 +38,19 @@ interface GroupCardProps {
   onNext: (group: EditorGroupId) => void;
   /** Antes do cabeçalho: a alça da folha, no celular. */
   top?: ReactNode;
+  /**
+   * A parte que rola, embaixo do cabeçalho. Na folha do celular é o
+   * `Drawer.Content`: o mouse arrasta a folha pela alça e pelo cabeçalho, e
+   * dentro do conteúdo seleciona e rola, sem arrastar.
+   */
+  scrollArea?: ScrollArea;
+}
+
+/** O elemento da parte que rola do cartão. */
+export type ScrollArea = ComponentType<{ className?: string; children: ReactNode }>;
+
+function PlainScrollArea({ className, children }: { className?: string; children: ReactNode }) {
+  return <div className={className}>{children}</div>;
 }
 
 /**
@@ -62,7 +75,17 @@ export function GroupCard(props: GroupCardProps) {
   );
 }
 
-function GroupCardBody({ group, titleId, titleRef, pcTab, onPcTabChange, onClose, onNext, top }: GroupCardProps) {
+function GroupCardBody({
+  group,
+  titleId,
+  titleRef,
+  pcTab,
+  onPcTabChange,
+  onClose,
+  onNext,
+  top,
+  scrollArea: Scroll = PlainScrollArea,
+}: GroupCardProps) {
   const pc = usePc();
   const label = editorGroup(group).label;
   const head = (tabs: ReactNode) => (
@@ -97,7 +120,7 @@ function GroupCardBody({ group, titleId, titleRef, pcTab, onPcTabChange, onClose
             ))}
           </Tabs.List>,
         )}
-        <div className={styles.scroll}>
+        <Scroll className={styles.scroll}>
           <Tabs.Panel value="fora" className={styles.body}>
             <PcOutside />
           </Tabs.Panel>
@@ -105,7 +128,7 @@ function GroupCardBody({ group, titleId, titleRef, pcTab, onPcTabChange, onClose
             <PcInside />
           </Tabs.Panel>
           {next}
-        </div>
+        </Scroll>
       </Tabs.Root>
     );
   }
@@ -114,12 +137,12 @@ function GroupCardBody({ group, titleId, titleRef, pcTab, onPcTabChange, onClose
   return (
     <div className={styles.card}>
       {head(null)}
-      <div className={styles.scroll}>
+      <Scroll className={styles.scroll}>
         <div className={styles.body}>
           <Body />
         </div>
         {next}
-      </div>
+      </Scroll>
     </div>
   );
 }

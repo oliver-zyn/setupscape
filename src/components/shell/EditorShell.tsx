@@ -13,7 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { CameraBar, INSIDE_VIEW, type CameraBarView } from "@/components/editor/CameraBar";
-import { GroupCard } from "@/components/editor/GroupCard";
+import { GroupCard, type ScrollArea } from "@/components/editor/GroupCard";
 import { GroupDock } from "@/components/editor/GroupDock";
 import { PresetGallery } from "@/components/editor/PresetGallery";
 import { SettingsMenu } from "@/components/editor/SettingsMenu";
@@ -62,6 +62,8 @@ import styles from "./EditorShell.module.css";
 
 /** O cartão do grupo aberto (a folha, no celular), para os testes de ponta a ponta. */
 const CARD_TEST_ID = "cartao-do-grupo";
+/** A alça da folha do celular (só visual), para os testes de ponta a ponta. */
+const SHEET_HANDLE_TEST_ID = "alca-da-folha";
 
 interface EditorShellProps {
   /** Aviso de cópia ("Montar o meu"), no topo do palco. */
@@ -315,7 +317,7 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
   } as CSSProperties;
   const cameraView: CameraBarView = interiorOpen ? INSIDE_VIEW : view;
   const pcTab: PcTab = interiorOpen ? "dentro" : "fora";
-  const groupCard = (group: EditorGroupId, top?: ReactNode) => (
+  const groupCard = (group: EditorGroupId, top?: ReactNode, scrollArea?: ScrollArea) => (
     <GroupCard
       key={group}
       group={group}
@@ -326,6 +328,7 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
       onClose={closeCard}
       onNext={goToNext}
       top={top}
+      scrollArea={scrollArea}
     />
   );
 
@@ -419,25 +422,30 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
             >
               <Drawer.Portal container={sheetHost}>
                 <Drawer.Viewport className={styles.sheetViewport}>
-                <Drawer.Popup
-                  id={cardId}
-                  className={styles.sheet}
-                  aria-labelledby={titleId}
-                  data-testid={CARD_TEST_ID}
-                  initialFocus={title}
-                  finalFocus={() => dockButton(shownGroup)}
-                  data-shortcut-scope=""
-                >
-                  <Drawer.Content className={styles.sheetContent}>
+                  <Drawer.Popup
+                    id={cardId}
+                    className={styles.sheet}
+                    aria-labelledby={titleId}
+                    data-testid={CARD_TEST_ID}
+                    initialFocus={title}
+                    finalFocus={() => dockButton(shownGroup)}
+                    data-shortcut-scope=""
+                  >
+                    {/*
+                     * Só a parte que rola fica no `Drawer.Content`: a Base UI
+                     * ignora o arrasto do mouse que começa dentro dele (para
+                     * selecionar e rolar), e a alça e o cabeçalho, fora dele,
+                     * arrastam a folha com o mouse também.
+                     */}
                     {shownGroup !== null &&
                       groupCard(
                         shownGroup,
-                        <div className={styles.handle} aria-hidden="true">
+                        <div className={styles.handle} data-testid={SHEET_HANDLE_TEST_ID} aria-hidden="true">
                           <span />
                         </div>,
+                        Drawer.Content,
                       )}
-                  </Drawer.Content>
-                </Drawer.Popup>
+                  </Drawer.Popup>
                 </Drawer.Viewport>
               </Drawer.Portal>
             </Drawer.Root>
