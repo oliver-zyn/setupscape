@@ -169,13 +169,13 @@ test.describe("doca e cartão do grupo", () => {
     }
   });
 
-  test("no celular, a doca mostra os 7 grupos de uma vez, sem rolar, a 360 e a 390 px", async ({
+  test("no celular, a doca mostra os 7 grupos de uma vez, sem rolar, a 360 e a 390 px (e a 320, só os ícones)", async ({
     page,
     isMobile,
   }) => {
     test.skip(!isMobile, "no computador, a doca é a pílula de sempre");
     await gotoEditor(page);
-    for (const width of [360, 390]) {
+    for (const width of [360, 390, 320]) {
       await page.setViewportSize({ width, height: 800 });
       const dock = groupDock(page);
       await expect(dock.getByRole("button")).toHaveText([...GROUPS]);
@@ -458,8 +458,16 @@ test.describe("folha do grupo com o mouse, numa janela estreita sem toque", () =
     await expect(groupCard(page)).toHaveCount(0);
     await expect(dockButton(page, "Quarto")).toHaveAttribute("aria-expanded", "false");
 
-    // E o ✕ continua fechando com um clique.
+    // As abas do PC e o ✕ são botões: apertar neles e arrastar não mexe na folha.
     sheet = await openGroup(page, "PC");
+    await sheet.getByRole("button", { name: "Adicionar PC", exact: true }).click();
+    const outside = sheet.getByRole("tab", { name: "Por fora", exact: true });
+    await expect(outside).toHaveAttribute("aria-selected", "true");
+    await dragDown(page, center(await box(outside)), 350);
+    await expect(groupCard(page)).toHaveCount(1);
+    await expect(outside).toHaveAttribute("aria-selected", "true");
+
+    // E o ✕ continua fechando com um clique.
     await sheet.getByRole("button", { name: "Fechar PC", exact: true }).click();
     await expect(groupCard(page)).toHaveCount(0);
   });
