@@ -23,7 +23,14 @@ describe("SceneReveal", () => {
 
   it("o wordmark do carregamento fica escondido do leitor de tela, que ouve só o status", () => {
     const html = render(false);
-    expect(html).toMatch(/<span aria-hidden="true"><span [^>]*data-carregando="true"[^>]*>setupscape/);
+    expect(html).toMatch(/<span aria-hidden="true"[^>]*><span [^>]*data-carregando="true"[^>]*>setupscape/);
+  });
+
+  it("o carregamento tem a vinheta do palco inteiro por baixo do wordmark, também escondida do leitor de tela", () => {
+    const html = render(false);
+    expect(html).toMatch(
+      /<div class="[^"]*" aria-hidden="true" data-testid="vinheta-do-carregamento"><\/div><span aria-hidden="true"/,
+    );
   });
 
   it("com a interface medida, a cena monta escondida até o primeiro quadro completo", () => {
