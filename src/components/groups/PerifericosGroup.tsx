@@ -83,16 +83,18 @@ export function PerifericosGroup() {
     (slot) => ({ teclado: keyboard, mouse, tapete: deskmat })[slot] === null,
   );
   const addsRef = useRef<HTMLDivElement>(null);
-  const missingCount = missing.length;
-  const previousMissing = useRef(missingCount);
+  const missingKey = missing.join(" ");
+  const previousMissing = useRef(missingKey);
 
-  // Tirada uma peça, o foco vai para o botão de pôr de volta (o "Remover" sumiu).
+  // Tirada uma peça, o foco vai para o botão de pôr ela de volta (o "Remover"
+  // sumiu). Os botões seguem a ordem de `missing`.
   useEffect(() => {
-    if (missingCount > previousMissing.current) {
-      addsRef.current?.querySelector<HTMLButtonElement>("button:last-of-type")?.focus();
-    }
-    previousMissing.current = missingCount;
-  }, [missingCount]);
+    const before = previousMissing.current.split(" ");
+    const now = missingKey === "" ? [] : missingKey.split(" ");
+    const removed = now.findIndex((slot) => !before.includes(slot));
+    if (removed >= 0) addsRef.current?.querySelectorAll<HTMLButtonElement>("button")[removed]?.focus();
+    previousMissing.current = missingKey;
+  }, [missingKey]);
 
   return (
     <>
