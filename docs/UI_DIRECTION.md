@@ -31,7 +31,7 @@ O que faz os dois serem o mesmo cômodo:
 | `--color-bg` | `#14151f` | `#e2e2ec` | base da janela, atrás do palco e das telas sem cena |
 | `--color-raised` | `#1e1f2d` | `#fbfbfe` | popover, diálogo, menu |
 | `--color-glass-tint` | `rgb(21 22 34 / 0.9)` | `rgb(238 238 246 / 0.9)` | painéis sobre o palco (interno: os módulos usam `--color-glass`) |
-| `--color-glass-strong-tint` | `rgb(21 22 34 / 0.96)` | `rgb(238 238 246 / 0.95)` | coluna do seletor de peças, gaveta do celular (interno: os módulos usam `--color-glass-strong`) |
+| `--color-glass-strong-tint` | `rgb(21 22 34 / 0.96)` | `rgb(238 238 246 / 0.95)` | cartão do grupo, gaveta do /s no celular (interno: os módulos usam `--color-glass-strong`) |
 | `--color-text` | `#f2f1f8` | `#161727` | texto (4,5:1 em toda camada: lisa, hover, pressionado e as tintas) |
 | `--color-text-muted` | `#bdbcd0` | `#45465e` | texto secundário (4,5:1 só na superfície lisa, no hover e na tinta da seleção) |
 | `--color-line` | `rgb(255 255 255 / 0.08)` | `rgb(28 30 64 / 0.1)` | divisória decorativa, rara |
@@ -51,6 +51,22 @@ O que faz os dois serem o mesmo cômodo:
 - **Fundo do palco**: a `--stage-vignette` (gradiente radial, transparente até 40% e `--color-vignette` nos cantos) escurece as bordas do espaço livre, como um holofote na mesa. Fica por cima do canvas e por baixo dos marcadores e dos controles da cena, entre os painéis (nunca os escurece) e do topo da janela até a gaveta; acompanha os painéis no passo deles. A mesma vinheta fica atrás do carregamento e do /entrar. Só CSS: fica fora da captura do card. No alto contraste do sistema, some.
 - Texto direto sobre o palco (rodapé da atribuição, título e aviso do /s) só sobre vidro ou sobre uma faixa de `--color-stage-fade`, por exemplo um gradiente dele para o transparente, com o texto na parte opaca. Ela passa 4,5:1 sobre o branco, o preto, a parede padrão e o chão do quarto.
 
+### Miniaturas e amostras
+
+As miniaturas dos cartões de escolha (gabinete, mesa, monitor, teclado, cadeira) são desenhos em SVG com as cores do tema, nunca cores soltas: no claro, peças cinza-lavanda com traço índigo; no escuro, peças fumê com traço claro.
+
+| Token | Uso |
+| --- | --- |
+| `--color-art-face` | face da peça |
+| `--color-art-side` | lado, na sombra |
+| `--color-art-top` | tampo, na luz |
+| `--color-art-line` | traço |
+| `--color-art-screen` | tela apagada |
+| `--color-art-glass` | vidro (lateral do gabinete) |
+| `--color-art-wood`, `--color-art-wood-line` | madeira (mesa, frente do gabinete) e o veio |
+| `--color-swatch-edge` | contorno fino da amostra de cor, para a branca não sumir no claro nem a preta no escuro |
+| `--color-check-on-light`, `--color-check-on-dark` | a marca da amostra escolhida: escura sobre cor clara, branca sobre cor escura |
+
 ### Luz por zona (acento)
 
 | Zona (`data-accent`) | Grupo | Escuro | Claro |
@@ -60,8 +76,8 @@ O que faz os dois serem o mesmo cômodo:
 | `monitor` | monitores | `#4fd3e6` | `#085e6c` |
 | `perifericos` | teclado, mouse, tapete | `#ff85dc` | `#9a1f7b` |
 | `cadeira` | cadeira | `#ffb648` | `#854c00` |
-| `extras` | luminária, planta, pôster | `#6fdc9c` | `#166640` |
-| `ambiente` | mesa e quarto (painel da cena) | `#c4a6ff` | `#5e3cc2` |
+| `extras` | decoração (luminária, planta, pôster) | `#6fdc9c` | `#166640` |
+| `ambiente` | mesa e quarto | `#c4a6ff` | `#5e3cc2` |
 
 - Cada zona tem a cor em `--color-zone-<zona>` (por exemplo `--color-zone-pc`), nos dois temas.
 - Texto sobre o acento (`--color-on-accent`): `#14151f` no escuro (de 7,2:1 a 16:1), `#ffffff` no claro (de 6,9:1 a 17,2:1).
@@ -73,11 +89,10 @@ O que faz os dois serem o mesmo cômodo:
 
 #### Quem acende e quando apaga
 
-- A casca do editor (o elemento que envolve cabeçalho, popover de salvar, painéis, gaveta e rodapé) põe a zona ativa em `data-accent`. A regra está em `src/store/accent-zone.ts`, e a lista de zonas de lá é a mesma que o teste dos tokens confere.
-- A zona é a do grupo aberto no painel de peças, aberto pela linha da lista ou por um marcador da cena. Quando a pessoa mexe no painel da cena (foco ou toque nele, ou a aba "Cena" da gaveta) e ele está à mostra, a zona vira `ambiente`. Sem nada disso, `neutro`.
-- Volta ao `neutro` ao fechar o grupo ("Fechar grupo" ou de novo a linha aberta), ao sair do painel da cena sem grupo aberto (foco ou toque no painel de peças, um marcador, a aba "Peças") e ao esconder o painel da cena sem grupo aberto. Mostrar o painel da cena de novo devolve o `ambiente` a quem estava nele. A zona nunca muda sozinha, por tempo; o cabeçalho (tema, conta, salvar) não muda a zona.
+- A casca do editor (o elemento que envolve cabeçalho, menus, cartão do grupo, folha e doca) põe a zona ativa em `data-accent`: a do grupo aberto (`zoneOfEditorGroup`, em `src/lib/editor/groups.ts`). A mesa e o quarto acendem o `ambiente`; a decoração, os `extras`; o resto, a zona de mesmo nome. A lista de zonas mora em `src/store/accent-zone.ts`, e é a mesma que o teste dos tokens confere.
+- O grupo abre pela doca, pelo "Próximo" do cartão, por um marcador ou por uma peça da cena. Sem grupo aberto (o ✕, de novo o grupo na doca, arrastar a folha para baixo), `neutro`. A zona nunca muda sozinha, por tempo; o cabeçalho (setups prontos, ajustes, tema, conta, salvar) não muda a zona.
 - A troca anima o `--accent` na casca em `--dur-accent` com `--ease-standard`, e tudo o que usa o acento (botão principal, LED do wordmark, tintas, foco) vai junto. Com menos movimento, `--dur-accent` é zero; na qualidade Baixa, a casca ganha `data-movimento="direto"` e os tokens de movimento vão a zero no `<html>` (veja "Movimento"): a troca também é direta.
-- Cada linha do painel de peças mora na zona do próprio grupo (`data-accent` na linha): o ponto, a tinta da linha aberta e o anel de foco são da cor dela, seja qual for a zona da casca. A linha aberta tem `aria-pressed="true"`, `--accent-tint` e o ponto cheio. O rótulo "Cena" do painel da direita tem o ponto da zona `ambiente`, cheio quando a casca acende nela.
+- Cada botão da doca mora na zona do próprio grupo (`data-accent` no botão): a tinta do aberto, o filete sob ele e o anel de foco são da cor dele, seja qual for a zona da casca.
 
 ## Tipografia
 
@@ -138,9 +153,9 @@ Ritmo, para nada ficar com o mesmo espaço em tudo: dentro de uma linha, `s`; en
 - `--radius-control` (8 px): botões, campos, itens de lista.
 - `--radius-segment` (6 px): opção dentro de um trilho segmentado de raio `--radius-control` (as abas do seletor, as pílulas de formato e de mesa).
 - `--radius-pop` (12 px): popover e menu.
-- `--radius-dialog` (18 px): diálogo e gaveta (só nos cantos de cima).
+- `--radius-dialog` (18 px): diálogo, cartão do grupo, doca, e a folha e a gaveta (só nos cantos de cima).
 - Painéis presos à borda não têm raio nem borda.
-- Sombras quase não existem. Só o que flutua acima de tudo tem sombra: `--shadow-pop` (popover, menu, diálogo). O botão principal tem brilho, não sombra: o brilho (`--glow-primary-shape` com o acento) mora no `Button.module.css`: em repouso, maior no hover e menor no pressionado.
+- Sombras quase não existem. Só o que flutua tem sombra: `--shadow-pop` (popover, menu, diálogo, cartão do grupo, folha) e `--shadow-float`, mais curta, para o que flutua rente ao palco (a doca, a barra da câmera, o botão "Editar"). O botão principal tem brilho, não sombra: o brilho (`--glow-primary-shape` com o acento) mora no `Button.module.css`: em repouso, maior no hover e menor no pressionado.
 - Divisória (`--color-line`) só entre a lista de peças e o detalhe da peça, e entre seções do diálogo. Nunca em volta.
 
 ## Movimento
@@ -173,7 +188,16 @@ Com `prefers-reduced-motion: reduce` e na qualidade Baixa, todas as durações v
 | `--header-height` | 52 px (44 px no celular) |
 | `--panel-left-width` | 300 px (340 px a partir de 1600 px) |
 | `--panel-right-width` | 268 px (300 px a partir de 1600 px) |
-| `--picker-width` | 340 px |
+| `--card-width` | 340 px (cartão do grupo, no editor a partir de 720 px) |
+| `--sheet-height` | 50dvh (folha do grupo, no celular) |
+| `--dock-height` | 66 px (doca na base, no celular) |
+| `--gallery-width` | 1120 px (largura máxima da galeria de setups prontos) |
+| `--swatch-size` | 36 px (amostra de cor; 44 px no celular) |
+| `--swatch-dot`, `--swatch-dot-chosen` | 30 px e 24 px (o ponto de cor; menor na escolhida, com o anel de dentro) |
+| `--switch-width`, `--switch-height`, `--switch-thumb` | 38 × 22 px, bolinha de 14 px (interruptor) |
+| `--art-height`, `--art-height-large` | 46 px e 62 px (miniatura dos cartões de escolha; a grande na cadeira) |
+| `--tick-size` | 16 px (marca da escolha no canto do cartão) |
+| `--icon-size`, `--icon-size-s` | 20 px e 16 px (ícones de traço) |
 | `--control-height` | 36 px |
 | `--control-height-s` | 28 px (pílulas) |
 | `--row-height` | 52 px (linha de peça com duas linhas) |
@@ -196,59 +220,63 @@ Com `prefers-reduced-motion: reduce` e na qualidade Baixa, todas as durações v
 
 Variáveis CSS não funcionam em media queries, então os valores ficam aqui e em `src/lib/ui/breakpoints.ts`, com a sintaxe de faixa:
 
-- **Gaveta** (`width < 900px`): celular e tablet em pé. Painéis viram gaveta inferior.
-- **Mesa** (`width >= 900px`): os dois painéis nas laterais, sobre o palco.
+- **Folha** (`width < 720px`): editor no celular. A doca vai para a base e o grupo abre numa folha inferior; alvos de toque maiores.
+- **Cartão** (`width >= 720px`): editor com o cartão flutuante e a doca no palco.
+- **Gaveta** (`width < 900px`): página do setup no celular e no tablet em pé. O painel vira gaveta inferior.
+- **Mesa** (`width >= 900px`): página do setup com o painel na lateral, sobre o palco.
 - **Largo** (`width >= 1600px`): painéis um pouco mais largos.
 
 ## Anatomia
 
-### Editor (900 px ou mais)
+### Editor (720 px ou mais)
 
 ```
-┌───────────────────────────────────────────────────────────────────────┐
-│ ≡  setupscape         (Frente|3/4) (Dia|Noite)  ◐  Entrar  [Salvar e compartilhar] │ cabeçalho fino
-│    ‾‾‾‾ (LED na cor da zona)                                         │
-├────────────────┬────────────────────────────────────────┬─────────────┤
-│ PEÇAS          │                                        │ CENA        │
-│ ● PC           │                                        │ VISTA       │
-│   Lian Li O11  │                                        │ (Frente|3/4)│
-│ ● Monitor  2×  │          palco: a cena 3D,             │ LUZ         │
-│   LG 27GP850   │     centrada no espaço livre           │ (Dia|Noite) │
-│ ○ Teclado e…   │                                        │ QUALIDADE   │
-│ ○ Cadeira      │                                        │ MESA        │
-│ ○ Extras       │                                        │ QUARTO      │
-│ ────────────── │                                        │             │
-│ detalhe da peça│                                        │             │
-│ cor, formato,  │                                        │             │
-│ trocar, remover│                                        │             │
-└────────────────┴────────────────────────────────────────┴─────────────┘
-                 Dados de peças: buildcores-open-db, ODC-By 1.0   (rodapé, uma linha)
+┌───────────────────────────────────────────────────────────────────────────┐
+│ setupscape   ⊞ Setups prontos  👁 Visualizar │ ⚙  ◐  Entrar  [Salvar e compartilhar] │ cabeçalho de vidro
+├───────────────────────────────────────────────────────────────────────────┤
+│ ┌──────────────┐                                                          │
+│ │ PC         ✕ │                                                          │
+│ │ ‾‾           │                                                          │
+│ │(Por fora|Por dentro)            palco: a cena 3D, centrada              │
+│ │ Gabinete  Remover│              no espaço à direita do cartão           │
+│ │ [8 cartões]  │                                                          │
+│ │ cor ● ● ● +  │                                                          │
+│ │ Mais opções ›│                                                          │
+│ │ Próximo: Monitor ›                                                      │
+│ └──────────────┘                                                          │
+│        ( Mesa  PC  Monitor  Periféricos  Cadeira  Quarto  Decoração )     │ doca
+│                     ( Frente  3/4  Por dentro │ ☀ Dia  ☾ Noite )          │ barra da câmera
+└───────────────────────────────────────────────────────────────────────────┘
 ```
 
-- O palco ocupa a janela inteira (o canvas não muda de tamanho ao abrir ou esconder painéis). Com os painéis abertos, a câmera ganha um deslocamento de visão para o setup ficar centrado no espaço livre entre eles; ao esconder, volta ao centro em `--dur-panel`.
-- **Cabeçalho**: 52 px, sem fundo próprio; uma faixa de gradiente (`--color-stage-fade` para transparente) garante a leitura sobre o palco. À esquerda, o botão de menu (mostra e esconde os dois painéis; atalho `\`, também no tooltip) e o wordmark. À direita: controles mínimos de vista e luz (só quando os painéis estão escondidos), tema, Entrar ou a conta, e o botão principal "Salvar e compartilhar", que abre um popover com o título opcional e a confirmação.
-- **Painel esquerdo, PEÇAS**: lista dos grupos (PC, Monitor, Teclado e mouse, Cadeira, Extras). Cada linha: ponto de estado na cor da zona (vazio = anel; escolhido = cheio; aviso = triângulo âmbar), rótulo, e embaixo o nome curto da peça em largura condensada; medidas e contagens em mono, alinhadas à direita. A linha escolhida ganha a tinta do acento. Abaixo da lista, depois da única divisória, o detalhe da peça: cor, formato do teclado, orientação do monitor, trocar, remover e avisos.
-- **Seletor de peça**: coluna de vidro forte que abre ao lado do painel esquerdo (não é modal), com busca no topo, grupos de variantes, e navegação por setas. Esc fecha e devolve o foco à linha.
-- **Painel direito, CENA**: seções VISTA, LUZ, QUALIDADE, MESA e QUARTO, cada uma com rótulo e o controle logo abaixo. Ao mexer em MESA ou QUARTO, a zona vira `ambiente`.
-- **Rodapé**: uma linha em `--text-meta`, centrada na base do palco, sobre uma faixa de `--color-stage-fade`, com a atribuição da buildcores-open-db. Sempre visível.
+- O palco ocupa a janela inteira (o canvas nunca muda de tamanho). Com o cartão aberto, a câmera ganha um deslocamento de visão para o setup ficar centrado no espaço à direita dele, acima da doca; ao fechar, volta ao centro em `--dur-panel`.
+- **Cabeçalho**: 52 px, de vidro. O wordmark; "Setups prontos" (abre a galeria); "Visualizar" (o modo de visualização, atalho `\`); "Ajustes" (⚙, um menu com a qualidade da cena, Auto por padrão); tema; Entrar ou a conta; e o botão principal "Salvar e compartilhar", que abre um popover com o título opcional e a confirmação.
+- **Cartão do grupo**: vidro forte, `--card-width`, no canto de cima à esquerda, fecha no ✕. Cabeçalho fixo (nome com o filete do acento, as abas do PC) e o corpo rolando por dentro: uma peça por bloco, com "Remover" no cabeçalho dela; cartões com miniatura (até 4 opções, pílulas; acima disso, cartões); amostras de cor com o nome da escolhida e "+"; detalhes finos em "Mais opções", fechado. No fim, "Próximo: <grupo>" (no último, nada).
+- **Doca**: os grupos na ordem de montagem (Mesa, PC, Monitor, Periféricos, Cadeira, Quarto, Decoração), numa pílula de vidro no centro da base. Um clique abre o cartão do grupo; outro clique, ou o ✕, fecha.
+- **Barra da câmera**: logo abaixo da doca. Frente, 3/4 e Por dentro (o interior do PC, só com PC); Dia e Noite, gravados no setup. `V` e `L` alternam.
+- **Marcadores da cena**: só com a cena vazia, ou o da peça sob o ponteiro. Clicar numa peça ou num marcador abre o cartão do grupo dela.
+- **Modo de visualização**: some tudo (cabeçalho, cartão, doca, barra, marcadores) e fica só a cena, que ainda gira, e o botão "Editar" no canto. Entra por "Visualizar" ou `\`; sai por Esc, `\` ou "Editar". Não é guardado.
+- **Galeria de setups prontos**: diálogo largo (`--gallery-width`) com "Montar do zero" e a miniatura de cada setup pronto. Abre sozinha na primeira visita (editor vazio, nada salvo) e pelo cabeçalho. Trocar a cena avisa embaixo, com "Desfazer".
 
-### Celular (abaixo de 900 px)
+### Celular (abaixo de 720 px)
 
 ```
 ┌──────────────────────────┐
-│ ≡ setupscape    ◐  Salvar │ 44 px
+│ setupscape ⊞ 👁 ⚙ ◐ [Salvar] │ 44 px
 │                          │
-│        palco (cena)      │ ~45% da altura com a gaveta aberta
-│                          │
+│        palco (cena)      │ metade de cima, com a folha aberta
+│ (Frente 3/4 Dentro │ ☀ ☾) │ barra da câmera, sobre a folha
 ├────────── ▬▬ ────────────┤ alça
-│  Peças  │  Cena          │ abas da gaveta
-│ ● PC        Lian Li O11  │
-│ ○ Monitor                │
+│ PC                    ✕  │ cabeçalho fixo da folha
+│ (Por fora | Por dentro)  │
 │ …                        │
+├──────────────────────────┤
+│ Mesa  PC  Monitor  Perif…│ doca (rola para o lado)
 └──────────────────────────┘
 ```
 
-- A gaveta tem dois estados: recolhida (só a alça e as abas, `--drawer-peek`) e aberta (`--drawer-open`, 55% da altura). A alça é um botão com nome acessível ("Abrir painel" / "Recolher painel"); arrastar é um extra, nunca o único jeito. A cena fica sempre visível acima e se recentraliza no espaço livre.
+- A folha não é modal: a cena fica à mostra e responde acima dela. Abre até a metade (`--sheet-height`), logo acima da doca; arrastar para baixo, o ✕ ou de novo o grupo na doca a fecham. O 3D nunca desliga.
+- No cabeçalho, só os ícones, e "Salvar" curto; a conta (Entrar ou Sair) mora no menu de Ajustes.
 - Áreas de toque de no mínimo `--hit-min`.
 
 ### Página do setup (`/s/[slug]`)
@@ -275,7 +303,10 @@ O texto secundário (`--color-text-muted`) só vai sobre superfície lisa (vidro
 | **Rótulo de seção** | `--text-label`, `--color-text-muted`, largura `--stretch-wide` | — | — | — |
 | **Campo** | fundo `--color-hover`, contorno de 1 px `--color-line-strong`, altura `--control-height` | contorno `--color-text-muted` | — | foco: contorno `--accent` e `--focus-ring` |
 | **Popover e menu** | `--color-raised`, `--radius-pop`, `--shadow-pop`, entra com `--shift` em `--dur-base` | — | — | — |
-| **Gaveta** | `--color-glass-strong`, raio `--radius-dialog` em cima, alça de `--handle-width` × `--handle-height` (36 × 4 px) em `--color-line-strong` | — | — | aberta: sobe em `--dur-panel` com `--ease-out` |
+| **Gaveta e folha** | `--color-glass-strong` (a folha do editor, `--color-surface`), raio `--radius-dialog` em cima, alça de `--handle-width` × `--handle-height` (36 × 4 px) em `--color-line-strong` | — | — | aberta: sobe em `--dur-panel` com `--ease-out` |
+| **Amostra de cor** | ponto de `--swatch-dot` com o contorno `--color-swatch-edge`, alvo de `--swatch-size` | — | — | escolhida: ponto menor (`--swatch-dot-chosen`) com o anel de dentro no acento e a marca; o foco é o contorno de fora |
+| **Cartão de escolha** | miniatura de `--art-height` sobre `--color-hover` | — | — | anel de dentro no acento e a marca (`--tick-size`) no canto |
+| **Interruptor** | trilho `--switch-width` × `--switch-height` em `--color-line-strong` | — | — | ligado: trilho no acento, bolinha do lado direito |
 | **Diálogo** | `--color-raised`, `--radius-dialog`, `--shadow-pop`, sobre `--color-scrim` | — | — | — |
 
 ## Texto
