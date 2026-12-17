@@ -400,7 +400,8 @@ function withoutUndefined<T extends object>(value: T): T {
  * cooler que não cabe volta ao padrão (o water cooler sem lugar, junto com
  * o radiador), o radiador maior que o lugar volta ao maior dele, 4 pentes
  * na ITX voltam a 2, a GPU na vertical sem suporte volta ao slot e as
- * ventoinhas a mais num lugar voltam ao padrão (todas as que cabem). As
+ * ventoinhas a mais num lugar (ou num lugar que o gabinete não tem) voltam
+ * ao padrão (todas as que cabem). As
  * escolhas que cabem ficam; a cor da fonte fica mesmo onde ela não aparece.
  */
 export function fitInterior(pc: PcItem): PcItem {
@@ -441,7 +442,11 @@ export function fitInterior(pc: PcItem): PcItem {
     const counts = Object.fromEntries(
       FAN_PLACES.map((place) => {
         const count = fans?.[place];
-        const fits = count !== undefined && place !== rules.partFanPlace && count <= free[place].length;
+        const fits =
+          count !== undefined &&
+          place !== rules.partFanPlace &&
+          rules.fanSockets[place] !== undefined &&
+          count <= free[place].length;
         return [place, fits ? count : undefined];
       }),
     );
