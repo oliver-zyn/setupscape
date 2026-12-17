@@ -4,7 +4,7 @@ import { use, useCallback, useMemo, useState } from "react";
 import type { InteriorBody, ModelBody } from "@/lib/scene/assembly-body";
 import { GenericBox } from "../models/GenericBox";
 import { ModelInstance } from "../models/ModelInstance";
-import { caseParts, showsInterior } from "./case-interior";
+import { caseParts, showsInterior, snapshotSideParts } from "./case-interior";
 import { InteriorDisplayContext, InteriorView } from "./InteriorView";
 import { ItemBodyView } from "./ItemBodyView";
 import { SocketMount } from "./SocketMount";
@@ -34,6 +34,7 @@ export function CaseBodyView({ body, interior }: CaseBodyViewProps) {
     () => caseParts(body.parts, interior.layout.hiddenNodes, { detailed, open: display.open }),
     [body.parts, interior.layout.hiddenNodes, detailed, display.open],
   );
+  const snapshotParts = useMemo(() => snapshotSideParts(body.parts, display.open), [body.parts, display.open]);
   const { fallback } = body;
   return (
     <ModelInstance
@@ -41,6 +42,7 @@ export function CaseBodyView({ body, interior }: CaseBodyViewProps) {
       color={body.color}
       scale={body.scale}
       parts={parts}
+      snapshotParts={snapshotParts}
       fallback={<GenericBox size={fallback.size} center={fallback.center} color={fallback.color} />}
     >
       {!detailed &&

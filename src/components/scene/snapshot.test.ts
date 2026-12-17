@@ -554,3 +554,39 @@ describe("drawSnapshot: enquadramento das peças", () => {
     expect(cameraState(camera)).toEqual(before);
   });
 });
+
+describe("drawSnapshot: \"Ver por dentro\"", () => {
+  it("a lateral tirada da tela volta no quadro capturado e sai de novo depois", () => {
+    const visibleAtRender: boolean[][] = [];
+    const scene = new Scene();
+    const glass = new Mesh();
+    glass.visible = false;
+    glass.userData = { snapshotVisible: true };
+    const side = new Mesh();
+    side.visible = false;
+    side.userData = { snapshotVisible: false };
+    scene.add(glass, side);
+    const { gl } = fakeRenderer(() => visibleAtRender.push([glass.visible, side.visible]));
+
+    drawSnapshot({ gl, scene, camera: cameraOnScreen() }, CAMERA_VIEWS.frontal, 400, 300, (canvas) => canvas);
+
+    expect(visibleAtRender).toEqual([
+      [true, false],
+      [false, false],
+    ]);
+    expect(glass.visible).toBe(false);
+  });
+
+  it("o plano de corte da frente do interior volta depois da captura, que usa o padrão", () => {
+    const camera = cameraOnScreen();
+    camera.near = 0.85;
+    camera.updateProjectionMatrix();
+    const nearAtRender: number[] = [];
+    const { gl } = fakeRenderer(() => nearAtRender.push(camera.near));
+
+    drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 400, 300, (canvas) => canvas);
+
+    expect(nearAtRender).toEqual([0.1, 0.85]);
+    expect(camera.near).toBe(0.85);
+  });
+});

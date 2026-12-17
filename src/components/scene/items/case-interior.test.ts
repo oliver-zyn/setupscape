@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caseParts, showsInterior, SIDE_PARTS } from "./case-interior";
+import { caseParts, showsInterior, SIDE_PARTS, snapshotSideParts } from "./case-interior";
 
 const HIDDEN = ["pc_case_mid_lod_interior", "part_fan_1", "part_fan_2"];
 
@@ -41,5 +41,13 @@ describe("caseParts", () => {
     const original = { part_glass_panel: true };
     caseParts(original, HIDDEN, { detailed: true, open: true });
     expect(original).toEqual({ part_glass_panel: true });
+  });
+});
+
+describe("snapshotSideParts", () => {
+  it("no \"Ver por dentro\", a captura sai com a lateral da cena; fora dele, sem nada", () => {
+    const parts = { part_glass_panel: false, part_side_panel: true };
+    expect(snapshotSideParts(parts, true)).toEqual({ part_glass_panel: false, part_side_panel: true });
+    expect(snapshotSideParts(parts, false)).toEqual({});
   });
 });

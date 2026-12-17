@@ -15,6 +15,7 @@ import {
   applyPanelPose,
   applyPartVisibility,
   applyRgbOff,
+  applySnapshotVisibility,
   createModelInstance,
   disposeModelInstance,
   FIXED_LUMINANCE_FLOOR,
@@ -51,6 +52,8 @@ export interface ModelInstanceProps {
   rgbOff?: boolean;
   /** Altura e estiramento de nós pelo nome (a descida dos cabos PCIe, `applyNodeAdjusts`). */
   nodes?: readonly NodeAdjust[];
+  /** Partes que a captura da cena mostra ou esconde diferente da tela (`applySnapshotVisibility`). */
+  snapshotParts?: Readonly<Record<string, boolean>>;
   /** Aparece sem modelo, enquanto o GLB carrega e se ele falhar. */
   fallback: ReactNode;
   /** Falso para peças que só recebem sombra, como o quarto. */
@@ -79,6 +82,7 @@ export function ModelInstance({
   deskmatPattern,
   rgbOff = false,
   nodes = NO_NODES,
+  snapshotParts = NO_PARTS,
   fallback,
   castShadow = true,
   children,
@@ -105,6 +109,7 @@ export function ModelInstance({
           deskmatPattern={deskmatPattern}
           rgbOff={rgbOff}
           nodes={nodes}
+          snapshotParts={snapshotParts}
           castShadow={castShadow}
         >
           {children}
@@ -137,6 +142,7 @@ interface LoadedModelProps {
   deskmatPattern: DeskmatSurface | undefined;
   rgbOff: boolean;
   nodes: readonly NodeAdjust[];
+  snapshotParts: Readonly<Record<string, boolean>>;
   castShadow: boolean;
   children: ReactNode;
 }
@@ -152,6 +158,7 @@ function LoadedModel({
   deskmatPattern,
   rgbOff,
   nodes,
+  snapshotParts,
   castShadow,
   children,
 }: LoadedModelProps) {
@@ -169,8 +176,9 @@ function LoadedModel({
   useLayoutEffect(() => {
     applyPaintColor(instance, paint);
     applyPartVisibility(instance.root, parts);
+    applySnapshotVisibility(instance.root, snapshotParts);
     invalidate();
-  }, [instance, paint, parts, invalidate]);
+  }, [instance, paint, parts, snapshotParts, invalidate]);
 
   const [scaleX, scaleY] = scale;
   useLayoutEffect(() => {

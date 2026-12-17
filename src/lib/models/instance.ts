@@ -168,6 +168,23 @@ export function applyPartVisibility(
 }
 
 /**
+ * Marca nos nós pelo nome a visibilidade que a captura da cena usa
+ * (`userData.snapshotVisible`, lida por `drawSnapshot`): a lateral do
+ * gabinete, que o "Ver por dentro" tira da tela mas o card mostra. Os nós
+ * fora do mapa perdem a marca.
+ */
+export function applySnapshotVisibility(root: Object3D, visibility: Readonly<Record<string, boolean>>): void {
+  root.traverse((node) => {
+    const visible = visibility[node.name];
+    if (visible === undefined) {
+      delete node.userData.snapshotVisible;
+    } else {
+      node.userData.snapshotVisible = visible;
+    }
+  });
+}
+
+/**
  * Pose de um nó do GLB pelo nome: as juntas do braço do monitor. Só dados
  * (sem three.js), para a montagem da cena calcular e guardar.
  */

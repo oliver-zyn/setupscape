@@ -9,6 +9,12 @@ import { framedPose, NO_FRAME_INSETS, type FrameInsets } from "./framing";
  */
 export const HIDDEN_IN_SNAPSHOT = { hiddenInSnapshot: true } as const;
 
+/** Objeto com `userData.snapshotVisible` (`applySnapshotVisibility`): na captura, essa visibilidade, não a da tela. */
+function snapshotVisibility(object: Object3D): boolean | null {
+  const visible: unknown = object.userData.snapshotVisible;
+  return typeof visible === "boolean" ? visible : null;
+}
+
 /** O que a captura usa do `WebGLRenderer` (os testes passam um falso). */
 export interface SnapshotRenderer {
   domElement: HTMLCanvasElement;
@@ -53,7 +59,9 @@ export interface SnapshotFraming {
  * lido antes de o navegador mostrá-lo. Depois volta tamanho, densidade e
  * câmera (inclusive o deslocamento) como estavam e redesenha, para a tela não
  * piscar. Objetos marcados com `HIDDEN_IN_SNAPSHOT` (e o que está dentro
- * deles) ficam fora do quadro capturado. Se algo lança, o erro original sobe
+ * deles) ficam fora do quadro capturado; os com `snapshotVisible` ficam
+ * como ela diz (a lateral do gabinete no "Ver por dentro"). O plano de
+ * corte da frente da câmera também volta. Se algo lança, o erro original sobe
  * mesmo que o redesenho de volta também falhe.
  */
 export function drawSnapshot<T>(
@@ -81,6 +89,7 @@ export function drawSnapshot<T>(
     position: camera.position.clone(),
     quaternion: camera.quaternion.clone(),
     fov: camera.fov,
+    near: camera.near,
     aspect: camera.aspect,
     view: camera.view?.enabled ? { ...camera.view } : null,
   };
@@ -88,7 +97,13 @@ export function drawSnapshot<T>(
   scene.traverseVisible((object) => {
     if (object.userData.hiddenInSnapshot === true) hidden.push(object);
   });
+  const flipped: Object3D[] = [];
+  scene.traverse((object) => {
+    const visible = snapshotVisibility(object);
+    if (visible !== null && visible !== object.visible) flipped.push(object);
+  });
   try {
+    for (const object of flipped) object.visible = !object.visible;
     for (const object of hidden) object.visible = false;
     gl.setPixelRatio(1);
     gl.setSize(width, height, false);
@@ -99,12 +114,14 @@ export function drawSnapshot<T>(
     return read(gl.domElement);
   } finally {
     for (const object of hidden) object.visible = true;
+    for (const object of flipped) object.visible = !object.visible;
     gl.setSize(size.x, size.y, false);
     gl.setPixelRatio(pixelRatio);
     composer?.setSize(size.x, size.y, false);
     camera.position.copy(saved.position);
     camera.quaternion.copy(saved.quaternion);
     camera.fov = saved.fov;
+    camera.near = saved.near;
     if (saved.view) {
       const { fullWidth, fullHeight, offsetX, offsetY, width: viewWidth, height: viewHeight } = saved.view;
       camera.setViewOffset(fullWidth, fullHeight, offsetX, offsetY, viewWidth, viewHeight);
