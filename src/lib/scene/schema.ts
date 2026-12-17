@@ -19,6 +19,16 @@ import {
   variantIdsOf,
 } from "../pieces/options";
 import {
+  BOARD_SIZES,
+  COOLER_TYPES,
+  FAN_COUNTS,
+  GPU_MOUNTS,
+  PUMP_FACES,
+  RADIATOR_PLACES,
+  RADIATOR_SIZES,
+  RAM_COUNTS,
+} from "../pieces/interior";
+import {
   DESKMAT_PATTERNS,
   DRAWER_SIDES,
   MAX_SCENE_ITEMS,
@@ -86,13 +96,88 @@ export const PC_RGB_FOLLOWS_ROOM = "ambiente";
 
 const PC_RGB_MESSAGE = `cor do RGB inválida: use "${PC_RGB_FOLLOWS_ROOM}" ou hexadecimal no formato #rrggbb`;
 
+/** Liga e desliga do RGB de uma peça de dentro: sem o campo, aceso; `false` apaga. */
+const RgbSwitchSchema = z.boolean("RGB da peça inválido: use true ou false").optional();
+
 /**
- * A placa de vídeo dentro do gabinete, vista pelo vidro: 2 ou 3 ventoinhas e
- * a cor (sem ela, a padrão da peça).
+ * A placa de vídeo dentro do gabinete, vista pelo vidro: 1, 2 ou 3
+ * ventoinhas, ou a de turbina (`turbina`, com 1); a cor (sem ela, a padrão
+ * da peça); a montagem (sem ela, no slot da placa-mãe; `vertical`, no
+ * suporte, onde o gabinete tem) e o RGB (sem ele, aceso).
  */
-const GpuSchema = z.strictObject({
-  ventoinhas: z.literal(GPU_FAN_COUNTS, `ventoinhas da placa de vídeo inválidas: use ${orList(GPU_FAN_COUNTS.map(String))}`),
-  cor: ColorSchema.optional(),
+const GpuSchema = z
+  .strictObject({
+    ventoinhas: z.literal(GPU_FAN_COUNTS, `ventoinhas da placa de vídeo inválidas: use ${orList(GPU_FAN_COUNTS.map(String))}`),
+    turbina: z.literal(true, "turbina da placa de vídeo inválida: use true ou tire o campo").optional(),
+    cor: ColorSchema.optional(),
+    montagem: z.enum(GPU_MOUNTS, `montagem da placa de vídeo inválida: use ${orList(GPU_MOUNTS)}`).optional(),
+    rgb: RgbSwitchSchema,
+  })
+  .superRefine((gpu, ctx) => {
+    if (gpu.turbina && gpu.ventoinhas !== 1) {
+      ctx.addIssue({ code: "custom", path: ["ventoinhas"], message: "a placa de vídeo de turbina tem 1 ventoinha" });
+    }
+  });
+
+/** Campos que só existem no water cooler. */
+const WATER_COOLER_FIELDS = ["radiador", "lugar", "bomba"] as const;
+
+/**
+ * O interior do PC (tarefa 013), visto pelo vidro e no modo "Ver por
+ * dentro". Cada campo é opcional e, sem ele, vale o padrão do gabinete: a
+ * maior placa-mãe que cabe, preta; o cooler de torre (o baixo onde a torre
+ * não cabe), aceso; 2 pentes de memória acesos; a fonte preta; ventoinhas
+ * acesas em todos os lugares livres; sem cabos extensores. O que não cabe no
+ * gabinete não é erro: a cena desenha o mais próximo que cabe
+ * (`pieces/interior.ts`), e o editor ajusta ao trocar de gabinete.
+ */
+const InteriorSchema = z.strictObject({
+  placa_mae: z
+    .strictObject({
+      tamanho: z.enum(BOARD_SIZES, `tamanho da placa-mãe inválido: use ${orList(BOARD_SIZES)}`).optional(),
+      cor: ColorSchema.optional(),
+    })
+    .optional(),
+  cooler: z
+    .strictObject({
+      tipo: z.enum(COOLER_TYPES, `tipo de cooler inválido: use ${orList(COOLER_TYPES)}`).optional(),
+      radiador: z
+        .literal(RADIATOR_SIZES, `radiador inválido: use ${orList(RADIATOR_SIZES.map(String))} mm`)
+        .optional(),
+      lugar: z.enum(RADIATOR_PLACES, `lugar do radiador inválido: use ${orList(RADIATOR_PLACES)}`).optional(),
+      bomba: z.enum(PUMP_FACES, `bomba inválida: use ${orList(PUMP_FACES)}`).optional(),
+      cor: ColorSchema.optional(),
+      rgb: RgbSwitchSchema,
+    })
+    .superRefine((cooler, ctx) => {
+      if (cooler.tipo === "water_cooler") return;
+      for (const field of WATER_COOLER_FIELDS) {
+        if (cooler[field] !== undefined) {
+          ctx.addIssue({ code: "custom", path: [field], message: "só o water cooler tem radiador e bomba" });
+        }
+      }
+    })
+    .optional(),
+  memoria: z
+    .strictObject({
+      pentes: z.literal(RAM_COUNTS, `pentes de memória inválidos: use ${orList(RAM_COUNTS.map(String))}`).optional(),
+      rgb: RgbSwitchSchema,
+      cor: ColorSchema.optional(),
+    })
+    .optional(),
+  fonte: z.strictObject({ cor: ColorSchema.optional() }).optional(),
+  ventoinhas: z
+    .strictObject({
+      frente: z.literal(FAN_COUNTS, `ventoinhas da frente inválidas: use de 0 a 3`).optional(),
+      topo: z.literal(FAN_COUNTS, `ventoinhas do topo inválidas: use de 0 a 3`).optional(),
+      traseira: z.literal([0, 1], `ventoinha traseira inválida: use 0 ou 1`).optional(),
+      piso: z.literal(FAN_COUNTS, `ventoinhas do piso inválidas: use de 0 a 3`).optional(),
+      rgb: RgbSwitchSchema,
+      cor: ColorSchema.optional(),
+    })
+    .optional(),
+  /** Cabos extensores trançados: a presença os põe; `cor`, a deles (sem ela, a padrão). */
+  cabos: z.strictObject({ cor: ColorSchema.optional() }).optional(),
 });
 
 /**
@@ -101,7 +186,8 @@ const GpuSchema = z.strictObject({
  * gabinetes que têm (sem o campo, as 3); a cor (sem ela, a padrão); o RGB
  * (uma cor, ou `ambiente` para seguir a luz do quarto; sem ele, o azul
  * padrão do STYLE_KIT); a posição (sem ela, o automático: na mesa, à
- * direita, se couber; senão no chão) e a placa de vídeo, opcional.
+ * direita, se couber; senão no chão), a placa de vídeo, opcional, e o
+ * interior (sem ele, o padrão do gabinete).
  */
 const PcItemSchema = z
   .strictObject({
@@ -123,6 +209,7 @@ const PcItemSchema = z
       .enum(PC_POSITIONS, `posição do gabinete inválida: use ${orList(PC_POSITIONS)}`)
       .optional(),
     placa_de_video: GpuSchema.optional(),
+    interior: InteriorSchema.optional(),
   })
   .superRefine((item, ctx) => {
     if (item.estilo !== undefined && item.tamanho !== "medio") {
@@ -215,15 +302,20 @@ const ChairItemSchema = z.strictObject({
   cor: ColorSchema.optional(),
 });
 
+/** Id de um extra: letras minúsculas e números, gerado ao adicionar. */
+const EXTRA_ID = /^[a-z0-9]{1,16}$/;
+
 /**
  * Um extra pelo tipo e pela variante do tipo (sem ela, a primeira), a cor e
  * onde ele fica: `superficie` (mesa, prateleira, chão ou parede); sem o
  * campo, a padrão do tipo e da variante (`extraRule` de `edit.ts`). O mesmo
- * tipo pode se repetir.
+ * tipo pode se repetir. O `id` (opcional, único na cena) é a chave estável
+ * dele: sem o campo, a chave é o tipo e a posição entre os do mesmo tipo.
  */
 const ExtraItemSchema = z
   .strictObject({
     slot: z.literal("extra"),
+    id: z.string().regex(EXTRA_ID, "id do extra inválido: use até 16 letras minúsculas ou números").optional(),
     tipo: z.enum(EXTRA_TYPES, `tipo de extra inválido: use ${orList(EXTRA_TYPES)}`),
     variante: z.string().max(MAX_VARIANT_LENGTH).optional(),
     cor: ColorSchema.optional(),
@@ -266,7 +358,14 @@ const SceneItemsSchema = z
   .max(MAX_SCENE_ITEMS, tooManyItemsMessage(MAX_SCENE_ITEMS))
   .superRefine((items, ctx) => {
     const counts = new Map<SlotId, number>();
+    const extraIds = new Set<string>();
     items.forEach((item, index) => {
+      if (item.slot === "extra" && item.id !== undefined) {
+        if (extraIds.has(item.id)) {
+          ctx.addIssue({ code: "custom", path: [index, "id"], message: `id do extra repetido: "${item.id}"` });
+        }
+        extraIds.add(item.id);
+      }
       const count = (counts.get(item.slot) ?? 0) + 1;
       counts.set(item.slot, count);
       const slotMax = SCENE_SLOT_LIMITS[item.slot];
@@ -423,6 +522,8 @@ export type SceneItem = Scene["itens"][number];
 export type ItemOf<S extends SlotId> = Extract<SceneItem, { slot: S }>;
 /** A placa de vídeo do PC, quando a cena tem uma. */
 export type SceneGpu = NonNullable<ItemOf<"pc">["placa_de_video"]>;
+/** O interior do PC gravado na cena (só o que a pessoa mudou). */
+export type SceneInterior = NonNullable<ItemOf<"pc">["interior"]>;
 /** A luz colorida do quarto, quando a cena tem uma. */
 export type SceneAmbient = NonNullable<Scene["ambiente"]>;
 /** As fitas de LED, quando a cena tem alguma. */

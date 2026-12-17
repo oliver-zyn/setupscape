@@ -439,18 +439,84 @@ describe("parseScene: opções do gabinete e da placa de vídeo", () => {
     );
   });
 
-  it("a placa de vídeo tem 2 ou 3 ventoinhas e a cor é opcional", () => {
+  it("a placa de vídeo tem 1, 2 ou 3 ventoinhas e a cor é opcional", () => {
     expect(expectScene(pc({ placa_de_video: { ventoinhas: 2 } })).itens[0]).toEqual({
       slot: "pc",
       tamanho: "medio",
       placa_de_video: { ventoinhas: 2 },
     });
-    expect(expectError(pc({ placa_de_video: { ventoinhas: 1 } }))).toBe(
-      "itens[0].placa_de_video.ventoinhas: ventoinhas da placa de vídeo inválidas: use 2 ou 3",
+    expectScene(pc({ placa_de_video: { ventoinhas: 1 } }));
+    expect(expectError(pc({ placa_de_video: { ventoinhas: 4 } }))).toBe(
+      "itens[0].placa_de_video.ventoinhas: ventoinhas da placa de vídeo inválidas: use 1, 2 ou 3",
     );
     expect(expectError(pc({ placa_de_video: {} }))).toMatch(/^itens\[0\]\.placa_de_video\.ventoinhas: /);
     expect(expectError(pc({ placa_de_video: { ventoinhas: 3, cor: "preta" } }))).toBe(
       "itens[0].placa_de_video.cor: cor inválida: use hexadecimal no formato #rrggbb",
+    );
+  });
+
+  it("a placa de vídeo de turbina tem 1 ventoinha; a montagem e o RGB são opcionais", () => {
+    const gpu = { ventoinhas: 1, turbina: true, montagem: "vertical", rgb: false, cor: "#f1f1f1" };
+    expect(expectScene(pc({ placa_de_video: gpu })).itens[0]).toEqual({ slot: "pc", tamanho: "medio", placa_de_video: gpu });
+    expect(expectError(pc({ placa_de_video: { ventoinhas: 2, turbina: true } }))).toBe(
+      "itens[0].placa_de_video.ventoinhas: a placa de vídeo de turbina tem 1 ventoinha",
+    );
+    expect(expectError(pc({ placa_de_video: { ventoinhas: 1, turbina: false } }))).toBe(
+      "itens[0].placa_de_video.turbina: turbina da placa de vídeo inválida: use true ou tire o campo",
+    );
+    expect(expectError(pc({ placa_de_video: { ventoinhas: 2, montagem: "deitada" } }))).toBe(
+      "itens[0].placa_de_video.montagem: montagem da placa de vídeo inválida: use slot ou vertical",
+    );
+    expect(expectError(pc({ placa_de_video: { ventoinhas: 2, rgb: "sim" } }))).toBe(
+      "itens[0].placa_de_video.rgb: RGB da peça inválido: use true ou false",
+    );
+  });
+
+  it("o interior é opcional, campo a campo, e vai e volta igual", () => {
+    const interior = {
+      placa_mae: { tamanho: "matx", cor: "#f1f1f1" },
+      cooler: { tipo: "water_cooler", radiador: 240, lugar: "frente", bomba: "tela", cor: "#f1f1f1", rgb: false },
+      memoria: { pentes: 4, rgb: false, cor: "#f1f1f1" },
+      fonte: { cor: "#f1f1f1" },
+      ventoinhas: { frente: 0, topo: 2, traseira: 1, piso: 3, rgb: false, cor: "#f1f1f1" },
+      cabos: { cor: "#ff3d3d" },
+    };
+    expect(expectScene(pc({ interior })).itens[0]).toEqual({ slot: "pc", tamanho: "medio", interior });
+    for (const part of Object.keys(interior)) {
+      expectScene(pc({ interior: { [part]: {} } }));
+    }
+    expectScene(pc({ interior: {} }));
+  });
+
+  it("o interior recusa valores fora da lista e o radiador fora do water cooler", () => {
+    const wrong: [Record<string, unknown>, string][] = [
+      [{ placa_mae: { tamanho: "eatx" } }, "placa_mae.tamanho: tamanho da placa-mãe inválido: use atx, matx ou itx"],
+      [{ cooler: { tipo: "passivo" } }, "cooler.tipo: tipo de cooler inválido: use torre, torre_dupla, baixo ou water_cooler"],
+      [{ cooler: { tipo: "water_cooler", radiador: 280 } }, "cooler.radiador: radiador inválido: use 120, 240 ou 360 mm"],
+      [{ cooler: { tipo: "torre", radiador: 240 } }, "cooler.radiador: só o water cooler tem radiador e bomba"],
+      [{ cooler: { bomba: "tela" } }, "cooler.bomba: só o water cooler tem radiador e bomba"],
+      [{ memoria: { pentes: 3 } }, "memoria.pentes: pentes de memória inválidos: use 2 ou 4"],
+      [{ ventoinhas: { traseira: 2 } }, "ventoinhas.traseira: ventoinha traseira inválida: use 0 ou 1"],
+      [{ ventoinhas: { topo: 4 } }, "ventoinhas.topo: ventoinhas do topo inválidas: use de 0 a 3"],
+      [{ fonte: { cor: "branca" } }, "fonte.cor: cor inválida: use hexadecimal no formato #rrggbb"],
+      [{ cabos: true }, "cabos: "],
+      [{ armazenamento: {} }, ': chave desconhecida: "armazenamento"'],
+    ];
+    for (const [interior, message] of wrong) {
+      expect(expectError(pc({ interior }))).toContain(`itens[0].interior${message.startsWith(":") ? "" : "."}${message}`);
+    }
+  });
+
+  it("o interior que não cabe no gabinete não é erro (a cena desenha o mais próximo)", () => {
+    expectScene(
+      withItems([
+        {
+          slot: "pc",
+          tamanho: "compacto",
+          placa_de_video: { ventoinhas: 3, montagem: "vertical" },
+          interior: { placa_mae: { tamanho: "atx" }, cooler: { tipo: "water_cooler", radiador: 360 } },
+        },
+      ]),
     );
   });
 
@@ -562,6 +628,25 @@ describe("parseScene: teclado, tapete, cadeira e extras", () => {
     expect(expectError(withItems([{ slot: "extra", tipo: "caneca" }]))).toMatch(
       /^itens\[0\]\.tipo: tipo de extra inválido: use headset, luminaria/,
     );
+  });
+
+  it("o id do extra é opcional, curto e único na cena", () => {
+    const scene = expectScene(
+      withItems([
+        { slot: "extra", id: "e1", tipo: "planta" },
+        { slot: "extra", id: "e2", tipo: "planta" },
+        { slot: "extra", tipo: "planta" },
+      ]),
+    );
+    expect(scene.itens.map((item) => (item.slot === "extra" ? item.id : null))).toEqual(["e1", "e2", undefined]);
+    expect(
+      expectError(withItems([{ slot: "extra", id: "e1", tipo: "planta" }, { slot: "extra", id: "e1", tipo: "headset" }])),
+    ).toBe('itens[1].id: id do extra repetido: "e1"');
+    for (const id of ["", "E1", "e-1", "x".repeat(17)]) {
+      expect(expectError(withItems([{ slot: "extra", id, tipo: "planta" }]))).toBe(
+        "itens[0].id: id do extra inválido: use até 16 letras minúsculas ou números",
+      );
+    }
   });
 });
 
