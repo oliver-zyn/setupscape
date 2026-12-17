@@ -30,10 +30,10 @@ interface ShellShortcutsOptions {
 
 /**
  * Os atalhos de teclado das cascas (editor e página do setup): `\`, `V`
- * para alternar a vista (com a câmera girada, para voltar à de partida) e `L`, a luz, só com o foco no palco, na interface
- * por cima dele ou no cabeçalho; e Esc. Devolve o que `V` e `L` acabaram de
- * trocar, para a região de status da casca: o leitor de tela ouve a escolha
- * nova.
+ * para alternar a vista (com a câmera girada, para voltar à de partida) e
+ * `L`, a luz, só com o foco no palco, na interface por cima dele ou no
+ * cabeçalho; e Esc. Devolve o que `V` e `L` acabaram de trocar, para a
+ * região de status da casca: o leitor de tela ouve a escolha nova.
  */
 export function useShellShortcuts({
   onBackslash,
