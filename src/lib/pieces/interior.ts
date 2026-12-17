@@ -364,7 +364,7 @@ export function resolveInterior(pc: PcItem): ResolvedInterior {
   }
   return {
     rules,
-    board: { size: boardSize, color: stored?.placa_mae?.cor ?? INTERIOR_DEFAULT_COLORS.board },
+    board: { size: boardSize, color: BOARD_COLOR_HEX[boardColorOf(stored?.placa_mae?.cor)] },
     cooler,
     ram: {
       count: ramCount,

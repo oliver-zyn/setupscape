@@ -59,6 +59,12 @@ describe("describeInterior", () => {
     expect(names({ estilo: "panoramico" }).some((name) => name.startsWith("Fonte"))).toBe(false);
   });
 
+  it("a placa-mãe é preta ou branca: outra cor importada vale como a preta", () => {
+    const [board] = describeInterior({ slot: "pc", tamanho: "medio", interior: { placa_mae: { cor: "#ff0000" } } });
+    expect(board?.text.name).toBe("Placa-mãe ATX preta");
+    expect(board?.color).toBe("#1e1f24");
+  });
+
   it("uma ventoinha só vai sem quantidade", () => {
     expect(names({ interior: { ventoinhas: { frente: 0 } } })).toContain("Ventoinha preta com RGB");
   });
