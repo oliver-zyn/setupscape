@@ -113,7 +113,11 @@
     visibility 0s linear var(--dur-panel);
 }
 
-/* A doca e, logo abaixo, a barra da câmera, no centro da base. */
+/*
+ * A doca e, logo abaixo, a barra da câmera, no centro da base. A caixa em
+ * volta não pega o ponteiro: só a doca e a barra. No celular, a barra sobe
+ * por cima da folha e o lugar onde ela estava fica sobre o fim da folha.
+ */
 .bottom {
   position: absolute;
   bottom: var(--space-m);
@@ -124,6 +128,12 @@
   align-items: center;
   gap: var(--space-s);
   translate: -50% 0;
+  pointer-events: none;
+}
+
+.dock,
+.camera > * {
+  pointer-events: auto;
 }
 
 .camera {
