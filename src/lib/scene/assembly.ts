@@ -37,6 +37,7 @@ import {
 } from "./assembly-pc";
 import { assemblePeripherals, footprint, raiseOverDeskmat } from "./assembly-peripherals";
 import { drawersOnRight, resolveDeskModel, type TopRect } from "./desks";
+import { itemBox } from "./framing-subject";
 import { assembleLedStrips, type LedStripAssembly } from "./led-strips";
 import { LIGHT_BAR_KEY, lightBarGlow, placeLightBar, type LightBarGlow } from "./light-bar";
 import {
@@ -75,6 +76,7 @@ export {
   monitorArmOf,
   monitorStandWidth,
   monitorsFit,
+  SECOND_MONITOR_TURN,
   shownMonitors,
 } from "./assembly-monitors";
 export { GPU_ROTATION_Y, GPU_SOCKET, PC_MONITOR_GAP } from "./assembly-pc";
@@ -417,18 +419,15 @@ interface MonitorSpan {
   right: number;
 }
 
-/** Bordas dos monitores desenhados; `null` sem monitor. */
+/** Bordas dos monitores desenhados, pela caixa de cada um com o giro (o segundo vira para a cadeira); `null` sem monitor. */
 function spanOf(monitors: readonly AssembledItem[]): MonitorSpan | null {
   if (monitors.length === 0) {
     return null;
   }
-  const bounds = monitors.map(({ position: [x], body }) => {
-    const [width] = sizeOf(body);
-    return { left: x - width / 2, right: x + width / 2 };
-  });
+  const bounds = monitors.map(itemBox);
   return {
-    left: Math.min(...bounds.map((bound) => bound.left)),
-    right: Math.max(...bounds.map((bound) => bound.right)),
+    left: Math.min(...bounds.map((bound) => bound.min[0])),
+    right: Math.max(...bounds.map((bound) => bound.max[0])),
   };
 }
 

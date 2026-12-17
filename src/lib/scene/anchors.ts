@@ -58,7 +58,7 @@ export interface DeskAnchors {
   top: TopRect;
   /** Altura do tampo. */
   topY: number;
-  /** `socket_monitor`: um monitor, ou o centro de dois lado a lado. */
+  /** `socket_monitor`: um monitor, ou o principal de dois (o segundo fica à direita dele, girado para a cadeira). */
   monitor: SlotAnchor;
   /** `socket_keyboard`. */
   keyboard: SlotAnchor;
