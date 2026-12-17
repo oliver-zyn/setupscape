@@ -164,6 +164,11 @@ export interface LightingPreset {
    * spot pela distância. Fora do modo, 0.
    */
   interiorFill: LightSetting;
+  /**
+   * Quanto o "Ver por dentro" está aberto, de 0 (fechado) a 1 (aberto), no
+   * passo da troca: o spot passa da barra para o preenchimento no meio dela.
+   */
+  interiorView: number;
 }
 
 /** Os tipos que acendem com uma luz pontual de brilho perto deles (o `accent` nunca: só bloom). */
@@ -230,6 +235,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
     barGlow: NO_ROOM_GLOW,
     barLight: NO_ROOM_GLOW,
     interiorFill: NO_ROOM_GLOW,
+    interiorView: 0,
   },
   night: {
     background: "#11131b",
@@ -262,6 +268,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
     barGlow: NO_ROOM_GLOW,
     barLight: NO_ROOM_GLOW,
     interiorFill: NO_ROOM_GLOW,
+    interiorView: 0,
   },
 };
 
@@ -343,6 +350,7 @@ export function mixPresets(
     barGlow: mixSetting(from.barGlow, to.barGlow, progress),
     barLight: mixSetting(from.barLight, to.barLight, progress),
     interiorFill: mixSetting(from.interiorFill, to.interiorFill, progress),
+    interiorView: MathUtils.lerp(from.interiorView, to.interiorView, progress),
   };
 }
 
@@ -719,7 +727,23 @@ export function withInteriorView(preset: LightingPreset, tint: InteriorTint, ope
     environmentIntensity: preset.environmentIntensity * tint.environment,
     occlusion: tint.occlusion,
     interiorFill: tint.fill,
+    interiorView: 1,
   };
+}
+
+/** Com quem fica o spot (a barra ou o preenchimento do "Ver por dentro") e quanto da força dele. */
+export interface SpotHandover {
+  fill: boolean;
+  share: number;
+}
+
+/**
+ * A passagem do spot na troca do "Ver por dentro" (`interiorView`): até o
+ * meio, a barra, apagando; depois, o preenchimento, acendendo. Uma luz só
+ * não faz as duas ao mesmo tempo, e assim nenhuma salta.
+ */
+export function spotHandover(interiorView: number): SpotHandover {
+  return { fill: interiorView > 0.5, share: Math.min(1, Math.abs(2 * interiorView - 1)) };
 }
 
 /**

@@ -18,6 +18,7 @@ import {
   lightingTransitionProgress,
   mixPresets,
   sceneLightingPreset,
+  spotHandover,
   syncGlowMaterials,
   type GlowLightKind,
   type GlowSyncState,
@@ -351,10 +352,11 @@ function applyLight(light: DirectionalLight | null, setting: LightSetting) {
 
 /**
  * O spot, a 4ª luz do orçamento: existe sempre, como as luzes de brilho
- * (trocar o número de luzes recompila os materiais). Enquanto o
- * preenchimento do "Ver por dentro" está aceso (inclusive apagando, ao
- * sair), é ele; senão, a luz da barra do monitor (sem barra, apagado). A
- * barra não aparece no "Ver por dentro", e o preenchimento só vale nele.
+ * (trocar o número de luzes recompila os materiais). Fora do "Ver por
+ * dentro", a luz da barra do monitor (sem barra, apagado); nele, o
+ * preenchimento pelo vidro; na troca, passa de um para o outro no meio
+ * (`spotHandover`). A barra não aparece no "Ver por dentro", e o
+ * preenchimento só vale nele.
  */
 function applySpot(
   light: SpotLight | null,
@@ -365,10 +367,11 @@ function applySpot(
   if (!light) {
     return;
   }
-  if (interior && preset.interiorFill.intensity > 0) {
-    applyInteriorFill(light, preset.interiorFill, interior);
+  const { fill, share } = spotHandover(preset.interiorView);
+  if (interior && fill) {
+    applyInteriorFill(light, preset.interiorFill, interior, share);
   } else {
-    applyBarLight(light, preset.barLight, bar);
+    applyBarLight(light, preset.barLight, bar, share);
   }
 }
 
@@ -379,8 +382,11 @@ function aimSpot(light: SpotLight, source: Vec3, target: Vec3) {
   light.target.updateMatrixWorld();
 }
 
-/** O spot como luz da barra: da face dela para o tampo, na cor e na força do estado de luz. */
-function applyBarLight(light: SpotLight, setting: LightSetting, bar: LightBarLight | undefined) {
+/**
+ * O spot como luz da barra: da face dela para o tampo, na cor e na força do
+ * estado de luz, vezes a parte dela na troca do "Ver por dentro" (`share`).
+ */
+function applyBarLight(light: SpotLight, setting: LightSetting, bar: LightBarLight | undefined, share: number) {
   if (!bar) {
     light.intensity = 0;
     return;
@@ -390,16 +396,16 @@ function applyBarLight(light: SpotLight, setting: LightSetting, bar: LightBarLig
   light.angle = BAR_LIGHT.angle;
   light.penumbra = BAR_LIGHT.penumbra;
   light.color.set(setting.color);
-  light.intensity = setting.intensity;
+  light.intensity = setting.intensity * share;
 }
 
 /**
  * O spot como preenchimento do "Ver por dentro": do lado do vidro para o
  * centro do gabinete. O estado de luz dá a irradiância no centro; a força
  * do spot sai dela pela distância (queda com o quadrado, como no three.js,
- * descontado o corte suave no alcance).
+ * descontado o corte suave no alcance), vezes a parte dele na troca (`share`).
  */
-function applyInteriorFill(light: SpotLight, setting: LightSetting, aim: InteriorFillAim) {
+function applyInteriorFill(light: SpotLight, setting: LightSetting, aim: InteriorFillAim, share: number) {
   aimSpot(light, aim.source, aim.target);
   const [sx, sy, sz] = aim.source;
   const [tx, ty, tz] = aim.target;
@@ -409,7 +415,7 @@ function applyInteriorFill(light: SpotLight, setting: LightSetting, aim: Interio
   light.angle = INTERIOR_FILL_LIGHT.angle;
   light.penumbra = INTERIOR_FILL_LIGHT.penumbra;
   light.color.set(setting.color);
-  light.intensity = (setting.intensity * distance ** 2) / cutoff;
+  light.intensity = (setting.intensity * share * distance ** 2) / cutoff;
 }
 
 /**

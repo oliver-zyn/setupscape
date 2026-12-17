@@ -35,6 +35,7 @@ import {
   ROOM_TINT,
   roomLightingPreset,
   sceneLightingPreset,
+  spotHandover,
   STRIP_GLOW_MAX_LUMINANCE,
   STRIP_GLOW_STACK,
   STRIP_TINT,
@@ -1076,6 +1077,22 @@ describe('"Ver por dentro"', () => {
       const back = mixPresets(open, closed, 0.25);
       expect(back.interiorFill.intensity).toBeGreaterThan(0);
       expect(back.interiorFill.intensity).toBeLessThan(open.interiorFill.intensity);
+      expect([closed.interiorView, middle.interiorView, open.interiorView]).toEqual([0, 0.5, 1]);
+    }
+  });
+
+  it("o spot passa da barra para o preenchimento no meio da troca, sem salto, e volta do mesmo jeito", () => {
+    expect(spotHandover(0)).toEqual({ fill: false, share: 1 });
+    expect(spotHandover(0.25)).toEqual({ fill: false, share: 0.5 });
+    expect(spotHandover(0.5)).toEqual({ fill: false, share: 0 });
+    expect(spotHandover(0.75)).toEqual({ fill: true, share: 0.5 });
+    expect(spotHandover(1)).toEqual({ fill: true, share: 1 });
+    // Dos dois lados do meio, o spot está apagado: quem sai já apagou e quem entra ainda não acendeu.
+    expect(spotHandover(0.5 + 1e-9).share).toBeCloseTo(0, 6);
+    for (let step = 0; step < 100; step += 1) {
+      const a = spotHandover(step / 100);
+      const b = spotHandover((step + 1) / 100);
+      expect(Math.abs(a.share - b.share)).toBeLessThanOrEqual(0.02 + 1e-9);
     }
   });
 });
