@@ -18,10 +18,33 @@ function formatConsoleMessage(message: ConsoleMessage): string {
 }
 
 /**
+ * O botão das ferramentas do Next em desenvolvimento fica preso ao canto de
+ * baixo, à esquerda, por cima do primeiro grupo da doca no celular. Os
+ * testes o escondem (em produção, ele nem existe).
+ */
+const HIDE_NEXT_DEV_TOOLS = "nextjs-portal { display: none !important; }";
+
+/**
  * `test` com uma guarda automática: cada teste falha se a página mostrar um
  * erro no console, uma exceção sem tratamento ou um aviso fora da lista acima.
+ * E, também automático, sem o botão das ferramentas do Next por cima da página.
  */
-export const test = base.extend<{ consoleGuard: void }>({
+export const test = base.extend<{ consoleGuard: void; hideNextDevTools: void }>({
+  hideNextDevTools: [
+    async ({ page }, use) => {
+      await page.addInitScript((css) => {
+        const add = () => {
+          const style = document.createElement("style");
+          style.textContent = css;
+          document.head.append(style);
+        };
+        if (document.head) add();
+        else document.addEventListener("DOMContentLoaded", add, { once: true });
+      }, HIDE_NEXT_DEV_TOOLS);
+      await use();
+    },
+    { auto: true },
+  ],
   consoleGuard: [
     async ({ page }, use) => {
       const problems: string[] = [];

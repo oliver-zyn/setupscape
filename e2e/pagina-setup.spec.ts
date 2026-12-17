@@ -2,14 +2,13 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   LIGHTING_KEY,
+  gotoEditor,
   openSetupDrawer,
   sceneCanvas,
   sceneRegion,
   setupDrawerHandle,
   waitForSceneDrawn,
 } from "./helpers";
-
-const PANELS_COOKIE = "setupscape_paineis";
 
 /** Painel "Peças do setup" (gaveta no celular). */
 function setupPartsPanel(page: Page) {
@@ -19,10 +18,6 @@ function setupPartsPanel(page: Page) {
 /** Grupos de rádio de vista, luz e qualidade dentro de um trecho da página. */
 function sceneGroup(scope: Locator, name: "Vista" | "Luz" | "Qualidade"): Locator {
   return scope.getByRole("group", { name, exact: true });
-}
-
-async function panelsCookie(page: Page) {
-  return (await page.context().cookies()).find((cookie) => cookie.name === PANELS_COOKIE)?.value;
 }
 
 /** Sobre a cena do /s não fica nada: nenhum botão, grupo ou rádio (o /s não tem marcadores). */
@@ -67,30 +62,32 @@ test.describe("lista de peças da /s", () => {
       locator.evaluate((el) => getComputedStyle(el).backgroundColor);
     await page.goto("/s/Vitrine002");
     const onShare = await bg(page.getByRole("link", { name: "Montar o meu" }));
-    await page.goto("/");
+    await gotoEditor(page);
     const onEditor = await bg(page.getByRole("button", { name: "Salvar e compartilhar" }));
     expect(onShare).toBe(onEditor);
   });
 });
 
 test.describe("controles da cena na /s", () => {
-  test("nada fica por cima da cena: vista, luz e qualidade estão fora dela", async ({ page }) => {
+  test("nada fica por cima da cena: vista e luz estão fora dela, e a qualidade não está na página", async ({
+    page,
+  }) => {
     await page.goto("/s/Vitrine002");
     await expectNothingOverScene(page);
   });
 
-  test("no computador, vista e luz ficam no cabeçalho com o painel à mostra ou escondido, e a qualidade no painel", async ({
+  test("no computador, vista e luz ficam no cabeçalho com o painel à mostra ou escondido, e a qualidade não aparece", async ({
     page,
     isMobile,
   }) => {
-    test.skip(isMobile, "no celular, os três ficam na gaveta");
+    test.skip(isMobile, "no celular, vista e luz ficam na gaveta");
     await page.goto("/s/Vitrine002");
     const banner = page.getByRole("banner");
     const panel = setupPartsPanel(page);
     await expect(sceneGroup(banner, "Vista")).toBeVisible();
     await expect(sceneGroup(banner, "Luz")).toBeVisible();
     await expect(sceneGroup(banner, "Qualidade")).toHaveCount(0);
-    await expect(sceneGroup(panel, "Qualidade")).toBeVisible();
+    await expect(sceneGroup(panel, "Qualidade")).toHaveCount(0);
     // Vista e luz do painel só existem para a gaveta do celular.
     await expect(sceneGroup(panel, "Vista")).toBeHidden();
     await expect(sceneGroup(panel, "Luz")).toBeHidden();
@@ -101,7 +98,6 @@ test.describe("controles da cena na /s", () => {
     await expect(panel).toBeHidden();
     await expect(sceneGroup(banner, "Vista")).toBeVisible();
     await expect(sceneGroup(banner, "Luz")).toBeVisible();
-    await expect(sceneGroup(panel, "Qualidade")).toBeHidden();
     await expectNothingOverScene(page);
   });
 
@@ -129,7 +125,10 @@ test.describe("controles da cena na /s", () => {
     await expect(before).not.toBeChecked();
   });
 
-  test("no computador, o cabeçalho troca vista e luz, e V e L também, com o anúncio", async ({ page, isMobile }) => {
+  test("no computador, o cabeçalho troca vista e luz, e V e L também, com o anúncio; a luz não fica gravada", async ({
+    page,
+    isMobile,
+  }) => {
     test.skip(isMobile, "no celular, vista e luz ficam na gaveta");
     await page.goto("/s/Vitrine002");
     const banner = page.getByRole("banner");
@@ -144,9 +143,6 @@ test.describe("controles da cena na /s", () => {
     await expect(front).toBeChecked();
     await night.check();
     await expect(night).toBeChecked();
-    await expect
-      .poll(() => page.evaluate((key) => window.localStorage.getItem(key), LIGHTING_KEY))
-      .toBe("night");
 
     const announcement = page.getByRole("status").filter({ hasText: /^(Vista|Luz): / });
     await page.keyboard.press("v");
@@ -155,13 +151,20 @@ test.describe("controles da cena na /s", () => {
     await page.keyboard.press("l");
     await expect(day).toBeChecked();
     await expect(announcement).toHaveText("Luz: Dia");
+
+    // Trocar a luz aqui vale só nesta visita: nem a preferência do editor muda, e a página volta na luz do setup.
+    await night.check();
+    await expect(night).toBeChecked();
+    expect(await page.evaluate((key) => window.localStorage.getItem(key), LIGHTING_KEY)).toBeNull();
+    await page.reload();
+    await expect(day).toBeChecked();
   });
 });
 
 test.describe("gaveta da /s no celular", () => {
   test.skip(({ isMobile }) => !isMobile, "a gaveta só existe na tela estreita");
 
-  test("começa recolhida com a alça \"Peças\", que abre e recolhe; vista, luz e qualidade ficam no fim dela", async ({
+  test("começa recolhida com a alça \"Peças\", que abre e recolhe; vista e luz ficam no fim dela", async ({
     page,
   }) => {
     await page.goto("/s/Vitrine002");
@@ -179,9 +182,10 @@ test.describe("gaveta da /s no celular", () => {
     await openSetupDrawer(page);
     await expect(row).toBeVisible();
     await expect(page.getByRole("button", { name: "Esconder painéis" })).toHaveAttribute("aria-expanded", "true");
-    for (const name of ["Vista", "Luz", "Qualidade"] as const) {
+    for (const name of ["Vista", "Luz"] as const) {
       await expect(sceneGroup(panel, name)).toBeVisible();
     }
+    await expect(sceneGroup(panel, "Qualidade")).toHaveCount(0);
     const night = sceneGroup(panel, "Luz").getByRole("radio", { name: "Noite", exact: true });
     await night.check();
     await expect(night).toBeChecked();
@@ -195,12 +199,7 @@ test.describe("gaveta da /s no celular", () => {
     await expectNothingOverScene(page);
   });
 
-  test("a preferência do editor não muda a gaveta, e abrir a gaveta não mexe no cookie do editor", async ({
-    page,
-    context,
-    baseURL,
-  }) => {
-    await context.addCookies([{ name: PANELS_COOKIE, value: "abertos", url: baseURL! }]);
+  test("o botão de menu recolhe a gaveta, e aberta ela vale só nesta visita", async ({ page }) => {
     await page.goto("/s/Vitrine002");
     const handle = setupDrawerHandle(page);
     await expect(handle).toHaveAttribute("aria-expanded", "false");
@@ -208,12 +207,10 @@ test.describe("gaveta da /s no celular", () => {
     await openSetupDrawer(page);
     await page.getByRole("button", { name: "Esconder painéis" }).tap();
     await expect(handle).toHaveAttribute("aria-expanded", "false");
-    expect(await panelsCookie(page)).toBe("abertos");
 
     // Aberta, a gaveta vale só nesta visita: recarregada, a página volta com ela recolhida.
     await openSetupDrawer(page);
     await page.reload();
     await expect(setupDrawerHandle(page)).toHaveAttribute("aria-expanded", "false");
-    expect(await panelsCookie(page)).toBe("abertos");
   });
 });

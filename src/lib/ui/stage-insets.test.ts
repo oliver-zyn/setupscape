@@ -3,12 +3,9 @@ import {
   chromeFramed,
   freeArea,
   NO_INSETS,
-  pickerColumnChange,
-  pickerColumnShown,
   sameInsets,
   stageInsets,
   type ChromeSizes,
-  type ShellLayout,
 } from "./stage-insets";
 
 const SIZES: ChromeSizes = {
@@ -16,7 +13,6 @@ const SIZES: ChromeSizes = {
   notice: 30,
   leftPanel: 300,
   rightPanel: 268,
-  picker: 340,
   drawerPeek: 88,
   drawerOpen: 464,
 };
@@ -56,21 +52,6 @@ describe("stageInsets", () => {
       bottom: 464,
       left: 0,
     });
-  });
-
-  it("com o seletor de peça aberto, a coluna dele soma ao painel de peças", () => {
-    expect(
-      stageInsets(SIZES, { drawerMode: false, panelsOpen: true, drawerOpen: false, pickerOpen: true }),
-    ).toEqual({ top: 82, right: 268, bottom: 0, left: 300 + 340 });
-  });
-
-  it("a coluna não conta com os painéis escondidos nem na gaveta (o seletor ocupa a própria gaveta)", () => {
-    expect(
-      stageInsets(SIZES, { drawerMode: false, panelsOpen: false, drawerOpen: false, pickerOpen: true }).left,
-    ).toBe(0);
-    expect(
-      stageInsets(SIZES, { drawerMode: true, panelsOpen: true, drawerOpen: true, pickerOpen: true }),
-    ).toEqual(stageInsets(SIZES, { drawerMode: true, panelsOpen: true, drawerOpen: true }));
   });
 
   it("sem aviso, o topo é só o cabeçalho", () => {
@@ -128,39 +109,6 @@ describe("freeArea", () => {
     expect(free.centerX).toBe(400 - 50);
     const other = freeArea({ width: 400, height: 400 }, { top: 0, right: 390, bottom: 0, left: 0 });
     expect(other.centerX).toBe(50);
-  });
-});
-
-describe("a coluna do seletor de peça", () => {
-  const DESK: ShellLayout = { drawerMode: false, panelsOpen: true, drawerOpen: false, pickerOpen: false };
-
-  it("tira espaço do palco só no computador, com os painéis à mostra e um seletor aberto", () => {
-    expect(pickerColumnShown({ ...DESK, pickerOpen: true })).toBe(true);
-    expect(pickerColumnShown(DESK)).toBe(false);
-    expect(pickerColumnShown({ ...DESK, pickerOpen: true, panelsOpen: false })).toBe(false);
-    expect(pickerColumnShown({ ...DESK, pickerOpen: true, drawerMode: true, drawerOpen: true })).toBe(false);
-    // Sem o campo (o link público), nunca.
-    expect(pickerColumnShown({ drawerMode: false, panelsOpen: true, drawerOpen: false })).toBe(false);
-  });
-
-  it("abrir ou fechar com os painéis parados pede a transição da coluna", () => {
-    expect(pickerColumnChange(DESK, { ...DESK, pickerOpen: true })).toBe("abriu");
-    expect(pickerColumnChange({ ...DESK, pickerOpen: true }, DESK)).toBe("fechou");
-    expect(pickerColumnChange(DESK, DESK)).toBeNull();
-  });
-
-  it("com os painéis abrindo ou fechando junto, a transição é a deles", () => {
-    // Um clique na cena com os painéis escondidos abre os painéis e o seletor de uma vez.
-    expect(pickerColumnChange({ ...DESK, panelsOpen: false }, { ...DESK, pickerOpen: true })).toBeNull();
-    // Esconder os painéis com o seletor aberto fecha os dois.
-    expect(pickerColumnChange({ ...DESK, pickerOpen: true }, { ...DESK, panelsOpen: false })).toBeNull();
-  });
-
-  it("no celular, o seletor na gaveta não mexe na câmera", () => {
-    const phone: ShellLayout = { drawerMode: true, panelsOpen: true, drawerOpen: true, pickerOpen: false };
-    expect(pickerColumnChange(phone, { ...phone, pickerOpen: true })).toBeNull();
-    // Virar de computador para gaveta com o seletor aberto: a troca de modo vai direto.
-    expect(pickerColumnChange({ ...DESK, pickerOpen: true }, { ...phone, pickerOpen: true })).toBeNull();
   });
 });
 

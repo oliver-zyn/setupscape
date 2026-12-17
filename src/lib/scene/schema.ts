@@ -497,12 +497,18 @@ const DecoracaoSchema = z.strictObject({
   painel_ripado: DecorPieceSchema.optional(),
 });
 
+/** A luz em que o setup abre: de dia ou de noite. */
+export const SCENE_LIGHTS = ["dia", "noite"] as const;
+
+export type SceneLight = (typeof SCENE_LIGHTS)[number];
+
 /**
  * A cena, a que o site grava e lê. Até 16 extras (vários por superfície,
  * `SCENE_SLOT_LIMITS`), mas o editor põe no máximo `SLOTS.extra.maxItems`.
  * A luz do quarto (`ambiente`), as fitas de LED (`fitas`), a prateleira
  * (`prateleira`), o quarto vestido (`decoracao`) e a barra de luz do monitor
- * (`barra_luz`) são opcionais: a cena nova não os escreve.
+ * (`barra_luz`) são opcionais: a cena nova não os escreve. A luz da cena
+ * (`luz`, dia ou noite) também: sem ela, vale a preferência de quem olha.
  */
 export const SceneSchema = z.strictObject({
   versao: z.literal(SCENE_VERSION, `versão da cena inválida: este site só abre a versão ${SCENE_VERSION}`),
@@ -513,6 +519,7 @@ export const SceneSchema = z.strictObject({
   prateleira: PrateleiraSchema.optional(),
   decoracao: DecoracaoSchema.optional(),
   barra_luz: BarraLuzSchema.optional(),
+  luz: z.enum(SCENE_LIGHTS, `luz da cena inválida: use ${orList(SCENE_LIGHTS)}`).optional(),
   itens: SceneItemsSchema,
 });
 

@@ -2,36 +2,46 @@
 
 import { useEffect, useEffectEvent, useState } from "react";
 import { CAMERA_VIEW_IDS, CAMERA_VIEWS, type CameraViewId } from "@/components/scene/camera";
-import { LIGHTING_LABELS, LIGHTING_MODES } from "@/lib/scene/lighting";
-import { isPanelsShortcut } from "@/lib/ui/panels";
+import { LIGHTING_LABELS, LIGHTING_MODES, type LightingMode } from "@/lib/scene/lighting";
 import { isInShortcutScope } from "@/lib/ui/shortcut-scope";
 import { nextOption, sceneShortcutOf, type SceneShortcut } from "@/lib/ui/scene-shortcuts";
-import { useViewStore } from "@/store/view-store";
+import { isBackslashShortcut, keyBelongsElsewhere } from "@/lib/ui/shortcuts";
 
 interface ShellShortcutsOptions {
-  /** `\`: mostra ou esconde os painéis (no celular, a gaveta). */
-  onTogglePanels: () => void;
+  /** `\`: no editor, entra e sai do modo de visualização; na página do setup, mostra e esconde o painel. */
+  onBackslash: () => void;
   /** A vista da câmera, que mora na casca. */
   view: CameraViewId;
   onViewChange: (view: CameraViewId) => void;
-  /** Com o "Ver por dentro" aberto, `V` só fecha ele e volta à vista de antes (`onExitInterior`). */
+  /** Dia ou noite, como a casca mostra agora. */
+  lighting: LightingMode;
+  onLightingChange: (lighting: LightingMode) => void;
+  /** Com o interior do PC aberto, `V` só fecha ele e volta à vista de antes (`onExitInterior`). */
   interiorOpen?: boolean;
   onExitInterior?: () => void;
+  /**
+   * Esc fora de diálogo, menu e campo de texto (que têm o Esc deles):
+   * devolve se fez algo, e só então a tecla para ali.
+   */
+  onEscape?: () => boolean;
 }
 
 /**
- * Os atalhos de teclado das cascas (editor e página do setup): `\` mostra e
- * esconde os painéis, `V` alterna a vista e `L`, a luz, em qualquer estado
- * dos painéis, mas só com o foco no palco, nos painéis ou no cabeçalho.
- * Devolve o que `V` e `L` acabaram de trocar, para a região de
- * status da casca: o leitor de tela ouve a escolha nova.
+ * Os atalhos de teclado das cascas (editor e página do setup): `\`, `V`
+ * para alternar a vista e `L`, a luz, só com o foco no palco, na interface
+ * por cima dele ou no cabeçalho; e Esc. Devolve o que `V` e `L` acabaram de
+ * trocar, para a região de status da casca: o leitor de tela ouve a escolha
+ * nova.
  */
 export function useShellShortcuts({
-  onTogglePanels,
+  onBackslash,
   view,
   onViewChange,
+  lighting,
+  onLightingChange,
   interiorOpen = false,
   onExitInterior,
+  onEscape,
 }: ShellShortcutsOptions): string {
   const [announcement, setAnnouncement] = useState("");
 
@@ -47,20 +57,24 @@ export function useShellShortcuts({
       setAnnouncement(`Vista: ${CAMERA_VIEWS[next].spokenHint ?? CAMERA_VIEWS[next].label}`);
       return;
     }
-    const { lighting, setLighting } = useViewStore.getState();
     const next = nextOption(LIGHTING_MODES, lighting);
-    setLighting(next);
+    onLightingChange(next);
     setAnnouncement(`Luz: ${LIGHTING_LABELS[next]}`);
   }
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    // Atalho de tecla única só com o foco no palco ou nos painéis (WCAG 2.1.4).
+    if (event.key === "Escape") {
+      if (event.defaultPrevented || keyBelongsElsewhere(event.target) || !onEscape) return;
+      if (onEscape()) event.preventDefault();
+      return;
+    }
+    // Atalho de tecla única só com o foco no palco ou na interface (WCAG 2.1.4).
     if (!isInShortcutScope(event.target)) {
       return;
     }
-    if (isPanelsShortcut(event)) {
+    if (isBackslashShortcut(event)) {
       event.preventDefault();
-      onTogglePanels();
+      onBackslash();
       return;
     }
     const shortcut = sceneShortcutOf(event);

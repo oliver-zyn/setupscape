@@ -1,44 +1,48 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
-  addExtra,
+  addDecoration,
   addPiece,
-  extraPicker,
-  openGroupByMarker,
-  openPanel,
+  chooseOption,
+  decorationAdder,
+  gotoEditor,
+  groupCard,
+  openGroup,
+  openMoreOptions,
+  openRow,
+  optionRadio,
   partsList,
+  rowButton,
   saveSetup,
-  setupPanel,
   waitForSceneDrawn,
 } from "./helpers";
 
-/** O cartão "Extras" do painel de peças. */
-function extrasCard(page: Page): Locator {
-  return setupPanel(page).getByRole("region", { name: "Extras", exact: true });
+/** "Onde fica" de uma decoração, pelo nome dela (fica em "Mais opções" da linha). */
+function placeOf(card: Locator, name: string): Locator {
+  return card.getByRole("radiogroup", { name: `Onde fica de ${name}`, exact: true });
 }
 
-function shelfSwitch(page: Page): Locator {
-  return page
-    .getByRole("group", { name: "Prateleira", exact: true })
-    .getByRole("switch", { name: "Prateleira na parede", exact: true });
+/** Põe a decoração pela lista e confere que a linha dela entrou, aberta. */
+async function addDecorNamed(page: Page, type: string, name: string): Promise<Locator> {
+  const card = await addDecoration(page, type);
+  await expect(rowButton(card, name)).toHaveAttribute("aria-expanded", "true");
+  return card;
 }
 
-/** "Onde fica" de um extra da lista do cartão, pelo nome dele. */
-function placeOf(page: Page, name: string): Locator {
-  return extrasCard(page).getByRole("group", { name: `Onde fica de ${name}`, exact: true });
+/** Muda a decoração `name` (com a linha aberta) de lugar pelo "Onde fica" dela. */
+async function moveTo(card: Locator, name: string, place: "Mesa" | "Prateleira"): Promise<void> {
+  await openMoreOptions(card.getByRole("region", { name: new RegExp(`^${name}`) }));
+  await chooseOption(card, `Onde fica de ${name}`, place);
 }
 
-/** Põe o extra pela lista e confere que ele entrou no cartão. */
-async function addExtraNamed(page: Page, type: string, name: string, variant?: string): Promise<void> {
-  await addExtra(page, type, variant);
-  await expect(extrasCard(page).getByRole("button", { name: `Remover ${name}`, exact: true })).toBeVisible();
-}
-
-/** Muda o extra `name` de lugar pelo "Onde fica" dele. */
-async function moveTo(page: Page, name: string, place: "Mesa" | "Prateleira"): Promise<void> {
-  const radio = placeOf(page, name).getByRole("radio", { name: place, exact: true });
-  await radio.check();
-  await expect(radio).toBeChecked();
+/**
+ * Troca o tipo de uma planta na linha dela: o nome da planta muda junto
+ * ("Cacto em vaso coral"), e o do grupo de rádios também.
+ */
+async function chooseVariant(card: Locator, from: string, variant: string, to: string): Promise<void> {
+  await optionRadio(card, `Tipo de ${from}`, variant).click();
+  await expect(optionRadio(card, `Tipo de ${to}`, variant)).toBeChecked();
+  await expect(rowButton(card, to)).toBeVisible();
 }
 
 const ON_DESK = [
@@ -62,35 +66,40 @@ test.describe("acessórios", () => {
   }) => {
     test.skip(isMobile, "o celular tem o caso próprio abaixo");
     test.setTimeout(300_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
-    await openPanel(page, "Cena");
-    await shelfSwitch(page).check();
-    await expect(shelfSwitch(page)).toBeChecked();
-    await openPanel(page, "Peças");
+    // A prateleira entra pela mesma lista das decorações.
+    const shelfCard = await addDecoration(page, "Prateleira");
+    await expect(rowButton(shelfCard, "Prateleira")).toBeVisible();
+    await expect(decorationAdder(shelfCard).getByRole("button", { name: "Prateleira", exact: true })).toHaveCount(0);
     await waitForSceneDrawn(page);
-    await addPiece(page, { marker: "Adicionar monitor", card: "Monitor" });
+    await addPiece(page, { group: "Monitor", add: "Adicionar monitor", piece: "Monitor" });
     await waitForSceneDrawn(page);
-    await openGroupByMarker(page, /^Adicionar extra/);
 
     for (const [type, name] of ON_DESK) {
-      await addExtraNamed(page, type, name);
+      await addDecorNamed(page, type, name);
     }
     // Na mesa por padrão: vão para a prateleira pelo "Onde fica" de cada um.
     for (const [type, name] of ON_SHELF) {
-      await addExtraNamed(page, type, name);
-      await expect(placeOf(page, name).getByRole("radio", { name: "Mesa", exact: true })).toBeChecked();
-      await moveTo(page, name, "Prateleira");
+      const card = await addDecorNamed(page, type, name);
+      await openMoreOptions(card.getByRole("region", { name: new RegExp(`^${name}`) }));
+      await expect(optionRadio(card, `Onde fica de ${name}`, "Mesa")).toBeChecked();
+      await chooseOption(card, `Onde fica de ${name}`, "Prateleira");
     }
-    await addExtraNamed(page, "Planta", "Cacto em vaso coral", "Cacto");
-    await moveTo(page, "Cacto em vaso coral", "Prateleira");
+    // O cacto é um tipo de planta: a planta entra pequena e vira cacto na linha dela.
+    const plants = await addDecorNamed(page, "Planta", "Planta pequena em vaso branco");
+    await chooseVariant(plants, "Planta pequena em vaso branco", "Cacto", "Cacto em vaso coral");
+    await moveTo(plants, "Cacto em vaso coral", "Prateleira");
     // A planta pendente só fica na prateleira: entra nela sem escolha.
-    await addExtraNamed(page, "Planta", "Planta pendente em vaso branco", "Pendente");
-    await expect(placeOf(page, "Planta pendente em vaso branco")).toHaveCount(0);
+    const hanging = await addDecorNamed(page, "Planta", "Planta pequena em vaso branco");
+    await chooseVariant(hanging, "Planta pequena em vaso branco", "Pendente", "Planta pendente em vaso branco");
+    await expect(rowButton(hanging, "Planta pendente em vaso branco")).toContainText("Na prateleira");
+    await expect(placeOf(hanging, "Planta pendente em vaso branco")).toHaveCount(0);
+    await expect(hanging.getByRole("button", { name: /^Mais opções de Planta pendente/ })).toHaveCount(0);
 
-    const card = extrasCard(page);
-    await expect(card.getByRole("button", { name: /^Remover/ })).toHaveCount(9);
-    await expect(card.getByRole("status").filter({ hasText: /não aparece/ })).toHaveCount(0);
+    const card = groupCard(page);
+    await expect(decorationAdder(card)).toContainText("9 de 12");
+    await expect(card).not.toContainText("Não aparece na cena");
     await waitForSceneDrawn(page);
 
     await saveSetup(page);
@@ -109,36 +118,37 @@ test.describe("acessórios", () => {
     await viewer.getByRole("link", { name: "Montar o meu" }).click();
     await viewer.waitForURL(/\/\?base=/);
     await waitForSceneDrawn(viewer);
-    await openPanel(viewer, "Peças");
-    await openGroupByMarker(viewer, /^Adicionar extra/);
-    await expect(extrasCard(viewer).getByRole("button", { name: /^Remover/ })).toHaveCount(9);
-    await expect(extrasCard(viewer).getByRole("status").filter({ hasText: /não aparece/ })).toHaveCount(0);
-    await expect(placeOf(viewer, "Relógio retrô coral").getByRole("radio", { name: "Prateleira", exact: true })).toBeChecked();
+    const reopened = await openGroup(viewer, "Decoração");
+    await expect(decorationAdder(reopened)).toContainText("9 de 12");
+    await expect(reopened).not.toContainText("Não aparece na cena");
+    await openRow(reopened, "Relógio retrô coral");
+    await openMoreOptions(reopened.getByRole("region", { name: /^Relógio retrô coral/ }));
+    await expect(optionRadio(reopened, "Onde fica de Relógio retrô coral", "Prateleira")).toBeChecked();
     await viewer.close();
   });
 
   test("no celular, a webcam sem monitor é recusada com o motivo e a lista cabe na tela", async ({ page, isMobile }) => {
     test.skip(!isMobile, "caso do celular (390 px)");
     test.setTimeout(120_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
-    await openPanel(page, "Peças");
-    await openGroupByMarker(page, /^Adicionar extra/);
-    await extrasCard(page).getByRole("button", { name: "Adicionar extra", exact: true }).click();
-    const picker = extraPicker(page);
-    const types = picker.getByRole("list", { name: "Tipos de extra" });
-    const box = await types.boundingBox();
-    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 390);
-    // As setas passam de um tipo a outro pelo teclado.
-    const webcam = types.getByRole("button", { name: /^Webcam\b/ });
+    const card = await openGroup(page, "Decoração");
+    const adder = decorationAdder(card);
+    const webcam = adder.getByRole("button", { name: "Webcam", exact: true });
+    await webcam.scrollIntoViewIfNeeded();
+    for (const type of await adder.getByRole("button").all()) {
+      const box = await type.boundingBox();
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 390);
+    }
+    // O Tab passa de um tipo a outro pelo teclado.
     await webcam.focus();
-    await page.keyboard.press("ArrowDown");
-    await expect(types.getByRole("button", { name: /^Suporte de headset\b/ })).toBeFocused();
-    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Tab");
+    await expect(adder.getByRole("button", { name: "Suporte de headset", exact: true })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
     await expect(webcam).toBeFocused();
 
     await webcam.click();
-    await expect(picker.getByRole("alert")).toContainText("Escolha um monitor primeiro.");
-    await expect(extrasCard(page).getByRole("button", { name: /^Remover/ })).toHaveCount(0);
+    await expect(adder.getByRole("alert")).toContainText("Escolha um monitor primeiro.");
+    await expect(adder).toContainText("0 de 12");
   });
 });

@@ -29,14 +29,14 @@ describe("motivos dos extras que não cabem", () => {
     expect(extraBlockedReason("prateleira", "cheia")).toBe("A prateleira está cheia.");
     expect(extraBlockedReason("chao", "cheia")).toBe("O chão está cheio.");
     expect(extraBlockedReason("mesa", "sem_espaco")).toBe("Sem espaço na mesa.");
-    expect(extraBlockedReason("prateleira", "sem_prateleira")).toBe("Ligue a prateleira na seção Quarto.");
+    expect(extraBlockedReason("prateleira", "sem_prateleira")).toBe("Ponha a prateleira em Decoração.");
     expect(extraBlockedReason("prateleira", "grande")).toBe("Grande demais para a prateleira.");
-    expect(extraBlockedReason("mesa", "limite")).toBe("A cena já tem 12 extras: tire um antes de pôr outro.");
+    expect(extraBlockedReason("mesa", "limite")).toBe("A cena já tem 12 decorações: tire uma antes de pôr outra.");
   });
 
   it("o aviso do extra guardado que não aparece diz qual e por quê", () => {
     expect(extraHiddenNotice("Luminária articulada preta", "mesa", "sem_espaco", true)).toBe(
-      '"Luminária articulada preta" continua no setup, mas não aparece na cena: sem espaço na mesa. Escolha outro lugar em "Onde fica" ou tire outro extra.',
+      '"Luminária articulada preta" continua no setup, mas não aparece na cena: sem espaço na mesa. Escolha outro lugar em "Onde fica" ou tire outra decoração.',
     );
     // Sem outra superfície para escolher (o pôster), só o motivo.
     expect(extraHiddenNotice("Pôster A3 com moldura preta", "parede", "cheia", false)).toBe(

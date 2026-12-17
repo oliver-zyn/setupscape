@@ -12,7 +12,7 @@ import {
   MeshStandardMaterial,
 } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { ROOM_LIGHT_SWATCHES } from "@/lib/panel/colors";
+import { LIGHT_COLORS } from "@/lib/panel/colors";
 import {
   applyEmissive,
   createGlowSyncState,
@@ -664,7 +664,7 @@ describe("luz colorida do quarto", () => {
   const ROXO = "#9050ff";
   const MODES: readonly LightingMode[] = ["day", "night"];
   /** A paleta do painel e os extremos da cor livre (a mais clara e a mais luminosa). */
-  const COLORS = [...ROOM_LIGHT_SWATCHES.map((swatch) => swatch.hex), "#ffffff", "#00ff00", "#000000"];
+  const COLORS = [...LIGHT_COLORS.map((swatch) => swatch.hex), "#ffffff", "#00ff00", "#000000"];
   const purple = (intensidade = 1) => ({ cor: ROXO, intensidade });
   /** Distância entre duas cores no espaço linear (0 iguais). */
   const distance = (a: string, b: string) => {
@@ -778,7 +778,7 @@ describe("luz colorida do quarto", () => {
 
 describe("fitas de LED", () => {
   const MODES: readonly LightingMode[] = ["day", "night"];
-  const COLORS = [...ROOM_LIGHT_SWATCHES.map((swatch) => swatch.hex), "#ffffff", "#00ff00", "#000000"];
+  const COLORS = [...LIGHT_COLORS.map((swatch) => swatch.hex), "#ffffff", "#00ff00", "#000000"];
   const ROSA = "#ff4fa8";
   const lum = ({ color, intensity }: { color: string; intensity: number }) => linearLuminance(color) * intensity;
 
@@ -883,7 +883,7 @@ describe("RGB do gabinete na cor escolhida", () => {
   const MODES: readonly LightingMode[] = ["day", "night"];
   /** A paleta do painel e os extremos da cor livre: branco, amarelo, verde puro, azul puro e preto. */
   const COLORS = [
-    ...ROOM_LIGHT_SWATCHES.map((swatch) => swatch.hex),
+    ...LIGHT_COLORS.map((swatch) => swatch.hex),
     "#ffffff",
     "#ffff00",
     "#00ff00",
@@ -926,7 +926,7 @@ describe("RGB do gabinete na cor escolhida", () => {
   });
 
   it("brilha à noite (acima do limiar do bloom) e de dia só colore; a luz de brilho só acende à noite", () => {
-    for (const color of [VERMELHO, ...ROOM_LIGHT_SWATCHES.map((swatch) => swatch.hex), "#ffffff", "#ffff00"]) {
+    for (const color of [VERMELHO, ...LIGHT_COLORS.map((swatch) => swatch.hex), "#ffffff", "#ffff00"]) {
       const dayLit = sceneLightingPreset("day", undefined, null, chosen(color));
       const nightLit = sceneLightingPreset("night", undefined, null, chosen(color));
       expect(lum(nightLit.emissive.rgb), color).toBeGreaterThan(night.bloom.threshold + night.bloom.smoothing);

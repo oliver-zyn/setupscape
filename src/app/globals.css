@@ -91,6 +91,20 @@
   --display-if-light: block;
   --display-if-dark: none;
 
+  /* O que flutua sobre o palco sem cobrir a página: cartão do grupo, doca e barra de câmera. */
+  --shadow-float: 0 10px 30px -10px rgb(22 24 64 / 0.35), 0 1px 3px rgb(22 24 64 / 0.1);
+  /* Miniaturas desenhadas dos cartões (gabinete, mesa, monitor, cadeira, teclado). */
+  --color-art-face: #d3d3e2;
+  --color-art-side: #b4b4c9;
+  --color-art-top: #e4e4ef;
+  --color-art-line: #4e4f6c;
+  --color-art-screen: #33354f;
+  --color-art-glass: rgb(120 130 190 / 0.28);
+  --color-art-wood: #b98b5f;
+  --color-art-wood-line: #7d5636;
+  /* Borda fina das amostras de cor: o branco aparece no claro e o preto no escuro. */
+  --color-swatch-edge: rgb(0 0 0 / 0.14);
+
   /* Daqui para baixo, o mesmo nos dois temas. */
 
   /*
@@ -186,7 +200,6 @@
   --header-height: 3.25rem;
   --panel-left-width: 300px;
   --panel-right-width: 268px;
-  --picker-width: 340px;
   --control-height: 2.25rem;
   --control-height-s: 1.75rem;
   /* Linha de peça com duas linhas de texto. */
@@ -201,6 +214,32 @@
   --dialog-width: 400px;
   /* Popover e menu presos a um botão (o de salvar, no cabeçalho). */
   --popover-width: 320px;
+  /* Editor: o cartão do grupo, sobre o palco, e a folha do celular. */
+  --card-width: 340px;
+  --sheet-height: 50dvh;
+  /* Doca de grupos na base da tela, no celular. */
+  --dock-height: 4.125rem;
+  /* Galeria de setups prontos: o diálogo largo, com as miniaturas. */
+  --gallery-width: 70rem;
+  /* Amostra de cor: o alvo, o ponto e o ponto menor da escolhida (com a marca dentro). */
+  --swatch-size: 2.25rem;
+  --swatch-dot: 1.875rem;
+  --swatch-dot-chosen: 1.5rem;
+  /* Interruptor: trilho e bolinha. */
+  --switch-width: 2.375rem;
+  --switch-height: 1.375rem;
+  --switch-thumb: 0.875rem;
+  /* Miniatura dos cartões de escolha, normal e grande (cadeira). */
+  --art-height: 2.875rem;
+  --art-height-large: 3.875rem;
+  /* Marca da escolha no canto do cartão. */
+  --tick-size: 1rem;
+  /* Ícones de traço: o dos botões e o menor, dentro de texto. */
+  --icon-size: 1.25rem;
+  --icon-size-s: 1rem;
+  /* Marca da amostra de cor escolhida: escura sobre a cor clara, branca sobre a escura. */
+  --color-check-on-light: #161727;
+  --color-check-on-dark: #ffffff;
   /* Controle desabilitado, sem brilho e com o motivo em texto perto. */
   --disabled-opacity: 0.45;
   /* Ponto de estado na cor da zona: anel em repouso, cheio no escolhido. */
@@ -286,6 +325,16 @@
   --glow-primary-shape: 0 2px 20px -2px;
   --color-bg-glow: rgb(125 140 255 / 0.07);
   --shadow-overlay: 0 1px 3px rgb(0 0 0 / 0.5);
+  --shadow-float: 0 12px 32px -10px rgb(0 0 0 / 0.65), 0 1px 3px rgb(0 0 0 / 0.4);
+  --color-art-face: #3b3c52;
+  --color-art-side: #2c2d40;
+  --color-art-top: #4a4b63;
+  --color-art-line: #b9b8d2;
+  --color-art-screen: #0e0f18;
+  --color-art-glass: rgb(150 160 230 / 0.22);
+  --color-art-wood: #8f6a48;
+  --color-art-wood-line: #5c3f27;
+  --color-swatch-edge: rgb(255 255 255 / 0.22);
   --display-if-light: none;
   --display-if-dark: block;
 }
@@ -326,6 +375,16 @@
     --glow-primary-shape: 0 2px 20px -2px;
     --color-bg-glow: rgb(125 140 255 / 0.07);
     --shadow-overlay: 0 1px 3px rgb(0 0 0 / 0.5);
+    --shadow-float: 0 12px 32px -10px rgb(0 0 0 / 0.65), 0 1px 3px rgb(0 0 0 / 0.4);
+    --color-art-face: #3b3c52;
+    --color-art-side: #2c2d40;
+    --color-art-top: #4a4b63;
+    --color-art-line: #b9b8d2;
+    --color-art-screen: #0e0f18;
+    --color-art-glass: rgb(150 160 230 / 0.22);
+    --color-art-wood: #8f6a48;
+    --color-art-wood-line: #5c3f27;
+    --color-swatch-edge: rgb(255 255 255 / 0.22);
     --display-if-light: none;
     --display-if-dark: block;
   }
@@ -388,12 +447,22 @@
 
 /*
  * Pontos de quebra (as mesmas media queries de `src/lib/ui/breakpoints.ts`):
- * gaveta abaixo de 900 px, com cabeçalho mais baixo; largo a partir de
- * 1600 px, com painéis um pouco mais largos.
+ * gaveta abaixo de 900 px, com cabeçalho mais baixo; folha do editor abaixo
+ * de 720 px, com alvos de toque maiores; largo a partir de 1600 px, com
+ * painéis um pouco mais largos.
  */
 @media (width < 900px) {
   :root {
     --header-height: 2.75rem;
+  }
+}
+
+/* Editor no celular: amostras e controles com a área de toque inteira. */
+@media (width < 720px) {
+  :root {
+    --swatch-size: var(--hit-min);
+    --swatch-dot: 2.125rem;
+    --swatch-dot-chosen: 1.75rem;
   }
 }
 

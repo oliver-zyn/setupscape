@@ -1,49 +1,66 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { addPiece, openGroupByMarker, saveSetup, waitForSceneDrawn } from "./helpers";
+import {
+  addPiece,
+  gotoEditor,
+  openGroup,
+  openMoreOptions,
+  optionRadio,
+  piece,
+  saveSetup,
+  switchControl,
+  waitForSceneDrawn,
+} from "./helpers";
 
 /** Torre média com frente de vidro: as ventoinhas à mostra acendem no RGB. */
 const PC_CASE = {
-  marker: "Adicionar PC",
-  card: "Gabinete",
-  options: { "Estilo do gabinete": "Frente de vidro" },
-};
+  group: "PC",
+  add: "Adicionar PC",
+  piece: "Gabinete",
+  options: { "Tamanho e estilo do gabinete": "Vidro" },
+} as const;
 
-/** O grupo "Cor do RGB", no cartão do gabinete. */
-function rgbGroup(page: Page): Locator {
-  return page.getByRole("group", { name: "Cor do RGB", exact: true });
+/** "Cor de LED própria", em "Mais opções" do gabinete: desligada, o RGB segue a luz do quarto. */
+function ownColor(pcCase: Locator): Locator {
+  return switchControl(pcCase, "Cor de LED própria");
 }
 
-function rgbButton(page: Page, name: "Padrão" | "Seguir a luz do quarto" | "Vermelho"): Locator {
-  return rgbGroup(page).getByRole("button", { name, exact: true });
+/** Uma amostra da cor própria do LED ("Rosa", "Padrão"). */
+function ledSwatch(pcCase: Locator, name: string): Locator {
+  return optionRadio(pcCase, "Cor da luz do PC", name);
 }
 
 test.describe("cor do RGB do PC", () => {
-  test("vermelho chega ao link salvo e ao Montar o meu; seguir a luz do quarto e voltar ao padrão", async ({
+  test("o PC novo segue a luz do quarto; a cor própria chega ao link salvo e ao Montar o meu", async ({
     page,
     context,
     isMobile,
   }) => {
     test.skip(isMobile, "o celular tem o caso próprio abaixo");
     test.setTimeout(240_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
     // Sem gabinete, não há o que acender.
-    await expect(rgbGroup(page)).toHaveCount(0);
+    const empty = await openGroup(page, "PC");
+    await expect(empty.getByRole("switch")).toHaveCount(0);
 
     await addPiece(page, PC_CASE);
-    await expect(rgbButton(page, "Padrão")).toHaveAttribute("aria-pressed", "true");
-    await expect(rgbButton(page, "Seguir a luz do quarto")).toHaveAttribute("aria-pressed", "false");
+    const pcCase = piece(empty, "Gabinete");
+    await expect(switchControl(pcCase, "Luz colorida")).toHaveAttribute("aria-checked", "true");
+    await openMoreOptions(pcCase);
+    await expect(ownColor(pcCase)).toHaveAttribute("aria-checked", "false");
+    await expect(pcCase.getByRole("radiogroup", { name: "Cor da luz do PC" })).toHaveCount(0);
 
-    // Pelo teclado: o foco no botão e Enter.
-    await rgbButton(page, "Seguir a luz do quarto").focus();
-    await page.keyboard.press("Enter");
-    await expect(rgbButton(page, "Seguir a luz do quarto")).toHaveAttribute("aria-pressed", "true");
-    await expect(rgbButton(page, "Padrão")).toHaveAttribute("aria-pressed", "false");
+    // Pelo teclado: o foco no interruptor e a barra de espaço.
+    await ownColor(pcCase).focus();
+    await page.keyboard.press("Space");
+    await expect(ownColor(pcCase)).toHaveAttribute("aria-checked", "true");
+    // Sem cor escolhida, o azul padrão do PC.
+    await expect(ledSwatch(pcCase, "Padrão")).toBeChecked();
 
-    await rgbButton(page, "Vermelho").click();
-    await expect(rgbButton(page, "Vermelho")).toHaveAttribute("aria-pressed", "true");
-    await expect(rgbButton(page, "Seguir a luz do quarto")).toHaveAttribute("aria-pressed", "false");
+    await ledSwatch(pcCase, "Rosa").click();
+    await expect(ledSwatch(pcCase, "Rosa")).toBeChecked();
+    await expect(ledSwatch(pcCase, "Padrão")).not.toBeChecked();
     await waitForSceneDrawn(page);
 
     await saveSetup(page);
@@ -55,35 +72,42 @@ test.describe("cor do RGB do PC", () => {
     await viewer.getByRole("link", { name: "Montar o meu" }).click();
     await viewer.waitForURL(/\/\?base=/);
     await waitForSceneDrawn(viewer);
-    await openGroupByMarker(viewer, /^PC: /);
-    await expect(rgbButton(viewer, "Vermelho")).toHaveAttribute("aria-pressed", "true");
-    await expect(rgbButton(viewer, "Padrão")).toHaveAttribute("aria-pressed", "false");
+    const reopened = piece(await openGroup(viewer, "PC"), "Gabinete");
+    await openMoreOptions(reopened);
+    await expect(ownColor(reopened)).toHaveAttribute("aria-checked", "true");
+    await expect(ledSwatch(reopened, "Rosa")).toBeChecked();
 
-    await rgbButton(viewer, "Seguir a luz do quarto").click();
-    await expect(rgbButton(viewer, "Seguir a luz do quarto")).toHaveAttribute("aria-pressed", "true");
-    await expect(rgbButton(viewer, "Vermelho")).toHaveAttribute("aria-pressed", "false");
-    await rgbButton(viewer, "Padrão").click();
-    await expect(rgbButton(viewer, "Padrão")).toHaveAttribute("aria-pressed", "true");
+    // Desligar a cor própria volta a seguir a luz do quarto; desligar a luz apaga o gabinete.
+    await ownColor(reopened).click();
+    await expect(ownColor(reopened)).toHaveAttribute("aria-checked", "false");
+    await expect(reopened.getByRole("radiogroup", { name: "Cor da luz do PC" })).toHaveCount(0);
+    await switchControl(reopened, "Luz colorida").click();
+    await expect(switchControl(reopened, "Luz colorida")).toHaveAttribute("aria-checked", "false");
     await waitForSceneDrawn(viewer);
     await viewer.close();
   });
 
-  test("no celular, a cor do RGB fica no cartão do gabinete, na gaveta", async ({ page, isMobile }) => {
+  test("no celular, a cor própria do LED fica no gabinete, na folha", async ({ page, isMobile }) => {
     test.skip(!isMobile, "caso do celular (390 px)");
     test.setTimeout(180_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
 
     await addPiece(page, PC_CASE);
-    const red = rgbButton(page, "Vermelho");
-    await red.scrollIntoViewIfNeeded();
-    await expect(red).toBeVisible();
-    await red.tap();
-    await expect(red).toHaveAttribute("aria-pressed", "true");
-    const follow = rgbButton(page, "Seguir a luz do quarto");
-    await follow.scrollIntoViewIfNeeded();
-    await follow.tap();
-    await expect(follow).toHaveAttribute("aria-pressed", "true");
+    const pcCase = piece(await openGroup(page, "PC"), "Gabinete");
+    await openMoreOptions(pcCase);
+    const own = ownColor(pcCase);
+    await own.scrollIntoViewIfNeeded();
+    await own.tap();
+    await expect(own).toHaveAttribute("aria-checked", "true");
+    const pink = ledSwatch(pcCase, "Rosa");
+    await pink.scrollIntoViewIfNeeded();
+    await expect(pink).toBeVisible();
+    await pink.tap();
+    await expect(pink).toBeChecked();
+    await own.scrollIntoViewIfNeeded();
+    await own.tap();
+    await expect(own).toHaveAttribute("aria-checked", "false");
     await waitForSceneDrawn(page);
   });
 });

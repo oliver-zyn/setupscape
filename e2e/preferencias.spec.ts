@@ -1,11 +1,16 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   LIGHTING_KEY,
   QUALITY_KEY,
   THEME_COOKIE,
+  cameraBar,
+  cameraViewButton,
   canvasStats,
-  openPanel,
+  chooseLighting,
+  gotoEditor,
+  lightingButton,
+  presetGallery,
   waitForSceneDrawn,
 } from "./helpers";
 
@@ -22,12 +27,25 @@ function storedValue(page: Page, key: string): Promise<string | null> {
   return page.evaluate((name) => window.localStorage.getItem(name), key);
 }
 
+/**
+ * Recarrega o editor. Sem link salvo neste navegador, a cena não fica guardada
+ * e a galeria de setups prontos abre de novo: fecha no "Fechar". As
+ * preferências (tema, luz, qualidade) ficam.
+ */
+async function reloadEditor(page: Page): Promise<void> {
+  await page.reload();
+  const gallery = presetGallery(page);
+  await expect(gallery).toBeVisible({ timeout: 30_000 });
+  await gallery.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(gallery).toBeHidden();
+}
+
 test.describe("tema do site", () => {
   test("o botão do cabeçalho alterna claro e escuro e a escolha volta ao recarregar", async ({
     page,
     context,
   }) => {
-    await page.goto("/");
+    await gotoEditor(page);
     const header = page.getByRole("banner");
     const toDark = header.getByRole("button", { name: "Ativar tema escuro" });
     const toLight = header.getByRole("button", { name: "Ativar tema claro" });
@@ -42,7 +60,7 @@ test.describe("tema do site", () => {
       (await context.cookies()).find((cookie) => cookie.name === THEME_COOKIE)?.value;
     await expect.poll(themeCookie).toBe("escuro");
 
-    await page.reload();
+    await reloadEditor(page);
     await expect(toLight).toBeVisible();
     expect(await pageBackground(page)).toBe(darkBackground);
 
@@ -50,13 +68,13 @@ test.describe("tema do site", () => {
     await expect(toDark).toBeVisible();
     await expect.poll(() => pageBackground(page)).toBe(lightBackground);
     await expect.poll(themeCookie).toBe("claro");
-    await page.reload();
+    await reloadEditor(page);
     await expect(toDark).toBeVisible();
     expect(await pageBackground(page)).toBe(lightBackground);
   });
 });
 
-/** O vidro dos painéis no `<html>`: "none" quando a qualidade Baixa o tira (`disableGlass`). */
+/** O vidro da interface no `<html>`: "none" quando a qualidade Baixa o tira (`disableGlass`). */
 function glassFilter(page: Page): Promise<string> {
   return page.evaluate(() => document.documentElement.style.getPropertyValue("--glass-filter"));
 }
@@ -66,60 +84,72 @@ function meanLuma(page: Page): () => Promise<number> {
 }
 
 test.describe("dia e noite da cena", () => {
-  test("o controle do painel da cena alterna a luz, escurece a cena e a escolha volta ao recarregar", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await waitForSceneDrawn(page);
-    // No celular a gaveta abre na aba Cena: a luz de antes e a de depois com a mesma casca por cima.
-    const lighting = (await openPanel(page, "Cena")).getByRole("group", { name: "Luz", exact: true });
+  test("a barra da câmera alterna a luz, escurece a cena e a escolha volta ao recarregar", async ({ page }) => {
+    await gotoEditor(page);
     const day = await waitForSceneDrawn(page);
-    const dayOption = lighting.getByRole("radio", { name: "Dia", exact: true });
-    const nightOption = lighting.getByRole("radio", { name: "Noite", exact: true });
-    await expect(dayOption).toBeChecked();
+    await expect(lightingButton(page, "Dia")).toHaveAttribute("aria-pressed", "true");
 
-    await nightOption.check();
-    await expect(nightOption).toBeChecked();
-    await expect(dayOption).not.toBeChecked();
+    await chooseLighting(page, "Noite");
+    await expect(lightingButton(page, "Dia")).toHaveAttribute("aria-pressed", "false");
     await expect.poll(() => storedValue(page, LIGHTING_KEY)).toBe("night");
     await expect
       .poll(meanLuma(page), { message: "a cena não escureceu à noite" })
       .toBeLessThan(day.meanLuma - 5);
 
-    await page.reload();
+    await reloadEditor(page);
     await waitForSceneDrawn(page);
-    await openPanel(page, "Cena");
-    await expect(nightOption).toBeChecked();
+    await expect(lightingButton(page, "Noite")).toHaveAttribute("aria-pressed", "true");
     await expect.poll(meanLuma(page)).toBeLessThan(day.meanLuma - 5);
 
-    await dayOption.check();
+    await chooseLighting(page, "Dia");
     await expect.poll(() => storedValue(page, LIGHTING_KEY)).toBe("day");
   });
 });
 
-test.describe("qualidade da cena", () => {
-  test("a qualidade fica no painel da cena; a \"Baixa\" fica salva e tira o vidro", async ({ page }) => {
-    await page.goto("/");
-    await waitForSceneDrawn(page);
-    const quality = (await openPanel(page, "Cena")).getByRole("group", { name: "Qualidade", exact: true });
-    const option = (name: string) => quality.getByRole("radio", { name, exact: true });
-    await expect(option("Auto")).toBeChecked();
-    await expect(quality).toHaveAccessibleDescription(
-      /^Neste aparelho, o automático usa a (Alta|Média|Baixa)\.$/,
-    );
+/** Abre "Ajustes" (⚙) no cabeçalho e devolve o menu. */
+async function openSettings(page: Page): Promise<Locator> {
+  await page.getByRole("banner").getByRole("button", { name: "Ajustes", exact: true }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  return menu;
+}
 
-    await option("Média").check();
+const AUTO_NOTE =
+  /^No Auto, a cena se ajusta ao aparelho\. Aqui, ela usa a (Alta|Média|Baixa)\.$/;
+
+/** As opções de qualidade (o grupo de rádios dentro de "Qualidade da cena"), descritas pela nota do Auto. */
+function qualityChoices(menu: Locator): Locator {
+  return menu.getByRole("group", { name: "Qualidade da cena", exact: true }).getByRole("group");
+}
+
+test.describe("qualidade da cena", () => {
+  test("a qualidade fica em Ajustes; a \"Baixa\" fica salva e tira o vidro", async ({ page }) => {
+    await gotoEditor(page);
+    await waitForSceneDrawn(page);
+    let menu = await openSettings(page);
+    await expect(menu.getByRole("group", { name: "Qualidade da cena", exact: true })).toBeVisible();
+    const option = (name: string) => menu.getByRole("menuitemradio", { name, exact: true });
+    await expect(option("Auto")).toBeChecked();
+    // O Auto diz o que escolheu neste aparelho, na descrição das opções.
+    await expect(menu.getByText(AUTO_NOTE)).toBeVisible();
+    await expect(qualityChoices(menu)).toHaveAccessibleDescription(AUTO_NOTE);
+
+    await option("Média").click();
+    await expect(option("Média")).toBeChecked();
     await expect.poll(() => storedValue(page, QUALITY_KEY)).toBe("medium");
-    await expect(quality).toHaveAccessibleDescription("");
+    await expect(menu.getByText(AUTO_NOTE)).toHaveCount(0);
+    await expect(qualityChoices(menu)).toHaveAccessibleDescription("");
     await expect.poll(() => glassFilter(page)).toBe("");
 
-    await option("Baixa").check();
+    await option("Baixa").click();
     await expect.poll(() => storedValue(page, QUALITY_KEY)).toBe("low");
     await expect.poll(() => glassFilter(page)).toBe("none");
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
 
-    await page.reload();
+    await reloadEditor(page);
     await waitForSceneDrawn(page);
-    await openPanel(page, "Cena");
+    menu = await openSettings(page);
     await expect(option("Baixa")).toBeChecked();
     await expect(option("Auto")).not.toBeChecked();
     await expect.poll(() => glassFilter(page)).toBe("none");
@@ -128,40 +158,37 @@ test.describe("qualidade da cena", () => {
 
 test.describe("atalhos da cena", () => {
   test("V alterna a vista e L, a luz; com modificador ou num campo de texto, nada", async ({ page }) => {
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
-    const panel = await openPanel(page, "Cena");
-    const view = panel.getByRole("group", { name: "Vista", exact: true });
-    const lighting = panel.getByRole("group", { name: "Luz", exact: true });
-    const front = view.getByRole("radio", { name: "Frente", exact: true });
-    const threeQuarters = view.getByRole("radio", { name: "3/4 (três quartos)", exact: true });
-    const night = lighting.getByRole("radio", { name: "Noite", exact: true });
+    const view = cameraBar(page).getByRole("group", { name: "Vista", exact: true });
+    const lighting = cameraBar(page).getByRole("group", { name: "Luz", exact: true });
+    const front = cameraViewButton(page, "Frente");
+    const threeQuarters = cameraViewButton(page, "3/4 (três quartos)");
+    const night = lightingButton(page, "Noite");
     await expect(view).toHaveAttribute("aria-keyshortcuts", "V");
-    await expect(view).toHaveAttribute("title", "Vista (V)");
     await expect(lighting).toHaveAttribute("aria-keyshortcuts", "L");
-    await expect(lighting).toHaveAttribute("title", "Luz (L)");
-    await expect(threeQuarters).toBeChecked();
+    await expect(threeQuarters).toHaveAttribute("aria-pressed", "true");
     const announcement = page.getByRole("status").filter({ hasText: /^(Vista|Luz): / });
 
-    // O atalho vale com o foco no painel (ou no palco, ou no cabeçalho).
+    // O atalho vale com o foco na barra da câmera (ou no palco, ou no cabeçalho).
     await threeQuarters.focus();
     await page.keyboard.press("v");
-    await expect(front).toBeChecked();
+    await expect(front).toHaveAttribute("aria-pressed", "true");
     await expect(announcement).toHaveText("Vista: Frente");
     await page.keyboard.press("V");
-    await expect(threeQuarters).toBeChecked();
+    await expect(threeQuarters).toHaveAttribute("aria-pressed", "true");
     await expect(announcement).toHaveText("Vista: três quartos");
 
     await page.keyboard.press("l");
-    await expect(night).toBeChecked();
+    await expect(night).toHaveAttribute("aria-pressed", "true");
     await expect(announcement).toHaveText("Luz: Noite");
     await expect.poll(() => storedValue(page, LIGHTING_KEY)).toBe("night");
 
     // Com Ctrl ou Shift a letra é de outro atalho.
     await page.keyboard.press("Shift+L");
     await page.keyboard.press("Control+v");
-    await expect(night).toBeChecked();
-    await expect(threeQuarters).toBeChecked();
+    await expect(night).toHaveAttribute("aria-pressed", "true");
+    await expect(threeQuarters).toHaveAttribute("aria-pressed", "true");
 
     // Num campo de texto, as letras escrevem.
     await page.getByRole("banner").getByRole("button", { name: /^Salvar/ }).click();
@@ -170,27 +197,38 @@ test.describe("atalhos da cena", () => {
     await page.keyboard.type("vl");
     await expect(title).toHaveValue("vl");
     await page.keyboard.press("Escape");
-    await expect(night).toBeChecked();
-    await expect(threeQuarters).toBeChecked();
+    await expect(night).toHaveAttribute("aria-pressed", "true");
+    await expect(threeQuarters).toHaveAttribute("aria-pressed", "true");
   });
 
-  test("as setas movem a escolha dentro das pílulas de vista e luz", async ({ page }) => {
-    await page.goto("/");
+  test("as setas andam dentro da vista e da luz, Espaço e Enter escolhem, Tab passa de uma à outra", async ({
+    page,
+  }) => {
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
-    const panel = await openPanel(page, "Cena");
-    const view = panel.getByRole("group", { name: "Vista", exact: true });
-    const lighting = panel.getByRole("group", { name: "Luz", exact: true });
-    const front = view.getByRole("radio", { name: "Frente", exact: true });
-    const threeQuarters = view.getByRole("radio", { name: "3/4 (três quartos)", exact: true });
-    const night = lighting.getByRole("radio", { name: "Noite", exact: true });
-    await expect(threeQuarters).toBeChecked();
+    const front = cameraViewButton(page, "Frente");
+    const threeQuarters = cameraViewButton(page, "3/4 (três quartos)");
+    const day = lightingButton(page, "Dia");
+    const night = lightingButton(page, "Noite");
+    await expect(threeQuarters).toHaveAttribute("aria-pressed", "true");
+
     await threeQuarters.focus();
     await page.keyboard.press("ArrowLeft");
-    await expect(front).toBeChecked();
+    await expect(front).toBeFocused();
+    await expect(threeQuarters).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Space");
+    await expect(front).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("ArrowRight");
-    await expect(threeQuarters).toBeChecked();
-    await lighting.getByRole("radio", { name: "Dia", exact: true }).focus();
+    await expect(threeQuarters).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(threeQuarters).toHaveAttribute("aria-pressed", "true");
+
+    await page.keyboard.press("Tab");
+    await expect(day).toBeFocused();
     await page.keyboard.press("ArrowRight");
-    await expect(night).toBeChecked();
+    await expect(night).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(night).toHaveAttribute("aria-pressed", "true");
+    await expect(day).toHaveAttribute("aria-pressed", "false");
   });
 });

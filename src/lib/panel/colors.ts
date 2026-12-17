@@ -14,27 +14,30 @@ export interface ColorSwatch {
   hex: string;
 }
 
-/** Cores rápidas dos itens, da paleta do STYLE_KIT.md. */
-export const ITEM_SWATCHES: readonly ColorSwatch[] = [
+/**
+ * As cores de material (peças, mesa, parede, interior do PC), da paleta do
+ * STYLE_KIT.md: uma paleta só. Cada lugar mostra primeiro as suas
+ * (`ColorPalette.shown`) e o "+" abre o resto, com a cor livre.
+ */
+export const MATERIAL_COLORS: readonly ColorSwatch[] = [
   { label: "Preto", hex: "#1e1f24" },
   { label: "Branco", hex: "#f1f1f1" },
   { label: "Cinza", hex: "#8a8d93" },
   { label: "Prata", hex: "#c4c7cc" },
+  { label: "Grafite", hex: "#2b2d36" },
   { label: "Vermelho", hex: "#c0392b" },
   { label: "Azul", hex: "#2f5fd0" },
   { label: "Verde", hex: "#3a8f5a" },
   { label: "Rosa", hex: "#ec8fb0" },
-];
-
-/** A primeira é a da cena nova; o azul-noite segue para as cenas salvas com ele. */
-export const WALL_SWATCHES: readonly ColorSwatch[] = [
+  { label: "Roxo", hex: "#7e57c2" },
+  { label: "Marrom", hex: "#7b5a43" },
+  { label: "Madeira", hex: "#c9a47c" },
+  { label: "Nogueira", hex: "#a47551" },
   { label: "Ardósia", hex: NEW_SCENE_WALL_COLOR },
   { label: "Azul-noite", hex: "#2b2d42" },
-  { label: "Branco", hex: "#f1f1f1" },
   { label: "Areia", hex: "#d6d1c7" },
-  { label: "Cinza", hex: "#8a8d93" },
-  { label: "Verde", hex: "#4f9a66" },
   { label: "Terracota", hex: "#e8735c" },
+  { label: "Sálvia", hex: "#4f9a66" },
 ];
 
 /** Roxo da luz do quarto: o primeiro da paleta e a cor livre de quem ainda não escolheu. */
@@ -47,26 +50,74 @@ export const DEFAULT_ROOM_LIGHT_COLOR = "#9050ff";
 export const DEFAULT_PC_RGB_COLOR = "#3d5afe";
 
 /**
- * Cores prontas da luz do quarto (`ambiente.cor`): saturadas, como as fitas
- * e os painéis de luz, e o branco quente. Cores da cena, não da interface.
+ * As cores de luz (luz do quarto, LEDs, barra de luz): a outra paleta,
+ * saturadas como as fitas e os painéis de luz, e o branco quente. Cores da
+ * cena, não da interface.
  */
-export const ROOM_LIGHT_SWATCHES: readonly ColorSwatch[] = [
+export const LIGHT_COLORS: readonly ColorSwatch[] = [
   { label: "Roxo", hex: DEFAULT_ROOM_LIGHT_COLOR },
   { label: "Azul", hex: "#3d6bff" },
   { label: "Ciano", hex: "#2cc8e8" },
   { label: "Rosa", hex: "#ff4fa8" },
-  { label: "Vermelho", hex: "#ff3d3d" },
   { label: "Verde", hex: "#33d17a" },
   { label: "Âmbar", hex: "#ffaa33" },
+  { label: "Vermelho", hex: "#ff3d3d" },
+  { label: "Magenta", hex: "#ff2bd6" },
   { label: "Branco quente", hex: "#ffdcb0" },
 ];
 
-export const DESK_SWATCHES: readonly ColorSwatch[] = [
-  { label: "Branca", hex: "#f1f1f1" },
-  { label: "Preta", hex: "#1e1f24" },
-  { label: "Madeira", hex: "#c9a47c" },
-  { label: "Cinza", hex: "#8a8d93" },
-];
+/** Uma paleta num lugar: as cores todas e as que ficam à mostra antes do "+". */
+export interface ColorPalette {
+  colors: readonly ColorSwatch[];
+  shown: readonly string[];
+}
+
+function paletteOf(colors: readonly ColorSwatch[], shown: readonly string[]): ColorPalette {
+  for (const hex of shown) {
+    if (!colors.some((swatch) => swatch.hex === hex)) {
+      throw new Error(`${hex} não está na paleta`);
+    }
+  }
+  return { colors, shown };
+}
+
+/** Peças, extras e decoração. */
+export const ITEM_PALETTE = paletteOf(MATERIAL_COLORS, [
+  "#1e1f24",
+  "#f1f1f1",
+  "#8a8d93",
+  "#c4c7cc",
+  "#c0392b",
+  "#2f5fd0",
+]);
+
+/** Peças de dentro do PC: o preto, o branco e o cinza. */
+export const INTERIOR_PALETTE = paletteOf(MATERIAL_COLORS, ["#1e1f24", "#f1f1f1", "#8a8d93"]);
+
+export const DESK_PALETTE = paletteOf(MATERIAL_COLORS, ["#f1f1f1", "#1e1f24", "#c9a47c", "#8a8d93"]);
+
+export const WALL_PALETTE = paletteOf(MATERIAL_COLORS, [
+  NEW_SCENE_WALL_COLOR,
+  "#2b2d42",
+  "#f1f1f1",
+  "#d6d1c7",
+  "#e8735c",
+]);
+
+export const LIGHT_PALETTE = paletteOf(LIGHT_COLORS, [
+  DEFAULT_ROOM_LIGHT_COLOR,
+  "#3d6bff",
+  "#2cc8e8",
+  "#ff4fa8",
+  "#33d17a",
+  "#ffaa33",
+]);
+
+/** O nome de uma cor da paleta; fora dela, `null`. */
+export function colorName(palette: ColorPalette, hex: string): string | null {
+  const normalized = normalizeHexColor(hex);
+  return palette.colors.find((swatch) => swatch.hex === normalized)?.label ?? null;
+}
 
 /** Cor do campo de cor quando o valor não é uma cor `#rrggbb`. */
 const FALLBACK_COLOR = "#8a8d93";

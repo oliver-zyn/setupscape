@@ -18,7 +18,6 @@ import { setupPath } from "@/lib/setups/share-path";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { sharedSetupHeading, sharedSetupMetadata } from "@/lib/share-card/metadata";
 import { shortSetupLink } from "@/lib/share-card/short-link";
-import { PANELS_COOKIE_NAME, parsePanelsState } from "@/lib/ui/panels";
 import { claimSetupAction } from "../actions";
 import { getPublicOrigin, getSharedSetup } from "./shared-setup-request";
 
@@ -38,9 +37,8 @@ export async function generateMetadata({ params }: PageProps<"/s/[slug]">): Prom
  * editor. Só o `PublicSetup` vai para o navegador; o segredo
  * de edição fica no cookie httpOnly e aqui só se confere se ele existe. O
  * link do card e do "Copiar link" vem da origem pública (APP_URL), nunca da
- * barra do navegador. No computador, o painel à mostra ou escondido vem do
- * cookie do editor, para a primeira pintura sair certa; no celular, a gaveta
- * sempre começa recolhida, sem cookie.
+ * barra do navegador. O painel começa à mostra no computador e a gaveta,
+ * recolhida no celular; a cena abre na luz do setup.
  */
 export default async function SharedSetupPage({ params }: PageProps<"/s/[slug]">) {
   const { slug } = await params;
@@ -63,7 +61,6 @@ export default async function SharedSetupPage({ params }: PageProps<"/s/[slug]">
   return (
     <ShareCardProvider>
       <SetupPageShell
-        initialPanels={parsePanelsState(jar.get(PANELS_COOKIE_NAME)?.value)}
         account={<AccountNav />}
         heading={sharedSetupHeading(setup.titulo)}
         notice={

@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { Button } from "@/components/ui/Button";
-import { PANELS_SHORTCUT, panelsToggleLabel } from "@/lib/ui/panels";
+import { BACKSLASH_SHORTCUT } from "@/lib/ui/shortcuts";
 
 interface PanelsToggleProps {
   /** Painéis (ou a gaveta, no celular) à mostra. */
@@ -11,10 +11,15 @@ interface PanelsToggleProps {
   ref?: Ref<HTMLButtonElement>;
 }
 
+/** Nome do botão de menu: diz o que o clique faz. */
+export function panelsToggleLabel(open: boolean): string {
+  return open ? "Esconder painéis" : "Mostrar painéis";
+}
+
 /**
- * Botão de menu do cabeçalho, à esquerda do nome do site: mostra e esconde os
- * dois painéis (no celular, abre e recolhe a gaveta). O atalho `\` vai no
- * tooltip e no `aria-keyshortcuts`.
+ * Botão de menu do cabeçalho da página do setup, à esquerda do nome do
+ * site: mostra e esconde o painel das peças (no celular, abre e recolhe a
+ * gaveta). O atalho `\` vai no tooltip e no `aria-keyshortcuts`.
  */
 export function PanelsToggle({ expanded, controls, onToggle, ref }: PanelsToggleProps) {
   const label = panelsToggleLabel(expanded);
@@ -26,8 +31,8 @@ export function PanelsToggle({ expanded, controls, onToggle, ref }: PanelsToggle
       aria-label={label}
       aria-expanded={expanded}
       aria-controls={controls}
-      aria-keyshortcuts={PANELS_SHORTCUT}
-      title={`${label} (${PANELS_SHORTCUT})`}
+      aria-keyshortcuts={BACKSLASH_SHORTCUT}
+      title={`${label} (${BACKSLASH_SHORTCUT})`}
       onClick={onToggle}
     />
   );

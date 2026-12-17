@@ -2,11 +2,12 @@
 
 import { useCursor } from "@react-three/drei";
 import { useThree } from "@react-three/fiber";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AssembledItem } from "@/lib/scene/assembly";
 import { deviceQualityLevel } from "@/lib/scene/device-profile";
 import { resolveQualityLevel, type QualityLevel } from "@/lib/scene/quality";
 import type { Scene } from "@/lib/scene/schema";
+import type { SlotId } from "@/lib/scene/slots";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { useViewStore } from "@/store/view-store";
 import { nextHighlight } from "../markers";
@@ -24,6 +25,8 @@ interface SceneItemsProps {
   items: readonly AssembledItem[];
   /** Editor: a peça clicada. Sem ele (link público), as peças não reagem ao ponteiro. */
   onSelect?: (item: AssembledItem) => void;
+  /** Editor: o slot da peça sob o ponteiro, ou `null` quando ele sai (para os marcadores). */
+  onHoverSlot?: (slot: SlotId | null) => void;
 }
 
 interface ItemsState extends ItemEntries {
@@ -44,9 +47,10 @@ interface ItemsState extends ItemEntries {
  * troca direto.
  *
  * No editor (`onSelect`), cada peça é clicável e o ponteiro vira a mãozinha
- * sobre ela; a que está saindo não reage mais.
+ * sobre ela; a que está saindo não reage mais. `onHoverSlot` ouve o slot da
+ * peça sob o ponteiro.
  */
-export function SceneItems({ items, onSelect }: SceneItemsProps) {
+export function SceneItems({ items, onSelect, onHoverSlot }: SceneItemsProps) {
   const scene = useSceneStore((state) => state.scene);
   const quality = useQualityLevel();
   const [state, setState] = useState<ItemsState>(() => ({
@@ -75,6 +79,14 @@ export function SceneItems({ items, onSelect }: SceneItemsProps) {
   }, []);
 
   const [hovered, setHovered] = useState<string | null>(null);
+  // Sem `onSelect` (modo de visualização, interior do PC), as peças não ouvem
+  // o ponteiro: a peça sob ele sai de "apontada", ou ficaria assim na volta.
+  const selectable = onSelect !== undefined;
+  const [wasSelectable, setWasSelectable] = useState(selectable);
+  if (wasSelectable !== selectable) {
+    setWasSelectable(selectable);
+    setHovered(null);
+  }
   const pointer = useMemo<ItemPointer | undefined>(
     () =>
       onSelect && {
@@ -84,9 +96,14 @@ export function SceneItems({ items, onSelect }: SceneItemsProps) {
     [onSelect],
   );
   // A peça sob o ponteiro pode sair da cena sem o ponteiro sair dela: aí a mãozinha some.
-  const hoveredShown = state.entries.some(
+  const hoveredEntry = state.entries.find(
     (entry) => entry.item.key === hovered && entry.motion !== "exit",
   );
+  const hoveredShown = hoveredEntry !== undefined;
+  const hoveredSlot = hoveredEntry?.item.slot ?? null;
+  useEffect(() => {
+    onHoverSlot?.(hoveredSlot);
+  }, [onHoverSlot, hoveredSlot]);
 
   return (
     <>

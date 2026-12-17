@@ -23,13 +23,21 @@ import type {
   RadiatorSize,
   RamCount,
 } from "@/lib/pieces/interior";
+import type { EditorGroupId } from "@/lib/editor/groups";
 import type { DeskModelId } from "@/lib/scene/desks";
 import * as edit from "@/lib/scene/edit";
 import * as interior from "@/lib/scene/edit-interior";
 import { addExtraWhereItFits, moveExtraWhereItFits, setExtraVariantWhereItFits } from "@/lib/scene/extra-fit";
 import type { LedStripPlace } from "@/lib/scene/led-strips";
 import type { MonitorIndex } from "@/lib/scene/monitors";
-import { parseScene, type LightBarColor, type PcRgb, type RoomDecorPiece, type Scene } from "@/lib/scene/schema";
+import {
+  parseScene,
+  type LightBarColor,
+  type PcRgb,
+  type RoomDecorPiece,
+  type Scene,
+  type SceneLight,
+} from "@/lib/scene/schema";
 import type {
   DeskmatPattern,
   DrawerSide,
@@ -38,20 +46,19 @@ import type {
   MonitorWallpaper,
   PcPosition,
   SceneSurface,
-  SlotGroupId,
 } from "@/lib/scene/slots";
 
 export interface SceneStoreState {
   /** A cena em edição: única fonte de verdade para renderizar e salvar. */
   scene: Scene;
-  /** Grupo de slots aberto no painel. */
-  selectedGroup: SlotGroupId | null;
+  /** Grupo do editor aberto no cartão (ou na folha, no celular). */
+  selectedGroup: EditorGroupId | null;
   /** "Ver por dentro" aberto: a câmera no interior do PC. Fecha quando o PC sai ou a cena troca. */
   interiorView: boolean;
 }
 
 export interface SceneStoreActions {
-  selectGroup(group: SlotGroupId | null): void;
+  selectGroup(group: EditorGroupId | null): void;
   /** Abre ou fecha o "Ver por dentro"; sem PC na cena, fica fechado. */
   setInteriorView(open: boolean): void;
   /** Põe a peça padrão do slot ("Adicionar"); com o slot ocupado, não muda nada. */
@@ -76,6 +83,8 @@ export interface SceneStoreActions {
   setSlotColor(slot: edit.ColorableSlotId, cor: string | null): void;
   setExtraColor(index: number, cor: string | null): void;
   setWallColor(cor: string): void;
+  /** A luz em que o setup abre e fica salvo: de dia ou de noite. */
+  setSceneLight(luz: SceneLight): void;
   /** Cor da luz do quarto; a primeira liga a luz com a intensidade padrão. */
   setRoomLightColor(cor: string): void;
   /** Intensidade da luz do quarto, de 0 a 1 (só com uma cor escolhida). */
@@ -151,6 +160,8 @@ export interface SceneStoreActions {
   setGpuKind(kind: GpuKind): void;
   setGpuMount(montagem: GpuMount): void;
   setGpuRgb(on: boolean): void;
+  /** "Luz colorida" do gabinete: o RGB de todas as peças de dentro, aceso ou apagado. */
+  setPcLights(on: boolean): void;
   /*
    * O interior do PC (`edit-interior.ts`): o que não cabe no gabinete é
    * recusado com o motivo do painel; o padrão tira o campo.
@@ -228,6 +239,7 @@ export function createSceneStore(initialScene: Scene): SceneStoreApi {
       setSlotColor: (slot, cor) => change((scene) => edit.setSlotColor(scene, slot, cor)),
       setExtraColor: (index, cor) => change((scene) => edit.setExtraColor(scene, index, cor)),
       setWallColor: (cor) => change((scene) => edit.setWallColor(scene, cor)),
+      setSceneLight: (luz) => change((scene) => edit.setSceneLight(scene, luz)),
       setRoomLightColor: (cor) => change((scene) => edit.setRoomLightColor(scene, cor)),
       setRoomLightIntensity: (intensidade) =>
         change((scene) => edit.setRoomLightIntensity(scene, intensidade)),
@@ -276,6 +288,7 @@ export function createSceneStore(initialScene: Scene): SceneStoreApi {
       setGpuKind: (kind) => change((scene) => interior.setGpuKind(scene, kind)),
       setGpuMount: (montagem) => change((scene) => interior.setGpuMount(scene, montagem)),
       setGpuRgb: (on) => change((scene) => interior.setGpuRgb(scene, on)),
+      setPcLights: (on) => change((scene) => interior.setPcLights(scene, on)),
       setBoardSize: (tamanho) => change((scene) => interior.setBoardSize(scene, tamanho)),
       setBoardColor: (cor) => change((scene) => interior.setBoardColor(scene, cor)),
       setCoolerType: (tipo) => change((scene) => interior.setCoolerType(scene, tipo)),

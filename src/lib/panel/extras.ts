@@ -27,7 +27,7 @@ const ON: Readonly<Record<SceneSurface, string>> = {
 export function extraBlockedReason(superficie: SceneSurface, blocker: ExtraBlocker): string {
   switch (blocker) {
     case "limite":
-      return `A cena já tem ${SLOTS.extra.maxItems} extras: tire um antes de pôr outro.`;
+      return `A cena já tem ${SLOTS.extra.maxItems} decorações: tire uma antes de pôr outra.`;
     case "cheia":
       return FULL[superficie];
     case "sem_espaco":
@@ -35,7 +35,7 @@ export function extraBlockedReason(superficie: SceneSurface, blocker: ExtraBlock
     case "grande":
       return `Grande demais para ${superficie === "prateleira" ? "a prateleira" : ON[superficie]}.`;
     case "sem_prateleira":
-      return "Ligue a prateleira na seção Quarto.";
+      return "Ponha a prateleira em Decoração.";
     case "prateleira_fora":
       return "A prateleira não coube na parede.";
     case "repetido":
@@ -71,7 +71,7 @@ export function extraHiddenNotice(
   canMove: boolean,
 ): string {
   const reason = extraBlockedReason(superficie, blocker);
-  const hint = canMove && !NO_PLACE_HINT.has(blocker) ? ' Escolha outro lugar em "Onde fica" ou tire outro extra.' : "";
+  const hint = canMove && !NO_PLACE_HINT.has(blocker) ? ' Escolha outro lugar em "Onde fica" ou tire outra decoração.' : "";
   return `"${name}" continua no setup, mas não aparece na cena: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}${hint}`;
 }
 

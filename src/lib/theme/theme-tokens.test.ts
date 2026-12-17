@@ -289,6 +289,12 @@ const TSX_VARS = new Set(
     .map(([, name]) => name ?? ""),
 );
 
+/**
+ * Variáveis que a Base UI põe no estilo do elemento, em tempo de execução:
+ * o arrasto da folha do celular (`Drawer.Popup`).
+ */
+const BASE_UI_VARS = ["--drawer-swipe-movement-y"];
+
 function definedNames(css: string): string[] {
   return [...css.matchAll(/(--[\w-]+)\s*:/g)].map(([, name]) => name ?? "");
 }
@@ -454,7 +460,7 @@ function problems(globals: string): string[] {
   }
 
   const allCss = [globals, ...OTHER_CSS];
-  const defined = new Set([...allCss.flatMap(definedNames), ...TSX_VARS]);
+  const defined = new Set([...allCss.flatMap(definedNames), ...TSX_VARS, ...BASE_UI_VARS]);
   for (const name of new Set(allCss.flatMap(usedNames))) {
     if (!defined.has(name)) found.push(`${name} é usada e não está definida`);
   }
@@ -575,7 +581,7 @@ describe("tokens do tema", () => {
 
   it("toda variável usada no CSS está definida (no globals, no módulo ou no TSX)", () => {
     const allCss = [GLOBALS, ...OTHER_CSS];
-    const defined = new Set([...allCss.flatMap(definedNames), ...TSX_VARS]);
+    const defined = new Set([...allCss.flatMap(definedNames), ...TSX_VARS, ...BASE_UI_VARS]);
     const missing = [...new Set(allCss.flatMap(usedNames))].filter((name) => !defined.has(name));
     expect(missing).toEqual([]);
   });

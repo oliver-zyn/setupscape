@@ -17,7 +17,7 @@ export const QUALITY_PREFERENCES = [
 export const DEFAULT_QUALITY_PREFERENCE: QualityPreference = "auto";
 
 export const QUALITY_PREFERENCE_LABELS: Readonly<Record<QualityPreference, string>> = {
-  auto: "Automática",
+  auto: "Auto",
   high: "Alta",
   medium: "Média",
   low: "Baixa",

@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { DESK_MODEL_IDS, type DeskModelId } from "@/lib/scene/desks";
 import { ROOM_PATCHES, SURROUND_PATCHES, type RoomPatch } from "@/lib/scene/room-surfaces";
 import { BREAKPOINTS, MEDIA } from "@/lib/ui/breakpoints";
+import { editorInsets } from "@/lib/ui/editor-insets";
 import { NO_INSETS, stageInsets, type StageInsets, type StageSize } from "@/lib/ui/stage-insets";
 import {
   applyPose,
@@ -58,12 +59,78 @@ interface StageLayout {
 }
 
 /**
+ * A doca com a barra da câmera embaixo, medidas no navegador (com folga):
+ * no computador, a pílula da doca, a barra e os respiros; no celular, a
+ * doca opaca (`--dock-height`) e a barra de 44 px acima dela.
+ */
+const EDITOR_BOTTOM = 120;
+const PHONE_CAMERA_BAR = 60;
+
+/**
  * O editor com a interface por cima, com os tamanhos do `globals.css`:
- * janelas da mesa (900 a 2560 px de largura) com os painéis abertos e
- * escondidos e com o seletor de peça aberto ao lado; celular, tablet em pé e celular deitado com a gaveta recolhida
+ * janelas a partir de 720 px com o cartão do grupo fechado e aberto (e o
+ * celular deitado, que já usa o cartão); celular em pé com a folha fechada
  * e aberta; com e sem o aviso de cópia.
  */
-function stageLayouts(): StageLayout[] {
+function editorLayouts(): StageLayout[] {
+  const card = [
+    { width: 720, height: 600 },
+    { width: 844, height: 390 },
+    { width: 1280, height: 800 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+    { width: 2560, height: 1080 },
+  ];
+  const sheet = [
+    { width: 390, height: 844 },
+    { width: 360, height: 640 },
+  ];
+  const layouts: StageLayout[] = [];
+  for (const notice of [0, NOTICE]) {
+    for (const size of card) {
+      const header = tokenPx("--header-height", size.height, size.width < BREAKPOINTS.desk ? MEDIA.drawer : undefined);
+      const chrome = {
+        header,
+        notice,
+        cardRight: tokenPx("--space-l", size.height) + tokenPx("--card-width", size.height),
+        bottom: EDITOR_BOTTOM,
+        sheet: tokenPx("--sheet-height", size.height),
+      };
+      for (const groupOpen of [false, true]) {
+        layouts.push({
+          name: `editor ${size.width}×${size.height} cartão ${groupOpen ? "aberto" : "fechado"}${notice ? " e aviso" : ""}`,
+          size,
+          insets: editorInsets(chrome, { sheetMode: false, groupOpen, viewMode: false }),
+        });
+      }
+    }
+    for (const size of sheet) {
+      const chrome = {
+        header: tokenPx("--header-height", size.height, MEDIA.drawer),
+        notice,
+        cardRight: 0,
+        bottom: tokenPx("--dock-height", size.height) + PHONE_CAMERA_BAR,
+        sheet: tokenPx("--sheet-height", size.height),
+      };
+      for (const groupOpen of [false, true]) {
+        layouts.push({
+          name: `editor ${size.width}×${size.height} folha ${groupOpen ? "aberta" : "fechada"}${notice ? " e aviso" : ""}`,
+          size,
+          insets: editorInsets(chrome, { sheetMode: true, groupOpen, viewMode: false }),
+        });
+      }
+    }
+  }
+  return layouts;
+}
+
+/**
+ * A página do setup com a interface por cima, com os tamanhos do
+ * `globals.css`: janelas da mesa (900 a 2560 px de largura) com os painéis
+ * abertos e escondidos; celular, tablet em pé e celular deitado com a gaveta
+ * recolhida e aberta; com e sem o aviso de cópia.
+ */
+function setupPageLayouts(): StageLayout[] {
   const desk = [
     { width: 900, height: 600 },
     { width: 1280, height: 800 },
@@ -86,7 +153,6 @@ function stageLayouts(): StageLayout[] {
         notice,
         leftPanel: tokenPx("--panel-left-width", size.height, wide),
         rightPanel: tokenPx("--panel-right-width", size.height, wide),
-        picker: tokenPx("--picker-width", size.height),
         drawerPeek: 0,
         drawerOpen: 0,
       };
@@ -97,11 +163,6 @@ function stageLayouts(): StageLayout[] {
           insets: stageInsets(sizes, { drawerMode: false, panelsOpen, drawerOpen: false }),
         });
       }
-      layouts.push({
-        name: `${size.width}×${size.height} com o seletor de peça${notice ? " e aviso" : ""}`,
-        size,
-        insets: stageInsets(sizes, { drawerMode: false, panelsOpen: true, drawerOpen: false, pickerOpen: true }),
-      });
     }
     for (const size of drawer) {
       const sizes = {
@@ -109,7 +170,6 @@ function stageLayouts(): StageLayout[] {
         notice,
         leftPanel: 0,
         rightPanel: 0,
-        picker: 0,
         drawerPeek: tokenPx("--drawer-peek", size.height),
         drawerOpen: tokenPx("--drawer-open", size.height),
       };
@@ -131,7 +191,8 @@ const LAYOUTS: StageLayout[] = [
     size: { width: CANVAS_HEIGHT * aspect, height: CANVAS_HEIGHT },
     insets: NO_INSETS,
   })),
-  ...stageLayouts(),
+  ...editorLayouts(),
+  ...setupPageLayouts(),
 ];
 
 function patchMesh({ position, rotation, size: [width, height] }: RoomPatch): Mesh {
@@ -183,8 +244,8 @@ const CASES = DESK_MODEL_IDS.flatMap((desk) =>
   CAMERA_VIEW_IDS.flatMap((view) => LAYOUTS.map((layout) => ({ desk, view, layout }))),
 );
 
-/** Painéis abrindo e fechando, e a gaveta subindo e descendo: o mesmo canvas, outra faixa. */
-const TOGGLES = stageLayouts().flatMap((layout, _, all) => {
+/** O cartão, a folha e os painéis abrindo e fechando, e a gaveta subindo e descendo: o mesmo canvas, outra faixa. */
+const TOGGLES = [...editorLayouts(), ...setupPageLayouts()].flatMap((layout, _, all) => {
   const closed = all.find(
     (other) =>
       other !== layout &&

@@ -53,6 +53,7 @@ import {
   setWallColor,
   setWallShelf,
   setWallShelfColor,
+  setSceneLight,
 } from "./edit";
 import type { DeskModelId } from "./desks";
 import { createEmptyScene, DEFAULT_ROOM_LIGHT_INTENSITY, parseScene, type Scene, type SceneItem } from "./schema";
@@ -126,7 +127,7 @@ describe("item de um slot", () => {
       scene = addSlotItem(scene, slot);
     }
     expect(expectValid(scene).itens).toEqual([
-      { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 2 } },
+      { slot: "pc", tamanho: "medio", rgb: "ambiente", placa_de_video: { ventoinhas: 2 } },
       plano(27),
       { slot: "teclado", formato: "full" },
       { slot: "mouse" },
@@ -448,7 +449,7 @@ describe("extras", () => {
       scene = addExtra(scene, { tipo: "headset" });
     }
     expect(extraTypes(expectValid(scene))).toHaveLength(12);
-    expect(() => addExtra(scene, { tipo: "luminaria" })).toThrow(/12 extras/);
+    expect(() => addExtra(scene, { tipo: "luminaria" })).toThrow(/12 decorações/);
   });
 
   it("troca a variante pelo índice e mantém a cor; a padrão tira o campo", () => {
@@ -1044,5 +1045,24 @@ describe("prateleira e painel hexagonal", () => {
     expect(resetWallShelfColor(plain)).toBe(plain);
     expect(followRoomLightWithHexPanel(plain)).toBe(plain);
     expect(setHexPanel(plain, false)).toBe(plain);
+  });
+});
+
+describe("setSceneLight", () => {
+  it("grava a luz em que o setup abre, sem mexer no resto", () => {
+    const scene = frozen(createEmptyScene());
+    const night = expectValid(setSceneLight(scene, "noite"));
+    expect(night).toEqual({ ...scene, luz: "noite" });
+    expect(expectValid(setSceneLight(night, "dia")).luz).toBe("dia");
+  });
+
+  it("a mesma luz devolve a mesma cena", () => {
+    const night = frozen({ ...createEmptyScene(), luz: "noite" as const });
+    expect(setSceneLight(night, "noite")).toBe(night);
+  });
+
+  it("luz estranha lança erro sem mudar a cena", () => {
+    const scene = frozen(createEmptyScene());
+    expect(() => setSceneLight(scene, "night" as never)).toThrow(SceneEditError);
   });
 });

@@ -1,0 +1,722 @@
+/*
+ * Os controles dos cartões de grupo (pílulas, cartões com miniatura,
+ * amostras de cor, interruptor, "Mais opções", peça). Escolhido e foco nunca
+ * se confundem: o escolhido tem o anel de dentro, no acento, e a marca; o
+ * foco, o contorno de fora. O que não dá fica apagado, mas focável.
+ */
+
+/* Campo: rótulo e escolha da vez, o controle e a linha de apoio. */
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-s);
+  margin-bottom: var(--space-s);
+}
+
+.label {
+  font-size: var(--text-ui);
+  font-weight: 600;
+  line-height: var(--leading-ui);
+}
+
+.value {
+  margin-left: auto;
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+  color: var(--color-text-muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin-top: var(--space-s);
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+  color: var(--color-text-muted);
+}
+
+.measure {
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+}
+
+/* Pílulas: até 4 opções lado a lado, num trilho. */
+.pills {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--space-2xs);
+  padding: var(--space-2xs);
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height-s);
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-segment);
+  font-size: var(--text-ui);
+  font-weight: 500;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.pill[data-checked] {
+  background: var(--color-raised);
+  color: var(--color-text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* Cartões com miniatura. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-s) var(--space-xs);
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
+  color: var(--color-text-muted);
+  text-align: center;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.art {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: var(--art-height);
+}
+
+.art > svg,
+.art > img,
+.art > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cards[data-size="large"] .art {
+  height: var(--art-height-large);
+}
+
+.cards[data-size="screen"] .art {
+  height: auto;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: var(--radius-segment);
+}
+
+.cards[data-size="screen"] .art > img,
+.cards[data-size="screen"] .art > canvas {
+  object-fit: cover;
+}
+
+.cardLabel {
+  font-size: var(--text-meta);
+  font-weight: 500;
+  font-stretch: var(--stretch-condensed);
+  line-height: var(--leading-tight);
+}
+
+.card[data-checked] {
+  background: var(--color-raised);
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.card[data-checked] .cardLabel {
+  font-weight: 600;
+}
+
+.tick {
+  position: absolute;
+  top: var(--space-xs);
+  right: var(--space-xs);
+  display: none;
+  place-items: center;
+  width: var(--tick-size);
+  height: var(--tick-size);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--color-on-accent);
+}
+
+.tick > svg {
+  width: 62%;
+  height: 62%;
+}
+
+.card[data-checked] .tick {
+  display: grid;
+}
+
+.pill[data-blocked],
+.card[data-blocked] {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+/* Chips que ligam e desligam (as fitas de LED). */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--control-height-s);
+  padding: 0 var(--space-m) 0 var(--space-s);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-hover);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.chip > svg {
+  width: var(--icon-size-s);
+  height: var(--icon-size-s);
+}
+
+.chip[data-pressed] {
+  background: var(--color-raised);
+  color: var(--color-text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.chip[data-blocked] {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+/* Amostras de cor: anel de dentro e marca na escolhida; o "+" abre o resto. */
+.swatchRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.swatch,
+.swatchMore {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--swatch-size);
+  height: var(--swatch-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.swatchDot {
+  display: grid;
+  place-items: center;
+  width: var(--swatch-dot);
+  height: var(--swatch-dot);
+  border-radius: var(--radius-pill);
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px var(--color-swatch-edge);
+  transition:
+    width var(--dur-fast) var(--ease-standard),
+    height var(--dur-fast) var(--ease-standard);
+}
+
+.swatchDot > svg {
+  display: none;
+  width: 45%;
+  height: 45%;
+  color: var(--color-check-on-dark);
+}
+
+.swatch[data-light] .swatchDot > svg {
+  color: var(--color-check-on-light);
+}
+
+.swatch[data-checked] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.swatch[data-checked] .swatchDot {
+  width: var(--swatch-dot-chosen);
+  height: var(--swatch-dot-chosen);
+}
+
+.swatch[data-checked] .swatchDot > svg {
+  display: block;
+}
+
+.swatchMore .swatchDot {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--color-line-strong);
+  color: var(--color-text-muted);
+}
+
+.swatchMore .swatchDot > svg {
+  display: block;
+  width: 50%;
+  height: 50%;
+  color: inherit;
+}
+
+.swatchMore[data-panel-open] .swatchDot {
+  background: var(--color-press);
+  color: var(--color-text);
+}
+
+.swatchPanel {
+  margin-top: var(--space-s);
+  padding: var(--space-s) var(--space-m);
+  border-radius: var(--radius-control);
+  background: var(--color-hover);
+}
+
+.anyColor {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  font-size: var(--text-ui);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.colorInput {
+  width: var(--swatch-size);
+  height: var(--control-height-s);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* Interruptor: a linha inteira clica. */
+.switchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  min-height: var(--control-height);
+  cursor: pointer;
+}
+
+.switchText {
+  flex: 1;
+  min-width: 0;
+}
+
+.switchLabel {
+  display: block;
+  font-size: var(--text-ui);
+  font-weight: 500;
+  line-height: var(--leading-ui);
+}
+
+.switchHint {
+  display: block;
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+  color: var(--color-text-muted);
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  border-radius: var(--radius-pill);
+  background: var(--color-hover);
+  box-shadow: inset 0 0 0 2px var(--color-line-strong);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.switchThumb {
+  position: absolute;
+  top: calc((var(--switch-height) - var(--switch-thumb)) / 2);
+  left: calc((var(--switch-height) - var(--switch-thumb)) / 2);
+  width: var(--switch-thumb);
+  height: var(--switch-thumb);
+  border-radius: var(--radius-pill);
+  background: var(--color-line-strong);
+  transition:
+    transform var(--dur-base) var(--ease-standard),
+    background-color var(--dur-fast) var(--ease-standard);
+}
+
+.switch[data-checked] {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.switch[data-checked] .switchThumb {
+  transform: translateX(calc(var(--switch-width) - var(--switch-height)));
+  background: var(--color-on-accent);
+}
+
+.switchRow[data-blocked] {
+  cursor: not-allowed;
+}
+
+.switchRow[data-blocked] .switch {
+  opacity: var(--disabled-opacity);
+}
+
+/* Mais opções: sanfona fechada no fim da peça. */
+.more {
+  border-top: 1px solid var(--color-line);
+}
+
+.moreButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  width: 100%;
+  min-height: var(--hit-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.moreButton > svg {
+  flex: none;
+  width: var(--icon-size-s);
+  height: var(--icon-size-s);
+  color: var(--color-text-muted);
+  transition: transform var(--dur-base) var(--ease-standard);
+}
+
+.moreButton[data-panel-open] > svg {
+  transform: rotate(90deg);
+}
+
+.moreSummary {
+  margin-left: auto;
+  font-size: var(--text-meta);
+  font-weight: 400;
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+.moreBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  padding: var(--space-xs) 0 var(--space-s);
+}
+
+/* Peça: cabeçalho com nome, resumo e "Remover". */
+.piece + .piece {
+  padding-top: var(--space-l);
+  border-top: 1px solid var(--color-line);
+}
+
+.pieceHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-s);
+  margin-bottom: var(--space-m);
+}
+
+.pieceName {
+  font-size: var(--text-body);
+  font-weight: 650;
+  line-height: var(--leading-tight);
+}
+
+.pieceSummary {
+  margin-top: var(--space-2xs);
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+  color: var(--color-text-muted);
+}
+
+.pieceBody,
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+}
+
+.adds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--control-height-s);
+  margin-left: auto;
+  padding: 0 var(--space-s);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-ui);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard);
+}
+
+.remove > svg {
+  width: var(--icon-size-s);
+  height: var(--icon-size-s);
+}
+
+/* Linhas que abrem uma de cada vez: as peças de dentro, as decorações. */
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.row + .row {
+  border-top: 1px solid var(--color-line);
+}
+
+.rowHeader {
+  font: inherit;
+}
+
+.rowButton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  width: 100%;
+  min-height: var(--hit-min);
+  padding: var(--space-s) 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowButton > svg {
+  flex: none;
+  width: var(--icon-size-s);
+  height: var(--icon-size-s);
+  margin-left: auto;
+  color: var(--color-text-muted);
+  transition: transform var(--dur-base) var(--ease-standard);
+}
+
+.rowButton[data-panel-open] > svg {
+  transform: rotate(90deg);
+}
+
+.rowDot {
+  flex: none;
+  width: var(--tick-size);
+  height: var(--tick-size);
+  border-radius: var(--radius-pill);
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px var(--color-swatch-edge);
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rowName {
+  font-size: var(--text-ui);
+  font-weight: 600;
+  line-height: var(--leading-ui);
+}
+
+.rowSummary {
+  font-size: var(--text-meta);
+  line-height: var(--leading-ui);
+  color: var(--color-text-muted);
+}
+
+.rowBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  padding: var(--space-xs) 0 var(--space-l);
+}
+
+.rowTools {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* Grupo ainda sem a peça. */
+.empty {
+  padding: var(--space-l);
+  border-radius: var(--radius-pop);
+  background: var(--color-hover);
+}
+
+.emptyTitle {
+  font-size: var(--text-body);
+  font-weight: 650;
+}
+
+.emptyText {
+  max-width: 34ch;
+  margin: var(--space-xs) 0 var(--space-m);
+  font-size: var(--text-ui);
+  line-height: var(--leading-ui);
+  color: var(--color-text-muted);
+}
+
+/* Botão na tinta do acento. */
+.soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-s);
+  min-height: var(--control-height);
+  padding: 0 var(--space-m);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--accent-tint);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.soft[data-wide] {
+  width: 100%;
+}
+
+.soft[aria-disabled="true"] {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+.softIcon {
+  display: inline-grid;
+}
+
+.softIcon > svg {
+  width: var(--icon-size-s);
+  height: var(--icon-size-s);
+}
+
+@media (hover: hover) {
+  .pill:not([data-checked], [data-blocked]):hover {
+    color: var(--color-text);
+  }
+
+  .card:not([data-checked], [data-blocked]):hover {
+    background: var(--color-press);
+    color: var(--color-text);
+  }
+
+  .swatchMore:hover .swatchDot {
+    background: var(--color-hover);
+  }
+
+  .chip:not([data-pressed], [data-blocked]):hover {
+    background: var(--color-press);
+    color: var(--color-text);
+  }
+
+  .remove:hover {
+    background: var(--color-hover);
+    color: var(--color-text);
+  }
+
+  .rowButton:hover > svg {
+    color: var(--color-text);
+  }
+
+  .soft:not([aria-disabled="true"]):hover {
+    background: var(--accent-tint-strong);
+  }
+}
+
+/* Celular: alvos de toque de 44 px. */
+@media (width < 720px) {
+  .pill {
+    min-height: calc(var(--hit-min) - 2 * var(--space-2xs));
+  }
+
+  .card {
+    min-height: calc(2 * var(--hit-min));
+  }
+
+  .switchRow,
+  .remove,
+  .soft,
+  .chip {
+    min-height: var(--hit-min);
+  }
+}
+
+/* Alto contraste do sistema: o anel da escolha vira contorno visível. */
+@media (forced-colors: active) {
+  .pill[data-checked],
+  .card[data-checked],
+  .swatch[data-checked],
+  .chip[data-pressed] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

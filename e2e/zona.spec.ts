@@ -2,11 +2,13 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   QUALITY_KEY,
-  extraPicker,
-  openPanel,
+  closeGroup,
+  decorationAdder,
+  dockButton,
+  gotoEditor,
+  groupCard,
+  openGroup,
   sceneRegion,
-  scenePanel,
-  setupPanel,
 } from "./helpers";
 
 /** A casca do editor: o elemento com a zona (`data-accent`) que envolve o cabeçalho. */
@@ -15,7 +17,7 @@ function shell(page: Page): Locator {
 }
 
 function saveButton(page: Page): Locator {
-  return page.getByRole("banner").getByRole("button", { name: "Salvar e compartilhar" });
+  return page.getByRole("banner").getByRole("button", { name: /^Salvar/ });
 }
 
 /** A cor da zona no tema da página (`--color-zone-<zona>`), como o navegador escreve um fundo. */
@@ -50,94 +52,81 @@ function transition(locator: Locator): Promise<string> {
 }
 
 test.describe("luz por zona no editor", () => {
-  test("abrir um grupo acende a zona dele na casca, com o primário fixo; o painel da cena acende o ambiente", async ({
+  test("abrir um grupo acende a zona dele na casca, com o primário fixo; a mesa e o quarto acendem o ambiente", async ({
     page,
     isMobile,
   }) => {
     // Na Média, a troca anima (na Baixa ela é direta, testada abaixo).
     await page.addInitScript((key) => window.localStorage.setItem(key, "medium"), QUALITY_KEY);
-    await page.goto("/");
+    await gotoEditor(page);
     await expectZone(page, "neutro");
     await expect.poll(() => transition(shell(page))).toBe("--accent 0.45s");
 
+    // O marcador da cena abre o grupo dele no cartão.
     const marker = sceneRegion(page).getByRole("button", { name: "Adicionar monitor", exact: true });
     await (isMobile ? marker.tap() : marker.click());
+    await expect(groupCard(page).getByRole("heading", { level: 2, name: "Monitor", exact: true })).toBeVisible();
     await expectZone(page, "monitor");
-    // No celular, com o grupo aberto, a lista fica escondida: a linha é achada mesmo assim.
-    const row = setupPanel(page).getByRole("button", { name: "Monitor", exact: true, includeHidden: true });
-    await expect(row).toHaveAttribute("aria-expanded", "true");
-    expect(await background(row)).not.toBe("rgba(0, 0, 0, 0)");
+    const monitor = dockButton(page, "Monitor");
+    await expect(monitor).toHaveAttribute("aria-expanded", "true");
+    expect(await background(monitor)).not.toBe("rgba(0, 0, 0, 0)");
 
-    // Mexer no painel da cena (aba Cena no celular, foco no painel no computador): ambiente.
-    if (isMobile) {
-      await page.getByRole("tab", { name: "Cena", exact: true }).tap();
-    } else {
-      await scenePanel(page).getByRole("radio").first().focus();
-    }
+    // A mesa e o quarto mexem no ambiente.
+    await openGroup(page, "Quarto");
+    await expectZone(page, "ambiente");
+    await expect(monitor).toHaveAttribute("aria-expanded", "false");
+    await openGroup(page, "Mesa");
     await expectZone(page, "ambiente");
 
-    // De volta às peças, o grupo aberto acende de novo; fechar o grupo volta ao neutro.
-    const close = setupPanel(page).getByRole("button", { name: "Fechar grupo" });
-    if (isMobile) {
-      await page.getByRole("tab", { name: "Peças", exact: true }).tap();
-    } else {
-      await close.focus();
-    }
+    // De volta ao monitor, ele acende de novo; fechar o cartão volta ao neutro, com o foco no botão da doca.
+    await openGroup(page, "Monitor");
     await expectZone(page, "monitor");
-    await (isMobile ? close.tap() : close.click());
+    await groupCard(page).getByRole("button", { name: "Fechar Monitor", exact: true }).focus();
+    await closeGroup(page);
     await expectZone(page, "neutro");
-    await expect(row).toHaveAttribute("aria-expanded", "false");
-    await expect(row).toBeFocused();
+    await expect(monitor).toHaveAttribute("aria-expanded", "false");
+    await expect(monitor).toBeFocused();
   });
 
-  test("a linha dos extras vazios abre o grupo e a lista e acende a zona", async ({ page, isMobile }) => {
-    await page.goto("/");
-    const panel = await openPanel(page, "Peças");
-    // No celular, com a lista aberta, o painel inteiro dá lugar a ela: a linha é achada mesmo assim.
-    const row = page
-      .getByRole("complementary", { name: "Painel do setup", includeHidden: true })
-      .getByRole("button", { name: "Extras", exact: true, includeHidden: true });
-    await expect(row).toHaveAccessibleDescription("Nenhuma peça escolhida.");
-    await (isMobile ? row.tap() : row.click());
-    await expect(row).toHaveAttribute("aria-expanded", "true");
+  test("a Decoração vazia abre a lista de pôr e acende a zona dos extras; outro toque na doca fecha", async ({
+    page,
+    isMobile,
+  }) => {
+    await gotoEditor(page);
+    const card = await openGroup(page, "Decoração");
     await expectZone(page, "extras");
-    // O grupo vazio já abre "Adicionar extra", com o foco no primeiro tipo.
-    const picker = extraPicker(page);
-    await expect(picker.getByRole("list", { name: "Tipos de extra" }).getByRole("button").first()).toBeFocused();
+    // O grupo vazio diz o que cabe nele e já mostra "Adicionar decoração", com a contagem.
+    await expect(card.getByText(/^Plantas, pôsteres, luminárias/)).toBeVisible();
+    const adder = decorationAdder(card);
+    await expect(adder).toBeVisible();
+    await expect(adder).toContainText("0 de 12");
+    await expect(adder.getByRole("button", { name: "Headset", exact: true })).toBeVisible();
 
-    if (isMobile) {
-      // No celular a lista ocupa a gaveta; "Fechar" volta ao grupo e ao botão que a abre.
-      await expect(panel).toBeHidden();
-      await picker.getByRole("button", { name: "Fechar", exact: true }).tap();
-      await expect(picker).toBeHidden();
-      const card = panel.getByRole("region", { name: "Extras", exact: true });
-      await expect(card).toBeVisible();
-      await expect(card.getByRole("button", { name: "Adicionar extra", exact: true })).toBeFocused();
-      // A gaveta é baixa: com um grupo aberto, só ele; "Fechar grupo" volta à lista.
-      await expect(row).toBeHidden();
-      await panel.getByRole("button", { name: "Fechar grupo" }).tap();
-    } else {
-      // No computador a lista é uma coluna ao lado: o detalhe continua à mostra.
-      await expect(panel.getByRole("region", { name: "Extras", exact: true })).toBeVisible();
-      // A linha aberta fecha o grupo, e a lista fecha junto.
-      await row.click();
-      await expect(picker).toBeHidden();
-    }
-    await expect(row).toBeVisible();
-    await expect(row).toHaveAttribute("aria-expanded", "false");
+    // O mesmo botão da doca fecha o cartão.
+    const decor = dockButton(page, "Decoração");
+    await (isMobile ? decor.tap() : decor.click());
+    await expect(groupCard(page)).toHaveCount(0);
+    await expect(decor).toHaveAttribute("aria-expanded", "false");
     await expectZone(page, "neutro");
+
+    // O marcador dos extras na cena abre a mesma Decoração.
+    const marker = sceneRegion(page).getByRole("button", { name: "Adicionar decoração", exact: true });
+    await (isMobile ? marker.tap() : marker.click());
+    await expect(groupCard(page).getByRole("heading", { level: 2, name: "Decoração", exact: true })).toBeVisible();
+    await expect(decor).toHaveAttribute("aria-expanded", "true");
+    await expectZone(page, "extras");
   });
 
   test("com menos movimento a troca de zona é direta", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.addInitScript((key) => window.localStorage.setItem(key, "medium"), QUALITY_KEY);
-    await page.goto("/");
+    await gotoEditor(page);
     await expect.poll(() => transition(shell(page))).toBe("--accent 0s");
   });
 
   test("na qualidade Baixa a troca de zona é direta", async ({ page }) => {
     await page.addInitScript((key) => window.localStorage.setItem(key, "low"), QUALITY_KEY);
-    await page.goto("/");
+    await gotoEditor(page);
     await expect(shell(page)).toHaveAttribute("data-movimento", "direto");
     await expect.poll(() => transition(shell(page))).toBe("none 0s");
   });

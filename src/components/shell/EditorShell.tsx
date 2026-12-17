@@ -1,7 +1,9 @@
 "use client";
 
+import { Drawer } from "@base-ui/react/drawer";
 import {
   useCallback,
+  useEffect,
   useId,
   useMemo,
   useRef,
@@ -10,288 +12,366 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { ModelManifestContext } from "@/components/panel/manifest-context";
-import { PartPickerProvider, usePartPickerState } from "@/components/panel/PartPicker";
-import { pickerOfGroup, pickerOfItem, type PickerTarget } from "@/components/panel/picker-keys";
-import { ScenePanel } from "@/components/panel/ScenePanel";
+import { CameraBar, INSIDE_VIEW, type CameraBarView } from "@/components/editor/CameraBar";
+import { GroupCard } from "@/components/editor/GroupCard";
+import { GroupDock } from "@/components/editor/GroupDock";
+import { PresetGallery } from "@/components/editor/PresetGallery";
+import { SettingsMenu } from "@/components/editor/SettingsMenu";
+import { UndoNotice, type UndoMessage } from "@/components/editor/UndoNotice";
+import { useEditorChrome, type EditorChromeElements } from "@/components/editor/useEditorChrome";
+import { ModelManifestContext } from "@/components/groups/manifest-context";
+import type { PcTab } from "@/components/groups/PcGroup";
 import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "@/components/scene/camera";
 import { useMediaQuery } from "@/components/scene/marker-hooks";
 import { SceneErrorBoundary } from "@/components/scene/SceneErrorBoundary";
 import { SceneReveal } from "@/components/scene/SceneReveal";
 import { EditableSceneView } from "@/components/scene/SceneView";
-import { SlotPanel } from "@/components/scene/SlotPanel";
-import { useQualityMotion } from "@/components/scene/useViewPreferences";
+import { useLightingPreference, useQualityMotion } from "@/components/scene/useViewPreferences";
 import { BaseSceneNotice } from "@/components/share/BaseSceneNotice";
 import { SaveSetupPopover } from "@/components/share/SaveSetupPopover";
+import { Button } from "@/components/ui/Button";
 import { HeaderBar } from "@/components/ui/HeaderBar";
+import { EyeIcon, GridIcon, PencilIcon } from "@/components/ui/icons";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import type { AssembledItem } from "@/lib/scene/assembly";
-import type { SlotGroupId } from "@/lib/scene/slots";
+import {
+  groupOfMarker,
+  groupOfSlot,
+  zoneOfEditorGroup,
+  type EditorGroupId,
+} from "@/lib/editor/groups";
 import type { ModelManifest } from "@/lib/models/manifest";
+import type { EditorPreset } from "@/lib/presets/schema";
+import type { AssembledItem } from "@/lib/scene/assembly";
+import { SceneEditError } from "@/lib/scene/edit";
+import type { LightingMode } from "@/lib/scene/lighting";
+import { LIGHT_OF_LIGHTING, sceneLighting } from "@/lib/scene/scene-light";
+import { createEmptyScene, type Scene } from "@/lib/scene/schema";
+import type { SlotGroupId } from "@/lib/scene/slots";
 import type { BaseScene } from "@/lib/setups/shared-setup";
 import { SITE_NAME } from "@/lib/site";
 import { MEDIA } from "@/lib/ui/breakpoints";
+import { editorInsets, editorLayoutChange, type EditorLayout } from "@/lib/ui/editor-insets";
 import { readMotionTiming, type MotionTiming } from "@/lib/ui/motion-tokens";
-import { panelShown, type PanelsLayout, type PanelTab } from "@/lib/ui/panel-visibility";
-import { panelsCookie, panelsStateOf, type PanelsState } from "@/lib/ui/panels";
-import {
-  pickerColumnChange,
-  stageInsets,
-  type ShellLayout,
-  type StageFrame,
-} from "@/lib/ui/stage-insets";
-import { accentZone, type WorkArea } from "@/store/accent-zone";
-import { useSceneStore } from "@/store/SceneStoreProvider";
-import { DrawerBar, DrawerTabPanel } from "./DrawerBar";
-import { HeaderSceneControls } from "./HeaderSceneControls";
-import { InteriorBar } from "./InteriorBar";
-import { PanelsToggle } from "./PanelsToggle";
-import { useChromeSizes, type ChromeElements } from "./useChromeSizes";
+import { BACKSLASH_SHORTCUT } from "@/lib/ui/shortcuts";
+import type { StageFrame } from "@/lib/ui/stage-insets";
+import { applyPreset } from "@/store/apply-preset";
+import { useSceneStore, useSceneStoreApi } from "@/store/SceneStoreProvider";
+import { useViewStore } from "@/store/view-store";
 import { useShellShortcuts } from "./useShellShortcuts";
 import styles from "./EditorShell.module.css";
 
+/** O cartão do grupo aberto (a folha, no celular), para os testes de ponta a ponta. */
+const CARD_TEST_ID = "cartao-do-grupo";
+
 interface EditorShellProps {
-  /** Preferência lida do cookie no servidor: a primeira pintura já vem certa. */
-  initialPanels: PanelsState;
   /** Aviso de cópia ("Montar o meu"), no topo do palco. */
   baseStatus: BaseScene["status"];
   /** Entrar ou a conta, renderizada no servidor. */
   account: ReactNode;
   manifest: ModelManifest | null;
   signedIn: boolean;
+  /** Primeira visita: a galeria de setups prontos abre sozinha. */
+  galleryOnArrival: boolean;
 }
 
 /**
- * A casca do editor: a cena ocupa a janela inteira e a interface fica por
- * cima, nas bordas. No computador, dois painéis de vidro nas laterais, que o
- * botão de menu (ou `\`) mostra e esconde; no celular, uma gaveta inferior
- * com as abas "Peças" e "Cena". O canvas nunca muda de tamanho: a câmera
- * recentra o setup no espaço que sobra, medido do DOM.
+ * A casca do editor: a cena ocupa a janela inteira e a interface flutua por
+ * cima. No computador, o cartão do grupo no canto de cima, à esquerda, e,
+ * embaixo, a doca dos grupos com a barra da câmera (vista e luz); com o
+ * cartão aberto, a câmera centra o setup no espaço à direita dele. No
+ * celular, a doca fica na base e o grupo abre numa folha não modal até a
+ * metade, com a barra da câmera por cima; arrastar a folha para baixo a
+ * fecha. O canvas nunca muda de tamanho: a câmera recentra o setup no
+ * espaço que sobra, medido do DOM.
  *
- * Nada flutua sobre a cena além dos marcadores: vista, luz e qualidade
- * moram no painel da cena; com os painéis escondidos, vista e luz vão para o
- * cabeçalho, e os atalhos `V` e `L` alternam as duas em qualquer estado.
+ * "Visualizar" (ou `\`) esconde tudo menos a cena e o botão "Editar"; Esc,
+ * `\` ou "Editar" voltam. Não é guardado: o editor sempre abre com a
+ * interface.
  *
- * A casca acende na zona de onde a pessoa está mexendo (`data-accent`, veja
- * `accentZone`): o grupo aberto, o `ambiente` no painel da cena ou o
- * `neutro`. Cabeçalho, popover de salvar, painéis e gaveta ficam dentro dela.
- *
- * O seletor de peça mora aqui (`usePartPickerState`): aberto na coluna ao
- * lado do painel de peças, ele também tira espaço do palco, e a câmera
- * recentra o setup no que sobra, no passo da coluna. Clicar numa peça ou num
- * marcador da cena abre o grupo e o seletor dela.
+ * A casca acende na zona do grupo aberto (`data-accent`); sem grupo, o
+ * neutro. Cabeçalho, menus, cartão, folha e doca ficam dentro dela.
  */
-export function EditorShell({
-  initialPanels,
-  baseStatus,
-  account,
-  manifest,
-  signedIn,
-}: EditorShellProps) {
+export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOnArrival }: EditorShellProps) {
+  const store = useSceneStoreApi();
   const scene = useSceneStore((state) => state.scene);
-  const selectedGroup = useSceneStore((state) => state.selectedGroup);
+  const openGroup = useSceneStore((state) => state.selectedGroup);
   const selectGroup = useSceneStore((state) => state.selectGroup);
   const interiorOpen = useSceneStore((state) => state.interiorView);
   const setInteriorView = useSceneStore((state) => state.setInteriorView);
+  const setSceneLight = useSceneStore((state) => state.setSceneLight);
+  const replaceScene = useSceneStore((state) => state.replaceScene);
+  const hasPc = scene.itens.some((item) => item.slot === "pc");
+
   const [view, setFixedView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
-  /** Escolher uma vista (no painel, no cabeçalho ou com `V`) também sai do "Ver por dentro". */
-  const setView = useCallback(
-    (next: CameraViewId) => {
-      setFixedView(next);
-      setInteriorView(false);
-    },
-    [setInteriorView],
-  );
+  const preference = useLightingPreference();
+  const setLightingPreference = useViewStore((state) => state.setLighting);
+  const lighting = sceneLighting(scene, preference);
 
-  const drawerMode = useMediaQuery(MEDIA.drawer);
-  const [panelsOpen, setPanelsOpen] = useState(initialPanels === "abertos");
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [tab, setTab] = useState<PanelTab>("pecas");
+  const sheetMode = useMediaQuery(MEDIA.sheet);
+  const [viewMode, setViewMode] = useState(false);
   const [motion, setMotion] = useState<MotionTiming | null>(null);
-  const [area, setArea] = useState<WorkArea>("pecas");
-  // Na Baixa, nada anima (a troca de zona, os painéis, a câmera). Na hidratação vale falso.
+  // Na Baixa, nada anima (a troca de zona, o cartão, a câmera). Na hidratação vale falso.
   const directMotion = useQualityMotion();
+  const [galleryOpen, setGalleryOpen] = useState(galleryOnArrival);
+  const [galleryError, setGalleryError] = useState<string | null>(null);
+  const [undo, setUndo] = useState<UndoMessage | null>(null);
+  const dismissUndo = useCallback(() => setUndo(null), []);
 
-  const leftId = useId();
-  const rightId = useId();
-  const pickerId = useId();
-  const tabIds = {
-    pecas: { tab: useId(), panel: useId() },
-    cena: { tab: useId(), panel: useId() },
-  };
-  /** A coluna do seletor de peça, ao lado do painel de peças (na gaveta, no lugar dele). */
-  const [pickerHost, setPickerHost] = useState<HTMLDivElement | null>(null);
-  const picker = useRef<HTMLDivElement | null>(null);
-  const pickerRef = useCallback((element: HTMLDivElement | null) => {
-    picker.current = element;
-    setPickerHost(element);
-  }, []);
-  const panelIds = { pecas: leftId, cena: rightId };
-  const toggleRef = useRef<HTMLButtonElement>(null);
-  const handleRef = useRef<HTMLButtonElement>(null);
-  const headerControls = useRef<HTMLDivElement>(null);
+  /** O último grupo aberto: o cartão (e a folha) o mostram enquanto saem. */
+  const [shownGroup, setShownGroup] = useState<EditorGroupId | null>(openGroup);
+  if (openGroup !== null && openGroup !== shownGroup) {
+    setShownGroup(openGroup);
+  }
+  const cardOpen = openGroup !== null && !viewMode;
+
+  const cardId = useId();
+  const titleId = useId();
+  const main = useRef<HTMLElement>(null);
   const header = useRef<HTMLElement>(null);
   const notice = useRef<HTMLDivElement>(null);
-  const leftPanel = useRef<HTMLElement>(null);
-  const rightPanel = useRef<HTMLElement>(null);
-  const drawerBar = useRef<HTMLDivElement>(null);
-  const drawer = useRef<HTMLDivElement>(null);
-  const elements = useMemo<ChromeElements>(
-    () => ({ header, notice, leftPanel, rightPanel, picker, drawerBar, drawer }),
+  const card = useRef<HTMLElement>(null);
+  const bottom = useRef<HTMLDivElement>(null);
+  const sheetRuler = useRef<HTMLDivElement>(null);
+  const dock = useRef<HTMLElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const viewButton = useRef<HTMLButtonElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const [sheetHost, setSheetHost] = useState<HTMLDivElement | null>(null);
+  const elements = useMemo<EditorChromeElements>(
+    () => ({ main, header, notice, card, bottom, sheet: sheetRuler }),
     [],
   );
 
-  const layout: PanelsLayout = { drawerMode, panelsOpen, drawerOpen, tab };
-  // Sem o painel de peças à mostra, sem coluna: o seletor aberto fecha.
-  const partPicker = usePartPickerState(panelShown(layout, "pecas") ? pickerHost : null);
-  const pickerOpen = partPicker.active !== null;
-  const shellLayout: ShellLayout = { drawerMode, panelsOpen, drawerOpen, pickerOpen };
-
-  // A coluna do seletor abriu ou fechou: a câmera vai junto, no passo dela.
-  const [seenLayout, setSeenLayout] = useState(shellLayout);
+  // O cartão abriu ou fechou, ou o modo de visualização mudou: a câmera vai junto, no passo deles.
+  const layout: EditorLayout = { sheetMode, groupOpen: openGroup !== null, viewMode };
+  const [seenLayout, setSeenLayout] = useState(layout);
   if (
-    seenLayout.drawerMode !== drawerMode ||
-    seenLayout.panelsOpen !== panelsOpen ||
-    seenLayout.pickerOpen !== pickerOpen
+    seenLayout.sheetMode !== layout.sheetMode ||
+    seenLayout.groupOpen !== layout.groupOpen ||
+    seenLayout.viewMode !== layout.viewMode
   ) {
-    setSeenLayout(shellLayout);
-    const change = pickerColumnChange(seenLayout, shellLayout);
-    if (change !== null) {
-      setMotion(pickerMotion(change === "abriu"));
-    }
+    setSeenLayout(layout);
+    const change = editorLayoutChange(seenLayout, layout);
+    if (change !== null) setMotion(panelMotion(change === "abriu"));
   }
 
-  const { sizes, framed } = useChromeSizes(elements, drawerMode);
+  const { chrome, framed } = useEditorChrome(elements, sheetMode);
   const insets = useMemo(
-    () => stageInsets(sizes, { drawerMode, panelsOpen, drawerOpen, pickerOpen }),
-    [sizes, drawerMode, panelsOpen, drawerOpen, pickerOpen],
+    () => editorInsets(chrome, { sheetMode, groupOpen: openGroup !== null, viewMode }),
+    [chrome, sheetMode, openGroup, viewMode],
   );
   const frame = useMemo<StageFrame>(() => ({ insets, motion }), [insets, motion]);
-  const expanded = drawerMode ? drawerOpen : panelsOpen;
-  const zone = accentZone({
-    group: selectedGroup,
-    area,
-    scenePanelShown: panelShown(layout, "cena"),
+
+  /**
+   * Para onde o foco vai depois da troca que acabou de pedir uma pintura (o
+   * título do grupo novo, o botão que volta): o efeito roda depois dela.
+   */
+  const focusNext = useRef<RefObject<HTMLElement | null> | null>(null);
+  useEffect(() => {
+    const target = focusNext.current;
+    if (target === null) return;
+    focusNext.current = null;
+    target.current?.focus({ preventScroll: true });
   });
 
-  /**
-   * Mostra ou esconde, com a câmera indo junto na mesma duração e curva. O
-   * foco no que vai sumir (os painéis e o seletor ao lado, ou, ao mostrar,
-   * vista e luz do cabeçalho) passa para o botão que mostra e esconde.
-   */
-  function reveal(open: boolean, apply: () => void) {
-    const leaving = open
-      ? [headerControls.current]
-      : [leftPanel.current, rightPanel.current, pickerHost];
-    moveFocusOut(leaving, drawerMode ? handleRef : toggleRef);
-    setMotion(panelMotion(open));
-    apply();
+  function dockButton(group: EditorGroupId | null): HTMLElement | null {
+    if (group === null) return null;
+    return dock.current?.querySelector<HTMLElement>(`[data-group="${group}"]`) ?? null;
   }
 
-  function setPanels(open: boolean) {
-    reveal(open, () => setPanelsOpen(open));
-    document.cookie = panelsCookie(panelsStateOf(open), {
-      secure: window.location.protocol === "https:",
-    });
-  }
-
-  function setDrawer(open: boolean) {
-    reveal(open, () => setDrawerOpen(open));
-  }
-
-  function toggle() {
-    if (drawerMode) {
-      setDrawer(!drawerOpen);
-    } else {
-      setPanels(!panelsOpen);
-    }
-  }
-
-  /**
-   * Clique na cena: o grupo abre no painel de peças, que aparece se estava
-   * escondido, e, no marcador dos extras, "Adicionar extra" abre na coluna
-   * ao lado (na gaveta, no lugar do painel). Esc ou "Fechar" devolvem o foco
-   * a quem abriu (o rótulo do marcador) ou, sem ele (o disco 3D), ao botão
-   * do cartão.
-   */
-  function openFromScene({ group, key }: PickerTarget, opener: HTMLElement | null) {
+  /** Abre o cartão de um grupo; sair do PC fecha o interior dele. */
+  function openCard(group: EditorGroupId) {
+    if (group !== "pc" && interiorOpen) setInteriorView(false);
     selectGroup(group);
-    setArea("pecas");
-    if (drawerMode) {
-      setTab("pecas");
-      if (!drawerOpen) {
-        setDrawer(true);
-      }
-    } else if (!panelsOpen) {
-      setPanels(true);
-    }
-    if (key) {
-      partPicker.open(key, opener);
-    }
   }
 
-  function chooseTab(next: PanelTab) {
-    setTab(next);
-    setArea(next);
-    if (!drawerOpen) {
-      setDrawer(true);
-    }
+  /** Fecha o cartão; o foco que estava nele volta ao botão do grupo na doca. */
+  function closeCard() {
+    const closing = openGroup;
+    const active = document.activeElement;
+    const focusInCard = active !== null && (card.current?.contains(active) || sheetHost?.contains(active));
+    selectGroup(null);
+    if (focusInCard && !sheetMode) dockButton(closing)?.focus();
   }
 
-  /** Sai do "Ver por dentro" pela faixa: o foco, que estava no botão dela, vai para o de menu. */
-  function exitInterior() {
-    moveFocusOut([notice.current], drawerMode ? handleRef : toggleRef);
+  function toggleCard(group: EditorGroupId) {
+    if (openGroup === group) closeCard();
+    else openCard(group);
+  }
+
+  function goToNext(group: EditorGroupId) {
+    openCard(group);
+    focusNext.current = title;
+  }
+
+  function changePcTab(tab: PcTab) {
+    setInteriorView(tab === "dentro");
+  }
+
+  /** Frente ou 3/4 saem do interior; "Por dentro" entra nele e abre o PC na aba dele. */
+  function changeView(next: CameraBarView) {
+    if (next === INSIDE_VIEW) {
+      setInteriorView(true);
+      openCard("pc");
+      return;
+    }
+    setFixedView(next);
     setInteriorView(false);
+  }
+
+  /** A luz fica gravada no setup (o `/s` e o card abrem nela) e vira a preferência daqui. */
+  function changeLighting(next: LightingMode) {
+    setSceneLight(LIGHT_OF_LIGHTING[next]);
+    setLightingPreference(next);
+  }
+
+  function enterViewMode() {
+    setViewMode(true);
+    // Só o "Editar" fica: o aviso de desfazer vai embora com o resto.
+    setUndo(null);
+    focusNext.current = editButton;
+  }
+
+  function exitViewMode() {
+    setViewMode(false);
+    focusNext.current = viewButton;
+  }
+
+  function openFromMarker(groupId: SlotGroupId) {
+    openCard(groupOfMarker(groupId));
+  }
+
+  function openFromItem(item: AssembledItem) {
+    openCard(groupOfSlot(item.slot));
+  }
+
+  /** Troca a cena inteira, com o aviso e o "Desfazer" (que devolve a de antes). */
+  function swapScene(apply: () => string) {
+    const before: Scene = store.getState().scene;
+    const text = apply();
+    setGalleryOpen(false);
+    setUndo({ id: Date.now(), text, undo: () => replaceScene(before) });
+  }
+
+  function choosePreset(preset: EditorPreset) {
+    try {
+      setGalleryError(null);
+      swapScene(() => applyPreset(store, preset));
+      setInteriorView(false);
+    } catch (failure) {
+      if (!(failure instanceof SceneEditError)) throw failure;
+      setGalleryError(`Não deu para aplicar o ${preset.nome}. Tente outro.`);
+    }
+  }
+
+  /** "Montar do zero": o quarto vazio e a Mesa aberta, para começar por ela. */
+  function startEmpty() {
+    setGalleryError(null);
+    if (store.getState().scene.itens.length === 0) {
+      setGalleryOpen(false);
+    } else {
+      swapScene(() => {
+        replaceScene(createEmptyScene());
+        return "Quarto vazio. Comece pela mesa.";
+      });
+    }
+    openCard("mesa");
   }
 
   /** O que os atalhos `V` e `L` acabaram de trocar, para o leitor de tela. */
   const announcement = useShellShortcuts({
-    onTogglePanels: toggle,
+    onBackslash: () => (viewMode ? exitViewMode() : enterViewMode()),
     view,
-    onViewChange: setView,
+    onViewChange: (next) => changeView(next),
+    lighting,
+    onLightingChange: changeLighting,
     interiorOpen,
     onExitInterior: () => setInteriorView(false),
+    onEscape: () => {
+      if (viewMode) {
+        exitViewMode();
+        return true;
+      }
+      if (interiorOpen) {
+        setInteriorView(false);
+        return true;
+      }
+      const active = document.activeElement;
+      if (!sheetMode && openGroup !== null && active !== null && card.current?.contains(active)) {
+        closeCard();
+        return true;
+      }
+      return false;
+    },
   });
 
-  const noticeStyle = { "--notice-height": `${sizes.notice}px` } as CSSProperties;
+  // As faixas cobertas, para as mensagens da cena e o carregamento ficarem no espaço livre.
+  const shellStyle = {
+    "--stage-inset-top": `${insets.top}px`,
+    "--stage-inset-right": `${insets.right}px`,
+    "--stage-inset-bottom": `${insets.bottom}px`,
+    "--stage-inset-left": `${insets.left}px`,
+    "--bottom-height": `${chrome.bottom}px`,
+  } as CSSProperties;
+  const cameraView: CameraBarView = interiorOpen ? INSIDE_VIEW : view;
+  const pcTab: PcTab = interiorOpen ? "dentro" : "fora";
+  const groupCard = (group: EditorGroupId, top?: ReactNode) => (
+    <GroupCard
+      key={group}
+      group={group}
+      titleId={titleId}
+      titleRef={title}
+      pcTab={pcTab}
+      onPcTabChange={changePcTab}
+      onClose={closeCard}
+      onNext={goToNext}
+      top={top}
+    />
+  );
 
   return (
     <div
       className={styles.shell}
-      style={noticeStyle}
-      data-panels={panelsStateOf(panelsOpen)}
-      data-drawer={drawerOpen ? "aberta" : "recolhida"}
-      data-tab={tab}
-      data-accent={zone}
+      style={shellStyle}
+      data-card={cardOpen ? "aberto" : "fechado"}
+      data-view={viewMode ? "visualizar" : "editar"}
+      data-accent={zoneOfEditorGroup(openGroup)}
       data-movimento={directMotion ? "direto" : undefined}
     >
-      <HeaderBar
-        ref={header}
-        className={styles.header}
-        start={
-          <PanelsToggle
-            ref={toggleRef}
-            expanded={expanded}
-            controls={`${leftId} ${rightId}`}
-            onToggle={toggle}
-          />
-        }
-      >
-        {!panelsOpen && (
-          <HeaderSceneControls ref={headerControls} view={view} onViewChange={setView} />
-        )}
+      <HeaderBar ref={header} className={styles.header} inert={viewMode}>
+        <Button
+          variant="ghost"
+          icon={<GridIcon />}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setGalleryError(null);
+            setGalleryOpen(true);
+          }}
+        >
+          <span className={styles.label}>Setups prontos</span>
+        </Button>
+        <Button
+          ref={viewButton}
+          variant="ghost"
+          icon={<EyeIcon />}
+          aria-keyshortcuts={BACKSLASH_SHORTCUT}
+          onClick={enterViewMode}
+        >
+          <span className={styles.label}>Visualizar</span>
+        </Button>
+        <span className={styles.separator} aria-hidden="true" />
+        <SettingsMenu signedIn={signedIn} />
         <ThemeToggle />
-        {account}
+        <div className={styles.account}>{account}</div>
         <SaveSetupPopover signedIn={signedIn} />
       </HeaderBar>
-      <main className={styles.main}>
+      <main ref={main} className={styles.main}>
         <h1 className="visually-hidden">{SITE_NAME}</h1>
         <p role="status" className="visually-hidden">
           {announcement}
         </p>
-        <div ref={notice} className={styles.notice}>
+        <div ref={notice} className={styles.notice} inert={viewMode}>
           <BaseSceneNotice status={baseStatus} />
-          {interiorOpen && <InteriorBar onExit={exitInterior} />}
         </div>
         <section className={styles.stage} aria-label="Cena 3D do setup" data-shortcut-scope="">
           <SceneErrorBoundary>
@@ -301,70 +381,117 @@ export function EditorShell({
                   scene={scene}
                   view={view}
                   manifest={manifest}
-                  selectedGroup={selectedGroup}
+                  lighting={lighting}
+                  selectedGroup={openGroup}
                   frame={frame}
-                  panelId={`${leftId} ${pickerId}`}
-                  onSlotSelect={(groupId: SlotGroupId, opener: HTMLElement | null) =>
-                    openFromScene(pickerOfGroup(groupId), opener)
-                  }
-                  onItemSelect={(item: AssembledItem) => openFromScene(pickerOfItem(item), null)}
+                  panelId={cardId}
+                  onSlotSelect={openFromMarker}
+                  onItemSelect={openFromItem}
                   onReady={onReady}
                   interiorOpen={interiorOpen}
+                  viewOnly={viewMode}
                 />
               )}
             </SceneReveal>
           </SceneErrorBoundary>
         </section>
-        <div ref={drawer} className={styles.drawer} data-shortcut-scope="">
-          <DrawerBar
-            ref={drawerBar}
-            handleRef={handleRef}
-            open={drawerOpen}
-            tab={tab}
-            panelIds={panelIds}
-            tabIds={tabIds}
-            onToggle={() => setDrawer(!drawerOpen)}
-            onTab={chooseTab}
-          />
-          <aside
-            ref={leftPanel}
-            id={leftId}
-            aria-label="Painel do setup"
-            className={`${styles.panel} ${styles.left}`}
-            onFocus={() => setArea("pecas")}
-            onPointerDown={() => setArea("pecas")}
+        <ModelManifestContext value={manifest}>
+          <section
+            ref={card}
+            id={sheetMode ? undefined : cardId}
+            className={styles.card}
+            aria-labelledby={sheetMode ? undefined : titleId}
+            inert={!cardOpen || sheetMode}
+            data-testid={sheetMode ? undefined : CARD_TEST_ID}
+            data-shortcut-scope=""
           >
-            <DrawerTabPanel ids={tabIds.pecas} inDrawer={drawerMode}>
-              <ModelManifestContext value={manifest}>
-                <PartPickerProvider picker={partPicker}>
-                  <SlotPanel selectedGroup={selectedGroup} />
-                </PartPickerProvider>
-              </ModelManifestContext>
-            </DrawerTabPanel>
-          </aside>
-          {/* O seletor de peça aberto chega aqui por portal; vazia, a coluna não aparece. */}
-          <div ref={pickerRef} id={pickerId} className={styles.picker} />
-          <aside
-            ref={rightPanel}
-            id={rightId}
-            aria-label="Cena"
-            className={`${styles.panel} ${styles.right}`}
-            onFocus={() => setArea("cena")}
-            onPointerDown={() => setArea("cena")}
-          >
-            <DrawerTabPanel ids={tabIds.cena} inDrawer={drawerMode}>
-              <ScenePanel active={zone === "ambiente"} view={view} onViewChange={setView} />
-            </DrawerTabPanel>
-          </aside>
+            {!sheetMode && shownGroup !== null && groupCard(shownGroup)}
+          </section>
+          {sheetMode && (
+            <Drawer.Root
+              open={cardOpen}
+              onOpenChange={(open) => {
+                if (!open) closeCard();
+              }}
+              modal={false}
+              disablePointerDismissal
+              swipeDirection="down"
+            >
+              <Drawer.Portal container={sheetHost}>
+                <Drawer.Viewport className={styles.sheetViewport}>
+                <Drawer.Popup
+                  id={cardId}
+                  className={styles.sheet}
+                  aria-labelledby={titleId}
+                  data-testid={CARD_TEST_ID}
+                  initialFocus={title}
+                  finalFocus={() => dockButton(shownGroup)}
+                  data-shortcut-scope=""
+                >
+                  <Drawer.Content className={styles.sheetContent}>
+                    {shownGroup !== null &&
+                      groupCard(
+                        shownGroup,
+                        <div className={styles.handle} aria-hidden="true">
+                          <span />
+                        </div>,
+                      )}
+                  </Drawer.Content>
+                </Drawer.Popup>
+                </Drawer.Viewport>
+              </Drawer.Portal>
+            </Drawer.Root>
+          )}
+        </ModelManifestContext>
+        <div ref={setSheetHost} className={styles.sheetHost} />
+        <div ref={sheetRuler} className={styles.sheetRuler} aria-hidden="true" />
+        <div ref={bottom} className={styles.bottom} inert={viewMode} data-shortcut-scope="">
+          <div className={styles.dock}>
+            <GroupDock ref={dock} open={cardOpen ? openGroup : null} cardId={cardId} onToggle={toggleCard} />
+          </div>
+          <div className={styles.camera}>
+            <CameraBar
+              view={cameraView}
+              onViewChange={changeView}
+              canGoInside={hasPc}
+              lighting={lighting}
+              onLightingChange={changeLighting}
+            />
+          </div>
         </div>
+        {viewMode && (
+          <button
+            ref={editButton}
+            type="button"
+            className={styles.edit}
+            aria-keyshortcuts={`Escape ${BACKSLASH_SHORTCUT}`}
+            data-shortcut-scope=""
+            onClick={exitViewMode}
+          >
+            <PencilIcon />
+            Editar
+          </button>
+        )}
+        <UndoNotice message={undo} onDismiss={dismissUndo} />
       </main>
+      <PresetGallery
+        open={galleryOpen}
+        onOpenChange={(open) => {
+          setGalleryOpen(open);
+          if (!open) setGalleryError(null);
+        }}
+        sceneEmpty={scene.itens.length === 0}
+        error={galleryError}
+        onChoose={choosePreset}
+        onStartEmpty={startEmpty}
+      />
     </div>
   );
 }
 
 /**
- * Duração e curva da entrada (`--ease-out`) ou da saída (`--ease-in`) dos
- * painéis, lidas dos tokens: a câmera recentra no mesmo passo. Um objeto
+ * Duração e curva da entrada (`--ease-out`) ou da saída (`--ease-in`) do
+ * cartão, lidas dos tokens: a câmera recentra no mesmo passo. Um objeto
  * novo a cada abrir ou fechar; com menos movimento, `null` (troca direta).
  */
 function panelMotion(open: boolean): MotionTiming | null {
@@ -373,27 +500,4 @@ function panelMotion(open: boolean): MotionTiming | null {
     "--dur-panel",
     open ? "--ease-out" : "--ease-in",
   );
-}
-
-/**
- * A coluna do seletor entra (`--ease-out`) ou sai (`--ease-in`) em
- * `--dur-base`, como a animação dela no CSS: a câmera recentra no mesmo passo.
- */
-function pickerMotion(open: boolean): MotionTiming | null {
-  return readMotionTiming(
-    getComputedStyle(document.documentElement),
-    "--dur-base",
-    open ? "--ease-out" : "--ease-in",
-  );
-}
-
-/** O foco em algo que vai sumir passa para `target`, para não se perder na página. */
-function moveFocusOut(
-  leaving: readonly (HTMLElement | null)[],
-  target: RefObject<HTMLButtonElement | null>,
-) {
-  const active = document.activeElement;
-  if (active && leaving.some((element) => element?.contains(active))) {
-    target.current?.focus();
-  }
 }

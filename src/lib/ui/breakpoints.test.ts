@@ -28,11 +28,16 @@ describe("pontos de quebra", () => {
   it("gaveta e mesa dividem a largura no mesmo número, sem buraco nem sobreposição", () => {
     expect(MEDIA.drawer).toBe(`(width < ${BREAKPOINTS.desk}px)`);
     expect(MEDIA.desk).toBe(`(width >= ${BREAKPOINTS.desk}px)`);
+    expect(MEDIA.sheet).toBe(`(width < ${BREAKPOINTS.sheet}px)`);
+    expect(MEDIA.floating).toBe(`(width >= ${BREAKPOINTS.sheet}px)`);
+    expect(BREAKPOINTS.desk).toBeGreaterThan(BREAKPOINTS.sheet);
     expect(BREAKPOINTS.wide).toBeGreaterThan(BREAKPOINTS.desk);
   });
 
   it("as media queries saem com os números da direção", () => {
     expect(MEDIA).toEqual({
+      sheet: "(width < 720px)",
+      floating: "(width >= 720px)",
       drawer: "(width < 900px)",
       desk: "(width >= 900px)",
       wide: "(width >= 1600px)",

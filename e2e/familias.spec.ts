@@ -1,20 +1,22 @@
 import type { Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { addPiece, partsList, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
+import { addPiece, gotoEditor, groupCard, openMoreOptions, partsList, piece, saveSetup, waitForSceneDrawn } from "./helpers";
 
 /** Ultrawide curvo de 34" (`monitor_ultrawide_curved`). */
 const ULTRAWIDE_CURVED = {
-  marker: "Adicionar monitor",
-  card: "Monitor",
+  group: "Monitor",
+  add: "Adicionar monitor",
+  piece: "Monitor",
   options: { "Formato do monitor": "Ultrawide curvo" },
-};
+} as const;
 
 /** Gabinete torre média panorâmico (`case_panoramic`). */
 const PANORAMIC_CASE = {
-  marker: "Adicionar PC",
-  card: "Gabinete",
-  options: { "Estilo do gabinete": "Panorâmico" },
-};
+  group: "PC",
+  add: "Adicionar PC",
+  piece: "Gabinete",
+  options: { "Tamanho e estilo do gabinete": "Panorâmico" },
+} as const;
 
 /** O próximo pedido do GLB de um modelo do manifesto (o arquivo tem o nome do id). */
 function modelRequest(page: Page, id: string): Promise<Request> {
@@ -26,15 +28,17 @@ function modelRequest(page: Page, id: string): Promise<Request> {
 test.describe("famílias de monitor e gabinete", () => {
   test("ultrawide curvo e gabinete panorâmico chegam à cena e ao link salvo", async ({ page, context }) => {
     test.setTimeout(180_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
 
     const monitorModel = modelRequest(page, "monitor_ultrawide_curved");
     await addPiece(page, ULTRAWIDE_CURVED);
     await monitorModel;
-    const orientation = setupPanel(page).getByRole("group", { name: "Orientação do monitor" });
-    await expect(orientation.getByRole("radio", { name: "Paisagem" })).toBeChecked();
-    await expect(orientation.getByRole("radio", { name: "Retrato" })).toHaveAttribute("aria-disabled", "true");
+    // O ultrawide só fica deitado: a orientação, que não se aplica, nem aparece.
+    const monitor = piece(groupCard(page), "Monitor");
+    await openMoreOptions(monitor);
+    await expect(monitor.getByRole("radiogroup", { name: "Suporte do monitor" })).toBeVisible();
+    await expect(monitor.getByRole("radiogroup", { name: "Orientação do monitor" })).toHaveCount(0);
 
     const caseModel = modelRequest(page, "case_panoramic");
     await addPiece(page, PANORAMIC_CASE);

@@ -2,6 +2,7 @@
 
 import type { CameraViewId } from "@/components/scene/camera";
 import type { ModelManifest } from "@/lib/models/manifest";
+import type { LightingMode } from "@/lib/scene/lighting";
 import type { Scene } from "@/lib/scene/schema";
 import type { StageFrame } from "@/lib/ui/stage-insets";
 import { SceneErrorBoundary } from "@/components/scene/SceneErrorBoundary";
@@ -25,11 +26,13 @@ interface SharedSetupSceneProps extends SharedSetupSceneData {
   frame: StageFrame;
   /** A interface já foi medida no modo certo: a cena pode montar (`SceneReveal`). */
   framed: boolean;
+  /** Dia ou noite, escolhido na casca (a luz do setup, até a pessoa trocar). */
+  lighting: LightingMode;
 }
 
 /**
  * A cena 3D do link público, só leitura, ocupando o palco inteiro, sem
- * nenhum controle por cima (vista, luz e qualidade ficam na casca). O store
+ * nenhum controle por cima (vista e luz ficam na casca). O store
  * é refeito para cada slug. A captura da cena vai para o menu do card de
  * imagem. Até o primeiro quadro completo, o carregamento.
  */
@@ -40,6 +43,7 @@ export function SharedSetupScene({
   view,
   frame,
   framed,
+  lighting,
 }: SharedSetupSceneProps) {
   const { setSnapshot, markSceneFailed } = useShareCard();
   return (
@@ -54,6 +58,7 @@ export function SharedSetupScene({
                 onSnapshotReady={setSnapshot}
                 frame={frame}
                 onReady={onReady}
+                lighting={lighting}
               />
             )}
           </SceneReveal>

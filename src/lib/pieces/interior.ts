@@ -472,3 +472,8 @@ export function fitInterior(pc: PcItem): PcItem {
   }
   return next;
 }
+
+/** A "Luz colorida" do gabinete: alguma peça de dentro com o RGB aceso. */
+export function pcLightsOn(interior: ResolvedInterior): boolean {
+  return interior.cooler.rgb || interior.ram.rgb || interior.fans.rgb || (interior.gpu?.rgb ?? false);
+}

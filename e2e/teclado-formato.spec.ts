@@ -1,20 +1,18 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { addPiece, openGroupByMarker, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
+import { addPiece, gotoEditor, groupCard, openGroup, piece, saveSetup, waitForSceneDrawn } from "./helpers";
 
 /** O teclado padrão: completo (`keyboard_full`). */
-const KEYBOARD = { marker: "Adicionar teclado e mouse", card: "Teclado" };
+const KEYBOARD = { group: "Periféricos", add: "Adicionar teclado", piece: "Teclado" } as const;
 
-function formatGroup(page: Page) {
-  return setupPanel(page)
-    .getByRole("region", { name: "Teclado", exact: true })
-    .getByRole("group", { name: "Formato do teclado", exact: true });
+function formatGroup(page: Page): Locator {
+  return piece(groupCard(page), "Teclado").getByRole("radiogroup", { name: "Formato do teclado", exact: true });
 }
 
 test.describe("formato do teclado", () => {
   test("o teclado entra completo, vira 60%, e o link salvo guarda o formato", async ({ page }) => {
     test.setTimeout(150_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
     await addPiece(page, KEYBOARD);
 
@@ -25,15 +23,15 @@ test.describe("formato do teclado", () => {
     await expect(full).toBeChecked();
     await expect(formats.getByRole("radio")).toHaveCount(6);
 
-    // As setas passam de uma pílula para a outra, como num grupo de rádios.
+    // As setas passam de um cartão para o outro, como num grupo de rádios.
     await full.focus();
     await page.keyboard.press("ArrowLeft");
     await expect(ninetySix).toBeFocused();
     await expect(ninetySix).toBeChecked();
     await expect(full).not.toBeChecked();
-    await sixty.check();
+    await sixty.click();
     await expect(sixty).toBeChecked();
-    await expect(setupPanel(page).getByRole("region", { name: "Teclado", exact: true })).toContainText("Teclado 60% preto");
+    await expect(piece(groupCard(page), "Teclado")).toContainText("Teclado 60% preto");
     await waitForSceneDrawn(page);
 
     await saveSetup(page);
@@ -43,13 +41,14 @@ test.describe("formato do teclado", () => {
     await page.waitForURL(/\/\?base=/);
     await waitForSceneDrawn(page);
 
-    await openGroupByMarker(page, /^Teclado e mouse: /);
+    await openGroup(page, "Periféricos");
     const reopened = formatGroup(page);
     await expect(reopened.getByRole("radio", { name: "60%", exact: true })).toBeChecked();
     await expect(reopened.getByRole("radio", { name: "Completo", exact: true })).not.toBeChecked();
 
     // Voltar para o completo.
-    await reopened.getByRole("radio", { name: "Completo", exact: true }).check();
+    await reopened.getByRole("radio", { name: "Completo", exact: true }).click();
+    await expect(reopened.getByRole("radio", { name: "Completo", exact: true })).toBeChecked();
     await expect(reopened.getByRole("radio", { name: "60%", exact: true })).not.toBeChecked();
   });
 });

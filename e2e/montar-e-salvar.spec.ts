@@ -1,33 +1,53 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  addDecoration,
   addPiece,
-  chooseExtra,
-  extraPicker,
-  filledMarkerNames,
+  chooseOption,
+  closeGroup,
+  gotoEditor,
+  groupCard,
+  openGroup,
   partsList,
-  pieceCard,
+  piece,
   pieceName,
+  rowButton,
   saveSetup,
   sceneRegion,
-  setupPanel,
   waitForSceneDrawn,
+  type GroupLabel,
 } from "./helpers";
 
-/** Peças dos dois fluxos: o marcador abre o grupo, "Adicionar" põe a peça e as opções a ajustam. */
-const MONITOR = { marker: "Adicionar monitor", card: "Monitor" };
+/** Peças dos dois fluxos: a doca abre o grupo, o botão de pôr põe a peça e as opções a ajustam. */
+const MONITOR = { group: "Monitor", add: "Adicionar monitor", piece: "Monitor" } as const;
 const KEYBOARD = {
-  marker: "Adicionar teclado e mouse",
-  card: "Teclado",
+  group: "Periféricos",
+  add: "Adicionar teclado",
+  piece: "Teclado",
   options: { "Formato do teclado": "TKL" },
-};
-const CHAIR = { marker: "Adicionar cadeira", card: "Cadeira", options: { "Tipo da cadeira": "Ergonômica" } };
+} as const;
+const CHAIR = {
+  group: "Cadeira",
+  add: "Adicionar cadeira",
+  piece: "Cadeira",
+  options: { "Tipo de cadeira": "Ergonômica" },
+} as const;
+
+/** Os nomes das peças no cartão de um grupo, na ordem dele (abre o grupo pela doca). */
+async function groupPieceNames(page: Page, group: GroupLabel): Promise<string[]> {
+  const card = await openGroup(page, group);
+  const names: string[] = [];
+  for (const region of await card.getByRole("region").all()) {
+    names.push((await pieceName(region).innerText()).trim());
+  }
+  return names;
+}
 
 test.describe("montar um setup do zero", () => {
-  test("escolhe as peças pelos marcadores e pelo painel e a cena desenha", async ({ page }) => {
+  test("escolhe as peças pelo marcador e pelos cartões e a cena desenha", async ({ page }) => {
     test.setTimeout(150_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
-    const panel = setupPanel(page);
     // O botão do cabeçalho abre o popover; quem fica desabilitado sem peça é o "Criar link".
     const dialog = page.getByRole("dialog", { name: "Salvar e compartilhar" });
     const save = dialog.getByRole("button", { name: "Criar link" });
@@ -38,56 +58,49 @@ test.describe("montar um setup do zero", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByRole("button", { name: "Salvar e compartilhar" })).toBeFocused();
 
+    // Na cena vazia, o marcador abre o grupo dele.
+    await sceneRegion(page).getByRole("button", { name: "Adicionar monitor", exact: true }).click();
+    await expect(groupCard(page).getByRole("heading", { level: 2, name: "Monitor", exact: true })).toBeVisible();
     const monitor = await addPiece(page, MONITOR);
     const keyboard = await addPiece(page, KEYBOARD);
     expect(keyboard).toBe("Teclado TKL preto");
-    await expect(
-      panel.getByRole("region", { name: "Teclado", exact: true }).getByRole("list", { name: "Características" }),
-    ).toHaveText("TKL");
-    const mouse = await addPiece(page, { card: "Mouse" });
+    const mouse = await addPiece(page, { group: "Periféricos", add: "Adicionar mouse", piece: "Mouse" });
 
-    const matName = "Mousepad ou desk mat";
-    const mat = await addPiece(page, { card: matName });
-    const matCard = panel.getByRole("region", { name: matName, exact: true });
-    await matCard.getByRole("group", { name: "Tamanho do tapete" }).getByRole("radio", { name: "90 × 40 cm" }).check();
-    await expect(matCard.getByRole("radio", { name: "90 × 40 cm" })).toBeChecked();
-    const matColors = matCard.getByRole("group", { name: "Cor do mousepad ou desk mat" });
-    await matColors.getByRole("button", { name: "Preto", exact: true }).click();
-    await expect(matColors.getByRole("button", { name: "Preto", exact: true })).toHaveAttribute("aria-pressed", "true");
+    const mat = await addPiece(page, {
+      group: "Periféricos",
+      add: "Adicionar tapete de mesa",
+      piece: "Tapete de mesa",
+      options: { "Tamanho do tapete": "90 por 40 centímetros", "Cor do tapete": "Preto" },
+    });
 
     const chair = await addPiece(page, CHAIR);
     const pcCase = await addPiece(page, {
-      marker: "Adicionar PC",
-      card: "Gabinete",
-      options: { "Estilo do gabinete": "Frente de malha" },
+      group: "PC",
+      add: "Adicionar PC",
+      piece: "Gabinete",
+      options: { "Tamanho e estilo do gabinete": "Malha" },
     });
     expect(pcCase).toBe("Gabinete torre média preto com frente de malha");
-    // O PC novo já vem com a placa de vídeo de 2 ventoinhas, no grupo Interior.
-    const gpu = (await pieceName(pieceCard(page, "Placa de vídeo")).innerText()).trim();
+    // O PC novo já vem com a placa de vídeo de 2 ventoinhas, na aba "Por dentro".
+    const pcCard = groupCard(page);
+    await pcCard.getByRole("tab", { name: "Por dentro", exact: true }).click();
+    await expect(rowButton(pcCard, "Placa de vídeo")).toContainText("Placa de vídeo preta com 2 ventoinhas");
+    await pcCard.getByRole("tab", { name: "Por fora", exact: true }).click();
+    await expect(piece(pcCard, "Gabinete")).toBeVisible();
 
-    // O marcador abre o grupo e, junto, a lista dos extras.
-    await sceneRegion(page).getByRole("button", { name: "Adicionar extra", exact: true }).click();
-    const extras = panel.getByRole("region", { name: "Extras", exact: true });
-    await expect(extraPicker(page)).toBeVisible();
-    await chooseExtra(page, "Planta", "Pequena");
+    // A decoração entra pela lista do grupo; a linha dela abre com o tipo.
+    const decor = await addDecoration(page, "Planta");
+    await chooseOption(decor, "Tipo de Planta pequena em vaso branco", "Pequena");
     const plantName = "Planta pequena em vaso branco";
-    await expect(extras).toContainText(plantName);
+    await expect(rowButton(decor, plantName)).toBeVisible();
+    await closeGroup(page);
 
-    // Cada grupo cheio virou marcador com o nome das peças.
-    const markers = await filledMarkerNames(page);
-    const byGroup = (group: string) => markers.find((name) => name.startsWith(`${group}: `)) ?? "";
-    expect(markers).toHaveLength(4);
-    expect(byGroup("Monitor")).toContain(monitor.split(" ").slice(0, 2).join(" "));
-    expect(byGroup("Teclado e mouse")).toContain(keyboard.split(" ").slice(0, 2).join(" "));
-    expect(byGroup("Teclado e mouse")).toContain(mouse.split(" ").slice(0, 2).join(" "));
-    expect(byGroup("Cadeira")).toContain(chair.split(" ").slice(0, 2).join(" "));
-    expect(byGroup("PC")).toContain(pcCase.split(" ").slice(0, 2).join(" "));
-    // O marcador de extras continua oferecendo mais um e cita o que já está na cena.
-    await expect(
-      sceneRegion(page).getByRole("button", { name: `Adicionar extra (Extras: ${plantName})`, exact: true }),
-    ).toBeVisible();
+    // Cada grupo mostra as peças dele pelo nome.
+    expect(await groupPieceNames(page, "Monitor")).toEqual([monitor]);
+    expect(await groupPieceNames(page, "Periféricos")).toEqual([keyboard, mouse, mat]);
+    expect(await groupPieceNames(page, "Cadeira")).toEqual([chair]);
+    expect(await groupPieceNames(page, "PC")).toEqual([pcCase]);
     expect(mat).toBe("Desk mat de 90 × 40 cm preto");
-    expect(gpu).toBe("Placa de vídeo preta com 2 ventoinhas");
 
     await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
     await expect(save).toBeEnabled();
@@ -98,11 +111,13 @@ test.describe("montar um setup do zero", () => {
 test.describe("salvar e abrir o link", () => {
   test("salva com título, abre o /s e o \"Montar o meu\" traz as mesmas peças", async ({ page }) => {
     test.setTimeout(150_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
     const names: string[] = [];
-    for (const piece of [MONITOR, KEYBOARD, CHAIR]) names.push(await addPiece(page, piece));
-    const markersBefore = await filledMarkerNames(page);
+    for (const added of [MONITOR, KEYBOARD, CHAIR]) names.push(await addPiece(page, added));
+    const groups: GroupLabel[] = ["Monitor", "Periféricos", "Cadeira"];
+    const before: string[][] = [];
+    for (const group of groups) before.push(await groupPieceNames(page, group));
 
     const title = `Teste e2e ${Date.now().toString(36)}`;
     await saveSetup(page, { title });
@@ -119,7 +134,9 @@ test.describe("salvar e abrir o link", () => {
     await page.getByRole("link", { name: "Montar o meu" }).click();
     await page.waitForURL(/\/\?base=/);
     await waitForSceneDrawn(page);
-    await expect.poll(() => filledMarkerNames(page)).toEqual(markersBefore);
+    const after: string[][] = [];
+    for (const group of groups) after.push(await groupPieceNames(page, group));
+    expect(after).toEqual(before);
 
     // Salvar a cópia sem mudar nada gera outro link com a mesma lista de peças.
     await saveSetup(page);

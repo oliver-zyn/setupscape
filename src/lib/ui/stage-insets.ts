@@ -1,10 +1,10 @@
 import type { MotionTiming } from "./motion-tokens";
 
 /**
- * O palco do editor é a janela inteira e a interface fica por cima, nas
- * bordas: cabeçalho e aviso em cima, painéis nos lados (ou a gaveta embaixo,
- * no celular). As faixas cobertas, em px do canvas, dizem
- * à câmera onde fica o espaço livre para centrar o setup.
+ * O palco é a janela inteira e a interface fica por cima, nas bordas (na
+ * página do setup: cabeçalho e aviso em cima, painéis nos lados ou a gaveta
+ * embaixo; no editor, veja `editor-insets.ts`). As faixas cobertas, em px
+ * do canvas, dizem à câmera onde fica o espaço livre para centrar o setup.
  */
 export interface StageInsets {
   top: number;
@@ -22,8 +22,6 @@ export interface ChromeSizes {
   notice: number;
   leftPanel: number;
   rightPanel: number;
-  /** Coluna do seletor de peça, ao lado do painel de peças; 0 onde não há coluna. */
-  picker: number;
   /** Gaveta recolhida: só a alça e as abas. */
   drawerPeek: number;
   /** Gaveta aberta. */
@@ -35,7 +33,6 @@ export const NO_CHROME: ChromeSizes = {
   notice: 0,
   leftPanel: 0,
   rightPanel: 0,
-  picker: 0,
   drawerPeek: 0,
   drawerOpen: 0,
 };
@@ -66,17 +63,6 @@ export interface ShellLayout {
   panelsOpen: boolean;
   /** Gaveta aberta (só no modo gaveta). */
   drawerOpen: boolean;
-  /** Um seletor de peça aberto na coluna ao lado do painel de peças (só no editor). */
-  pickerOpen?: boolean;
-}
-
-/**
- * A coluna do seletor de peça tira espaço do palco: no computador, com os
- * painéis à mostra e um seletor aberto. No celular, o seletor ocupa a própria
- * gaveta, que já entra na conta pela altura dela.
- */
-export function pickerColumnShown(layout: ShellLayout): boolean {
-  return !layout.drawerMode && layout.panelsOpen && layout.pickerOpen === true;
 }
 
 /** As faixas do canvas cobertas pela interface no estado dado. */
@@ -87,32 +73,12 @@ export function stageInsets(sizes: ChromeSizes, layout: ShellLayout): StageInset
     return { top, right: 0, bottom: drawer, left: 0 };
   }
   const sides = layout.panelsOpen;
-  const picker = pickerColumnShown(layout) ? sizes.picker : 0;
   return {
     top,
     right: sides ? sizes.rightPanel : 0,
     bottom: 0,
-    left: sides ? sizes.leftPanel + picker : 0,
+    left: sides ? sizes.leftPanel : 0,
   };
-}
-
-/**
- * A coluna do seletor abriu ou fechou com os painéis parados: a câmera
- * recentra no passo da coluna. Se os painéis abriram ou fecharam junto (um
- * marcador da cena com os painéis escondidos, esconder os painéis com o
- * seletor aberto), a transição é a deles; no celular, a coluna não muda o
- * palco. Sem troca, `null`.
- */
-export function pickerColumnChange(before: ShellLayout, after: ShellLayout): "abriu" | "fechou" | null {
-  if (before.drawerMode !== after.drawerMode || before.panelsOpen !== after.panelsOpen) {
-    return null;
-  }
-  const was = pickerColumnShown(before);
-  const is = pickerColumnShown(after);
-  if (was === is) {
-    return null;
-  }
-  return is ? "abriu" : "fechou";
 }
 
 export function sameInsets(a: StageInsets, b: StageInsets): boolean {
@@ -142,8 +108,7 @@ export function freeArea(size: StageSize, insets: StageInsets) {
 
 /**
  * O trecho livre de um lado do canvas, entre as faixas das duas pontas. Se
- * sobrar menos que `MIN_FREE_SHARE` (a coluna do seletor numa janela
- * estreita), ele cresce até esse mínimo por baixo da faixa mais larga e fica
+ * sobrar menos que `MIN_FREE_SHARE` (o cartão numa janela estreita), ele cresce até esse mínimo por baixo da faixa mais larga e fica
  * encostado na mais estreita, sem sair do canvas.
  */
 function freeSpan(length: number, start: number, end: number): { length: number; center: number } {
@@ -157,8 +122,8 @@ function freeSpan(length: number, start: number, end: number): { length: number;
 }
 
 /**
- * O que a câmera do editor precisa saber da interface: as faixas cobertas e,
- * quando elas mudam porque um painel abriu ou fechou, como andar até o novo
+ * O que a câmera precisa saber da interface: as faixas cobertas e, quando
+ * elas mudam porque um painel ou o cartão abriu ou fechou, como andar até o novo
  * enquadramento. Sem `motion`, a câmera vai direto (redimensionar a janela,
  * menos movimento, qualidade Baixa).
  */

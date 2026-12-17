@@ -1,6 +1,6 @@
 import { test as unguarded, type Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { QUALITY_KEY, sceneCanvas, stageVignette, waitForSceneDrawn } from "./helpers";
+import { QUALITY_KEY, cameraBar, gotoEditor, groupDock, sceneCanvas, stageVignette, waitForSceneDrawn } from "./helpers";
 
 /** Segura os GLBs até a função devolvida ser chamada: o carregamento fica na tela. */
 async function holdModels(page: Page): Promise<() => void> {
@@ -41,20 +41,22 @@ function runningPulses(page: Page): Promise<number> {
 }
 
 /**
- * Durações das transições do painel de peças e de quem o envolve (a gaveta,
- * no celular, onde o painel fica escondido com ela recolhida).
+ * Durações das transições da interface do editor em volta da doca: a caixa
+ * da doca com a barra da câmera (que apaga no modo de visualização) e a da
+ * barra (que, no celular, sobe junto com a folha do grupo).
  */
-function panelDurations(page: Page): Promise<string[]> {
-  const panel = page.getByRole("complementary", { name: "Painel do setup", includeHidden: true });
-  return panel.evaluate((panel) =>
-    [panel, panel.parentElement]
-      .filter((element): element is HTMLElement => element !== null)
-      .flatMap((element) => getComputedStyle(element).transitionDuration.split(", ")),
+async function interfaceDurations(page: Page): Promise<string[]> {
+  const bottom = await groupDock(page).evaluate(
+    (dock) => getComputedStyle(dock.parentElement!.parentElement!).transitionDuration,
   );
+  const camera = await cameraBar(page).evaluate(
+    (bar) => getComputedStyle(bar.parentElement!).transitionDuration,
+  );
+  return [bottom, camera].flatMap((durations) => durations.split(", "));
 }
 
 async function allZero(page: Page): Promise<boolean> {
-  return (await panelDurations(page)).every((duration) => duration === "0s");
+  return (await interfaceDurations(page)).every((duration) => duration === "0s");
 }
 
 /**
@@ -80,10 +82,10 @@ test.describe("carregamento da cena e movimento", () => {
   }) => {
     await useQuality(page, "medium");
     const release = await holdModels(page);
-    await page.goto("/");
+    await gotoEditor(page);
     await expectLoadingWithSceneHidden(page);
     await expect.poll(() => runningPulses(page), { message: "o filete não pulsa" }).toBeGreaterThan(0);
-    // Na Média, painéis e gaveta animam (a prova de que as checagens abaixo medem algo).
+    // Na Média, a doca e a barra da câmera animam (a prova de que as checagens abaixo medem algo).
     expect(await allZero(page)).toBe(false);
 
     release();
@@ -99,11 +101,11 @@ test.describe("carregamento da cena e movimento", () => {
     await expectSceneRevealed(page);
   });
 
-  test("com menos movimento, o pulso fica parado e os painéis trocam sem transição", async ({ page }) => {
+  test("com menos movimento, o pulso fica parado e a interface troca sem transição", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await useQuality(page, "medium");
     const release = await holdModels(page);
-    await page.goto("/");
+    await gotoEditor(page);
     await expectLoadingWithSceneHidden(page);
     await expect.poll(() => runningPulses(page)).toBe(0);
     expect(await allZero(page)).toBe(true);
@@ -112,10 +114,10 @@ test.describe("carregamento da cena e movimento", () => {
     await expectSceneRevealed(page);
   });
 
-  test("na qualidade Baixa, o pulso fica parado e os painéis trocam sem transição", async ({ page }) => {
+  test("na qualidade Baixa, o pulso fica parado e a interface troca sem transição", async ({ page }) => {
     await useQuality(page, "low");
     const release = await holdModels(page);
-    await page.goto("/");
+    await gotoEditor(page);
     await expectLoadingWithSceneHidden(page);
     // A Baixa zera os tokens de movimento no <html> (como tira o vidro), depois da hidratação.
     await expect
@@ -132,7 +134,7 @@ test.describe("carregamento da cena e movimento", () => {
     test.setTimeout(90_000);
     await useQuality(page, "medium");
     await holdModels(page); // nunca solta
-    await page.goto("/");
+    await gotoEditor(page);
     await expectLoadingWithSceneHidden(page);
     await expectSceneRevealed(page);
   });
@@ -149,6 +151,6 @@ unguarded("com os modelos falhando, a cena aparece com os substitutos e não fic
     [QUALITY_KEY, "medium"],
   );
   await page.route("**/models/*.glb", (route) => route.abort());
-  await page.goto("/");
+  await gotoEditor(page);
   await expectSceneRevealed(page);
 });

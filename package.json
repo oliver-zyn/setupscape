@@ -18,6 +18,7 @@
     "seed:vitrines": "tsx --tsconfig scripts/tsconfig.server.json scripts/seed-vitrines.ts"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",

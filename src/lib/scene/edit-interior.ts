@@ -313,3 +313,15 @@ export function setGpuRgb(scene: Scene, on: boolean): Scene {
   const next = withField(gpu, "rgb", rgb);
   return sameJson(next, gpu) ? scene : replaceItem(scene, pc, { ...pc, placa_de_video: next });
 }
+
+// --- Luz do PC ---------------------------------------------------------------------------
+
+/**
+ * "Luz colorida" do gabinete: acende (o padrão, sem os campos) ou apaga o RGB
+ * de todas as peças de dentro de uma vez: cooler, memória, ventoinhas e a
+ * placa de vídeo, se houver.
+ */
+export function setPcLights(scene: Scene, on: boolean): Scene {
+  const lit = setFansRgb(setRamRgb(setCoolerRgb(scene, on), on), on);
+  return requirePc(lit).placa_de_video ? setGpuRgb(lit, on) : lit;
+}

@@ -1,21 +1,20 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { createEmptyScene } from "@/lib/scene/schema";
-import { SLOT_GROUPS } from "@/lib/scene/slots";
-import type { PanelsState } from "@/lib/ui/panels";
+import { EDITOR_GROUPS } from "@/lib/editor/groups";
+import { createEmptyScene, type Scene } from "@/lib/scene/schema";
 import { SceneStoreProvider } from "@/store/SceneStoreProvider";
 import { EditorShell } from "./EditorShell";
 
 /** O HTML do servidor: a primeira pintura, antes de qualquer JavaScript. */
-function render(initialPanels: PanelsState = "abertos"): string {
+function render(scene: Scene = createEmptyScene()): string {
   return renderToStaticMarkup(
-    <SceneStoreProvider scene={createEmptyScene()}>
+    <SceneStoreProvider scene={scene}>
       <EditorShell
-        initialPanels={initialPanels}
         baseStatus="none"
         account={<a href="/entrar">Entrar</a>}
         manifest={null}
         signedIn={false}
+        galleryOnArrival={false}
       />
     </SceneStoreProvider>,
   );
@@ -24,58 +23,9 @@ function render(initialPanels: PanelsState = "abertos"): string {
 /** A tag de abertura do primeiro elemento que casa com o padrão. */
 function openingTag(html: string, pattern: RegExp): string {
   const tag = new RegExp(`<[a-z0-9]+\\b[^>]*${pattern.source}[^>]*>`).exec(html)?.[0];
-  if (tag === undefined) {
-    throw new Error(`nenhuma tag com ${pattern.source}`);
-  }
+  if (tag === undefined) throw new Error(`nenhuma tag com ${pattern.source}`);
   return tag;
 }
-
-describe("EditorShell e a luz por zona", () => {
-  const html = render();
-  const root = html.slice(0, html.indexOf(">") + 1);
-
-  it("a casca começa na zona neutra, sem a troca direta (a qualidade só se sabe no navegador)", () => {
-    expect(root).toMatch(/^<div\b/);
-    expect(root).toContain('data-accent="neutro"');
-    expect(root).not.toContain("data-movimento");
-  });
-
-  it("a zona da casca chega ao cabeçalho, ao popover de salvar e aos dois painéis", () => {
-    // Entre a tag da raiz e o fim dela (depois, só o script de formulário do React).
-    const inside = html.slice(root.length, html.lastIndexOf("</div>"));
-    for (const part of [
-      /<header\b/,
-      /role="dialog"[^>]*aria-labelledby/,
-      /aria-label="Painel do setup"/,
-      /aria-label="Cena"/,
-    ]) {
-      expect(inside, part.source).toMatch(part);
-    }
-  });
-
-  it("cada linha de grupo mora na zona do próprio grupo, fechada", () => {
-    for (const group of SLOT_GROUPS) {
-      const row = openingTag(html, new RegExp(`data-accent="${group.id}"`));
-      expect(row, group.id).toMatch(/^<button\b/);
-      expect(row, group.id).toContain('aria-expanded="false"');
-    }
-  });
-
-  it("o rótulo do painel da cena mora no ambiente, com o ponto vazio", () => {
-    const title = openingTag(html, /data-accent="ambiente"/);
-    expect(title).toMatch(/^<h2\b/);
-    const label = html.slice(html.indexOf(title), html.indexOf("</h2>", html.indexOf(title)));
-    expect(label).toContain('data-cheio="false"');
-    expect(label).toContain("Cena");
-  });
-
-  it("a coluna do seletor de peça fica entre o painel de peças e o da cena, vazia na primeira pintura", () => {
-    const left = html.indexOf('aria-label="Painel do setup"');
-    const right = html.indexOf('aria-label="Cena"');
-    const between = html.slice(html.indexOf("</aside>", left), right);
-    expect(between).toMatch(/<\/aside><div id="[^"]+" class="[^"]+"><\/div><aside\b/);
-  });
-});
 
 /** O trecho entre a abertura de um elemento e o fechamento dele (sem aninhar a mesma tag). */
 function element(html: string, tag: string, attribute: RegExp): string {
@@ -83,57 +33,91 @@ function element(html: string, tag: string, attribute: RegExp): string {
   return html.slice(start, html.indexOf(`</${tag}>`, start) + tag.length + 3);
 }
 
-/** Os grupos de rádio (pela legenda) dentro de um trecho. */
-function groups(html: string): string[] {
-  return [...html.matchAll(/<fieldset\b[^>]*><legend[^>]*>([^<]+)<\/legend>/g)].map((match) => match[1]!);
+/** Os botões de alternância de um grupo da barra da câmera: nome e se está apertado. */
+function toggles(html: string, group: string): [string, boolean][] {
+  const start = html.indexOf(openingTag(html, new RegExp(`aria-label="${group}"`)));
+  const end = html.indexOf("</div>", start);
+  return [...html.slice(start, end).matchAll(/<button\b([^>]*)>(.*?)<\/button>/g)].map((match) => {
+    const label = /aria-label="([^"]+)"/.exec(match[1]!)?.[1] ?? match[2]!.replace(/<[^>]+>/g, "");
+    return [label, /aria-pressed="true"/.test(match[1]!)];
+  });
 }
 
-describe("EditorShell e os controles da cena", () => {
-  it("com os painéis à mostra, vista, luz e qualidade ficam no painel da cena, e o cabeçalho não tem nenhum", () => {
-    const html = render("abertos");
-    expect(groups(element(html, "header", /class="[^"]*header/))).toEqual([]);
-    expect(groups(element(html, "aside", /aria-label="Cena"/))).toEqual(
-      expect.arrayContaining(["Vista", "Luz", "Qualidade"]),
-    );
+const WITH_PC: Scene = {
+  ...createEmptyScene(),
+  itens: [{ slot: "pc", tamanho: "medio" }],
+};
+
+describe("EditorShell: a primeira pintura", () => {
+  const html = render();
+  const root = html.slice(0, html.indexOf(">") + 1);
+
+  it("começa com o cartão fechado, a interface à mostra e a zona neutra", () => {
+    expect(root).toMatch(/^<div\b/);
+    expect(root).toContain('data-card="fechado"');
+    expect(root).toContain('data-view="editar"');
+    expect(root).toContain('data-accent="neutro"');
+    // A qualidade só se sabe no navegador.
+    expect(root).not.toContain("data-movimento");
   });
 
-  it("com os painéis escondidos, vista e luz vão ao cabeçalho, antes do tema; a qualidade fica só no painel", () => {
-    const html = render("escondidos");
+  it("o cabeçalho tem Setups prontos, Visualizar (com o atalho), Ajustes, tema, conta e salvar, nessa ordem", () => {
     const header = element(html, "header", /class="[^"]*header/);
-    expect(groups(header)).toEqual(["Vista", "Luz"]);
-    expect(header.indexOf("<legend")).toBeLessThan(header.indexOf("Ativar tema escuro"));
-    expect(header).toMatch(/aria-keyshortcuts="V"/);
-    expect(header).toMatch(/aria-keyshortcuts="L"/);
-    expect(groups(element(html, "aside", /aria-label="Cena"/))).toContain("Qualidade");
+    const order = [
+      "Setups prontos",
+      "Visualizar",
+      'aria-label="Ajustes"',
+      "Ativar tema escuro",
+      ">Entrar<",
+      "Salvar",
+    ].map((part) => header.indexOf(part));
+    expect(order.every((at) => at >= 0), String(order)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(openingTag(header, /aria-keyshortcuts="\\"/)).toMatch(/^<button\b/);
   });
 
-  it("nada da cena vai para o palco no HTML do servidor: só o aviso de carregando", () => {
-    const stage = element(render(), "section", /aria-label="Cena 3D do setup"/);
-    expect(groups(stage)).toEqual([]);
-    expect(stage).not.toMatch(/<(button|input)\b/);
-  });
-
-  it("cada aba da gaveta aponta para o conteúdo do painel dela, dentro do aside", () => {
-    const html = render();
-    for (const [tab, aside] of [
-      ["Peças", "Painel do setup"],
-      ["Cena", "Cena"],
-    ] as const) {
-      const button = new RegExp(
-        `<button id="([^"]+)" type="button" role="tab"[^>]*aria-controls="([^"]+)"[^>]*>${tab}</button>`,
-      ).exec(html);
-      expect(button, tab).not.toBeNull();
-      const content = openingTag(html, new RegExp(`id="${button![2]}"`));
-      const asideStart = html.indexOf(openingTag(html, new RegExp(`aria-label="${aside}"`)));
-      const asideEnd = html.indexOf("</aside>", asideStart);
-      const at = html.indexOf(content);
-      expect(at > asideStart && at < asideEnd, tab).toBe(true);
-      // No servidor vale o computador, sem abas: o conteúdo só vira tabpanel na gaveta.
-      expect(content, tab).not.toContain("tabpanel");
+  it("a doca lista os grupos na ordem de montagem, cada um na zona dele, fechado", () => {
+    const dock = element(html, "nav", /aria-label="Grupos"/);
+    const buttons = [...dock.matchAll(/<button\b([^>]*)>.*?<span>([^<]+)<\/span><\/button>/g)];
+    expect(buttons.map((match) => match[2])).toEqual(EDITOR_GROUPS.map((group) => group.label));
+    for (const [index, group] of EDITOR_GROUPS.entries()) {
+      const tag = buttons[index]![1]!;
+      expect(tag, group.id).toContain(`data-accent="${group.zone}"`);
+      expect(tag, group.id).toContain('aria-expanded="false"');
     }
   });
 
+  it("a barra da câmera tem a vista (3/4 de início) e a luz; sem PC, nada de Por dentro", () => {
+    expect(openingTag(html, /aria-label="Câmera"/)).toContain('role="group"');
+    expect(toggles(html, "Vista")).toEqual([
+      ["Frente", false],
+      ["3/4 (três quartos)", true],
+    ]);
+    expect(toggles(html, "Luz").map(([label]) => label)).toEqual(["Dia", "Noite"]);
+    expect(openingTag(html, /aria-label="Vista"/)).toContain('aria-keyshortcuts="V"');
+    expect(openingTag(html, /aria-label="Luz"/)).toContain('aria-keyshortcuts="L"');
+  });
+
+  it("com um PC na cena, Por dentro entra na barra da câmera", () => {
+    expect(toggles(render(WITH_PC), "Vista").map(([label]) => label)).toEqual([
+      "Frente",
+      "3/4 (três quartos)",
+      "Por dentro do PC",
+    ]);
+  });
+
+  it("o cartão fechado fica vazio e fora do foco; o botão Editar só existe no modo de visualização", () => {
+    const card = openingTag(html, /aria-labelledby="[^"]+"[^>]*inert/);
+    expect(card).toMatch(/^<section\b/);
+    expect(html).not.toMatch(/>Editar</);
+  });
+
+  it("nada da interface vai para o palco no HTML do servidor: só o aviso de carregando", () => {
+    const stage = element(html, "section", /aria-label="Cena 3D do setup"/);
+    expect(stage).not.toMatch(/<(button|input)\b/);
+  });
+
   it("os atalhos anunciam a vista e a luz novas numa região de status, vazia de início", () => {
-    expect(render()).toMatch(/<h1\b[^>]*>[^<]+<\/h1><p role="status" class="[^"]+"><\/p>/);
+    expect(html).toMatch(/<h1\b[^>]*>[^<]+<\/h1><p role="status" class="[^"]+"><\/p>/);
   });
 });
