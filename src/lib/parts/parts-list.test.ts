@@ -52,7 +52,7 @@ describe("buildPartsList", () => {
     expect(groups.map((item) => item.label)).toEqual(["PC", "Monitor", "Periféricos", "Cadeira", "Extras"]);
   });
 
-  it("o PC tem o gabinete e a placa de vídeo, cada um pelas opções", () => {
+  it("o PC tem o gabinete, a placa de vídeo e as peças de dentro, cada um pelas opções", () => {
     const pc = group(buildPartsList(FULL_SCENE), "pc");
     expect(pc.lines).toEqual([
       {
@@ -61,7 +61,7 @@ describe("buildPartsList", () => {
         quantity: 1,
         name: "Gabinete torre média preto com frente de vidro",
         measure: null,
-        details: ["lateral fechada", "2 ventoinhas"],
+        details: ["lateral fechada"],
         color: "#1e1f24",
       },
       {
@@ -73,14 +73,44 @@ describe("buildPartsList", () => {
         details: [],
         color: "#f1f1f1",
       },
+      expect.objectContaining({ key: "pc:placa_mae", name: "Placa-mãe ATX preta", color: "#1e1f24" }),
+      expect.objectContaining({ key: "pc:cooler", name: "Cooler de torre preto" }),
+      expect.objectContaining({ key: "pc:memoria", categoryLabel: "Memória", quantity: 2 }),
+      {
+        key: "pc:ventoinhas",
+        categoryLabel: "Ventoinhas",
+        quantity: 5,
+        name: "Ventoinha preta com RGB",
+        measure: null,
+        details: ["2 na frente", "2 no topo", "1 atrás"],
+        color: "#1e1f24",
+      },
+      expect.objectContaining({ key: "pc:fonte", name: "Fonte ATX preta" }),
     ]);
   });
 
-  it("PC sem placa de vídeo tem uma linha; os sem ventoinhas à mostra só dizem a lateral", () => {
-    const pc = group(buildPartsList(sceneWith([{ slot: "pc", tamanho: "compacto" }])), "pc");
-    expect(pc.lines).toEqual([
-      expect.objectContaining({ name: "Gabinete compacto preto", details: ["lateral de vidro"] }),
+  it("as peças de dentro seguem as escolhas do interior", () => {
+    const scene = sceneWith([
+      {
+        slot: "pc",
+        tamanho: "grande",
+        interior: {
+          cooler: { tipo: "water_cooler", radiador: 240, cor: "#f1f1f1" },
+          memoria: { pentes: 4, rgb: false },
+          cabos: { cor: "#c0392b" },
+        },
+      },
     ]);
+    const groups = buildPartsList(scene);
+    expect(line(groups, "pc:cooler")).toMatchObject({ name: "Water cooler branco de 240 mm no teto", color: "#f1f1f1" });
+    expect(line(groups, "pc:memoria")).toMatchObject({ name: "Pente de memória preto", quantity: 4 });
+    expect(line(groups, "pc:cabos")).toMatchObject({ name: "Cabos extensores vermelhos", color: "#c0392b" });
+  });
+
+  it("PC sem placa de vídeo nem ventoinhas: o gabinete e as outras peças de dentro", () => {
+    const pc = group(buildPartsList(sceneWith([{ slot: "pc", tamanho: "compacto" }])), "pc");
+    expect(pc.lines.map((entry) => entry.key)).toEqual(["pc", "pc:placa_mae", "pc:cooler", "pc:memoria", "pc:fonte"]);
+    expect(pc.lines[0]).toEqual(expect.objectContaining({ name: "Gabinete compacto preto", details: ["lateral de vidro"] }));
   });
 
   it("dois monitores iguais numa linha com a quantidade e a medida na mono", () => {
@@ -244,8 +274,13 @@ describe("partsListAsText", () => {
     expect(partsListAsText(buildPartsList(FULL_SCENE))).toBe(
       [
         "PC",
-        "- Gabinete: Gabinete torre média preto com frente de vidro · lateral fechada · 2 ventoinhas",
+        "- Gabinete: Gabinete torre média preto com frente de vidro · lateral fechada",
         "- Placa de vídeo: Placa de vídeo branca com 2 ventoinhas",
+        "- Placa-mãe: Placa-mãe ATX preta",
+        "- Cooler: Cooler de torre preto",
+        "- Memória: 2× Pente de memória preto com RGB",
+        "- Ventoinhas: 5× Ventoinha preta com RGB · 2 na frente · 2 no topo · 1 atrás",
+        "- Fonte: Fonte ATX preta",
         "",
         "Monitor",
         '- Monitor: 2× Monitor plano de 27" preto',

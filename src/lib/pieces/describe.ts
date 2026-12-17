@@ -4,11 +4,9 @@ import { DESKMAT_PATTERN_LABELS } from "@/lib/scene/deskmat-pattern";
 import type { ItemOf, RoomDecorPiece, SceneGpu, SceneItem } from "@/lib/scene/schema";
 import {
   CASE_DEFAULT_COLOR,
-  caseHasFans,
   caseHasSideChoice,
   CHAIR_DEFAULT_COLOR,
   CHAIR_TYPE_LABELS,
-  DEFAULT_CASE_FANS,
   DESKMAT_DEFAULT_COLOR,
   DESKMAT_SIZE_INFO,
   deskmatSizeLabel,
@@ -124,12 +122,12 @@ export interface PieceText {
   name: string;
   /** A medida principal, na fonte mono da lista ("34\"", "65%", "90 × 40 cm"); `null` sem medida. */
   measure: string | null;
-  /** Os detalhes da dica, além do nome ("lateral de vidro", "3 ventoinhas"). */
+  /** Os detalhes da dica, além do nome ("lateral de vidro", "RGB apagado"). */
   details: readonly string[];
 }
 
 /** O nome com a cor no meio: o que vem antes, a cor e o complemento. */
-function named(head: string, cor: string, form: ColorForm, tail = ""): string {
+export function named(head: string, cor: string, form: ColorForm, tail = ""): string {
   return [head, colorName(cor, form), tail].filter((part) => part !== "").join(" ");
 }
 
@@ -151,25 +149,32 @@ function fans(count: number): string {
   return count === 1 ? "1 ventoinha" : `${count} ventoinhas`;
 }
 
+/** O gabinete pelo tamanho, estilo e cor, com a lateral nos detalhes (as ventoinhas têm linha própria). */
 export function describeCase(item: ItemOf<"pc">): PieceText {
   const [head, tail] =
     item.tamanho === "medio" ? CASE_STYLE_HEADS[item.estilo ?? "classico"] : [CASE_HEADS[item.tamanho], ""];
   const side = caseHasSideChoice(item) && item.lateral === "fechada" ? "lateral fechada" : "lateral de vidro";
-  const details = caseHasFans(item) ? [side, fans(item.ventoinhas ?? DEFAULT_CASE_FANS)] : [side];
   return {
     label: "Gabinete",
     name: named(head, item.cor ?? CASE_DEFAULT_COLOR, "m", tail),
     measure: null,
-    details,
+    details: [side],
   };
 }
 
+/**
+ * A placa de vídeo pelo tipo e pela cor ("Placa de vídeo preta com 2
+ * ventoinhas", "Placa de vídeo branca de turbina"), com ", na vertical"
+ * quando ela vai no suporte; o RGB apagado vai nos detalhes.
+ */
 export function describeGpu(gpu: SceneGpu): PieceText {
+  const kind = gpu.turbina ? "de turbina" : `com ${fans(gpu.ventoinhas)}`;
+  const name = named("Placa de vídeo", gpu.cor ?? GPU_DEFAULT_COLOR, "f", kind);
   return {
     label: "Placa de vídeo",
-    name: named("Placa de vídeo", gpu.cor ?? GPU_DEFAULT_COLOR, "f", `com ${fans(gpu.ventoinhas)}`),
+    name: gpu.montagem === "vertical" ? `${name}, na vertical` : name,
     measure: null,
-    details: [],
+    details: gpu.rgb === false ? ["RGB apagado"] : [],
   };
 }
 

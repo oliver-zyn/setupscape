@@ -11,8 +11,21 @@ import type {
   GpuFanCount,
   MonitorFormat,
 } from "@/lib/pieces/options";
+import type {
+  BoardSize,
+  CoolerType,
+  FanCount,
+  FanPlace,
+  GpuKind,
+  GpuMount,
+  PumpFace,
+  RadiatorPlace,
+  RadiatorSize,
+  RamCount,
+} from "@/lib/pieces/interior";
 import type { DeskModelId } from "@/lib/scene/desks";
 import * as edit from "@/lib/scene/edit";
+import * as interior from "@/lib/scene/edit-interior";
 import { addExtraWhereItFits, moveExtraWhereItFits, setExtraVariantWhereItFits } from "@/lib/scene/extra-fit";
 import type { LedStripPlace } from "@/lib/scene/led-strips";
 import type { MonitorIndex } from "@/lib/scene/monitors";
@@ -33,10 +46,14 @@ export interface SceneStoreState {
   scene: Scene;
   /** Grupo de slots aberto no painel. */
   selectedGroup: SlotGroupId | null;
+  /** "Ver por dentro" aberto: a câmera no interior do PC. Fecha quando o PC sai ou a cena troca. */
+  interiorView: boolean;
 }
 
 export interface SceneStoreActions {
   selectGroup(group: SlotGroupId | null): void;
+  /** Abre ou fecha o "Ver por dentro"; sem PC na cena, fica fechado. */
+  setInteriorView(open: boolean): void;
   /** Põe a peça padrão do slot ("Adicionar"); com o slot ocupado, não muda nada. */
   addSlotItem(slot: edit.MainSlotId): void;
   removeSlotItem(slot: edit.MainSlotId): void;
@@ -130,6 +147,31 @@ export interface SceneStoreActions {
   setGpu(on: boolean): void;
   setGpuFans(ventoinhas: GpuFanCount): void;
   setGpuColor(cor: string | null): void;
+  /** O tipo da placa de vídeo: 1, 2 ou 3 ventoinhas, ou a de turbina. */
+  setGpuKind(kind: GpuKind): void;
+  setGpuMount(montagem: GpuMount): void;
+  setGpuRgb(on: boolean): void;
+  /*
+   * O interior do PC (`edit-interior.ts`): o que não cabe no gabinete é
+   * recusado com o motivo do painel; o padrão tira o campo.
+   */
+  setBoardSize(tamanho: BoardSize): void;
+  setBoardColor(cor: string | null): void;
+  setCoolerType(tipo: CoolerType): void;
+  setRadiatorSize(radiador: RadiatorSize): void;
+  setRadiatorPlace(lugar: RadiatorPlace): void;
+  setPumpFace(bomba: PumpFace): void;
+  setCoolerColor(cor: string | null): void;
+  setCoolerRgb(on: boolean): void;
+  setRamCount(pentes: RamCount): void;
+  setRamRgb(on: boolean): void;
+  setRamColor(cor: string | null): void;
+  setPsuColor(cor: string | null): void;
+  setFanCount(lugar: FanPlace, quantidade: FanCount): void;
+  setFansRgb(on: boolean): void;
+  setFansColor(cor: string | null): void;
+  setCables(on: boolean): void;
+  setCablesColor(cor: string | null): void;
   setPcPosition(posicao: PcPosition | null): void;
   /** Cor do RGB do PC: `#rrggbb`, `ambiente` (segue a luz do quarto) ou `null` (o azul padrão). */
   setPcRgb(rgb: PcRgb | null): void;
@@ -160,11 +202,22 @@ export function createSceneStore(initialScene: Scene): SceneStoreApi {
     return {
       scene: initialScene,
       selectedGroup: null,
+      interiorView: false,
 
       selectGroup: (group) =>
         set((state) => (state.selectedGroup === group ? state : { selectedGroup: group })),
+      setInteriorView: (open) =>
+        set((state) => {
+          const next = open && state.scene.itens.some((item) => item.slot === "pc");
+          return state.interiorView === next ? state : { interiorView: next };
+        }),
       addSlotItem: (slot) => change((scene) => edit.addSlotItem(scene, slot)),
-      removeSlotItem: (slot) => change((scene) => edit.removeSlotItem(scene, slot)),
+      removeSlotItem: (slot) =>
+        set((state) => {
+          const scene = edit.removeSlotItem(state.scene, slot);
+          if (scene === state.scene) return state;
+          return slot === "pc" ? { scene, interiorView: false } : { scene };
+        }),
       addExtra: (extra, superficie, manifest = null) =>
         change((scene) => addExtraWhereItFits(scene, extra, manifest, superficie)),
       setExtraSurface: (index, superficie, manifest = null) =>
@@ -220,12 +273,32 @@ export function createSceneStore(initialScene: Scene): SceneStoreApi {
       setGpu: (on) => change((scene) => edit.setGpu(scene, on)),
       setGpuFans: (ventoinhas) => change((scene) => edit.setGpuFans(scene, ventoinhas)),
       setGpuColor: (cor) => change((scene) => edit.setGpuColor(scene, cor)),
+      setGpuKind: (kind) => change((scene) => interior.setGpuKind(scene, kind)),
+      setGpuMount: (montagem) => change((scene) => interior.setGpuMount(scene, montagem)),
+      setGpuRgb: (on) => change((scene) => interior.setGpuRgb(scene, on)),
+      setBoardSize: (tamanho) => change((scene) => interior.setBoardSize(scene, tamanho)),
+      setBoardColor: (cor) => change((scene) => interior.setBoardColor(scene, cor)),
+      setCoolerType: (tipo) => change((scene) => interior.setCoolerType(scene, tipo)),
+      setRadiatorSize: (radiador) => change((scene) => interior.setRadiatorSize(scene, radiador)),
+      setRadiatorPlace: (lugar) => change((scene) => interior.setRadiatorPlace(scene, lugar)),
+      setPumpFace: (bomba) => change((scene) => interior.setPumpFace(scene, bomba)),
+      setCoolerColor: (cor) => change((scene) => interior.setCoolerColor(scene, cor)),
+      setCoolerRgb: (on) => change((scene) => interior.setCoolerRgb(scene, on)),
+      setRamCount: (pentes) => change((scene) => interior.setRamCount(scene, pentes)),
+      setRamRgb: (on) => change((scene) => interior.setRamRgb(scene, on)),
+      setRamColor: (cor) => change((scene) => interior.setRamColor(scene, cor)),
+      setPsuColor: (cor) => change((scene) => interior.setPsuColor(scene, cor)),
+      setFanCount: (lugar, quantidade) => change((scene) => interior.setFanCount(scene, lugar, quantidade)),
+      setFansRgb: (on) => change((scene) => interior.setFansRgb(scene, on)),
+      setFansColor: (cor) => change((scene) => interior.setFansColor(scene, cor)),
+      setCables: (on) => change((scene) => interior.setCables(scene, on)),
+      setCablesColor: (cor) => change((scene) => interior.setCablesColor(scene, cor)),
       setPcPosition: (posicao) => change((scene) => edit.setPcPosition(scene, posicao)),
       setPcRgb: (rgb) => change((scene) => edit.setPcRgb(scene, rgb)),
       replaceScene: (scene) => {
         const parsed = parseScene(scene);
         if (!parsed.ok) throw new edit.SceneEditError(`cena inválida: ${parsed.error}`);
-        set({ scene: parsed.scene, selectedGroup: null });
+        set({ scene: parsed.scene, selectedGroup: null, interiorView: false });
       },
     };
   });

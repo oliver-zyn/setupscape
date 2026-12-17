@@ -1,0 +1,36 @@
+{
+  "id": "preto-com-rgb",
+  "nome": "Preto com RGB",
+  "descricao": "Tudo preto no escuro, e o RGB do PC, das ventoinhas, da memória e do cooler na luz verde do quarto.",
+  "luz": "noite",
+  "cena": {
+    "versao": 4,
+    "quarto": { "modelo": "room_basic", "cor_parede": "#1c1f22" },
+    "mesa": { "modelo": "desk_140", "cor": "#1e1f24" },
+    "ambiente": { "cor": "#2bff88", "intensidade": 0.7 },
+    "fitas": { "mesa": true, "monitor": true, "cor": "#2bff88" },
+    "itens": [
+      {
+        "slot": "pc",
+        "tamanho": "medio",
+        "estilo": "vidro",
+        "cor": "#1e1f24",
+        "rgb": "ambiente",
+        "posicao": "mesa_direita",
+        "placa_de_video": { "ventoinhas": 3 },
+        "interior": {
+          "cooler": { "tipo": "torre_dupla" },
+          "memoria": { "pentes": 4 },
+          "cabos": { "cor": "#1e1f24" }
+        }
+      },
+      { "slot": "monitor", "formato": "curvo", "tamanho": 27, "cor": "#1e1f24", "orientacao": "paisagem", "papel_de_parede": "jogo" },
+      { "slot": "teclado", "formato": "60", "cor": "#1e1f24" },
+      { "slot": "mouse", "cor": "#1e1f24" },
+      { "slot": "tapete", "tamanho": "90x40", "cor": "#1e1f24", "desenho": "geometrico" },
+      { "slot": "cadeira", "tipo": "gamer", "cor": "#1e1f24" },
+      { "slot": "extra", "id": "e1", "tipo": "headset", "cor": "#1e1f24" },
+      { "slot": "extra", "id": "e2", "tipo": "controle" }
+    ]
+  }
+}

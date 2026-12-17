@@ -44,7 +44,7 @@ test.describe("modelos de um clique", () => {
     await startButton(page).focus();
     await page.keyboard.press("Enter");
     await expect(presetDialog(page)).toBeVisible();
-    await expect(presetDialog(page).getByRole("button")).toHaveCount(7);
+    await expect(presetDialog(page).getByRole("button")).toHaveCount(10);
     await page.keyboard.press("Escape");
     await expect(presetDialog(page)).toBeHidden();
     await expect(startButton(page)).toBeFocused();

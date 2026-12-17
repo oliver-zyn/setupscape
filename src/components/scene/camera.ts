@@ -12,7 +12,8 @@ import { freeArea, NO_INSETS, type StageInsets, type StageSize } from "@/lib/ui/
 export type CameraViewId = "frontal" | "tres_quartos";
 
 export interface CameraView {
-  id: CameraViewId;
+  /** A vista fixa, ou a do "Ver por dentro" (`interior-camera.ts`). */
+  id: CameraViewId | "interior";
   /** Texto do botão que escolhe a vista. */
   label: string;
   /** Complemento lido só pelo leitor de tela, quando o rótulo é abreviado. */
@@ -23,6 +24,12 @@ export interface CameraView {
   fov: number;
   /** Campo de visão horizontal que a vista precisa mostrar, em graus. */
   minHorizontalFov: number;
+  /**
+   * A peça que a vista mostra de perto (o gabinete no "Ver por dentro"): os
+   * três semieixos da caixa dela, centrada no `target`. O plano de corte da
+   * frente vai até logo antes dela, para nada entre a câmera e a peça tapar.
+   */
+  subject?: readonly [Vec3, Vec3, Vec3];
 }
 
 /**
@@ -32,7 +39,7 @@ export interface CameraView {
  * para equilibrar a planta, no chão à esquerda. A 3/4 vem da frente e da
  * direita, os lados abertos do quarto.
  */
-export const CAMERA_VIEWS: Readonly<Record<CameraViewId, CameraView>> = {
+export const CAMERA_VIEWS: Readonly<Record<CameraViewId, CameraView & { id: CameraViewId }>> = {
   frontal: {
     id: "frontal",
     label: "Frente",
@@ -100,7 +107,7 @@ const shelfViews = new WeakMap<CameraView, CameraView>();
 /** A vista com a prateleira (veja `SHELF_VIEW_SHIFT`): a mesma vista dá o mesmo objeto. */
 function withShelf(view: CameraView): CameraView {
   const cached = shelfViews.get(view);
-  if (cached) return cached;
+  if (cached || view.id === "interior") return cached ?? view;
   const { up, fov } = SHELF_VIEW_SHIFT[view.id];
   const [x, y, z] = view.target;
   const shifted: CameraView = {
@@ -164,14 +171,42 @@ export interface CameraPose {
   fov: number;
   /** Sem ele, a imagem fica centrada no canvas. */
   shift?: ViewShift;
+  /** Plano de corte da frente, em metros; sem ele, `CAMERA_NEAR`. */
+  near?: number;
+}
+
+/** Folga entre o plano de corte e a peça vista de perto (`CameraView.subject`). */
+const SUBJECT_CLEARANCE = 0.01;
+
+/**
+ * O plano de corte da frente logo antes da peça (`subject`): a distância da
+ * câmera ao centro menos o quanto a caixa avança para a câmera e a folga.
+ * Sem peça, o padrão (`CAMERA_NEAR`).
+ */
+export function nearForView(view: Pick<CameraView, "position" | "target" | "subject">): number | undefined {
+  if (!view.subject) return undefined;
+  const offset = new Vector3(...view.position).sub(new Vector3(...view.target));
+  const distance = offset.length();
+  if (distance === 0) return undefined;
+  offset.divideScalar(distance);
+  const reach = view.subject.reduce((sum, axis) => sum + Math.abs(offset.dot(new Vector3(...axis))), 0);
+  return Math.max(CAMERA_NEAR / 10, distance - reach - SUBJECT_CLEARANCE);
+}
+
+function withNear(pose: CameraPose, view: CameraView): CameraPose {
+  const near = nearForView(view);
+  return near === undefined ? pose : { ...pose, near };
 }
 
 export function poseForView(view: CameraView, aspect: number): CameraPose {
-  return {
-    position: view.position,
-    target: view.target,
-    fov: fitVerticalFov(view, aspect),
-  };
+  return withNear(
+    {
+      position: view.position,
+      target: view.target,
+      fov: fitVerticalFov(view, aspect),
+    },
+    view,
+  );
 }
 
 /**
@@ -197,12 +232,15 @@ export function poseInStage(
     x: (free.centerX - size.width / 2) / size.width,
     y: (free.centerY - size.height / 2) / size.height,
   };
-  return {
-    position: view.position,
-    target: view.target,
-    fov,
-    ...(shift.x === 0 && shift.y === 0 ? {} : { shift }),
-  };
+  return withNear(
+    {
+      position: view.position,
+      target: view.target,
+      fov,
+      ...(shift.x === 0 && shift.y === 0 ? {} : { shift }),
+    },
+    view,
+  );
 }
 
 /** Duração da troca de vista; sem animação quando o sistema pede menos movimento. */
@@ -237,6 +275,9 @@ export function interpolatePose(
     target: lerpVec3(from.target, to.target, progress),
     fov: MathUtils.lerp(from.fov, to.fov, progress),
   };
+  if (from.near !== undefined || to.near !== undefined) {
+    pose.near = MathUtils.lerp(from.near ?? CAMERA_NEAR, to.near ?? CAMERA_NEAR, progress);
+  }
   if (!from.shift && !to.shift) {
     return pose;
   }
@@ -267,6 +308,7 @@ export function applyPose(camera: PerspectiveCamera, pose: CameraPose): void {
   camera.position.set(...pose.position);
   camera.lookAt(...pose.target);
   camera.fov = pose.fov;
+  camera.near = pose.near ?? CAMERA_NEAR;
   const shift = pose.shift ?? NO_SHIFT;
   if (shift.x === 0 && shift.y === 0) {
     camera.clearViewOffset();

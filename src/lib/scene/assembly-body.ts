@@ -16,6 +16,7 @@ import { resolveModel, scaleOnBase } from "@/lib/models/substitute";
 import type { SlotAnchor, Vec3 } from "./anchors";
 import type { ItemOf, Scene, SceneItem } from "./schema";
 import type { DeskmatPatternSpec } from "./deskmat-pattern";
+import type { InteriorLayout } from "./interior-layout";
 import type { MonitorWallpaper, SlotId } from "./slots";
 
 /** Caixa genérica no lugar de uma peça sem modelo. */
@@ -54,6 +55,22 @@ export interface ModelBody {
   wallpaper?: ScreenWallpaper;
   /** Tapete com desenho: o tema e a face de cima em metros. Sem ele, liso. */
   deskmatPattern?: DeskmatSurface;
+  /** Gabinete: o interior montado, que a cena mostra de perto ou pelo vidro (`InteriorBody`). */
+  interior?: InteriorBody;
+  /** RGB apagado (a placa de vídeo de longe): o `emissive_rgb` vira plástico escuro. */
+  rgbOff?: boolean;
+}
+
+/**
+ * O interior do gabinete montado pelos encaixes (`interior-layout.ts`), com
+ * o modelo do manifesto de cada peça. Fica fora da assinatura do corpo:
+ * mudar o interior não faz o gabinete sair e voltar.
+ */
+export interface InteriorBody {
+  layout: InteriorLayout;
+  models: Readonly<Record<string, ModelEntry>>;
+  /** A lateral é de vidro: de longe, as peças aparecem por ela (nas qualidades com `interiorDetail`). */
+  glass: boolean;
 }
 
 /**

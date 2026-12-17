@@ -15,6 +15,7 @@ import {
   describeWristRest,
   type PieceText,
 } from "@/lib/pieces/describe";
+import { describeInterior } from "@/lib/pieces/describe-interior";
 import { monitorArmOf, roomDecorShown, shownMonitors, wallShelfShown, wristRestShown } from "@/lib/scene/assembly";
 import { extraItems } from "@/lib/scene/edit";
 import { ledStripQuantity } from "@/lib/scene/led-strips";
@@ -62,15 +63,18 @@ const PRIORITY = {
   mouse: 4,
   cadeira: 5,
   gabinete: 6,
-  extra: 7,
+  cooler: 7,
+  extra: 8,
+  interior: 9,
 } as const;
 
 /**
  * As peças que mais dizem sobre o setup: placa de vídeo, monitor (e o braço
  * dele, se houver), teclado, mouse e, para completar quando faltar alguma,
- * cadeira, gabinete e extras. No card elas saem na ordem da lista de peças
- * da página (`buildPartsList`: gabinete, placa de vídeo, monitor, teclado,
- * mouse, cadeira, extras). `cleanName` limpa o nome antes do "2×" (a imagem
+ * cadeira, gabinete, cooler, extras e as outras peças de dentro do PC. No
+ * card elas saem na ordem da lista de peças da página (`buildPartsList`:
+ * gabinete, placa de vídeo, peças de dentro, monitor, teclado, mouse,
+ * cadeira, extras). `cleanName` limpa o nome antes do "2×" (a imagem
  * Open Graph passa `toOgText`); peça cujo nome fica vazio dá lugar à próxima.
  */
 export function cardParts(
@@ -87,6 +91,13 @@ export function cardParts(
   const candidates: Candidate[] = [
     ...(pc ? [one(describeCase(pc), "pc", PRIORITY.gabinete)] : []),
     ...(pc?.placa_de_video ? [one(describeGpu(pc.placa_de_video), "pc", PRIORITY.gpu)] : []),
+    // As peças de dentro: o cooler diz mais; as outras só completam, depois dos extras.
+    ...(pc ? describeInterior(pc) : []).map(({ id, text, quantity }) => ({
+      text,
+      slot: "pc" as const,
+      quantity,
+      priority: id === "cooler" ? PRIORITY.cooler : PRIORITY.interior,
+    })),
     // Os monitores da cena: dois iguais com "2×"; o que não coube na mesa fica de fora.
     ...monitorLines(shownMonitors(scene), { byOrientation: false })
       .filter((line) => line.shown)

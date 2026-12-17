@@ -17,6 +17,7 @@ import {
   describeWristRest,
   type PieceText,
 } from "@/lib/pieces/describe";
+import { describeInterior } from "@/lib/pieces/describe-interior";
 import {
   casePiece,
   chairPiece,
@@ -76,9 +77,9 @@ interface PartEntry {
 }
 
 /**
- * A lista das peças da cena, agrupada para mostrar: PC (gabinete e placa de
- * vídeo), Monitor, Periféricos (teclado, mouse e tapete), Cadeira e Extras.
- * Grupos vazios ficam de fora. Cada peça pelas opções dela, em português:
+ * A lista das peças da cena, agrupada para mostrar: PC (gabinete, placa de
+ * vídeo e as peças de dentro), Monitor, Periféricos (teclado, mouse e
+ * tapete), Cadeira e Extras. Grupos vazios ficam de fora. Cada peça pelas opções dela, em português:
  * sem marca, preço nem link de loja.
  */
 export function buildPartsList(scene: Scene): PartsGroup[] {
@@ -154,6 +155,8 @@ function pcEntries(pc: ItemOf<"pc"> | undefined): PartEntry[] {
   return [
     { key: "pc", text: describeCase(pc), color: colorOf(casePiece(pc)) },
     ...(gpu ? [{ key: "pc:gpu", text: describeGpu(gpu), color: colorOf(gpuPiece(gpu)) }] : []),
+    // As peças de dentro, como a cena desenha (as escolhas e os padrões do gabinete).
+    ...describeInterior(pc).map(({ id, text, color, quantity }) => ({ key: `pc:${id}`, text, color, quantity })),
   ];
 }
 
@@ -207,9 +210,9 @@ function wristRestEntry(scene: Scene): PartEntry[] {
 }
 
 function extraEntries(scene: Scene): PartEntry[] {
-  // Com a posição: o mesmo tipo pode se repetir.
+  // Pelo id; sem ele, com a posição (o mesmo tipo pode se repetir).
   return extraItems(scene).map((item, index) => ({
-    key: `extra:${index}:${item.tipo}`,
+    key: item.id !== undefined ? `extra:id:${item.id}` : `extra:${index}:${item.tipo}`,
     text: describeExtra(item),
     color: colorOf(extraPiece(item)),
   }));

@@ -32,6 +32,8 @@ interface ChoiceCardProps {
   cardNotice?: string | null;
   /** O cartão, para quem precisa pôr o foco nele depois de criá-lo. */
   sectionRef?: Ref<HTMLElement>;
+  /** Nível do título: `h4` dentro de uma seção do grupo (o interior do PC). */
+  headingLevel?: "h3" | "h4";
   /** As opções da peça na cena (formato, tamanho, cor). */
   children?: ReactNode;
 }
@@ -55,6 +57,7 @@ export function ChoiceCard({
   removeNotice = null,
   cardNotice = null,
   sectionRef,
+  headingLevel: Heading = "h3",
   children,
 }: ChoiceCardProps) {
   const headingId = useId();
@@ -81,9 +84,9 @@ export function ChoiceCard({
       aria-labelledby={headingId}
       aria-describedby={cardNotice ? cardNoticeId : undefined}
     >
-      <h3 id={headingId} className={hideLabel ? "visually-hidden" : panel.cardTitle}>
+      <Heading id={headingId} className={hideLabel ? "visually-hidden" : panel.cardTitle}>
         {title}
-      </h3>
+      </Heading>
       {text === undefined ? <p className={panel.muted}>{emptyText}</p> : <ItemSummary text={text} size={size} />}
       {cardNotice && (
         <p id={cardNoticeId} className={panel.notice}>

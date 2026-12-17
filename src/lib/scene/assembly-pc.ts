@@ -1,6 +1,6 @@
 import { caseModelOf } from "@/lib/models/case-models";
-import type { ModelManifest } from "@/lib/models/manifest";
-import type { ModelParams } from "@/lib/models/params";
+import type { ModelEntry, ModelManifest } from "@/lib/models/manifest";
+import { findModel, type ModelParams } from "@/lib/models/params";
 import { casePiece, gpuPiece } from "@/lib/pieces/resolve";
 import type { DeskAnchors, SlotAnchor, Vec3 } from "./anchors";
 import {
@@ -9,9 +9,11 @@ import {
   placed,
   sizeOf,
   type AssembledItem,
+  type InteriorBody,
   type ItemBody,
   type ItemOf,
 } from "./assembly-body";
+import { interiorLayout, layoutModelIds } from "./interior-layout";
 import { overlaps } from "./assembly-peripherals";
 import { toNanometer, type TopRect } from "./desks";
 import type { PcDeskPosition, PcPosition } from "./slots";
@@ -83,9 +85,10 @@ export function assemblePc(
   if (!item) {
     return { items: [], anchor: pcAnchor(boxSizeOf("pc_case"), undefined, surroundings, anchors) };
   }
-  const body = pieceBody(casePiece(item), manifest);
+  const piece = casePiece(item);
+  const body = pieceBody(piece, manifest);
   const gpu = item.placa_de_video ? gpuPiece(item.placa_de_video) : undefined;
-  const withGpu: ItemBody =
+  let withGpu: ItemBody =
     body.kind === "model" && gpu && body.model.sockets.includes(GPU_SOCKET)
       ? {
           ...body,
@@ -94,13 +97,35 @@ export function assemblePc(
               key: "gpu",
               socket: GPU_SOCKET,
               rotationY: GPU_ROTATION_Y,
-              body: pieceBody({ ...gpu, params: fittedGpu(gpu.params, maxGpuLength(body)) }, manifest),
+              body: withRgbOff(
+                pieceBody({ ...gpu, params: fittedGpu(gpu.params, maxGpuLength(body)) }, manifest),
+                item.placa_de_video?.rgb === false,
+              ),
             },
           ],
         }
       : body;
+  if (withGpu.kind === "model") {
+    const interior = interiorBody(item, manifest, piece.params.partes?.part_glass_panel !== false);
+    if (interior) withGpu = { ...withGpu, interior };
+  }
   const anchor = pcAnchor(sizeOf(body), item.posicao, surroundings, anchors);
   return { items: [placed("pc", "pc", anchor, withGpu, { mirrorX: true })], anchor };
+}
+
+/**
+ * O interior do gabinete (`interiorLayout`) com o modelo de cada peça; sem
+ * algum modelo no manifesto, nada (a cena fica com o interior simplificado).
+ */
+function interiorBody(item: ItemOf<"pc">, manifest: ModelManifest | null, glass: boolean): InteriorBody | undefined {
+  const layout = interiorLayout(item);
+  const models: Record<string, ModelEntry> = {};
+  for (const id of layoutModelIds(layout)) {
+    const model = findModel(manifest, id);
+    if (!model) return undefined;
+    models[id] = model;
+  }
+  return { layout, models, glass };
 }
 
 /**
@@ -248,6 +273,11 @@ function fittedGpu(params: ModelParams, maxLength: number | null): ModelParams {
   }
   const maxScaleX = maxLength / GPU_BASE_LENGTH;
   return scaleX <= maxScaleX ? params : { ...params, escala: { ...params.escala, x: maxScaleX } };
+}
+
+/** O corpo com o RGB apagado, quando é modelo; aceso, como veio. */
+function withRgbOff(body: ItemBody, off: boolean): ItemBody {
+  return off && body.kind === "model" ? { ...body, rgbOff: true } : body;
 }
 
 /** `inner` inteiro dentro de `outer` (encostar na borda vale). */

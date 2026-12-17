@@ -37,7 +37,21 @@ describe("cardParts", () => {
   });
 
   it("quando o limite deixa, mostra tudo na ordem da lista de peças: gabinete primeiro", () => {
-    const expected = ["Gabinete", "Placa de vídeo", "Monitor", "Teclado", "Mouse", "Cadeira", "Planta", "Headset"];
+    const expected = [
+      "Gabinete",
+      "Placa de vídeo",
+      "Placa-mãe",
+      "Cooler",
+      "Memória",
+      "Ventoinhas",
+      "Fonte",
+      "Monitor",
+      "Teclado",
+      "Mouse",
+      "Cadeira",
+      "Planta",
+      "Headset",
+    ];
     expect(labels(cardParts(FULL, 20))).toEqual(expected);
     const listed = buildPartsList(FULL).flatMap((group) => group.lines.map((line) => line.categoryLabel));
     expect(listed).toEqual(expected);
@@ -52,9 +66,10 @@ describe("cardParts", () => {
 
   it("com menos espaço, entram as de maior destaque, ainda na ordem da lista", () => {
     expect(labels(cardParts(FULL, 3))).toEqual(["Placa de vídeo", "Monitor", "Teclado"]);
-    expect(labels(cardParts(FULL, 7))).toEqual([
+    expect(labels(cardParts(FULL, 8))).toEqual([
       "Gabinete",
       "Placa de vídeo",
+      "Cooler",
       "Monitor",
       "Teclado",
       "Mouse",
@@ -69,7 +84,9 @@ describe("cardParts", () => {
       { slot: "pc", tamanho: "compacto" },
       { slot: "extra", tipo: "planta" },
     ]);
-    expect(labels(cardParts(scene))).toEqual(["Gabinete", "Cadeira", "Planta"]);
+    // O cooler antes dos extras; as outras peças de dentro só depois deles.
+    expect(labels(cardParts(scene))).toEqual(["Gabinete", "Placa-mãe", "Cooler", "Cadeira", "Planta"]);
+    expect(labels(cardParts(scene, 4))).toEqual(["Gabinete", "Cooler", "Cadeira", "Planta"]);
   });
 
   it("devolve lista vazia para cena vazia ou limite zero", () => {
@@ -112,9 +129,12 @@ describe("cardParts: casos de borda", () => {
     ]);
   });
 
-  it("PC sem placa de vídeo mostra só o gabinete", () => {
+  it("PC sem placa de vídeo mostra o gabinete e as peças de dentro, com a quantidade", () => {
     const scene = sceneWith([{ slot: "pc", tamanho: "grande", cor: "#f1f1f1" }]);
-    expect(cardParts(scene)).toEqual([{ label: "Gabinete", group: "pc", name: "Gabinete torre grande branco" }]);
+    const parts = cardParts(scene);
+    expect(parts[0]).toEqual({ label: "Gabinete", group: "pc", name: "Gabinete torre grande branco" });
+    expect(parts.map((part) => part.name)).toContain("2× Pente de memória preto com RGB");
+    expect(parts.every((part) => part.group === "pc")).toBe(true);
   });
 
   it("com mais de 5 candidatas, fica com as 5 de maior destaque, na ordem da lista completa", () => {

@@ -10,13 +10,17 @@ import {
 } from "react";
 import {
   applyJointPoses,
+  applyNodeAdjusts,
   applyPaintColor,
   applyPanelPose,
   applyPartVisibility,
+  applyRgbOff,
+  applySnapshotVisibility,
   createModelInstance,
   disposeModelInstance,
   FIXED_LUMINANCE_FLOOR,
   type JointPose,
+  type NodeAdjust,
 } from "@/lib/models/instance";
 import type { ModelEntry } from "@/lib/models/manifest";
 import { acceptsColor, modelUrl } from "@/lib/models/params";
@@ -44,6 +48,12 @@ export interface ModelInstanceProps {
   wallpaper?: ScreenWallpaper;
   /** Desenho na face de cima do tapete (`useDeskmatPattern`); sem ele, liso. */
   deskmatPattern?: DeskmatSurface;
+  /** RGB apagado: o `emissive_rgb` vira plástico escuro (`applyRgbOff`). */
+  rgbOff?: boolean;
+  /** Altura e estiramento de nós pelo nome (a descida dos cabos PCIe, `applyNodeAdjusts`). */
+  nodes?: readonly NodeAdjust[];
+  /** Partes que a captura da cena mostra ou esconde diferente da tela (`applySnapshotVisibility`). */
+  snapshotParts?: Readonly<Record<string, boolean>>;
   /** Aparece sem modelo, enquanto o GLB carrega e se ele falhar. */
   fallback: ReactNode;
   /** Falso para peças que só recebem sombra, como o quarto. */
@@ -70,6 +80,9 @@ export function ModelInstance({
   joints = NO_JOINTS,
   wallpaper,
   deskmatPattern,
+  rgbOff = false,
+  nodes = NO_NODES,
+  snapshotParts = NO_PARTS,
   fallback,
   castShadow = true,
   children,
@@ -94,6 +107,9 @@ export function ModelInstance({
           joints={joints}
           wallpaper={wallpaper}
           deskmatPattern={deskmatPattern}
+          rgbOff={rgbOff}
+          nodes={nodes}
+          snapshotParts={snapshotParts}
           castShadow={castShadow}
         >
           {children}
@@ -113,6 +129,7 @@ function originalPaintHex(instance: ReturnType<typeof createModelInstance>): str
 }
 const NO_PARTS: Readonly<Record<string, boolean>> = {};
 const NO_JOINTS: readonly JointPose[] = [];
+const NO_NODES: readonly NodeAdjust[] = [];
 
 interface LoadedModelProps {
   model: ModelEntry;
@@ -123,6 +140,9 @@ interface LoadedModelProps {
   joints: readonly JointPose[];
   wallpaper: ScreenWallpaper | undefined;
   deskmatPattern: DeskmatSurface | undefined;
+  rgbOff: boolean;
+  nodes: readonly NodeAdjust[];
+  snapshotParts: Readonly<Record<string, boolean>>;
   castShadow: boolean;
   children: ReactNode;
 }
@@ -136,6 +156,9 @@ function LoadedModel({
   joints,
   wallpaper,
   deskmatPattern,
+  rgbOff,
+  nodes,
+  snapshotParts,
   castShadow,
   children,
 }: LoadedModelProps) {
@@ -153,8 +176,9 @@ function LoadedModel({
   useLayoutEffect(() => {
     applyPaintColor(instance, paint);
     applyPartVisibility(instance.root, parts);
+    applySnapshotVisibility(instance.root, snapshotParts);
     invalidate();
-  }, [instance, paint, parts, invalidate]);
+  }, [instance, paint, parts, snapshotParts, invalidate]);
 
   const [scaleX, scaleY] = scale;
   useLayoutEffect(() => {
@@ -166,6 +190,12 @@ function LoadedModel({
     applyJointPoses(instance.root, joints);
     invalidate();
   }, [instance, joints, invalidate]);
+
+  useLayoutEffect(() => {
+    applyRgbOff(instance.root, rgbOff);
+    applyNodeAdjusts(instance.root, nodes);
+    invalidate();
+  }, [instance, rgbOff, nodes, invalidate]);
 
   useScreenWallpaper(instance.root, wallpaper, portrait, invalidate);
   useDeskmatPattern(instance.root, deskmatPattern, deskmatPattern ? originalPaintHex(instance) : NO_PAINT, invalidate);

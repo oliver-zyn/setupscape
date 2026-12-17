@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { HOSE } from "@/lib/models/interior-models";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { buildPartsList } from "@/lib/parts/parts-list";
+import { fitInterior } from "@/lib/pieces/interior";
 import { formatAllowsPortrait } from "@/lib/pieces/options";
 import {
   assembleScene,
@@ -24,6 +26,8 @@ const ROOT = process.cwd();
 const MAX_TRIANGLES = 100_000;
 /** Uma caixa genérica (12 triângulos), para peça sem modelo. */
 const BOX_TRIANGLES = 12;
+/** Uma mangueira do water cooler (`TubeGeometry`: 2 triângulos por segmento e lado). */
+const HOSE_TRIANGLES = HOSE.tubularSegments * HOSE.radialSegments * 2;
 
 const MANIFEST: ModelManifest = (() => {
   const raw = JSON.parse(readFileSync(path.join(ROOT, "public", "models", "manifest.json"), "utf8")) as unknown;
@@ -34,7 +38,16 @@ const MANIFEST: ModelManifest = (() => {
 
 function bodyTriangles(body: ItemBody): number {
   if (body.kind !== "model") return BOX_TRIANGLES;
-  return body.model.triangles + body.attachments.reduce((sum, attached) => sum + bodyTriangles(attached.body), 0);
+  const attached = body.attachments.reduce((sum, attachment) => sum + bodyTriangles(attachment.body), 0);
+  return body.model.triangles + attached + interiorTriangles(body);
+}
+
+/** As peças de dentro do PC e as mangueiras, como a qualidade Alta desenha (sem tirar o interior simplificado). */
+function interiorTriangles(body: Extract<ItemBody, { kind: "model" }>): number {
+  if (!body.interior) return 0;
+  const { layout, models } = body.interior;
+  const parts = layout.parts.reduce((sum, part) => sum + (models[part.modelId]?.triangles ?? BOX_TRIANGLES), 0);
+  return parts + layout.hoses.length * HOSE_TRIANGLES;
 }
 
 function modelTriangles(id: string): number {
@@ -106,13 +119,14 @@ function fitIssues(scene: Scene): string[] {
     const blocker = pcDeskFit(scene, MANIFEST)?.[pc.posicao];
     if (blocker !== null) issues.push(`gabinete na ${pc.posicao} recusado: ${String(blocker)}`);
   }
+  if (pc && JSON.stringify(fitInterior(pc)) !== JSON.stringify(pc)) issues.push("o interior do PC não cabe no gabinete");
   const projector = scene.itens.some((item) => item.slot === "extra" && item.tipo === "projetor_de_estrelas");
   if (projector && !assembled.starProjector) issues.push("o projetor de estrelas não acende");
   return issues;
 }
 
 describe("modelos de um clique", () => {
-  it("são seis, com ids e nomes únicos", () => {
+  it("são nove, com ids e nomes únicos", () => {
     expect(PRESETS.map((preset) => preset.nome)).toEqual([
       "Roxo sonhador",
       "Gamer vermelho",
@@ -120,6 +134,9 @@ describe("modelos de um clique", () => {
       "Streamer",
       "Aconchegante",
       "Neon",
+      "Tudo branco",
+      "Preto com RGB",
+      "Sleeper",
     ]);
     expect(new Set(PRESETS.map((preset) => preset.id)).size).toBe(PRESETS.length);
   });

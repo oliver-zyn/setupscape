@@ -7,6 +7,9 @@ import { createSceneStore } from "./scene-store";
 const at = (tamanho: 24 | 27 | 32, orientacao: "paisagem" | "retrato") =>
   ({ slot: "monitor", formato: "plano", tamanho, orientacao }) as const;
 
+/** O PC que "Adicionar" põe: a torre média com a placa de vídeo de 2 ventoinhas. */
+const NEW_PC = { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 2 } } as const;
+
 describe("store da cena", () => {
   it("começa com a cena recebida e sem grupo escolhido", () => {
     const scene = createEmptyScene();
@@ -50,7 +53,7 @@ describe("store da cena", () => {
         { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 2 }, cor: "#ffffff" },
         at(27, "paisagem"),
         at(27, "paisagem"),
-        { slot: "extra", tipo: "luminaria", cor: "#00ff00" },
+        { slot: "extra", id: "e1", tipo: "luminaria", cor: "#00ff00" },
       ],
     });
     actions.removeExtra(0);
@@ -73,7 +76,7 @@ describe("store da cena", () => {
         estilo: "vidro",
         lateral: "fechada",
         ventoinhas: 1,
-        placa_de_video: { ventoinhas: 3, cor: "#ffffff" },
+        placa_de_video: { ventoinhas: 2, cor: "#ffffff" },
       },
     ]);
     // Fora da torre média, o estilo sai; o resto fica.
@@ -81,12 +84,62 @@ describe("store da cena", () => {
     const { scene } = store.getState();
     expect(parseScene(scene)).toEqual({ ok: true, scene });
     expect(scene.itens).toEqual([
-      { slot: "pc", tamanho: "grande", lateral: "fechada", ventoinhas: 1, placa_de_video: { ventoinhas: 3, cor: "#ffffff" } },
+      { slot: "pc", tamanho: "grande", lateral: "fechada", ventoinhas: 1, placa_de_video: { ventoinhas: 2, cor: "#ffffff" } },
     ]);
     expect(() => store.getState().setCaseStyle("madeira")).toThrow("o estilo só existe na torre média");
     store.getState().setGpu(false);
     expect(store.getState().scene.itens).toEqual([{ slot: "pc", tamanho: "grande", lateral: "fechada", ventoinhas: 1 }]);
     expect(() => store.getState().setGpuFans(2)).toThrow(SceneEditError);
+  });
+
+  it("o \"Ver por dentro\" só abre com PC e fecha quando ele sai ou a cena troca", () => {
+    const store = createSceneStore(createEmptyScene());
+    store.getState().setInteriorView(true);
+    expect(store.getState().interiorView).toBe(false);
+    store.getState().addSlotItem("pc");
+    store.getState().setInteriorView(true);
+    expect(store.getState().interiorView).toBe(true);
+    store.getState().removeSlotItem("pc");
+    expect(store.getState().interiorView).toBe(false);
+    store.getState().addSlotItem("pc");
+    store.getState().setInteriorView(true);
+    store.getState().replaceScene(store.getState().scene);
+    expect(store.getState().interiorView).toBe(false);
+  });
+
+  it("as escolhas do interior vão para a cena; o que não cabe é recusado sem mudar nada", () => {
+    const store = createSceneStore(createEmptyScene());
+    const actions = store.getState();
+    actions.addSlotItem("pc");
+    actions.setCaseSize("grande");
+    actions.setGpuKind("turbina");
+    actions.setGpuMount("vertical");
+    actions.setCoolerType("water_cooler");
+    actions.setRadiatorPlace("frente");
+    actions.setPumpFace("tela");
+    actions.setRamCount(4);
+    actions.setFanCount("traseira", 0);
+    actions.setCables(true);
+    actions.setCablesColor("#ff3d3d");
+    actions.setFansRgb(false);
+    const { scene } = store.getState();
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+    expect(scene.itens).toEqual([
+      {
+        slot: "pc",
+        tamanho: "grande",
+        placa_de_video: { ventoinhas: 1, turbina: true, montagem: "vertical" },
+        interior: {
+          cooler: { tipo: "water_cooler", lugar: "frente", bomba: "tela" },
+          memoria: { pentes: 4 },
+          ventoinhas: { traseira: 0, rgb: false },
+          cabos: { cor: "#ff3d3d" },
+        },
+      },
+    ]);
+    expect(() => store.getState().setBoardSize("eatx" as never)).toThrow(SceneEditError);
+    expect(() => store.getState().setFanCount("frente", 1)).toThrow("O radiador do water cooler ocupa a frente.");
+    expect(store.getState().scene).toBe(scene);
   });
 
   it("o formato, as polegadas e a cor do monitor vão para a cena", () => {
@@ -146,10 +199,10 @@ describe("store da cena", () => {
     const { scene } = store.getState();
     expect(parseScene(scene)).toEqual({ ok: true, scene });
     expect(scene.mesa.gaveteiro).toBe("direita");
-    expect(scene.itens).toEqual([{ slot: "pc", tamanho: "medio", posicao: "mesa_esquerda" }]);
+    expect(scene.itens).toEqual([{ ...NEW_PC, posicao: "mesa_esquerda" }]);
     actions.setPcPosition(null);
     actions.setDrawerSide("esquerda");
-    expect(store.getState().scene.itens).toEqual([{ slot: "pc", tamanho: "medio" }]);
+    expect(store.getState().scene.itens).toEqual([NEW_PC]);
     expect(Object.hasOwn(store.getState().scene.mesa, "gaveteiro")).toBe(false);
   });
 
@@ -158,13 +211,13 @@ describe("store da cena", () => {
     const actions = store.getState();
     actions.addSlotItem("pc");
     actions.setPcRgb("#FF3D3D");
-    expect(store.getState().scene.itens).toEqual([{ slot: "pc", tamanho: "medio", rgb: "#ff3d3d" }]);
+    expect(store.getState().scene.itens).toEqual([{ ...NEW_PC, rgb: "#ff3d3d" }]);
     actions.setPcRgb("ambiente");
     const { scene } = store.getState();
     expect(parseScene(scene)).toEqual({ ok: true, scene });
-    expect(scene.itens).toEqual([{ slot: "pc", tamanho: "medio", rgb: "ambiente" }]);
+    expect(scene.itens).toEqual([{ ...NEW_PC, rgb: "ambiente" }]);
     actions.setPcRgb(null);
-    expect(store.getState().scene.itens).toEqual([{ slot: "pc", tamanho: "medio" }]);
+    expect(store.getState().scene.itens).toEqual([NEW_PC]);
     expect(() => store.getState().setPcRgb("vermelho")).toThrow(SceneEditError);
   });
 
@@ -175,9 +228,9 @@ describe("store da cena", () => {
     actions.addExtra({ tipo: "headset" });
     actions.addExtra({ tipo: "luminaria", variante: "cogumelo" });
     expect(store.getState().scene.itens).toEqual([
-      { slot: "extra", tipo: "luminaria" },
-      { slot: "extra", tipo: "headset" },
-      { slot: "extra", tipo: "luminaria", variante: "cogumelo" },
+      { slot: "extra", id: "e1", tipo: "luminaria" },
+      { slot: "extra", id: "e2", tipo: "headset" },
+      { slot: "extra", id: "e3", tipo: "luminaria", variante: "cogumelo" },
     ]);
   });
 
@@ -188,7 +241,7 @@ describe("store da cena", () => {
     store.getState().setExtraVariant(0, "a2");
     const { scene } = store.getState();
     expect(parseScene(scene)).toEqual({ ok: true, scene });
-    expect(scene.itens).toEqual([{ slot: "extra", tipo: "poster", variante: "a2", cor: "#ffffff" }]);
+    expect(scene.itens).toEqual([{ slot: "extra", id: "e1", tipo: "poster", variante: "a2", cor: "#ffffff" }]);
     expect(() => store.getState().setExtraVariant(0, "a0")).toThrow(SceneEditError);
   });
 
@@ -208,7 +261,7 @@ describe("store da cena", () => {
     expect(() => actions.setExtraSurface(0, "prateleira")).toThrow("Ligue a prateleira na seção Quarto.");
     actions.setWallShelf(true);
     store.getState().setExtraSurface(0, "prateleira");
-    expect(store.getState().scene.itens).toEqual([{ slot: "extra", tipo: "luminaria", superficie: "prateleira" }]);
+    expect(store.getState().scene.itens).toEqual([{ slot: "extra", id: "e1", tipo: "luminaria", superficie: "prateleira" }]);
     expect(() => store.getState().setExtraSurface(3, "mesa")).toThrow(SceneEditError);
   });
 

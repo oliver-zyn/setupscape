@@ -44,6 +44,7 @@ import { accentZone, type WorkArea } from "@/store/accent-zone";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { DrawerBar, DrawerTabPanel } from "./DrawerBar";
 import { HeaderSceneControls } from "./HeaderSceneControls";
+import { InteriorBar } from "./InteriorBar";
 import { PanelsToggle } from "./PanelsToggle";
 import { useChromeSizes, type ChromeElements } from "./useChromeSizes";
 import { useShellShortcuts } from "./useShellShortcuts";
@@ -90,7 +91,17 @@ export function EditorShell({
   const scene = useSceneStore((state) => state.scene);
   const selectedGroup = useSceneStore((state) => state.selectedGroup);
   const selectGroup = useSceneStore((state) => state.selectGroup);
-  const [view, setView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
+  const interiorOpen = useSceneStore((state) => state.interiorView);
+  const setInteriorView = useSceneStore((state) => state.setInteriorView);
+  const [view, setFixedView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
+  /** Escolher uma vista (no painel, no cabeçalho ou com `V`) também sai do "Ver por dentro". */
+  const setView = useCallback(
+    (next: CameraViewId) => {
+      setFixedView(next);
+      setInteriorView(false);
+    },
+    [setInteriorView],
+  );
 
   const drawerMode = useMediaQuery(MEDIA.drawer);
   const [panelsOpen, setPanelsOpen] = useState(initialPanels === "abertos");
@@ -227,8 +238,20 @@ export function EditorShell({
     }
   }
 
+  /** Sai do "Ver por dentro" pela faixa: o foco, que estava no botão dela, vai para o de menu. */
+  function exitInterior() {
+    moveFocusOut([notice.current], drawerMode ? handleRef : toggleRef);
+    setInteriorView(false);
+  }
+
   /** O que os atalhos `V` e `L` acabaram de trocar, para o leitor de tela. */
-  const announcement = useShellShortcuts({ onTogglePanels: toggle, view, onViewChange: setView });
+  const announcement = useShellShortcuts({
+    onTogglePanels: toggle,
+    view,
+    onViewChange: setView,
+    interiorOpen,
+    onExitInterior: () => setInteriorView(false),
+  });
 
   const noticeStyle = { "--notice-height": `${sizes.notice}px` } as CSSProperties;
 
@@ -268,6 +291,7 @@ export function EditorShell({
         </p>
         <div ref={notice} className={styles.notice}>
           <BaseSceneNotice status={baseStatus} />
+          {interiorOpen && <InteriorBar onExit={exitInterior} />}
         </div>
         <section className={styles.stage} aria-label="Cena 3D do setup" data-shortcut-scope="">
           <SceneErrorBoundary>
@@ -285,6 +309,7 @@ export function EditorShell({
                   }
                   onItemSelect={(item: AssembledItem) => openFromScene(pickerOfItem(item), null)}
                   onReady={onReady}
+                  interiorOpen={interiorOpen}
                 />
               )}
             </SceneReveal>

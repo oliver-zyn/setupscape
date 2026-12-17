@@ -1,0 +1,38 @@
+{
+  "id": "tudo-branco",
+  "nome": "Tudo branco",
+  "descricao": "Branco de fora a dentro: gabinete grande de vidro com water cooler, placa-mãe, memória e cabos brancos.",
+  "luz": "dia",
+  "cena": {
+    "versao": 4,
+    "quarto": { "modelo": "room_basic", "cor_parede": "#e4e6ea" },
+    "mesa": { "modelo": "desk_160", "cor": "#f1f1f1" },
+    "ambiente": { "cor": "#eaf2ff", "intensidade": 0.35 },
+    "fitas": { "mesa": true, "cor": "#f4f1ea" },
+    "itens": [
+      {
+        "slot": "pc",
+        "tamanho": "grande",
+        "cor": "#f1f1f1",
+        "rgb": "#f4f1ea",
+        "posicao": "mesa_direita",
+        "placa_de_video": { "ventoinhas": 3, "cor": "#f1f1f1" },
+        "interior": {
+          "placa_mae": { "cor": "#f1f1f1" },
+          "cooler": { "tipo": "water_cooler", "radiador": 360, "lugar": "teto", "cor": "#f1f1f1" },
+          "memoria": { "pentes": 4, "cor": "#f1f1f1" },
+          "fonte": { "cor": "#f1f1f1" },
+          "ventoinhas": { "cor": "#f1f1f1" },
+          "cabos": { "cor": "#f1f1f1" }
+        }
+      },
+      { "slot": "monitor", "formato": "plano", "tamanho": 27, "cor": "#f1f1f1", "orientacao": "paisagem", "papel_de_parede": "abstrato" },
+      { "slot": "teclado", "formato": "tkl", "cor": "#f1f1f1" },
+      { "slot": "mouse", "cor": "#f1f1f1" },
+      { "slot": "tapete", "tamanho": "90x40", "cor": "#e4e6ea" },
+      { "slot": "cadeira", "tipo": "gamer", "cor": "#f1f1f1" },
+      { "slot": "extra", "id": "e1", "tipo": "headset", "cor": "#f1f1f1" },
+      { "slot": "extra", "id": "e2", "tipo": "planta", "superficie": "mesa" }
+    ]
+  }
+}

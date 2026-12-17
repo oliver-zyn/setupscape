@@ -278,6 +278,21 @@ describe("assembleScene: PC", () => {
     expect(asModel(itemByKey(assemble(sceneWith(pc())), "pc").body).parts).not.toHaveProperty("part_fan_1");
   });
 
+  it("a placa de vídeo de longe apaga o RGB quando ele está apagado", () => {
+    const gpuOf = (rgb: boolean | undefined) => {
+      const body = asModel(itemByKey(assemble(sceneWith(pc({ placa_de_video: { ventoinhas: 2, ...(rgb === undefined ? {} : { rgb }) } }))), "pc").body);
+      return asModel(body.attachments[0]?.body ?? body);
+    };
+    expect(gpuOf(false).rgbOff).toBe(true);
+    expect(gpuOf(undefined).rgbOff).toBeUndefined();
+  });
+
+  it("o radiador do water cooler na frente tira as ventoinhas da frente do gabinete", () => {
+    const water = pc({ estilo: "vidro", ventoinhas: 3, interior: { cooler: { tipo: "water_cooler", lugar: "frente" } } });
+    const parts = asModel(itemByKey(assemble(sceneWith(water)), "pc").body).parts;
+    expect(parts).toMatchObject({ part_fan_1: false, part_fan_2: false, part_fan_3: false });
+  });
+
   it.each([
     [2, "gpu_2fan"],
     [3, "gpu_3fan"],
@@ -542,6 +557,15 @@ describe("assembleScene: extras por superfície", () => {
     expect(assembled.items.map((item) => item.key)).toEqual(["extra-luminaria-1", "extra-headset-1", "extra-planta-1"]);
     expect(itemByKey(assembled, "extra-luminaria-1").position).toEqual(DESK_ANCHORS.desk_120.extras.desk.position);
     expect(itemByKey(assembled, "extra-headset-1").position[0]).toBeGreaterThan(DESK_ANCHORS.desk_120.extras.desk.position[0]);
+  });
+
+  it("com id, a chave é dele e não muda quando um extra anterior sai", () => {
+    const lamp = extra("luminaria", { id: "e1" });
+    const plant = extra("planta", { id: "e2" });
+    const otherLamp = extra("luminaria", { id: "e3" });
+    const keys = (scene: Scene) => assemble(scene).items.map((item) => item.key).sort();
+    expect(keys(sceneWith(lamp, plant, otherLamp))).toEqual(["extra-e1", "extra-e2", "extra-e3"]);
+    expect(keys(sceneWith(plant, otherLamp))).toEqual(["extra-e2", "extra-e3"]);
   });
 
   it("o mesmo tipo duas vezes: duas chaves, cada um no seu lugar", () => {

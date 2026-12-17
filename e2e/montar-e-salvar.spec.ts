@@ -5,6 +5,8 @@ import {
   extraPicker,
   filledMarkerNames,
   partsList,
+  pieceCard,
+  pieceName,
   saveSetup,
   sceneRegion,
   setupPanel,
@@ -60,7 +62,8 @@ test.describe("montar um setup do zero", () => {
       options: { "Estilo do gabinete": "Frente de malha" },
     });
     expect(pcCase).toBe("Gabinete torre média preto com frente de malha");
-    const gpu = await addPiece(page, { card: "Placa de vídeo" });
+    // O PC novo já vem com a placa de vídeo de 2 ventoinhas, no grupo Interior.
+    const gpu = (await pieceName(pieceCard(page, "Placa de vídeo")).innerText()).trim();
 
     // O marcador abre o grupo e, junto, a lista dos extras.
     await sceneRegion(page).getByRole("button", { name: "Adicionar extra", exact: true }).click();
@@ -84,7 +87,7 @@ test.describe("montar um setup do zero", () => {
       sceneRegion(page).getByRole("button", { name: `Adicionar extra (Extras: ${plantName})`, exact: true }),
     ).toBeVisible();
     expect(mat).toBe("Desk mat de 90 × 40 cm preto");
-    expect(gpu).toMatch(/^Placa de vídeo preta com [23] ventoinhas$/);
+    expect(gpu).toBe("Placa de vídeo preta com 2 ventoinhas");
 
     await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
     await expect(save).toBeEnabled();

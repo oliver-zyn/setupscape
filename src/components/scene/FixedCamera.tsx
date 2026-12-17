@@ -17,7 +17,9 @@ import {
   type CameraPose,
   type CameraView,
 } from "./camera";
+import { NO_ORBIT, type InteriorOrbit } from "./interior-camera";
 import { prefersReducedMotion } from "./motion";
+import { useOrbitInput } from "./useOrbitInput";
 
 /**
  * Roda antes dos outros `useFrame`: o `LabelProjector` já projeta com a pose nova.
@@ -39,19 +41,33 @@ interface FixedCameraProps {
    * ele, no centro do canvas (link público).
    */
   frame?: StageFrame;
+  /**
+   * "Ver por dentro": a vista com o giro da pessoa (`useOrbitInput`), que
+   * recomeça do zero a cada entrada. `view` é a mesma vista sem giro: trocar
+   * de vista (entrar ou sair) desliza como sempre.
+   */
+  orbitView?: (orbit: InteriorOrbit) => CameraView;
 }
 
 /**
- * Câmera parada na vista dada, sem controles de órbita. Na troca de vista,
+ * Câmera parada na vista dada; só o "Ver por dentro" gira, e pouco
+ * (`orbitView`). Na troca de vista,
  * desliza até a nova em uma animação curta; quando um painel abre ou fecha,
  * recentraliza no tempo dele (`frame.motion`). Pede um quadro por vez
  * (`frameloop="demand"`); com menos movimento pedido pelo sistema, corta direto.
  */
-export function FixedCamera({ view, frame = FULL_STAGE }: FixedCameraProps) {
+export function FixedCamera({ view, frame = FULL_STAGE, orbitView }: FixedCameraProps) {
   const cameraRef = useRef<PerspectiveCameraImpl>(null);
   const invalidate = useThree((state) => state.invalidate);
   const lastPose = useRef<CameraPose | null>(null);
   const transition = useRef<Transition | null>(null);
+  const orbit = useRef<InteriorOrbit>(NO_ORBIT);
+  const orbiting = orbitView !== undefined;
+  useOrbitInput(orbiting, orbit);
+
+  useLayoutEffect(() => {
+    orbit.current = NO_ORBIT;
+  }, [orbiting]);
 
   useLayoutEffect(() => {
     transition.current = transitionFrom(lastPose.current, VIEW_TRANSITION);
@@ -74,7 +90,7 @@ export function FixedCamera({ view, frame = FULL_STAGE }: FixedCameraProps) {
     if (!camera) {
       return;
     }
-    let pose = poseInStage(view, size, frame.insets);
+    let pose = poseInStage(orbitView ? orbitView(orbit.current) : view, size, frame.insets);
     const running = transition.current;
     if (running) {
       const now = performance.now();
