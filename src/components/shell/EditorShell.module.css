@@ -1,6 +1,6 @@
 /*
- * O palco é a janela inteira; cabeçalho, aviso, painéis (ou a gaveta) e
- * rodapé ficam por cima, nas bordas. O canvas nunca muda de tamanho. O
+ * O palco é a janela inteira; cabeçalho, aviso e painéis (ou a gaveta)
+ * ficam por cima, nas bordas. O canvas nunca muda de tamanho. O
  * estado vem nos atributos (postos pelo servidor a partir do cookie), então a
  * primeira pintura já sai certa, sem JavaScript.
  *
@@ -98,16 +98,9 @@
   display: none;
 }
 
-.footer {
-  position: absolute;
-  bottom: 0;
-  z-index: var(--z-panels);
-  background: linear-gradient(transparent, var(--color-stage-fade) var(--space-s));
-}
-
 /*
- * Computador: os dois painéis presos às laterais, do cabeçalho à base, e o
- * rodapé entre eles. Escondidos, saem pela borda e, no fim da saída, deixam a
+ * Computador: os dois painéis presos às laterais, do cabeçalho à base.
+ * Escondidos, saem pela borda e, no fim da saída, deixam a
  * ordem de tabulação (`visibility` atrasada).
  */
 @media (width >= 900px) {
@@ -159,7 +152,7 @@
   /*
    * O seletor abre como coluna de vidro forte ao lado do painel de peças,
    * sobre o palco (não é modal: a cena continua à mostra). Com ele aberto, o
-   * rodapé, o aviso e as mensagens da cena se afastam dele, e a câmera
+   * aviso e as mensagens da cena se afastam dele, e a câmera
    * recentra o setup no palco que sobra, no passo da coluna (`--dur-base`).
    * Escondendo os painéis, ele sai junto.
    */
@@ -209,20 +202,11 @@
   .shell[data-panels="escondidos"] .right {
     transform: translateX(100%);
   }
-
-  .footer {
-    right: var(--stage-inset-right);
-    left: var(--stage-inset-left);
-    transition:
-      left var(--dur-panel) var(--panel-ease),
-      right var(--dur-panel) var(--panel-ease);
-  }
 }
 
 /*
  * Celular e tablet em pé: uma gaveta inferior com alça e abas. Recolhida,
- * mostra só `--drawer-peek`; aberta, `--drawer-open`. O rodapé vai junto,
- * logo acima dela. Uma aba à mostra por vez.
+ * mostra só `--drawer-peek`; aberta, `--drawer-open`. Uma aba à mostra por vez.
  */
 @media (width < 900px) {
   .shell {
@@ -289,14 +273,6 @@
   .shell[data-drawer="recolhida"] .picker {
     visibility: hidden;
     transition: visibility 0s linear var(--dur-panel);
-  }
-
-  .footer {
-    right: 0;
-    bottom: var(--drawer-open);
-    left: 0;
-    transform: translateY(var(--drawer-shift));
-    transition: transform var(--dur-panel) var(--panel-ease);
   }
 }
 

@@ -1,52 +1,61 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { WALL_SWATCHES } from "@/lib/panel/colors";
+import { CASE_SIZES, CHAIR_TYPES, DESKMAT_SIZES, EXTRA_TYPES, MONITOR_FORMATS, MONITOR_SIZES } from "@/lib/pieces/options";
 import {
   createEmptyScene,
   ModelIdSchema,
   NEW_SCENE_WALL_COLOR,
   parseScene,
   PC_RGB_FOLLOWS_ROOM,
-  ProductIdSchema,
+  SCENE_VERSION,
   SceneSchema,
   type PcRgb,
   type Scene,
   type SceneItem,
   type SlotId,
 } from "@/lib/scene/schema";
-import { SLOT_IDS } from "@/lib/scene/slots";
-
-const CASE_ID = "3f1c9a2e-7b4d-4e8a-9c1f-2a6b5d8e0f13";
+import { MAX_SCENE_ITEMS, SLOT_IDS } from "@/lib/scene/slots";
 
 function fullScene() {
   return {
-    versao: 1,
+    versao: 4,
     quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
     mesa: { modelo: "desk_120", cor: "#f1f1f1" },
     itens: [
       {
         slot: "pc",
-        produto_id: CASE_ID,
-        config: {
-          cpu: "cpu-ryzen-7",
-          gpu: "gpu_rtx",
-          ram: "ram-32gb",
-          armazenamento: ["ssd-1tb", "hdd-2tb"],
-          fonte: "fonte-750w",
-          cor: "#ffffff",
-        },
+        tamanho: "medio",
+        estilo: "vidro",
+        lateral: "vidro",
+        ventoinhas: 2,
+        cor: "#ffffff",
+        rgb: "#ff3d3d",
+        posicao: "chao",
+        placa_de_video: { ventoinhas: 3, cor: "#1e1f24" },
       },
-      { slot: "monitor", produto_id: "monitor-27-144", quantidade: 2 },
-      { slot: "teclado", produto_id: "teclado-60", cor: "#1e1f24" },
-      { slot: "mouse", produto_id: "mouse-basico" },
-      { slot: "cadeira", produto_id: "cadeira-gamer-1", cor: "#111111" },
-      { slot: "extra", produto_id: "planta-pequena" },
-      { slot: "extra", produto_id: "luminaria" },
-      { slot: "extra", produto_id: "headset" },
+      { slot: "monitor", formato: "ultrawide_curvo", tamanho: 34, orientacao: "paisagem", cor: "#1e1f24" },
+      { slot: "monitor", formato: "plano", tamanho: 24, orientacao: "retrato", suporte: "braco" },
+      { slot: "teclado", formato: "65", cor: "#1e1f24", apoio_pulso: { cor: "#c9a47c" } },
+      { slot: "mouse", cor: "#ffffff" },
+      { slot: "tapete", tamanho: "90x40", cor: "#111111", desenho: "geometrico" },
+      { slot: "cadeira", tipo: "ergonomica", cor: "#111111" },
+      { slot: "extra", tipo: "planta", variante: "cacto" },
+      { slot: "extra", tipo: "luminaria", superficie: "mesa" },
+      { slot: "extra", tipo: "headset" },
     ],
   };
 }
+
+/** Um item válido de cada slot, só com os campos obrigatórios. */
+const MINIMAL_ITEMS: Readonly<Record<SlotId, Record<string, unknown>>> = {
+  pc: { slot: "pc", tamanho: "medio" },
+  monitor: { slot: "monitor", formato: "plano", tamanho: 27 },
+  teclado: { slot: "teclado", formato: "full" },
+  mouse: { slot: "mouse" },
+  tapete: { slot: "tapete", tamanho: "90x40" },
+  cadeira: { slot: "cadeira", tipo: "gamer" },
+  extra: { slot: "extra", tipo: "planta" },
+};
 
 function withItems(itens: unknown[]) {
   return { ...fullScene(), itens };
@@ -69,32 +78,28 @@ function expectScene(input: unknown): Scene {
 }
 
 describe("parseScene", () => {
-  it("aceita uma cena completa com todos os slots", () => {
+  it("aceita uma cena completa com todos os slots e devolve igual", () => {
     const input = fullScene();
     const scene = expectScene(input);
-    expect(scene.versao).toBe(3);
-    const others = (itens: readonly { slot: string }[]) => itens.filter((item) => item.slot !== "monitor");
-    expect(others(scene.itens)).toEqual(others(input.itens));
-    expect(scene.itens.filter((item) => item.slot === "monitor")).toEqual([
-      { slot: "monitor", produto_id: "monitor-27-144", orientacao: "paisagem" },
-      { slot: "monitor", produto_id: "monitor-27-144", orientacao: "paisagem" },
-    ]);
+    expect(scene.versao).toBe(SCENE_VERSION);
+    expect(scene).toEqual(input);
   });
 
-  it("aceita a própria saída de novo sem mudanças", () => {
+  it("aceita a própria saída de novo sem mudanças, indo e voltando pelo JSON", () => {
     const scene = expectScene(fullScene());
     expect(expectScene(scene)).toEqual(scene);
+    expect(SceneSchema.parse(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
   });
 
   it("aceita um item mínimo em cada slot", () => {
     for (const slot of SLOT_IDS) {
-      expectScene(withItems([{ slot, produto_id: "peca-1" }]));
+      expectScene(withItems([MINIMAL_ITEMS[slot]]));
     }
   });
 
   it("aceita cena sem itens e preenche os modelos padrão", () => {
     const scene = expectScene({
-      versao: 1,
+      versao: 4,
       quarto: { cor_parede: "#2b2d42" },
       mesa: { cor: "#f1f1f1" },
       itens: [],
@@ -104,22 +109,33 @@ describe("parseScene", () => {
     expect(scene.itens).toEqual([]);
   });
 
-  it("na versão 1, monitor sem quantidade vira um em paisagem; pc ganha config vazio", () => {
-    const scene = expectScene(
-      withItems([
-        { slot: "pc", produto_id: "gabinete" },
-        { slot: "monitor", produto_id: "monitor" },
-      ]),
-    );
+  it("o monitor sem orientação fica em paisagem; os outros campos opcionais não são escritos", () => {
+    const scene = expectScene(withItems([MINIMAL_ITEMS.pc, MINIMAL_ITEMS.monitor, MINIMAL_ITEMS.extra]));
     expect(scene.itens).toEqual([
-      { slot: "pc", produto_id: "gabinete", config: {} },
-      { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" },
+      { slot: "pc", tamanho: "medio" },
+      { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
+      { slot: "extra", tipo: "planta" },
     ]);
   });
 
-  it("rejeita versão que não é 1, 2 nem 3", () => {
-    expect(expectError({ ...fullScene(), versao: 4 })).toMatch(/^versao: /);
-    expect(expectError({ ...fullScene(), versao: "1" })).toMatch(/^versao: /);
+  it.each([1, 2, 3, 5, "4", null])("recusa a versão %j: só a 4 abre", (versao) => {
+    expect(expectError({ ...fullScene(), versao })).toBe(
+      "versao: versão da cena inválida: este site só abre a versão 4",
+    );
+  });
+
+  it("recusa a cena da versão 3, com peças do catálogo, sem migrar", () => {
+    const v3 = {
+      versao: 3,
+      quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
+      mesa: { modelo: "desk_120", cor: "#f1f1f1" },
+      itens: [
+        { slot: "pc", produto_id: "gabinete", config: { gpu: "gpu-rtx" } },
+        { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" },
+      ],
+    };
+    expect(expectError(v3)).toMatch(/^versao: versão da cena inválida/);
+    expect(expectError({ ...v3, versao: 4 })).toContain('itens[0]: chaves desconhecidas: "produto_id", "config"');
   });
 
   it("rejeita entrada que não é objeto", () => {
@@ -143,55 +159,27 @@ describe("parseScene", () => {
       quarto: { modelo: "room_basic", cor_parede: "#2B2D42" },
       mesa: { modelo: "desk_120", cor: "#F1f1F1" },
       itens: [
-        { slot: "pc", produto_id: "gabinete", config: { cor: "#ABCDEF" } },
-        { slot: "cadeira", produto_id: "cadeira", cor: "#AA00FF" },
+        { slot: "pc", tamanho: "mini", cor: "#ABCDEF", placa_de_video: { ventoinhas: 2, cor: "#FF0000" } },
+        { slot: "cadeira", tipo: "gamer", cor: "#AA00FF" },
       ],
     });
     expect(scene.quarto.cor_parede).toBe("#2b2d42");
     expect(scene.mesa.cor).toBe("#f1f1f1");
     expect(scene.itens).toEqual([
-      { slot: "pc", produto_id: "gabinete", config: { cor: "#abcdef" } },
-      { slot: "cadeira", produto_id: "cadeira", cor: "#aa00ff" },
+      { slot: "pc", tamanho: "mini", cor: "#abcdef", placa_de_video: { ventoinhas: 2, cor: "#ff0000" } },
+      { slot: "cadeira", tipo: "gamer", cor: "#aa00ff" },
     ]);
   });
 
   it("rejeita dois itens no mesmo slot", () => {
     const error = expectError(
-      withItems([
-        { slot: "pc", produto_id: "gabinete-a" },
-        { slot: "mouse", produto_id: "mouse" },
-        { slot: "pc", produto_id: "gabinete-b" },
-      ]),
+      withItems([MINIMAL_ITEMS.pc, MINIMAL_ITEMS.mouse, { slot: "pc", tamanho: "grande" }]),
     );
     expect(error).toBe('itens[2].slot: o slot "pc" aceita no máximo 1 item');
   });
 
-  it("aceita três extras e rejeita o quarto", () => {
-    const extras = ["a", "b", "c", "d"].map((id) => ({
-      slot: "extra",
-      produto_id: `extra-${id}`,
-    }));
-    expectScene(withItems(extras.slice(0, 3)));
-    expect(expectError(withItems(extras))).toBe(
-      'itens[3].slot: o slot "extra" aceita no máximo 3 itens',
-    );
-  });
-
-  it.each([0, 3, 1.5, -1, "2"])(
-    "rejeita quantidade de monitor %j",
-    (quantidade) => {
-      expect(
-        expectError(
-          withItems([{ slot: "monitor", produto_id: "monitor", quantidade }]),
-        ),
-      ).toMatch(/^itens\[0\]\.quantidade: /);
-    },
-  );
-
   it("rejeita slot desconhecido", () => {
-    expect(
-      expectError(withItems([{ slot: "headset", produto_id: "headset" }])),
-    ).toBe(
+    expect(expectError(withItems([{ slot: "headset" }]))).toBe(
       "itens[0].slot: slot inválido: use um de pc, monitor, teclado, mouse, tapete, cadeira, extra",
     );
   });
@@ -204,47 +192,10 @@ describe("parseScene", () => {
         quarto: { modelo: "room_basic", cor_parede: "#2b2d42", luz: 1 },
       }),
     ).toMatch(/^quarto: .*"luz"/);
+    expect(expectError(withItems([{ slot: "mouse", preco: 10 }]))).toMatch(/^itens\[0\]: .*"preco"/);
     expect(
-      expectError(
-        withItems([{ slot: "mouse", produto_id: "mouse", preco: 10 }]),
-      ),
-    ).toMatch(/^itens\[0\]: .*"preco"/);
-    expect(
-      expectError(
-        withItems([{ slot: "monitor", produto_id: "monitor", cor: "#000000" }]),
-      ),
-    ).toMatch(/^itens\[0\]: .*"cor"/);
-    expect(
-      expectError(
-        withItems([
-          { slot: "pc", produto_id: "gabinete", config: { ram_gb: 32 } },
-        ]),
-      ),
-    ).toMatch(/^itens\[0\]\.config: .*"ram_gb"/);
-  });
-
-  it.each([
-    "../x",
-    "a b",
-    "",
-    " peca",
-    "<script>",
-    "Peca-1",
-    "-peca",
-    "_peca",
-    "peca/1",
-    "peca\n",
-    "a".repeat(65),
-  ])("rejeita o id de produto %j", (produto_id) => {
-    expect(expectError(withItems([{ slot: "mouse", produto_id }]))).toBe(
-      "itens[0].produto_id: id de produto inválido: use até 64 letras minúsculas, números, _ ou -",
-    );
-  });
-
-  it("aceita UUID minúsculo e slug como id de produto", () => {
-    expectScene(withItems([{ slot: "mouse", produto_id: CASE_ID }]));
-    expectScene(withItems([{ slot: "mouse", produto_id: "mouse_basico-2" }]));
-    expectScene(withItems([{ slot: "mouse", produto_id: "a".repeat(64) }]));
+      expectError(withItems([{ slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 2, vram: 8 } }])),
+    ).toMatch(/^itens\[0\]\.placa_de_video: .*"vram"/);
   });
 
   it.each(["Room_Basic", "room-basic", "../room", "", "a".repeat(65)])(
@@ -258,38 +209,16 @@ describe("parseScene", () => {
     },
   );
 
-  it.each([
-    ["cpu numérico", { cpu: 123 }, /^itens\[0\]\.config\.cpu: /],
-    ["gpu com id malicioso", { gpu: "../gpu" }, /^itens\[0\]\.config\.gpu: /],
-    ["armazenamento como texto", { armazenamento: "ssd" }, /^itens\[0\]\.config\.armazenamento: /],
-    [
-      "armazenamento com id inválido",
-      { armazenamento: ["ssd", "SSD 2"] },
-      /^itens\[0\]\.config\.armazenamento\[1\]: /,
-    ],
-    [
-      "mais de 4 armazenamentos",
-      { armazenamento: ["a", "b", "c", "d", "e"] },
-      /^itens\[0\]\.config\.armazenamento: /,
-    ],
-    ["cor inválida", { cor: "branco" }, /^itens\[0\]\.config\.cor: /],
-    ["config como lista", [], /^itens\[0\]\.config: /],
-  ])("rejeita config do pc com %s", (_caso, config, path) => {
-    expect(
-      expectError(withItems([{ slot: "pc", produto_id: "gabinete", config }])),
-    ).toMatch(path);
-  });
-
   it("junta vários erros em uma mensagem e resume o excesso", () => {
     const error = expectError({
-      versao: 4,
+      versao: 3,
       quarto: { modelo: "room_basic", cor_parede: "x" },
       mesa: { modelo: "desk_120", cor: "y" },
       itens: [
-        { slot: "teclado", produto_id: "A" },
-        { slot: "mouse", produto_id: "B" },
-        { slot: "cadeira", produto_id: "C" },
-        { slot: "extra", produto_id: "D" },
+        { slot: "teclado", formato: "40" },
+        { slot: "mouse", cor: "z" },
+        { slot: "cadeira", tipo: "sofa" },
+        { slot: "extra", tipo: "caneca" },
       ],
     });
     const parts = error.split("; ");
@@ -341,7 +270,7 @@ describe("parseScene: casos de borda", () => {
     expect(expectError({ ...fullScene(), itens: {} })).toMatch(/^itens: /);
   });
 
-  it("rejeita cor inválida na parede e nos itens com cor", () => {
+  it("rejeita cor inválida na parede e em todos os itens com cor", () => {
     expect(
       expectError({
         ...fullScene(),
@@ -350,32 +279,19 @@ describe("parseScene: casos de borda", () => {
     ).toBe(
       "quarto.cor_parede: cor inválida: use hexadecimal no formato #rrggbb",
     );
-    for (const slot of ["teclado", "mouse", "cadeira", "extra"]) {
-      expect(
-        expectError(withItems([{ slot, produto_id: "peca", cor: "#fff" }])),
-      ).toBe("itens[0].cor: cor inválida: use hexadecimal no formato #rrggbb");
+    for (const slot of SLOT_IDS) {
+      expect(expectError(withItems([{ ...MINIMAL_ITEMS[slot], cor: "#fff" }]))).toBe(
+        "itens[0].cor: cor inválida: use hexadecimal no formato #rrggbb",
+      );
     }
   });
 
-  it("aceita cor em todos os slots com cor e normaliza", () => {
-    for (const slot of ["teclado", "mouse", "cadeira", "extra"]) {
-      const scene = expectScene(
-        withItems([{ slot, produto_id: "peca", cor: "#ABC123" }]),
-      );
-      expect(scene.itens[0]).toEqual({ slot, produto_id: "peca", cor: "#abc123" });
+  it("aceita cor em todos os slots e normaliza", () => {
+    for (const slot of SLOT_IDS) {
+      const scene = expectScene(withItems([{ ...MINIMAL_ITEMS[slot], cor: "#ABC123" }]));
+      expect(scene.itens[0]).toMatchObject({ slot, cor: "#abc123" });
     }
   });
-
-  it.each(["../desk", "Desk_120", "desk-120", "desk 120", ""])(
-    "rejeita o id de modelo da mesa %j",
-    (modelo) => {
-      expect(
-        expectError({ ...fullScene(), mesa: { modelo, cor: "#000000" } }),
-      ).toBe(
-        "mesa.modelo: id de modelo inválido: use até 64 letras minúsculas, números ou _",
-      );
-    },
-  );
 
   it("mantém modelos informados em vez dos padrões", () => {
     const scene = expectScene({
@@ -387,28 +303,15 @@ describe("parseScene: casos de borda", () => {
     expect(scene.mesa.modelo).toBe("desk_l_160");
   });
 
-  it.each([
-    ["mesa", { ...fullScene(), mesa: { modelo: "desk_120", cor: "#000000", altura: 75 } }, /^mesa: .*"altura"/],
-    ["item pc com cor fora do config", withItems([{ slot: "pc", produto_id: "gabinete", cor: "#000000" }]), /^itens\[0\]: .*"cor"/],
-    ["item pc com quantidade", withItems([{ slot: "pc", produto_id: "gabinete", quantidade: 2 }]), /^itens\[0\]: .*"quantidade"/],
-    ["extra com quantidade", withItems([{ slot: "extra", produto_id: "planta", quantidade: 2 }]), /^itens\[0\]: .*"quantidade"/],
-    ["teclado com config", withItems([{ slot: "teclado", produto_id: "teclado", config: {} }]), /^itens\[0\]: .*"config"/],
-    ["monitor com config", withItems([{ slot: "monitor", produto_id: "monitor", config: {} }]), /^itens\[0\]: .*"config"/],
-  ])("rejeita chave desconhecida em %s", (_caso, input, message) => {
-    expect(expectError(input)).toMatch(message);
-  });
-
   it("rejeita chaves de protótipo vindas de JSON sem poluir objetos", () => {
     const topLevel = JSON.parse(
       `{"__proto__":{"polluted":true},${JSON.stringify(fullScene()).slice(1)}`,
     ) as unknown;
     expect(expectError(topLevel)).toMatch(/"__proto__"/);
-
-    const config = JSON.parse('{"__proto__":{"polluted":true}}') as unknown;
+    const gpu = JSON.parse('{"ventoinhas":2,"__proto__":{"polluted":true}}') as unknown;
     expect(
-      expectError(withItems([{ slot: "pc", produto_id: "gabinete", config }])),
-    ).toMatch(/^itens\[0\]\.config: .*"__proto__"/);
-
+      expectError(withItems([{ slot: "pc", tamanho: "medio", placa_de_video: gpu }])),
+    ).toMatch(/^itens\[0\]\.placa_de_video: .*"__proto__"/);
     expect(
       expectError({ ...fullScene(), constructor: { prototype: {} } }),
     ).toMatch(/"constructor"/);
@@ -418,125 +321,65 @@ describe("parseScene: casos de borda", () => {
   it.each(["PC", "__proto__", "constructor", "", null, 1])(
     "rejeita o slot %j",
     (slot) => {
-      expect(expectError(withItems([{ slot, produto_id: "peca" }]))).toBe(
+      expect(expectError(withItems([{ slot }]))).toBe(
         "itens[0].slot: slot inválido: use um de pc, monitor, teclado, mouse, tapete, cadeira, extra",
       );
     },
   );
 
   it("rejeita item sem slot, item nulo e item que não é objeto", () => {
-    expect(expectError(withItems([{ produto_id: "peca" }]))).toMatch(
+    expect(expectError(withItems([{ cor: "#000000" }]))).toMatch(
       /^itens\[0\]\.slot: slot inválido/,
     );
     expect(expectError(withItems([null]))).toMatch(/^itens\[0\]: /);
     expect(expectError(withItems(["mouse"]))).toMatch(/^itens\[0\]: /);
   });
 
-  it.each([
-    ["ausente", {}],
-    ["numérico", { produto_id: 123 }],
-    ["nulo", { produto_id: null }],
-  ])("rejeita produto_id %s", (_caso, extra) => {
-    expect(expectError(withItems([{ slot: "mouse", ...extra }]))).toMatch(
-      /^itens\[0\]\.produto_id: /,
-    );
-  });
-
-  it.each(["teclado", "mouse", "cadeira", "monitor"])(
+  it.each(["teclado", "mouse", "tapete", "cadeira", "pc"] as const)(
     "rejeita dois itens no slot %s",
     (slot) => {
-      expect(
-        expectError(
-          withItems([
-            { slot, produto_id: "peca-a" },
-            { slot, produto_id: "peca-b" },
-          ]),
-        ),
-      ).toBe(`itens[1].slot: o slot "${slot}" aceita no máximo 1 item`);
+      expect(expectError(withItems([MINIMAL_ITEMS[slot], MINIMAL_ITEMS[slot]]))).toBe(
+        `itens[1].slot: o slot "${slot}" aceita no máximo 1 item`,
+      );
     },
   );
 
+  it("aceita dois monitores e recusa o terceiro", () => {
+    expectScene(withItems([MINIMAL_ITEMS.monitor, MINIMAL_ITEMS.monitor]));
+    expect(
+      expectError(withItems([MINIMAL_ITEMS.monitor, MINIMAL_ITEMS.monitor, MINIMAL_ITEMS.monitor])),
+    ).toBe('itens[2].slot: o slot "monitor" aceita no máximo 2 itens');
+  });
+
   it("relata o excesso de um slot uma vez só", () => {
-    const extras = ["a", "b", "c", "d", "e", "f"].map((id) => ({
-      slot: "extra",
-      produto_id: `extra-${id}`,
-    }));
+    const extras = Array.from({ length: 18 }, () => MINIMAL_ITEMS.extra);
     expect(expectError(withItems(extras))).toBe(
-      'itens[3].slot: o slot "extra" aceita no máximo 3 itens',
+      'itens[16].slot: o slot "extra" aceita no máximo 16 itens',
     );
   });
 
   it("conta o limite de cada slot separadamente", () => {
     const scene = expectScene(
       withItems([
-        { slot: "extra", produto_id: "extra-a" },
-        { slot: "pc", produto_id: "gabinete" },
-        { slot: "extra", produto_id: "extra-b" },
-        { slot: "monitor", produto_id: "monitor", quantidade: 2 },
-        { slot: "extra", produto_id: "extra-c" },
+        MINIMAL_ITEMS.extra,
+        MINIMAL_ITEMS.pc,
+        MINIMAL_ITEMS.extra,
+        MINIMAL_ITEMS.monitor,
+        MINIMAL_ITEMS.monitor,
+        MINIMAL_ITEMS.extra,
       ]),
     );
     expect(scene.itens).toHaveLength(6);
   });
 
-  it.each([1, 2])("aceita monitor com quantidade %j", (quantidade) => {
-    const scene = expectScene(
-      withItems([{ slot: "monitor", produto_id: "monitor", quantidade }]),
-    );
-    expect(scene.itens).toEqual(
-      Array.from({ length: quantidade }, () => ({
-        slot: "monitor",
-        produto_id: "monitor",
-        orientacao: "paisagem",
-      })),
-    );
-  });
-
-  it.each([
-    ["nula", null],
-    ["NaN", Number.NaN],
-    ["infinita", Number.POSITIVE_INFINITY],
-  ])("rejeita quantidade de monitor %s", (_caso, quantidade) => {
-    expect(
-      expectError(
-        withItems([{ slot: "monitor", produto_id: "monitor", quantidade }]),
-      ),
-    ).toMatch(/^itens\[0\]\.quantidade: /);
-  });
-
-  it("aceita armazenamento com 0 e com 4 ids", () => {
-    for (const armazenamento of [[], ["a", "b", "c", "d"]]) {
-      const scene = expectScene(
-        withItems([
-          { slot: "pc", produto_id: "gabinete", config: { armazenamento } },
-        ]),
-      );
-      expect(scene.itens[0]).toEqual({
-        slot: "pc",
-        produto_id: "gabinete",
-        config: { armazenamento },
-      });
-    }
-  });
-
-  it("não acrescenta campos ausentes ao config parcial do pc", () => {
-    const scene = expectScene(
-      withItems([
-        { slot: "pc", produto_id: "gabinete", config: { cpu: "cpu-ryzen-5" } },
-      ]),
-    );
-    const [pc] = scene.itens;
-    expect(pc?.slot === "pc" && Object.keys(pc.config)).toEqual(["cpu"]);
-  });
-
   it("não altera a entrada ao preencher padrões", () => {
     const input = {
-      versao: 1,
+      versao: 4,
       quarto: { cor_parede: "#2B2D42" },
       mesa: { cor: "#F1F1F1" },
       itens: [
-        { slot: "pc", produto_id: "gabinete" },
-        { slot: "monitor", produto_id: "monitor" },
+        { slot: "pc", tamanho: "medio", cor: "#ABCDEF" },
+        { slot: "monitor", formato: "plano", tamanho: 27 },
       ],
     };
     const snapshot = structuredClone(input);
@@ -545,14 +388,184 @@ describe("parseScene: casos de borda", () => {
   });
 });
 
-describe("parseScene: limites de tamanho", () => {
-  function elevenExtras() {
-    return Array.from({ length: 11 }, (_, index) => ({
-      slot: "extra",
-      produto_id: `extra-${index}`,
-    }));
-  }
+describe("parseScene: opções do gabinete e da placa de vídeo", () => {
+  const pc = (fields: Record<string, unknown>) => withItems([{ slot: "pc", tamanho: "medio", ...fields }]);
 
+  it.each(CASE_SIZES)("aceita o tamanho %s sem estilo", (tamanho) => {
+    expect(expectScene(withItems([{ slot: "pc", tamanho }])).itens[0]).toEqual({ slot: "pc", tamanho });
+  });
+
+  it.each(["classico", "malha", "madeira", "vidro", "panoramico"])("aceita o estilo %s na torre média", (estilo) => {
+    expectScene(pc({ estilo }));
+  });
+
+  it("o estilo só existe na torre média", () => {
+    expect(expectError(withItems([{ slot: "pc", tamanho: "grande", estilo: "vidro" }]))).toBe(
+      "itens[0].estilo: o estilo só existe na torre média",
+    );
+  });
+
+  it("recusa tamanho e estilo desconhecidos em pt-BR", () => {
+    expect(expectError(withItems([{ slot: "pc", tamanho: "enorme" }]))).toBe(
+      "itens[0].tamanho: tamanho do gabinete inválido: use compacto, mini, medio ou grande",
+    );
+    expect(expectError(withItems([{ slot: "pc" }]))).toMatch(/^itens\[0\]\.tamanho: /);
+    expect(expectError(pc({ estilo: "rgb" }))).toBe(
+      "itens[0].estilo: estilo do gabinete inválido: use classico, malha, madeira, vidro ou panoramico",
+    );
+  });
+
+  it("a lateral é de vidro ou fechada; o panorâmico só tem a de vidro", () => {
+    expectScene(pc({ lateral: "fechada" }));
+    expectScene(pc({ estilo: "panoramico", lateral: "vidro" }));
+    expect(expectError(pc({ estilo: "panoramico", lateral: "fechada" }))).toBe(
+      "itens[0].lateral: o panorâmico só tem a lateral de vidro",
+    );
+    expect(expectError(pc({ lateral: "aberta" }))).toBe(
+      "itens[0].lateral: lateral do gabinete inválida: use vidro ou fechada",
+    );
+  });
+
+  it("as ventoinhas da frente só existem nos gabinetes que as mostram", () => {
+    for (const ventoinhas of [0, 1, 2, 3]) {
+      expectScene(pc({ estilo: "vidro", ventoinhas }));
+    }
+    expectScene(withItems([{ slot: "pc", tamanho: "grande", ventoinhas: 0 }]));
+    expect(expectError(pc({ ventoinhas: 2 }))).toBe(
+      "itens[0].ventoinhas: este gabinete não tem ventoinhas à mostra",
+    );
+    expect(expectError(pc({ estilo: "vidro", ventoinhas: 4 }))).toBe(
+      "itens[0].ventoinhas: ventoinhas do gabinete inválidas: use 0, 1, 2 ou 3",
+    );
+  });
+
+  it("a placa de vídeo tem 2 ou 3 ventoinhas e a cor é opcional", () => {
+    expect(expectScene(pc({ placa_de_video: { ventoinhas: 2 } })).itens[0]).toEqual({
+      slot: "pc",
+      tamanho: "medio",
+      placa_de_video: { ventoinhas: 2 },
+    });
+    expect(expectError(pc({ placa_de_video: { ventoinhas: 1 } }))).toBe(
+      "itens[0].placa_de_video.ventoinhas: ventoinhas da placa de vídeo inválidas: use 2 ou 3",
+    );
+    expect(expectError(pc({ placa_de_video: {} }))).toMatch(/^itens\[0\]\.placa_de_video\.ventoinhas: /);
+    expect(expectError(pc({ placa_de_video: { ventoinhas: 3, cor: "preta" } }))).toBe(
+      "itens[0].placa_de_video.cor: cor inválida: use hexadecimal no formato #rrggbb",
+    );
+  });
+
+  it("CPU, memória, armazenamento e fonte saíram da cena", () => {
+    for (const key of ["cpu", "ram", "armazenamento", "fonte", "config"]) {
+      expect(expectError(pc({ [key]: "x" }))).toBe(`itens[0]: chave desconhecida: "${key}"`);
+    }
+  });
+});
+
+describe("parseScene: opções do monitor", () => {
+  const monitor = (fields: Record<string, unknown>) => withItems([{ slot: "monitor", ...fields }]);
+
+  it("aceita cada formato com cada tamanho dele", () => {
+    for (const formato of MONITOR_FORMATS) {
+      for (const tamanho of MONITOR_SIZES[formato]) {
+        expectScene(monitor({ formato, tamanho }));
+      }
+    }
+  });
+
+  it("recusa o tamanho que o formato não tem, em pt-BR", () => {
+    expect(expectError(monitor({ formato: "plano", tamanho: 34 }))).toBe(
+      "itens[0].tamanho: tamanho do monitor plano inválido: use 24, 27 ou 32 polegadas",
+    );
+    expect(expectError(monitor({ formato: "superwide_curvo", tamanho: 34 }))).toBe(
+      "itens[0].tamanho: tamanho do monitor superwide_curvo inválido: use 49 polegadas",
+    );
+  });
+
+  it.each(["27", null, Number.NaN, Number.POSITIVE_INFINITY])("recusa o tamanho %j", (tamanho) => {
+    expect(expectError(monitor({ formato: "plano", tamanho }))).toMatch(/^itens\[0\]\.tamanho: /);
+  });
+
+  it("recusa formato desconhecido e monitor sem formato", () => {
+    expect(expectError(monitor({ formato: "vertical", tamanho: 27 }))).toBe(
+      "itens[0].formato: formato do monitor inválido: use plano, curvo, ultrawide_plano, ultrawide_curvo ou superwide_curvo",
+    );
+    expect(expectError(monitor({ tamanho: 27 }))).toMatch(/^itens\[0\]\.formato: /);
+  });
+
+  it("só o monitor plano fica em retrato", () => {
+    expectScene(monitor({ formato: "plano", tamanho: 24, orientacao: "retrato" }));
+    expect(expectError(monitor({ formato: "curvo", tamanho: 27, orientacao: "retrato" }))).toBe(
+      "itens[0].orientacao: só o monitor plano fica em retrato",
+    );
+  });
+});
+
+describe("parseScene: teclado, tapete, cadeira e extras", () => {
+  it.each(["60", "65", "75", "tkl", "96", "full"])("aceita o teclado %s", (formato) => {
+    expectScene(withItems([{ slot: "teclado", formato }]));
+  });
+
+  it("recusa teclado sem formato ou com formato desconhecido", () => {
+    expect(expectError(withItems([{ slot: "teclado" }]))).toMatch(/^itens\[0\]\.formato: /);
+    expect(expectError(withItems([{ slot: "teclado", formato: "40" }]))).toBe(
+      "itens[0].formato: formato inválido: use 60, 65, 75, tkl, 96, full",
+    );
+  });
+
+  it("o apoio de pulso é opcional, com a cor dele", () => {
+    const scene = expectScene(withItems([{ slot: "teclado", formato: "75", apoio_pulso: { cor: "#C9A47C" } }]));
+    expect(scene.itens[0]).toEqual({ slot: "teclado", formato: "75", apoio_pulso: { cor: "#c9a47c" } });
+    expectScene(withItems([{ slot: "teclado", formato: "75", apoio_pulso: {} }]));
+    expect(expectError(withItems([{ slot: "teclado", formato: "75", apoio_pulso: { largura: 1 } }]))).toBe(
+      'itens[0].apoio_pulso: chave desconhecida: "largura"',
+    );
+  });
+
+  it.each(DESKMAT_SIZES)("aceita o tapete de %s", (tamanho) => {
+    expectScene(withItems([{ slot: "tapete", tamanho }]));
+  });
+
+  it("recusa tapete de tamanho desconhecido e desenho desconhecido", () => {
+    expect(expectError(withItems([{ slot: "tapete", tamanho: "30x30" }]))).toBe(
+      "itens[0].tamanho: tamanho do tapete inválido: use 25x21, 80x30, 90x40 ou 120x60",
+    );
+    expect(expectError(withItems([{ slot: "tapete", tamanho: "90x40", desenho: "xadrez" }]))).toBe(
+      "itens[0].desenho: desenho do tapete inválido: use liso, lua_estrelas ou geometrico",
+    );
+  });
+
+  it.each(CHAIR_TYPES)("aceita a cadeira %s", (tipo) => {
+    expectScene(withItems([{ slot: "cadeira", tipo }]));
+  });
+
+  it("recusa cadeira de tipo desconhecido", () => {
+    expect(expectError(withItems([{ slot: "cadeira", tipo: "sofa" }]))).toBe(
+      "itens[0].tipo: tipo de cadeira inválido: use gamer ou ergonomica",
+    );
+  });
+
+  it("aceita cada tipo de extra, repetido", () => {
+    const scene = expectScene(
+      withItems([...EXTRA_TYPES.map((tipo) => ({ slot: "extra", tipo })), { slot: "extra", tipo: "planta" }]),
+    );
+    expect(scene.itens).toHaveLength(EXTRA_TYPES.length + 1);
+  });
+
+  it("a variante só existe nos tipos que têm, e só as do tipo", () => {
+    expectScene(withItems([{ slot: "extra", tipo: "poster", variante: "a2" }]));
+    expect(expectError(withItems([{ slot: "extra", tipo: "poster", variante: "a0" }]))).toBe(
+      "itens[0].variante: variante inválida: use a3, a4, 25x36, 36x50 ou a2",
+    );
+    expect(expectError(withItems([{ slot: "extra", tipo: "webcam", variante: "padrao" }]))).toBe(
+      'itens[0].variante: o extra "webcam" não tem variante',
+    );
+    expect(expectError(withItems([{ slot: "extra", tipo: "caneca" }]))).toMatch(
+      /^itens\[0\]\.tipo: tipo de extra inválido: use headset, luminaria/,
+    );
+  });
+});
+
+describe("parseScene: limites de tamanho", () => {
   it("mostra no máximo 3 chaves desconhecidas", () => {
     const input: Record<string, unknown> = fullScene();
     for (let index = 0; index < 20_000; index += 1) {
@@ -590,11 +603,7 @@ describe("parseScene: limites de tamanho", () => {
       ...longKeys("raiz"),
       quarto: { modelo: "room_basic", cor_parede: "#000000", ...longKeys("q") },
       mesa: { modelo: "desk_120", cor: "#000000", ...longKeys("m") },
-      itens: ["a", "b", "c"].map((id) => ({
-        slot: "extra",
-        produto_id: `extra-${id}`,
-        ...longKeys(id),
-      })),
+      itens: ["a", "b", "c"].map((id) => ({ slot: "extra", tipo: "planta", ...longKeys(id) })),
     });
     const parts = error.split("; ");
     expect(parts).toHaveLength(6);
@@ -605,45 +614,32 @@ describe("parseScene: limites de tamanho", () => {
     expect(error.length).toBeLessThanOrEqual(1000);
   });
 
-  it("recusa mais de 10 itens antes de validar cada um", () => {
-    expect(expectError(withItems(elevenExtras()))).toBe(
-      "itens: a cena aceita no máximo 10 itens",
-    );
+  it(`recusa mais de ${MAX_SCENE_ITEMS} itens antes de validar cada um`, () => {
     const hugeList = Array.from({ length: 100_000 }, () => "lixo");
-    expect(expectError(withItems(hugeList))).toBe(
-      "itens: a cena aceita no máximo 10 itens",
+    expect(expectError(withItems(hugeList))).toBe(`itens: a cena aceita no máximo ${MAX_SCENE_ITEMS} itens`);
+    expect(expectError(withItems(hugeList.slice(0, MAX_SCENE_ITEMS + 1)))).toBe(
+      `itens: a cena aceita no máximo ${MAX_SCENE_ITEMS} itens`,
     );
   });
 
-  it("na versão 3, recusa mais de 23 itens antes de validar cada um", () => {
-    const v3 = (itens: unknown[]) => ({ ...withItems(itens), versao: 3 });
-    const hugeList = Array.from({ length: 100_000 }, () => "lixo");
-    expect(expectError(v3(hugeList))).toBe("itens: a cena aceita no máximo 23 itens");
-    expect(expectError(v3(hugeList.slice(0, 24)))).toBe("itens: a cena aceita no máximo 23 itens");
-  });
-
-  it("o schema também limita a lista a 23 itens", () => {
-    const items = Array.from({ length: 24 }, (_, index) => ({ slot: "extra", produto_id: `extra-${index}` }));
-    const result = SceneSchema.safeParse({ ...withItems(items), versao: 3 });
+  it(`o schema também limita a lista a ${MAX_SCENE_ITEMS} itens`, () => {
+    const items = Array.from({ length: MAX_SCENE_ITEMS + 1 }, () => MINIMAL_ITEMS.extra);
+    const result = SceneSchema.safeParse(withItems(items));
     expect(result.error?.issues[0]).toMatchObject({
       path: ["itens"],
-      message: "a cena aceita no máximo 23 itens",
+      message: `a cena aceita no máximo ${MAX_SCENE_ITEMS} itens`,
     });
   });
 
-  it("explica a quantidade de monitor aceita", () => {
-    expect(
-      expectError(
-        withItems([{ slot: "monitor", produto_id: "monitor", quantidade: 3 }]),
-      ),
-    ).toBe("itens[0].quantidade: quantidade inválida: use 1 ou 2");
+  it("corta a variante longa antes de comparar", () => {
+    expect(expectError(withItems([{ slot: "extra", tipo: "poster", variante: "x".repeat(21) }]))).toMatch(
+      /^itens\[0\]\.variante: /,
+    );
   });
 });
 
 describe("schemas de id exportados", () => {
-  it("validam id de produto e de modelo com as mesmas regras da cena", () => {
-    expect(ProductIdSchema.safeParse(CASE_ID).success).toBe(true);
-    expect(ProductIdSchema.safeParse("../x").success).toBe(false);
+  it("validam id de modelo com as mesmas regras da cena", () => {
     expect(ModelIdSchema.safeParse("desk_120").success).toBe(true);
     expect(ModelIdSchema.safeParse("desk-120").success).toBe(false);
   });
@@ -653,7 +649,7 @@ describe("createEmptyScene", () => {
   it("cria uma cena válida, sem itens e com cores padrão", () => {
     const scene = createEmptyScene();
     expect(scene).toEqual({
-      versao: 3,
+      versao: 4,
       quarto: { modelo: "room_basic", cor_parede: "#41485d" },
       mesa: { modelo: "desk_120", cor: "#f1f1f1" },
       itens: [],
@@ -669,70 +665,14 @@ describe("createEmptyScene", () => {
 
   it("devolve um objeto novo a cada chamada", () => {
     const first = createEmptyScene();
-    first.itens.push({ slot: "mouse", produto_id: "mouse" });
+    first.itens.push({ slot: "mouse" });
     expect(createEmptyScene().itens).toEqual([]);
   });
-});
 
-describe("parseScene: tapete (mousepad ou desk mat)", () => {
-  /** Uma cena salva antes do tapete existir, como está nos links da rodada 1. */
-  const OLD_SCENE = {
-    versao: 1,
-    quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
-    mesa: { modelo: "desk_120", cor: "#f1f1f1" },
-    itens: [
-      { slot: "pc", produto_id: CASE_ID, config: { gpu: "gpu_rtx", cor: "#ffffff" } },
-      { slot: "monitor", produto_id: "monitor-27-144", quantidade: 1 },
-      { slot: "teclado", produto_id: "teclado-60" },
-      { slot: "mouse", produto_id: "mouse-basico", cor: "#1e1f24" },
-      { slot: "cadeira", produto_id: "cadeira-gamer-1" },
-      { slot: "extra", produto_id: "luminaria" },
-    ],
-  };
-
-  it("cena antiga, sem o tapete, abre igual na versão 3 e sem campo novo", () => {
-    const scene = expectScene(structuredClone(OLD_SCENE));
-    expect(scene).toEqual({
-      ...OLD_SCENE,
-      versao: 3,
-      itens: OLD_SCENE.itens.map((item) =>
-        item.slot === "monitor"
-          ? { slot: "monitor", produto_id: item.produto_id, orientacao: "paisagem" }
-          : item,
-      ),
-    });
-    expect(scene.itens.some((item) => item.slot === "tapete")).toBe(false);
-  });
-
-  it("aceita o tapete como item opcional da versão 1, com cor normalizada", () => {
-    const input = {
-      ...OLD_SCENE,
-      itens: [...OLD_SCENE.itens, { slot: "tapete", produto_id: "desk-mat-90x40-preto", cor: "#C0392B" }],
-    };
-    const scene = expectScene(input);
-    expect(scene.versao).toBe(3);
-    expect(scene.itens.at(-1)).toEqual({
-      slot: "tapete",
-      produto_id: "desk-mat-90x40-preto",
-      cor: "#c0392b",
-    });
-    expect(expectScene(withItems([{ slot: "tapete", produto_id: "mousepad-25x21-preto" }])).itens).toEqual([
-      { slot: "tapete", produto_id: "mousepad-25x21-preto" },
-    ]);
-  });
-
-  it("aceita um tapete só e nenhuma chave além de produto e cor", () => {
+  it("a cena sem cor de parede é recusada, sem ganhar a cor nova", () => {
     expect(
-      expectError(
-        withItems([
-          { slot: "tapete", produto_id: "mousepad-25x21-preto" },
-          { slot: "tapete", produto_id: "desk-mat-90x40-preto" },
-        ]),
-      ),
-    ).toBe('itens[1].slot: o slot "tapete" aceita no máximo 1 item');
-    expect(
-      expectError(withItems([{ slot: "tapete", produto_id: "desk-mat-90x40-preto", tamanho: "90x40" }])),
-    ).toBe('itens[0]: chave desconhecida: "tamanho"');
+      expectError({ versao: 4, quarto: { modelo: "room_basic" }, mesa: { cor: "#f1f1f1" }, itens: [] }),
+    ).toMatch(/^quarto\.cor_parede: /);
   });
 });
 
@@ -758,69 +698,39 @@ describe("tipos da cena", () => {
       Extract<SceneItem, { slot: "extra" }>["superficie"]
     >().toEqualTypeOf<"mesa" | "prateleira" | "chao" | "parede" | undefined>();
   });
-});
 
-describe("parede de cenas salvas: a cor nova não muda nada", () => {
-  /** Cenas da versão 1 guardadas antes do schema 2 (Vitrine001, Vitrine002 e outras). */
-  const fixtures = (
-    JSON.parse(
-      readFileSync(path.join(process.cwd(), "src/lib/scene/fixtures/v1-assemblies.json"), "utf8"),
-    ) as { cases: { scene: { quarto: { cor_parede: string } } }[] }
-  ).cases;
-
-  it("cenas v1 dos links antigos abrem com a parede que gravaram", () => {
-    expect(fixtures.length).toBeGreaterThan(0);
-    for (const { scene } of fixtures) {
-      expect(expectScene(scene).quarto.cor_parede).toBe(scene.quarto.cor_parede.toLowerCase());
-    }
-  });
-
-  it.each([1, 2, 3])("cena v%i com o azul-noite antigo continua azul-noite", (versao) => {
-    const scene = expectScene({
-      versao,
-      quarto: { modelo: "room_basic", cor_parede: "#2b2d42" },
-      mesa: { modelo: "desk_120", cor: "#f1f1f1" },
-      itens: [],
-    });
-    expect(scene.quarto.cor_parede).toBe("#2b2d42");
-  });
-
-  it.each([1, 2, 3])("cena v%i sem cor de parede é recusada, sem ganhar a cor nova", (versao) => {
-    expect(
-      expectError({ versao, quarto: { modelo: "room_basic" }, mesa: { cor: "#f1f1f1" }, itens: [] }),
-    ).toMatch(/^quarto\.cor_parede: /);
+  it("nenhum item tem id de produto", () => {
+    expectTypeOf<SceneItem>().not.toHaveProperty("produto_id");
   });
 });
 
-describe("versão 3: suporte do monitor e superfície dos extras", () => {
+describe("suporte do monitor e superfície dos extras", () => {
   /** Os slots de um item só e os dois monitores: 7 itens além dos extras. */
   const MAIN_ITEMS = [
-    { slot: "pc", produto_id: "gabinete", config: {} },
-    { slot: "monitor", produto_id: "monitor-34", orientacao: "paisagem", suporte: "braco" },
-    { slot: "monitor", produto_id: "monitor-24", orientacao: "retrato", suporte: "braco" },
-    { slot: "teclado", produto_id: "teclado", formato: "75" },
-    { slot: "mouse", produto_id: "mouse" },
-    { slot: "tapete", produto_id: "desk-mat" },
-    { slot: "cadeira", produto_id: "cadeira" },
+    { slot: "pc", tamanho: "medio" },
+    { slot: "monitor", formato: "ultrawide_plano", tamanho: 34, orientacao: "paisagem", suporte: "braco" },
+    { slot: "monitor", formato: "plano", tamanho: 24, orientacao: "retrato", suporte: "braco" },
+    { slot: "teclado", formato: "75" },
+    { slot: "mouse" },
+    { slot: "tapete", tamanho: "90x40" },
+    { slot: "cadeira", tipo: "gamer" },
   ];
-
-  const v3 = (itens: unknown[]) => ({ ...createEmptyScene(), itens });
+  const v4 = (itens: unknown[]) => ({ ...createEmptyScene(), itens });
   const extras = (length: number) =>
     Array.from({ length }, (_, index) => ({
       slot: "extra",
-      produto_id: `extra-${index}`,
+      tipo: "planta",
       superficie: (["mesa", "chao", "parede"] as const)[index % 3],
     }));
 
   it("monitor no braço (paisagem e retrato) e extras com superfície vão e voltam iguais", () => {
-    const input = v3([
+    const input = v4([
       ...MAIN_ITEMS,
-      { slot: "extra", produto_id: "luminaria", superficie: "mesa", cor: "#ffcc00" },
-      { slot: "extra", produto_id: "headset", superficie: "mesa" },
-      { slot: "extra", produto_id: "caneca", superficie: "mesa" },
-      { slot: "extra", produto_id: "planta", superficie: "chao" },
-      { slot: "extra", produto_id: "poster", superficie: "parede" },
-      { slot: "extra", produto_id: "quadro" },
+      { slot: "extra", tipo: "luminaria", superficie: "mesa", cor: "#ffcc00" },
+      { slot: "extra", tipo: "headset", superficie: "mesa" },
+      { slot: "extra", tipo: "planta", superficie: "chao" },
+      { slot: "extra", tipo: "poster", superficie: "parede" },
+      { slot: "extra", tipo: "relogio" },
     ]);
     const scene = expectScene(input);
     expect(scene).toEqual(input);
@@ -830,16 +740,16 @@ describe("versão 3: suporte do monitor e superfície dos extras", () => {
 
   it("aceita o pé escrito no campo; sem o campo, a cena não ganha o padrão escrito", () => {
     const scene = expectScene(
-      v3([
-        { slot: "monitor", produto_id: "monitor-a", suporte: "pe" },
-        { slot: "monitor", produto_id: "monitor-b" },
-        { slot: "extra", produto_id: "planta" },
+      v4([
+        { slot: "monitor", formato: "plano", tamanho: 27, suporte: "pe" },
+        { slot: "monitor", formato: "plano", tamanho: 27 },
+        { slot: "extra", tipo: "planta" },
       ]),
     );
     expect(scene.itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", suporte: "pe" },
-      { slot: "monitor", produto_id: "monitor-b", orientacao: "paisagem" },
-      { slot: "extra", produto_id: "planta" },
+      { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem", suporte: "pe" },
+      { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
+      { slot: "extra", tipo: "planta" },
     ]);
     expect(Object.hasOwn(scene.itens[1]!, "suporte")).toBe(false);
     expect(Object.hasOwn(scene.itens[2]!, "superficie")).toBe(false);
@@ -848,7 +758,7 @@ describe("versão 3: suporte do monitor e superfície dos extras", () => {
   it.each(["braço", "Braco", "BRACO", "parede", "", null, 1, true])(
     "recusa o suporte %j em pt-BR",
     (suporte) => {
-      expect(expectError(v3([{ slot: "monitor", produto_id: "monitor", suporte }]))).toBe(
+      expect(expectError(v4([{ slot: "monitor", formato: "plano", tamanho: 27, suporte }]))).toBe(
         "itens[0].suporte: suporte inválido: use pe ou braco",
       );
     },
@@ -857,55 +767,45 @@ describe("versão 3: suporte do monitor e superfície dos extras", () => {
   it.each(["shelf", "chão", "Mesa", "desk", "floor", "", null, 0])(
     "recusa a superfície %j em pt-BR",
     (superficie) => {
-      expect(expectError(v3([{ slot: "extra", produto_id: "planta", superficie }]))).toBe(
+      expect(expectError(v4([{ slot: "extra", tipo: "planta", superficie }]))).toBe(
         "itens[0].superficie: superfície inválida: use mesa, prateleira, chao ou parede",
       );
     },
   );
 
   it("suporte só no monitor e superfície só no extra", () => {
-    expect(expectError(v3([{ slot: "teclado", produto_id: "teclado", suporte: "braco" }]))).toBe(
+    expect(expectError(v4([{ slot: "teclado", formato: "full", suporte: "braco" }]))).toBe(
       'itens[0]: chave desconhecida: "suporte"',
     );
-    expect(expectError(v3([{ slot: "mouse", produto_id: "mouse", superficie: "mesa" }]))).toBe(
+    expect(expectError(v4([{ slot: "mouse", superficie: "mesa" }]))).toBe(
       'itens[0]: chave desconhecida: "superficie"',
     );
-    expect(expectError(v3([{ slot: "monitor", produto_id: "monitor", superficie: "mesa" }]))).toBe(
+    expect(expectError(v4([{ slot: "monitor", formato: "plano", tamanho: 27, superficie: "mesa" }]))).toBe(
       'itens[0]: chave desconhecida: "superficie"',
     );
-    expect(expectError(v3([{ slot: "extra", produto_id: "planta", suporte: "pe" }]))).toBe(
+    expect(expectError(v4([{ slot: "extra", tipo: "planta", suporte: "pe" }]))).toBe(
       'itens[0]: chave desconhecida: "suporte"',
     );
   });
 
   it("aceita 16 extras, vários na mesma superfície, com a cena cheia (23 itens)", () => {
-    const scene = expectScene(v3([...MAIN_ITEMS, ...extras(16)]));
+    const scene = expectScene(v4([...MAIN_ITEMS, ...extras(16)]));
     expect(scene.itens).toHaveLength(23);
     const onDesk = expectScene(
-      v3(Array.from({ length: 16 }, (_, index) => ({ slot: "extra", produto_id: `copo-${index}`, superficie: "mesa" }))),
+      v4(Array.from({ length: 16 }, () => ({ slot: "extra", tipo: "relogio", superficie: "mesa" }))),
     );
     expect(onDesk.itens).toHaveLength(16);
   });
 
   it("recusa o 17º extra pelo limite do slot", () => {
-    expect(expectError(v3(extras(17)))).toBe('itens[16].slot: o slot "extra" aceita no máximo 16 itens');
-    expect(expectError(v3([...MAIN_ITEMS.slice(0, 6), ...extras(17)]))).toBe(
+    expect(expectError(v4(extras(17)))).toBe('itens[16].slot: o slot "extra" aceita no máximo 16 itens');
+    expect(expectError(v4([...MAIN_ITEMS.slice(0, 6), ...extras(17)]))).toBe(
       'itens[22].slot: o slot "extra" aceita no máximo 16 itens',
-    );
-  });
-
-  it("os outros slots continuam com os mesmos limites", () => {
-    const monitor = { slot: "monitor", produto_id: "monitor", suporte: "braco" };
-    expect(expectError(v3([monitor, monitor, monitor]))).toBe(
-      'itens[2].slot: o slot "monitor" aceita no máximo 2 itens',
-    );
-    expect(expectError(v3([{ slot: "pc", produto_id: "a" }, { slot: "pc", produto_id: "b" }]))).toBe(
-      'itens[1].slot: o slot "pc" aceita no máximo 1 item',
     );
   });
 });
 
-describe("versão 3: luz colorida do quarto (ambiente)", () => {
+describe("luz colorida do quarto (ambiente)", () => {
   const withAmbient = (ambiente: unknown) => ({ ...createEmptyScene(), ambiente });
 
   it("sem o campo, a cena abre igual e não ganha ambiente", () => {
@@ -957,15 +857,9 @@ describe("versão 3: luz colorida do quarto (ambiente)", () => {
     );
     expect(expectError(withAmbient("roxo"))).toMatch(/^ambiente: /);
   });
-
-  it("as versões 1 e 2 não têm o campo: ele só existe na 3", () => {
-    const v2 = { ...createEmptyScene(), versao: 2, ambiente: { cor: "#9050ff", intensidade: 0.5 } };
-    expect(expectError(v2)).toBe('chave desconhecida: "ambiente"');
-    expect(expectError({ ...v2, versao: 1 })).toBe('chave desconhecida: "ambiente"');
-  });
 });
 
-describe("versão 3: fitas de LED (fitas)", () => {
+describe("fitas de LED (fitas)", () => {
   const withStrips = (fitas: unknown) => ({ ...createEmptyScene(), fitas });
 
   it("sem o campo, a cena abre igual e não ganha fitas", () => {
@@ -1004,15 +898,9 @@ describe("versão 3: fitas de LED (fitas)", () => {
     expect(expectError(withStrips({ prateleira: "sim" }))).toMatch(/^fitas\.prateleira: /);
     expect(expectError(withStrips(true))).toMatch(/^fitas: /);
   });
-
-  it("as versões 1 e 2 não têm o campo: ele só existe na 3", () => {
-    const v2 = { ...createEmptyScene(), versao: 2, fitas: { mesa: true } };
-    expect(expectError(v2)).toBe('chave desconhecida: "fitas"');
-    expect(expectError({ ...v2, versao: 1 })).toBe('chave desconhecida: "fitas"');
-  });
 });
 
-describe("versão 3: prateleira flutuante (prateleira)", () => {
+describe("prateleira flutuante (prateleira)", () => {
   const withShelf = (prateleira: unknown) => ({ ...createEmptyScene(), prateleira });
 
   it("sem o campo, a cena abre igual e não ganha prateleira", () => {
@@ -1062,21 +950,10 @@ describe("versão 3: prateleira flutuante (prateleira)", () => {
     expect(expectError(withShelf({ largura: 1 }))).toBe('prateleira: chave desconhecida: "largura"');
     expect(expectError(withShelf(true))).toMatch(/^prateleira: /);
   });
-
-  it("as versões 1 e 2 não têm o campo e migram sem ele", () => {
-    const v2 = { ...createEmptyScene(), versao: 2 };
-    expect(expectError({ ...v2, prateleira: {} })).toBe('chave desconhecida: "prateleira"');
-    expect(expectError({ ...v2, versao: 1, prateleira: {} })).toBe('chave desconhecida: "prateleira"');
-    for (const versao of [1, 2]) {
-      const scene = expectScene({ ...v2, versao });
-      expect(Object.hasOwn(scene, "prateleira")).toBe(false);
-      expect(scene.fitas).toBeUndefined();
-    }
-  });
 });
 
-describe("versão 3: papel de parede do monitor (papel_de_parede)", () => {
-  const v3 = (itens: unknown[]) => ({ ...createEmptyScene(), itens });
+describe("papel de parede do monitor (papel_de_parede)", () => {
+  const v4 = (itens: unknown[]) => ({ ...createEmptyScene(), itens });
 
   it("o papel é opcional: um dos cinco temas", () => {
     expectTypeOf<
@@ -1085,47 +962,31 @@ describe("versão 3: papel de parede do monitor (papel_de_parede)", () => {
   });
 
   it("cada monitor com o seu papel vai e volta igual; sem o campo, a cena não ganha um padrão", () => {
-    const input = v3([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem", papel_de_parede: "floresta" },
-      { slot: "monitor", produto_id: "monitor-b", orientacao: "retrato", suporte: "braco", papel_de_parede: "galaxia" },
+    const input = v4([
+      { slot: "monitor", formato: "curvo", tamanho: 32, orientacao: "paisagem", papel_de_parede: "floresta" },
+      { slot: "monitor", formato: "plano", tamanho: 24, orientacao: "retrato", suporte: "braco", papel_de_parede: "galaxia" },
     ]);
     const scene = expectScene(input);
     expect(scene).toEqual(input);
     expect(SceneSchema.parse(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
 
-    const plain = expectScene(v3([{ slot: "monitor", produto_id: "monitor-a" }]));
+    const plain = expectScene(v4([MINIMAL_ITEMS.monitor]));
     expect(Object.hasOwn(plain.itens[0]!, "papel_de_parede")).toBe(false);
   });
 
   it.each(["Floresta", "galáxia", "neve", "", null, 1])("recusa o papel %j em pt-BR", (papel) => {
-    expect(expectError(v3([{ slot: "monitor", produto_id: "monitor", papel_de_parede: papel }]))).toBe(
+    expect(expectError(v4([{ ...MINIMAL_ITEMS.monitor, papel_de_parede: papel }]))).toBe(
       "itens[0].papel_de_parede: papel de parede inválido: use floresta, galaxia, abstrato, escuro ou jogo",
     );
   });
-
-  it("as versões 1 e 2 migram sem o campo, e não o aceitam", () => {
-    const v2 = {
-      ...createEmptyScene(),
-      versao: 2,
-      itens: [{ slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" }],
-    };
-    const migrated = expectScene(v2);
-    expect(migrated.itens).toEqual([{ slot: "monitor", produto_id: "monitor-a", orientacao: "retrato" }]);
-    expect(Object.hasOwn(migrated.itens[0]!, "papel_de_parede")).toBe(false);
-    const v1 = { ...createEmptyScene(), versao: 1, itens: [{ slot: "monitor", produto_id: "monitor-a", quantidade: 2 }] };
-    expect(expectScene(v1).itens.every((item) => !Object.hasOwn(item, "papel_de_parede"))).toBe(true);
-
-    const withField = { ...v2, itens: [{ ...v2.itens[0], papel_de_parede: "floresta" }] };
-    expect(expectError(withField)).toMatch(/papel_de_parede/);
-  });
 });
 
-describe("versão 3: posição do gabinete e lado do gaveteiro", () => {
-  const v3 = (scene: Partial<Scene>) => ({ ...createEmptyScene(), ...scene });
-  const pc = (extra: Record<string, unknown> = {}) => ({ slot: "pc", produto_id: "gabinete", config: {}, ...extra });
+describe("posição do gabinete e lado do gaveteiro", () => {
+  const v4 = (scene: Partial<Scene>) => ({ ...createEmptyScene(), ...scene });
+  const pc = (extra: Record<string, unknown> = {}) => ({ slot: "pc", tamanho: "medio", ...extra });
 
   it.each(["chao", "mesa_direita", "mesa_esquerda"] as const)("a posição %s vai e volta igual", (posicao) => {
-    const input = v3({ itens: [{ slot: "pc", produto_id: "gabinete", config: {}, posicao }] });
+    const input = v4({ itens: [{ slot: "pc", tamanho: "medio", posicao }] });
     const scene = expectScene(input);
     expect(scene).toEqual(input);
     expect(SceneSchema.parse(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
@@ -1133,12 +994,12 @@ describe("versão 3: posição do gabinete e lado do gaveteiro", () => {
 
   it.each(["esquerda", "direita"] as const)("o gaveteiro à %s vai e volta igual", (gaveteiro) => {
     const empty = createEmptyScene();
-    const input = v3({ mesa: { ...empty.mesa, modelo: "desk_120_drawers", gaveteiro } });
+    const input = v4({ mesa: { ...empty.mesa, modelo: "desk_120_drawers", gaveteiro } });
     expect(expectScene(input)).toEqual(input);
   });
 
   it("sem os campos, a cena não ganha o padrão escrito", () => {
-    const scene = expectScene(v3({ itens: [pc() as SceneItem] }));
+    const scene = expectScene(v4({ itens: [pc() as SceneItem] }));
     expect(Object.hasOwn(scene.itens[0]!, "posicao")).toBe(false);
     expect(Object.hasOwn(scene.mesa, "gaveteiro")).toBe(false);
   });
@@ -1151,7 +1012,7 @@ describe("versão 3: posição do gabinete e lado do gaveteiro", () => {
   });
 
   it.each(["mesa", "Mesa_direita", "direita", "chão", "", null, 1])("recusa a posição %j em pt-BR", (posicao) => {
-    expect(expectError(v3({ itens: [pc({ posicao }) as SceneItem] }))).toBe(
+    expect(expectError(v4({ itens: [pc({ posicao }) as SceneItem] }))).toBe(
       "itens[0].posicao: posição do gabinete inválida: use chao, mesa_direita ou mesa_esquerda",
     );
   });
@@ -1164,21 +1025,21 @@ describe("versão 3: posição do gabinete e lado do gaveteiro", () => {
   });
 
   it("posição só no PC", () => {
-    const mouse = { slot: "mouse", produto_id: "mouse", posicao: "chao" } as unknown as SceneItem;
-    expect(expectError(v3({ itens: [mouse] }))).toBe('itens[0]: chave desconhecida: "posicao"');
+    const mouse = { slot: "mouse", posicao: "chao" } as unknown as SceneItem;
+    expect(expectError(v4({ itens: [mouse] }))).toBe('itens[0]: chave desconhecida: "posicao"');
   });
 });
 
-describe("versão 3: cor do RGB do PC (config.rgb)", () => {
-  const withRgb = (rgb: unknown, extra: Record<string, unknown> = {}) => ({
+describe("cor do RGB do PC (rgb)", () => {
+  const withRgb = (rgb: unknown) => ({
     ...createEmptyScene(),
-    itens: [{ slot: "pc", produto_id: "gabinete", config: { cor: "#1e1f24", rgb, ...extra } }],
+    itens: [{ slot: "pc", tamanho: "medio", cor: "#1e1f24", rgb }],
   });
 
   it("sem o campo, a cena não ganha o padrão escrito e volta igual", () => {
-    const input = { ...createEmptyScene(), itens: [{ slot: "pc", produto_id: "gabinete", config: {} }] };
+    const input = { ...createEmptyScene(), itens: [{ slot: "pc", tamanho: "medio" }] };
     const scene = expectScene(structuredClone(input));
-    expect(scene.itens[0]?.slot === "pc" && Object.hasOwn(scene.itens[0].config, "rgb")).toBe(false);
+    expect(Object.hasOwn(scene.itens[0]!, "rgb")).toBe(false);
     expect(JSON.stringify(scene)).toBe(JSON.stringify(input));
   });
 
@@ -1190,32 +1051,20 @@ describe("versão 3: cor do RGB do PC (config.rgb)", () => {
 
   it("normaliza a cor para minúsculas, como as outras", () => {
     const [pc] = expectScene(withRgb("#FF3D3D")).itens;
-    expect(pc?.slot === "pc" && pc.config.rgb).toBe("#ff3d3d");
+    expect(pc?.slot === "pc" && pc.rgb).toBe("#ff3d3d");
   });
 
   it.each(["vermelho", "#f00", "#ff3d3daa", "", "AMBIENTE", "Ambiente", null, 3, true])(
     "recusa %j em pt-BR, com a mesma mensagem",
     (rgb) => {
       expect(expectError(withRgb(rgb))).toBe(
-        'itens[0].config.rgb: cor do RGB inválida: use "ambiente" ou hexadecimal no formato #rrggbb',
+        'itens[0].rgb: cor do RGB inválida: use "ambiente" ou hexadecimal no formato #rrggbb',
       );
     },
   );
 
   it("o tipo é a cor ou \"ambiente\", opcional", () => {
     expectTypeOf<PcRgb>().toEqualTypeOf<string>();
-    expectTypeOf<Extract<SceneItem, { slot: "pc" }>["config"]["rgb"]>().toEqualTypeOf<string | undefined>();
-  });
-
-  it("as versões 1 e 2 migram sem o campo, e não o aceitam", () => {
-    const v2 = { ...createEmptyScene(), versao: 2, itens: [{ slot: "pc", produto_id: "gabinete", config: { cor: "#ffffff" } }] };
-    const migrated = expectScene(v2);
-    expect(migrated.itens).toEqual([{ slot: "pc", produto_id: "gabinete", config: { cor: "#ffffff" } }]);
-    const v1 = { ...v2, versao: 1, itens: [{ slot: "pc", produto_id: "gabinete" }] };
-    expect(expectScene(v1).itens).toEqual([{ slot: "pc", produto_id: "gabinete", config: {} }]);
-
-    const withField = { ...v2, itens: [{ slot: "pc", produto_id: "gabinete", config: { rgb: "#ff3d3d" } }] };
-    expect(expectError(withField)).toBe('itens[0].config: chave desconhecida: "rgb"');
-    expect(expectError({ ...withField, versao: 1 })).toBe('itens[0].config: chave desconhecida: "rgb"');
+    expectTypeOf<Extract<SceneItem, { slot: "pc" }>["rgb"]>().toEqualTypeOf<string | undefined>();
   });
 });

@@ -1,14 +1,9 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { openGroupByMarker, partsList, pickProduct, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
+import { addPiece, openGroupByMarker, partsList, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
 
-/** Monitor 27" 16:9 plano do catálogo (`monitor_27_flat`). */
-const MONITOR = {
-  marker: "Adicionar monitor",
-  card: "Monitor",
-  chooser: "Escolher monitor",
-  query: "27GN950",
-};
+/** O monitor padrão: plano de 27" (`monitor_27_flat`). */
+const MONITOR = { marker: "Adicionar monitor", card: "Monitor" };
 
 function barSwitch(page: Page): Locator {
   return setupPanel(page).getByRole("switch", { name: "Barra de luz", exact: true });
@@ -32,7 +27,7 @@ test.describe("barra de luz do monitor", () => {
     await page.goto("/");
     await waitForSceneDrawn(page);
     await expect(barSwitch(page)).toHaveCount(0);
-    await pickProduct(page, MONITOR);
+    await addPiece(page, MONITOR);
 
     // Pelo teclado: o foco no interruptor e a barra de espaço.
     await expect(barSwitch(page)).not.toBeChecked();
@@ -75,7 +70,7 @@ test.describe("barra de luz do monitor", () => {
     await setupPanel(page).getByRole("button", { name: /^Remover/ }).first().click();
     await expect(barSwitch(page)).toHaveCount(0);
     await waitForSceneDrawn(page);
-    await pickProduct(page, MONITOR);
+    await addPiece(page, MONITOR);
     await expect(barSwitch(page)).not.toBeChecked();
   });
 
@@ -84,7 +79,7 @@ test.describe("barra de luz do monitor", () => {
     test.setTimeout(180_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
-    await pickProduct(page, MONITOR);
+    await addPiece(page, MONITOR);
 
     const toggle = barSwitch(page);
     await toggle.scrollIntoViewIfNeeded();

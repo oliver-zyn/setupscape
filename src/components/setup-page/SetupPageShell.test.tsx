@@ -2,28 +2,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { PartsList } from "@/components/parts/PartsList";
 import { ShareCardProvider } from "@/components/share/ShareCardProvider";
-import type { PublicProduct } from "@/lib/catalog/api";
 import { buildPartsList } from "@/lib/parts/parts-list";
 import { createEmptyScene, parseScene } from "@/lib/scene/schema";
 import type { PanelsState } from "@/lib/ui/panels";
 import { SetupPageShell } from "./SetupPageShell";
 
-const MONITOR: PublicProduct = {
-  id: "monitor",
-  categoria: "monitor",
-  marca: "LG",
-  nome: 'LG 27GN950-B UltraGear Gaming Monitor 27" 144Hz 4K',
-  specs: { tamanho_pol: 27, resolucao: "3840x2160", taxa_hz: 144 },
-  modelo_3d_id: null,
-  params_3d: {},
-};
-
 function scene() {
   const result = parseScene({
     ...createEmptyScene(),
     itens: [
-      { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" },
-      { slot: "monitor", produto_id: "monitor", orientacao: "paisagem" },
+      { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
+      { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
     ],
   });
   if (!result.ok) throw new Error(result.error);
@@ -33,7 +22,7 @@ function scene() {
 /** O HTML do servidor: a primeira pintura, antes de qualquer JavaScript. */
 function render(initialPanels: PanelsState): string {
   const setupScene = scene();
-  const groups = buildPartsList(setupScene, (id) => (id === MONITOR.id ? MONITOR : undefined));
+  const groups = buildPartsList(setupScene);
   return renderToStaticMarkup(
     <ShareCardProvider>
       <SetupPageShell
@@ -44,7 +33,7 @@ function render(initialPanels: PanelsState): string {
         actions={<button type="button">Copiar link</button>}
         panelTools={null}
         panel={<PartsList groups={groups} />}
-        scene={{ slug: "Vitrine002", scene: setupScene, products: [MONITOR], manifest: null }}
+        scene={{ slug: "Vitrine002", scene: setupScene, manifest: null }}
       />
     </ShareCardProvider>,
   );
@@ -105,9 +94,9 @@ describe("SetupPageShell: a primeira pintura segue a preferência dos painéis",
     expect(html).toMatch(/<h1\b[^>]*>Meu canto<\/h1>/);
   });
 
-  it("cabeçalho, palco da cena e rodapé ficam dentro da casca", () => {
+  it("cabeçalho e palco da cena ficam dentro da casca", () => {
     const html = render("abertos");
-    for (const part of [/<header\b/, /aria-label="Cena 3D do setup"/, /<footer\b/, /<main\b/]) {
+    for (const part of [/<header\b/, /aria-label="Cena 3D do setup"/, /<main\b/]) {
       expect(html, part.source).toMatch(part);
     }
   });
@@ -128,7 +117,7 @@ describe("SetupPageShell: vista, luz e qualidade fora da cena", () => {
   it("a qualidade fica no painel, depois da lista; vista e luz também, para a gaveta do celular", () => {
     const panel = element(render("abertos"), "aside", /aria-labelledby="/);
     expect(groups(panel)).toEqual(["Vista", "Luz", "Qualidade"]);
-    expect(panel.indexOf(">Vista<")).toBeGreaterThan(panel.indexOf("LG 27GN950-B UltraGear"));
+    expect(panel.indexOf(">Vista<")).toBeGreaterThan(panel.indexOf("Monitor plano de 27"));
   });
 
   it("nada vai para o palco no HTML do servidor: nenhum botão nem grupo por cima da cena", () => {
@@ -149,25 +138,25 @@ describe("PartsList na página do setup", () => {
     expect(openingTag(html, /data-accent="monitor"/)).toMatch(/^<section\b/);
   });
 
-  it("a linha mostra o nome curto com o 2× e a medida, sem botão nem seta de expansão", () => {
+  it("a linha mostra o nome com o 2× e a medida, sem botão nem seta de expansão", () => {
     const row = openingTag(html, /aria-describedby="[^"]*"/);
     expect(row).toMatch(/^<dd\b/);
     expect(row).toContain('tabindex="0"');
     expect(row).not.toContain("title=");
     const label = html.slice(html.indexOf(row), html.indexOf("</dd>", html.indexOf(row)));
-    expect(label).toContain("2× </span>LG 27GN950 UltraGear");
+    expect(label).toContain("2× </span>Monitor plano de 27&quot; preto");
     expect(label).toContain("27&quot;</span>");
     expect(label).not.toContain("<svg");
   });
 
-  it("a dica com o nome completo e as specs descreve a linha (hover e foco)", () => {
+  it("a dica com o nome e a cor descreve a linha (hover e foco)", () => {
     const row = openingTag(html, /aria-describedby="[^"]*"/);
     const tip = openingTag(html, new RegExp(`id="${attribute(row, "aria-describedby")}"`));
     expect(tip).toMatch(/^<dd\b/);
     expect(tip).toContain('role="tooltip"');
     const content = html.slice(html.indexOf(tip), html.indexOf("</dd>", html.indexOf(tip)));
-    expect(content).toContain("LG 27GN950-B UltraGear Gaming Monitor 27&quot; 144Hz 4K");
-    expect(content).toContain('aria-label="Especificações"');
+    expect(content).toContain("Monitor plano de 27&quot; preto");
+    expect(content).toContain("#1e1f24");
     expect(html).toMatch(/<dt\b[^>]*>Monitor<\/dt>/);
   });
 });

@@ -1,7 +1,7 @@
 /*
  * A página do setup no mesmo palco do editor: a cena é a janela inteira e
- * cabeçalho, faixa do título, painel (ou a gaveta) e rodapé ficam por cima,
- * nas bordas. O canvas nunca muda de tamanho. O estado vem nos atributos:
+ * cabeçalho, faixa do título e painel (ou a gaveta) ficam por cima, nas
+ * bordas. O canvas nunca muda de tamanho. O estado vem nos atributos:
  * `data-panels` (computador, do cookie, posto pelo servidor) e
  * `data-drawer` (celular, sempre recolhida no servidor), então a primeira
  * pintura já sai certa, sem JavaScript.
@@ -170,17 +170,9 @@
   padding: 0;
 }
 
-/* O anúncio dos atalhos `V` e `L`, só para o leitor de tela. */
-.footer {
-  position: absolute;
-  bottom: 0;
-  z-index: var(--z-panels);
-  background: linear-gradient(transparent, var(--color-stage-fade) var(--space-s));
-}
-
 /*
- * Computador: o painel preso à esquerda, do cabeçalho à base, com o rodapé
- * e a faixa do título no espaço livre. Escondido, sai pela borda e, no fim
+ * Computador: o painel preso à esquerda, do cabeçalho à base, com a faixa
+ * do título no espaço livre. Escondido, sai pela borda e, no fim
  * da saída, deixa a ordem de tabulação (`visibility` atrasada).
  */
 @media (width >= 900px) {
@@ -215,12 +207,6 @@
   .handle {
     display: none;
   }
-
-  .footer {
-    right: 0;
-    left: var(--stage-inset-left);
-    transition: left var(--dur-panel) var(--panel-ease);
-  }
 }
 
 /*
@@ -228,8 +214,7 @@
  * linha embaixo dele, e o painel numa gaveta inferior com a alça "Peças".
  * Recolhida (o começo de toda visita), ela mostra só `--drawer-peek` (a
  * alça e o cabeçalho do painel, com "Copiar lista"); aberta, `--drawer-open`,
- * com a lista e, no fim, vista, luz e qualidade, tudo numa rolagem só. O
- * rodapé vai junto, logo acima.
+ * com a lista e, no fim, vista, luz e qualidade, tudo numa rolagem só.
  */
 @media (width < 900px) {
   .shell {
@@ -329,13 +314,5 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--space-l);
-  }
-
-  .footer {
-    right: 0;
-    bottom: var(--drawer-open);
-    left: 0;
-    transform: translateY(var(--drawer-shift));
-    transition: transform var(--dur-panel) var(--panel-ease);
   }
 }

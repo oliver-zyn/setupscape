@@ -1,5 +1,5 @@
 import type { LightingMode } from "@/lib/scene/lighting";
-import { PRESET_LIGHTING, type ResolvedPreset } from "@/lib/presets/schema";
+import { PRESET_LIGHTING, type EditorPreset } from "@/lib/presets/schema";
 import type { SceneStoreApi } from "./scene-store";
 
 /** O que a região de status anuncia depois de aplicar um modelo. */
@@ -9,16 +9,16 @@ export function presetAppliedMessage(nome: string): string {
 
 /**
  * Um clique em "Começar de um modelo": a cena inteira do modelo entra no
- * store (validada, com as peças no cache), a vista vai para o dia ou a noite
+ * store (validada), a vista vai para o dia ou a noite
  * do modelo e volta o texto do anúncio. Cena inválida lança `SceneEditError`
  * antes de mexer na vista.
  */
 export function applyPreset(
   store: SceneStoreApi,
   setLighting: (mode: LightingMode) => void,
-  preset: ResolvedPreset,
+  preset: EditorPreset,
 ): string {
-  store.getState().replaceScene(preset.cena, preset.produtos);
+  store.getState().replaceScene(preset.cena);
   setLighting(PRESET_LIGHTING[preset.luz]);
   return presetAppliedMessage(preset.nome);
 }

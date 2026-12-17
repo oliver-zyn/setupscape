@@ -3,15 +3,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
-import type { CategoryId } from "@/lib/catalog/categories";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { findModel } from "@/lib/models/params";
 import { createFileSetupRepository } from "@/lib/setups/file-repository";
 import { validateSceneForStorage } from "@/lib/setups/setup";
 import { loadBaseScene, loadSharedSetup } from "@/lib/setups/shared-setup";
 import { createSceneStore } from "@/store/scene-store";
-import { assembleScene, type AssembledScene, type ProductLookup } from "./assembly";
+import { assembleScene, type AssembledScene } from "./assembly";
 import { DESK_MODEL_IDS, resolveDeskModel, type DeskModelId } from "./desks";
 import { createEmptyScene, type Scene } from "./schema";
 
@@ -26,25 +24,6 @@ function loadManifest(): ModelManifest {
 
 const MANIFEST = loadManifest();
 
-function product(id: string, categoria: CategoryId, modelo_3d_id: string | null): PublicProduct {
-  return { id, categoria, nome: id, marca: "Marca", specs: {}, modelo_3d_id, params_3d: {} };
-}
-
-const PRODUCTS = [
-  product("gabinete", "pc_case", "pc_case_mid"),
-  product("gpu", "gpu", "gpu_3fan"),
-  product("monitor-27", "monitor", "monitor_27_flat"),
-  product("teclado-tkl", "keyboard", "keyboard_tkl"),
-  product("mouse", "mouse", "mouse_basic"),
-  product("desk-mat", "deskmat", "deskmat"),
-  product("cadeira-ergo", "chair", "chair_ergonomic"),
-  product("luminaria", "lamp", "lamp_desk"),
-  product("planta", "plant", "plant_small"),
-  product("poster", "poster", "poster_frame"),
-];
-const BY_ID = new Map(PRODUCTS.map((item) => [item.id, item]));
-const lookup: ProductLookup = (id) => BY_ID.get(id);
-
 /** A cena cheia: todos os slots preenchidos, dois monitores e um extra em cada superfície. */
 function fullScene(modelo: string): Scene {
   const empty = createEmptyScene();
@@ -52,22 +31,22 @@ function fullScene(modelo: string): Scene {
     ...empty,
     mesa: { modelo, cor: "#2b2b2b" },
     itens: [
-      { slot: "pc", produto_id: "gabinete", config: { gpu: "gpu" } },
-      { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" },
-      { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" },
-      { slot: "teclado", produto_id: "teclado-tkl" },
-      { slot: "mouse", produto_id: "mouse" },
-      { slot: "tapete", produto_id: "desk-mat", cor: "#334455" },
-      { slot: "cadeira", produto_id: "cadeira-ergo" },
-      { slot: "extra", produto_id: "luminaria" },
-      { slot: "extra", produto_id: "planta" },
-      { slot: "extra", produto_id: "poster" },
+      { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 3 } },
+      { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
+      { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
+      { slot: "teclado", formato: "tkl" },
+      { slot: "mouse" },
+      { slot: "tapete", tamanho: "90x40", cor: "#334455" },
+      { slot: "cadeira", tipo: "ergonomica" },
+      { slot: "extra", tipo: "luminaria" },
+      { slot: "extra", tipo: "planta" },
+      { slot: "extra", tipo: "poster" },
     ],
   };
 }
 
 function assemble(scene: Scene): AssembledScene {
-  return assembleScene(scene, lookup, MANIFEST);
+  return assembleScene(scene, MANIFEST);
 }
 
 function keysOf(assembled: AssembledScene): string[] {
@@ -79,7 +58,7 @@ function positionOf(assembled: AssembledScene, key: string) {
 }
 
 /** Peças que mudam de lugar entre a desk_120 e uma mesa de outra medida. */
-const MOVED_KEYS = ["monitor-0", "monitor-1", "teclado", "mouse", "tapete", "cadeira", "extra-planta"];
+const MOVED_KEYS = ["monitor-0", "monitor-1", "teclado", "mouse", "tapete", "cadeira", "extra-planta-1"];
 
 describe("trocar de mesa com a cena cheia", () => {
   const original = fullScene("desk_120");
@@ -95,9 +74,9 @@ describe("trocar de mesa com a cena cheia", () => {
         "mouse",
         "tapete",
         "cadeira",
-        "extra-luminaria",
-        "extra-planta",
-        "extra-poster",
+        "extra-luminaria-1",
+        "extra-planta-1",
+        "extra-poster-1",
       ].sort(),
     );
   });
@@ -173,14 +152,14 @@ describe("salvar com a desk_l e reabrir", () => {
   it("o link guarda a desk_l e monta igual à cena salva", async () => {
     const scene = fullScene("desk_l");
     const { slug, setups } = await saveAndReopen(scene);
-    const shared = await loadSharedSetup(slug, { setups, catalog: { getByIds: async () => [] } });
+    const shared = await loadSharedSetup(slug, { setups });
     expect(shared?.setup.cena).toEqual(scene);
     expect(assemble(shared?.setup.cena ?? createEmptyScene())).toEqual(assemble(scene));
   });
 
   it("a página pública desenha o GLB da desk_l, não a mesa padrão", async () => {
     const { slug, setups } = await saveAndReopen(fullScene("desk_l"));
-    const shared = await loadSharedSetup(slug, { setups, catalog: { getByIds: async () => [] } });
+    const shared = await loadSharedSetup(slug, { setups });
     const deskId = resolveDeskModel(shared?.setup.cena.mesa.modelo ?? "");
     expect(deskId).toBe("desk_l");
     expect(findModel(MANIFEST, deskId)?.id).toBe("desk_l");
@@ -197,7 +176,7 @@ describe("salvar com a desk_l e reabrir", () => {
 
   it("um setup salvo com uma mesa que o site não conhece abre na desk_120", async () => {
     const { slug, setups } = await saveAndReopen(fullScene("desk_l_160"));
-    const shared = await loadSharedSetup(slug, { setups, catalog: { getByIds: async () => [] } });
+    const shared = await loadSharedSetup(slug, { setups });
     const cena = shared?.setup.cena ?? createEmptyScene();
     expect(cena.mesa.modelo).toBe("desk_l_160");
     expect(resolveDeskModel(cena.mesa.modelo)).toBe("desk_120");

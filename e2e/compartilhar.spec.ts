@@ -7,13 +7,13 @@ function setupPartsPanel(page: Page): Locator {
   return page.getByRole("complementary", { name: "Peças do setup" });
 }
 
-/** Linha de peça do painel: a definição focável com o nome curto (a dica traz o nome completo). */
+/** Linha de peça do painel: a definição focável com o nome (a dica traz os detalhes e a cor). */
 function partRow(panel: Locator, name: RegExp): Locator {
   return panel.getByRole("definition").filter({ hasText: name });
 }
 
 test.describe("link compartilhado", () => {
-  test("um link da rodada 1 (/s/Vitrine001) continua abrindo com cena e peças", async ({ page }) => {
+  test("a vitrine /s/Vitrine001 abre com cena e peças", async ({ page }) => {
     const response = await page.goto("/s/Vitrine001");
     expect(response?.status()).toBe(200);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Setup compartilhado");
@@ -26,21 +26,39 @@ test.describe("link compartilhado", () => {
     await waitForSceneDrawn(page);
   });
 
-  test("a vitrine v1 com dois monitores lista o nome curto e a medida, e a dica traz o nome completo", async ({ page }) => {
+  test("um setup salvo antes das opções visuais (/s/Antiga0001) responde 404 com a página de link que não existe", async ({
+    request,
+  }) => {
+    // Pelo pedido, não pela página: o 404 do documento sairia como erro no console do navegador.
+    const response = await request.get("/s/Antiga0001");
+    expect(response.status()).toBe(404);
+    expect(await response.text()).toContain("Este setup não existe ou o link expirou");
+  });
+
+  test("\"Montar o meu\" de um setup antigo abre o editor vazio, com o aviso", async ({ page }) => {
+    await page.goto("/?base=Antiga0001");
+    await expect(page.getByText(/Não achamos o setup para copiar/)).toBeVisible();
+    await waitForSceneDrawn(page);
+    expect(
+      await page.getByRole("region", { name: "Cena 3D do setup" }).getByRole("button", { name: /^[^:(]+: / }).count(),
+    ).toBe(0);
+  });
+
+  test("a vitrine com dois monitores lista o nome com o 2× e a medida, e a dica traz a cor", async ({ page }) => {
     await page.goto("/s/Vitrine002");
     await openSetupDrawer(page);
     const panel = setupPartsPanel(page);
-    const row = partRow(panel, /^2× LG 27GN950 UltraGear/);
+    const row = partRow(panel, /^2× Monitor plano de 27" branco/);
     await expect(row).toContainText('27"');
     await expect(row).not.toHaveAttribute("title");
-    await expect(row).toHaveAccessibleDescription(/LG 27GN950-B UltraGear Gaming Monitor 27" 144Hz 4K/);
-    const tip = panel.getByRole("tooltip").filter({ hasText: "Gaming Monitor" });
+    await expect(row).toHaveAccessibleDescription(/Monitor plano de 27" branco/);
+    const tip = panel.getByRole("tooltip").filter({ hasText: 'Monitor plano de 27" branco' });
     await row.focus();
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Tab");
     await expect(row).toBeFocused();
     await expect(tip).toBeVisible();
-    await expect(tip.getByRole("list", { name: "Especificações" })).toContainText("4K");
+    await expect(tip).toContainText("#f1f1f1");
   });
 
   test("\"Copiar link\" copia o endereço do setup e vira \"Link copiado\"", async ({ page, context, baseURL }) => {
@@ -138,7 +156,7 @@ test.describe("painel \"Peças do setup\"", () => {
     test.skip(!isMobile, "a gaveta só existe na tela estreita");
     await page.goto("/s/Vitrine002");
     const panel = setupPartsPanel(page);
-    const row = partRow(panel, /^2× LG 27GN950 UltraGear/);
+    const row = partRow(panel, /^2× Monitor plano de 27" branco/);
     await expect(row).toBeHidden();
     await expect(panel.getByRole("heading", { name: "Peças do setup", level: 2 })).toBeVisible();
     await expect(panel.getByRole("button", { name: "Copiar lista" })).toBeVisible();

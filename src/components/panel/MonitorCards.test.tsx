@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import type { DeskModelId } from "@/lib/scene/desks";
-import { createEmptyScene, parseScene, type Scene, type SceneItem } from "@/lib/scene/schema";
+import type { MonitorFormat } from "@/lib/pieces/options";
+import { createEmptyScene, type Scene, type SceneItem } from "@/lib/scene/schema";
 import type { MonitorOrientation } from "@/lib/scene/slots";
 import { SceneStoreProvider } from "@/store/SceneStoreProvider";
 import { ModelManifestContext } from "./manifest-context";
@@ -18,46 +18,28 @@ const MANIFEST: ModelManifest = (() => {
   return result.manifest;
 })();
 
-function monitor(id: string, escala?: { x: number; y: number }, modelo = "monitor_27_flat"): PublicProduct {
-  return {
-    id,
-    categoria: "monitor",
-    nome: `Monitor ${id}`,
-    marca: "Marca",
-    specs: {},
-    modelo_3d_id: modelo,
-    params_3d: escala ? { escala } : {},
-  };
-}
-
-const PRODUCTS = [
-  monitor("m27"),
-  monitor("m34", { x: 1.33, y: 0.99 }),
-  monitor("m43", { x: 1.59, y: 1.59 }),
-  monitor("m49", { x: 2, y: 1 }),
-  monitor("m27c", undefined, "monitor_27_curved"),
-  monitor("m34c", undefined, "monitor_ultrawide_curved"),
-];
-
 const SECOND_HIDDEN =
-  "Não cabe ao lado do Monitor 1 nesta mesa e não aparece na cena. Troque um dos monitores, a orientação ou a mesa, ou remova este.";
+  "Não cabe ao lado do Monitor 1 nesta mesa e não aparece na cena. Troque o formato, o tamanho ou a orientação de um dos monitores, ou a mesa, ou remova este.";
 
-const at = (produto_id: string, orientacao: MonitorOrientation = "paisagem"): SceneItem => ({
-  slot: "monitor",
-  produto_id,
-  orientacao,
-});
+/** Um monitor da cena pelo formato e pelas polegadas. */
+const at = (
+  formato: MonitorFormat,
+  tamanho: number,
+  orientacao: MonitorOrientation = "paisagem",
+): SceneItem => ({ slot: "monitor", formato, tamanho, orientacao });
+
+const flat27 = (orientacao: MonitorOrientation = "paisagem") => at("plano", 27, orientacao);
 
 function sceneOn(desk: DeskModelId, ...itens: SceneItem[]): Scene {
   const empty = createEmptyScene();
   return { ...empty, mesa: { ...empty.mesa, modelo: desk }, itens };
 }
 
-function renderScene(scene: Scene, products: PublicProduct[] = PRODUCTS): string {
+function renderScene(scene: Scene): string {
   return renderToStaticMarkup(
     <ModelManifestContext.Provider value={MANIFEST}>
-      <SceneStoreProvider scene={scene} products={products}>
-        <MonitorCards productsLoading={products.length === 0} />
+      <SceneStoreProvider scene={scene}>
+        <MonitorCards />
       </SceneStoreProvider>
     </ModelManifestContext.Provider>,
   );
@@ -77,7 +59,7 @@ function addSecondButton(html: string): string | undefined {
   return /<button\b[^>]*>Adicionar segundo monitor<\/button>/.exec(html)?.[0];
 }
 
-function radio(html: string, value: MonitorOrientation): string[] {
+function radio(html: string, value: string): string[] {
   return [...html.matchAll(/<input\b[^>]*>/g)]
     .map(([tag]) => tag)
     .filter((tag) => tag.includes(`value="${value}"`));
@@ -91,7 +73,7 @@ describe("MonitorCards", () => {
   });
 
   it("com um 27\": \"Adicionar segundo monitor\" livre, sem motivo", () => {
-    const html = render("desk_120", at("m27"));
+    const html = render("desk_120", flat27());
     const button = addSecondButton(html);
     expect(button).toBeDefined();
     expect(button).not.toContain("aria-disabled");
@@ -101,7 +83,7 @@ describe("MonitorCards", () => {
   it.each(["desk_120", "desk_160", "desk_l"] as const)(
     "com um 49\" na %s: o botão fica bloqueado, apontando o motivo em texto",
     (desk) => {
-      const html = render(desk, at("m49"));
+      const html = render(desk, at("superwide_curvo", 49));
       const button = addSecondButton(html) ?? "";
       expect(button).toContain('aria-disabled="true"');
       const describedBy = /aria-describedby="([^"]+)"/.exec(button)?.[1];
@@ -113,7 +95,7 @@ describe("MonitorCards", () => {
   );
 
   it("com dois: os cartões viram Monitor 1 e Monitor 2, e o botão some", () => {
-    const html = render("desk_160", at("m27"), at("m27", "retrato"));
+    const html = render("desk_160", flat27(), flat27("retrato"));
     expect(addSecondButton(html)).toBeUndefined();
     expect(html).toContain("Remover segundo monitor");
     expect(html).toContain("do monitor 1");
@@ -121,9 +103,10 @@ describe("MonitorCards", () => {
     expect(radio(html, "retrato").filter((tag) => /\schecked/.test(tag))).toHaveLength(1);
   });
 
-  it("par que deixou de caber (desk_160 para desk_140): o Monitor 2 avisa, ligado ao cartão", () => {
-    expect(secondCard(render("desk_160", at("m43"), at("m43")))).not.toContain(SECOND_HIDDEN);
-    const card = secondCard(render("desk_140", at("m43"), at("m43")));
+  it("par que deixou de caber (desk_140 para desk_120): o Monitor 2 avisa, ligado ao cartão", () => {
+    const wide = at("ultrawide_curvo", 38);
+    expect(secondCard(render("desk_140", wide, wide))).not.toContain(SECOND_HIDDEN);
+    const card = secondCard(render("desk_120", wide, wide));
     const section = /^<section [^>]*>/.exec(card)?.[0] ?? "";
     const describedBy = /aria-describedby="([^"]+)"/.exec(section)?.[1];
     expect(describedBy).toBeDefined();
@@ -131,31 +114,14 @@ describe("MonitorCards", () => {
     expect(card).toContain("Remover segundo monitor");
   });
 
-  it("link da versão 1 com 2× 49\": o Monitor 2 avisa que não aparece na cena", () => {
-    const empty = createEmptyScene();
-    const result = parseScene({
-      ...empty,
-      versao: 1,
-      mesa: { ...empty.mesa, modelo: "desk_160" },
-      itens: [{ slot: "monitor", produto_id: "m49", quantidade: 2 }],
-    });
-    if (!result.ok) throw new Error(result.error);
-    const html = renderScene(result.scene);
+  it("cena gravada com 2× 49\": o Monitor 2 avisa que não aparece na cena", () => {
+    const html = render("desk_160", at("superwide_curvo", 49), at("superwide_curvo", 49));
     expect(html).toContain(">Monitor 1</h3>");
     expect(secondCard(html)).toContain(SECOND_HIDDEN);
   });
 
-  it("com as peças ainda carregando: o botão espera bloqueado, sem motivo nem aviso", () => {
-    const one = renderScene(sceneOn("desk_120", at("m27")), []);
-    expect(addSecondButton(one)).toContain('aria-disabled="true"');
-    expect(addSecondButton(one)).not.toContain("aria-describedby");
-    expect(one).not.toContain("não cabe");
-    const pair = renderScene(sceneOn("desk_140", at("m43"), at("m43")), []);
-    expect(pair).not.toContain(SECOND_HIDDEN);
-  });
-
   it("ultrawide: Retrato bloqueado (aria-disabled, ainda focável), com o motivo ligado", () => {
-    const html = render("desk_120", at("m34"));
+    const html = render("desk_120", at("ultrawide_plano", 34));
     const [portrait] = radio(html, "retrato");
     expect(portrait).toContain('aria-disabled="true"');
     expect(portrait).not.toMatch(/\sdisabled/);
@@ -165,19 +131,67 @@ describe("MonitorCards", () => {
   });
 
   it("curvo: Retrato bloqueado com o motivo do curvo; o ultrawide curvo fica com o do ultrawide", () => {
-    const curved = render("desk_120", at("m27c"));
+    const curved = render("desk_120", at("curvo", 27));
     expect(radio(curved, "retrato")[0]).toContain('aria-disabled="true"');
     expect(curved).toContain(">Monitor curvo não fica em retrato.</p>");
-    const wide = render("desk_120", at("m34c"));
+    const wide = render("desk_120", at("ultrawide_curvo", 34));
     expect(wide).toContain(">Monitor ultrawide não fica em retrato.</p>");
-    expect(wide).not.toContain("curvo");
+    expect(wide).not.toContain(">Monitor curvo não fica em retrato.</p>");
   });
 
-  it("um 16:9 sozinho pode ir para retrato", () => {
-    const html = render("desk_120", at("m27"));
+  it("um plano sozinho pode ir para retrato", () => {
+    const html = render("desk_120", flat27());
     const [portrait] = radio(html, "retrato");
     expect(portrait).not.toMatch(/\sdisabled/);
     expect(portrait).not.toContain("aria-disabled");
+  });
+});
+
+describe("formato e tamanho do monitor", () => {
+  /** O grupo de rádios com a legenda dada, do HTML. */
+  function group(html: string, legend: string): string {
+    const start = html.lastIndexOf("<fieldset", html.indexOf(`>${legend}<`));
+    return html.slice(start, html.indexOf("</fieldset>", start));
+  }
+
+  function checked(fieldset: string): string[] {
+    return [...fieldset.matchAll(/<input [^>]*>/g)]
+      .map(([tag]) => tag)
+      .filter((tag) => tag.includes(" checked"))
+      .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? "");
+  }
+
+  it("o Formato lista os cinco, com o da cena marcado", () => {
+    const formats = group(render("desk_160", at("curvo", 32)), "Formato");
+    for (const label of ["Plano", "Curvo", "Ultrawide plano", "Ultrawide curvo", "Superwide curvo"]) {
+      expect(formats).toContain(`/>${label}</label>`);
+    }
+    expect(checked(formats)).toEqual(["curvo"]);
+  });
+
+  it("o Tamanho lista as polegadas do formato, na mono, com a da cena marcada", () => {
+    const sizes = group(render("desk_120", at("ultrawide_plano", 29)), "Tamanho");
+    expect(radio(sizes, "29")).toHaveLength(1);
+    expect(radio(sizes, "34")).toHaveLength(1);
+    expect(radio(sizes, "27")).toHaveLength(0);
+    expect(sizes).toMatch(/<span class="[^"]*">34&quot;<\/span><\/label>/);
+    expect(checked(sizes)).toEqual(["29"]);
+  });
+
+  it("o superwide tem um tamanho só: sem o grupo Tamanho", () => {
+    expect(render("desk_160", at("superwide_curvo", 49))).not.toContain(">Tamanho<");
+  });
+
+  it("com dois monitores, o formato que não cabe ao lado fica bloqueado, com o motivo ligado", () => {
+    const html = render("desk_140", at("ultrawide_curvo", 38), at("ultrawide_curvo", 38));
+    const formats = group(html, "Formato");
+    const [superwide] = radio(formats, "superwide_curvo");
+    expect(superwide).toContain('aria-disabled="true"');
+    const describedBy = /aria-describedby="([^"]+)"/.exec(superwide ?? "")?.[1];
+    expect(formats).toMatch(
+      new RegExp(`<p id="${describedBy}"[^>]*>Maior do que cabe ao lado do outro monitor nesta mesa\\.</p>`),
+    );
+    expect(radio(formats, "plano")[0]).not.toContain("aria-disabled");
   });
 });
 
@@ -198,7 +212,7 @@ describe("suporte do monitor (T82)", () => {
   });
 
   it("um grupo só, com o nome \"Suporte do monitor\" e Pé marcado na cena antiga", () => {
-    const html = render("desk_120", at("m27"));
+    const html = render("desk_120", flat27());
     expect(html.match(/>Suporte</g)).toHaveLength(1);
     const { group, checked } = standGroup(html);
     expect(group).toContain('Suporte<span class="visually-hidden"> do monitor</span>');
@@ -208,9 +222,9 @@ describe("suporte do monitor (T82)", () => {
   });
 
   it("com o braço, Braço marcado; com dois monitores, um grupo só, que avisa valer para os dois", () => {
-    const one = render("desk_120", { ...at("m27"), suporte: "braco" } as SceneItem);
+    const one = render("desk_120", { ...flat27(), suporte: "braco" } as SceneItem);
     expect(standGroup(one).checked).toEqual(["braco"]);
-    const two = render("desk_160", { ...at("m27"), suporte: "braco" } as SceneItem, { ...at("m27", "retrato"), suporte: "braco" } as SceneItem);
+    const two = render("desk_160", { ...flat27(), suporte: "braco" } as SceneItem, { ...flat27("retrato"), suporte: "braco" } as SceneItem);
     expect(two.match(/>Suporte</g)).toHaveLength(1);
     const { group, checked } = standGroup(two);
     expect(checked).toEqual(["braco"]);
@@ -236,7 +250,7 @@ describe("tela do monitor (T88)", () => {
   }
 
   it("um monitor: o grupo \"Tela do monitor\" com Padrão e os cinco temas, miniaturas decorativas", () => {
-    const [screen, ...rest] = screenGroups(render("desk_120", at("m27")));
+    const [screen, ...rest] = screenGroups(render("desk_120", flat27()));
     expect(rest).toHaveLength(0);
     expect(screen?.name).toBe(" do monitor");
     expect(screen?.checked).toEqual(["padrao"]);
@@ -248,8 +262,8 @@ describe("tela do monitor (T88)", () => {
   it("dois monitores: um grupo por cartão, cada um com o seu papel marcado", () => {
     const html = render(
       "desk_160",
-      { ...at("m27"), papel_de_parede: "floresta" } as SceneItem,
-      { ...at("m27", "retrato"), papel_de_parede: "galaxia" } as SceneItem,
+      { ...flat27(), papel_de_parede: "floresta" } as SceneItem,
+      { ...flat27("retrato"), papel_de_parede: "galaxia" } as SceneItem,
     );
     expect(screenGroups(html).map(({ name, checked }) => [name, checked])).toEqual([
       [" do monitor 1", ["floresta"]],

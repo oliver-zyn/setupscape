@@ -48,11 +48,7 @@ function tokenPx(name: string, height: number, media?: string): number {
   return value[2] === "rem" ? amount * 16 : value[2] === "dvh" ? (amount / 100) * height : amount;
 }
 
-/**
- * Rodapé (a atribuição numa linha, ou duas na janela estreita) e o aviso de
- * cópia sob o cabeçalho (até três linhas no celular): alturas folgadas.
- */
-const FOOTER = { desk: 44, drawer: 30 };
+/** O aviso de cópia sob o cabeçalho (até três linhas no celular): altura folgada. */
 const NOTICE = 54;
 
 interface StageLayout {
@@ -88,7 +84,6 @@ function stageLayouts(): StageLayout[] {
       const sizes = {
         header: tokenPx("--header-height", size.height),
         notice,
-        footer: FOOTER.desk,
         leftPanel: tokenPx("--panel-left-width", size.height, wide),
         rightPanel: tokenPx("--panel-right-width", size.height, wide),
         picker: tokenPx("--picker-width", size.height),
@@ -112,7 +107,6 @@ function stageLayouts(): StageLayout[] {
       const sizes = {
         header: tokenPx("--header-height", size.height, MEDIA.drawer),
         notice,
-        footer: FOOTER.drawer,
         leftPanel: 0,
         rightPanel: 0,
         picker: 0,

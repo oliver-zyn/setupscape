@@ -1,21 +1,16 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
+  addPiece,
   openGroupByMarker,
   partsList,
-  pickProduct,
   saveSetup,
   setupPanel,
   waitForSceneDrawn,
 } from "./helpers";
 
-/** Monitor 27" 16:9 plano do catálogo (`monitor_27_flat`): vai para retrato. */
-const MONITOR = {
-  marker: "Adicionar monitor",
-  card: "Monitor",
-  chooser: "Escolher monitor",
-  query: "27GN950",
-};
+/** O monitor padrão: plano de 27" (`monitor_27_flat`), que vai para retrato. */
+const MONITOR = { marker: "Adicionar monitor", card: "Monitor" };
 
 /** O próximo pedido do GLB de um modelo do manifesto (o arquivo tem o nome do id). */
 function modelRequest(page: Page, id: string): Promise<Request> {
@@ -35,7 +30,7 @@ test.describe("braço articulado de monitor", () => {
     test.setTimeout(240_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
-    await pickProduct(page, MONITOR);
+    await addPiece(page, MONITOR);
 
     // Pelo teclado: Tab entra no escolhido (Pé) e a seta passa para Braço.
     const stand = standGroup(page);
@@ -86,7 +81,7 @@ test.describe("braço articulado de monitor", () => {
     test.setTimeout(180_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
-    await pickProduct(page, MONITOR);
+    await addPiece(page, MONITOR);
 
     const stand = standGroup(page);
     await expect(stand.getByRole("radio", { name: "Pé", exact: true })).toBeChecked();

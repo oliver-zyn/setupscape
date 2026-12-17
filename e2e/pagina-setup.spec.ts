@@ -40,10 +40,10 @@ test.describe("lista de peças da /s", () => {
     await page.goto("/s/Vitrine002");
     await openSetupDrawer(page);
     const panel = setupPartsPanel(page);
-    await expect(panel.getByRole("button", { name: /UltraGear/ })).toHaveCount(0);
+    await expect(panel.getByRole("button", { name: /Monitor plano/ })).toHaveCount(0);
 
-    const focusable = panel.locator("dd[tabindex='0']").filter({ hasText: "UltraGear" });
-    const tip = panel.getByRole("tooltip").filter({ hasText: "Gaming Monitor" });
+    const focusable = panel.locator("dd[tabindex='0']").filter({ hasText: "Monitor plano" });
+    const tip = panel.getByRole("tooltip").filter({ hasText: 'Monitor plano de 27" branco' });
     await expect(tip).toBeHidden();
 
     if (!isMobile) {
@@ -58,8 +58,8 @@ test.describe("lista de peças da /s", () => {
     await page.keyboard.press("Tab");
     await expect(focusable).toBeFocused();
     await expect(tip).toBeVisible();
-    await expect(tip).toContainText('Gaming Monitor 27" 144Hz 4K');
-    await expect(focusable).toHaveAccessibleDescription(/Gaming Monitor/);
+    await expect(tip).toContainText("#f1f1f1");
+    await expect(focusable).toHaveAccessibleDescription(/Monitor plano de 27" branco/);
   });
 
   test('"Montar o meu" usa o mesmo primário do editor', async ({ page }) => {
@@ -112,8 +112,8 @@ test.describe("controles da cena na /s", () => {
     const night = sceneGroup(banner, "Luz").getByRole("radio", { name: "Noite", exact: true });
     const day = sceneGroup(banner, "Luz").getByRole("radio", { name: "Dia", exact: true });
     const before = (await night.isChecked()) ? night : day;
-    const footerLink = page.getByRole("contentinfo").getByRole("link").first();
-    await footerLink.focus();
+    // Foco no body, fora do palco, dos painéis e do cabeçalho.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("l");
     await page.keyboard.press("\\");
     await expect(before).toBeChecked();
@@ -167,7 +167,7 @@ test.describe("gaveta da /s no celular", () => {
     await page.goto("/s/Vitrine002");
     const panel = setupPartsPanel(page);
     const handle = setupDrawerHandle(page);
-    const row = panel.getByRole("definition").filter({ hasText: /^2× LG 27GN950 UltraGear/ });
+    const row = panel.getByRole("definition").filter({ hasText: /^2× Monitor plano de 27" branco/ });
     await expect(handle).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("button", { name: "Mostrar painéis" })).toHaveAttribute("aria-expanded", "false");
     await expect(row).toBeHidden();

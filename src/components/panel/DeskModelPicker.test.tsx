@@ -2,7 +2,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { DESK_OPTIONS } from "@/lib/panel/desk-models";
 import { DESK_MODEL_IDS } from "@/lib/scene/desks";
-import type { PublicProduct } from "@/lib/catalog/api";
 import { setDeskModel } from "@/lib/scene/edit";
 import { createEmptyScene, type Scene } from "@/lib/scene/schema";
 import { SceneStoreProvider } from "@/store/SceneStoreProvider";
@@ -17,22 +16,12 @@ function render(modelo: string): string {
   );
 }
 
-const M43: PublicProduct = {
-  id: "m43",
-  categoria: "monitor",
-  nome: "Monitor 43",
-  marca: "Marca",
-  specs: {},
-  modelo_3d_id: "monitor_27_flat",
-  params_3d: { escala: { x: 1.59, y: 1.59 } },
-};
-
 const SECOND_HIDDEN = "O segundo monitor não cabe nesta mesa e saiu da cena.";
 
-/** Dois 43" lado a lado: cabem na desk_160, não na desk_140. Sem o manifesto, valem as caixas, de mesma medida. */
+/** Dois ultrawide curvos de 38" lado a lado: cabem na desk_140, não na desk_120. Sem o manifesto, valem as caixas, de mesma medida. */
 function renderPair(scene: Scene): string {
   return renderToStaticMarkup(
-    <SceneStoreProvider scene={scene} products={[M43]}>
+    <SceneStoreProvider scene={scene}>
       <DeskModelPicker />
     </SceneStoreProvider>,
   );
@@ -40,7 +29,7 @@ function renderPair(scene: Scene): string {
 
 function pairOn(modelo: string): Scene {
   const empty = createEmptyScene();
-  const monitor = { slot: "monitor", produto_id: "m43", orientacao: "paisagem" } as const;
+  const monitor = { slot: "monitor", formato: "ultrawide_curvo", tamanho: 38, orientacao: "paisagem" } as const;
   return { ...empty, mesa: { ...empty.mesa, modelo }, itens: [monitor, monitor] };
 }
 
@@ -77,10 +66,10 @@ describe("DeskModelPicker", () => {
   );
 
   it("trocar para uma mesa onde o par não cabe não é bloqueado: a região de status avisa", () => {
-    const wide = renderPair(pairOn("desk_160"));
+    const wide = renderPair(pairOn("desk_140"));
     expect(wide).toContain('<p role="status"></p>');
-    const narrow = renderPair(setDeskModel(pairOn("desk_160"), "desk_140"));
-    expect(checkedValues(narrow)).toEqual(["desk_140"]);
+    const narrow = renderPair(setDeskModel(pairOn("desk_140"), "desk_120"));
+    expect(checkedValues(narrow)).toEqual(["desk_120"]);
     expect(narrow).toMatch(new RegExp(`<p role="status" class="[^"]*">${SECOND_HIDDEN}</p>`));
     expect(narrow).not.toContain("disabled");
   });

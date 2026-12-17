@@ -76,11 +76,9 @@ export interface SceneCanvasProps {
   onItemSelect?: (item: AssembledItem) => void;
   /**
    * Chamado uma vez, logo depois do primeiro quadro com a cena inteira (nada
-   * baixando nem esperando o catálogo): até lá, o palco mostra o carregamento.
+   * baixando): até lá, o palco mostra o carregamento.
    */
   onReady?: () => void;
-  /** Peças da cena ainda chegando do catálogo (o editor busca no navegador). */
-  waiting?: boolean;
   /** Camadas extras dentro do canvas, como os marcadores da edição ou a captura do card. */
   children?: ReactNode;
 }
@@ -113,7 +111,6 @@ export function SceneCanvas({
   lightBar,
   onItemSelect,
   onReady,
-  waiting = false,
   children,
 }: SceneCanvasProps) {
   const roomModel = findModel(manifest, scene.quarto.modelo);
@@ -197,7 +194,7 @@ export function SceneCanvas({
         {showsStars(quality, lighting, starProjector) && <SceneStars color={starColor(scene.ambiente?.cor)} />}
         <SceneEffects settings={quality.composer} composerRef={composerRef} bloomRef={bloomRef} />
         <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>
-        {onReady && <ReadyProbe waiting={waiting} onReady={onReady} />}
+        {onReady && <ReadyProbe onReady={onReady} />}
       </Canvas>
       <div className={styles.vignette} aria-hidden="true" data-testid="vinheta-do-palco" />
     </>

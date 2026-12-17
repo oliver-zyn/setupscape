@@ -82,7 +82,7 @@ export interface DeskmatTones {
 
 const TONE_STEPS = { faint: 0.12, soft: 0.22, bright: 0.34 } as const;
 
-/** O preto dos tapetes do catálogo: a cor de uma cor fora de `#rrggbb`. */
+/** O preto padrão do tapete: a cor de uma cor fora de `#rrggbb`. */
 export const DEFAULT_DESKMAT_COLOR = "#1e1f24";
 
 /** A cor em `#rrggbb` minúsculo; fora do formato, a cor padrão do tapete. */

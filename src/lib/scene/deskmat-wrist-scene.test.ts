@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { createSceneStore } from "@/store/scene-store";
 import { assembleScene } from "./assembly";
@@ -9,14 +8,15 @@ import {
   SceneEditError,
   setDeskmatPattern,
   setDeskmatSize,
-  setSlotItem,
+  setKeyboardFormat,
+  setSlotColor,
   setWristRest,
   setWristRestColor,
 } from "./edit";
 import { createEmptyScene, parseScene, type Scene } from "./schema";
 
-const KEYBOARD = { slot: "teclado", produto_id: "teclado-a" } as const;
-const DESKMAT = { slot: "tapete", produto_id: "desk-mat-90x40-preto" } as const;
+const KEYBOARD = { slot: "teclado", formato: "full" } as const;
+const DESKMAT = { slot: "tapete", tamanho: "90x40" } as const;
 
 function scene(itens: Scene["itens"]): Scene {
   return { ...createEmptyScene(), itens };
@@ -28,7 +28,7 @@ function parsed(input: unknown): Scene {
   return result.scene;
 }
 
-describe("schema v3: desenho do tapete e apoio de pulso", () => {
+describe("schema: desenho do tapete e apoio de pulso", () => {
   it("aceita os campos opcionais e normaliza a cor do apoio", () => {
     const result = parsed({
       ...scene([]),
@@ -62,19 +62,8 @@ describe("schema v3: desenho do tapete e apoio de pulso", () => {
     });
     const unknown = parseScene({ ...scene([]), itens: [{ ...KEYBOARD, apoio_pulso: { altura: 2 } }] });
     expect(unknown).toEqual({ ok: false, error: 'itens[0].apoio_pulso: chave desconhecida: "altura"' });
-    const elsewhere = parseScene({ ...scene([]), itens: [{ slot: "mouse", produto_id: "m", desenho: "geometrico" }] });
+    const elsewhere = parseScene({ ...scene([]), itens: [{ slot: "mouse", desenho: "geometrico" }] });
     expect(elsewhere.ok).toBe(false);
-  });
-
-  it.each([1, 2])("a versão %i não tem os campos: recusa e migra sem eles", (versao) => {
-    const old = { versao, quarto: { cor_parede: "#2b2d42" }, mesa: { cor: "#f1f1f1" } };
-    const withPattern = parseScene({ ...old, itens: [{ ...DESKMAT, desenho: "geometrico" }] });
-    expect(withPattern).toEqual({ ok: false, error: 'itens[0]: chave desconhecida: "desenho"' });
-    const withRest = parseScene({ ...old, itens: [{ ...KEYBOARD, apoio_pulso: {} }] });
-    expect(withRest).toEqual({ ok: false, error: 'itens[0]: chave desconhecida: "apoio_pulso"' });
-    const migrated = parsed({ ...old, itens: [KEYBOARD, DESKMAT] });
-    expect(migrated.versao).toBe(3);
-    expect(migrated.itens).toEqual([KEYBOARD, DESKMAT]);
   });
 });
 
@@ -94,14 +83,10 @@ describe("edição: desenho do tapete", () => {
     expect(() => setDeskmatPattern(base, "xadrez" as never)).toThrow("desenho do tapete inválido");
   });
 
-  it("trocar o tapete (pela busca ou pelo tamanho) mantém o desenho", () => {
+  it("trocar o tamanho ou a cor do tapete mantém o desenho", () => {
     const moon = setDeskmatPattern(base, "lua_estrelas");
-    expect(setSlotItem(moon, "tapete", "mousepad-25x21-azul").itens[1]).toEqual({
-      slot: "tapete",
-      produto_id: "mousepad-25x21-azul",
-      desenho: "lua_estrelas",
-    });
-    expect(setDeskmatSize(moon, "desk-mat-80x30-preto").itens[1]).toMatchObject({ desenho: "lua_estrelas" });
+    expect(setDeskmatSize(moon, "25x21").itens[1]).toEqual({ slot: "tapete", tamanho: "25x21", desenho: "lua_estrelas" });
+    expect(setSlotColor(moon, "tapete", "#2f5fd0").itens[1]).toEqual({ ...DESKMAT, cor: "#2f5fd0", desenho: "lua_estrelas" });
   });
 });
 
@@ -121,16 +106,21 @@ describe("edição: apoio de pulso", () => {
   });
 
   it("sem teclado, ou sem apoio para a cor, recusa", () => {
-    expect(() => setWristRest(scene([DESKMAT]), true)).toThrow("escolha um teclado antes do apoio de pulso");
+    expect(() => setWristRest(scene([DESKMAT]), true)).toThrow("ponha um teclado antes do apoio de pulso");
     expect(() => setWristRestColor(base, "#7b2cbf")).toThrow(SceneEditError);
     expect(() => setWristRest(base, "sim" as never)).toThrow(SceneEditError);
   });
 
-  it("trocar o teclado mantém o apoio e a cor dele; tirar o teclado leva o apoio", () => {
+  it("trocar o formato ou a cor do teclado mantém o apoio e a cor dele; tirar o teclado leva o apoio", () => {
     const colored = setWristRestColor(setWristRest(base, true), "#7b2cbf");
-    expect(setSlotItem(colored, "teclado", "teclado-b").itens[0]).toEqual({
+    expect(setKeyboardFormat(colored, "60").itens[0]).toEqual({
       slot: "teclado",
-      produto_id: "teclado-b",
+      formato: "60",
+      apoio_pulso: { cor: "#7b2cbf" },
+    });
+    expect(setSlotColor(colored, "teclado", "#f1f1f1").itens[0]).toEqual({
+      ...KEYBOARD,
+      cor: "#f1f1f1",
       apoio_pulso: { cor: "#7b2cbf" },
     });
     expect(removeSlotItem(colored, "teclado").itens).toEqual([DESKMAT]);
@@ -185,25 +175,15 @@ describe("montagem: o desenho vai para o corpo do tapete, nas medidas reais", ()
     ],
   });
   const manifest: ModelManifest | null = manifestResult.ok ? manifestResult.manifest : null;
-  const product: PublicProduct = {
-    id: "desk-mat-80x30-azul",
-    categoria: "deskmat",
-    nome: "Desk mat 80 × 30 cm azul",
-    marca: "Genérica",
-    specs: {},
-    modelo_3d_id: "deskmat",
-    params_3d: { cor: "#2f5fd0", escala: { x: 0.889, z: 0.75 } },
-  };
-  const lookup = (id: string) => (id === product.id ? product : undefined);
   const deskmatBody = (item: Scene["itens"][number]) =>
-    assembleScene(scene([item]), lookup, manifest).items.find((entry) => entry.slot === "tapete")?.body;
+    assembleScene(scene([item]), manifest).items.find((entry) => entry.slot === "tapete")?.body;
 
   it("o manifesto de teste é válido", () => {
     expect(manifest).not.toBeNull();
   });
 
   it("lua e estrelas: tema, cor e a face de cima já escalada", () => {
-    const body = deskmatBody({ slot: "tapete", produto_id: product.id, desenho: "lua_estrelas", cor: "#7b2cbf" });
+    const body = deskmatBody({ slot: "tapete", tamanho: "80x30", desenho: "lua_estrelas", cor: "#7b2cbf" });
     expect(body?.kind === "model" ? body.deskmatPattern : undefined).toEqual({
       theme: "lua_estrelas",
       color: "#7b2cbf",
@@ -213,8 +193,8 @@ describe("montagem: o desenho vai para o corpo do tapete, nas medidas reais", ()
   });
 
   it("liso ou sem o campo: o corpo de sempre, sem desenho", () => {
-    const plain = deskmatBody({ slot: "tapete", produto_id: product.id });
-    const liso = deskmatBody({ slot: "tapete", produto_id: product.id, desenho: "liso" });
+    const plain = deskmatBody({ slot: "tapete", tamanho: "80x30" });
+    const liso = deskmatBody({ slot: "tapete", tamanho: "80x30", desenho: "liso" });
     expect(plain?.kind === "model" ? plain.deskmatPattern : "caixa").toBeUndefined();
     expect(liso).toEqual(plain);
   });

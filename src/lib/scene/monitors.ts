@@ -1,18 +1,11 @@
-import type { PublicProduct } from "@/lib/catalog/api";
-import { monitorModelOf } from "@/lib/models/monitor-models";
-import type { Scene, SceneItem } from "./schema";
+import { formatAllowsPortrait, MONITOR_FORMAT_MODELS, type MonitorFormat } from "@/lib/pieces/options";
+import { MONITOR_MODELS } from "@/lib/models/monitor-models";
+import type { ItemOf, Scene } from "./schema";
 
-export type MonitorItem = Extract<SceneItem, { slot: "monitor" }>;
+export type MonitorItem = ItemOf<"monitor">;
 
 /** Posição do monitor na cena: 0 é o principal, 1 o segundo, à direita dele. */
 export type MonitorIndex = 0 | 1;
-
-/**
- * Largura sobre altura (na escala do catálogo) a partir da qual um monitor
- * esticado do `monitor_27_flat`, ou sem modelo da família, conta como
- * ultrawide: 21:9 dá ~1,34 e 32:9 dá 2; um 16:9 de qualquer tamanho dá ~1.
- */
-export const ULTRAWIDE_RATIO = 1.2;
 
 /** Os monitores da cena, na ordem: o primeiro é o principal. */
 export function monitorItems(scene: Scene): MonitorItem[] {
@@ -22,30 +15,25 @@ export function monitorItems(scene: Scene): MonitorItem[] {
 /** Por que o monitor não fica em retrato: girar o ultrawide ou o curvo não dá certo. */
 export type PortraitBlock = "ultrawide" | "curvo";
 
-type MonitorPiece = Pick<PublicProduct, "modelo_3d_id" | "params_3d">;
-
-/**
- * Retrato só para monitor plano que não é ultrawide. Pelo modelo da família
- * (o curvo girado deixaria a curva na vertical); no `monitor_27_flat` e sem
- * modelo da família, pela razão da escala, como antes da família.
- */
-export function portraitBlock({ modelo_3d_id, params_3d }: MonitorPiece): PortraitBlock | null {
-  const model = monitorModelOf(modelo_3d_id);
-  if (model?.ultrawide) return "ultrawide";
-  if (model?.curved) return "curvo";
-  const x = params_3d.escala?.x ?? 1;
-  const y = params_3d.escala?.y ?? 1;
-  return x / y < ULTRAWIDE_RATIO ? null : "ultrawide";
+/** Retrato só para o monitor plano: o ultrawide e o curvo girados deixariam a tela torta. */
+export function portraitBlock(formato: MonitorFormat): PortraitBlock | null {
+  const model = MONITOR_MODELS[MONITOR_FORMAT_MODELS[formato]];
+  if (model.ultrawide) return "ultrawide";
+  return model.curved ? "curvo" : null;
 }
 
-export function allowsPortrait(product: MonitorPiece): boolean {
-  return portraitBlock(product) === null;
+/**
+ * O monitor fica em retrato na cena: pedido e de formato plano. O ultrawide
+ * ou o curvo em retrato (cena que não passou pelo schema) fica em paisagem.
+ */
+export function inPortraitOnScene(item: Pick<MonitorItem, "formato" | "orientacao">): boolean {
+  return item.orientacao === "retrato" && formatAllowsPortrait(item.formato);
 }
 
 /** Um monitor da cena como a montagem o desenha (`shownMonitors` de `assembly.ts`). */
 export interface ShownMonitor {
   item: MonitorItem;
-  /** Em retrato na cena: ultrawide e curvo ficam em paisagem mesmo pedindo retrato. */
+  /** Em retrato na cena (só o plano vai para retrato). */
   portrait: boolean;
   /** Falso para o segundo monitor que não cabe ao lado do principal nesta mesa. */
   shown: boolean;
@@ -53,14 +41,20 @@ export interface ShownMonitor {
 
 /** Uma linha das listas: monitores iguais e desenhados viram "2×". */
 export interface MonitorLine {
-  produtoId: string;
+  /** O primeiro monitor da linha: o formato, o tamanho e a cor dela. */
+  item: MonitorItem;
   portrait: boolean;
   quantity: number;
   shown: boolean;
 }
 
+/** Mesmo formato, tamanho e cor: na lista, a mesma peça. */
+function sameMonitor(a: MonitorItem, b: MonitorItem): boolean {
+  return a.formato === b.formato && a.tamanho === b.tamanho && a.cor === b.cor;
+}
+
 /**
- * Junta os monitores desenhados da mesma peça (e da mesma orientação, com
+ * Junta os monitores desenhados iguais (e da mesma orientação, com
  * `byOrientation`) numa linha; o que não aparece na cena fica numa linha só dele.
  */
 export function monitorLines(
@@ -73,13 +67,13 @@ export function monitorLines(
       (line) =>
         shown &&
         line.shown &&
-        line.produtoId === item.produto_id &&
+        sameMonitor(line.item, item) &&
         (!byOrientation || line.portrait === portrait),
     );
     if (same) {
       same.quantity += 1;
     } else {
-      lines.push({ produtoId: item.produto_id, portrait, quantity: 1, shown });
+      lines.push({ item, portrait, quantity: 1, shown });
     }
   }
   return lines;

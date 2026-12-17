@@ -1,12 +1,6 @@
-import {
-  armNodes,
-  MONITOR_ARM,
-  type MonitorArmKind,
-} from "@/lib/models/monitor-arm-models";
+import { armNodes, MONITOR_ARM } from "@/lib/models/monitor-arm-models";
 import type { JointPose } from "@/lib/models/instance";
 import type { Vec3 } from "./anchors";
-import { monitorItems } from "./monitors";
-import type { Scene } from "./schema";
 
 /**
  * Pose do braço articulado (STYLE_KIT, "Rodada 3b: braço de monitor"), por
@@ -17,24 +11,6 @@ import type { Scene } from "./schema";
  * tampo), com a placa sempre virada para a frente (+Z).
  */
 
-/** Peças do catálogo (`data/catalog/manual.json`) que a montagem usa, pelo id fixo. */
-export const MONITOR_ARM_PRODUCT_IDS: Readonly<Record<MonitorArmKind, string>> = {
-  single: "braco-articulado-simples",
-  double: "braco-articulado-duplo",
-};
-
-/**
- * As peças de braço que a cena pode pedir: com dois monitores no braço, o
- * duplo e também o simples (se o segundo não couber na mesa, só o principal
- * aparece, no simples); com um, só o simples.
- */
-export function monitorArmProductIds(scene: Scene): string[] {
-  const onArm = monitorItems(scene).filter((item) => item.suporte === "braco").length;
-  if (onArm === 0) return [];
-  return onArm > 1
-    ? [MONITOR_ARM_PRODUCT_IDS.double, MONITOR_ARM_PRODUCT_IDS.single]
-    : [MONITOR_ARM_PRODUCT_IDS.single];
-}
 
 /** Um monitor que o braço segura. */
 export interface ArmTarget {

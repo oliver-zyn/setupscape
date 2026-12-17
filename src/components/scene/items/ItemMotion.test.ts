@@ -200,7 +200,7 @@ function expectAtRest(group: ThreeGroup) {
 }
 
 function entryOf(placed: AssembledItem, motion: ItemEntry["motion"], id = `${placed.key}@1`) {
-  return { id, item: placed, productId: undefined, motion } satisfies ItemEntry;
+  return { id, item: placed, motion } satisfies ItemEntry;
 }
 
 describe("ItemMotion no reconciliador do R3F", () => {
@@ -430,7 +430,7 @@ describe("SceneItems", () => {
     vi.stubGlobal("window", { matchMedia: () => ({ matches: reducedMotion }) });
     vi.spyOn(performance, "now").mockImplementation(() => harness.now);
     useViewStore.setState({ quality: "medium", effectsFailed: false });
-    harness.scene = sceneOf([{ slot: "teclado", produto_id: "kb-0" }]);
+    harness.scene = sceneOf([{ slot: "teclado", formato: "full" }]);
     ({ root, scene } = await mountRoot());
   });
 
@@ -451,7 +451,7 @@ describe("SceneItems", () => {
     expect(harness.invalidate).not.toHaveBeenCalled();
   });
 
-  it("peça que chega do catálogo sem a cena mudar aparece no lugar", async () => {
+  it("peça que aparece sem a cena mudar (o modelo 3D que acabou de carregar) fica no lugar", async () => {
     await show([keyboard]);
     await show([keyboard, mouse]);
     expect(poses()).toEqual([
@@ -463,7 +463,7 @@ describe("SceneItems", () => {
 
   it("remontar o componente com a cena já editada não anima", async () => {
     await show([keyboard]);
-    await show([keyboard, mouse], sceneOf([{ slot: "mouse", produto_id: "ms-1" }]));
+    await show([keyboard, mouse], sceneOf([{ slot: "mouse" }]));
     await act(async () => {
       root.unmount();
     });
@@ -479,7 +479,7 @@ describe("SceneItems", () => {
 
   it("peça escolhida por quem edita entra com a mola e a cena para no fim", async () => {
     await show([keyboard]);
-    await show([keyboard, mouse], sceneOf([{ slot: "mouse", produto_id: "ms-1" }]));
+    await show([keyboard, mouse], sceneOf([{ slot: "mouse" }]));
     expect(poses()[1]?.scale).toBeCloseTo(0.9, 3);
     await runUntilIdle();
     expect(poses()).toEqual([
@@ -492,7 +492,7 @@ describe("SceneItems", () => {
   it("com menos movimento pedido pelo sistema, a peça escolhida aparece direto", async () => {
     reducedMotion = true;
     await show([keyboard]);
-    await show([keyboard, mouse], sceneOf([{ slot: "mouse", produto_id: "ms-1" }]));
+    await show([keyboard, mouse], sceneOf([{ slot: "mouse" }]));
     expect(poses()).toEqual([
       { scale: 1, visible: true },
       { scale: 1, visible: true },
@@ -503,18 +503,18 @@ describe("SceneItems", () => {
   it("na qualidade baixa, a troca é direta e não sobra peça", async () => {
     useViewStore.setState({ quality: "low" });
     await show([keyboard]);
-    await show([compact], sceneOf([{ slot: "teclado", produto_id: "kb-a" }]));
+    await show([compact], sceneOf([{ slot: "teclado", formato: "60" }]));
     expect(poses()).toEqual([{ scale: 1, visible: true }]);
     expect(harness.invalidate).not.toHaveBeenCalled();
   });
 
   it("escolher A e logo B: no fim só B fica, inteira, e nada mais pede quadros", async () => {
     await show([keyboard]);
-    await show([compact], sceneOf([{ slot: "teclado", produto_id: "kb-a" }]));
+    await show([compact], sceneOf([{ slot: "teclado", formato: "60" }]));
     await frame();
     await frame();
     await frame();
-    await show([tkl], sceneOf([{ slot: "teclado", produto_id: "kb-b" }]));
+    await show([tkl], sceneOf([{ slot: "teclado", formato: "tkl" }]));
     expect(motionGroups(scene)).toHaveLength(3);
     await runUntilIdle();
     expect(motionGroups(scene)).toHaveLength(1);
@@ -525,7 +525,7 @@ describe("SceneItems", () => {
 
   it("remover a peça durante a entrada: ela sai e deixa a cena", async () => {
     await show([keyboard]);
-    await show([keyboard, mouse], sceneOf([{ slot: "mouse", produto_id: "ms-1" }]));
+    await show([keyboard, mouse], sceneOf([{ slot: "mouse" }]));
     await frame();
     await frame();
     await show([keyboard], sceneOf([]));
@@ -537,7 +537,7 @@ describe("SceneItems", () => {
   it("só a cor mudou: a peça fica, sem animação", async () => {
     await show([keyboard]);
     const white = { ...keyboard, body: { ...BOX, color: "#ffffff" } };
-    await show([white], sceneOf([{ slot: "teclado", produto_id: "kb-0", cor: "#ffffff" }]));
+    await show([white], sceneOf([{ slot: "teclado", formato: "full", cor: "#ffffff" }]));
     expect(poses()).toEqual([{ scale: 1, visible: true }]);
     expect(harness.invalidate).not.toHaveBeenCalled();
   });

@@ -1,58 +1,61 @@
-import type { PublicProduct } from "@/lib/catalog/api";
-import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
-import { cardName, displayName, officialName, productLine } from "@/lib/catalog/display";
-import { keyboardFormatSpecs, type KeyboardFormat } from "@/lib/models/keyboard-layouts";
+import {
+  colorName,
+  describeCase,
+  describeChair,
+  describeDeskmat,
+  describeExtra,
+  describeGpu,
+  describeHexPanel,
+  describeKeyboard,
+  describeLedStrip,
+  describeLightBar,
+  describeMonitor,
+  describeMonitorArm,
+  describeMouse,
+  describeRoomDecor,
+  describeWallShelf,
+  describeWristRest,
+  type PieceText,
+} from "@/lib/pieces/describe";
+import {
+  casePiece,
+  chairPiece,
+  deskmatPiece,
+  extraPiece,
+  fixedPiece,
+  gpuPiece,
+  keyboardPiece,
+  monitorPiece,
+  mousePiece,
+  type Piece,
+} from "@/lib/pieces/resolve";
 import { monitorArmOf, roomDecorShown, shownMonitors, wallShelfShown, wristRestShown } from "@/lib/scene/assembly";
-import { LED_STRIP_PRODUCT_ID, ledStripColor, ledStripQuantity } from "@/lib/scene/led-strips";
-import { LIGHT_BAR_PRODUCT_ID, lightBarAsked, lightBarColor } from "@/lib/scene/light-bar";
-import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
+import { extraItems } from "@/lib/scene/edit";
+import { ledStripColor, ledStripQuantity } from "@/lib/scene/led-strips";
+import { lightBarAsked, lightBarColor } from "@/lib/scene/light-bar";
+import { ROOM_DECOR_MODELS } from "@/lib/scene/room-decor";
 import { monitorLines } from "@/lib/scene/monitors";
-import { ROOM_DECOR_PRODUCT_IDS } from "@/lib/scene/room-decor";
-import { ROOM_DECOR_PIECES, type Scene, type SceneItem } from "@/lib/scene/schema";
-import { SLOTS } from "@/lib/scene/slots";
-import { HEX_PANEL_PRODUCT_ID, hexPanelColor, WALL_SHELF_PRODUCT_ID } from "@/lib/scene/wall-shelf";
-import { WRIST_REST_PRODUCT_ID } from "@/lib/scene/wrist-rest";
+import { ROOM_DECOR_PIECES, type ItemOf, type Scene, type SceneItem } from "@/lib/scene/schema";
+import { hexPanelColor } from "@/lib/scene/wall-shelf";
 
 export type PartsGroupId = "pc" | "monitor" | "perifericos" | "cadeira" | "extras";
 
-interface PartsLineBase {
+export interface PartsLine {
   /** Chave estável da linha (serve de `key` no React). */
   key: string;
-  /** Rótulo da categoria, de `CATEGORIES` ("Extra" se o extra não carregou). */
+  /** Rótulo da categoria ("Gabinete", "Placa de vídeo"). */
   categoryLabel: string;
-  /** Unidades: monitores lado a lado ou o mesmo armazenamento repetido. */
+  /** Unidades: monitores iguais lado a lado ou as fitas de LED acesas. */
   quantity: number;
-}
-
-export interface ReadyPartsLine extends PartsLineBase {
-  status: "ready";
-  /** Nome curto: marca + série + chip (veja `catalog/display`). Vai no texto de "Copiar lista". */
+  /** O nome em português pelas opções ("Teclado 65% preto"), com a nota do monitor ("(retrato)"). */
   name: string;
-  /**
-   * Nome da linha na página do setup: o do card (`cardName`, sem cor,
-   * material nem descrição), com a nota do monitor ("(retrato)").
-   */
-  shortName: string;
-  /** Nome inteiro, como está no catálogo, com a mesma nota: o detalhe e o `title` da linha. */
-  fullName: string;
-  /**
-   * Nome oficial do catálogo, com o código do fabricante, no monitor e no
-   * gabinete (onde o nome curto tira os códigos); `null` nas outras peças.
-   * Vai no fim da linha de "Copiar lista", entre parênteses.
-   */
-  officialName: string | null;
-  /** Segunda linha: variante (OC, cor) e até 3 specs curtos, já em pt-BR. */
-  specs: readonly string[];
-  /** Cor escolhida na cena (`#rrggbb`), ou `null` se ficou a do produto. */
+  /** A medida principal, na mono ("34\"", "90 × 40 cm"); `null` sem medida. */
+  measure: string | null;
+  /** Os detalhes da dica e do texto copiado ("lateral de vidro", "luz roxa"). */
+  details: readonly string[];
+  /** A cor da peça, ou a da luz que ela acende (`#rrggbb`), para a amostra da dica; `null` sem cor. */
   color: string | null;
 }
-
-/** Peça da cena que ainda não está no lookup. */
-export interface LoadingPartsLine extends PartsLineBase {
-  status: "loading";
-}
-
-export type PartsLine = ReadyPartsLine | LoadingPartsLine;
 
 export interface PartsGroup {
   id: PartsGroupId;
@@ -60,67 +63,49 @@ export interface PartsGroup {
   lines: readonly PartsLine[];
 }
 
-/** A peça pelo id, ou `undefined` se ainda não foi carregada. */
-export type ProductLookup = (produtoId: string) => PublicProduct | undefined;
-
-export const LOADING_TEXT = "carregando…";
-
-/** Categorias cujo nome curto tira códigos de fabricante: o texto copiado leva o oficial. */
-const WITH_OFFICIAL_NAME: ReadonlySet<CategoryId> = new Set(["monitor", "pc_case"]);
-
-/** Uma peça da cena antes de olhar o catálogo. */
+/** Uma peça da cena já descrita, antes de virar linha. */
 interface PartEntry {
   key: string;
-  produtoId: string;
-  /** Categoria que o lugar na cena pede; `null` nos extras (vem da peça). */
-  expected: CategoryId | null;
-  quantity: number;
-  color?: string;
+  text: PieceText;
+  quantity?: number;
+  color: string | null;
   /** Depois do nome, como " (retrato)". */
   note?: string;
-  /** Formato escolhido para o teclado na cena; sem ele, o do catálogo ("Auto"). */
-  keyboardFormat?: KeyboardFormat;
+  /** Detalhes depois dos da descrição ("luz roxa"). */
+  extraDetails?: readonly string[];
 }
 
-type ItemOf<S extends SceneItem["slot"]> = Extract<SceneItem, { slot: S }>;
-
 /**
- * A lista das peças escolhidas, agrupada para mostrar: PC (gabinete,
- * processador, placa de vídeo, memória, armazenamento, fonte), Monitor,
- * Periféricos (teclado, mouse e tapete), Cadeira e Extras. Grupos vazios ficam de fora. Sem preço nem
- * link de loja: só o que a cena e o catálogo dizem.
+ * A lista das peças da cena, agrupada para mostrar: PC (gabinete e placa de
+ * vídeo), Monitor, Periféricos (teclado, mouse e tapete), Cadeira e Extras.
+ * Grupos vazios ficam de fora. Cada peça pelas opções dela, em português:
+ * sem marca, preço nem link de loja.
  */
-export function buildPartsList(scene: Scene, lookup: ProductLookup): PartsGroup[] {
+export function buildPartsList(scene: Scene): PartsGroup[] {
   const groups: { id: PartsGroupId; label: string; entries: PartEntry[] }[] = [
     { id: "pc", label: "PC", entries: pcEntries(findItem(scene, "pc")) },
-    { id: "monitor", label: "Monitor", entries: monitorEntries(scene, lookup) },
+    { id: "monitor", label: "Monitor", entries: monitorEntries(scene) },
     {
       id: "perifericos",
       label: "Periféricos",
       entries: [
-        ...colorableEntry(findItem(scene, "teclado"), "keyboard"),
-        ...wristRestEntry(scene, lookup),
-        ...colorableEntry(findItem(scene, "mouse"), "mouse"),
-        ...colorableEntry(findItem(scene, "tapete"), "deskmat"),
+        ...itemEntry("teclado", findItem(scene, "teclado"), describeKeyboard, keyboardPiece),
+        ...wristRestEntry(scene),
+        ...itemEntry("mouse", findItem(scene, "mouse"), describeMouse, mousePiece),
+        ...itemEntry("tapete", findItem(scene, "tapete"), describeDeskmat, deskmatPiece),
       ],
     },
-    { id: "cadeira", label: "Cadeira", entries: colorableEntry(findItem(scene, "cadeira"), "chair") },
-    { id: "extras", label: "Extras", entries: [...extraEntries(scene), ...decorEntries(scene, lookup)] },
+    { id: "cadeira", label: "Cadeira", entries: itemEntry("cadeira", findItem(scene, "cadeira"), describeChair, chairPiece) },
+    { id: "extras", label: "Extras", entries: [...extraEntries(scene), ...decorEntries(scene)] },
   ];
   return groups
     .filter((group) => group.entries.length > 0)
-    .map(({ id, label, entries }) => ({
-      id,
-      label,
-      lines: entries.map((entry) => toLine(entry, lookup)),
-    }));
+    .map(({ id, label, entries }) => ({ id, label, lines: entries.map(toLine) }));
 }
 
 /**
- * A lista em texto simples, um grupo por bloco e uma peça por linha, com o
- * nome oficial no fim: "- Monitor: 2× Acer ED270R · 27\" · Full HD · 165 Hz
- * · VA (Acer ED270R Sbiipx 27\" 1080p 165Hz VA Curved Monitor)". Cena vazia
- * devolve "".
+ * A lista em texto simples, um grupo por bloco e uma peça por linha:
+ * "- Monitor: 2× Monitor plano de 27\" branco". Cena vazia devolve "".
  */
 export function partsListAsText(groups: readonly PartsGroup[]): string {
   return groups
@@ -129,106 +114,83 @@ export function partsListAsText(groups: readonly PartsGroup[]): string {
 }
 
 function lineAsText(line: PartsLine): string {
-  if (line.status === "loading") {
-    return `${line.categoryLabel}: ${LOADING_TEXT}`;
-  }
   const quantity = line.quantity > 1 ? `${line.quantity}× ` : "";
-  const color = line.color ? [`cor ${line.color}`] : [];
-  const details = [...line.specs, ...color];
-  const official = line.officialName === null ? "" : ` (${line.officialName})`;
-  return `${line.categoryLabel}: ${quantity}${[line.name, ...details].join(" · ")}${official}`;
+  return `${line.categoryLabel}: ${quantity}${[line.name, ...line.details].join(" · ")}`;
 }
 
-function toLine(entry: PartEntry, lookup: ProductLookup): PartsLine {
-  const { key, quantity } = entry;
-  const product = lookup(entry.produtoId);
-  if (!product) {
-    const categoryLabel = entry.expected ? CATEGORIES[entry.expected].label : SLOTS.extra.label;
-    return { status: "loading", key, quantity, categoryLabel };
-  }
-  const note = entry.note ?? "";
+function toLine({ key, text, quantity = 1, color, note = "", extraDetails = [] }: PartEntry): PartsLine {
   return {
-    status: "ready",
     key,
+    categoryLabel: text.label,
     quantity,
-    categoryLabel: CATEGORIES[product.categoria].label,
-    name: `${displayName(product)}${note}`,
-    shortName: `${cardName(product)}${note}`,
-    fullName: `${product.nome.trim() || displayName(product)}${note}`,
-    officialName: WITH_OFFICIAL_NAME.has(product.categoria) ? (officialName(product) ?? null) : null,
-    specs: productLine(inChosenFormat(product, entry.keyboardFormat)),
-    color: entry.color ?? null,
+    name: `${text.name}${note}`,
+    measure: text.measure,
+    details: [...text.details, ...extraDetails],
+    color,
   };
-}
-
-/**
- * O teclado com o formato escolhido na cena no lugar do que o catálogo
- * inferiu, para a segunda linha dizer o que a cena desenha. Sem escolha, a
- * própria peça.
- */
-function inChosenFormat(product: PublicProduct, formato: KeyboardFormat | undefined): PublicProduct {
-  if (formato === undefined || product.categoria !== "keyboard") return product;
-  return { ...product, specs: { ...product.specs, ...keyboardFormatSpecs(formato) } };
 }
 
 function findItem<S extends SceneItem["slot"]>(scene: Scene, slot: S): ItemOf<S> | undefined {
   return scene.itens.find((item): item is ItemOf<S> => item.slot === slot);
 }
 
+/** A cor que a cena desenha na peça: a escolhida, senão a padrão. */
+function colorOf(piece: Piece): string | null {
+  return piece.params.cor ?? null;
+}
+
+function itemEntry<S extends "teclado" | "mouse" | "tapete" | "cadeira">(
+  slot: S,
+  item: ItemOf<S> | undefined,
+  describe: (item: ItemOf<S>) => PieceText,
+  piece: (item: ItemOf<S>) => Piece,
+): PartEntry[] {
+  return item ? [{ key: slot, text: describe(item), color: colorOf(piece(item)) }] : [];
+}
+
 function pcEntries(pc: ItemOf<"pc"> | undefined): PartEntry[] {
   if (!pc) return [];
-  const { config } = pc;
+  const gpu = pc.placa_de_video;
   return [
-    { key: "pc", produtoId: pc.produto_id, expected: "pc_case", quantity: 1, color: config.cor },
-    ...pcPartEntry("cpu", config.cpu),
-    ...pcPartEntry("gpu", config.gpu),
-    ...pcPartEntry("ram", config.ram),
-    ...countRepeated(config.armazenamento ?? []).map(([produtoId, quantity]) => ({
-      key: `pc:armazenamento:${produtoId}`,
-      produtoId,
-      expected: "storage" as const,
-      quantity,
-    })),
-    ...pcPartEntry("psu", config.fonte),
+    { key: "pc", text: describeCase(pc), color: colorOf(casePiece(pc)) },
+    ...(gpu ? [{ key: "pc:gpu", text: describeGpu(gpu), color: colorOf(gpuPiece(gpu)) }] : []),
   ];
 }
 
-function pcPartEntry(categoria: CategoryId, produtoId: string | undefined): PartEntry[] {
-  return produtoId
-    ? [{ key: `pc:${categoria}`, produtoId, expected: categoria, quantity: 1 }]
-    : [];
+/** "luz roxa": a cor da luz que a peça acende, para o texto. */
+function lightDetail(color: string): string {
+  return `luz ${colorName(color, "f")}`;
 }
 
 /**
  * Os monitores como aparecem na cena: dois iguais desenhados numa linha com
- * "2×"; diferentes (peça ou orientação), um por linha. O que não coube na
- * mesa fica numa linha própria, avisando. Depois deles, o braço que a cena
- * monta ("Braço articulado duplo") e a barra de luz no monitor 1, com a cor
- * que ela acende.
+ * "2×"; diferentes (formato, tamanho, cor ou orientação), um por linha. O
+ * que não coube na mesa fica numa linha própria, avisando. Depois deles, o
+ * braço que a cena monta ("Braço articulado duplo") e a barra de luz no
+ * monitor 1, com a cor que ela acende.
  */
-function monitorEntries(scene: Scene, lookup: ProductLookup): PartEntry[] {
-  const lines = monitorLines(shownMonitors(scene, lookup), { byOrientation: true });
-  const arm = monitorArmOf(scene, lookup);
+function monitorEntries(scene: Scene): PartEntry[] {
+  const lines = monitorLines(shownMonitors(scene), { byOrientation: true });
+  const arm = monitorArmOf(scene);
   return [
-    ...lines.map(({ produtoId, portrait, quantity, shown }, index) => ({
+    ...lines.map(({ item, portrait, quantity, shown }, index) => ({
       key: index === 0 ? "monitor" : `monitor:${index}`,
-      produtoId,
-      expected: "monitor" as const,
+      text: describeMonitor(item),
       quantity,
+      color: colorOf(monitorPiece(item)),
       ...monitorNote(portrait, shown),
     })),
-    ...(arm
-      ? [{ key: "monitor:braco", produtoId: MONITOR_ARM_PRODUCT_IDS[arm], expected: "monitor_arm" as const, quantity: 1 }]
-      : []),
+    ...(arm ? [{ key: "monitor:braco", text: describeMonitorArm(arm), color: null }] : []),
     ...lightBarEntry(scene),
   ];
 }
 
 /** A barra de luz, quando a cena a mostra no monitor 1, com a cor que ela acende. */
 function lightBarEntry(scene: Scene): PartEntry[] {
-  if (!lightBarAsked(scene)) return [];
-  const color = lightBarColor(scene) ?? undefined;
-  return [{ key: "monitor:barra_luz", produtoId: LIGHT_BAR_PRODUCT_ID, expected: "monitor_light_bar", quantity: 1, color }];
+  const color = lightBarAsked(scene) ? lightBarColor(scene) : null;
+  return color === null
+    ? []
+    : [{ key: "monitor:barra_luz", text: describeLightBar(), color, extraDetails: [lightDetail(color)] }];
 }
 
 function monitorNote(portrait: boolean, shown: boolean): Pick<PartEntry, "note"> {
@@ -236,33 +198,21 @@ function monitorNote(portrait: boolean, shown: boolean): Pick<PartEntry, "note">
   return portrait ? { note: " (retrato)" } : {};
 }
 
-function colorableEntry(
-  item: ItemOf<"teclado" | "mouse" | "tapete" | "cadeira"> | undefined,
-  expected: CategoryId,
-): PartEntry[] {
-  if (!item) return [];
-  const entry: PartEntry = { key: item.slot, produtoId: item.produto_id, expected, quantity: 1, color: item.cor };
-  return [item.slot === "teclado" && item.formato ? { ...entry, keyboardFormat: item.formato } : entry];
-}
-
 /** O apoio de pulso, logo depois do teclado, quando aparece na cena, com a cor escolhida. */
-function wristRestEntry(scene: Scene, lookup: ProductLookup): PartEntry[] {
-  if (!wristRestShown(scene, lookup)) return [];
-  const color = findItem(scene, "teclado")?.apoio_pulso?.cor;
-  return [{ key: "teclado:apoio_pulso", produtoId: WRIST_REST_PRODUCT_ID, expected: "wrist_rest", quantity: 1, color }];
+function wristRestEntry(scene: Scene): PartEntry[] {
+  const rest = findItem(scene, "teclado")?.apoio_pulso;
+  if (!rest || !wristRestShown(scene)) return [];
+  const text = describeWristRest(rest.cor);
+  return [{ key: "teclado:apoio_pulso", text, color: colorOf(fixedPiece("wrist_rest", rest.cor)) }];
 }
 
 function extraEntries(scene: Scene): PartEntry[] {
-  return scene.itens
-    .filter((item): item is ItemOf<"extra"> => item.slot === "extra")
-    .map((item, index) => ({
-      // Com a posição: uma cena vinda de fora pode repetir o mesmo extra.
-      key: `extra:${index}:${item.produto_id}`,
-      produtoId: item.produto_id,
-      expected: null,
-      quantity: 1,
-      color: item.cor,
-    }));
+  // Com a posição: o mesmo tipo pode se repetir.
+  return extraItems(scene).map((item, index) => ({
+    key: `extra:${index}:${item.tipo}`,
+    text: describeExtra(item),
+    color: colorOf(extraPiece(item)),
+  }));
 }
 
 /**
@@ -272,49 +222,40 @@ function extraEntries(scene: Scene): PartEntry[] {
  * contando a da mesa, uma atrás de cada monitor desenhado e a da prateleira,
  * com a cor que elas acendem.
  */
-function decorEntries(scene: Scene, lookup: ProductLookup): PartEntry[] {
-  const shelf = wallShelfShown(scene, lookup);
+function decorEntries(scene: Scene): PartEntry[] {
+  const shelf = wallShelfShown(scene);
   const entries: PartEntry[] = [];
   if (shelf.shelf) {
-    const color = scene.prateleira?.cor;
-    entries.push({ key: "extra:prateleira", produtoId: WALL_SHELF_PRODUCT_ID, expected: "wall_shelf", quantity: 1, color });
+    const text = describeWallShelf(scene.prateleira?.cor);
+    entries.push({ key: "extra:prateleira", text, color: colorOf(fixedPiece("wall_shelf", scene.prateleira?.cor)) });
   }
   const panelColor = hexPanelColor(scene);
   if (shelf.panel && panelColor !== null) {
     entries.push({
       key: "extra:painel-hexagonal",
-      produtoId: HEX_PANEL_PRODUCT_ID,
-      expected: "hex_panel",
-      quantity: 1,
+      text: describeHexPanel(),
       color: panelColor,
+      extraDetails: [lightDetail(panelColor)],
     });
   }
   const color = ledStripColor(scene);
-  const monitors = shownMonitors(scene, lookup).filter((monitor) => monitor.shown).length;
+  const monitors = shownMonitors(scene).filter((monitor) => monitor.shown).length;
   const quantity = ledStripQuantity(scene, monitors, shelf.strip);
   if (color !== null && quantity > 0) {
-    entries.push({ key: "extra:fitas", produtoId: LED_STRIP_PRODUCT_ID, expected: "led_strip", quantity, color });
+    entries.push({ key: "extra:fitas", text: describeLedStrip(), quantity, color, extraDetails: [lightDetail(color)] });
   }
-  return [...entries, ...roomDecorEntries(scene, lookup)];
+  return [...entries, ...roomDecorEntries(scene)];
 }
-
-const ROOM_DECOR_CATEGORIES = { tapete: "rug", banquinho: "stool", painel_ripado: "slat_panel" } as const;
 
 /** O quarto vestido que aparece na cena (o tapete, o banquinho, o painel ripado), com a cor escolhida. */
-function roomDecorEntries(scene: Scene, lookup: ProductLookup): PartEntry[] {
-  const shown = roomDecorShown(scene, lookup);
-  return ROOM_DECOR_PIECES.filter((piece) => shown[piece]).map((piece) => ({
-    key: `extra:${piece}`,
-    produtoId: ROOM_DECOR_PRODUCT_IDS[piece],
-    expected: ROOM_DECOR_CATEGORIES[piece],
-    quantity: 1,
-    color: scene.decoracao?.[piece]?.cor,
-  }));
-}
-
-/** Ids na ordem da primeira aparição, com quantas vezes aparecem. */
-function countRepeated(ids: readonly string[]): [string, number][] {
-  const counts = new Map<string, number>();
-  for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
-  return [...counts];
+function roomDecorEntries(scene: Scene): PartEntry[] {
+  const shown = roomDecorShown(scene);
+  return ROOM_DECOR_PIECES.filter((piece) => shown[piece]).map((piece) => {
+    const cor = scene.decoracao?.[piece]?.cor;
+    return {
+      key: `extra:${piece}`,
+      text: describeRoomDecor(piece, cor),
+      color: colorOf(fixedPiece(ROOM_DECOR_MODELS[piece], cor)),
+    };
+  });
 }

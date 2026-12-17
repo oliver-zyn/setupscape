@@ -1,20 +1,11 @@
 import type { ModelManifest } from "@/lib/models/manifest";
+import { fixedPiece, type FixedPieceId } from "@/lib/pieces/resolve";
 import { ROOM, type Vec3 } from "./anchors";
-import {
-  localBoxOf,
-  productOf,
-  resolveBody,
-  withColor,
-  type AssembledItem,
-  type BoxBody,
-  type DrawnCategory,
-  type ItemBody,
-  type ProductLookup,
-} from "./assembly-body";
+import { localBoxOf, pieceBody, type AssembledItem, type BoxBody, type ItemBody } from "./assembly-body";
 import { DESK_LAYOUTS, DRAWERS_DESK, deskSocket, mainTopRect, toNanometer, type DeskModelId } from "./desks";
 import { itemBox, placedBox, type SubjectBox } from "./framing-subject";
 import type { AssembledStrip, GlowDecal, LedStripAssembly } from "./led-strips";
-import { ROOM_DECOR_PIECES, type RoomDecorPiece, type Scene } from "./schema";
+import type { RoomDecorPiece, Scene } from "./schema";
 import type { AssembledWallPiece, WallShelfAssembly } from "./wall-shelf";
 
 /**
@@ -27,18 +18,12 @@ import type { AssembledWallPiece, WallShelfAssembly } from "./wall-shelf";
  * painel sobe acima do que encosta na parede.
  */
 
-/** As peças do catálogo (`data/catalog/manual.json`) que a montagem usa, pelo id fixo. */
-export const ROOM_DECOR_PRODUCT_IDS: Readonly<Record<RoomDecorPiece, string>> = {
-  tapete: "tapete-felpudo",
-  banquinho: "banquinho",
-  painel_ripado: "painel-ripado",
-};
-
-const CATEGORY_OF: Readonly<Record<RoomDecorPiece, DrawnCategory>> = {
-  tapete: "rug",
+/** O modelo de cada peça do quarto vestido, uma peça fixa (`pieces/resolve.ts`). */
+export const ROOM_DECOR_MODELS = {
+  tapete: "rug_fluffy",
   banquinho: "stool",
   painel_ripado: "slat_panel",
-};
+} as const satisfies Readonly<Record<RoomDecorPiece, FixedPieceId>>;
 
 /** O `rug_fluffy` sem escala: largura (x), altura do pelo (y) e fundo (z). */
 export const RUG_SIZE = { width: 1.622, height: 0.015, depth: 1.122 } as const;
@@ -233,13 +218,6 @@ export function roomDecorShownOf(scene: Scene, layout: RoomDecorLayout): RoomDec
   };
 }
 
-/** As peças do quarto vestido (para o cache), quando a cena as pede. */
-export function roomDecorProductIds(scene: Scene): string[] {
-  const asked = scene.decoracao;
-  if (!asked) return [];
-  return ROOM_DECOR_PIECES.filter((piece) => asked[piece] !== undefined).map((piece) => ROOM_DECOR_PRODUCT_IDS[piece]);
-}
-
 export interface RoomDecorAssembly {
   /** Onde cada peça cabe (ou não), pedida ou não na cena. */
   layout: RoomDecorLayout;
@@ -248,19 +226,17 @@ export interface RoomDecorAssembly {
   slatPanel: AssembledWallPiece | null;
 }
 
-/** O quarto vestido da cena: só o que ela pede, cabe e tem a peça no cache. */
+/** O quarto vestido da cena: só o que ela pede e cabe. */
 export function assembleRoomDecor(
   scene: Scene,
   layout: RoomDecorLayout,
-  lookup: ProductLookup,
   manifest: ModelManifest | null,
 ): RoomDecorAssembly {
   const piece = (name: RoomDecorPiece, position: Vec3, escala?: { x?: number; y?: number; z?: number }) => {
     const request = scene.decoracao?.[name];
-    const product = request && productOf(lookup, ROOM_DECOR_PRODUCT_IDS[name], CATEGORY_OF[name]);
-    if (!request || !product) return null;
-    const params = withColor(product.params_3d, request.cor);
-    const body = resolveBody(CATEGORY_OF[name], product.modelo_3d_id, escala ? { ...params, escala } : params, manifest);
+    if (!request) return null;
+    const fixed = fixedPiece(ROOM_DECOR_MODELS[name], request.cor);
+    const body = pieceBody(escala ? { ...fixed, params: { ...fixed.params, escala } } : fixed, manifest);
     return { key: `decoracao-${name.replace("_", "-")}`, position, body } satisfies AssembledWallPiece;
   };
   const { rug, stool, slatPanel } = layout;

@@ -1,104 +1,41 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo } from "react";
 import { Button } from "@/components/ui/Button";
-import type { PublicProduct } from "@/lib/catalog/api";
-import type { CategoryId } from "@/lib/catalog/categories";
-import { searchCategoriesForSlot } from "@/lib/panel/categories";
-import { sceneExtras } from "@/lib/panel/extras";
 import { assembleScene } from "@/lib/scene/assembly";
-import { isExtraCategory, type ExtraCategoryId } from "@/lib/scene/edit";
-import {
-  extraPlaceOptions,
-  hasPlaceChoice,
-  nominalExtra,
-  placementRuleOf,
-  type ExtraPlaceOption,
-} from "@/lib/scene/extra-fit";
-import { SLOTS, type SceneSurface } from "@/lib/scene/slots";
+import { extraItems, type ExtraChoice } from "@/lib/scene/edit";
+import type { ItemOf } from "@/lib/scene/schema";
+import { SLOTS } from "@/lib/scene/slots";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ExtraItem } from "./ExtraItem";
-import { ExtraPlacePicker } from "./ExtraPlacePicker";
+import { ExtraPicker } from "./ExtraPicker";
 import { useModelManifest } from "./manifest-context";
 import panel from "./panel.module.css";
 import { usePartPicker } from "./PartPicker";
-import { ProductSearch } from "./ProductSearch";
 import { useFitScene } from "./useFitScene";
 
-const EXTRA_CATEGORIES = searchCategoriesForSlot("extra").filter(isExtraCategory);
-
-interface ExtrasCardProps {
-  productsLoading: boolean;
-}
-
 /**
- * Os extras da cena (cada um com "Onde fica", cor e remover) e o seletor para
- * adicionar, com o "Onde fica" da categoria aberta: a superfície que não cabe
- * fica bloqueada com o motivo. As opções de lugar só são simuladas com o
- * seletor aberto, para a aba que aparece (e a inicial), e só quando a forma
- * da cena muda.
+ * Os extras da cena (cada um com a variante, "Onde fica", cor e remover) e
+ * "Adicionar extra", que abre a lista de tipos na coluna ao lado. O mesmo
+ * tipo pode entrar mais de uma vez. Onde cada extra ficou (ou por que não
+ * aparece) vem da cena montada, refeita só quando a forma da cena muda.
  */
-export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
+export function ExtrasCard() {
   const headingId = useId();
   const scene = useSceneStore((state) => state.scene);
   const fitScene = useFitScene();
-  const products = useSceneStore((state) => state.products);
   const addExtra = useSceneStore((state) => state.addExtra);
   const removeExtra = useSceneStore((state) => state.removeExtra);
   const manifest = useModelManifest();
-  const { open, triggerRef, fieldRef, controls, zone, toggle, close, closeOnEscape, focusAfterChange, portal } =
+  const { open, triggerRef, controls, zone, toggle, close, closeOnEscape, focusAfterChange, portal } =
     usePartPicker("extras");
-  const extras = sceneExtras(scene, products);
-  const [chosen, setChosen] = useState<Partial<Record<ExtraCategoryId, SceneSurface>>>({});
+  const extras = extraItems(scene);
+  const outcomes = useMemo(() => assembleScene(fitScene, manifest).extras, [fitScene, manifest]);
 
-  const outcomes = useMemo(
-    () => assembleScene(fitScene, (id) => products.get(id), manifest).extras,
-    [fitScene, products, manifest],
-  );
-  const optionsFor = useMemo(
-    () =>
-      cachedByCategory((categoria) =>
-        extraPlaceOptions(fitScene, nominalExtra(categoria), (id) => products.get(id), manifest),
-      ),
-    [fitScene, products, manifest],
-  );
-  // Só a busca aberta lê a aba inicial: fechada, nada a simular.
-  const initialCategory = open
-    ? (EXTRA_CATEGORIES.find((categoria) => firstFree(optionsFor(categoria)) !== null) ?? EXTRA_CATEGORIES[0])
-    : undefined;
-
-  /** A superfície escolhida para a categoria, se ainda cabe; senão a primeira que cabe. */
-  function surfaceFor(categoria: ExtraCategoryId): SceneSurface | null {
-    const options = optionsFor(categoria);
-    const wanted = options.find((option) => option.superficie === chosen[categoria] && option.blocker === null);
-    return wanted?.superficie ?? firstFree(options);
-  }
-
-  function choose(product: PublicProduct) {
-    // Com uma superfície só, a montagem decide (e explica se não cabe). O
-    // modelo pode ter regra própria (a planta pendente, só na prateleira): a
-    // escolha da aba só vale se ele aceita.
-    const rule = placementRuleOf(product);
-    const wanted = isExtraCategory(product.categoria) && hasPlaceChoice(product) ? surfaceFor(product.categoria) : null;
-    const superficie = wanted !== null && rule?.permitidas.includes(wanted) ? wanted : undefined;
-    addExtra(product, superficie, manifest);
-  }
-
-  function remove(produtoId: string) {
-    removeExtra(produtoId);
+  function remove(index: number) {
+    removeExtra(index);
     // O foco vai para "Adicionar extra".
     focusAfterChange();
-  }
-
-  function placeControls(categoria: CategoryId) {
-    if (!isExtraCategory(categoria) || !hasPlaceChoice(nominalExtra(categoria))) return null;
-    return (
-      <ExtraPlacePicker
-        options={optionsFor(categoria)}
-        value={surfaceFor(categoria)}
-        onChange={(superficie) => setChosen((current) => ({ ...current, [categoria]: superficie }))}
-      />
-    );
   }
 
   return (
@@ -114,12 +51,11 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
         <p className={panel.muted}>Nenhum extra escolhido.</p>
       ) : (
         <ul className={panel.itemList}>
-          {extras.map((extra) => (
-            <li key={extra.produtoId}>
+          {extras.map((extra, index) => (
+            <li key={extraKey(extras, index)}>
               <ExtraItem
-                produtoId={extra.produtoId}
-                productsLoading={productsLoading}
-                outcome={outcomes.find((outcome) => outcome.produtoId === extra.produtoId)}
+                index={index}
+                outcome={outcomes.find((outcome) => outcome.index === index)}
                 onRemove={remove}
               />
             </li>
@@ -138,38 +74,24 @@ export function ExtrasCard({ productsLoading }: ExtrasCardProps) {
           Adicionar extra
         </Button>
       </div>
-      {initialCategory &&
-        portal(
-          <ProductSearch
-            title="Adicionar extra"
-            zone={zone}
-            categories={EXTRA_CATEGORIES}
-            initialCategory={initialCategory}
-            chosenIds={new Set(extras.map((extra) => extra.produtoId))}
-            fieldRef={fieldRef}
-            controlsFor={placeControls}
-            onChoose={choose}
-            onClose={close}
-          />,
-        )}
+      {portal(
+        <ExtraPicker
+          zone={zone}
+          onChoose={(extra: ExtraChoice) => addExtra(extra, undefined, manifest)}
+          onClose={close}
+        />,
+      )}
     </section>
   );
 }
 
-function firstFree(options: readonly ExtraPlaceOption[]): SceneSurface | null {
-  return options.find((option) => option.blocker === null)?.superficie ?? null;
-}
-
-/** As opções de cada categoria, simuladas só na primeira vez que alguém pede. */
-function cachedByCategory(
-  simulate: (categoria: ExtraCategoryId) => ExtraPlaceOption[],
-): (categoria: ExtraCategoryId) => ExtraPlaceOption[] {
-  const cache = new Map<ExtraCategoryId, ExtraPlaceOption[]>();
-  return (categoria) => {
-    const cached = cache.get(categoria);
-    if (cached) return cached;
-    const options = simulate(categoria);
-    cache.set(categoria, options);
-    return options;
-  };
+/**
+ * Chave do React: o tipo e quantos dele vêm antes. Tirar um extra não mexe na
+ * chave dos outros tipos; os do mesmo tipo que vêm depois herdam a dele (a
+ * cena não guarda id por extra).
+ */
+function extraKey(extras: readonly ItemOf<"extra">[], index: number): string {
+  const extra = extras[index];
+  const before = extras.slice(0, index).filter((other) => other.tipo === extra?.tipo).length;
+  return `${extra?.tipo ?? "extra"}-${before + 1}`;
 }

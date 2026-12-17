@@ -24,12 +24,12 @@ describe("fitText", () => {
   });
 
   it("corta com reticências o texto que não cabe, sem espaço antes delas", () => {
-    expect(fitText("ASUS TUF Gaming", 100, FONT, measure)).toBe(`ASUS TUF${ELLIPSIS}`);
-    expect(fitText("ASUS TUF Gaming", 60, FONT, measure)).toBe(`ASUS${ELLIPSIS}`);
+    expect(fitText("Placa de vídeo", 100, FONT, measure)).toBe(`Placa de${ELLIPSIS}`);
+    expect(fitText("Placa de vídeo", 60, FONT, measure)).toBe(`Placa${ELLIPSIS}`);
   });
 
   it("o resultado sempre cabe na largura", () => {
-    const text = "Corsair Vengeance RGB DDR5-6000 CL30 32GB (2x16GB)";
+    const text = "Gabinete torre média preto com frente de malha (lateral de vidro)";
     for (let width = 10; width <= 600; width += 7) {
       expect(measure(fitText(text, width, FONT, measure), FONT)).toBeLessThanOrEqual(width);
     }
@@ -56,22 +56,22 @@ describe("fitsInLines", () => {
 
 describe("wrapText", () => {
   it("quebra nos espaços", () => {
-    expect(wrapText("Logitech G Pro X Superlight", 100, 3, FONT, measure)).toEqual([
-      "Logitech G",
-      "Pro X",
-      "Superlight",
+    expect(wrapText("Teclado TKL preto com apoio", 100, 3, FONT, measure)).toEqual([
+      "Teclado",
+      "TKL preto",
+      "com apoio",
     ]);
   });
 
   it("termina a última linha com reticências quando passa do limite", () => {
-    expect(wrapText("Logitech G Pro X Superlight 2", 100, 2, FONT, measure)).toEqual([
-      "Logitech G",
-      `Pro X Sup${ELLIPSIS}`,
+    expect(wrapText("Teclado TKL preto com apoio azul", 100, 2, FONT, measure)).toEqual([
+      "Teclado",
+      `TKL preto${ELLIPSIS}`,
     ]);
   });
 
   it("com uma linha só, é o mesmo que fitText", () => {
-    const text = "Logitech G Pro X Superlight";
+    const text = "Teclado TKL preto com apoio";
     expect(wrapText(text, 100, 1, FONT, measure)).toEqual([fitText(text, 100, FONT, measure)]);
   });
 
@@ -84,7 +84,7 @@ describe("wrapText", () => {
   });
 
   it("toda linha cabe na largura e nunca passa do limite de linhas", () => {
-    const text = "MSI MAG B650 TOMAHAWK WIFI ATX AM5 Motherboard com nome bem comprido";
+    const text = "Monitor ULTRAWIDE CURVO de 34 polegadas no braço duplo com nome bem comprido";
     for (let width = 20; width <= 400; width += 13) {
       for (const maxLines of [1, 2, 3]) {
         const lines = wrapText(text, width, maxLines, FONT, measure);
@@ -156,7 +156,7 @@ describe("wrapText: casos de borda", () => {
   });
 
   it("com uma linha só, é o mesmo que fitText em qualquer largura (sem linha vazia)", () => {
-    const text = "Corsair Vengeance RGB DDR5-6000 CL30 32GB";
+    const text = "Gabinete torre média preto com frente de malha";
     for (let width = 0; width <= 500; width += 11) {
       const fitted = fitText(text, width, FONT, measure);
       expect(wrapText(text, width, 1, FONT, measure)).toEqual(fitted === "" ? [] : [fitted]);
@@ -166,7 +166,7 @@ describe("wrapText: casos de borda", () => {
   it("largura zero ou negativa termina e respeita o máximo de linhas", () => {
     for (const width of [0, -1, -100]) {
       for (const maxLines of [1, 2, 3]) {
-        expect(wrapText("Logitech G Pro", width, maxLines, FONT, measure).length).toBeLessThanOrEqual(
+        expect(wrapText("Mouse preto leve", width, maxLines, FONT, measure).length).toBeLessThanOrEqual(
           maxLines,
         );
       }
@@ -174,7 +174,7 @@ describe("wrapText: casos de borda", () => {
   });
 
   it("não devolve linha vazia nem com espaço nas pontas", () => {
-    const text = "Placa  de   vídeo ASUS-TUF-GAMING-RTX-4070 OC";
+    const text = "Placa  de   vídeo PRETA-COM-TRÊS-VENTOINHAS 3x";
     for (let width = 10; width <= 300; width += 9) {
       for (const maxLines of [1, 2, 3, 4]) {
         for (const line of wrapText(text, width, maxLines, FONT, measure)) {
@@ -199,7 +199,7 @@ describe("wrapText: casos de borda", () => {
   });
 
   it("todo o texto aparece, na ordem, quando cabe no máximo de linhas", () => {
-    const text = "Logitech G Pro X Superlight 2 Dex";
+    const text = "Teclado TKL preto com apoio azul";
     const lines = wrapText(text, 100, 10, FONT, measure);
     expect(lines.join(" ")).toBe(text);
   });
@@ -229,7 +229,7 @@ describe("wrapText: nunca linha vazia, em qualquer largura", () => {
     "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
     "a b c d e f g h",
     "  Placa \t de \n vídeo  ",
-    "MSI MAG B650 TOMAHAWK WIFI ATX AM5",
+    "GABINETE TORRE MÉDIA COM RGB E LATERAL",
     "WWWW iiii MMMM llll",
     "Teclado mecânico ação ç",
     "🎮🎮🎮 👍🏽 setup",
@@ -286,7 +286,7 @@ describe("wrapText: nunca linha vazia, em qualquer largura", () => {
   it("quando corta, a última linha termina em \"…\" se ela couber", () => {
     for (const [, measureFn] of MEASURES) {
       for (let width = 25; width <= 120; width += 1) {
-        const lines = wrapText("Logitech G Pro X Superlight 2 Wireless", width, 2, FONT, measureFn);
+        const lines = wrapText("Teclado TKL preto com apoio de pulso azul", width, 2, FONT, measureFn);
         expect(lines).toHaveLength(2);
         expect(lines[1]?.endsWith(ELLIPSIS)).toBe(true);
       }

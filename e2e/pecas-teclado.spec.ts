@@ -1,18 +1,15 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import {
-  filledMarkerNames,
-  firstResult,
-  partPicker,
-  sceneRegion,
-  setupPanel,
-  waitForSceneDrawn,
-} from "./helpers";
+import { extraPicker, filledMarkerNames, optionRadio, pieceCard, sceneRegion, setupPanel, waitForSceneDrawn } from "./helpers";
 
 const MAX_TABS = 60;
 
 function row(page: Page, label: string): Locator {
   return setupPanel(page).getByRole("list", { name: "Peças" }).getByRole("button", { name: label, exact: true });
+}
+
+function cardButton(page: Page, card: string, name: string): Locator {
+  return pieceCard(page, card).getByRole("button", { name, exact: true });
 }
 
 /** Tab (ou Shift+Tab) até o elemento receber o foco. */
@@ -24,106 +21,94 @@ async function tabTo(page: Page, target: Locator, backward = false): Promise<voi
   await expect(target, `não chegou ao elemento em ${MAX_TABS} Tabs`).toBeFocused();
 }
 
-/**
- * No seletor aberto (foco no campo): digita, desce com a seta até o primeiro
- * resultado e escolhe com Enter. Num grupo de variantes, Enter abre as opções
- * e a seta desce até a primeira. O seletor fecha.
- */
-async function chooseWithKeyboard(page: Page, picker: Locator, query?: string): Promise<void> {
-  await expect(picker.getByRole("searchbox")).toBeFocused();
-  const first = firstResult(picker);
-  if (query) {
-    await page.keyboard.type(query);
-    await expect(first).toContainText(query, { ignoreCase: true });
-  } else {
-    await expect(first).toBeVisible();
-  }
-  await page.keyboard.press("ArrowDown");
-  await expect(first).toBeFocused();
-  if ((await first.getAttribute("aria-expanded")) === "false") {
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("ArrowDown");
-    await expect(picker.getByRole("list", { name: /^Opções de / }).getByRole("button").first()).toBeFocused();
-  }
+/** "Adicionar" do cartão pelo Tab e Enter: o foco fica no "Remover", que toma o lugar dele. */
+async function addWithKeyboard(page: Page, card: string, name: string): Promise<void> {
+  await tabTo(page, cardButton(page, card, `Adicionar ${name}`));
   await page.keyboard.press("Enter");
-  await expect(picker).toBeHidden();
+  await expect(cardButton(page, card, `Remover ${name}`)).toBeFocused();
+}
+
+/** Tab até a opção marcada do grupo e a seta para a direita: marca a próxima. */
+async function nextOption(page: Page, card: string, legend: string, from: string, to: string): Promise<void> {
+  const current = optionRadio(pieceCard(page, card), legend, from);
+  await tabTo(page, current);
+  await page.keyboard.press("ArrowRight");
+  const next = optionRadio(pieceCard(page, card), legend, to);
+  await expect(next).toBeFocused();
+  await expect(next).toBeChecked();
 }
 
 test.describe("montar o setup só com o teclado", () => {
   test.skip(({ isMobile }) => isMobile, "o celular monta por toque (zona.spec e paineis.spec)");
 
-  test("linhas, seletor em coluna, setas, Enter e Esc montam PC, monitor, periféricos, cadeira e um extra", async ({
+  test("linhas, \"Adicionar\", rádios e a lista dos extras montam PC, monitor, periféricos, cadeira e um extra", async ({
     page,
   }) => {
     test.setTimeout(180_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
 
-    // PC: Tab até a primeira linha; Enter num grupo vazio abre o grupo e o seletor ao lado.
+    // PC: Tab até a primeira linha; Enter abre o grupo, e o Tab chega ao cartão.
     await tabTo(page, row(page, "PC"));
     await page.keyboard.press("Enter");
     await expect(row(page, "PC")).toHaveAttribute("aria-expanded", "true");
-    await chooseWithKeyboard(page, partPicker(page, "Escolher gabinete"), "O11 Air");
     await expect(row(page, "PC")).toBeFocused();
-    await expect(row(page, "PC")).toHaveAccessibleDescription(/O11 Air/);
+    await addWithKeyboard(page, "Gabinete", "gabinete");
+    await nextOption(page, "Gabinete", "Estilo do gabinete", "Clássico", "Frente de malha");
+    await expect(row(page, "PC")).toHaveAccessibleDescription(/Gabinete torre média preto com frente de malha/);
 
     // As setas passam de uma linha a outra.
+    await tabTo(page, row(page, "PC"), true);
     await page.keyboard.press("ArrowDown");
     await expect(row(page, "Monitor")).toBeFocused();
     await page.keyboard.press("Enter");
-    const monitorPicker = partPicker(page, "Escolher monitor");
-    // Do campo, a seta entra na lista; no primeiro resultado, a seta para cima volta ao campo.
-    await expect(firstResult(monitorPicker)).toBeVisible();
-    await page.keyboard.press("ArrowDown");
-    await expect(firstResult(monitorPicker)).toBeFocused();
-    await page.keyboard.press("ArrowUp");
-    await expect(monitorPicker.getByRole("searchbox")).toBeFocused();
-    await chooseWithKeyboard(page, monitorPicker, "27GR75Q");
-    await expect(row(page, "Monitor")).toBeFocused();
-    await expect(row(page, "Monitor")).toHaveAccessibleDescription(/27GR75Q.*polegadas/);
+    await addWithKeyboard(page, "Monitor", "monitor");
+    await nextOption(page, "Monitor", "Formato do monitor", "Plano", "Curvo");
+    await expect(row(page, "Monitor")).toHaveAccessibleDescription(/Monitor curvo de 27" preto, 27 polegadas/);
 
-    // Teclado pela linha; o mouse pelo botão do cartão, no detalhe abaixo da lista.
-    await page.keyboard.press("ArrowDown");
-    await expect(row(page, "Teclado e mouse")).toBeFocused();
+    // Teclado e mouse: os dois cartões do mesmo grupo.
+    await tabTo(page, row(page, "Teclado e mouse"), true);
     await page.keyboard.press("Enter");
-    await chooseWithKeyboard(page, partPicker(page, "Escolher teclado"), "K70 CORE TKL");
-    await expect(row(page, "Teclado e mouse")).toBeFocused();
-    const chooseMouse = setupPanel(page)
-      .getByRole("region", { name: "Mouse", exact: true })
-      .getByRole("button", { name: "Escolher mouse", exact: true });
-    await tabTo(page, chooseMouse);
-    await page.keyboard.press("Enter");
-    await expect(chooseMouse).toHaveAttribute("aria-expanded", "true");
-    await chooseWithKeyboard(page, partPicker(page, "Escolher mouse"), "Superlight");
-    // O foco volta ao botão que abriu, que agora troca o mouse.
-    await expect(
-      setupPanel(page).getByRole("region", { name: "Mouse", exact: true }).getByRole("button", { name: "Trocar mouse" }),
-    ).toBeFocused();
+    await addWithKeyboard(page, "Teclado", "teclado");
+    await addWithKeyboard(page, "Mouse", "mouse");
 
-    // Cadeira: Esc fecha o seletor e devolve o foco à linha; Enter fecha o grupo e abre de novo.
+    // Cadeira: Enter na linha do grupo aberto fecha, e de novo abre.
     await tabTo(page, row(page, "Cadeira"), true);
     await page.keyboard.press("Enter");
-    const chairPicker = partPicker(page, "Escolher cadeira");
-    await expect(chairPicker.getByRole("searchbox")).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(chairPicker).toBeHidden();
-    await expect(row(page, "Cadeira")).toBeFocused();
     await expect(row(page, "Cadeira")).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Enter");
     await expect(row(page, "Cadeira")).toHaveAttribute("aria-expanded", "false");
     await page.keyboard.press("Enter");
-    // Esc com texto limpa o campo; o seletor continua aberto.
-    await page.keyboard.type("xyz");
-    await page.keyboard.press("Escape");
-    await expect(chairPicker.getByRole("searchbox")).toHaveValue("");
-    await chooseWithKeyboard(page, chairPicker, "Embrace");
-    await expect(row(page, "Cadeira")).toBeFocused();
+    await expect(row(page, "Cadeira")).toHaveAttribute("aria-expanded", "true");
+    await addWithKeyboard(page, "Cadeira", "cadeira");
+    await nextOption(page, "Cadeira", "Tipo da cadeira", "Gamer", "Ergonômica");
 
-    // Um extra: o primeiro da categoria livre.
+    // Extras: a linha vazia abre a lista ao lado; Esc a fecha e devolve o foco à linha.
+    await tabTo(page, row(page, "Cadeira"), true);
     await page.keyboard.press("End");
     await expect(row(page, "Extras")).toBeFocused();
     await page.keyboard.press("Enter");
-    await chooseWithKeyboard(page, partPicker(page, "Adicionar extra"));
+    const picker = extraPicker(page);
+    const types = picker.getByRole("list", { name: "Tipos de extra" });
+    await expect(types.getByRole("button").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(picker).toBeHidden();
+    await expect(row(page, "Extras")).toBeFocused();
+    // Enter fecha o grupo; de novo, abre o grupo e a lista.
+    await page.keyboard.press("Enter");
+    await expect(row(page, "Extras")).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Enter");
+    await expect(types.getByRole("button").first()).toBeFocused();
+    // A seta desce até a luminária; Enter abre os estilos, a seta entra neles e Enter escolhe.
+    await page.keyboard.press("ArrowDown");
+    const lamp = types.getByRole("button", { name: /^Luminária\b/ });
+    await expect(lamp).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(lamp).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("ArrowDown");
+    await expect(picker.getByRole("button", { name: /^Articulada, Luminária\b/ })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(picker).toBeHidden();
     await expect(row(page, "Extras")).toBeFocused();
     await expect(row(page, "Extras")).toHaveAccessibleDescription(/1 de 12 extras/);
 
@@ -132,7 +117,9 @@ test.describe("montar o setup só com o teclado", () => {
       await expect(row(page, label)).not.toHaveAccessibleDescription("Nenhuma peça escolhida.");
     }
     await expect.poll(async () => (await filledMarkerNames(page)).length).toBe(4);
-    await expect(sceneRegion(page).getByRole("button", { name: /^Adicionar extra \(Extras: / })).toBeVisible();
+    await expect(
+      sceneRegion(page).getByRole("button", { name: "Adicionar extra (Extras: Luminária articulada preta)" }),
+    ).toBeVisible();
     await waitForSceneDrawn(page);
   });
 });

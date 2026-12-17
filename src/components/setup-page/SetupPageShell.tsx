@@ -19,7 +19,6 @@ import { PanelsToggle } from "@/components/shell/PanelsToggle";
 import { useChromeSizes, type ChromeElements } from "@/components/shell/useChromeSizes";
 import { useShellShortcuts } from "@/components/shell/useShellShortcuts";
 import { HeaderBar } from "@/components/ui/HeaderBar";
-import { SiteFooter } from "@/components/ui/SiteFooter";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { MEDIA } from "@/lib/ui/breakpoints";
 import { readMotionTiming, type MotionTiming } from "@/lib/ui/motion-tokens";
@@ -92,7 +91,6 @@ export function SetupPageShell({
   const handleRef = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
   const band = useRef<HTMLDivElement>(null);
-  const footer = useRef<HTMLElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const panelTop = useRef<HTMLDivElement>(null);
   const panelContent = useRef<HTMLDivElement>(null);
@@ -101,7 +99,6 @@ export function SetupPageShell({
     () => ({
       header,
       notice: band,
-      footer,
       leftPanel: panelRef,
       rightPanel: noPanel,
       drawerBar: panelTop,
@@ -225,7 +222,6 @@ export function SetupPageShell({
           </div>
         </aside>
       </main>
-      <SiteFooter ref={footer} className={styles.footer} />
     </div>
   );
 }

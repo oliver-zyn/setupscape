@@ -4,7 +4,8 @@ import minimalistaBranco from "../../../data/presets/minimalista-branco.json";
 import neon from "../../../data/presets/neon.json";
 import roxoSonhador from "../../../data/presets/roxo-sonhador.json";
 import streamer from "../../../data/presets/streamer.json";
-import { PresetSchema, type Preset } from "./schema";
+import { PresetSchema, type EditorPreset, type Preset } from "./schema";
+import { presetSwatch } from "./swatch";
 
 /** Os arquivos de `data/presets`, na ordem da lista "Começar de um modelo". */
 export const PRESET_FILES: readonly unknown[] = [
@@ -30,3 +31,9 @@ export function parsePresets(files: readonly unknown[]): Preset[] {
 
 /** Os seis modelos de um clique, validados. */
 export const PRESETS: readonly Preset[] = parsePresets(PRESET_FILES);
+
+/** Os modelos com a amostra de cores, como a lista "Começar de um modelo" os mostra. */
+export const EDITOR_PRESETS: readonly EditorPreset[] = PRESETS.map((preset) => ({
+  ...preset,
+  amostra: presetSwatch(preset.cena),
+}));

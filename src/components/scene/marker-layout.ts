@@ -57,8 +57,8 @@ export function shownDisplay(state: DisplayState): MarkerDisplay {
 export const COMPACT_SCENE_WIDTH = 576;
 
 /**
- * As faixas do canvas cobertas pela interface (cabeçalho, painéis, gaveta,
- * rodapé), como obstáculos: um marcador ali ficaria por baixo dela.
+ * As faixas do canvas cobertas pela interface (cabeçalho, painéis, gaveta),
+ * como obstáculos: um marcador ali ficaria por baixo dela.
  */
 export function coveredRects(insets: StageInsets, viewport: BoxSize): ScreenRect[] {
   const { width, height } = viewport;

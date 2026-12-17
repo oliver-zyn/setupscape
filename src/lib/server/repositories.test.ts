@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataDirError } from "./data-dir";
 import {
   MailConfigError,
-  getCatalogRepository,
   getLoginTokenRepository,
   getMailSender,
   getSessionRepository,
@@ -25,17 +24,11 @@ afterEach(() => {
 
 describe("fábrica de adaptadores", () => {
   it("devolve sempre a mesma instância de cada adaptador", () => {
-    expect(getCatalogRepository()).toBe(getCatalogRepository());
     expect(getSetupRepository()).toBe(getSetupRepository());
     expect(getMailSender()).toBe(getMailSender());
     expect(getUserRepository()).toBe(getUserRepository());
     expect(getLoginTokenRepository()).toBe(getLoginTokenRepository());
     expect(getSessionRepository()).toBe(getSessionRepository());
-  });
-
-  it("o catálogo responde a partir de data/catalog", async () => {
-    const lamp = await getCatalogRepository().getById("luminaria-articulada-preta");
-    expect(lamp?.categoria).toBe("lamp");
   });
 
   it("em produção, sem serviço de e-mail, getMailSender lança um erro claro", () => {

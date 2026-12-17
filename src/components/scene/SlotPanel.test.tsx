@@ -1,32 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
 import { createEmptyScene, type Scene } from "@/lib/scene/schema";
 import { SLOT_GROUPS, type SlotGroupId } from "@/lib/scene/slots";
 import { SceneStoreProvider } from "@/store/SceneStoreProvider";
 import { SlotPanel } from "./SlotPanel";
 
-const CHAIR: PublicProduct = {
-  id: "cadeira",
-  categoria: "chair",
-  nome: "Corsair TC100 RELAXED Gaming Chair - Leatherette Black/Black",
-  marca: "Corsair",
-  specs: {},
-  modelo_3d_id: null,
-  params_3d: {},
-};
-
-function render(
-  selectedGroup: SlotGroupId | null,
-  scene: Scene = createEmptyScene(),
-  products: PublicProduct[] = [],
-): string {
+function render(selectedGroup: SlotGroupId | null, scene: Scene = createEmptyScene()): string {
   return renderToStaticMarkup(
-    <SceneStoreProvider scene={scene} products={products}>
-      <SlotPanel
-        selectedGroup={selectedGroup}
-        products={{ status: "ready", error: null, retry: () => {} }}
-      />
+    <SceneStoreProvider scene={scene}>
+      <SlotPanel selectedGroup={selectedGroup} />
     </SceneStoreProvider>,
   );
 }
@@ -69,19 +51,22 @@ describe("SlotPanel", () => {
     expect(html).toContain("Fechar grupo");
   });
 
-  it("a linha com peça mostra o ponto cheio e o nome curto embaixo; o nome do botão continua o rótulo", () => {
-    const scene: Scene = { ...createEmptyScene(), itens: [{ slot: "cadeira", produto_id: "cadeira" }] };
-    const html = render(null, scene, [CHAIR]);
+  it("a linha com peça mostra o ponto cheio e a descrição embaixo; o nome do botão continua o rótulo", () => {
+    const scene: Scene = { ...createEmptyScene(), itens: [{ slot: "cadeira", tipo: "ergonomica", cor: "#f1f1f1" }] };
+    const html = render(null, scene);
     expect(rows(html).find((row) => row.zone === "cadeira")?.state).toBe("escolhido");
-    expect(html).toMatch(/<span class="[^"]*">Cadeira<\/span><span class="[^"]*" aria-hidden="true">Corsair TC100 RELAXED<\/span>/);
-    expect(description(html, "Cadeira")).toBe("Corsair TC100 RELAXED.");
-    expect(html).toContain("Abra um grupo para trocar as peças ou mudar a cor.");
+    expect(html).toMatch(/<span class="[^"]*">Cadeira<\/span><span class="[^"]*" aria-hidden="true">Cadeira ergonômica branca<\/span>/);
+    expect(description(html, "Cadeira")).toBe("Cadeira ergonômica branca.");
+    expect(html).toContain("Abra um grupo para mudar o formato, o tamanho ou a cor das peças.");
   });
 
-  it("peça que o catálogo não tem mais vira o triângulo de aviso, com o motivo na descrição", () => {
-    const scene: Scene = { ...createEmptyScene(), itens: [{ slot: "cadeira", produto_id: "sumiu" }] };
+  it("o segundo monitor que não cabe vira o triângulo de aviso, com o motivo na descrição", () => {
+    const monitor = { slot: "monitor", formato: "superwide_curvo", tamanho: 49, orientacao: "paisagem" } as const;
+    const scene: Scene = { ...createEmptyScene(), itens: [monitor, monitor] };
     const html = render(null, scene);
-    expect(rows(html).find((row) => row.zone === "cadeira")?.state).toBe("aviso");
-    expect(description(html, "Cadeira")).toBe("Aviso: Peça fora do catálogo.");
+    expect(rows(html).find((row) => row.zone === "monitor")?.state).toBe("aviso");
+    expect(description(html, "Monitor")).toBe(
+      "Monitor superwide curvo de 49&quot; preto, 49 polegadas. Aviso: O segundo monitor não cabe nesta mesa e não aparece na cena.",
+    );
   });
 });

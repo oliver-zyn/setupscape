@@ -2,11 +2,9 @@ import { describe, expect, it } from "vitest";
 import { frameComplete, SCENE_PATIENCE_MS, sceneMounted, sceneRevealed } from "./scene-reveal";
 
 describe("frameComplete", () => {
-  it("só o quadro sem modelo baixando e sem peça esperando o catálogo mostra a cena inteira", () => {
-    expect(frameComplete({ waiting: false, loadingModels: false })).toBe(true);
-    expect(frameComplete({ waiting: true, loadingModels: false })).toBe(false);
-    expect(frameComplete({ waiting: false, loadingModels: true })).toBe(false);
-    expect(frameComplete({ waiting: true, loadingModels: true })).toBe(false);
+  it("só o quadro sem modelo baixando mostra a cena inteira", () => {
+    expect(frameComplete({ loadingModels: false })).toBe(true);
+    expect(frameComplete({ loadingModels: true })).toBe(false);
   });
 });
 

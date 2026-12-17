@@ -15,7 +15,7 @@ export function presetSwatch(scene: Scene): string[] {
   const pc = scene.itens.find((item) => item.slot === "pc");
   const chair = scene.itens.find((item) => item.slot === "cadeira");
   const accent = [
-    pc?.config.rgb,
+    pc?.rgb,
     scene.fitas?.cor,
     scene.prateleira?.cor_painel,
     scene.barra_luz?.cor,

@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ROOM } from "./anchors";
 import { createEmptyScene, type Scene } from "./schema";
-import type { PublicProduct } from "@/lib/catalog/api";
-import { extraPlaceOptions, addExtraWhereItFits, nominalExtra } from "./extra-fit";
+import { extraPlaceOptions, addExtraWhereItFits } from "./extra-fit";
 import { nearestFree, shelfSpot, wallSpot } from "./extra-layout";
 import { SceneEditError } from "./edit";
 import type { ShelfPlacement } from "./wall-shelf";
@@ -57,25 +56,16 @@ describe("wallSpot", () => {
 });
 
 describe("extraPlaceOptions e addExtraWhereItFits", () => {
-  const lamp: PublicProduct = {
-    id: "luminaria",
-    categoria: "lamp",
-    nome: "Luminária",
-    marca: "Genérica",
-    specs: {},
-    modelo_3d_id: "lamp_desk",
-    params_3d: {},
-  };
-  const lookup = (id: string) => (id === lamp.id ? lamp : undefined);
+  const lamp = { tipo: "luminaria" } as const;
 
   it("sem a prateleira, ela fica bloqueada com o motivo; com ela, as duas cabem", () => {
     const scene = createEmptyScene();
-    expect(extraPlaceOptions(scene, nominalExtra("lamp"), lookup, null)).toEqual([
+    expect(extraPlaceOptions(scene, lamp, null)).toEqual([
       { superficie: "mesa", blocker: null },
       { superficie: "prateleira", blocker: "sem_prateleira" },
     ]);
     const withShelf: Scene = { ...scene, prateleira: {} };
-    expect(extraPlaceOptions(withShelf, nominalExtra("lamp"), lookup, null)).toEqual([
+    expect(extraPlaceOptions(withShelf, lamp, null)).toEqual([
       { superficie: "mesa", blocker: null },
       { superficie: "prateleira", blocker: null },
     ]);
@@ -83,7 +73,7 @@ describe("extraPlaceOptions e addExtraWhereItFits", () => {
 
   it("recusa a superfície cheia com a explicação e põe na padrão sem pedido", () => {
     const scene = createEmptyScene();
-    expect(() => addExtraWhereItFits(scene, lamp, lookup, null, "prateleira")).toThrow(SceneEditError);
-    expect(addExtraWhereItFits(scene, lamp, lookup, null).itens).toEqual([{ slot: "extra", produto_id: "luminaria" }]);
+    expect(() => addExtraWhereItFits(scene, lamp, null, "prateleira")).toThrow(SceneEditError);
+    expect(addExtraWhereItFits(scene, lamp, null).itens).toEqual([{ slot: "extra", tipo: "luminaria" }]);
   });
 });

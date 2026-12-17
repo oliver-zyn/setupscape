@@ -51,9 +51,8 @@ export async function loadOgCardContent(
     return { kind: "generic" };
   }
   if (data === null) return { kind: "generic" };
-  const byId = new Map(data.products.map((product) => [product.id, product]));
   // O nome é limpo antes do "2×": um nome que some inteiro pula a peça.
-  const parts = cardParts(data.setup.cena, (id) => byId.get(id), MAX_OG_PARTS, toOgText).map(
+  const parts = cardParts(data.setup.cena, MAX_OG_PARTS, toOgText).map(
     (part) => ({ ...part, label: toOgText(part.label) }),
   );
   const title = toOgText(data.setup.titulo ?? "");

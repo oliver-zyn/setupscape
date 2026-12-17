@@ -175,8 +175,8 @@ export function poseForView(view: CameraView, aspect: number): CameraPose {
 }
 
 /**
- * A vista centrada no espaço livre do palco, entre o cabeçalho, os painéis e
- * o rodapé (ou a gaveta): o campo de visão cabe no retângulo livre, não no
+ * A vista centrada no espaço livre do palco, entre o cabeçalho e os painéis
+ * (ou a gaveta): o campo de visão cabe no retângulo livre, não no
  * canvas inteiro, e a imagem anda até o centro dele. O canvas mostra o resto
  * do quarto por baixo da interface. Sem faixas, é a `poseForView`.
  */

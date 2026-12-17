@@ -1,13 +1,8 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { openPanel, partsList, pickProduct, saveSetup, waitForSceneDrawn } from "./helpers";
+import { addPiece, openPanel, partsList, saveSetup, waitForSceneDrawn } from "./helpers";
 
-const MONITOR = {
-  marker: "Adicionar monitor",
-  card: "Monitor",
-  chooser: "Escolher monitor",
-  query: "27GR75Q",
-};
+const MONITOR = { marker: "Adicionar monitor", card: "Monitor" };
 
 /** O grupo "Fitas de LED", na seção QUARTO do painel da cena. */
 function stripsGroup(page: Page): Locator {
@@ -50,7 +45,7 @@ test.describe("fitas de LED", () => {
     await expect(stripSwitch(page, "Atrás do monitor")).not.toBeChecked();
     await expect(stripColorGroup(page)).toHaveCount(0);
 
-    await pickProduct(page, MONITOR);
+    await addPiece(page, MONITOR);
     await openPanel(page, "Cena");
     await expect(stripSwitch(page, "Atrás do monitor")).not.toHaveAttribute("aria-disabled", "true");
     await expect(stripColorGroup(page)).toHaveCount(0);

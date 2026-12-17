@@ -10,7 +10,6 @@ import {
   Vector3,
 } from "three";
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { ROOM, type Vec3 } from "@/lib/scene/anchors";
 import { assembleScene } from "@/lib/scene/assembly";
@@ -40,40 +39,18 @@ const MANIFEST: ModelManifest = (() => {
   return result.manifest;
 })();
 
-function product(id: string, categoria: string, modelo: string, escala?: { x?: number; y?: number }): PublicProduct {
-  return {
-    id,
-    categoria,
-    nome: id,
-    marca: "Marca",
-    specs: {},
-    modelo_3d_id: modelo,
-    params_3d: escala ? { escala } : {},
-  } as unknown as PublicProduct;
-}
-
-const PRODUCTS = [
-  product("gabinete", "pc_case", "pc_case_mid"),
-  product("torre", "pc_case", "case_full"),
-  product("gpu", "gpu", "gpu_3fan"),
-  product("m27", "monitor", "monitor_27_flat"),
-  product("m32", "monitor", "monitor_27_flat", { x: 1.19, y: 1.19 }),
-  product("m34", "monitor", "monitor_27_flat", { x: 1.33, y: 0.99 }),
-  product("cadeira", "chair", "chair_gaming"),
-  product("ergonomica", "chair", "chair_ergonomic"),
-  product("teclado", "keyboard", "keyboard_full"),
-  product("planta", "plant", "plant_small"),
-  product("luminaria", "lamp", "lamp_desk"),
-];
-const lookup = (id: string) => PRODUCTS.find((entry) => entry.id === id);
-
-const pc: SceneItem = { slot: "pc", produto_id: "gabinete", config: { gpu: "gpu" } };
-/** A torre completa (`case_full`, 0,58 m de altura), a maior da família. */
-const tower: SceneItem = { slot: "pc", produto_id: "torre", config: { gpu: "gpu" } };
-const chair: SceneItem = { slot: "cadeira", produto_id: "cadeira" };
-const monitor = (produto_id: string, orientacao: "paisagem" | "retrato"): SceneItem => ({
+const pc: SceneItem = { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 3 } };
+/** A torre grande (`case_full`, 0,58 m de altura), a maior da família. */
+const tower: SceneItem = { slot: "pc", tamanho: "grande", placa_de_video: { ventoinhas: 3 } };
+const chair: SceneItem = { slot: "cadeira", tipo: "gamer" };
+const MONITORS = {
+  m27: { formato: "plano", tamanho: 27 },
+  m32: { formato: "plano", tamanho: 32 },
+  m34: { formato: "ultrawide_plano", tamanho: 34 },
+} as const;
+const monitor = (name: keyof typeof MONITORS, orientacao: "paisagem" | "retrato"): SceneItem => ({
   slot: "monitor",
-  produto_id,
+  ...MONITORS[name],
   orientacao,
 });
 
@@ -86,14 +63,14 @@ const SETUPS = {
     monitor("m27", "paisagem"),
     monitor("m27", "paisagem"),
     chair,
-    { slot: "teclado", produto_id: "teclado" },
-    { slot: "extra", produto_id: "luminaria" },
+    { slot: "teclado", formato: "full" },
+    { slot: "extra", tipo: "luminaria" },
   ],
-  "ultrawide e cadeira ergonômica": [pc, monitor("m34", "paisagem"), { slot: "cadeira", produto_id: "ergonomica" }],
+  "ultrawide e cadeira ergonômica": [pc, monitor("m34", "paisagem"), { slot: "cadeira", tipo: "ergonomica" }],
   "torre completa no chão": [tower, monitor("m27", "paisagem"), monitor("m27", "paisagem"), chair],
   "torre completa na mesa": [tower, monitor("m27", "paisagem"), chair],
   "só a mesa": [],
-} as const satisfies Readonly<Record<string, readonly SceneItem[]>>;
+} satisfies Readonly<Record<string, readonly SceneItem[]>>;
 
 function sceneOn(desk: DeskModelId, itens: readonly SceneItem[]): Scene {
   const empty = createEmptyScene();
@@ -101,7 +78,7 @@ function sceneOn(desk: DeskModelId, itens: readonly SceneItem[]): Scene {
 }
 
 function subjectOf(desk: DeskModelId, itens: readonly SceneItem[]): Vec3[] {
-  return framingSubject(assembleScene(sceneOn(desk, itens), lookup, MANIFEST).items, desk);
+  return framingSubject(assembleScene(sceneOn(desk, itens), MANIFEST).items, desk);
 }
 
 /** Lista de peças com nomes longos: a medida finge 0,55 em da fonte por letra. */
@@ -186,7 +163,7 @@ describe("framedPose: nenhuma peça principal cortada", () => {
   });
 
   it.each(DESK_MODEL_IDS)("na %s, os dois monitores de 27 aparecem em retrato", (desk) => {
-    const monitors = assembleScene(sceneOn(desk, SETUPS["dois 27 em retrato"]), lookup, MANIFEST).items.filter(
+    const monitors = assembleScene(sceneOn(desk, SETUPS["dois 27 em retrato"]), MANIFEST).items.filter(
       (item) => item.slot === "monitor",
     );
     expect(monitors.map((item) => item.body.kind === "model" && item.body.portrait)).toEqual([true, true]);

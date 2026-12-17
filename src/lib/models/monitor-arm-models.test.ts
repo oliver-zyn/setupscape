@@ -1,13 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { MONITOR_ARM_PRODUCT_IDS } from "@/lib/scene/monitor-arm";
 import { parseModelManifest, type ModelManifest } from "./manifest";
 import {
   armNodes,
   MONITOR_ARM,
   MONITOR_ARM_MODEL_IDS,
-  MONITOR_ARM_MODEL_OF,
   MONITOR_VESA,
 } from "./monitor-arm-models";
 import { MONITOR_MODEL_IDS } from "./monitor-models";
@@ -145,24 +143,5 @@ describe("MONITOR_VESA: o ponto VESA de cada monitor confere com o painel do GLB
     expect(Math.abs((min[2] ?? 0) - z)).toBeLessThan(MM);
     // O centro do painel fica no eixo do monitor.
     expect(Math.abs(((min[0] ?? 0) + (max[0] ?? 0)) / 2)).toBeLessThan(MM);
-  });
-});
-
-describe("peças do braço no catálogo", () => {
-  const manual = JSON.parse(readFileSync(path.join(process.cwd(), "data", "catalog", "manual.json"), "utf8")) as {
-    produtos: { id: string; categoria: string; nome: string; modelo_3d_id: string | null; params_3d: { cor?: string } }[];
-  };
-
-  it("o simples e o duplo, pelos ids fixos da montagem, com o modelo e o preto da paleta", () => {
-    for (const kind of ["single", "double"] as const) {
-      const product = manual.produtos.find((candidate) => candidate.id === MONITOR_ARM_PRODUCT_IDS[kind]);
-      expect(product?.categoria, kind).toBe("monitor_arm");
-      expect(product?.modelo_3d_id, kind).toBe(MONITOR_ARM_MODEL_OF[kind]);
-      expect(product?.params_3d.cor, kind).toBe("#1e1f24");
-    }
-    expect(manual.produtos.filter((product) => product.categoria === "monitor_arm").map((product) => product.nome)).toEqual([
-      "Braço articulado simples",
-      "Braço articulado duplo",
-    ]);
   });
 });

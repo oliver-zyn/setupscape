@@ -1,38 +1,21 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { openGroupByMarker, openPanel, partPicker, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
+import { addExtra, openGroupByMarker, openPanel, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
 
 /** O cartão "Extras" do painel de peças. */
 function extrasCard(page: Page): Locator {
   return setupPanel(page).getByRole("region", { name: "Extras", exact: true });
 }
 
+/** Os "Onde fica" dos extras da lista, na ordem dela. */
+function places(page: Page): Locator {
+  return extrasCard(page).getByRole("group", { name: /^Onde fica/ });
+}
+
 function shelfSwitch(page: Page): Locator {
   return page
     .getByRole("group", { name: "Prateleira", exact: true })
     .getByRole("switch", { name: "Prateleira na parede", exact: true });
-}
-
-/** Abre "Adicionar extra" pelo cartão, na aba Headset. */
-async function openHeadsets(page: Page): Promise<Locator> {
-  await extrasCard(page).getByRole("button", { name: "Adicionar extra", exact: true }).click();
-  const picker = partPicker(page, "Adicionar extra");
-  await picker.getByRole("tab", { name: "Headset", exact: true }).click();
-  await expect(picker.getByRole("tabpanel", { name: "Headset", exact: true }).getByRole("list").first()).toBeVisible();
-  return picker;
-}
-
-/** O resultado `index` da lista (num grupo de variantes, a primeira opção). */
-async function chooseResult(picker: Locator, index: number): Promise<void> {
-  const result = picker.getByRole("list").first().getByRole("button").nth(index);
-  const expanded = await result.getAttribute("aria-expanded");
-  if (expanded === null) {
-    await result.click();
-  } else {
-    if (expanded === "false") await result.click();
-    await picker.getByRole("list", { name: /^Opções de / }).getByRole("button").first().click();
-  }
-  await expect(picker).toBeHidden();
 }
 
 test.describe("vários extras por superfície", () => {
@@ -51,24 +34,32 @@ test.describe("vários extras por superfície", () => {
     await openPanel(page, "Peças");
     await openGroupByMarker(page, "Adicionar extra");
 
+    // O headset entra na mesa; do quinto em diante, cada um vai para a prateleira pelo "Onde fica".
     for (let index = 0; index < 8; index += 1) {
-      const picker = await openHeadsets(page);
-      const place = picker.getByRole("group", { name: "Onde fica" });
-      await place.getByRole("radio", { name: index < 4 ? "Mesa" : "Prateleira", exact: true }).check();
-      await chooseResult(picker, index);
+      await addExtra(page, "Headset");
       await expect(extrasCard(page).getByRole("button", { name: /^Remover/ })).toHaveCount(index + 1);
+      const place = places(page).nth(index);
+      if (index < 4) {
+        await expect(place.getByRole("radio", { name: "Mesa", exact: true })).toBeChecked();
+      } else {
+        await place.getByRole("radio", { name: "Prateleira", exact: true }).check();
+        await expect(place.getByRole("radio", { name: "Prateleira", exact: true })).toBeChecked();
+      }
     }
     await expect(extrasCard(page).getByRole("status").filter({ hasText: /não aparece/ })).toHaveCount(0);
 
-    // A prateleira está cheia: a opção fica bloqueada (focável) e diz por quê.
-    const picker = await openHeadsets(page);
-    const shelf = picker.getByRole("group", { name: "Onde fica" }).getByRole("radio", { name: "Prateleira", exact: true });
+    // A prateleira está cheia: no extra novo, o último da lista, a opção fica bloqueada
+    // (focável) e diz por quê. Os de antes na lista passariam na frente dele.
+    await addExtra(page, "Headset");
+    const removeButtons = extrasCard(page).getByRole("button", { name: /^Remover/ });
+    await expect(removeButtons).toHaveCount(9);
+    const shelf = places(page).nth(8).getByRole("radio", { name: "Prateleira", exact: true });
     await expect(shelf).toHaveAttribute("aria-disabled", "true");
     await expect(shelf).toHaveAccessibleDescription("Prateleira: A prateleira está cheia.");
+    await shelf.click({ force: true });
     await expect(shelf).not.toBeChecked();
-    await picker.getByRole("searchbox").focus();
-    await page.keyboard.press("Escape");
-    await expect(picker).toBeHidden();
+    await removeButtons.nth(8).click();
+    await expect(removeButtons).toHaveCount(8);
     await waitForSceneDrawn(page);
 
     await saveSetup(page);
@@ -83,17 +74,16 @@ test.describe("vários extras por superfície", () => {
     await openPanel(viewer, "Peças");
     await openGroupByMarker(viewer, /^Adicionar extra/);
     await expect(extrasCard(viewer).getByRole("button", { name: /^Remover/ })).toHaveCount(8);
-    const places = extrasCard(viewer).getByRole("group", { name: /^Onde fica/ });
-    await expect(places).toHaveCount(8);
+    await expect(places(viewer)).toHaveCount(8);
     for (let index = 0; index < 8; index += 1) {
       await expect(
-        places.nth(index).getByRole("radio", { name: index < 4 ? "Mesa" : "Prateleira", exact: true }),
+        places(viewer).nth(index).getByRole("radio", { name: index < 4 ? "Mesa" : "Prateleira", exact: true }),
       ).toBeChecked();
     }
     await viewer.close();
   });
 
-  test("no celular, a prateleira desligada fica bloqueada com o motivo e o extra vai para a mesa", async ({
+  test("no celular, a prateleira desligada fica bloqueada com o motivo e o extra fica na mesa", async ({
     page,
     isMobile,
   }) => {
@@ -103,15 +93,12 @@ test.describe("vários extras por superfície", () => {
     await waitForSceneDrawn(page);
     await openPanel(page, "Peças");
     await openGroupByMarker(page, "Adicionar extra");
-    const picker = await openHeadsets(page);
-    const place = picker.getByRole("group", { name: "Onde fica" });
+    await addExtra(page, "Headset");
+    await expect(extrasCard(page).getByRole("button", { name: /^Remover/ })).toHaveCount(1);
+    const place = places(page).first();
     const shelf = place.getByRole("radio", { name: "Prateleira", exact: true });
     await expect(shelf).toHaveAttribute("aria-disabled", "true");
     await expect(place.getByText("Prateleira: Ligue a prateleira na seção Quarto.")).toBeVisible();
     await expect(place.getByRole("radio", { name: "Mesa", exact: true })).toBeChecked();
-    await chooseResult(picker, 0);
-    const card = extrasCard(page);
-    await expect(card.getByRole("button", { name: /^Remover/ })).toHaveCount(1);
-    await expect(card.getByRole("group", { name: /^Onde fica/ }).getByRole("radio", { name: "Mesa", exact: true })).toBeChecked();
   });
 });

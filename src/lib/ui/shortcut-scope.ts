@@ -2,7 +2,7 @@
  * Onde o foco precisa estar para os atalhos de tecla única (`V`, `L` e `\`)
  * agirem (WCAG 2.1.4): no palco da cena, nos painéis (colunas e gaveta) ou no
  * cabeçalho, que guarda os controles de vista e luz e o botão dos painéis.
- * Fora disso (rodapé, avisos, título, o `body` sem foco), a tecla não faz nada.
+ * Fora disso (avisos, título, o `body` sem foco), a tecla não faz nada.
  */
 export const SHORTCUT_SCOPE_ATTRIBUTE = "data-shortcut-scope";
 

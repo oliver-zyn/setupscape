@@ -1,14 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { openPanel, pickProduct, saveSetup, waitForSceneDrawn } from "./helpers";
+import { addPiece, openPanel, saveSetup, waitForSceneDrawn } from "./helpers";
 
 /** Uma peça qualquer: o link só é criado com pelo menos uma. */
-const MONITOR = {
-  marker: "Adicionar monitor",
-  card: "Monitor",
-  chooser: "Escolher monitor",
-  query: "27GR75Q",
-};
+const MONITOR = { marker: "Adicionar monitor", card: "Monitor" };
 
 /** O grupo "Cor da luz do quarto", na seção QUARTO do painel da cena. */
 function roomLightGroup(page: Page): Locator {
@@ -25,7 +20,7 @@ test.describe("luz colorida do quarto", () => {
     test.setTimeout(240_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
-    await pickProduct(page, MONITOR);
+    await addPiece(page, MONITOR);
     await openPanel(page, "Cena");
 
     const group = roomLightGroup(page);

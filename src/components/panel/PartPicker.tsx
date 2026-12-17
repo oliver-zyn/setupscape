@@ -14,7 +14,7 @@ import { createPortal } from "react-dom";
 import type { SlotGroupId } from "@/lib/scene/slots";
 import { zoneOfGroup, type AccentZone } from "@/store/accent-zone";
 import { useSceneStore, useSceneStoreApi } from "@/store/SceneStoreProvider";
-import type { PickerFocus, PickerKey } from "./picker-keys";
+import type { PickerKey } from "./picker-keys";
 
 interface ActivePicker {
   key: PickerKey;
@@ -22,16 +22,13 @@ interface ActivePicker {
   group: SlotGroupId;
   /** A linha ou o botão que abriu: recebe o foco de volta. */
   opener: HTMLElement | null;
-  /** Para onde vai o foco ao abrir (veja `sceneOpenFocus`). */
-  focus: PickerFocus;
 }
 
 export interface PartPickerContextValue {
   /** A coluna onde o seletor aberto aparece (uma só, ao lado do painel de peças). */
   host: HTMLElement | null;
   active: ActivePicker | null;
-  /** Sem `focus`, o foco vai à busca. */
-  open(key: PickerKey, opener: HTMLElement | null, focus?: PickerFocus): void;
+  open(key: PickerKey, opener: HTMLElement | null): void;
   close(): void;
 }
 
@@ -64,10 +61,10 @@ export function pickerStaysOpen(
 }
 
 /**
- * Um seletor de peça por vez, na casca do editor: ela sabe se a coluna está
- * aberta (a câmera abre espaço para ela) e abre o seletor da peça clicada na
- * cena. Quem escolhe (um cartão do painel) abre o seu e o desenha na coluna
- * (`host`) com um portal: a busca fica ao lado do painel, sobre o palco, e o
+ * Um seletor por vez, na casca do editor: ela sabe se a coluna está aberta
+ * (a câmera abre espaço para ela) e abre o seletor do grupo clicado na cena.
+ * Quem escolhe (um cartão do painel) abre o seu e o desenha na coluna
+ * (`host`) com um portal: a lista fica ao lado do painel, sobre o palco, e o
  * cartão continua à mostra. Trocar de grupo (outra linha, um marcador,
  * "Fechar grupo") fecha o seletor do grupo anterior, e esconder o painel de
  * peças também (veja `pickerStaysOpen`).
@@ -89,10 +86,10 @@ export function usePartPickerState(host: HTMLElement | null): PartPickerContextV
     () => ({
       host,
       active,
-      open: (key, opener, focus = "busca") => {
+      open: (key, opener) => {
         const group = store.getState().selectedGroup;
         if (group !== null) {
-          setActive({ key, group, opener, focus });
+          setActive({ key, group, opener });
         }
       },
       close: () => setActive(null),
@@ -117,11 +114,6 @@ export function useOpenPicker(): PartPickerContextValue["open"] {
   return use(PartPickerContext).open;
 }
 
-/** Para onde vai o foco quando o seletor aberto aparece: a busca, ou o título. */
-export function usePickerOpenFocus(): PickerFocus {
-  return use(PartPickerContext).active?.focus ?? "busca";
-}
-
 /** Pedido de foco depois que o React aplica a mudança; um objeto novo a cada pedido. */
 interface FocusRequest {
   opener: HTMLElement | null;
@@ -137,7 +129,6 @@ interface FocusRequest {
 export function usePartPicker(key: PickerKey) {
   const { host, active, open, close } = use(PartPickerContext);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const fieldRef = useRef<HTMLInputElement>(null);
   const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const isOpen = host !== null && active?.key === key;
 
@@ -155,10 +146,9 @@ export function usePartPicker(key: PickerKey) {
   return {
     open: isOpen,
     triggerRef,
-    fieldRef,
     /** Id da coluna, para o `aria-controls` do botão que a abre. */
     controls: host?.id,
-    /** A zona do grupo que abriu: a busca acende na cor dele. */
+    /** A zona do grupo que abriu: a lista acende na cor dele. */
     zone: (active ? zoneOfGroup(active.group) : "neutro") satisfies AccentZone,
     /** O botão do cartão: abre o seletor, ou fecha o que já está aberto. */
     toggle: () => (isOpen ? closePicker() : open(key, triggerRef.current)),

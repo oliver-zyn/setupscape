@@ -10,7 +10,7 @@ function render(rgb: PcRgb | undefined, ambiente?: Scene["ambiente"]): string {
   const scene: Scene = {
     ...createEmptyScene(),
     ...(ambiente ? { ambiente } : {}),
-    itens: [{ slot: "pc", produto_id: "gabinete", config: rgb === undefined ? {} : { rgb } }],
+    itens: [{ slot: "pc", tamanho: "medio", ...(rgb === undefined ? {} : { rgb }) }],
   };
   return renderToStaticMarkup(
     <SceneStoreProvider scene={scene}>

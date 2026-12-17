@@ -332,7 +332,7 @@ describe("confirmLoginAction", () => {
 describe("confirmLoginAction com \"Entrar e guardar o setup\" assume o setup salvo sem conta (T13, T57)", () => {
   const SCENE = {
     ...createEmptyScene(),
-    itens: [{ slot: "monitor" as const, produto_id: "monitor-a", orientacao: "paisagem" as const }],
+    itens: [{ slot: "monitor" as const, formato: "plano" as const, tamanho: 27, orientacao: "paisagem" as const }],
   };
 
   /** Setup sem dono, com o segredo no cookie deste navegador (como faz o salvar). */
@@ -441,7 +441,7 @@ describe("signOutAction", () => {
 describe("confirmLoginAction: retorno que não é o link de um setup salvo aqui (T13)", () => {
   const SCENE = {
     ...createEmptyScene(),
-    itens: [{ slot: "mouse" as const, produto_id: "mouse-a" }],
+    itens: [{ slot: "mouse" as const }],
   };
 
   async function savedHere(): Promise<{ slug: string; cookie: string; secret: string }> {
@@ -540,7 +540,7 @@ describe("confirmLoginAction: retorno que não é o link de um setup salvo aqui 
 describe("confirmLoginAction: o login sozinho nunca move o setup (T57)", () => {
   const SCENE = {
     ...createEmptyScene(),
-    itens: [{ slot: "cadeira" as const, produto_id: "cadeira-a" }],
+    itens: [{ slot: "cadeira" as const, tipo: "gamer" as const }],
   };
 
   /** Setup sem dono, com o segredo no cookie deste navegador (como faz o salvar). */
@@ -748,7 +748,7 @@ describe("requestLoginAction grava a chave do pedido neste navegador (T57)", () 
 describe("confirmLoginAction: pedido que não vem de uma página do site (T57)", () => {
   const SCENE = {
     ...createEmptyScene(),
-    itens: [{ slot: "mouse" as const, produto_id: "mouse-a" }],
+    itens: [{ slot: "mouse" as const }],
   };
 
   it.each([

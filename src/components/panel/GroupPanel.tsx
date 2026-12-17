@@ -6,30 +6,25 @@ import { SlotCard } from "./SlotCard";
 
 interface GroupPanelProps {
   group: (typeof SLOT_GROUPS)[number];
-  productsLoading: boolean;
 }
 
 /**
  * Um cartão por slot do grupo, e depois os opcionais dele (o tapete em
- * "Teclado e mouse"); os extras têm cartão próprio e o PC, um por peça.
+ * "Teclado e mouse"); os extras têm cartão próprio e o PC, o da placa de
+ * vídeo depois do gabinete.
  */
-export function GroupPanel({ group, productsLoading }: GroupPanelProps) {
+export function GroupPanel({ group }: GroupPanelProps) {
   const slots: readonly SlotId[] = [...group.slots, ...(GROUP_OPTIONAL_SLOTS[group.id] ?? [])];
   return (
     <div className={panel.cards}>
       {slots.map((slot) =>
         slot === "extra" ? (
-          <ExtrasCard key={slot} productsLoading={productsLoading} />
+          <ExtrasCard key={slot} />
         ) : (
-          <SlotCard
-            key={slot}
-            slot={slot}
-            groupLabel={group.label}
-            productsLoading={productsLoading}
-          />
+          <SlotCard key={slot} slot={slot} groupLabel={group.label} />
         ),
       )}
-      {group.id === "pc" && <PcConfig productsLoading={productsLoading} />}
+      {group.id === "pc" && <PcConfig />}
     </div>
   );
 }

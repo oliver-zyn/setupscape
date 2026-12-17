@@ -1,9 +1,41 @@
-import {
-  CATEGORIES,
-  type CategoryId,
-  type PcConfigKey,
-} from "../catalog/categories";
 import { KEYBOARD_FORMATS, type KeyboardFormat } from "../models/keyboard-layouts";
+import type { ExtraCategoryId } from "../pieces/categories";
+import {
+  CASE_FAN_COUNTS,
+  CASE_SIDES,
+  CASE_SIZES,
+  CASE_STYLES,
+  caseHasFans,
+  caseHasSideChoice,
+  CHAIR_TYPES,
+  DEFAULT_CASE_FANS,
+  DEFAULT_CHAIR_TYPE,
+  DEFAULT_DESKMAT_SIZE,
+  DEFAULT_GPU_FANS,
+  DEFAULT_KEYBOARD_FORMAT,
+  DEFAULT_MONITOR_FORMAT,
+  DEFAULT_MONITOR_SIZES,
+  DESKMAT_SIZES,
+  EXTRA_TYPE_INFO,
+  EXTRA_TYPES,
+  extraVariantOf,
+  formatAllowsPortrait,
+  GPU_FAN_COUNTS,
+  hasVariants,
+  MONITOR_FORMAT_LABELS,
+  MONITOR_FORMATS,
+  MONITOR_SIZES,
+  variantIdsOf,
+  type CaseFanCount,
+  type CaseSide,
+  type CaseSize,
+  type CaseStyle,
+  type ChairType,
+  type DeskmatSize,
+  type ExtraType,
+  type GpuFanCount,
+  type MonitorFormat,
+} from "../pieces/options";
 import { DESK_MODEL_IDS, DRAWERS_DESK, isDeskModelId, resolveDeskModel, type DeskModelId } from "./desks";
 import { isLedStripPlace, ledStripsOn, type LedStripPlace } from "./led-strips";
 import { monitorItems, type MonitorIndex, type MonitorItem } from "./monitors";
@@ -11,9 +43,9 @@ import {
   DEFAULT_ROOM_LIGHT_INTENSITY,
   LIGHT_BAR_FOLLOWS_ROOM,
   PC_RGB_FOLLOWS_ROOM,
-  ProductIdSchema,
   ROOM_DECOR_PIECES,
   ROOM_LIGHT_INTENSITY_RANGE,
+  type ItemOf,
   type LightBarColor,
   type PcRgb,
   type RoomDecorPiece,
@@ -27,7 +59,6 @@ import {
   MONITOR_ORIENTATIONS,
   MONITOR_STANDS,
   MONITOR_WALLPAPERS,
-  PC_MAX_STORAGE_DRIVES,
   PC_POSITIONS,
   SCENE_SURFACES,
   SLOTS,
@@ -44,20 +75,19 @@ import {
 /**
  * Edição da cena por funções puras: cada uma recebe uma cena válida e devolve
  * outra, sem mexer na entrada. O resultado sempre passa em `parseScene`.
- * Argumento inválido (id ou cor fora do formato, item que não existe) lança
- * `SceneEditError`. Edição sem efeito (remover o que não existe, repetir o
- * valor atual) devolve a própria `scene`, o mesmo objeto.
+ * Argumento inválido (opção ou cor fora do formato, item que não existe)
+ * lança `SceneEditError`. Edição sem efeito (remover o que não existe,
+ * repetir o valor atual) devolve a própria `scene`, o mesmo objeto. A opção
+ * padrão de um campo opcional tira o campo: a cena fica como sem a escolha.
  */
 export class SceneEditError extends Error {
   override name = "SceneEditError";
 }
 
-/** Slots de um item só, escolhido direto no painel. */
+/** Slots de um item só, escolhidos direto no painel. */
 export type MainSlotId = Exclude<SlotId, "extra">;
-/** Slots de um item só que aceitam cor (o PC guarda a do gabinete em `config.cor`). */
+/** Slots de um item só com uma cor (a dos monitores é de cada um, `setMonitorColor`). */
 export type ColorableSlotId = Exclude<MainSlotId, "monitor">;
-/** Peças do `config` do PC com um id só (o armazenamento é uma lista). */
-export type PcPartKey = Exclude<PcConfigKey, "armazenamento">;
 
 /**
  * Como o extra se apoia: `topo`, em cima da mesa ou da prateleira (e de pé
@@ -93,10 +123,10 @@ const ON_TOP = { padrao: "mesa", permitidas: ["mesa", "prateleira"], encaixe: "t
 
 /**
  * Onde cada categoria de extra pode ficar. Uma categoria nova de extra entra
- * aqui (e em `CATEGORIES`, no slot `extra`, e nas caixas de
- * `assembly-body.ts`). Cabe ou não pelo tamanho, a montagem decide
- * (`assembly-extras.ts`). Caixas de som, microfone e webcam ficam "na mesa",
- * mas num lugar próprio (`encaixe`), sem superfície nova gravada na cena.
+ * aqui (e em `pieces/categories.ts`, e nas caixas de `assembly-body.ts`).
+ * Cabe ou não pelo tamanho, a montagem decide (`assembly-extras.ts`). Caixas
+ * de som, microfone e webcam ficam "na mesa", mas num lugar próprio
+ * (`encaixe`), sem superfície nova gravada na cena.
  */
 export const EXTRA_PLACEMENTS = {
   headset: ON_TOP,
@@ -112,38 +142,30 @@ export const EXTRA_PLACEMENTS = {
   figure: ON_TOP,
   dreamcatcher: { padrao: "parede", permitidas: ["parede"], encaixe: "prego" },
   star_projector: ON_TOP,
-} as const satisfies Partial<Record<CategoryId, ExtraPlacementRule>>;
-
-export type ExtraCategoryId = keyof typeof EXTRA_PLACEMENTS;
+} as const satisfies Readonly<Record<ExtraCategoryId, ExtraPlacementRule>>;
 
 /**
  * Modelos que ficam num lugar diferente do resto da categoria: o cacto
  * (`plant_shelf`) é pequeno, de mesa ou prateleira; a planta pendente, só na
  * prateleira, com os ramos caindo. A luminária cogumelo (`lamp_small`) fica
- * onde as outras luminárias ficam. A cena grava a superfície em relação à
- * padrão da categoria (`surfaceField`): o que já estava salvo não muda.
+ * onde as outras luminárias ficam.
  */
 const EXTRA_MODEL_PLACEMENTS: Readonly<Record<string, { categoria: ExtraCategoryId; rule: ExtraPlacementRule }>> = {
   plant_shelf: { categoria: "plant", rule: ON_TOP },
   plant_hanging: { categoria: "plant", rule: { padrao: "prateleira", permitidas: ["prateleira"], encaixe: "pendente" } },
 };
 
-/** Onde uma peça da categoria entra na cena (no extra, a superfície padrão). */
-export type CategoryPlacement =
-  | { kind: "slot"; slot: MainSlotId }
-  | { kind: "pc_config"; key: PcConfigKey }
-  | { kind: "extra"; superficie: SceneSurface };
+/** O tipo e a variante de um extra (o da cena ou o que vai entrar): o que decide o modelo e o lugar. */
+export interface ExtraChoice {
+  tipo: ExtraType;
+  variante?: string;
+}
 
 const MAIN_SLOT_IDS: readonly MainSlotId[] = ["pc", "monitor", "teclado", "mouse", "tapete", "cadeira"];
 const COLORABLE_SLOT_IDS: readonly ColorableSlotId[] = ["pc", "teclado", "mouse", "tapete", "cadeira"];
-const PC_PART_KEYS: readonly PcPartKey[] = ["cpu", "gpu", "ram", "fonte"];
 /** Limite do editor: até 12 extras. O schema da cena aceita mais (`SCENE_SLOT_LIMITS.extra`). */
 const MAX_EXTRAS = SLOTS.extra.maxItems;
 const COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
-
-export function isExtraCategory(categoria: CategoryId): categoria is ExtraCategoryId {
-  return Object.hasOwn(EXTRA_PLACEMENTS, categoria);
-}
 
 /**
  * A regra de lugar do extra: a do modelo (`modelId`), se ele tem regra
@@ -152,6 +174,11 @@ export function isExtraCategory(categoria: CategoryId): categoria is ExtraCatego
 export function extraRuleOf(categoria: ExtraCategoryId, modelId?: string | null): ExtraPlacementRule {
   const own = modelId ? EXTRA_MODEL_PLACEMENTS[modelId] : undefined;
   return own && own.categoria === categoria ? own.rule : EXTRA_PLACEMENTS[categoria];
+}
+
+/** A regra de lugar do extra pelo tipo e pela variante (o modelo dela). */
+export function extraRule({ tipo, variante }: ExtraChoice): ExtraPlacementRule {
+  return extraRuleOf(EXTRA_TYPE_INFO[tipo].categoria, extraVariantOf(tipo, variante).modelId);
 }
 
 /**
@@ -167,47 +194,52 @@ export function extraSurfaceOf(
   return superficie !== undefined && rule.permitidas.includes(superficie) ? superficie : rule.padrao;
 }
 
-/**
- * Mapa único categoria → lugar na cena: o slot vem de `CATEGORIES`, a
- * superfície padrão dos extras de `EXTRA_PLACEMENTS`.
- */
-export function placementOf(categoria: CategoryId): CategoryPlacement {
-  if (isExtraCategory(categoria)) {
-    return { kind: "extra", superficie: extraRuleOf(categoria).padrao };
-  }
-  const { slot, pcConfigKey, hidden } = CATEGORIES[categoria];
-  if (hidden) {
-    // O braço do monitor entra pelo suporte do monitor, nunca como peça escolhida.
-    throw new SceneEditError(`a categoria "${categoria}" não se escolhe no painel`);
-  }
-  if (pcConfigKey) {
-    return { kind: "pc_config", key: pcConfigKey };
-  }
-  if (slot === "extra") {
-    throw new Error(`categoria de extra sem superfície: ${categoria}`);
-  }
-  return { kind: "slot", slot };
+/** Onde o extra da cena fica (`extraSurfaceOf` pelo tipo e pela variante). */
+export function extraSurface(extra: ExtraChoice & { superficie?: SceneSurface }): SceneSurface {
+  const rule = extraRule(extra);
+  return extra.superficie !== undefined && rule.permitidas.includes(extra.superficie) ? extra.superficie : rule.padrao;
+}
+
+/** Os extras da cena, na ordem: a posição de cada um nesta lista é o índice dele. */
+export function extraItems(scene: Scene): ItemOf<"extra">[] {
+  return scene.itens.filter((item): item is ItemOf<"extra"> => item.slot === "extra");
 }
 
 /**
- * Põe o produto no slot, no lugar do anterior. Trocar o produto apaga a cor
- * escolhida (volta à cor do produto) e, no teclado, o formato (volta ao
- * "Auto" da peça nova); o apoio de pulso do teclado e o desenho do tapete
- * ficam; o PC mantém as peças do `config` e a posição. No
- * monitor, troca o principal (o segundo fica) e mantém a orientação, o
- * suporte e o papel de parede dele. O mesmo produto de novo não muda nada.
+ * O item novo de cada slot, nas opções padrão: o que "Adicionar" põe. O
+ * gabinete é a torre média clássica; o monitor, o plano de 27"; o teclado,
+ * o completo; o tapete, o desk mat de 90 × 40 cm; a cadeira, a gamer. A cor
+ * fica sem escolha (a padrão da peça).
  */
-export function setSlotItem(scene: Scene, slot: MainSlotId, produtoId: string): Scene {
+export function defaultItem(slot: MainSlotId): SceneItem {
+  switch (slot) {
+    case "pc":
+      return { slot, tamanho: "medio" };
+    case "monitor":
+      return {
+        slot,
+        formato: DEFAULT_MONITOR_FORMAT,
+        tamanho: DEFAULT_MONITOR_SIZES[DEFAULT_MONITOR_FORMAT],
+        orientacao: "paisagem",
+      };
+    case "teclado":
+      return { slot, formato: DEFAULT_KEYBOARD_FORMAT };
+    case "mouse":
+      return { slot };
+    case "tapete":
+      return { slot, tamanho: DEFAULT_DESKMAT_SIZE };
+    case "cadeira":
+      return { slot, tipo: DEFAULT_CHAIR_TYPE };
+  }
+}
+
+/** Põe a peça padrão do slot (`defaultItem`); com o slot já ocupado, não muda nada. */
+export function addSlotItem(scene: Scene, slot: MainSlotId): Scene {
   checkOneOf(slot, MAIN_SLOT_IDS, "slot inválido");
-  checkProductId(produtoId);
-  const current = findItem(scene, slot);
-  if (current?.produto_id === produtoId) {
+  if (findItem(scene, slot)) {
     return scene;
   }
-  const next = newMainItem(slot, produtoId, current);
-  return current
-    ? replaceItem(scene, current, next)
-    : { ...scene, itens: [...scene.itens, next] };
+  return { ...scene, itens: [...scene.itens, defaultItem(slot)] };
 }
 
 /** Tira o item do slot; tirar os monitores leva a barra de luz junto (`withoutLightBarIfNoMonitor`). */
@@ -216,126 +248,410 @@ export function removeSlotItem(scene: Scene, slot: MainSlotId): Scene {
   return withoutLightBarIfNoMonitor(withoutItems(scene, (item) => item.slot === slot));
 }
 
-/**
- * Acrescenta um extra na `superficie` (sem ela, a padrão da categoria), no
- * fim da lista: os que já estão ficam onde estão. A superfície padrão não é
- * gravada (a cena fica como as de antes do campo). O mesmo produto de novo
- * não muda nada (fica onde está, com a cor que tinha). Passar de 12 extras
- * é recusado. Se cabe no lugar, quem decide é a montagem: quem chama confere
- * antes (`addExtraWhereItFits`).
- */
-export function addExtra(
-  scene: Scene,
-  extra: { id: string; categoria: CategoryId; modelo_3d_id?: string | null },
-  superficie?: SceneSurface,
-): Scene {
-  if (typeof extra !== "object" || extra === null) {
-    throw new SceneEditError("extra inválido: informe id e categoria");
-  }
-  checkProductId(extra.id);
-  if (!isExtraCategory(extra.categoria)) {
-    throw new SceneEditError(`a categoria "${extra.categoria}" não é um extra`);
-  }
-  const target = checkSurface(
-    extra.categoria,
-    superficie ?? extraRuleOf(extra.categoria, extra.modelo_3d_id).padrao,
-    extra.modelo_3d_id,
-  );
-  if (scene.itens.some((item) => item.slot === "extra" && item.produto_id === extra.id)) {
-    return scene;
-  }
-  if (scene.itens.filter((item) => item.slot === "extra").length >= MAX_EXTRAS) {
-    throw new SceneEditError(`a cena já tem ${MAX_EXTRAS} extras: tire um antes de pôr outro`);
-  }
-  const added: SceneItem = { slot: "extra", produto_id: extra.id, ...surfaceField(extra.categoria, target) };
-  return { ...scene, itens: [...scene.itens, added] };
-}
-
-/**
- * Leva o extra para outra superfície da regra dele (`categoria` e `modelId`,
- * os da peça no cache), no mesmo lugar da lista. A padrão da categoria tira o
- * campo. Se cabe lá, quem chama confere antes (`moveExtraWhereItFits`).
- */
-export function setExtraSurface(
-  scene: Scene,
-  produtoId: string,
-  categoria: CategoryId,
-  superficie: SceneSurface,
-  modelId?: string | null,
-): Scene {
-  if (!isExtraCategory(categoria)) {
-    throw new SceneEditError(`a categoria "${categoria}" não é um extra`);
-  }
-  const target = checkSurface(categoria, superficie, modelId);
-  const item = scene.itens.find((candidate) => candidate.slot === "extra" && candidate.produto_id === produtoId);
-  if (!item || item.slot !== "extra") {
-    throw new SceneEditError(`o extra "${produtoId}" não está na cena`);
-  }
-  if (item.superficie === surfaceField(categoria, target).superficie) {
-    return scene;
-  }
-  const next = { ...item };
-  delete next.superficie;
-  return replaceItem(scene, item, { ...next, ...surfaceField(categoria, target) });
-}
-
-/** A superfície, se a regra do extra aceita; senão `SceneEditError`. */
-function checkSurface(categoria: ExtraCategoryId, superficie: SceneSurface, modelId?: string | null): SceneSurface {
-  checkOneOf(superficie, SCENE_SURFACES, "superfície inválida");
-  if (!extraRuleOf(categoria, modelId).permitidas.includes(superficie)) {
-    throw new SceneEditError(`a categoria "${categoria}" não fica na superfície "${superficie}"`);
-  }
-  return superficie;
-}
-
-/**
- * O campo `superficie` a gravar: nenhum na padrão da categoria (mesmo quando
- * o modelo tem regra própria: a cena lida sem o modelo fica igual).
- */
-function surfaceField(categoria: ExtraCategoryId, superficie: SceneSurface): { superficie?: SceneSurface } {
-  return superficie === extraRuleOf(categoria).padrao ? {} : { superficie };
-}
-
-export function removeExtra(scene: Scene, produtoId: string): Scene {
-  return withoutItems(scene, (item) => item.slot === "extra" && item.produto_id === produtoId);
-}
-
-/** Cor do item do slot (`null` volta à cor do produto). No PC, a cor do gabinete. */
+/** Cor do item do slot (`null` volta à cor padrão da peça). No PC, a do gabinete. */
 export function setSlotColor(scene: Scene, slot: ColorableSlotId, cor: string | null): Scene {
   checkOneOf(slot, COLORABLE_SLOT_IDS, "slot sem cor");
   const item = findItem(scene, slot);
   if (!item) {
-    throw new SceneEditError(`escolha um item para o slot "${slot}" antes da cor`);
+    throw new SceneEditError(`ponha a peça do slot "${slot}" antes da cor`);
   }
-  if (item.slot !== "pc") {
-    return replaceItem(scene, item, withColor(item, cor));
+  return replaceItem(scene, item, withColor(item, cor));
+}
+
+// --- Gabinete e placa de vídeo ---------------------------------------------------------
+
+/**
+ * O gabinete sem as escolhas que o modelo dele não tem: o estilo fora da
+ * torre média, a lateral fechada no panorâmico e as ventoinhas no gabinete
+ * sem ventoinhas à mostra.
+ */
+function fittingCase(pc: ItemOf<"pc">): ItemOf<"pc"> {
+  const next = { ...pc };
+  if (next.tamanho !== "medio") delete next.estilo;
+  if (!caseHasSideChoice(next)) delete next.lateral;
+  if (!caseHasFans(next)) delete next.ventoinhas;
+  return next;
+}
+
+/** O tamanho do gabinete. Fora da torre média, o estilo sai; o que o modelo novo não tem também. */
+export function setCaseSize(scene: Scene, tamanho: CaseSize): Scene {
+  checkOneOf(tamanho, CASE_SIZES, "tamanho do gabinete inválido");
+  const pc = requirePc(scene);
+  return pc.tamanho === tamanho ? scene : replaceItem(scene, pc, fittingCase({ ...pc, tamanho }));
+}
+
+/** O estilo da torre média; "classico" tira o campo. */
+export function setCaseStyle(scene: Scene, estilo: CaseStyle): Scene {
+  checkOneOf(estilo, CASE_STYLES, "estilo do gabinete inválido");
+  const pc = requirePc(scene);
+  if (pc.tamanho !== "medio") {
+    throw new SceneEditError("o estilo só existe na torre média");
   }
-  const config = withColor(item.config, cor);
-  return config === item.config ? scene : replaceItem(scene, item, { ...item, config });
+  if ((pc.estilo ?? "classico") === estilo) {
+    return scene;
+  }
+  const next = { ...pc };
+  delete next.estilo;
+  return replaceItem(scene, pc, fittingCase(estilo === "classico" ? next : { ...next, estilo }));
+}
+
+/** A lateral do gabinete; "vidro" tira o campo. O panorâmico só tem vidro. */
+export function setCaseSide(scene: Scene, lateral: CaseSide): Scene {
+  checkOneOf(lateral, CASE_SIDES, "lateral do gabinete inválida");
+  const pc = requirePc(scene);
+  if ((pc.lateral ?? "vidro") === lateral) {
+    return scene;
+  }
+  if (!caseHasSideChoice(pc)) {
+    throw new SceneEditError("o panorâmico só tem a lateral de vidro");
+  }
+  const next = { ...pc };
+  delete next.lateral;
+  return replaceItem(scene, pc, lateral === "vidro" ? next : { ...next, lateral });
+}
+
+/** Quantas ventoinhas aparecem na frente (0 a 3); 3 tira o campo. Só nos gabinetes que as têm. */
+export function setCaseFans(scene: Scene, ventoinhas: CaseFanCount): Scene {
+  checkOneOf(ventoinhas, CASE_FAN_COUNTS, "ventoinhas do gabinete inválidas");
+  const pc = requirePc(scene);
+  if ((pc.ventoinhas ?? DEFAULT_CASE_FANS) === ventoinhas) {
+    return scene;
+  }
+  if (!caseHasFans(pc)) {
+    throw new SceneEditError("este gabinete não tem ventoinhas à mostra");
+  }
+  const next = { ...pc };
+  delete next.ventoinhas;
+  return replaceItem(scene, pc, ventoinhas === DEFAULT_CASE_FANS ? next : { ...next, ventoinhas });
+}
+
+/** Põe (com 3 ventoinhas) ou tira a placa de vídeo do PC. Tirar leva a cor dela. */
+export function setGpu(scene: Scene, on: boolean): Scene {
+  if (typeof on !== "boolean") {
+    throw new SceneEditError("diga se a placa de vídeo entra (true) ou sai (false)");
+  }
+  const pc = requirePc(scene);
+  if ((pc.placa_de_video !== undefined) === on) {
+    return scene;
+  }
+  const next = { ...pc };
+  delete next.placa_de_video;
+  return replaceItem(scene, pc, on ? { ...next, placa_de_video: { ventoinhas: DEFAULT_GPU_FANS } } : next);
+}
+
+function requireGpu(scene: Scene): { pc: ItemOf<"pc">; gpu: NonNullable<ItemOf<"pc">["placa_de_video"]> } {
+  const pc = requirePc(scene);
+  if (!pc.placa_de_video) {
+    throw new SceneEditError("o PC está sem placa de vídeo: ponha a placa antes");
+  }
+  return { pc, gpu: pc.placa_de_video };
+}
+
+/** As ventoinhas da placa de vídeo: 2 ou 3. */
+export function setGpuFans(scene: Scene, ventoinhas: GpuFanCount): Scene {
+  checkOneOf(ventoinhas, GPU_FAN_COUNTS, "ventoinhas da placa de vídeo inválidas");
+  const { pc, gpu } = requireGpu(scene);
+  return gpu.ventoinhas === ventoinhas
+    ? scene
+    : replaceItem(scene, pc, { ...pc, placa_de_video: { ...gpu, ventoinhas } });
+}
+
+/** Cor da placa de vídeo (`null` volta à padrão). */
+export function setGpuColor(scene: Scene, cor: string | null): Scene {
+  const { pc, gpu } = requireGpu(scene);
+  const next = withColor(gpu, cor);
+  return next === gpu ? scene : replaceItem(scene, pc, { ...pc, placa_de_video: next });
 }
 
 /**
- * Formato do teclado da cena: o modelo 3D, a largura e o lugar do mouse
- * passam a seguir ele. `null` volta ao "Auto" (o formato que o catálogo
- * inferiu da peça) e tira o campo da cena.
+ * Onde fica o gabinete (`null`: o automático, sem o campo). A posição na mesa
+ * que não cabe fica gravada: a montagem põe o gabinete no automático até ela
+ * voltar a caber.
  */
-export function setKeyboardFormat(scene: Scene, formato: KeyboardFormat | null): Scene {
-  if (formato !== null) checkOneOf(formato, KEYBOARD_FORMATS, "formato inválido");
-  const keyboard = findItem(scene, "teclado");
-  if (!keyboard) {
-    throw new SceneEditError("escolha um teclado antes do formato");
-  }
-  if ((keyboard.formato ?? null) === formato) {
+export function setPcPosition(scene: Scene, posicao: PcPosition | null): Scene {
+  if (posicao !== null) checkOneOf(posicao, PC_POSITIONS, "posição do gabinete inválida");
+  const pc = requirePc(scene);
+  if ((pc.posicao ?? null) === posicao) {
     return scene;
   }
-  const next = { ...keyboard };
-  if (formato === null) {
-    delete next.formato;
-  } else {
-    next.formato = formato;
-  }
-  return replaceItem(scene, keyboard, next);
+  const next: ItemOf<"pc"> = { ...pc };
+  delete next.posicao;
+  return replaceItem(scene, pc, posicao === null ? next : { ...next, posicao });
 }
+
+/**
+ * Cor do RGB das ventoinhas e das faixas do gabinete: uma cor `#rrggbb`,
+ * `ambiente` (segue a luz do quarto) ou `null` (o azul padrão, sem o campo).
+ * Trocar o tamanho ou o estilo do gabinete mantém a escolha.
+ */
+export function setPcRgb(scene: Scene, rgb: PcRgb | null): Scene {
+  const normalized = rgb === null || rgb === PC_RGB_FOLLOWS_ROOM ? rgb : normalizeColor(rgb);
+  const pc = requirePc(scene);
+  if ((pc.rgb ?? null) === normalized) {
+    return scene;
+  }
+  const next = { ...pc };
+  delete next.rgb;
+  return replaceItem(scene, pc, normalized === null ? next : { ...next, rgb: normalized });
+}
+
+// --- Monitores ----------------------------------------------------------------------
+
+/**
+ * O formato do monitor `index`; sem monitor nenhum, o 0 entra nesse formato.
+ * As polegadas ficam se o formato novo as tem; senão, as padrão dele. Fora
+ * do plano, o retrato volta para paisagem.
+ */
+export function setMonitorFormat(scene: Scene, index: MonitorIndex, formato: MonitorFormat): Scene {
+  checkOneOf(formato, MONITOR_FORMATS, "formato do monitor inválido");
+  const current = monitorAt(scene, index);
+  if (!current) {
+    if (index === 0) {
+      const added: SceneItem = {
+        slot: "monitor",
+        formato,
+        tamanho: DEFAULT_MONITOR_SIZES[formato],
+        orientacao: "paisagem",
+      };
+      return { ...scene, itens: [...scene.itens, added] };
+    }
+    throw new SceneEditError("adicione o segundo monitor antes de escolher o formato dele");
+  }
+  if (current.formato === formato) {
+    return scene;
+  }
+  const tamanho = MONITOR_SIZES[formato].includes(current.tamanho) ? current.tamanho : DEFAULT_MONITOR_SIZES[formato];
+  const orientacao = formatAllowsPortrait(formato) ? current.orientacao : "paisagem";
+  return replaceItem(scene, current, { ...current, formato, tamanho, orientacao });
+}
+
+/** As polegadas do monitor `index`, entre as do formato dele. */
+export function setMonitorSize(scene: Scene, index: MonitorIndex, tamanho: number): Scene {
+  const monitor = monitorAt(scene, index);
+  if (!monitor) {
+    throw new SceneEditError("escolha o monitor antes do tamanho");
+  }
+  if (!MONITOR_SIZES[monitor.formato].includes(tamanho)) {
+    const label = MONITOR_FORMAT_LABELS[monitor.formato].toLowerCase();
+    throw new SceneEditError(
+      `tamanho inválido para o monitor ${label}: use ${MONITOR_SIZES[monitor.formato].join(", ")} polegadas`,
+    );
+  }
+  return monitor.tamanho === tamanho ? scene : replaceItem(scene, monitor, { ...monitor, tamanho });
+}
+
+/** Cor do monitor `index` (`null` volta à padrão). */
+export function setMonitorColor(scene: Scene, index: MonitorIndex, cor: string | null): Scene {
+  const monitor = monitorAt(scene, index);
+  if (!monitor) {
+    throw new SceneEditError("escolha o monitor antes da cor");
+  }
+  return replaceItem(scene, monitor, withColor(monitor, cor));
+}
+
+/**
+ * O segundo monitor entra logo depois do principal, como uma cópia dele em
+ * paisagem (o formato, as polegadas e a cor), no mesmo suporte (no braço, o
+ * principal e ele dividem o duplo) e com o mesmo papel de parede (o par
+ * começa combinando; cada um troca o seu). Com dois, não muda nada.
+ */
+export function addSecondMonitor(scene: Scene): Scene {
+  const monitors = monitorItems(scene);
+  const [first] = monitors;
+  if (!first) {
+    throw new SceneEditError("escolha um monitor antes do segundo");
+  }
+  if (monitors.length > 1) {
+    return scene;
+  }
+  const second: SceneItem = {
+    slot: "monitor",
+    formato: first.formato,
+    tamanho: first.tamanho,
+    ...(first.cor === undefined ? {} : { cor: first.cor }),
+    orientacao: "paisagem",
+    ...standOf(first),
+    ...wallpaperOf(first),
+  };
+  const at = scene.itens.indexOf(first) + 1;
+  return { ...scene, itens: [...scene.itens.slice(0, at), second, ...scene.itens.slice(at)] };
+}
+
+/**
+ * Tira o monitor `index`; sem o principal, o segundo passa a ser o principal
+ * (e a barra de luz vai com ele). Tirar o último leva a barra junto.
+ */
+export function removeMonitor(scene: Scene, index: MonitorIndex): Scene {
+  const monitor = monitorAt(scene, index);
+  return monitor ? withoutLightBarIfNoMonitor(withoutItems(scene, (item) => item === monitor)) : scene;
+}
+
+/** Paisagem ou retrato no monitor `index`; só o plano vai para retrato. */
+export function setMonitorOrientation(
+  scene: Scene,
+  index: MonitorIndex,
+  orientacao: MonitorOrientation,
+): Scene {
+  checkOneOf(orientacao, MONITOR_ORIENTATIONS, "orientação inválida");
+  const monitor = monitorAt(scene, index);
+  if (!monitor) {
+    throw new SceneEditError("escolha o monitor antes da orientação");
+  }
+  if (monitor.orientacao === orientacao) {
+    return scene;
+  }
+  if (orientacao === "retrato" && !formatAllowsPortrait(monitor.formato)) {
+    throw new SceneEditError("só o monitor plano fica em retrato");
+  }
+  return replaceItem(scene, monitor, { ...monitor, orientacao });
+}
+
+// --- Teclado, tapete e cadeira -----------------------------------------------------------
+
+/** Formato do teclado: o modelo 3D, a largura e o lugar do mouse seguem ele. */
+export function setKeyboardFormat(scene: Scene, formato: KeyboardFormat): Scene {
+  checkOneOf(formato, KEYBOARD_FORMATS, "formato inválido");
+  const keyboard = findItem(scene, "teclado");
+  if (!keyboard) {
+    throw new SceneEditError("ponha um teclado antes do formato");
+  }
+  return keyboard.formato === formato ? scene : replaceItem(scene, keyboard, { ...keyboard, formato });
+}
+
+/** Tamanho do tapete: a cor e o desenho ficam (é o mesmo tapete, maior ou menor). */
+export function setDeskmatSize(scene: Scene, tamanho: DeskmatSize): Scene {
+  checkOneOf(tamanho, DESKMAT_SIZES, "tamanho do tapete inválido");
+  const deskmat = findItem(scene, "tapete");
+  if (!deskmat) {
+    throw new SceneEditError("ponha um mousepad ou desk mat antes do tamanho");
+  }
+  return deskmat.tamanho === tamanho ? scene : replaceItem(scene, deskmat, { ...deskmat, tamanho });
+}
+
+/** Gamer ou ergonômica; a cor escolhida fica. */
+export function setChairType(scene: Scene, tipo: ChairType): Scene {
+  checkOneOf(tipo, CHAIR_TYPES, "tipo de cadeira inválido");
+  const chair = findItem(scene, "cadeira");
+  if (!chair) {
+    throw new SceneEditError("ponha uma cadeira antes do tipo");
+  }
+  return chair.tipo === tipo ? scene : replaceItem(scene, chair, { ...chair, tipo });
+}
+
+// --- Extras -------------------------------------------------------------------------
+
+/**
+ * Acrescenta um extra do tipo (na variante, sem ela a padrão) na
+ * `superficie` (sem ela, a padrão dele), no fim da lista: os que já estão
+ * ficam onde estão. O mesmo tipo pode entrar de novo. A variante e a
+ * superfície padrão não são gravadas. Passar de 12 extras é recusado. Se cabe
+ * no lugar, quem decide é a montagem: quem chama confere antes
+ * (`addExtraWhereItFits`).
+ */
+export function addExtra(scene: Scene, extra: ExtraChoice, superficie?: SceneSurface): Scene {
+  if (typeof extra !== "object" || extra === null) {
+    throw new SceneEditError("extra inválido: informe o tipo");
+  }
+  checkOneOf(extra.tipo, EXTRA_TYPES, "tipo de extra inválido");
+  const variante = checkVariant(extra.tipo, extra.variante);
+  const choice: ExtraChoice = { tipo: extra.tipo, ...variantField(extra.tipo, variante) };
+  const rule = extraRule(choice);
+  const target = checkSurface(choice, superficie ?? rule.padrao);
+  if (extraItems(scene).length >= MAX_EXTRAS) {
+    throw new SceneEditError(`a cena já tem ${MAX_EXTRAS} extras: tire um antes de pôr outro`);
+  }
+  const added: SceneItem = { slot: "extra", ...choice, ...surfaceField(rule, target) };
+  return { ...scene, itens: [...scene.itens, added] };
+}
+
+/** Tira o extra na posição `index` da lista de extras; fora da lista, não muda nada. */
+export function removeExtra(scene: Scene, index: number): Scene {
+  const extra = extraItems(scene)[index];
+  return extra ? withoutItems(scene, (item) => item === extra) : scene;
+}
+
+/**
+ * A variante do extra `index` (a padrão tira o campo). A superfície fica se a
+ * variante nova a aceita; senão vai para a padrão dela.
+ */
+export function setExtraVariant(scene: Scene, index: number, variante: string): Scene {
+  const extra = extraAt(scene, index);
+  if (!hasVariants(extra.tipo)) {
+    throw new SceneEditError(`o extra "${extra.tipo}" não tem variante`);
+  }
+  checkVariant(extra.tipo, variante);
+  if (extraVariantOf(extra.tipo, extra.variante).id === variante) {
+    return scene;
+  }
+  const choice: ExtraChoice = { tipo: extra.tipo, ...variantField(extra.tipo, variante) };
+  const rule = extraRule(choice);
+  const current = extraSurface(extra);
+  const target = rule.permitidas.includes(current) ? current : rule.padrao;
+  const next: ItemOf<"extra"> = { slot: "extra", ...choice, ...surfaceField(rule, target) };
+  return replaceItem(scene, extra, extra.cor === undefined ? next : { ...next, cor: extra.cor });
+}
+
+/** Cor do extra `index` (`null` volta à padrão da variante). */
+export function setExtraColor(scene: Scene, index: number, cor: string | null): Scene {
+  const extra = extraAt(scene, index);
+  return replaceItem(scene, extra, withColor(extra, cor));
+}
+
+/**
+ * Leva o extra `index` para outra superfície da regra dele, no mesmo lugar da
+ * lista. A padrão tira o campo. Se cabe lá, quem chama confere antes
+ * (`moveExtraWhereItFits`).
+ */
+export function setExtraSurface(scene: Scene, index: number, superficie: SceneSurface): Scene {
+  const extra = extraAt(scene, index);
+  const rule = extraRule(extra);
+  const target = checkSurface(extra, superficie);
+  const field = surfaceField(rule, target);
+  if (extra.superficie === field.superficie) {
+    return scene;
+  }
+  const next = { ...extra };
+  delete next.superficie;
+  return replaceItem(scene, extra, { ...next, ...field });
+}
+
+function extraAt(scene: Scene, index: number): ItemOf<"extra"> {
+  const extra = Number.isInteger(index) ? extraItems(scene)[index] : undefined;
+  if (!extra) {
+    throw new SceneEditError(`a cena não tem o extra ${describeValue(index)}`);
+  }
+  return extra;
+}
+
+/** A variante, se o tipo a tem; `undefined` passa (a padrão). */
+function checkVariant(tipo: ExtraType, variante: string | undefined): string | undefined {
+  if (variante === undefined) return undefined;
+  if (!variantIdsOf(tipo).includes(variante) || !hasVariants(tipo)) {
+    throw new SceneEditError(`variante inválida para o extra "${tipo}": ${describeValue(variante)}`);
+  }
+  return variante;
+}
+
+/** O campo `variante` a gravar: nenhum na padrão (a primeira). */
+function variantField(tipo: ExtraType, variante: string | undefined): { variante?: string } {
+  return variante === undefined || variante === EXTRA_TYPE_INFO[tipo].variants[0].id ? {} : { variante };
+}
+
+/** A superfície, se a regra do extra aceita; senão `SceneEditError`. */
+function checkSurface(extra: ExtraChoice, superficie: SceneSurface): SceneSurface {
+  checkOneOf(superficie, SCENE_SURFACES, "superfície inválida");
+  if (!extraRule(extra).permitidas.includes(superficie)) {
+    throw new SceneEditError(`o extra "${extra.tipo}" não fica na superfície "${superficie}"`);
+  }
+  return superficie;
+}
+
+/** O campo `superficie` a gravar: nenhum na padrão da regra. */
+function surfaceField(rule: ExtraPlacementRule, superficie: SceneSurface): { superficie?: SceneSurface } {
+  return superficie === rule.padrao ? {} : { superficie };
+}
+
+// --- Apoio de pulso e tapete -----------------------------------------------------------
 
 /**
  * Liga ou tira o apoio de pulso do teclado. Tirar leva a cor dele. Se cabe
@@ -348,7 +664,7 @@ export function setWristRest(scene: Scene, on: boolean): Scene {
   }
   const keyboard = findItem(scene, "teclado");
   if (!keyboard) {
-    throw new SceneEditError("escolha um teclado antes do apoio de pulso");
+    throw new SceneEditError("ponha um teclado antes do apoio de pulso");
   }
   if ((keyboard.apoio_pulso !== undefined) === on) {
     return scene;
@@ -370,7 +686,7 @@ export function setWristRestColor(scene: Scene, cor: string): Scene {
     : replaceItem(scene, keyboard, { ...keyboard, apoio_pulso: { ...keyboard.apoio_pulso, cor: normalized } });
 }
 
-/** "Cor original": o apoio de pulso volta à cor do catálogo. */
+/** "Cor original": o apoio de pulso volta à cor padrão. */
 export function resetWristRestColor(scene: Scene): Scene {
   const keyboard = findItem(scene, "teclado");
   if (keyboard?.apoio_pulso?.cor === undefined) {
@@ -387,7 +703,7 @@ export function setDeskmatPattern(scene: Scene, desenho: DeskmatPattern): Scene 
   checkOneOf(desenho, DESKMAT_PATTERNS, "desenho do tapete inválido");
   const deskmat = findItem(scene, "tapete");
   if (!deskmat) {
-    throw new SceneEditError("escolha um mousepad ou desk mat antes do desenho");
+    throw new SceneEditError("ponha um mousepad ou desk mat antes do desenho");
   }
   const target = desenho === "liso" ? undefined : desenho;
   if (deskmat.desenho === target) {
@@ -398,16 +714,7 @@ export function setDeskmatPattern(scene: Scene, desenho: DeskmatPattern): Scene 
   return replaceItem(scene, deskmat, target === undefined ? next : { ...next, desenho: target });
 }
 
-/** Cor de um extra da cena (`null` volta à cor do produto). */
-export function setExtraColor(scene: Scene, produtoId: string, cor: string | null): Scene {
-  const item = scene.itens.find(
-    (candidate) => candidate.slot === "extra" && candidate.produto_id === produtoId,
-  );
-  if (!item || item.slot !== "extra") {
-    throw new SceneEditError(`o extra "${produtoId}" não está na cena`);
-  }
-  return replaceItem(scene, item, withColor(item, cor));
-}
+// --- Quarto, mesa e luzes ------------------------------------------------------------
 
 export function setWallColor(scene: Scene, cor: string): Scene {
   const corParede = normalizeColor(cor);
@@ -543,7 +850,7 @@ export function setWallShelfColor(scene: Scene, cor: string): Scene {
   return normalized === shelf.cor ? scene : { ...scene, prateleira: { ...shelf, cor: normalized } };
 }
 
-/** "Cor original": a prateleira volta ao branco padrão do catálogo. */
+/** "Cor original": a prateleira volta ao branco padrão. */
 export function resetWallShelfColor(scene: Scene): Scene {
   if (scene.prateleira?.cor === undefined) {
     return scene;
@@ -633,7 +940,7 @@ export function setRoomDecorColor(scene: Scene, piece: RoomDecorPiece, cor: stri
     : { ...scene, decoracao: { ...scene.decoracao, [piece]: { ...current, cor: normalized } } };
 }
 
-/** "Cor original": a peça do quarto vestido volta à cor do catálogo. */
+/** "Cor original": a peça do quarto vestido volta à cor padrão. */
 export function resetRoomDecorColor(scene: Scene, piece: RoomDecorPiece): Scene {
   requireDecorPiece(piece);
   const current = scene.decoracao?.[piece];
@@ -686,87 +993,6 @@ export function setDeskModel(scene: Scene, modelo: DeskModelId): Scene {
 }
 
 /**
- * Troca o tapete por outro tamanho (outra peça do catálogo) e, ao contrário
- * de `setSlotItem`, mantém a cor escolhida: é o mesmo tapete, maior ou menor.
- */
-export function setDeskmatSize(scene: Scene, produtoId: string): Scene {
-  checkProductId(produtoId);
-  const deskmat = findItem(scene, "tapete");
-  if (!deskmat) {
-    throw new SceneEditError("escolha um mousepad ou desk mat antes do tamanho");
-  }
-  if (deskmat.produto_id === produtoId) {
-    return scene;
-  }
-  return replaceItem(scene, deskmat, { ...deskmat, produto_id: produtoId });
-}
-
-/**
- * Põe o produto no monitor `index` (0, o principal; 1, o segundo, que já
- * precisa existir). Mantém a orientação, salvo se `orientacao` vier: quem
- * chama passa "paisagem" para um ultrawide, que não fica em retrato.
- */
-export function setMonitorProduct(
-  scene: Scene,
-  index: MonitorIndex,
-  produtoId: string,
-  orientacao?: MonitorOrientation,
-): Scene {
-  checkProductId(produtoId);
-  if (orientacao !== undefined) checkOneOf(orientacao, MONITOR_ORIENTATIONS, "orientação inválida");
-  const current = monitorAt(scene, index);
-  if (!current) {
-    if (index === 0) {
-      const added: SceneItem = { slot: "monitor", produto_id: produtoId, orientacao: orientacao ?? "paisagem" };
-      return { ...scene, itens: [...scene.itens, added] };
-    }
-    throw new SceneEditError("adicione o segundo monitor antes de escolher a peça dele");
-  }
-  const next: MonitorItem = {
-    ...current,
-    produto_id: produtoId,
-    orientacao: orientacao ?? current.orientacao,
-  };
-  const unchanged = next.produto_id === current.produto_id && next.orientacao === current.orientacao;
-  return unchanged ? scene : replaceItem(scene, current, next);
-}
-
-/**
- * O segundo monitor entra logo depois do principal, como uma cópia dele em
- * paisagem, no mesmo suporte (no braço, o principal e ele dividem o duplo) e
- * com o mesmo papel de parede (o par começa combinando; cada um troca o seu).
- * Com dois, não muda nada.
- */
-export function addSecondMonitor(scene: Scene): Scene {
-  const monitors = monitorItems(scene);
-  const [first] = monitors;
-  if (!first) {
-    throw new SceneEditError("escolha um monitor antes do segundo");
-  }
-  if (monitors.length > 1) {
-    return scene;
-  }
-  const second: SceneItem = {
-    slot: "monitor",
-    produto_id: first.produto_id,
-    orientacao: "paisagem",
-    ...standOf(first),
-    ...wallpaperOf(first),
-  };
-  const at = scene.itens.indexOf(first) + 1;
-  return { ...scene, itens: [...scene.itens.slice(0, at), second, ...scene.itens.slice(at)] };
-}
-
-/**
- * Tira o monitor `index`; sem o principal, o segundo passa a ser o principal
- * (e a barra de luz vai com ele). Tirar o último leva a barra junto.
- */
-export function removeMonitor(scene: Scene, index: MonitorIndex): Scene {
-  const monitor = monitorAt(scene, index);
-  return monitor ? withoutLightBarIfNoMonitor(withoutItems(scene, (item) => item === monitor)) : scene;
-}
-
-/**
  * Põe ou tira a barra de luz no topo do monitor 1 (só com monitor na cena).
  * Tirar leva a cor junto: a cena volta a ser como sem barra.
  */
@@ -814,21 +1040,6 @@ function withoutLightBarIfNoMonitor(scene: Scene): Scene {
   return monitorItems(scene).length === 0 ? withoutLightBar(scene) : scene;
 }
 
-/** Paisagem ou retrato no monitor `index`. */
-export function setMonitorOrientation(
-  scene: Scene,
-  index: MonitorIndex,
-  orientacao: MonitorOrientation,
-): Scene {
-  checkOneOf(orientacao, MONITOR_ORIENTATIONS, "orientação inválida");
-  const monitor = monitorAt(scene, index);
-  if (!monitor) {
-    throw new SceneEditError("escolha o monitor antes da orientação");
-  }
-  return monitor.orientacao === orientacao
-    ? scene
-    : replaceItem(scene, monitor, { ...monitor, orientacao });
-}
 
 /**
  * Pé ou braço para todos os monitores da cena (o suporte vale para o grupo).
@@ -887,88 +1098,6 @@ function standOf(monitor: MonitorItem): Pick<MonitorItem, "suporte"> {
   return monitor.suporte === undefined ? {} : { suporte: monitor.suporte };
 }
 
-/** Processador, placa de vídeo, memória ou fonte do PC (`null` remove). */
-export function setPcPart(scene: Scene, key: PcPartKey, produtoId: string | null): Scene {
-  checkOneOf(key, PC_PART_KEYS, "peça do PC inválida");
-  if (produtoId !== null) checkProductId(produtoId);
-  const pc = requirePc(scene);
-  if ((pc.config[key] ?? null) === produtoId) {
-    return scene;
-  }
-  const config = { ...pc.config };
-  if (produtoId === null) {
-    delete config[key];
-  } else {
-    config[key] = produtoId;
-  }
-  return replaceItem(scene, pc, { ...pc, config });
-}
-
-/** Mais uma unidade de armazenamento no PC (até 4; o mesmo id pode repetir). */
-export function addPcStorage(scene: Scene, produtoId: string): Scene {
-  checkProductId(produtoId);
-  const pc = requirePc(scene);
-  const drives = pc.config.armazenamento ?? [];
-  if (drives.length >= PC_MAX_STORAGE_DRIVES) {
-    throw new SceneEditError(
-      `o PC aceita no máximo ${PC_MAX_STORAGE_DRIVES} unidades de armazenamento`,
-    );
-  }
-  const config = { ...pc.config, armazenamento: [...drives, produtoId] };
-  return replaceItem(scene, pc, { ...pc, config });
-}
-
-/**
- * Onde fica o gabinete (`null`: o automático, sem o campo). A posição na mesa
- * que não cabe fica gravada: a montagem põe o gabinete no automático até ela
- * voltar a caber.
- */
-export function setPcPosition(scene: Scene, posicao: PcPosition | null): Scene {
-  if (posicao !== null) checkOneOf(posicao, PC_POSITIONS, "posição do gabinete inválida");
-  const pc = requirePc(scene);
-  if ((pc.posicao ?? null) === posicao) {
-    return scene;
-  }
-  const next: ItemOf<"pc"> = { ...pc };
-  delete next.posicao;
-  return replaceItem(scene, pc, posicao === null ? next : { ...next, posicao });
-}
-
-/**
- * Cor do RGB das ventoinhas e das faixas do gabinete: uma cor `#rrggbb`,
- * `ambiente` (segue a luz do quarto) ou `null` (o azul padrão, sem o campo).
- * Fica no `config`, então trocar de gabinete mantém a escolha.
- */
-export function setPcRgb(scene: Scene, rgb: PcRgb | null): Scene {
-  const normalized = rgb === null || rgb === PC_RGB_FOLLOWS_ROOM ? rgb : normalizeColor(rgb);
-  const pc = requirePc(scene);
-  if ((pc.config.rgb ?? null) === normalized) {
-    return scene;
-  }
-  const config = { ...pc.config };
-  delete config.rgb;
-  return replaceItem(scene, pc, { ...pc, config: normalized === null ? config : { ...config, rgb: normalized } });
-}
-
-/** Tira a unidade de armazenamento na posição `index`. */
-export function removePcStorage(scene: Scene, index: number): Scene {
-  const pc = findItem(scene, "pc");
-  const drives = pc?.config.armazenamento ?? [];
-  if (!pc || !Number.isInteger(index) || index < 0 || index >= drives.length) {
-    return scene;
-  }
-  const config = { ...pc.config };
-  const remaining = drives.filter((_, position) => position !== index);
-  if (remaining.length > 0) {
-    config.armazenamento = remaining;
-  } else {
-    delete config.armazenamento;
-  }
-  return replaceItem(scene, pc, { ...pc, config });
-}
-
-type ItemOf<S extends SlotId> = Extract<SceneItem, { slot: S }>;
-
 function findItem<S extends MainSlotId>(scene: Scene, slot: S): ItemOf<S> | undefined {
   return scene.itens.find((item): item is ItemOf<S> => item.slot === slot);
 }
@@ -983,49 +1112,9 @@ function monitorAt(scene: Scene, index: MonitorIndex): MonitorItem | undefined {
 function requirePc(scene: Scene): ItemOf<"pc"> {
   const pc = findItem(scene, "pc");
   if (!pc) {
-    throw new SceneEditError("escolha o gabinete antes de configurar o PC");
+    throw new SceneEditError("ponha o gabinete antes de configurar o PC");
   }
   return pc;
-}
-
-function newMainItem(
-  slot: MainSlotId,
-  produtoId: string,
-  previous: SceneItem | undefined,
-): SceneItem {
-  switch (slot) {
-    case "pc":
-      return previous?.slot === "pc"
-        ? {
-            slot,
-            produto_id: produtoId,
-            config: withColor(previous.config, null),
-            ...(previous.posicao === undefined ? {} : { posicao: previous.posicao }),
-          }
-        : { slot, produto_id: produtoId, config: {} };
-    case "monitor":
-      return previous?.slot === "monitor"
-        ? {
-            slot,
-            produto_id: produtoId,
-            orientacao: previous.orientacao,
-            ...standOf(previous),
-            ...wallpaperOf(previous),
-          }
-        : { slot, produto_id: produtoId, orientacao: "paisagem" };
-    case "teclado":
-      // O apoio de pulso fica com o teclado novo (na cor escolhida para ele).
-      return previous?.slot === "teclado" && previous.apoio_pulso !== undefined
-        ? { slot, produto_id: produtoId, apoio_pulso: previous.apoio_pulso }
-        : { slot, produto_id: produtoId };
-    case "tapete":
-      // O desenho fica com o tapete novo.
-      return previous?.slot === "tapete" && previous.desenho !== undefined
-        ? { slot, produto_id: produtoId, desenho: previous.desenho }
-        : { slot, produto_id: produtoId };
-    default:
-      return { slot, produto_id: produtoId };
-  }
 }
 
 function replaceItem(scene: Scene, previous: SceneItem, next: SceneItem): Scene {
@@ -1056,20 +1145,15 @@ function withColor<T extends { cor?: string }>(target: T, cor: string | null): T
 }
 
 /** Confere em tempo de execução o que o tipo já restringe (chamadas vindas de JS). */
-function checkOneOf<T extends string>(value: T, allowed: readonly T[], message: string): void {
+function checkOneOf<T extends string | number>(value: T, allowed: readonly T[], message: string): void {
   if (!allowed.includes(value)) {
     throw new SceneEditError(`${message}: ${describeValue(value)}`);
   }
 }
 
-function checkProductId(produtoId: string): void {
-  if (typeof produtoId !== "string" || !ProductIdSchema.safeParse(produtoId).success) {
-    throw new SceneEditError(`id de produto inválido: ${describeValue(produtoId)}`);
-  }
-}
-
 /** Valor curto para a mensagem de erro, seja qual for o tipo. */
 function describeValue(value: unknown): string {
+  if (typeof value === "number") return String(value);
   return typeof value === "string" ? JSON.stringify(value.slice(0, 64)) : typeof value;
 }
 

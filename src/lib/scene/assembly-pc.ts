@@ -1,19 +1,16 @@
-import type { PublicProduct } from "@/lib/catalog/api";
 import { caseModelOf } from "@/lib/models/case-models";
 import type { ModelManifest } from "@/lib/models/manifest";
 import type { ModelParams } from "@/lib/models/params";
+import { casePiece, gpuPiece } from "@/lib/pieces/resolve";
 import type { DeskAnchors, SlotAnchor, Vec3 } from "./anchors";
 import {
   boxSizeOf,
+  pieceBody,
   placed,
-  productOf,
-  resolveBody,
   sizeOf,
-  withColor,
   type AssembledItem,
   type ItemBody,
   type ItemOf,
-  type ProductLookup,
 } from "./assembly-body";
 import { overlaps } from "./assembly-peripherals";
 import { toNanometer, type TopRect } from "./desks";
@@ -31,7 +28,7 @@ export const PC_LEG_GAP = 0.01;
 /** Folga mínima entre o gabinete na mesa e o extra da mesa. */
 export const PC_EXTRA_GAP = 0.01;
 
-/** Comprimento da GPU-base do contrato (`gpu_2fan`, `gpu_3fan`): a escala do catálogo vale sobre ele. */
+/** Comprimento da GPU-base do contrato (`gpu_2fan`, `gpu_3fan`): a escala vale sobre ele. */
 const GPU_BASE_LENGTH = boxSizeOf("gpu")[0];
 
 /** Diferença que não conta como sair do lugar (arredondamento de ponto flutuante). */
@@ -45,7 +42,7 @@ const EPSILON = 1e-9;
 export type PcBlocker = "borda" | "monitor" | "teclado_mouse" | "extra";
 
 export interface AssembledPc {
-  /** O gabinete (com a GPU presa nele), ou nada sem PC carregado. */
+  /** O gabinete (com a GPU presa nele), ou nada sem PC na cena. */
   items: AssembledItem[];
   /** Onde o gabinete está ou entraria: o marcador do PC aponta para lá. */
   anchor: SlotAnchor;
@@ -73,23 +70,21 @@ export interface PcSurroundings {
 /**
  * Gabinete espelhado em X, para o vidro (lateral -X) ficar virado para a
  * câmera 3/4. Fica onde a cena pede (`posicao`, `pcAnchor`); sem pedido, no
- * automático. A GPU entra no `socket_gpu` do modelo, no máximo do
+ * automático. A placa de vídeo entra no `socket_gpu` do modelo, no máximo do
  * comprimento que o modelo aceita; sem o modelo do gabinete, a caixa opaca já
  * a esconderia, então ela não aparece.
  */
 export function assemblePc(
   item: ItemOf<"pc"> | undefined,
-  lookup: ProductLookup,
   manifest: ModelManifest | null,
   surroundings: PcSurroundings,
   anchors: PcAnchors,
 ): AssembledPc {
-  const product = item && productOf(lookup, item.produto_id, "pc_case");
-  if (!item || !product) {
+  if (!item) {
     return { items: [], anchor: pcAnchor(boxSizeOf("pc_case"), undefined, surroundings, anchors) };
   }
-  const body = caseBody(product, manifest, item.config.cor);
-  const gpu = item.config.gpu ? productOf(lookup, item.config.gpu, "gpu") : undefined;
+  const body = pieceBody(casePiece(item), manifest);
+  const gpu = item.placa_de_video ? gpuPiece(item.placa_de_video) : undefined;
   const withGpu: ItemBody =
     body.kind === "model" && gpu && body.model.sockets.includes(GPU_SOCKET)
       ? {
@@ -99,7 +94,7 @@ export function assemblePc(
               key: "gpu",
               socket: GPU_SOCKET,
               rotationY: GPU_ROTATION_Y,
-              body: resolveBody("gpu", gpu.modelo_3d_id, fittedGpu(gpu.params_3d, maxGpuLength(body)), manifest),
+              body: pieceBody({ ...gpu, params: fittedGpu(gpu.params, maxGpuLength(body)) }, manifest),
             },
           ],
         }
@@ -110,33 +105,22 @@ export function assemblePc(
 
 /**
  * Por que o gabinete da cena não cabe em cada lado do tampo (`null`: cabe),
- * com a mesma conta de `assemblePc`; `null` sem gabinete carregado.
+ * com a mesma conta de `assemblePc`; `null` sem gabinete na cena.
  */
 export function pcDeskBlockers(
   item: ItemOf<"pc"> | undefined,
-  lookup: ProductLookup,
   manifest: ModelManifest | null,
   surroundings: PcSurroundings,
   anchors: PcAnchors,
 ): Readonly<Record<PcDeskPosition, PcBlocker | null>> | null {
-  const product = item && productOf(lookup, item.produto_id, "pc_case");
-  if (!product) {
+  if (!item) {
     return null;
   }
-  const size = sizeOf(caseBody(product, manifest));
+  const size = sizeOf(pieceBody(casePiece(item), manifest));
   return {
     mesa_direita: deskBlocker(size, "mesa_direita", surroundings, anchors),
     mesa_esquerda: deskBlocker(size, "mesa_esquerda", surroundings, anchors),
   };
-}
-
-/** O gabinete na cor escolhida (sem ela, a do catálogo), com as tampas certas (`casePanels`). */
-function caseBody(product: PublicProduct, manifest: ModelManifest | null, cor?: string): ItemBody {
-  const params: ModelParams = {
-    ...withColor(product.params_3d, cor),
-    partes: casePanels(product.params_3d.partes),
-  };
-  return resolveBody("pc_case", product.modelo_3d_id, params, manifest);
 }
 
 /**
@@ -264,16 +248,6 @@ function fittedGpu(params: ModelParams, maxLength: number | null): ModelParams {
   }
   const maxScaleX = maxLength / GPU_BASE_LENGTH;
   return scaleX <= maxScaleX ? params : { ...params, escala: { ...params.escala, x: maxScaleX } };
-}
-
-/**
- * Vidro e tampa sólida ocupam a mesma lateral: sempre um ou outro. O vidro
- * aparece a menos que o catálogo diga que não há vidro; a tampa, só sem ele.
- * As outras partes (ventoinhas, frente de madeira) ficam como o catálogo diz.
- */
-function casePanels(partes: ModelParams["partes"]): ModelParams["partes"] {
-  const glass = partes?.part_glass_panel !== false;
-  return { ...partes, part_glass_panel: glass, part_side_panel: !glass };
 }
 
 /** `inner` inteiro dentro de `outer` (encostar na borda vale). */

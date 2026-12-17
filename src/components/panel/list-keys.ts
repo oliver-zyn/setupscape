@@ -1,9 +1,8 @@
 /**
- * Setas numa lista de botões (as linhas do painel de peças e os resultados
- * do seletor): para onde o foco vai com a tecla. `index` -1 é "antes do
- * primeiro", o campo de busca do seletor: dali, a seta para baixo entra na
- * lista, e a seta para cima no primeiro item volta para ele. A lista não dá a
- * volta: no último item, a seta para baixo fica nele.
+ * Setas numa lista de botões (as linhas do painel de peças e as opções de
+ * "Adicionar extra"): para onde o foco vai com a tecla. A lista não dá a
+ * volta: no primeiro item, a seta para cima fica nele; no último, a seta
+ * para baixo.
  *
  * Devolve `null` quando a tecla não é de lista (ou a lista está vazia): quem
  * chama deixa o evento seguir.
@@ -16,7 +15,7 @@ export function listTarget(key: string, index: number, count: number): number | 
     case "ArrowDown":
       return Math.min(index + 1, count - 1);
     case "ArrowUp":
-      return Math.max(index - 1, -1);
+      return Math.max(index - 1, 0);
     case "Home":
       return 0;
     case "End":

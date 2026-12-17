@@ -2,9 +2,9 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   QUALITY_KEY,
+  addPiece,
   drawerHandle,
-  partPicker,
-  pickProduct,
+  extraPicker,
   sceneRegion,
   scenePanel,
   setupPanel,
@@ -37,6 +37,11 @@ interface Strip {
   right: number;
 }
 
+/** O primeiro tipo da lista "Adicionar extra", que recebe o foco quando ela abre. */
+function firstExtraType(page: Page): Locator {
+  return extraPicker(page).getByRole("list", { name: "Tipos de extra" }).getByRole("button").first();
+}
+
 /** O encaixe do monitor (o meio do fundo do tampo) no terço do meio da faixa livre. */
 async function expectMonitorCentered(page: Page, strip: Strip) {
   const third = (strip.right - strip.left) / 3;
@@ -48,15 +53,15 @@ async function expectMonitorCentered(page: Page, strip: Strip) {
   expect((await anchorOnScreen(page, "monitor")).x).toBeLessThan(strip.right - third);
 }
 
-test.describe("o seletor de peça e a câmera no computador", () => {
-  test.skip(({ isMobile }) => isMobile, "no celular, o seletor ocupa a gaveta");
+test.describe("a lista dos extras e a câmera no computador", () => {
+  test.skip(({ isMobile }) => isMobile, "no celular, a lista ocupa a gaveta");
 
   test.beforeEach(async ({ page }) => {
     // Na Média, a câmera anda; na Baixa, iria direto.
     await page.addInitScript((key) => window.localStorage.setItem(key, "medium"), QUALITY_KEY);
   });
 
-  test("abrir o seletor leva a mesa para o palco que sobra, e fechar a traz de volta", async ({ page }) => {
+  test("abrir a lista leva a mesa para o palco que sobra, e fechar a traz de volta", async ({ page }) => {
     await page.goto("/");
     await waitForSceneDrawn(page);
     const panelRight = (await box(setupPanel(page))).x + (await box(setupPanel(page))).width;
@@ -64,9 +69,9 @@ test.describe("o seletor de peça e a câmera no computador", () => {
     await expectMonitorCentered(page, { left: panelRight, right: sceneLeft });
     const closed = await anchorOnScreen(page, "monitor");
 
-    await sceneRegion(page).getByRole("button", { name: "Adicionar monitor", exact: true }).click();
-    const picker = partPicker(page, "Escolher monitor");
-    await expect(picker.getByRole("searchbox")).toBeFocused();
+    await sceneRegion(page).getByRole("button", { name: "Adicionar extra", exact: true }).click();
+    const picker = extraPicker(page);
+    await expect(firstExtraType(page)).toBeFocused();
     const pickerBox = await box(picker);
     const free = { left: pickerBox.x + pickerBox.width, right: sceneLeft };
     expect(free.right - free.left).toBeGreaterThan(300);
@@ -108,8 +113,8 @@ test.describe("o seletor de peça e a câmera no computador", () => {
           requestAnimationFrame(sample);
         }),
     );
-    await setupPanel(page).getByRole("button", { name: "Monitor", exact: true }).click();
-    await expect(partPicker(page, "Escolher monitor")).toBeVisible();
+    await setupPanel(page).getByRole("button", { name: "Extras", exact: true }).click();
+    await expect(extraPicker(page)).toBeVisible();
     const xs = await watching;
     const end = xs.at(-1)!;
     expect(end - start).toBeGreaterThan(100);
@@ -120,7 +125,9 @@ test.describe("o seletor de peça e a câmera no computador", () => {
     }
   });
 
-  test("o marcador abre o grupo e o seletor da primeira peça; Esc devolve o foco a ele", async ({ page }) => {
+  test("o marcador abre o grupo com os cartões; o dos extras abre a lista, e o Esc devolve o foco a ele", async ({
+    page,
+  }) => {
     await page.goto("/");
     await waitForSceneDrawn(page);
     const marker = sceneRegion(page).getByRole("button", { name: "Adicionar teclado e mouse", exact: true });
@@ -129,17 +136,19 @@ test.describe("o seletor de peça e a câmera no computador", () => {
       "aria-expanded",
       "true",
     );
-    const picker = partPicker(page, "Escolher teclado");
-    await expect(picker.getByRole("searchbox")).toBeFocused();
     const card = setupPanel(page).getByRole("region", { name: "Teclado", exact: true });
-    await expect(card.getByRole("button", { name: "Escolher teclado" })).toHaveAttribute("aria-expanded", "true");
+    await expect(card.getByRole("button", { name: "Adicionar teclado", exact: true })).toBeVisible();
+    await expect(extraPicker(page)).toHaveCount(0);
 
+    const extras = sceneRegion(page).getByRole("button", { name: "Adicionar extra", exact: true });
+    await extras.click();
+    await expect(firstExtraType(page)).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(picker).toHaveCount(0);
-    await expect(marker).toBeFocused();
+    await expect(extraPicker(page)).toHaveCount(0);
+    await expect(extras).toBeFocused();
   });
 
-  test("clicar numa peça da cena abre o grupo e o seletor dela", async ({ page }) => {
+  test("clicar numa peça da cena abre o grupo dela, sem a lista", async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto("/");
     await waitForSceneDrawn(page);
@@ -148,21 +157,15 @@ test.describe("o seletor de peça e a câmera no computador", () => {
     const monitorAt = await anchorOnScreen(page, "monitor");
     // O dos extras continua vazio até o fim: serve para ver a câmera voltar.
     const extrasAt = await anchorOnScreen(page, "extras");
-    await pickProduct(page, {
+    await addPiece(page, {
       marker: "Adicionar cadeira",
       card: "Cadeira",
-      chooser: "Escolher cadeira",
-      query: "Embrace",
+      options: { "Tipo da cadeira": "Ergonômica" },
     });
-    await pickProduct(page, {
-      marker: "Adicionar monitor",
-      card: "Monitor",
-      chooser: "Escolher monitor",
-      query: "27GR75Q",
-    });
+    await addPiece(page, { marker: "Adicionar monitor", card: "Monitor" });
     await setupPanel(page).getByRole("button", { name: "Fechar grupo" }).click();
     await waitForSceneDrawn(page);
-    // O seletor fechou: a câmera volta ao enquadramento em que os encaixes foram medidos.
+    // O grupo fechou: a câmera fica no enquadramento em que os encaixes foram medidos.
     await expect
       .poll(async () => Math.abs((await anchorOnScreen(page, "extras")).x - extrasAt.x), {
         message: "a câmera volta ao lugar de antes",
@@ -175,14 +178,10 @@ test.describe("o seletor de peça e a câmera no computador", () => {
       "aria-expanded",
       "true",
     );
-    const chairPicker = partPicker(page, "Trocar cadeira");
-    await expect(chairPicker.getByRole("searchbox")).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(chairPicker).toHaveCount(0);
-    // Sem quem abriu na página (a peça 3D), o foco vai ao botão do cartão.
     await expect(
-      setupPanel(page).getByRole("region", { name: "Cadeira", exact: true }).getByRole("button", { name: /^Trocar / }),
-    ).toBeFocused();
+      setupPanel(page).getByRole("region", { name: "Cadeira", exact: true }).getByRole("button", { name: "Remover cadeira" }),
+    ).toBeVisible();
+    await expect(extraPicker(page)).toHaveCount(0);
 
     // A tela do monitor, acima do pé.
     await page.mouse.click(monitorAt.x, monitorAt.y - 100);
@@ -190,31 +189,30 @@ test.describe("o seletor de peça e a câmera no computador", () => {
       "aria-expanded",
       "true",
     );
-    await expect(partPicker(page, "Trocar monitor")).toBeVisible();
+    await expect(setupPanel(page).getByRole("region", { name: "Monitor", exact: true })).toBeVisible();
+    await expect(extraPicker(page)).toHaveCount(0);
   });
 });
 
-test.describe("o seletor de peça no celular", () => {
+test.describe("a lista dos extras no celular", () => {
   test.skip(({ isMobile }) => !isMobile, "a gaveta só existe na tela estreita");
 
-  test("tocar num marcador abre a gaveta com o seletor do grupo; Fechar mostra o grupo", async ({ page }) => {
+  test("tocar no marcador dos extras abre a gaveta com a lista; Fechar mostra o grupo", async ({ page }) => {
     await page.goto("/");
     await waitForSceneDrawn(page);
     const closedAnchor = await anchorOnScreen(page, "monitor");
-    await sceneRegion(page).getByRole("button", { name: "Adicionar monitor", exact: true }).tap();
+    await sceneRegion(page).getByRole("button", { name: "Adicionar extra", exact: true }).tap();
     await expect(drawerHandle(page)).toHaveAccessibleName("Recolher painel");
-    const picker = partPicker(page, "Escolher monitor");
+    const picker = extraPicker(page);
     await expect(picker).toBeVisible();
-    // Aberto da cena no celular, o foco fica no título: o teclado virtual não sobe sobre a cena.
-    await expect(picker.getByRole("heading", { name: "Escolher monitor" })).toBeFocused();
-    await expect(picker.getByRole("searchbox")).not.toBeFocused();
-    // A gaveta tem a mesma altura com o seletor dentro: o encaixe fica acima dela.
+    await expect(firstExtraType(page)).toBeFocused();
+    // A gaveta tem a mesma altura com a lista dentro: o encaixe fica acima dela.
     const drawerTop = (await box(drawerHandle(page))).y;
     await expect.poll(async () => (await anchorOnScreen(page, "monitor")).y).toBeLessThan(drawerTop);
     expect((await anchorOnScreen(page, "monitor")).y).toBeLessThan(closedAnchor.y);
 
     await picker.getByRole("button", { name: "Fechar", exact: true }).tap();
     await expect(picker).toHaveCount(0);
-    await expect(setupPanel(page).getByRole("region", { name: "Monitor", exact: true })).toBeVisible();
+    await expect(setupPanel(page).getByRole("region", { name: "Extras", exact: true })).toBeVisible();
   });
 });

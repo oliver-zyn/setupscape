@@ -1,12 +1,20 @@
-import { CATEGORIES, type CategoryId } from "@/lib/catalog/categories";
-import { NEW_SCENE_WALL_COLOR } from "@/lib/scene/schema";
+import {
+  CASE_DEFAULT_COLOR,
+  CHAIR_DEFAULT_COLOR,
+  DESKMAT_DEFAULT_COLOR,
+  extraVariantOf,
+  KEYBOARD_DEFAULT_COLOR,
+  MONITOR_DEFAULT_COLOR,
+  MOUSE_DEFAULT_COLOR,
+} from "@/lib/pieces/options";
+import { NEW_SCENE_WALL_COLOR, type SceneItem } from "@/lib/scene/schema";
 
 export interface ColorSwatch {
   label: string;
   hex: string;
 }
 
-/** Cores rápidas dos itens, da paleta do STYLE_KIT.md e de `catalog/colors.ts`. */
+/** Cores rápidas dos itens, da paleta do STYLE_KIT.md. */
 export const ITEM_SWATCHES: readonly ColorSwatch[] = [
   { label: "Preto", hex: "#1e1f24" },
   { label: "Branco", hex: "#f1f1f1" },
@@ -60,8 +68,8 @@ export const DESK_SWATCHES: readonly ColorSwatch[] = [
   { label: "Cinza", hex: "#8a8d93" },
 ];
 
-/** Cor do campo de cor quando a peça ainda não foi carregada. */
-const UNKNOWN_PRODUCT_COLOR = "#8a8d93";
+/** Cor do campo de cor quando o valor não é uma cor `#rrggbb`. */
+const FALLBACK_COLOR = "#8a8d93";
 
 /**
  * Cor em `#rrggbb` minúsculo, como a cena guarda; aceita `#rgb`. Fora do
@@ -74,22 +82,27 @@ export function normalizeHexColor(value: string): string | null {
   return short ? `#${short.slice(1).map((digit) => digit + digit).join("")}` : null;
 }
 
-/**
- * Cor sem escolha do usuário: a do produto (`params_3d.cor`) ou a da caixa
- * genérica da categoria, como a cena desenha.
- */
-export function originalItemColor(
-  product: { categoria: CategoryId; params_3d: { cor?: string } } | undefined,
-): string {
-  if (!product) return UNKNOWN_PRODUCT_COLOR;
-  return (
-    normalizeHexColor(product.params_3d.cor ?? "") ??
-    normalizeHexColor(CATEGORIES[product.categoria].boxColor) ??
-    UNKNOWN_PRODUCT_COLOR
-  );
+/** Cor sem escolha de quem usa: a padrão da peça (no extra, a da variante), como a cena desenha. */
+export function defaultItemColor(item: SceneItem): string {
+  switch (item.slot) {
+    case "pc":
+      return CASE_DEFAULT_COLOR;
+    case "monitor":
+      return MONITOR_DEFAULT_COLOR;
+    case "teclado":
+      return KEYBOARD_DEFAULT_COLOR;
+    case "mouse":
+      return MOUSE_DEFAULT_COLOR;
+    case "tapete":
+      return DESKMAT_DEFAULT_COLOR;
+    case "cadeira":
+      return CHAIR_DEFAULT_COLOR;
+    case "extra":
+      return extraVariantOf(item.tipo, item.variante).cor;
+  }
 }
 
 /** Valor do `<input type="color">`, que sempre precisa de uma cor `#rrggbb`. */
 export function colorInputValue(cor: string | null, original: string): string {
-  return normalizeHexColor(cor ?? "") ?? normalizeHexColor(original) ?? UNKNOWN_PRODUCT_COLOR;
+  return normalizeHexColor(cor ?? "") ?? normalizeHexColor(original) ?? FALLBACK_COLOR;
 }

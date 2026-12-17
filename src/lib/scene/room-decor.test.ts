@@ -3,10 +3,9 @@ import path from "node:path";
 import { AdditiveBlending } from "three";
 import { describe, expect, it } from "vitest";
 import { createStarPoints, MAX_POINT_SIZE } from "@/components/scene/SceneStars";
-import type { PublicProduct } from "@/lib/catalog/api";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
-import { sceneProductIds } from "@/lib/panel/scene-products";
 import { buildPartsList } from "@/lib/parts/parts-list";
+import { EXTRA_TYPE_INFO, type ExtraType } from "@/lib/pieces/options";
 import { cardParts } from "@/lib/share-card/card-parts";
 import { ROOM } from "./anchors";
 import { assembleScene, roomDecorFit, roomDecorShown, type AssembledItem } from "./assembly";
@@ -39,20 +38,10 @@ const MANIFEST: ModelManifest = (() => {
   if (!result.ok) throw new Error(result.error);
   return result.manifest;
 })();
-const MANUAL = (
-  JSON.parse(readFileSync(path.join(ROOT, "data", "catalog", "manual.json"), "utf8")) as { produtos: PublicProduct[] }
-).produtos;
-const PRODUCTS: PublicProduct[] = [
-  ...MANUAL,
-  { id: "m27", categoria: "monitor", nome: "m27", marca: "M", specs: {}, modelo_3d_id: "monitor_27_flat", params_3d: {} },
-  { id: "gab", categoria: "pc_case", nome: "Gabinete", marca: "M", specs: {}, modelo_3d_id: "pc_case_mid", params_3d: {} },
-];
-const lookup = (id: string) => PRODUCTS.find((product) => product.id === id);
-
 const ALL_DECOR: NonNullable<Scene["decoracao"]> = { tapete: {}, banquinho: {}, painel_ripado: {} };
-const MONITOR: SceneItem = { slot: "monitor", produto_id: "m27", orientacao: "paisagem" };
-const FLOOR_CASE: SceneItem = { slot: "pc", produto_id: "gab", config: {}, posicao: "chao" };
-const extra = (produto_id: string): SceneItem => ({ slot: "extra", produto_id });
+const MONITOR: SceneItem = { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" };
+const FLOOR_CASE: SceneItem = { slot: "pc", tamanho: "medio", posicao: "chao" };
+const extra = (tipo: ExtraType, variante?: string): SceneItem => ({ slot: "extra", tipo, ...(variante ? { variante } : {}) });
 
 function sceneWith(itens: SceneItem[], desk: DeskModelId = "desk_120", extraFields: Partial<Scene> = {}): Scene {
   const empty = createEmptyScene();
@@ -75,12 +64,9 @@ describe("schema: decoracao (v3, opcional)", () => {
     expect(color.ok ? "" : color.error).toContain("decoracao.tapete.cor: cor inválida");
   });
 
-  it("as cenas v1 e v2 migram sem o campo", () => {
-    for (const versao of [1, 2]) {
-      const result = parseScene({ ...createEmptyScene(), versao });
-      expect(result.ok && result.scene.versao).toBe(3);
-      expect(result.ok && "decoracao" in result.scene).toBe(false);
-    }
+  it("a cena nova não tem o campo", () => {
+    const result = parseScene(createEmptyScene());
+    expect(result.ok && "decoracao" in result.scene).toBe(false);
   });
 });
 
@@ -121,7 +107,7 @@ describe("lugar do tapete, do banquinho e do painel ripado", () => {
     for (const itens of [[MONITOR], [MONITOR, FLOOR_CASE]]) {
       for (const gaveteiro of ["esquerda", "direita"] as const) {
         const scene = sceneWith(itens, desk, { decoracao: ALL_DECOR });
-        const assembled = assembleScene({ ...scene, mesa: { ...scene.mesa, gaveteiro } }, lookup, MANIFEST);
+        const assembled = assembleScene({ ...scene, mesa: { ...scene.mesa, gaveteiro } }, MANIFEST);
         const stool = assembled.roomDecor.stool;
         expect(stool, `${desk} ${gaveteiro}`).not.toBeNull();
         if (!stool) continue;
@@ -135,7 +121,7 @@ describe("lugar do tapete, do banquinho e do painel ripado", () => {
   });
 
   it("à direita sem nada; do outro lado com o gabinete no chão à direita; longe do gaveteiro", () => {
-    const x = (scene: Scene) => assembleScene(scene, lookup, MANIFEST).roomDecor.layout.stool?.[0];
+    const x = (scene: Scene) => assembleScene(scene, MANIFEST).roomDecor.layout.stool?.[0];
     expect(x(sceneWith([], "desk_120"))).toBeCloseTo(0.26, 9);
     expect(x(sceneWith([FLOOR_CASE], "desk_120"))).toBeCloseTo(-0.26, 9);
     expect(x(sceneWith([], "desk_120_drawers"))).toBeCloseTo(0.26, 9);
@@ -150,7 +136,7 @@ describe("lugar do tapete, do banquinho e do painel ripado", () => {
     const wall: SubjectBox = { min: [-1, 0, -0.3], max: [1, 0.5, 0.3] };
     expect(placeStool("desk_120", false, [wall])).toBeNull();
     const scene = sceneWith([], "desk_120", { decoracao: { banquinho: {} } });
-    expect(roomDecorFit(scene, lookup, MANIFEST).stool).not.toBeNull();
+    expect(roomDecorFit(scene, MANIFEST).stool).not.toBeNull();
   });
 
   it.each(DESK_MODEL_IDS)("%s: painel ripado atrás da mesa, centrado no tampo, a 0,80 m", (desk) => {
@@ -168,12 +154,12 @@ describe("lugar do tapete, do banquinho e do painel ripado", () => {
 });
 
 describe("o que está na parede vai para as ripas", () => {
-  const WALL: SceneItem[] = [MONITOR, extra("poster-moldura-preta"), extra("quadro-a4-moldura-madeira"), extra("apanhador-de-sonhos-lilas")];
+  const WALL: SceneItem[] = [MONITOR, extra("poster"), extra("poster", "a4"), extra("apanhador_de_sonhos")];
 
   it.each(DESK_MODEL_IDS)("%s: pôsteres, prateleira, painel hexagonal e halos 3 cm à frente, sem atravessar as ripas", (desk) => {
     const scene = sceneWith(WALL, desk, { decoracao: { painel_ripado: {} }, prateleira: { painel: true } });
-    const plain = assembleScene({ ...scene, decoracao: undefined }, lookup, MANIFEST);
-    const mounted = assembleScene(scene, lookup, MANIFEST);
+    const plain = assembleScene({ ...scene, decoracao: undefined }, MANIFEST);
+    const mounted = assembleScene(scene, MANIFEST);
     const slats = mounted.roomDecor.slatPanel;
     expect(slats).not.toBeNull();
     if (!slats) return;
@@ -203,7 +189,7 @@ describe("o que está na parede vai para as ripas", () => {
   });
 
   it("a prateleira e o painel hexagonal sob ela andam juntos: um sobre as ripas leva os dois", () => {
-    const plain = assembleScene(sceneWith([], "desk_120", { prateleira: { painel: true } }), lookup, MANIFEST);
+    const plain = assembleScene(sceneWith([], "desk_120", { prateleira: { painel: true } }), MANIFEST);
     const { shelf, panel } = plain.wallShelf;
     expect(shelf).not.toBeNull();
     expect(panel).not.toBeNull();
@@ -246,9 +232,9 @@ describe("o que está na parede vai para as ripas", () => {
 
   it("sem o painel ripado (ou com o campo vazio, ou só o tapete e o banquinho), a cena fica igual", () => {
     const scene = sceneWith([...WALL, FLOOR_CASE], "desk_120", { prateleira: { painel: true } });
-    const plain = assembleScene(scene, lookup, MANIFEST);
+    const plain = assembleScene(scene, MANIFEST);
     for (const decoracao of [{}, { tapete: {}, banquinho: {} }]) {
-      const dressed = assembleScene({ ...scene, decoracao }, lookup, MANIFEST);
+      const dressed = assembleScene({ ...scene, decoracao }, MANIFEST);
       expect(dressed.items).toEqual(plain.items);
       expect(dressed.wallShelf).toEqual(plain.wallShelf);
       expect(dressed.ledStrips).toEqual(plain.ledStrips);
@@ -262,14 +248,14 @@ describe("apanhador de sonhos", () => {
   const EXTENT = { width: 0.25, bottom: -0.549, top: 0.0035 };
 
   it("na parede de fundo, à direita do tampo, pendurado no prego a 1,80 m", () => {
-    const assembled = assembleScene(sceneWith([extra("apanhador-de-sonhos-lilas")]), lookup, MANIFEST);
+    const assembled = assembleScene(sceneWith([extra("apanhador_de_sonhos")]), MANIFEST);
     const item = assembled.items.find((entry) => entry.key.includes("apanhador"));
     expect(item?.position).toEqual([0.95, HOOK_HEIGHT, ROOM.backWallZ]);
     const box = itemBox(item as AssembledItem);
     expect(box.min[1]).toBeCloseTo(HOOK_HEIGHT - 0.549, 6);
     expect(box.min[2]).toBeCloseTo(ROOM.backWallZ, 9);
     expect(assembled.extras).toEqual([
-      { produtoId: "apanhador-de-sonhos-lilas", superficie: "parede", encaixe: "parede_1", blocker: null },
+      { index: 0, superficie: "parede", encaixe: "parede_1", blocker: null },
     ]);
   });
 
@@ -289,10 +275,10 @@ describe("apanhador de sonhos", () => {
 
 describe("projetor de estrelas e estrelas", () => {
   it("o projetor vai na mesa (ou na prateleira) e a montagem diz que ele está desenhado", () => {
-    const assembled = assembleScene(sceneWith([extra("projetor-de-estrelas-branco")]), lookup, MANIFEST);
+    const assembled = assembleScene(sceneWith([extra("projetor_de_estrelas")]), MANIFEST);
     expect(assembled.extras[0]).toMatchObject({ superficie: "mesa", blocker: null });
     expect(assembled.starProjector).toBe(true);
-    expect(assembleScene(sceneWith([]), lookup, MANIFEST).starProjector).toBe(false);
+    expect(assembleScene(sceneWith([]), MANIFEST).starProjector).toBe(false);
   });
 
   it("só à noite, só na Alta e só com o projetor", () => {
@@ -352,26 +338,29 @@ describe("projetor de estrelas e estrelas", () => {
   });
 });
 
-describe("catálogo, lista de peças e card", () => {
-  it("as peças da decoração entram no cache, na lista e no card só quando aparecem", () => {
+describe("lista de peças e card", () => {
+  it("as peças da decoração entram na lista e no card só quando aparecem", () => {
     const scene = sceneWith([MONITOR], "desk_120", { decoracao: { ...ALL_DECOR, tapete: { cor: "#ec8fb0" } } });
-    expect(sceneProductIds(scene)).toEqual(expect.arrayContaining(["tapete-felpudo", "banquinho", "painel-ripado"]));
-    expect(roomDecorShown(scene, lookup)).toEqual({ tapete: true, banquinho: true, painel_ripado: true });
-    const extras = buildPartsList(scene, lookup).find((group) => group.id === "extras");
-    const names = extras?.lines.map((line) => (line.status === "ready" ? line.name : line.key));
-    expect(names).toEqual(["Tapete felpudo", "Banquinho", "Painel ripado"]);
-    const card = cardParts(scene, lookup, 20).map((part) => part.name);
+    expect(roomDecorShown(scene)).toEqual({ tapete: true, banquinho: true, painel_ripado: true });
+    const extras = buildPartsList(scene).find((group) => group.id === "extras");
+    const names = extras?.lines.map((line) => line.name);
+    expect(names).toEqual([
+      expect.stringMatching(/^Tapete felpudo rosa/),
+      expect.stringMatching(/^Banquinho /),
+      expect.stringMatching(/^Painel ripado /),
+    ]);
+    expect(extras?.lines.map((line) => line.categoryLabel)).toEqual(["Tapete felpudo", "Banquinho", "Painel ripado"]);
+    const card = cardParts(scene, 20).map((part) => part.label);
     expect(card).toEqual(expect.arrayContaining(["Tapete felpudo", "Banquinho", "Painel ripado"]));
-    expect(roomDecorShown(sceneWith([MONITOR]), lookup)).toEqual({ tapete: false, banquinho: false, painel_ripado: false });
+    expect(roomDecorShown(sceneWith([MONITOR]))).toEqual({ tapete: false, banquinho: false, painel_ripado: false });
   });
 
-  it("os quadros novos são pôsteres do poster_frame com a mesma escala em x e y", () => {
-    const frames = MANUAL.filter((entry) => entry.id.startsWith("quadro-"));
-    expect(frames).toHaveLength(4);
-    for (const entry of frames) {
-      expect(entry.categoria).toBe("poster");
-      expect(entry.modelo_3d_id).toBe("poster_frame");
-      expect(entry.params_3d.escala?.x).toBe(entry.params_3d.escala?.y);
+  it("os tamanhos do pôster são o poster_frame com a mesma escala em x e y", () => {
+    const { variants } = EXTRA_TYPE_INFO.poster;
+    expect(variants).toHaveLength(5);
+    for (const variant of variants) {
+      expect(variant.modelId).toBe("poster_frame");
+      expect(variant.escala?.x).toBe(variant.escala?.y);
     }
   });
 });

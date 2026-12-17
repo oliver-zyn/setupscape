@@ -1,21 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
-import type { CategoryId } from "@/lib/catalog/categories";
 import { SceneEditError } from "@/lib/scene/edit";
 import { createEmptyScene, parseScene, type Scene } from "@/lib/scene/schema";
 import { createSceneStore } from "./scene-store";
 
-function product(id: string, categoria: CategoryId): PublicProduct {
-  return {
-    id,
-    categoria,
-    nome: id,
-    marca: "Genérica",
-    specs: {},
-    modelo_3d_id: null,
-    params_3d: {},
-  };
-}
+/** Um monitor plano nas polegadas e na orientação. */
+const at = (tamanho: 24 | 27 | 32, orientacao: "paisagem" | "retrato") =>
+  ({ slot: "monitor", formato: "plano", tamanho, orientacao }) as const;
 
 describe("store da cena", () => {
   it("começa com a cena recebida e sem grupo escolhido", () => {
@@ -23,7 +13,6 @@ describe("store da cena", () => {
     const store = createSceneStore(scene);
     expect(store.getState().scene).toBe(scene);
     expect(store.getState().selectedGroup).toBeNull();
-    expect(store.getState().products.size).toBe(0);
   });
 
   it("escolhe o grupo do painel", () => {
@@ -37,20 +26,19 @@ describe("store da cena", () => {
   it("as ações editam a cena e o resultado segue válido", () => {
     const store = createSceneStore(createEmptyScene());
     const actions = store.getState();
-    actions.setSlotItem("pc", "gabinete-a");
-    actions.setPcPart("gpu", "rtx");
-    actions.addPcStorage("ssd");
+    actions.addSlotItem("pc");
+    actions.setGpu(true);
+    actions.setGpuFans(2);
     actions.setSlotColor("pc", "#FFFFFF");
-    actions.setSlotItem("monitor", "monitor-a");
+    actions.addSlotItem("monitor");
     actions.addSecondMonitor();
-    actions.setSlotItem("mouse", "mouse-a");
+    actions.addSlotItem("mouse");
     actions.setWallColor("#101010");
     actions.setDeskColor("#202020");
     actions.setDeskModel("desk_l");
-    actions.addExtra(product("luminaria", "lamp"));
-    actions.setExtraColor("luminaria", "#00ff00");
+    actions.addExtra({ tipo: "luminaria" });
+    actions.setExtraColor(0, "#00ff00");
     actions.removeSlotItem("mouse");
-    actions.removePcStorage(0);
 
     const { scene } = store.getState();
     expect(parseScene(scene)).toEqual({ ok: true, scene });
@@ -59,62 +47,155 @@ describe("store da cena", () => {
       quarto: { modelo: "room_basic", cor_parede: "#101010" },
       mesa: { modelo: "desk_l", cor: "#202020" },
       itens: [
-        { slot: "pc", produto_id: "gabinete-a", config: { gpu: "rtx", cor: "#ffffff" } },
-        { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-        { slot: "extra", produto_id: "luminaria", cor: "#00ff00" },
+        { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 2 }, cor: "#ffffff" },
+        at(27, "paisagem"),
+        at(27, "paisagem"),
+        { slot: "extra", tipo: "luminaria", cor: "#00ff00" },
       ],
     });
-    actions.removeExtra("luminaria");
+    actions.removeExtra(0);
     expect(store.getState().scene.itens).toHaveLength(3);
+  });
+
+  it("as opções do gabinete e da placa de vídeo vão para a cena", () => {
+    const store = createSceneStore(createEmptyScene());
+    const actions = store.getState();
+    actions.addSlotItem("pc");
+    actions.setCaseStyle("vidro");
+    actions.setCaseSide("fechada");
+    actions.setCaseFans(1);
+    actions.setGpu(true);
+    actions.setGpuColor("#FFFFFF");
+    expect(store.getState().scene.itens).toEqual([
+      {
+        slot: "pc",
+        tamanho: "medio",
+        estilo: "vidro",
+        lateral: "fechada",
+        ventoinhas: 1,
+        placa_de_video: { ventoinhas: 3, cor: "#ffffff" },
+      },
+    ]);
+    // Fora da torre média, o estilo sai; o resto fica.
+    actions.setCaseSize("grande");
+    const { scene } = store.getState();
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+    expect(scene.itens).toEqual([
+      { slot: "pc", tamanho: "grande", lateral: "fechada", ventoinhas: 1, placa_de_video: { ventoinhas: 3, cor: "#ffffff" } },
+    ]);
+    expect(() => store.getState().setCaseStyle("madeira")).toThrow("o estilo só existe na torre média");
+    store.getState().setGpu(false);
+    expect(store.getState().scene.itens).toEqual([{ slot: "pc", tamanho: "grande", lateral: "fechada", ventoinhas: 1 }]);
+    expect(() => store.getState().setGpuFans(2)).toThrow(SceneEditError);
+  });
+
+  it("o formato, as polegadas e a cor do monitor vão para a cena", () => {
+    const store = createSceneStore(createEmptyScene());
+    const actions = store.getState();
+    actions.setMonitorFormat(0, "ultrawide_curvo");
+    actions.setMonitorSize(0, 38);
+    actions.setMonitorColor(0, "#FFFFFF");
+    const { scene } = store.getState();
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+    expect(scene.itens).toEqual([
+      { slot: "monitor", formato: "ultrawide_curvo", tamanho: 38, orientacao: "paisagem", cor: "#ffffff" },
+    ]);
+    expect(() => store.getState().setMonitorSize(0, 27)).toThrow(SceneEditError);
+    expect(() => store.getState().setMonitorOrientation(0, "retrato")).toThrow("só o monitor plano fica em retrato");
+  });
+
+  it("o formato do teclado, o tamanho do tapete e o tipo da cadeira vão para a cena, com a cor mantida", () => {
+    const store = createSceneStore(createEmptyScene());
+    const actions = store.getState();
+    actions.addSlotItem("teclado");
+    actions.addSlotItem("tapete");
+    actions.addSlotItem("cadeira");
+    actions.setSlotColor("teclado", "#7B2CBF");
+    actions.setSlotColor("tapete", "#c0392b");
+    actions.setSlotColor("cadeira", "#d62828");
+    actions.setKeyboardFormat("65");
+    actions.setDeskmatSize("120x60");
+    actions.setChairType("ergonomica");
+    const { scene } = store.getState();
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+    expect(scene.itens).toEqual([
+      { slot: "teclado", formato: "65", cor: "#7b2cbf" },
+      { slot: "tapete", tamanho: "120x60", cor: "#c0392b" },
+      { slot: "cadeira", tipo: "ergonomica", cor: "#d62828" },
+    ]);
+  });
+
+  it("sem a peça, a opção dela lança erro e não muda nada", () => {
+    const store = createSceneStore(createEmptyScene());
+    const before = store.getState();
+    expect(() => store.getState().setKeyboardFormat("60")).toThrow("ponha um teclado antes do formato");
+    expect(() => store.getState().setDeskmatSize("120x60")).toThrow(SceneEditError);
+    expect(() => store.getState().setChairType("gamer")).toThrow(SceneEditError);
+    expect(() => store.getState().setCaseSize("mini")).toThrow(SceneEditError);
+    expect(() => store.getState().setMonitorSize(0, 27)).toThrow(SceneEditError);
+    expect(store.getState()).toBe(before);
   });
 
   it("grava a posição do gabinete e o lado do gaveteiro", () => {
     const store = createSceneStore(createEmptyScene());
     const actions = store.getState();
-    actions.setSlotItem("pc", "gabinete-a");
+    actions.addSlotItem("pc");
     actions.setPcPosition("mesa_esquerda");
     actions.setDeskModel("desk_120_drawers");
     actions.setDrawerSide("direita");
     const { scene } = store.getState();
     expect(parseScene(scene)).toEqual({ ok: true, scene });
     expect(scene.mesa.gaveteiro).toBe("direita");
-    expect(scene.itens).toEqual([{ slot: "pc", produto_id: "gabinete-a", config: {}, posicao: "mesa_esquerda" }]);
+    expect(scene.itens).toEqual([{ slot: "pc", tamanho: "medio", posicao: "mesa_esquerda" }]);
     actions.setPcPosition(null);
     actions.setDrawerSide("esquerda");
-    expect(store.getState().scene.itens).toEqual([{ slot: "pc", produto_id: "gabinete-a", config: {} }]);
+    expect(store.getState().scene.itens).toEqual([{ slot: "pc", tamanho: "medio" }]);
     expect(Object.hasOwn(store.getState().scene.mesa, "gaveteiro")).toBe(false);
   });
 
   it("grava a cor do RGB do PC e volta ao padrão sem o campo", () => {
     const store = createSceneStore(createEmptyScene());
     const actions = store.getState();
-    actions.setSlotItem("pc", "gabinete-a");
+    actions.addSlotItem("pc");
     actions.setPcRgb("#FF3D3D");
-    expect(store.getState().scene.itens).toEqual([{ slot: "pc", produto_id: "gabinete-a", config: { rgb: "#ff3d3d" } }]);
+    expect(store.getState().scene.itens).toEqual([{ slot: "pc", tamanho: "medio", rgb: "#ff3d3d" }]);
     actions.setPcRgb("ambiente");
     const { scene } = store.getState();
     expect(parseScene(scene)).toEqual({ ok: true, scene });
-    expect(scene.itens).toEqual([{ slot: "pc", produto_id: "gabinete-a", config: { rgb: "ambiente" } }]);
+    expect(scene.itens).toEqual([{ slot: "pc", tamanho: "medio", rgb: "ambiente" }]);
     actions.setPcRgb(null);
-    expect(store.getState().scene.itens).toEqual([{ slot: "pc", produto_id: "gabinete-a", config: {} }]);
+    expect(store.getState().scene.itens).toEqual([{ slot: "pc", tamanho: "medio" }]);
     expect(() => store.getState().setPcRgb("vermelho")).toThrow(SceneEditError);
   });
 
-  it("acrescenta o extra da mesma superfície ao lado do outro, sem trocar", () => {
+  it("acrescenta o extra da mesma superfície ao lado do outro, sem trocar; o mesmo tipo pode repetir", () => {
     const store = createSceneStore(createEmptyScene());
     const actions = store.getState();
-    actions.addExtra(product("luminaria", "lamp"));
-    actions.addExtra(product("headset", "headset"));
+    actions.addExtra({ tipo: "luminaria" });
+    actions.addExtra({ tipo: "headset" });
+    actions.addExtra({ tipo: "luminaria", variante: "cogumelo" });
     expect(store.getState().scene.itens).toEqual([
-      { slot: "extra", produto_id: "luminaria" },
-      { slot: "extra", produto_id: "headset" },
+      { slot: "extra", tipo: "luminaria" },
+      { slot: "extra", tipo: "headset" },
+      { slot: "extra", tipo: "luminaria", variante: "cogumelo" },
     ]);
+  });
+
+  it("troca a variante do extra e mantém a cor", () => {
+    const store = createSceneStore(createEmptyScene());
+    store.getState().addExtra({ tipo: "poster" });
+    store.getState().setExtraColor(0, "#ffffff");
+    store.getState().setExtraVariant(0, "a2");
+    const { scene } = store.getState();
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+    expect(scene.itens).toEqual([{ slot: "extra", tipo: "poster", variante: "a2", cor: "#ffffff" }]);
+    expect(() => store.getState().setExtraVariant(0, "a0")).toThrow(SceneEditError);
   });
 
   it("recusa o extra onde ele não cabe, com o motivo, sem mudar a cena", () => {
     const store = createSceneStore(createEmptyScene());
     const before = store.getState().scene;
-    expect(() => store.getState().addExtra(product("luminaria", "lamp"), "prateleira")).toThrow(
+    expect(() => store.getState().addExtra({ tipo: "luminaria" }, "prateleira")).toThrow(
       "Ligue a prateleira na seção Quarto.",
     );
     expect(store.getState().scene).toBe(before);
@@ -123,12 +204,12 @@ describe("store da cena", () => {
   it("\"Onde fica\": leva o extra para a prateleira ligada e recusa a superfície que não cabe", () => {
     const store = createSceneStore(createEmptyScene());
     const actions = store.getState();
-    actions.addExtra(product("luminaria", "lamp"));
-    expect(() => actions.setExtraSurface("luminaria", "prateleira")).toThrow("Ligue a prateleira na seção Quarto.");
+    actions.addExtra({ tipo: "luminaria" });
+    expect(() => actions.setExtraSurface(0, "prateleira")).toThrow("Ligue a prateleira na seção Quarto.");
     actions.setWallShelf(true);
-    store.getState().setExtraSurface("luminaria", "prateleira");
-    expect(store.getState().scene.itens).toEqual([{ slot: "extra", produto_id: "luminaria", superficie: "prateleira" }]);
-    expect(() => store.getState().setExtraSurface("sumiu", "mesa")).toThrow(SceneEditError);
+    store.getState().setExtraSurface(0, "prateleira");
+    expect(store.getState().scene.itens).toEqual([{ slot: "extra", tipo: "luminaria", superficie: "prateleira" }]);
+    expect(() => store.getState().setExtraSurface(3, "mesa")).toThrow(SceneEditError);
   });
 
   it("edição sem efeito não avisa os ouvintes", () => {
@@ -136,7 +217,7 @@ describe("store da cena", () => {
     const listener = vi.fn();
     store.subscribe(listener);
     store.getState().removeSlotItem("cadeira");
-    store.getState().rememberProducts([]);
+    store.getState().removeExtra(0);
     expect(listener).not.toHaveBeenCalled();
   });
 
@@ -145,53 +226,76 @@ describe("store da cena", () => {
     const before = store.getState().scene;
     expect(() => store.getState().setSlotColor("teclado", "#000000")).toThrow(SceneEditError);
     expect(() => store.getState().setWallColor("azul")).toThrow(SceneEditError);
+    expect(() => store.getState().addExtra({ tipo: "vaso" as never })).toThrow(SceneEditError);
     expect(store.getState().scene).toBe(before);
+  });
+
+  it("troca a cena inteira por um modelo válido e fecha o grupo; a inválida não muda nada", () => {
+    const store = createSceneStore(createEmptyScene());
+    store.getState().selectGroup("pc");
+    const preset: Scene = { ...createEmptyScene(), itens: [{ slot: "pc", tamanho: "mini" }, at(24, "retrato")] };
+    store.getState().replaceScene(preset);
+    expect(store.getState().scene).toEqual(preset);
+    expect(store.getState().selectedGroup).toBeNull();
+    const before = store.getState();
+    const old = { ...createEmptyScene(), versao: 3, itens: [{ slot: "pc", produto_id: "gabinete-a", config: {} }] };
+    expect(() => store.getState().replaceScene(old as unknown as Scene)).toThrow(SceneEditError);
+    expect(store.getState()).toBe(before);
   });
 });
 
 describe("store da cena, ações sem efeito", () => {
   /** Cena com tudo que as ações abaixo tocam, já com as cores escolhidas. */
   function storeWithScene() {
-    const store = createSceneStore({
+    return createSceneStore({
       ...createEmptyScene(),
       quarto: { modelo: "room_basic", cor_parede: "#101010" },
       mesa: { modelo: "desk_120", cor: "#202020" },
       itens: [
-        { slot: "pc", produto_id: "gabinete-a", config: { cpu: "ryzen", cor: "#ffffff" } },
-        { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-        { slot: "teclado", produto_id: "teclado-a", cor: "#aabbcc" },
-        { slot: "mouse", produto_id: "mouse-a" },
-        { slot: "extra", produto_id: "luminaria", cor: "#123456" },
-        { slot: "extra", produto_id: "planta" },
+        { slot: "pc", tamanho: "medio", estilo: "vidro", cor: "#ffffff", placa_de_video: { ventoinhas: 2 } },
+        at(27, "paisagem"),
+        at(27, "paisagem"),
+        { slot: "teclado", formato: "tkl", cor: "#aabbcc" },
+        { slot: "mouse" },
+        { slot: "tapete", tamanho: "90x40" },
+        { slot: "cadeira", tipo: "gamer" },
+        { slot: "extra", tipo: "luminaria", cor: "#123456" },
+        { slot: "extra", tipo: "planta" },
       ],
     });
-    store.getState().rememberProducts([product("luminaria", "lamp"), product("planta", "plant")]);
-    return store;
   }
 
   type Store = ReturnType<typeof storeWithScene>;
   const noOps: [string, (store: Store) => void][] = [
     ["selectGroup com o grupo atual", (s) => s.getState().selectGroup(null)],
-    ["setSlotItem com o mesmo produto", (s) => s.getState().setSlotItem("teclado", "teclado-a")],
-    ["removeSlotItem de slot vazio", (s) => s.getState().removeSlotItem("cadeira")],
-    ["addExtra do extra que já está", (s) => s.getState().addExtra(product("luminaria", "lamp"))],
-    ["removeExtra de extra ausente", (s) => s.getState().removeExtra("poster")],
+    ["addSlotItem de slot ocupado", (s) => s.getState().addSlotItem("teclado")],
+    ["removeExtra de extra ausente", (s) => s.getState().removeExtra(5)],
     ["setSlotColor com a mesma cor", (s) => s.getState().setSlotColor("teclado", "#aabbcc")],
     ["setSlotColor com a mesma cor em maiúsculas", (s) => s.getState().setSlotColor("teclado", "#AABBCC")],
     ["setSlotColor null sem cor", (s) => s.getState().setSlotColor("mouse", null)],
     ["setSlotColor do PC com a mesma cor", (s) => s.getState().setSlotColor("pc", "#ffffff")],
-    ["setExtraColor com a mesma cor", (s) => s.getState().setExtraColor("luminaria", "#123456")],
-    ["setExtraColor null sem cor", (s) => s.getState().setExtraColor("planta", null)],
+    ["setExtraColor com a mesma cor", (s) => s.getState().setExtraColor(0, "#123456")],
+    ["setExtraColor null sem cor", (s) => s.getState().setExtraColor(1, null)],
+    ["setExtraVariant com a variante padrão", (s) => s.getState().setExtraVariant(1, "pequena")],
     ["setWallColor com a mesma cor", (s) => s.getState().setWallColor("#101010")],
     ["setDeskColor com a mesma cor", (s) => s.getState().setDeskColor("#202020")],
     ["addSecondMonitor com dois monitores", (s) => s.getState().addSecondMonitor()],
     ["setMonitorOrientation com a mesma orientação", (s) => s.getState().setMonitorOrientation(1, "paisagem")],
-    ["setKeyboardFormat null no Auto", (s) => s.getState().setKeyboardFormat(null)],
-    ["setPcPart com a mesma peça", (s) => s.getState().setPcPart("cpu", "ryzen")],
-    ["setPcPart null de peça ausente", (s) => s.getState().setPcPart("gpu", null)],
-    ["removePcStorage sem armazenamento", (s) => s.getState().removePcStorage(0)],
+    ["setMonitorFormat com o mesmo formato", (s) => s.getState().setMonitorFormat(0, "plano")],
+    ["setMonitorSize com as mesmas polegadas", (s) => s.getState().setMonitorSize(1, 27)],
+    ["setMonitorColor null sem cor", (s) => s.getState().setMonitorColor(0, null)],
+    ["setKeyboardFormat com o mesmo formato", (s) => s.getState().setKeyboardFormat("tkl")],
+    ["setDeskmatSize com o mesmo tamanho", (s) => s.getState().setDeskmatSize("90x40")],
+    ["setChairType com o mesmo tipo", (s) => s.getState().setChairType("gamer")],
+    ["setCaseSize com o mesmo tamanho", (s) => s.getState().setCaseSize("medio")],
+    ["setCaseStyle com o mesmo estilo", (s) => s.getState().setCaseStyle("vidro")],
+    ["setCaseSide com a lateral padrão", (s) => s.getState().setCaseSide("vidro")],
+    ["setCaseFans com as ventoinhas padrão", (s) => s.getState().setCaseFans(3)],
+    ["setGpu com a placa já posta", (s) => s.getState().setGpu(true)],
+    ["setGpuFans com as mesmas ventoinhas", (s) => s.getState().setGpuFans(2)],
+    ["setGpuColor null sem cor", (s) => s.getState().setGpuColor(null)],
+    ["setPcPosition null no automático", (s) => s.getState().setPcPosition(null)],
     ["removeRoomLight sem luz colorida", (s) => s.getState().removeRoomLight()],
-    ["rememberProducts vazio", (s) => s.getState().rememberProducts([])],
   ];
 
   it.each(noOps)("%s não avisa os ouvintes nem troca a cena", (_name, run) => {
@@ -208,9 +312,11 @@ describe("store da cena, ações sem efeito", () => {
     const store = storeWithScene();
     const listener = vi.fn();
     store.subscribe(listener);
-    expect(() => store.getState().setSlotItem("mouse", "Mouse B")).toThrow(SceneEditError);
-    expect(() => store.getState().setExtraColor("luminaria", "verde")).toThrow(SceneEditError);
+    expect(() => store.getState().setKeyboardFormat("70" as never)).toThrow(SceneEditError);
+    expect(() => store.getState().setExtraColor(0, "verde")).toThrow(SceneEditError);
     expect(() => store.getState().setMonitorOrientation(0, "deitado" as never)).toThrow(SceneEditError);
+    expect(() => store.getState().setMonitorSize(0, 30)).toThrow(SceneEditError);
+    expect(() => store.getState().setCaseFans(5 as never)).toThrow(SceneEditError);
     expect(() => store.getState().setRoomLightIntensity(0.5)).toThrow(SceneEditError);
     expect(() => store.getState().setRoomLightColor("roxo")).toThrow(SceneEditError);
     expect(listener).not.toHaveBeenCalled();
@@ -220,247 +326,81 @@ describe("store da cena, ações sem efeito", () => {
     const store = storeWithScene();
     const listener = vi.fn();
     store.subscribe(listener);
-    store.getState().setSlotItem("cadeira", "cadeira-a");
+    store.getState().setChairType("ergonomica");
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it("o formato do teclado vai para a cena, e o Auto o tira", () => {
+  it("o formato do teclado vai para a cena, com a cor mantida, e o mesmo formato não avisa", () => {
     const store = storeWithScene();
     const keyboard = () => store.getState().scene.itens.find((item) => item.slot === "teclado");
-    store.getState().setKeyboardFormat("60");
-    expect(keyboard()).toEqual({ slot: "teclado", produto_id: "teclado-a", cor: "#aabbcc", formato: "60" });
     const listener = vi.fn();
     store.subscribe(listener);
     store.getState().setKeyboardFormat("60");
-    expect(listener).not.toHaveBeenCalled();
-    store.getState().setKeyboardFormat(null);
+    expect(keyboard()).toEqual({ slot: "teclado", formato: "60", cor: "#aabbcc" });
+    store.getState().setKeyboardFormat("60");
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(keyboard()).toEqual({ slot: "teclado", produto_id: "teclado-a", cor: "#aabbcc" });
-  });
-});
-
-describe("cache de produtos do store", () => {
-  it("guarda por id, troca a versão antiga e não muda o mapa anterior", () => {
-    const store = createSceneStore(createEmptyScene());
-    store.getState().rememberProducts([product("a", "lamp"), product("b", "plant")]);
-    const first = store.getState().products;
-    const renamed = { ...product("a", "lamp"), nome: "Luminária nova" };
-    store.getState().rememberProducts([renamed]);
-
-    const { products } = store.getState();
-    expect(products).not.toBe(first);
-    expect(first.get("a")?.nome).toBe("a");
-    expect(products.get("a")).toBe(renamed);
-    expect([...products.keys()]).toEqual(["a", "b"]);
-  });
-
-  it("nasce com as peças recebidas (lidas no servidor) no cache", () => {
-    const scene: Scene = {
-      ...createEmptyScene(),
-      itens: [{ slot: "extra", produto_id: "a" }],
-    };
-    const lamp = product("a", "lamp");
-    const store = createSceneStore(scene, [lamp, product("b", "plant")]);
-    expect(store.getState().scene).toBe(scene);
-    expect(store.getState().products.get("a")).toBe(lamp);
-    expect([...store.getState().products.keys()]).toEqual(["a", "b"]);
-
-    // O extra da mesma superfície se soma ao que já estava.
-    store.getState().addExtra(product("c", "lamp"));
-    expect(store.getState().scene.itens).toEqual([
-      { slot: "extra", produto_id: "a" },
-      { slot: "extra", produto_id: "c" },
-    ]);
-  });
-
-  it("guardar peças não mexe na cena", () => {
-    const store = createSceneStore(createEmptyScene());
-    const scene = store.getState().scene;
-    store.getState().rememberProducts([product("a", "lamp")]);
-    expect(store.getState().scene).toBe(scene);
-  });
-
-  it("extra da cena ainda não visto não é trocado por superfície", () => {
-    const store = createSceneStore({
-      ...createEmptyScene(),
-      itens: [{ slot: "extra", produto_id: "luminaria" }],
-    });
-    store.getState().addExtra(product("headset", "headset"));
-    expect(store.getState().scene.itens).toEqual([
-      { slot: "extra", produto_id: "luminaria" },
-      { slot: "extra", produto_id: "headset" },
-    ]);
-  });
-
-  it("addExtra guarda a peça no cache: o próximo extra da mesma superfície se soma", () => {
-    const store = createSceneStore(createEmptyScene());
-    const listener = vi.fn();
-    store.subscribe(listener);
-    store.getState().addExtra(product("luminaria", "lamp"));
-    expect(listener).toHaveBeenCalledTimes(1);
-    expect(store.getState().products.get("luminaria")?.categoria).toBe("lamp");
-    store.getState().addExtra(product("headset", "headset"));
-    expect(store.getState().scene.itens).toEqual([
-      { slot: "extra", produto_id: "luminaria" },
-      { slot: "extra", produto_id: "headset" },
-    ]);
-  });
-
-  it("peça já no cache fica com a versão do cache", () => {
-    const store = createSceneStore(createEmptyScene());
-    const cached = product("luminaria", "lamp");
-    store.getState().rememberProducts([cached]);
-    store.getState().addExtra({ ...cached, nome: "outra versão" });
-    expect(store.getState().products.get("luminaria")).toBe(cached);
-  });
-});
-
-describe("chooseProduct", () => {
-  it("põe cada peça onde a categoria manda e guarda no cache", () => {
-    const store = createSceneStore(createEmptyScene());
-    const choose = (id: string, categoria: CategoryId) =>
-      store.getState().chooseProduct(product(id, categoria));
-    choose("gabinete-a", "pc_case");
-    choose("ryzen", "cpu");
-    choose("rtx", "gpu");
-    choose("ddr5", "ram");
-    choose("fonte-750", "psu");
-    choose("ssd", "storage");
-    choose("ssd", "storage");
-    choose("monitor-a", "monitor");
-    choose("teclado-a", "keyboard");
-    choose("mouse-a", "mouse");
-    choose("cadeira-a", "chair");
-    choose("luminaria", "lamp");
-    choose("planta", "plant");
-    choose("headset", "headset");
-
-    const { scene, products } = store.getState();
-    expect(parseScene(scene)).toEqual({ ok: true, scene });
-    expect(scene.itens).toEqual([
-      {
-        slot: "pc",
-        produto_id: "gabinete-a",
-        config: { cpu: "ryzen", gpu: "rtx", ram: "ddr5", fonte: "fonte-750", armazenamento: ["ssd", "ssd"] },
-      },
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-      { slot: "teclado", produto_id: "teclado-a" },
-      { slot: "mouse", produto_id: "mouse-a" },
-      { slot: "cadeira", produto_id: "cadeira-a" },
-      { slot: "extra", produto_id: "luminaria" },
-      { slot: "extra", produto_id: "planta" },
-      { slot: "extra", produto_id: "headset" },
-    ]);
-    expect(products.size).toBe(13);
-  });
-
-  it("põe o tapete no slot dele; outro tamanho mantém a cor escolhida", () => {
-    const store = createSceneStore(createEmptyScene());
-    store.getState().chooseProduct(product("desk-mat-90x40-preto", "deskmat"));
-    store.getState().setSlotColor("tapete", "#c0392b");
-    const listener = vi.fn();
-    store.subscribe(listener);
-    store.getState().setDeskmatSize(product("desk-mat-120x60-preto", "deskmat"));
-    expect(listener).toHaveBeenCalledTimes(1);
-    const { scene, products } = store.getState();
-    expect(scene.itens).toEqual([
-      { slot: "tapete", produto_id: "desk-mat-120x60-preto", cor: "#c0392b" },
-    ]);
-    expect(products.has("desk-mat-120x60-preto")).toBe(true);
-    expect(parseScene(scene)).toEqual({ ok: true, scene });
-  });
-
-  it("trocar o tamanho sem tapete lança erro e não muda nada", () => {
-    const store = createSceneStore(createEmptyScene());
-    const before = store.getState();
-    expect(() => store.getState().setDeskmatSize(product("desk-mat-120x60-preto", "deskmat"))).toThrow(
-      SceneEditError,
-    );
-    expect(store.getState()).toBe(before);
-  });
-
-  it("troca o produto do slot e avisa uma vez só por escolha", () => {
-    const store = createSceneStore(createEmptyScene());
-    const listener = vi.fn();
-    store.subscribe(listener);
-    store.getState().chooseProduct(product("teclado-a", "keyboard"));
-    store.getState().chooseProduct(product("teclado-b", "keyboard"));
-    expect(listener).toHaveBeenCalledTimes(2);
-    expect(store.getState().scene.itens).toEqual([{ slot: "teclado", produto_id: "teclado-b" }]);
-  });
-
-  it("escolher de novo o que já está, com a peça no cache, não avisa", () => {
-    const store = createSceneStore(createEmptyScene());
-    store.getState().chooseProduct(product("teclado-a", "keyboard"));
-    const listener = vi.fn();
-    store.subscribe(listener);
-    store.getState().chooseProduct(product("teclado-a", "keyboard"));
-    expect(listener).not.toHaveBeenCalled();
-  });
-
-  it("peça do PC sem gabinete lança erro e não guarda nada", () => {
-    const store = createSceneStore(createEmptyScene());
-    const before = store.getState();
-    expect(() => store.getState().chooseProduct(product("rtx", "gpu"))).toThrow(SceneEditError);
-    expect(store.getState()).toBe(before);
-    expect(store.getState().products.size).toBe(0);
   });
 });
 
 describe("monitores pelo store", () => {
-  function monitor(id: string, escala?: { x: number; y: number }): PublicProduct {
-    return { ...product(id, "monitor"), modelo_3d_id: "monitor_27_flat", params_3d: escala ? { escala } : {} };
-  }
-  const m27 = monitor("monitor-27");
-  const m24 = monitor("monitor-24", { x: 0.89, y: 0.89 });
-  const ultrawide = monitor("monitor-34-uw", { x: 1.33, y: 0.99 });
-  const superwide = monitor("monitor-49", { x: 2, y: 1 });
-  const at = (produto_id: string, orientacao: "paisagem" | "retrato") =>
-    ({ slot: "monitor", produto_id, orientacao }) as const;
-
   it("adiciona o segundo, vira um para retrato e tira o principal: o segundo passa a ser o principal", () => {
     const store = createSceneStore(createEmptyScene());
     const actions = store.getState();
-    actions.setMonitor(0, m27);
+    actions.addSlotItem("monitor");
     actions.addSecondMonitor();
-    actions.setMonitor(1, m24);
+    actions.setMonitorSize(1, 24);
     actions.setMonitorOrientation(1, "retrato");
-    expect(store.getState().scene.itens).toEqual([at("monitor-27", "paisagem"), at("monitor-24", "retrato")]);
+    expect(store.getState().scene.itens).toEqual([at(27, "paisagem"), at(24, "retrato")]);
     actions.removeMonitor(0);
     const { scene } = store.getState();
-    expect(scene.itens).toEqual([at("monitor-24", "retrato")]);
+    expect(scene.itens).toEqual([at(24, "retrato")]);
     expect(parseScene(scene)).toEqual({ ok: true, scene });
-    expect(store.getState().products.get("monitor-24")).toBe(m24);
   });
 
   it.each([
-    ["ultrawide 34\"", ultrawide],
-    ["super ultrawide 49\"", superwide],
-  ])("escolher um %s num monitor em retrato o põe em paisagem", (_label, wide) => {
+    ["ultrawide plano", "ultrawide_plano", 34],
+    ["ultrawide curvo", "ultrawide_curvo", 34],
+    ["superwide curvo", "superwide_curvo", 49],
+    ["curvo", "curvo", 27],
+  ] as const)("trocar para o formato %s num monitor em retrato o põe em paisagem", (_label, formato, tamanho) => {
+    const store = createSceneStore({ ...createEmptyScene(), itens: [at(27, "retrato"), at(24, "retrato")] });
+    store.getState().setMonitorFormat(1, formato);
+    const wide = { slot: "monitor", formato, tamanho, orientacao: "paisagem" } as const;
+    const second = { ...wide, tamanho: formato === "curvo" ? 24 : tamanho };
+    expect(store.getState().scene.itens).toEqual([at(27, "retrato"), second]);
+    store.getState().setMonitorFormat(0, formato);
+    expect(store.getState().scene.itens).toEqual([wide, second]);
+  });
+
+  it("sem monitor, escolher o formato põe o principal nele, nas polegadas padrão", () => {
+    const store = createSceneStore(createEmptyScene());
+    store.getState().setMonitorFormat(0, "superwide_curvo");
+    expect(store.getState().scene.itens).toEqual([
+      { slot: "monitor", formato: "superwide_curvo", tamanho: 49, orientacao: "paisagem" },
+    ]);
+    expect(() => store.getState().setMonitorFormat(1, "plano")).toThrow(SceneEditError);
+  });
+
+  it("outras polegadas no plano em retrato: continua em retrato", () => {
+    const store = createSceneStore({ ...createEmptyScene(), itens: [at(27, "retrato")] });
+    store.getState().setMonitorSize(0, 24);
+    expect(store.getState().scene.itens).toEqual([at(24, "retrato")]);
+  });
+
+  it("o segundo monitor copia o formato, as polegadas e a cor do principal, em paisagem", () => {
     const store = createSceneStore({
       ...createEmptyScene(),
-      itens: [at("monitor-27", "retrato"), at("monitor-24", "retrato")],
+      itens: [{ ...at(32, "retrato"), cor: "#ffffff" }],
     });
-    store.getState().setMonitor(1, wide);
-    expect(store.getState().scene.itens).toEqual([at("monitor-27", "retrato"), at(wide.id, "paisagem")]);
-    store.getState().setMonitor(0, wide);
-    expect(store.getState().scene.itens).toEqual([at(wide.id, "paisagem"), at(wide.id, "paisagem")]);
-  });
-
-  it("pela busca (chooseProduct), o ultrawide também entra em paisagem no principal", () => {
-    const store = createSceneStore({ ...createEmptyScene(), itens: [at("monitor-27", "retrato")] });
-    store.getState().chooseProduct(ultrawide);
-    expect(store.getState().scene.itens).toEqual([at(ultrawide.id, "paisagem")]);
-  });
-
-  it("um 16:9 escolhido num monitor em retrato continua em retrato", () => {
-    const store = createSceneStore({ ...createEmptyScene(), itens: [at("monitor-27", "retrato")] });
-    store.getState().setMonitor(0, m24);
-    expect(store.getState().scene.itens).toEqual([at("monitor-24", "retrato")]);
+    store.getState().addSecondMonitor();
+    expect(store.getState().scene.itens).toEqual([
+      { ...at(32, "retrato"), cor: "#ffffff" },
+      { ...at(32, "paisagem"), cor: "#ffffff" },
+    ]);
   });
 
   it("virar para a orientação que já está não avisa quem ouve o store", () => {
-    const store = createSceneStore({ ...createEmptyScene(), itens: [at("monitor-27", "retrato")] });
+    const store = createSceneStore({ ...createEmptyScene(), itens: [at(27, "retrato")] });
     const listener = vi.fn();
     store.subscribe(listener);
     store.getState().setMonitorOrientation(0, "retrato");
@@ -518,22 +458,20 @@ describe("store da cena: fitas de LED", () => {
 
 describe("store da cena: papel de parede das telas", () => {
   it("põe o papel em cada monitor, volta ao padrão e, sem efeito, não avisa ninguém", () => {
-    const at = (produto_id: string, orientacao: "paisagem" | "retrato") =>
-      ({ slot: "monitor", produto_id, orientacao }) as const;
-    const store = createSceneStore({ ...createEmptyScene(), itens: [at("monitor-a", "paisagem"), at("monitor-b", "retrato")] });
+    const store = createSceneStore({ ...createEmptyScene(), itens: [at(27, "paisagem"), at(24, "retrato")] });
     const listener = vi.fn();
     store.subscribe(listener);
     store.getState().setMonitorWallpaper(0, "floresta");
     store.getState().setMonitorWallpaper(1, "galaxia");
     expect(store.getState().scene.itens).toEqual([
-      { ...at("monitor-a", "paisagem"), papel_de_parede: "floresta" },
-      { ...at("monitor-b", "retrato"), papel_de_parede: "galaxia" },
+      { ...at(27, "paisagem"), papel_de_parede: "floresta" },
+      { ...at(24, "retrato"), papel_de_parede: "galaxia" },
     ]);
     expect(listener).toHaveBeenCalledTimes(2);
     store.getState().setMonitorWallpaper(1, "galaxia");
     expect(listener).toHaveBeenCalledTimes(2);
     store.getState().setMonitorWallpaper(0, null);
-    expect(store.getState().scene.itens[0]).toEqual(at("monitor-a", "paisagem"));
+    expect(store.getState().scene.itens[0]).toEqual(at(27, "paisagem"));
     const { scene } = store.getState();
     expect(parseScene(scene)).toEqual({ ok: true, scene });
   });

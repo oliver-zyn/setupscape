@@ -1,8 +1,7 @@
 import type { NextConfig } from "next";
 
-/** Arquivos lidos do disco em tempo de execução (manifesto dos modelos e catálogo). */
+/** Arquivo lido do disco em tempo de execução: o manifesto dos modelos. */
 const MANIFEST_FILE = "./public/models/manifest.json";
-const CATALOG_FILES = "./data/catalog/**/*";
 /** Fontes estáticas que a imagem do link (`opengraph-image.tsx`) lê do disco. */
 const OG_FONT_FILES = "./src/app/fonts/*.ttf";
 
@@ -11,9 +10,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/": [MANIFEST_FILE],
     // As chaves são globs: os colchetes da rota escapados casam com o literal.
-    "/s/\\[slug\\]": [MANIFEST_FILE, CATALOG_FILES],
-    "/s/\\[slug\\]/**": [CATALOG_FILES, OG_FONT_FILES],
-    "/api/catalog/*": [CATALOG_FILES],
+    "/s/\\[slug\\]": [MANIFEST_FILE],
+    "/s/\\[slug\\]/**": [OG_FONT_FILES],
   },
   experimental: {
     serverActions: {

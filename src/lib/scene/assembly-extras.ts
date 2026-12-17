@@ -1,6 +1,8 @@
-import { CATEGORY_IDS } from "@/lib/catalog/categories";
 import { HEADSET_STAND_SOCKET } from "@/lib/models/accessory-models";
 import type { ModelManifest } from "@/lib/models/manifest";
+import { EXTRA_CATEGORY_IDS, type ExtraCategoryId } from "@/lib/pieces/categories";
+import { EXTRA_TYPE_INFO } from "@/lib/pieces/options";
+import { extraPiece } from "@/lib/pieces/resolve";
 import {
   hangingPlantSpot,
   micArmSpot,
@@ -14,24 +16,15 @@ import { ROOM, type AnchorSurface, type DeskAnchors, type SlotAnchor, type Vec3 
 import {
   boxSizeOf,
   localBoxOf,
+  pieceBody,
   placed,
-  resolveBody,
   sizeOf,
-  withColor,
   type AssembledItem,
   type ItemBody,
   type ItemOf,
-  type ProductLookup,
 } from "./assembly-body";
 import { DESK_LAYOUTS, onDesk, toNanometer, type DeskModelId, type TopRect } from "./desks";
-import {
-  EXTRA_PLACEMENTS,
-  extraRuleOf,
-  extraSurfaceOf,
-  isExtraCategory,
-  type ExtraCategoryId,
-  type ExtraMount,
-} from "./edit";
+import { EXTRA_PLACEMENTS, extraItems, extraRuleOf, extraSurfaceOf, type ExtraMount } from "./edit";
 import {
   DESK_SIDE_CAPACITY,
   EXTRA_GAP,
@@ -77,8 +70,6 @@ const ANCHOR_SURFACES: Readonly<Record<SceneSurface, AnchorSurface>> = {
   parede: "wall",
 };
 
-const EXTRA_CATEGORY_IDS = CATEGORY_IDS.filter(isExtraCategory);
-
 /** A maior caixa das categorias que vão para a superfície sem escolha: o tamanho que o marcador reserva. */
 function widestDefaultBox(superficie: SceneSurface): Vec3 | null {
   const boxes = EXTRA_CATEGORY_IDS.filter((categoria) => EXTRA_PLACEMENTS[categoria].padrao === superficie).map(
@@ -93,9 +84,13 @@ const NOMINAL_WALL = widestDefaultBox("parede") ?? boxSizeOf("poster");
 /** O que o marcador reserva na prateleira: um encaixe. */
 const NOMINAL_SHELF: Vec3 = [0.1, 0.1, 0.1];
 
-/** Um extra da cena com a peça carregada: onde a pessoa pôs e o corpo dele. */
+/** Um extra da cena: onde a pessoa pôs e o corpo dele. */
 interface ExtraEntry {
   item: ItemOf<"extra">;
+  /** A posição do extra na lista de extras da cena (`extraItems`). */
+  index: number;
+  /** Estável entre montagens (`extra-<tipo>-<n>`, o n-ésimo do tipo): serve de `key` no React. */
+  key: string;
   categoria: ExtraCategoryId;
   superficie: SceneSurface;
   body: ItemBody;
@@ -107,7 +102,8 @@ interface ExtraEntry {
 
 /** Onde cada extra da cena ficou, ou por que não aparece. */
 export interface ExtraOutcome {
-  produtoId: string;
+  /** A posição do extra na lista de extras da cena (`extraItems`). */
+  index: number;
   superficie: SceneSurface;
   /** O encaixe (`mesa_esquerda_1`, `socket_item_2`, `chao_1`, `parede_2`…); `null` se não coube. */
   encaixe: string | null;
@@ -116,19 +112,25 @@ export interface ExtraOutcome {
 }
 
 /**
- * Os extras da cena com a peça carregada, na ordem da cena; o headset que
- * vai para um suporte (`hangHeadsets`) fica dentro dele.
+ * Os extras da cena, na ordem da cena; o headset que vai para um suporte
+ * (`hangHeadsets`) fica dentro dele.
  */
-export function extraEntries(scene: Scene, lookup: ProductLookup, manifest: ModelManifest | null): ExtraEntry[] {
-  const entries = scene.itens.flatMap((item): ExtraEntry[] => {
-    if (item.slot !== "extra") return [];
-    const product = lookup(item.produto_id);
-    if (!product || !isExtraCategory(product.categoria)) return [];
-    const categoria = product.categoria;
-    const modelId = product.modelo_3d_id;
-    const body = resolveBody(categoria, modelId, withColor(product.params_3d, item.cor), manifest);
-    const superficie = extraSurfaceOf(categoria, item.superficie, modelId);
-    return [{ item, categoria, superficie, body, mount: extraRuleOf(categoria, modelId).encaixe }];
+export function extraEntries(scene: Scene, manifest: ModelManifest | null): ExtraEntry[] {
+  const seen = new Map<string, number>();
+  const entries = extraItems(scene).map((item, index): ExtraEntry => {
+    const piece = extraPiece(item);
+    const categoria = EXTRA_TYPE_INFO[item.tipo].categoria;
+    const nth = seen.get(item.tipo) ?? 0;
+    seen.set(item.tipo, nth + 1);
+    return {
+      item,
+      index,
+      key: `extra-${item.tipo.replaceAll("_", "-")}-${nth + 1}`,
+      categoria,
+      superficie: extraSurfaceOf(categoria, item.superficie, piece.modelId),
+      body: pieceBody(piece, manifest),
+      mount: extraRuleOf(categoria, piece.modelId).encaixe,
+    };
   });
   return hangHeadsets(entries);
 }
@@ -155,7 +157,7 @@ function hangHeadsets(entries: readonly ExtraEntry[]): ExtraEntry[] {
   return withStands.filter((entry) => !hung.has(entry));
 }
 
-const keyOf = (entry: ExtraEntry) => `extra-${entry.item.produto_id}`;
+const keyOf = (entry: ExtraEntry) => entry.key;
 
 /**
  * Anota onde o extra ficou (ou por que não aparece); o headset que ele leva
@@ -170,7 +172,7 @@ function recordOutcome(
   for (const shown of entry.carried ? [entry, entry.carried] : [entry]) {
     const hung = shown !== entry && encaixe !== null;
     outcomes.push({
-      produtoId: shown.item.produto_id,
+      index: shown.index,
       superficie: shown.superficie,
       encaixe: hung ? HEADSET_STAND_SOCKET.name : encaixe,
       blocker,
@@ -193,8 +195,8 @@ export function asksHangingPlant(entries: readonly ExtraEntry[]): boolean {
 
 /** Alguma planta pendente aparece na prateleira (`placeLateExtras`). */
 export function showsHangingPlant(entries: readonly ExtraEntry[], late: LateExtras): boolean {
-  const shown = new Set(late.outcomes.filter((outcome) => outcome.blocker === null).map((outcome) => outcome.produtoId));
-  return entries.some((entry) => isHangingPlant(entry) && shown.has(entry.item.produto_id));
+  const shown = new Set(late.outcomes.filter((outcome) => outcome.blocker === null).map((outcome) => outcome.index));
+  return entries.some((entry) => isHangingPlant(entry) && shown.has(entry.index));
 }
 
 /** A caixa do extra em volta da origem, com o headset que ele segura. */
@@ -498,7 +500,7 @@ export function placeMonitorExtras(
       result.items.push(placed(keyOf(entry), "extra", monitorTopAnchor(monitor, shift), entry.body));
     }
     result.outcomes.push({
-      produtoId: entry.item.produto_id,
+      index: entry.index,
       superficie: entry.superficie,
       encaixe: blocker === null ? "monitor_1" : null,
       blocker,

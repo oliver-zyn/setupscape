@@ -33,19 +33,14 @@ export interface ReadOnlySceneProps {
 /**
  * A cena do store sem a camada de edição: nada por cima do canvas. Vista,
  * luz e qualidade são escolhidas fora, na casca da página; a luz e a
- * qualidade chegam pelas preferências guardadas no navegador. As peças vêm
- * do cache do store; peça que o catálogo não tem não aparece.
+ * qualidade chegam pelas preferências guardadas no navegador.
  */
 export function ReadOnlyScene({ manifest, view, onSnapshotReady, frame, onReady }: ReadOnlySceneProps) {
   const scene = useSceneStore((state) => state.scene);
-  const products = useSceneStore((state) => state.products);
   const lighting = useViewStore((state) => state.lighting);
   const markEffectsFailed = useViewStore((state) => state.markEffectsFailed);
   const quality = useSceneQuality();
-  const assembled = useMemo(
-    () => assembleScene(scene, (id) => products.get(id), manifest),
-    [scene, products, manifest],
-  );
+  const assembled = useMemo(() => assembleScene(scene, manifest), [scene, manifest]);
   const desk = resolveDeskModel(scene.mesa.modelo);
 
   return (

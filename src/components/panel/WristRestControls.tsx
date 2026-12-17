@@ -1,9 +1,10 @@
 "use client";
 
 import { useId, useMemo } from "react";
-import { ITEM_SWATCHES, originalItemColor } from "@/lib/panel/colors";
+import { ITEM_SWATCHES } from "@/lib/panel/colors";
+import { fixedPieceColor } from "@/lib/pieces/resolve";
 import { wristRestFit } from "@/lib/scene/assembly";
-import { WRIST_REST_PRODUCT_ID, type WristRestBlocker } from "@/lib/scene/wrist-rest";
+import type { WristRestBlocker } from "@/lib/scene/wrist-rest";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ColorPicker } from "./ColorPicker";
 import { ToggleChoice } from "./LedStripControls";
@@ -29,7 +30,6 @@ export function WristRestControls() {
   const request = useSceneStore(
     (state) => state.scene.itens.find((item) => item.slot === "teclado")?.apoio_pulso,
   );
-  const product = useSceneStore((state) => state.products.get(WRIST_REST_PRODUCT_ID));
   const setWristRest = useSceneStore((state) => state.setWristRest);
   const setColor = useSceneStore((state) => state.setWristRestColor);
   const resetColor = useSceneStore((state) => state.resetWristRestColor);
@@ -59,7 +59,7 @@ export function WristRestControls() {
         <ColorPicker
           legend="Cor do apoio de pulso"
           value={request.cor ?? null}
-          original={originalItemColor(product)}
+          original={fixedPieceColor("wrist_rest")}
           swatches={ITEM_SWATCHES}
           onChange={setColor}
           onReset={resetColor}
@@ -75,10 +75,6 @@ export function WristRestControls() {
 /** Por que o apoio não caberia na cena como ela está; `null` se cabe. */
 function useWristRestBlocker(): WristRestBlocker | null {
   const scene = useSceneStore((state) => state.scene);
-  const products = useSceneStore((state) => state.products);
   const manifest = useModelManifest();
-  return useMemo(
-    () => wristRestFit(scene, (id) => products.get(id), manifest).blocker,
-    [scene, products, manifest],
-  );
+  return useMemo(() => wristRestFit(scene, manifest).blocker, [scene, manifest]);
 }

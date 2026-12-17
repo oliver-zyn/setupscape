@@ -13,7 +13,6 @@ import {
 export interface ChromeElements {
   header: RefObject<HTMLElement | null>;
   notice: RefObject<HTMLElement | null>;
-  footer: RefObject<HTMLElement | null>;
   leftPanel: RefObject<HTMLElement | null>;
   rightPanel: RefObject<HTMLElement | null>;
   /** Coluna do seletor de peça (só no editor). */
@@ -58,7 +57,6 @@ export function useChromeSizes(elements: ChromeElements, drawerMode: boolean): C
         sizes: {
           header: height(elements.header),
           notice: height(elements.notice),
-          footer: height(elements.footer),
           leftPanel: width(elements.leftPanel),
           rightPanel: width(elements.rightPanel),
           picker: styledWidth(elements.picker),

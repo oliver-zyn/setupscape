@@ -13,7 +13,6 @@ import { nextHighlight } from "../markers";
 import { prefersReducedMotion, shouldAnimateSceneChange } from "../motion";
 import {
   initialEntries,
-  productOfScene,
   reconcileEntries,
   removeEntry,
   type ItemEntries,
@@ -37,12 +36,12 @@ interface ItemsState extends ItemEntries {
 }
 
 /**
- * As peças escolhidas, cada uma no seu lugar. Peça escolhida no painel entra
- * com uma mola, a trocada (por outra peça, mesmo do mesmo modelo) sai
- * encolhendo enquanto a nova cresce e a que muda de lugar no tampo desliza.
- * Na montagem inicial, num setup salvo ou num link, as peças chegam do
- * catálogo sem a cena mudar: aparecem no lugar. Com menos movimento pedido
- * pelo sistema ou na qualidade baixa, tudo troca direto.
+ * As peças escolhidas, cada uma no seu lugar. Peça posta no painel entra
+ * com uma mola, a trocada (outro formato, tamanho ou modelo) sai encolhendo
+ * enquanto a nova cresce e a que muda de lugar no tampo desliza. Uma
+ * montagem nova sem a cena mudar (o manifesto dos modelos mudou) aparece no
+ * lugar. Com menos movimento pedido pelo sistema ou na qualidade baixa, tudo
+ * troca direto.
  *
  * No editor (`onSelect`), cada peça é clicável e o ponteiro vira a mãozinha
  * sobre ela; a que está saindo não reage mais.
@@ -51,7 +50,7 @@ export function SceneItems({ items, onSelect }: SceneItemsProps) {
   const scene = useSceneStore((state) => state.scene);
   const quality = useQualityLevel();
   const [state, setState] = useState<ItemsState>(() => ({
-    ...initialEntries(items, productOfScene(scene)),
+    ...initialEntries(items),
     items,
     scene,
     animate: false,
@@ -64,7 +63,7 @@ export function SceneItems({ items, onSelect }: SceneItemsProps) {
       quality,
     });
     setState({
-      ...reconcileEntries(state, items, productOfScene(scene), animate),
+      ...reconcileEntries(state, items, animate),
       items,
       scene,
       animate,

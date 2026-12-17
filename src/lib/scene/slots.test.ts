@@ -4,7 +4,6 @@ import {
   MAX_SCENE_ITEMS,
   MONITOR_ORIENTATIONS,
   MONITOR_STANDS,
-  PC_MAX_STORAGE_DRIVES,
   SCENE_SLOT_LIMITS,
   SCENE_SURFACES,
   SLOT_GROUPS,
@@ -48,9 +47,8 @@ describe("slots", () => {
     expect(SCENE_SURFACES).toEqual(["mesa", "prateleira", "chao", "parede"]);
   });
 
-  it("limita monitor a 1 ou 2 unidades e armazenamento a 4 ids", () => {
+  it("o monitor fica em paisagem ou retrato", () => {
     expect(MONITOR_ORIENTATIONS).toEqual(["paisagem", "retrato"]);
-    expect(PC_MAX_STORAGE_DRIVES).toBe(4);
   });
 
   it("agrupa os slots nos 5 grupos da interface", () => {

@@ -1,32 +1,26 @@
-import type { PublicProduct } from "@/lib/catalog/api";
 import type { ModelManifest } from "@/lib/models/manifest";
 import { extraBlockedReason } from "@/lib/panel/extras";
-import { assembleScene, type ProductLookup } from "./assembly";
+import { isExtraType } from "@/lib/pieces/options";
+import { assembleScene } from "./assembly";
 import {
   addExtra,
-  extraRuleOf,
-  isExtraCategory,
+  extraItems,
+  extraRule,
+  extraSurface,
   SceneEditError,
   setExtraSurface,
-  type ExtraCategoryId,
-  type ExtraPlacementRule,
+  setExtraVariant,
+  type ExtraChoice,
 } from "./edit";
 import type { ExtraBlocker } from "./extra-layout";
 import type { Scene } from "./schema";
 import { SLOTS, type SceneSurface } from "./slots";
-
-/** O que a montagem precisa saber da peça para decidir onde ela cabe. */
-export type ExtraProduct = Pick<PublicProduct, "id" | "categoria" | "modelo_3d_id" | "params_3d"> &
-  Partial<PublicProduct>;
 
 /** Uma opção de "Onde fica": a superfície e, se não cabe lá, o motivo. */
 export interface ExtraPlaceOption {
   superficie: SceneSurface;
   blocker: ExtraBlocker | null;
 }
-
-/** Id de uma peça que ainda não foi escolhida (o tamanho é o da caixa da categoria). */
-const NOMINAL_ID = "novo-extra";
 
 /**
  * Campos que só mudam a aparência: as cores (de peça, PC, mesa, parede,
@@ -68,83 +62,56 @@ export function sameFitScene(): (scene: Scene) => Scene {
   };
 }
 
-/** A regra de lugar da peça de extra (a do modelo, se ele tem regra própria); `null` se não é extra. */
-export function placementRuleOf(product: Pick<ExtraProduct, "categoria" | "modelo_3d_id">): ExtraPlacementRule | null {
-  return isExtraCategory(product.categoria) ? extraRuleOf(product.categoria, product.modelo_3d_id) : null;
+/** O extra tem mais de uma superfície para escolher ("Onde fica"). */
+export function hasPlaceChoice(extra: ExtraChoice): boolean {
+  return extraRule(extra).permitidas.length > 1;
 }
 
 /**
- * A peça tem mais de uma superfície para escolher ("Onde fica"). Sem modelo
- * (a aba da categoria), vale a regra da categoria.
- */
-export function hasPlaceChoice(product: Pick<ExtraProduct, "categoria" | "modelo_3d_id">): boolean {
-  return (placementRuleOf(product)?.permitidas.length ?? 0) > 1;
-}
-
-/**
- * Uma peça da categoria sem modelo nem escala: as medidas da caixa da
- * categoria, para dizer onde um extra dela cabe antes de a pessoa escolher.
- */
-export function nominalExtra(categoria: ExtraCategoryId): ExtraProduct {
-  return { id: NOMINAL_ID, categoria, modelo_3d_id: null, params_3d: {} };
-}
-
-/**
- * As superfícies que a peça aceita (a regra do modelo ou da categoria), na
- * ordem de `permitidas`, e se ela cabe em cada uma, como a montagem
- * decidiria: o extra novo vai para o fim da lista; o que já está na cena muda
- * de lugar sem sair da posição dele. Passar de 12 extras bloqueia todas
- * (`limite`).
+ * As superfícies que o extra aceita (a regra do tipo e da variante), na
+ * ordem de `permitidas`, e se ele cabe em cada uma, como a montagem
+ * decidiria. `extra` é um extra novo (o tipo e a variante: vai para o fim da
+ * lista) ou a posição de um que já está na cena (muda de lugar sem sair da
+ * posição dele). Passar de 12 extras bloqueia todas as do novo (`limite`).
  */
 export function extraPlaceOptions(
   scene: Scene,
-  product: ExtraProduct,
-  lookup: ProductLookup,
+  extra: ExtraChoice | number,
   manifest: ModelManifest | null,
 ): ExtraPlaceOption[] {
-  if (!isExtraCategory(product.categoria)) return [];
-  const categoria = product.categoria;
-  const inScene = scene.itens.some((item) => item.slot === "extra" && item.produto_id === product.id);
-  const count = scene.itens.filter((item) => item.slot === "extra").length;
-  const withProduct: ProductLookup = (id) => (id === product.id ? toProduct(product) : lookup(id));
-  const modelId = product.modelo_3d_id;
-  return extraRuleOf(categoria, modelId).permitidas.map((superficie) => {
-    if (!inScene && count >= SLOTS.extra.maxItems) return { superficie, blocker: "limite" };
+  const items = extraItems(scene);
+  const inScene = typeof extra === "number";
+  const choice = inScene ? items[extra] : extra;
+  // Sem extra, ou um tipo que não existe: nenhuma opção (quem acrescenta deixa `addExtra` explicar).
+  if (!choice || !isExtraType(choice.tipo)) return [];
+  const index = inScene ? extra : items.length;
+  return extraRule(choice).permitidas.map((superficie) => {
+    if (!inScene && items.length >= SLOTS.extra.maxItems) return { superficie, blocker: "limite" };
     if (superficie === "prateleira" && scene.prateleira === undefined) return { superficie, blocker: "sem_prateleira" };
-    const next = inScene
-      ? setExtraSurface(scene, product.id, categoria, superficie, modelId)
-      : addExtra(scene, { id: product.id, categoria, modelo_3d_id: modelId }, superficie);
-    const outcome = assembleScene(next, withProduct, manifest).extras.find((entry) => entry.produtoId === product.id);
+    const next = inScene ? setExtraSurface(scene, extra, superficie) : addExtra(scene, choice, superficie);
+    const outcome = assembleScene(next, manifest).extras.find((entry) => entry.index === index);
     return { superficie, blocker: outcome?.blocker ?? null };
   });
 }
 
 /**
  * Acrescenta o extra onde ele cabe: na `superficie` pedida ou, sem ela, na
- * primeira que cabe (a padrão da categoria primeiro). Não cabendo, recusa com
- * o motivo (`SceneEditError`). O mesmo produto de novo não muda nada.
+ * primeira que cabe (a padrão primeiro). Não cabendo, recusa com o motivo
+ * (`SceneEditError`).
  */
 export function addExtraWhereItFits(
   scene: Scene,
-  product: ExtraProduct,
-  lookup: ProductLookup,
+  extra: ExtraChoice,
   manifest: ModelManifest | null,
   superficie?: SceneSurface,
 ): Scene {
-  if (!isExtraCategory(product.categoria)) {
-    throw new SceneEditError(`a categoria "${product.categoria}" não é um extra`);
-  }
-  if (scene.itens.some((item) => item.slot === "extra" && item.produto_id === product.id)) {
-    return scene;
-  }
-  const options = extraPlaceOptions(scene, product, lookup, manifest);
+  const options = extraPlaceOptions(scene, extra, manifest);
   const chosen =
     superficie === undefined
       ? (options.find((option) => option.blocker === null) ?? options[0])
       : options.find((option) => option.superficie === superficie);
-  const extra = { id: product.id, categoria: product.categoria, modelo_3d_id: product.modelo_3d_id };
   if (!chosen) {
-    // Superfície que a peça não aceita: `addExtra` explica.
+    // Tipo, variante ou superfície que o extra não aceita: `addExtra` explica.
     return addExtra(scene, extra, superficie);
   }
   if (chosen.blocker !== null) {
@@ -153,21 +120,62 @@ export function addExtraWhereItFits(
   return addExtra(scene, extra, chosen.superficie);
 }
 
-/** Leva o extra da cena para a `superficie`, se ele cabe lá; senão recusa com o motivo. */
+/** Uma troca de variante: a cena nova, ou o motivo de o extra não caber com ela. */
+export type ExtraVariantFit = { scene: Scene; blocked: null } | { scene: null; blocked: string };
+
+/**
+ * O extra `index` na `variante`, sem sair da posição dele na lista: fica
+ * onde a troca o põe (a superfície atual, se a variante aceita, ou a padrão
+ * dela) se cabe lá, senão vai para a primeira da regra em que cabe. Não
+ * cabendo em nenhuma, devolve o motivo do lugar em que ficaria.
+ */
+export function extraVariantFit(
+  scene: Scene,
+  index: number,
+  variante: string,
+  manifest: ModelManifest | null,
+): ExtraVariantFit {
+  const next = setExtraVariant(scene, index, variante);
+  const changed = extraItems(next)[index];
+  if (next === scene || !changed) return { scene: next, blocked: null };
+  const target = extraSurface(changed);
+  const options = extraPlaceOptions(next, index, manifest);
+  const fitting =
+    options.find((option) => option.superficie === target && option.blocker === null) ??
+    options.find((option) => option.blocker === null);
+  if (fitting) {
+    return {
+      scene: fitting.superficie === target ? next : setExtraSurface(next, index, fitting.superficie),
+      blocked: null,
+    };
+  }
+  const stuck = options.find((option) => option.superficie === target) ?? options[0];
+  if (!stuck?.blocker) return { scene: next, blocked: null };
+  return { scene: null, blocked: extraBlockedReason(stuck.superficie, stuck.blocker) };
+}
+
+/** Troca a variante do extra `index` onde ela cabe (`extraVariantFit`); não cabendo, recusa com o motivo. */
+export function setExtraVariantWhereItFits(
+  scene: Scene,
+  index: number,
+  variante: string,
+  manifest: ModelManifest | null,
+): Scene {
+  const fit = extraVariantFit(scene, index, variante, manifest);
+  if (fit.scene === null) throw new SceneEditError(fit.blocked);
+  return fit.scene;
+}
+
+/** Leva o extra `index` da cena para a `superficie`, se ele cabe lá; senão recusa com o motivo. */
 export function moveExtraWhereItFits(
   scene: Scene,
-  product: ExtraProduct,
-  lookup: ProductLookup,
+  index: number,
   manifest: ModelManifest | null,
   superficie: SceneSurface,
 ): Scene {
-  const option = extraPlaceOptions(scene, product, lookup, manifest).find((entry) => entry.superficie === superficie);
+  const option = extraPlaceOptions(scene, index, manifest).find((entry) => entry.superficie === superficie);
   if (option && option.blocker !== null) {
     throw new SceneEditError(extraBlockedReason(superficie, option.blocker));
   }
-  return setExtraSurface(scene, product.id, product.categoria, superficie, product.modelo_3d_id);
-}
-
-function toProduct(product: ExtraProduct): PublicProduct {
-  return { nome: product.id, marca: "", specs: {}, ...product };
+  return setExtraSurface(scene, index, superficie);
 }

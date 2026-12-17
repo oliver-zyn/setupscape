@@ -82,8 +82,8 @@ export type DeskmatPattern = (typeof DESKMAT_PATTERNS)[number];
 
 /**
  * Superfície gravada num extra (`superficie`), na ordem em que o marcador
- * "Adicionar extra" as visita. Sem o campo, vale a padrão da categoria
- * (`EXTRA_PLACEMENTS` de `edit.ts`). A prateleira só existe na versão 3.
+ * "Adicionar extra" as visita. Sem o campo, vale a padrão do extra
+ * (`extraRule` de `edit.ts`).
  */
 export const SCENE_SURFACES = ["mesa", "prateleira", "chao", "parede"] as const;
 
@@ -108,9 +108,6 @@ export type PcDeskPosition = Exclude<PcPosition, "chao">;
 export const DRAWER_SIDES = ["esquerda", "direita"] as const;
 
 export type DrawerSide = (typeof DRAWER_SIDES)[number];
-
-/** Ids de armazenamento no `config` do PC. */
-export const PC_MAX_STORAGE_DRIVES = 4;
 
 interface SlotGroup {
   id: string;

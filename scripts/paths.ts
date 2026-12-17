@@ -7,7 +7,3 @@ import { fileURLToPath } from "node:url";
  */
 export const PROJECT_ROOT = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "..");
 
-/** Onde `npm run fetch:opendb` deixa a base baixada, dentro de `root`. */
-export function opendbDir(root: string): string {
-  return path.join(root, ".data", "opendb");
-}

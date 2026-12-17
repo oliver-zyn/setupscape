@@ -1,6 +1,6 @@
 /**
  * Inteiro dentro de [min, max]; `undefined` ou valor não finito viram `fallback`.
- * Regra comum da paginação do catálogo e da lista de setups.
+ * Regra da paginação da lista de setups.
  */
 export function clampInteger(
   value: number | undefined,

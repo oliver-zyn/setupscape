@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
-import type { PublicProduct } from "@/lib/catalog/api";
 import { parseModelManifest } from "@/lib/models/manifest";
 import {
   DESK_ANCHORS,
@@ -62,22 +61,6 @@ const view: CameraView = {
   minHorizontalFov: 60,
 };
 
-/** Peças em caixa (sem manifesto), só para mover os marcadores. */
-const MARKER_PRODUCTS = new Map(
-  (
-    [
-      ["gabinete", "pc_case", {}],
-      ["monitor-27", "monitor", {}],
-      ["monitor-32", "monitor", { escala: { x: 1.19, y: 1.19 } }],
-      ["luminaria", "lamp", {}],
-      ["planta", "plant", {}],
-    ] as const
-  ).map(([id, categoria, params_3d]): [string, PublicProduct] => [
-    id,
-    { id, categoria, nome: id, marca: "Marca", specs: {}, modelo_3d_id: null, params_3d },
-  ]),
-);
-
 /**
  * O marcador dos extras passa por mesa (atrás e na frente), chão e parede; o
  * do monitor sobe com um de 32"; o do PC sobe acima do gabinete na mesa e
@@ -86,19 +69,20 @@ const MARKER_PRODUCTS = new Map(
 const MARKER_SCENES: SceneItem[][] = [
   [],
   [
-    { slot: "pc", produto_id: "gabinete", config: {} },
-    { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" },
-    { slot: "extra", produto_id: "luminaria" },
+    { slot: "pc", tamanho: "medio" },
+    { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
+    { slot: "extra", tipo: "luminaria" },
   ],
   [
-    { slot: "pc", produto_id: "gabinete", config: {} },
-    { slot: "monitor", produto_id: "monitor-32", orientacao: "paisagem" },
-    { slot: "extra", produto_id: "luminaria" },
-    { slot: "extra", produto_id: "planta" },
+    { slot: "pc", tamanho: "medio" },
+    { slot: "monitor", formato: "plano", tamanho: 32, orientacao: "paisagem" },
+    { slot: "extra", tipo: "luminaria" },
+    { slot: "extra", tipo: "planta" },
   ],
   [
-    { slot: "pc", produto_id: "gabinete", config: {} },
-    { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-27", orientacao: "paisagem" },
+    { slot: "pc", tamanho: "medio" },
+    { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
+    { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
   ],
 ];
 
@@ -437,7 +421,7 @@ describe("CAMERA_VIEWS", () => {
       DESK_ANCHORS.desk_120.extraFront.position,
     ];
     const layouts: MarkerLayout[] = MARKER_SCENES.map((itens) =>
-      assembleScene({ ...createEmptyScene(), itens }, (id) => MARKER_PRODUCTS.get(id), null),
+      assembleScene({ ...createEmptyScene(), itens }, null),
     );
     const labelPoints: Vec3[] = layouts.flatMap((layout) =>
       buildSlotMarkers(layout).map((marker) => marker.labelPosition),
@@ -668,7 +652,7 @@ describe("vista por mesa (cameraViewFor)", () => {
       anchors.cadeira, anchors.extraFront, ...Object.values(anchors.extras),
     ].map((anchor) => anchor.position);
     const labels = MARKER_SCENES.flatMap((itens) =>
-      buildSlotMarkers(assembleScene(sceneOn(desk, itens), (id) => MARKER_PRODUCTS.get(id), null)).map(
+      buildSlotMarkers(assembleScene(sceneOn(desk, itens), null)).map(
         (marker) => marker.labelPosition,
       ),
     );
@@ -696,13 +680,9 @@ describe("vista por mesa (cameraViewFor)", () => {
    * dos marcadores: o encosto com a largura dos braços, maior que o real.
    */
   function hiddenLampBase(desk: DeskModelId, cameraView: CameraView): string[] {
-    const lamp = product("luminaria-real", "lamp", "lamp_desk");
-    const chairs = [product("cadeira-gamer", "chair", "chair_gaming"), product("cadeira-ergo", "chair", "chair_ergonomic")];
-    return chairs.flatMap((chair) => {
-      const lookup = (id: string) => [lamp, chair].find((item) => item.id === id);
+    return (["gamer", "ergonomica"] as const).flatMap((tipo) => {
       const assembled = assembleScene(
-        sceneOn(desk, [{ slot: "cadeira", produto_id: chair.id }, { slot: "extra", produto_id: lamp.id }]),
-        lookup,
+        sceneOn(desk, [{ slot: "cadeira", tipo }, { slot: "extra", tipo: "luminaria" }]),
         REAL_MANIFEST,
       );
       const drawnLamp = assembled.items.find((item) => item.slot === "extra");
@@ -716,14 +696,10 @@ describe("vista por mesa (cameraViewFor)", () => {
       const boxes = itemBoxes(drawnChair);
       return base.flatMap((point, index) =>
         boxes.some((box) => blocks(cameraView.position, point, box))
-          ? [`${chair.id} ${index === 0 ? "centro" : `canto ${index}`}`]
+          ? [`cadeira ${tipo} ${index === 0 ? "centro" : `canto ${index}`}`]
           : [],
       );
     });
-  }
-
-  function product(id: string, categoria: PublicProduct["categoria"], modelo_3d_id: string): PublicProduct {
-    return { id, categoria, nome: id, marca: "Marca", specs: {}, modelo_3d_id, params_3d: {} };
   }
 
   it.each(SAME_AS_BEFORE)("%s usa as duas vistas de sempre (os mesmos objetos)", (desk) => {
@@ -801,7 +777,7 @@ describe("vista por mesa (cameraViewFor)", () => {
   it("L: na 3/4 própria, o centro da base aparece e no máximo dois cantos ficam atrás da cadeira", () => {
     const hidden = hiddenLampBase("desk_l", cameraViewFor("tres_quartos", "desk_l"));
     expect(hidden.filter((point) => point.endsWith("centro"))).toEqual([]);
-    for (const chair of ["cadeira-gamer", "cadeira-ergo"]) {
+    for (const chair of ["cadeira gamer ", "cadeira ergonomica "]) {
       expect(hidden.filter((point) => point.startsWith(chair)).length, chair).toBeLessThanOrEqual(2);
     }
   });

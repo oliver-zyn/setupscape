@@ -142,7 +142,7 @@ describe("loadConfirmPageData", () => {
 describe("loadConfirmPageData: guardar o setup do retorno (T57)", () => {
   const SCENE = {
     ...createEmptyScene(),
-    itens: [{ slot: "monitor" as const, produto_id: "monitor-a", orientacao: "paisagem" as const }],
+    itens: [{ slot: "monitor" as const, formato: "plano" as const, tamanho: 27, orientacao: "paisagem" as const }],
   };
   /** Chave do pedido de login deste navegador (o cookie que o pedido grava). */
   const BROWSER_KEY = generateToken();

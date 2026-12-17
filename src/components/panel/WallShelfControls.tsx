@@ -4,12 +4,12 @@ import { useId, useMemo } from "react";
 import {
   DEFAULT_ROOM_LIGHT_COLOR,
   ITEM_SWATCHES,
-  originalItemColor,
   ROOM_LIGHT_SWATCHES,
 } from "@/lib/panel/colors";
 import { wallShelfFit } from "@/lib/scene/assembly";
 import { HEX_PANEL_FOLLOWS_ROOM } from "@/lib/scene/schema";
-import { WALL_SHELF_PRODUCT_ID, type HexPanelBlocker, type WallShelfBlocker } from "@/lib/scene/wall-shelf";
+import { fixedPieceColor } from "@/lib/pieces/resolve";
+import type { HexPanelBlocker, WallShelfBlocker } from "@/lib/scene/wall-shelf";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 import { ColorPicker } from "./ColorPicker";
 import { ToggleChoice } from "./LedStripControls";
@@ -51,7 +51,6 @@ export function WallShelfControls() {
   const panelReasonId = useId();
   const shelf = useSceneStore((state) => state.scene.prateleira);
   const roomColor = useSceneStore((state) => state.scene.ambiente?.cor);
-  const shelfProduct = useSceneStore((state) => state.products.get(WALL_SHELF_PRODUCT_ID));
   const setWallShelf = useSceneStore((state) => state.setWallShelf);
   const setShelfColor = useSceneStore((state) => state.setWallShelfColor);
   const resetShelfColor = useSceneStore((state) => state.resetWallShelfColor);
@@ -87,7 +86,7 @@ export function WallShelfControls() {
         <ColorPicker
           legend="Cor da prateleira"
           value={shelf.cor ?? null}
-          original={originalItemColor(shelfProduct)}
+          original={fixedPieceColor("wall_shelf")}
           swatches={ITEM_SWATCHES}
           onChange={setShelfColor}
           onReset={resetShelfColor}
@@ -130,9 +129,8 @@ export function WallShelfControls() {
 /** Onde a prateleira e o painel caberiam na cena, com as peças do cache do store e o manifesto da cena. */
 function useWallShelfFit() {
   const scene = useSceneStore((state) => state.scene);
-  const products = useSceneStore((state) => state.products);
   const manifest = useModelManifest();
-  return useMemo(() => wallShelfFit(scene, (id) => products.get(id), manifest), [scene, products, manifest]);
+  return useMemo(() => wallShelfFit(scene, manifest), [scene, manifest]);
 }
 
 function hiddenNotice(

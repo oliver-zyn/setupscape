@@ -1,16 +1,12 @@
 // Só servidor: ponto único onde rotas e server actions pegam a persistência.
 // Nunca importe de um componente cliente.
 import "server-only";
-import path from "node:path";
 import { createDevMailSender } from "../auth/dev-mail-sender";
 import { createFileLoginTokenRepository } from "../auth/file-login-token-repository";
 import { createFileSessionRepository } from "../auth/file-session-repository";
 import { createFileUserRepository } from "../auth/file-user-repository";
 import type { MailSender } from "../auth/mail";
 import type { LoginTokenRepository, SessionRepository, UserRepository } from "../auth/repository";
-import { createFileCatalogRepository } from "../catalog/file-repository";
-import { CATALOG_DIR } from "../catalog/files";
-import type { CatalogRepository } from "../catalog/repository";
 import { createFileSetupImageStore } from "../setups/file-image-store";
 import { createFileSetupRepository } from "../setups/file-repository";
 import type { SetupRepository } from "../setups/repository";
@@ -18,7 +14,6 @@ import type { SetupImageStore } from "../setups/setup-image";
 import { resolveDataDir } from "./data-dir";
 
 interface Adapters {
-  catalog?: CatalogRepository;
   setups?: SetupRepository;
   setupImages?: SetupImageStore;
   mail?: MailSender;
@@ -43,16 +38,6 @@ function projectRoot(): string {
 
 function dataDir(): string {
   return resolveDataDir(process.env.DATA_DIR, projectRoot());
-}
-
-/** Catálogo lido de data/catalog. Quando houver Postgres, escolher o adaptador aqui. */
-export function getCatalogRepository(): CatalogRepository {
-  const cache = adapters();
-  // O build não segue este caminho (senão rastrearia o projeto inteiro): os
-  // arquivos do catálogo entram por `outputFileTracingIncludes` no next.config.ts.
-  const dir = path.join(/* turbopackIgnore: true */ projectRoot(), CATALOG_DIR);
-  cache.catalog ??= createFileCatalogRepository({ dir });
-  return cache.catalog;
 }
 
 /**

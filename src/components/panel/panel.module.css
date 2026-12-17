@@ -50,15 +50,7 @@
   line-height: var(--leading-ui);
 }
 
-/* Nome oficial do catálogo, com o código do fabricante, embaixo do nome curto. */
-.officialName {
-  color: var(--color-text-muted);
-  font-size: var(--text-meta);
-  line-height: var(--leading-ui);
-  overflow-wrap: anywhere;
-}
-
-/* Specs curtos lado a lado, sem caixa, separados por ponto; as medidas na mono. */
+/* Características lado a lado, sem caixa, separadas por ponto; as medidas na mono. */
 .specs {
   display: flex;
   flex-wrap: wrap;
@@ -78,12 +70,12 @@
   font-stretch: var(--stretch-condensed);
 }
 
-/* O ponto entre dois specs: só visual (o leitor de tela lê a lista). */
+/* O ponto entre duas características: só visual (o leitor de tela lê a lista). */
 .separator {
   margin-inline-end: var(--space-xs);
 }
 
-/* O que a peça é na lista (Luminária, Unidade 1), acima do nome. */
+/* O que a peça é na lista (Luminária, Planta), acima do nome. */
 .tag {
   color: var(--color-text-muted);
   font-size: var(--text-meta);

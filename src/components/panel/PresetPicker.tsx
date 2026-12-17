@@ -3,7 +3,7 @@
 import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { closeDialog, dialogKeyAction, isBackdropClick, openDialog } from "@/components/auth/login-dialog";
 import { Button } from "@/components/ui/Button";
-import type { ResolvedPreset } from "@/lib/presets/schema";
+import type { EditorPreset } from "@/lib/presets/schema";
 import { SceneEditError } from "@/lib/scene/edit";
 import { applyPreset } from "@/store/apply-preset";
 import { useSceneStoreApi } from "@/store/SceneStoreProvider";
@@ -14,7 +14,7 @@ import styles from "./PresetPicker.module.css";
 const FOCUSABLE = "button:not([disabled])";
 
 interface PresetPickerProps {
-  presets: readonly ResolvedPreset[];
+  presets: readonly EditorPreset[];
   /** Depois de aplicar: quem usa anuncia `message` e leva o foco ao painel. */
   onApplied(message: string): void;
 }
@@ -48,7 +48,7 @@ export function PresetPicker({ presets, onApplied }: PresetPickerProps) {
     if (dialogRef.current) closeDialog(dialogRef.current, triggerRef.current);
   }
 
-  function choose(preset: ResolvedPreset) {
+  function choose(preset: EditorPreset) {
     try {
       applying.current = true;
       dialogRef.current?.close();
@@ -137,7 +137,7 @@ export function PresetPicker({ presets, onApplied }: PresetPickerProps) {
   );
 }
 
-function PresetOption({ preset, onChoose }: { preset: ResolvedPreset; onChoose(): void }) {
+function PresetOption({ preset, onChoose }: { preset: EditorPreset; onChoose(): void }) {
   const nameId = useId();
   const descriptionId = useId();
   return (

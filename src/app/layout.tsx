@@ -56,7 +56,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${archivo.variable} ${martianMono.variable}`}
       data-theme={theme ?? undefined}
     >
-      {/* Cabeçalho e rodapé ficam em cada tela: no editor, por cima do palco. */}
+      {/* O cabeçalho fica em cada tela: no editor, por cima do palco. */}
       <body>{children}</body>
     </html>
   );

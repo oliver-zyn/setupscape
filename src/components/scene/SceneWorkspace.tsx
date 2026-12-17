@@ -5,7 +5,7 @@ import { PresetsContext } from "@/components/panel/presets-context";
 import { ShareCardProvider } from "@/components/share/ShareCardProvider";
 import { EditorShell } from "@/components/shell/EditorShell";
 import type { ModelManifest } from "@/lib/models/manifest";
-import type { ResolvedPreset } from "@/lib/presets/schema";
+import type { EditorPreset } from "@/lib/presets/schema";
 import type { Scene } from "@/lib/scene/schema";
 import type { BaseScene } from "@/lib/setups/shared-setup";
 import type { PanelsState } from "@/lib/ui/panels";
@@ -24,8 +24,8 @@ interface SceneWorkspaceProps {
   baseStatus: BaseScene["status"];
   /** Entrar ou a conta, renderizada no servidor. */
   account: ReactNode;
-  /** Os modelos de "Começar de um modelo", resolvidos com o catálogo. */
-  presets: readonly ResolvedPreset[];
+  /** Os modelos de "Começar de um modelo" (data/presets). */
+  presets: readonly EditorPreset[];
 }
 
 /**

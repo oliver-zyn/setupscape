@@ -73,8 +73,8 @@ let dir: string;
 const SCENE = {
   ...createEmptyScene(),
   itens: [
-    { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-    { slot: "cadeira", produto_id: "cadeira-a", cor: "#FF0000" },
+    { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" }, { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
+    { slot: "cadeira", tipo: "gamer", cor: "#FF0000" },
   ],
 };
 
@@ -143,8 +143,8 @@ describe("saveSetupAction sem sessão", () => {
     const slug = await saveAndGetSlug();
     const setup = await getSetupRepository().getBySlug(slug);
     expect(setup?.cena.itens).toEqual([
-      { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" }, { slot: "monitor", produto_id: "monitor-a", orientacao: "paisagem" },
-      { slot: "cadeira", produto_id: "cadeira-a", cor: "#ff0000" },
+      { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" }, { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
+      { slot: "cadeira", tipo: "gamer", cor: "#ff0000" },
     ]);
     const expires = Date.parse(setup?.expira_em ?? "");
     expect(expires - before).toBeGreaterThanOrEqual(ANONYMOUS_SETUP_TTL_MS - 5_000);
@@ -320,8 +320,8 @@ describe("saveSetupAction recusa", () => {
   it.each([
     ["JSON quebrado", "{"],
     ["texto vazio", ""],
-    ["fora do schema", JSON.stringify({ ...SCENE, versao: 4 })],
-    ["slot desconhecido", JSON.stringify({ ...SCENE, itens: [{ slot: "teto", produto_id: "a" }] })],
+    ["versão antiga (3)", JSON.stringify({ ...SCENE, versao: 3 })],
+    ["slot desconhecido", JSON.stringify({ ...SCENE, itens: [{ slot: "teto" }] })],
     ["chave a mais", JSON.stringify({ ...SCENE, dono_id: "outro" })],
   ])("%s: invalid, sem salvar", async (_, raw) => {
     await expectRefused(sceneForm(raw), "invalid");
@@ -586,8 +586,8 @@ describe("saveSetupAction: entrada inválida nunca derruba a action", () => {
     ["sem versao", { quarto: SCENE.quarto, mesa: SCENE.mesa, itens: SCENE.itens }],
     ["sem quarto", { versao: SCENE.versao, mesa: SCENE.mesa, itens: SCENE.itens }],
     ["sem itens", { versao: SCENE.versao, quarto: SCENE.quarto, mesa: SCENE.mesa }],
-    ["item sem produto_id", { ...SCENE, itens: [{ slot: "monitor" }] }],
-    ["item sem slot", { ...SCENE, itens: [{ produto_id: "monitor-a" }] }],
+    ["monitor sem formato", { ...SCENE, itens: [{ slot: "monitor", tamanho: 27 }] }],
+    ["item sem slot", { ...SCENE, itens: [{ formato: "plano", tamanho: 27 }] }],
   ])("campo ausente (%s): invalid", async (_, scene) => {
     expect(await statusOf(JSON.stringify(scene))).toEqual({ state: { status: "invalid" } });
   });
@@ -595,10 +595,10 @@ describe("saveSetupAction: entrada inválida nunca derruba a action", () => {
   it.each([
     ["versao em texto", { ...SCENE, versao: "1" }],
     ["itens como objeto", { ...SCENE, itens: { 0: SCENE.itens[0] } }],
-    ["quantidade 3", { ...SCENE, itens: [{ slot: "monitor", produto_id: "m", quantidade: 3 }] }],
-    ["quantidade em texto", { ...SCENE, itens: [{ slot: "monitor", produto_id: "m", quantidade: "2" }] }],
-    ["produto_id numérico", { ...SCENE, itens: [{ slot: "mouse", produto_id: 42 }] }],
-    ["produto_id com maiúsculas", { ...SCENE, itens: [{ slot: "mouse", produto_id: "Mouse-A" }] }],
+    ["polegadas fora do formato", { ...SCENE, itens: [{ slot: "monitor", formato: "plano", tamanho: 34 }] }],
+    ["polegadas em texto", { ...SCENE, itens: [{ slot: "monitor", formato: "plano", tamanho: "27" }] }],
+    ["peça do catálogo antigo", { ...SCENE, itens: [{ slot: "mouse", produto_id: "mouse-a" }] }],
+    ["formato de teclado desconhecido", { ...SCENE, itens: [{ slot: "teclado", formato: "40" }] }],
     ["cor por nome", { ...SCENE, mesa: { ...SCENE.mesa, cor: "red" } }],
     ["quarto nulo", { ...SCENE, quarto: null }],
     ["três monitores", { ...SCENE, itens: [SCENE.itens[0], SCENE.itens[0], SCENE.itens[0]] }],
@@ -612,37 +612,6 @@ describe("saveSetupAction: entrada inválida nunca derruba a action", () => {
     expect(await settle(saveSetupAction(INITIAL_SAVE_SETUP_STATE, sceneForm("{}")))).toEqual({
       state: { status: "invalid" },
     });
-  });
-});
-
-describe("saveSetupAction: peça que o catálogo não tem", () => {
-  // Decisão do código: salvar não consulta o catálogo. A cena guarda só
-  // referências (o formato do id é validado pelo schema); a página pública
-  // deixa a peça de fora e avisa quantas ficaram de fora.
-  it("salva a referência como veio; /s/<slug> separa o id em missingProductIds", async () => {
-    const { getCatalogRepository } = await import("@/lib/server/repositories");
-    const { loadSharedSetup } = await import("@/lib/setups/shared-setup");
-    const catalog = getCatalogRepository();
-    const [monitor] = (await catalog.search({ categoria: "monitor", limite: 1 })).produtos;
-    if (!monitor) throw new Error("o catálogo precisa ter pelo menos um monitor");
-
-    const scene = {
-      ...createEmptyScene(),
-      itens: [
-        { slot: "monitor", produto_id: monitor.id },
-        { slot: "mouse", produto_id: "mouse-que-nunca-existiu" },
-      ],
-    };
-    const slug = await saveAndGetSlug(JSON.stringify(scene));
-    const stored = await getSetupRepository().getBySlug(slug);
-    expect(stored?.cena.itens.map((item) => item.produto_id)).toEqual([
-      monitor.id,
-      "mouse-que-nunca-existiu",
-    ]);
-
-    const data = await loadSharedSetup(slug, { setups: getSetupRepository(), catalog });
-    expect(data?.products.map((product) => product.id)).toEqual([monitor.id]);
-    expect(data?.missingProductIds).toEqual(["mouse-que-nunca-existiu"]);
   });
 });
 

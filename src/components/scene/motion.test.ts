@@ -63,7 +63,7 @@ describe("shouldAnimateSceneChange", () => {
     }
   });
 
-  it("não anima peça que só chegou do catálogo (montagem inicial, setup salvo, link)", () => {
+  it("não anima peça que chegou sem uma edição (montagem inicial, setup salvo, link)", () => {
     for (const quality of levels) {
       expect(shouldAnimateSceneChange({ sceneChanged: false, reducedMotion: false, quality })).toBe(
         false,

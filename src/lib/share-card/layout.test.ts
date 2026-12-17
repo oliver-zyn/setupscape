@@ -20,14 +20,14 @@ const measure: MeasureText = (text, font) => {
 };
 
 const SHORT_PARTS: CardPart[] = [
-  { label: "Placa de vídeo", group: "pc", name: "GeForce RTX 4070" },
-  { label: "Processador", group: "pc", name: "Ryzen 7 7800X3D" },
-  { label: "Monitor", group: "monitor", name: "2× LG 27GP850-B" },
-  { label: "Teclado", group: "perifericos", name: "Keychron Q1" },
-  { label: "Cadeira", group: "cadeira", name: "Secretlab Titan" },
+  { label: "Gabinete", group: "pc", name: "Mini torre preta" },
+  { label: "Placa de vídeo", group: "pc", name: "3 ventoinhas" },
+  { label: "Monitor", group: "monitor", name: "2× Plano de 27 pol." },
+  { label: "Teclado", group: "perifericos", name: "TKL preto" },
+  { label: "Cadeira", group: "cadeira", name: "Gamer preta" },
 ];
 
-const LONG_NAME = "ASUS ROG Strix GeForce RTX 4090 OC Edition White";
+const LONG_NAME = "Gabinete torre média preto com frente de vidro e RGB";
 const ABSURD_NAME = `${"Palavra ".repeat(40)}fim`;
 const LINK = "setupscape.app/s/Ab3dE9xYz1";
 const FORMATS: CardFormat[] = [SHARE_CARD_FORMATS.story, SHARE_CARD_FORMATS.feed, OG_CARD_FORMAT];
