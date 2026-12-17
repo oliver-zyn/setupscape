@@ -3,6 +3,7 @@ import { BASE_MONITOR_MODEL, MONITOR_MODELS, type MonitorModelId } from "@/lib/m
 import type { ModelParams } from "@/lib/models/params";
 import type { ItemOf, SceneGpu } from "@/lib/scene/schema";
 import type { CategoryId } from "./categories";
+import { gpuModelOf } from "./interior";
 import {
   CASE_DEFAULT_COLOR,
   caseHasFans,
@@ -17,7 +18,6 @@ import {
   EXTRA_TYPE_INFO,
   extraVariantOf,
   GPU_DEFAULT_COLOR,
-  GPU_MODELS,
   KEYBOARD_DEFAULT_COLOR,
   MONITOR_DEFAULT_COLOR,
   MONITOR_FORMAT_MODELS,
@@ -104,9 +104,9 @@ export function casePiece(item: ItemOf<"pc">): Piece {
   return piece("pc_case", modelId, item.cor ?? CASE_DEFAULT_COLOR, undefined, partes);
 }
 
-/** A placa de vídeo pelas ventoinhas (o modelo de 2 ou de 3) e a cor. */
+/** A placa de vídeo pelo tipo (1, 2 ou 3 ventoinhas, ou a de turbina) e a cor. */
 export function gpuPiece(gpu: SceneGpu): Piece {
-  return piece("gpu", GPU_MODELS[gpu.ventoinhas], gpu.cor ?? GPU_DEFAULT_COLOR);
+  return piece("gpu", gpuModelOf(gpu), gpu.cor ?? GPU_DEFAULT_COLOR);
 }
 
 /** O monitor: o modelo do formato, escalado das polegadas nominais dele para as da cena. */
