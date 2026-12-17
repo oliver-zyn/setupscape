@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useId,
   useMemo,
   useRef,
@@ -9,13 +10,14 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "@/components/scene/camera-views";
 import { useMediaQuery } from "@/components/scene/marker-hooks";
-import { useLightingPreference, useQualityMotion } from "@/components/scene/useViewPreferences";
+import { useCameraHintShown, useLightingPreference, useQualityMotion } from "@/components/scene/useViewPreferences";
 import { SharedSetupScene, type SharedSetupSceneData } from "@/components/share/SharedSetupScene";
+import { CameraHint } from "@/components/shell/CameraHint";
 import { HeaderSceneControls } from "@/components/shell/HeaderSceneControls";
 import { LightingSetting, ViewSetting } from "@/components/shell/SceneSettings";
 import { PanelsToggle } from "@/components/shell/PanelsToggle";
+import { useCameraChoice } from "@/components/shell/useCameraChoice";
 import { useChromeSizes, type ChromeElements } from "@/components/shell/useChromeSizes";
 import { useShellShortcuts } from "@/components/shell/useShellShortcuts";
 import { HeaderBar } from "@/components/ui/HeaderBar";
@@ -25,6 +27,7 @@ import { sceneLighting } from "@/lib/scene/scene-light";
 import { MEDIA } from "@/lib/ui/breakpoints";
 import { readMotionTiming, type MotionTiming } from "@/lib/ui/motion-tokens";
 import { stageInsets, type StageFrame } from "@/lib/ui/stage-insets";
+import { useViewStore } from "@/store/view-store";
 import { headingSize } from "./heading-size";
 import styles from "./SetupPageShell.module.css";
 
@@ -63,6 +66,8 @@ interface SetupPageShellProps {
  * A luz abre na do setup (`luz`), ou na preferência de quem olha se o setup
  * não diz. `V` e `L` alternam vista e luz em qualquer estado. A câmera
  * recentra o setup no espaço livre, medido do DOM, no mesmo passo do painel.
+ * Arrastar na cena gira e a roda ou a pinça aproximam (a página não rola):
+ * depois disso nenhuma vista fica marcada, e escolher uma volta para ela.
  */
 export function SetupPageShell({
   account,
@@ -77,7 +82,15 @@ export function SetupPageShell({
   // O painel começa à mostra e a escolha vale só nesta visita.
   const [panelsOpen, setPanelsOpen] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [view, setView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
+  const camera = useCameraChoice();
+  const { markMoved } = camera;
+  const hintShown = useCameraHintShown();
+  const markHintSeen = useViewStore((state) => state.markCameraHintSeen);
+  /** A pessoa girou ou aproximou: a dica some e nenhuma vista fica marcada. */
+  const handleCameraMove = useCallback(() => {
+    markHintSeen();
+    markMoved();
+  }, [markHintSeen, markMoved]);
   // Abre na luz do setup (ou na preferência, se o setup não diz); trocar vale só nesta visita.
   const preference = useLightingPreference();
   const [chosenLighting, setLighting] = useState<LightingMode | null>(null);
@@ -144,8 +157,9 @@ export function SetupPageShell({
 
   const announcement = useShellShortcuts({
     onBackslash: toggle,
-    view,
-    onViewChange: setView,
+    view: camera.view,
+    viewMoved: camera.selected === null,
+    onViewChange: camera.choose,
     lighting,
     onLightingChange: setLighting,
   });
@@ -172,8 +186,8 @@ export function SetupPageShell({
         }
       >
         <HeaderSceneControls
-          view={view}
-          onViewChange={setView}
+          view={camera.selected}
+          onViewChange={camera.choose}
           lighting={lighting}
           onLightingChange={setLighting}
         />
@@ -193,7 +207,16 @@ export function SetupPageShell({
             <div className={styles.actions}>{actions}</div>
           </div>
         </div>
-        <SharedSetupScene {...scene} view={view} frame={frame} framed={framed} lighting={lighting} />
+        <SharedSetupScene
+          {...scene}
+          view={camera.view}
+          viewRequest={camera.request}
+          onCameraMove={handleCameraMove}
+          frame={frame}
+          framed={framed}
+          lighting={lighting}
+        />
+        {hintShown && <CameraHint className={styles.hint} />}
         <aside
           ref={panelRef}
           id={panelId}
@@ -223,7 +246,7 @@ export function SetupPageShell({
             <div className={styles.panelBody}>{panel}</div>
             {/* No computador, vista e luz moram no cabeçalho; no celular, aqui. */}
             <div className={`${styles.settings} ${styles.drawerSettings}`}>
-              <ViewSetting legendClassName={styles.label} value={view} onChange={setView} />
+              <ViewSetting legendClassName={styles.label} value={camera.selected} onChange={camera.choose} />
               <LightingSetting legendClassName={styles.label} value={lighting} onChange={setLighting} />
             </div>
           </div>

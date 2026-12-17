@@ -14,8 +14,11 @@ export const INSIDE_VIEW = "dentro";
 export type CameraBarView = CameraViewId | typeof INSIDE_VIEW;
 
 interface CameraBarProps {
-  /** A vista de agora: Frente, 3/4 ou, no interior do PC, Por dentro. */
-  view: CameraBarView;
+  /**
+   * A vista de agora: Frente, 3/4 ou, no interior do PC, Por dentro;
+   * `null` depois que a pessoa gira ou aproxima a câmera (nenhuma marcada).
+   */
+  view: CameraBarView | null;
   onViewChange: (view: CameraBarView) => void;
   /** Sem PC na cena, não há "Por dentro". */
   canGoInside: boolean;
@@ -32,7 +35,9 @@ const LIGHTING_ICONS: Readonly<Record<LightingMode, ComponentType>> = {
  * A barra da câmera, sob a doca (no celular, acima da folha): a vista
  * (Frente, 3/4, Por dentro) e a luz (Dia, Noite). Cada grupo é um botão de
  * alternância só: as setas andam dentro dele, Tab passa ao outro. `V` e `L`
- * alternam de qualquer lugar da interface.
+ * alternam de qualquer lugar da interface. Frente e 3/4 são pontos de
+ * partida: depois que a pessoa mexe na câmera, nenhum fica marcado, e
+ * clicar num deles volta para aquela vista.
  */
 export function CameraBar({ view, onViewChange, canGoInside, lighting, onLightingChange }: CameraBarProps) {
   const views: CameraBarView[] = canGoInside ? [...CAMERA_VIEW_IDS, INSIDE_VIEW] : [...CAMERA_VIEW_IDS];
@@ -42,7 +47,7 @@ export function CameraBar({ view, onViewChange, canGoInside, lighting, onLightin
         className={styles.segment}
         aria-label="Vista"
         aria-keyshortcuts={VIEW_SHORTCUT}
-        value={[view]}
+        value={view === null ? [] : [view]}
         onValueChange={(next) => {
           const [chosen] = next as CameraBarView[];
           if (chosen !== undefined) onViewChange(chosen);
