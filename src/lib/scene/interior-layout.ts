@@ -1,4 +1,3 @@
-import { Euler, Vector3 } from "three";
 import type { CaseModelId } from "@/lib/models/case-models";
 import type { NodeAdjust } from "@/lib/models/instance";
 import {
@@ -36,6 +35,7 @@ import {
   type ResolvedInterior,
 } from "@/lib/pieces/interior";
 import type { Vec3 } from "./anchors";
+import { rotateByEuler } from "./euler";
 import type { ItemOf } from "./schema";
 
 /*
@@ -93,10 +93,9 @@ function minus(a: SocketPosition, b: SocketPosition): Vec3 {
   return vec([a[0] - b[0], a[1] - b[1], a[2] - b[2]]);
 }
 
-/** O vetor girado pelo Euler do three.js. */
-function turned(point: SocketPosition, [x, y, z, order]: EulerTuple): Vec3 {
-  const result = new Vector3(...point).applyEuler(new Euler(x, y, z, order));
-  return vec([result.x, result.y, result.z]);
+/** O vetor girado pelo Euler, como no three.js. */
+function turned(point: SocketPosition, euler: EulerTuple): Vec3 {
+  return vec(rotateByEuler(point, euler));
 }
 
 /** O encaixe que a tabela tem que ter: sem ele, a tabela e o contrato divergem. */
