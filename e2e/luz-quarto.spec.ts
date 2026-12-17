@@ -1,35 +1,57 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { addPiece, openPanel, saveSetup, waitForSceneDrawn } from "./helpers";
+import {
+  addPiece,
+  gotoEditor,
+  openGroup,
+  openMoreOptions,
+  optionRadio,
+  saveSetup,
+  switchControl,
+  waitForSceneDrawn,
+} from "./helpers";
 
 /** Uma peça qualquer: o link só é criado com pelo menos uma. */
-const MONITOR = { marker: "Adicionar monitor", card: "Monitor" };
+const MONITOR = { group: "Monitor", add: "Adicionar monitor", piece: "Monitor" } as const;
 
-/** O grupo "Cor da luz do quarto", na seção QUARTO do painel da cena. */
-function roomLightGroup(page: Page): Locator {
-  return page.getByRole("group", { name: "Cor da luz do quarto", exact: true });
+/** O interruptor "Luz colorida" do grupo Quarto. */
+function lightSwitch(card: Locator): Locator {
+  return switchControl(card, "Luz colorida");
 }
 
-function intensitySlider(page: Page): Locator {
-  return page.getByRole("slider", { name: "Intensidade", exact: true });
+/** As cores da luz do quarto (só com a luz colorida ligada). */
+function lightColors(card: Locator): Locator {
+  return card.getByRole("radiogroup", { name: "Cor da luz do quarto", exact: true });
+}
+
+/** A intensidade, em "Mais opções" do quarto (só com a luz colorida ligada). */
+function intensitySlider(card: Locator): Locator {
+  return card.getByRole("slider", { name: "Intensidade da luz do quarto", exact: true });
 }
 
 test.describe("luz colorida do quarto", () => {
-  test("roxo e intensidade pelo teclado, e o link salvo mantém a escolha", async ({ page, context, isMobile }) => {
+  test("liga no roxo, a intensidade pelo teclado, e o link salvo mantém a escolha", async ({
+    page,
+    context,
+    isMobile,
+  }) => {
     test.skip(isMobile, "o celular tem o caso próprio abaixo");
     test.setTimeout(240_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
     await addPiece(page, MONITOR);
-    await openPanel(page, "Cena");
 
-    const group = roomLightGroup(page);
-    await expect(group.getByRole("button", { name: "Sem luz colorida" })).toHaveAttribute("aria-pressed", "true");
-    await expect(intensitySlider(page)).toHaveCount(0);
+    const card = await openGroup(page, "Quarto");
+    await expect(lightSwitch(card)).not.toBeChecked();
+    await expect(lightColors(card)).toHaveCount(0);
+    await openMoreOptions(card);
+    await expect(intensitySlider(card)).toHaveCount(0);
 
-    await group.getByRole("button", { name: "Roxo", exact: true }).click();
-    await expect(group.getByRole("button", { name: "Roxo", exact: true })).toHaveAttribute("aria-pressed", "true");
-    const slider = intensitySlider(page);
+    // Ligada, a luz começa no roxo, a 70%.
+    await lightSwitch(card).click();
+    await expect(lightSwitch(card)).toBeChecked();
+    await expect(lightColors(card).getByRole("radio", { name: "Roxo", exact: true })).toBeChecked();
+    const slider = intensitySlider(card);
     await expect(slider).toHaveAttribute("aria-valuetext", "70%");
 
     // Pelo teclado: duas setas para a direita, de 5 em 5.
@@ -43,40 +65,46 @@ test.describe("luz colorida do quarto", () => {
     await saveSetup(page);
     await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
 
-    // O link numa aba nova: a cena abre e, em "Montar o meu", o painel mostra o roxo a 80%.
+    // O link numa aba nova: a cena abre e, em "Montar o meu", o grupo Quarto mostra o roxo a 80%.
     const viewer = await context.newPage();
     await viewer.goto(page.url());
     await waitForSceneDrawn(viewer);
     await viewer.getByRole("link", { name: "Montar o meu" }).click();
     await viewer.waitForURL(/\/\?base=/);
     await waitForSceneDrawn(viewer);
-    await openPanel(viewer, "Cena");
-    await expect(roomLightGroup(viewer).getByRole("button", { name: "Roxo", exact: true })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await expect(intensitySlider(viewer)).toHaveValue("80");
+    const copy = await openGroup(viewer, "Quarto");
+    await expect(lightSwitch(copy)).toBeChecked();
+    await expect(optionRadio(copy, "Cor da luz do quarto", "Roxo")).toBeChecked();
+    await openMoreOptions(copy);
+    await expect(intensitySlider(copy)).toHaveValue("80");
     await viewer.close();
   });
 
-  test("no celular, a cor da luz do quarto fica na gaveta da cena", async ({ page, isMobile }) => {
+  test("no celular, a luz do quarto fica na folha do grupo Quarto", async ({ page, isMobile }) => {
     test.skip(!isMobile, "caso do celular (390 px)");
     test.setTimeout(120_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
-    await openPanel(page, "Cena");
+    const card = await openGroup(page, "Quarto");
 
-    const roxo = roomLightGroup(page).getByRole("button", { name: "Roxo", exact: true });
+    const light = lightSwitch(card);
+    await light.scrollIntoViewIfNeeded();
+    await light.tap();
+    await expect(light).toBeChecked();
+    const roxo = lightColors(card).getByRole("radio", { name: "Roxo", exact: true });
     await roxo.scrollIntoViewIfNeeded();
-    await roxo.tap();
-    await expect(roxo).toHaveAttribute("aria-pressed", "true");
-    const slider = intensitySlider(page);
+    await expect(roxo).toBeChecked();
+    await openMoreOptions(card);
+    const slider = intensitySlider(card);
     await slider.scrollIntoViewIfNeeded();
     await expect(slider).toBeVisible();
     await expect(slider).toHaveAttribute("aria-valuetext", "70%");
 
-    await roomLightGroup(page).getByRole("button", { name: "Sem luz colorida" }).tap();
+    await light.scrollIntoViewIfNeeded();
+    await light.tap();
+    await expect(light).not.toBeChecked();
     await expect(slider).toHaveCount(0);
+    await expect(lightColors(card)).toHaveCount(0);
     await waitForSceneDrawn(page);
   });
 });

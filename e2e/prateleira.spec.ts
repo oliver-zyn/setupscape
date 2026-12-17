@@ -1,24 +1,39 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { addPiece, openPanel, partsList, saveSetup, waitForSceneDrawn } from "./helpers";
+import {
+  addDecoration,
+  addPiece,
+  decorationAdder,
+  gotoEditor,
+  openGroup,
+  openMoreOptions,
+  openRow,
+  optionRadio,
+  partsList,
+  rowButton,
+  saveSetup,
+  switchControl,
+  waitForSceneDrawn,
+} from "./helpers";
 
-const MONITOR = { marker: "Adicionar monitor", card: "Monitor" };
+const MONITOR = { group: "Monitor", add: "Adicionar monitor", piece: "Monitor" } as const;
 
-/** O grupo "Prateleira", na seção QUARTO do painel da cena. */
-function shelfGroup(page: Page): Locator {
-  return page.getByRole("group", { name: "Prateleira", exact: true });
+const NO_SHELF_REASON = "Sem prateleira na cena: ponha a prateleira (em Decoração) para acender a fita dela.";
+
+/** O chip "Na prateleira" das fitas de LED, em "Mais opções" do grupo Quarto. */
+async function shelfStrip(page: Page): Promise<Locator> {
+  const card = await openGroup(page, "Quarto");
+  await openMoreOptions(card);
+  return card.getByRole("group", { name: "Fitas de LED", exact: true }).getByRole("button", { name: "Na prateleira" });
 }
 
-function shelfSwitch(page: Page, name: "Prateleira na parede" | "Painel hexagonal de LED"): Locator {
-  return shelfGroup(page).getByRole("switch", { name, exact: true });
+function panelSwitch(card: Locator): Locator {
+  return switchControl(card, "Painel hexagonal de LED");
 }
 
-function shelfStripSwitch(page: Page): Locator {
-  return page.getByRole("group", { name: "Fitas de LED", exact: true }).getByRole("switch", { name: "Na prateleira" });
-}
-
-function panelColorGroup(page: Page): Locator {
-  return page.getByRole("group", { name: "Cor do painel", exact: true });
+/** "Cor própria do painel": desligado, o painel segue a luz do quarto. */
+function ownPanelColor(card: Locator): Locator {
+  return switchControl(card, "Cor própria do painel");
 }
 
 /** O próximo pedido de um GLB. */
@@ -27,48 +42,57 @@ function modelRequest(page: Page, file: string): Promise<Request> {
 }
 
 test.describe("prateleira e painel hexagonal", () => {
-  test("liga a prateleira, o painel com uma cor e a fita na borda, e o link salvo mantém tudo", async ({
+  test("põe a prateleira, o painel com uma cor e a fita na borda, e o link salvo mantém tudo", async ({
     page,
     context,
     isMobile,
   }) => {
     test.skip(isMobile, "o celular tem o caso próprio abaixo");
     test.setTimeout(240_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
-    await openPanel(page, "Cena");
 
-    // Sem prateleira, a fita da borda dela fica bloqueada, com o motivo; o painel nem aparece.
-    await expect(shelfStripSwitch(page)).toHaveAttribute("aria-disabled", "true");
-    await expect(page.getByText("Sem prateleira na cena: ponha a prateleira para acender a fita na borda dela.")).toBeVisible();
-    await expect(shelfSwitch(page, "Painel hexagonal de LED")).toHaveCount(0);
+    // Sem prateleira, a fita da borda dela fica bloqueada, com o motivo.
+    let strip = await shelfStrip(page);
+    await expect(strip).toHaveAttribute("aria-disabled", "true");
+    await expect(strip).toHaveAccessibleDescription(NO_SHELF_REASON);
+    await expect(page.getByText(NO_SHELF_REASON)).toBeVisible();
 
+    // A prateleira entra pela Decoração; a linha dela abre com a cor e o painel.
+    const decor = await openGroup(page, "Decoração");
+    await expect(rowButton(decor, "Prateleira")).toHaveCount(0);
     const shelfModel = modelRequest(page, "wall_shelf.glb");
-    await shelfSwitch(page, "Prateleira na parede").check();
-    await expect(shelfSwitch(page, "Prateleira na parede")).toBeChecked();
+    await addDecoration(page, "Prateleira");
     await shelfModel;
-    await expect(shelfGroup(page).getByRole("group", { name: "Cor da prateleira" })).toBeVisible();
+    await expect(rowButton(decor, "Prateleira")).toHaveAttribute("aria-expanded", "true");
+    await expect(decor.getByRole("radiogroup", { name: "Cor da prateleira", exact: true })).toBeVisible();
+    // Já na cena, ela sai da lista de pôr.
+    await expect(decorationAdder(decor).getByRole("button", { name: "Prateleira", exact: true })).toHaveCount(0);
 
     const panelModel = modelRequest(page, "hex_panel.glb");
     // Pelo teclado: o foco no interruptor e a barra de espaço.
-    await shelfSwitch(page, "Painel hexagonal de LED").focus();
+    await panelSwitch(decor).focus();
     await page.keyboard.press("Space");
-    await expect(shelfSwitch(page, "Painel hexagonal de LED")).toBeChecked();
+    await expect(panelSwitch(decor)).toBeChecked();
     await panelModel;
-    const colors = panelColorGroup(page);
-    await expect(colors.getByRole("button", { name: "Seguir a luz do quarto" })).toHaveAttribute("aria-pressed", "true");
-    await colors.getByRole("button", { name: "Rosa", exact: true }).click();
-    await expect(colors.getByRole("button", { name: "Rosa", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(ownPanelColor(decor)).not.toBeChecked();
+    await ownPanelColor(decor).click();
+    await expect(ownPanelColor(decor)).toBeChecked();
+    const rosa = optionRadio(decor, "Cor da luz do painel hexagonal", "Rosa");
+    await rosa.click();
+    await expect(rosa).toBeChecked();
 
     // Um monitor de 27" no pé: a prateleira e o painel continuam cabendo (o painel vai para o lado dele).
     await addPiece(page, MONITOR);
-    await openPanel(page, "Cena");
-    await expect(shelfSwitch(page, "Painel hexagonal de LED")).toBeChecked();
-    await expect(page.getByText("O painel hexagonal não aparece.", { exact: false })).toHaveCount(0);
+    const after = await openGroup(page, "Decoração");
+    await openRow(after, "Prateleira");
+    await expect(panelSwitch(after)).toBeChecked();
+    await expect(after.getByText("O painel hexagonal não aparece.", { exact: false })).toHaveCount(0);
 
-    await expect(shelfStripSwitch(page)).not.toHaveAttribute("aria-disabled", "true");
-    await shelfStripSwitch(page).check();
-    await expect(shelfStripSwitch(page)).toBeChecked();
+    strip = await shelfStrip(page);
+    await expect(strip).not.toHaveAttribute("aria-disabled", "true");
+    await strip.click();
+    await expect(strip).toHaveAttribute("aria-pressed", "true");
     await waitForSceneDrawn(page);
 
     await saveSetup(page);
@@ -89,43 +113,40 @@ test.describe("prateleira e painel hexagonal", () => {
     await viewer.getByRole("link", { name: "Montar o meu" }).click();
     await viewer.waitForURL(/\/\?base=/);
     await waitForSceneDrawn(viewer);
-    await openPanel(viewer, "Cena");
-    await expect(shelfSwitch(viewer, "Prateleira na parede")).toBeChecked();
-    await expect(shelfSwitch(viewer, "Painel hexagonal de LED")).toBeChecked();
-    await expect(shelfStripSwitch(viewer)).toBeChecked();
-    await expect(panelColorGroup(viewer).getByRole("button", { name: "Rosa", exact: true })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    const copy = await openGroup(viewer, "Decoração");
+    await openRow(copy, "Prateleira");
+    await expect(panelSwitch(copy)).toBeChecked();
+    await expect(ownPanelColor(copy)).toBeChecked();
+    await expect(optionRadio(copy, "Cor da luz do painel hexagonal", "Rosa")).toBeChecked();
+    await expect(await shelfStrip(viewer)).toHaveAttribute("aria-pressed", "true");
     await viewer.close();
   });
 
-  test("no celular, a prateleira fica na gaveta da cena", async ({ page, isMobile }) => {
+  test("no celular, a prateleira fica na folha da Decoração", async ({ page, isMobile }) => {
     test.skip(!isMobile, "caso do celular (390 px)");
     test.setTimeout(120_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
-    await openPanel(page, "Cena");
 
-    const shelf = shelfSwitch(page, "Prateleira na parede");
-    await shelf.scrollIntoViewIfNeeded();
-    await expect(shelf).toBeVisible();
     const model = modelRequest(page, "wall_shelf.glb");
-    await shelf.tap();
-    await expect(shelf).toBeChecked();
+    const card = await addDecoration(page, "Prateleira");
     await model;
-    const panel = shelfSwitch(page, "Painel hexagonal de LED");
+    const shelfRow = rowButton(card, "Prateleira");
+    await expect(shelfRow).toHaveAttribute("aria-expanded", "true");
+    const panel = panelSwitch(card);
     await panel.scrollIntoViewIfNeeded();
     await panel.tap();
     await expect(panel).toBeChecked();
-    const follow = panelColorGroup(page).getByRole("button", { name: "Seguir a luz do quarto" });
-    await follow.scrollIntoViewIfNeeded();
-    await expect(follow).toBeVisible();
+    const own = ownPanelColor(card);
+    await own.scrollIntoViewIfNeeded();
+    await expect(own).toBeVisible();
 
-    await shelf.scrollIntoViewIfNeeded();
-    await shelf.tap();
-    await expect(shelf).not.toBeChecked();
-    await expect(panelColorGroup(page)).toHaveCount(0);
+    const remove = card.getByRole("button", { name: "Remover prateleira", exact: true });
+    await remove.scrollIntoViewIfNeeded();
+    await remove.tap();
+    await expect(shelfRow).toHaveCount(0);
+    await expect(own).toHaveCount(0);
+    await expect(decorationAdder(card).getByRole("button", { name: "Prateleira", exact: true })).toBeVisible();
     await waitForSceneDrawn(page);
   });
 });

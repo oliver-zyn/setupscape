@@ -1,53 +1,37 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
-  addExtra,
-  openGroupByMarker,
-  openPanel,
+  addDecoration,
+  decorationAdder,
+  gotoEditor,
+  openGroup,
+  openRow,
+  optionRadio,
   partsList,
+  rowButton,
   saveSetup,
-  setupPanel,
   waitForSceneDrawn,
 } from "./helpers";
-
-type DecorSwitch = "Tapete felpudo" | "Banquinho sob a mesa" | "Painel ripado";
-
-/** O grupo "Decoração", na seção QUARTO do painel da cena. */
-function decorGroup(page: Page): Locator {
-  return page.getByRole("group", { name: "Decoração", exact: true });
-}
-
-function decorSwitch(page: Page, name: DecorSwitch): Locator {
-  return decorGroup(page).getByRole("switch", { name, exact: true });
-}
-
-function colorGroup(page: Page, legend: string): Locator {
-  return decorGroup(page).getByRole("group", { name: legend, exact: true });
-}
-
-/** O cartão "Extras" do painel de peças. */
-function extrasCard(page: Page): Locator {
-  return setupPanel(page).getByRole("region", { name: "Extras", exact: true });
-}
 
 /** O próximo pedido de um GLB. */
 function modelRequest(page: Page, file: string): Promise<Request> {
   return page.waitForRequest((request) => new URL(request.url()).pathname.endsWith(`/${file}`), { timeout: 60_000 });
 }
 
-/** Põe o extra do tipo `type` e confere que ele entrou na lista do cartão com o nome `name`. */
-async function addExtraNamed(page: Page, type: string, name: string): Promise<void> {
-  await addExtra(page, type);
-  await expect(extrasCard(page).getByRole("button", { name: `Remover ${name}`, exact: true })).toBeVisible();
+/** Escolhe a cor `swatch` na linha aberta (`colors` é o nome dito do grupo, "Cor do tapete felpudo"). */
+async function chooseColor(card: Locator, colors: string, swatch: string): Promise<void> {
+  const radio = optionRadio(card, colors, swatch);
+  await radio.click();
+  await expect(radio).toBeChecked();
 }
 
-/** Liga a peça da decoração e escolhe a cor `swatch`. */
-async function turnOn(page: Page, name: DecorSwitch, legend: string, swatch: string): Promise<void> {
-  await decorSwitch(page, name).check();
-  await expect(decorSwitch(page, name)).toBeChecked();
-  const colors = colorGroup(page, legend);
-  await colors.getByRole("button", { name: swatch, exact: true }).click();
-  await expect(colors.getByRole("button", { name: swatch, exact: true })).toHaveAttribute("aria-pressed", "true");
+/** Põe a decoração e confere que a linha dela entrou, aberta, com o nome `name`. */
+async function addNamed(page: Page, type: string, name: string): Promise<Locator> {
+  const card = await addDecoration(page, type);
+  await expect(rowButton(card, name)).toHaveAttribute("aria-expanded", "true");
+  // As peças do quarto dizem o nome em minúsculas ("Remover tapete felpudo"); os extras, como na linha.
+  await expect(card.getByRole("button", { name: new RegExp(`^Remover ${name}$`, "i") })).toBeVisible();
+  return card;
 }
 
 test.describe("quarto vestido", () => {
@@ -58,24 +42,30 @@ test.describe("quarto vestido", () => {
   }) => {
     test.skip(isMobile, "o celular tem o caso próprio abaixo");
     test.setTimeout(300_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
-    await openPanel(page, "Cena");
 
-    await turnOn(page, "Tapete felpudo", "Cor do tapete felpudo", "Rosa");
-    // Pelo teclado: o foco no interruptor e a barra de espaço.
-    await decorSwitch(page, "Banquinho sob a mesa").focus();
+    let card = await addNamed(page, "Tapete felpudo", "Tapete felpudo");
+    await chooseColor(card, "Cor do tapete felpudo", "Vermelho");
+    // Pelo teclado: o foco no botão de pôr e a barra de espaço.
+    const stool = decorationAdder(card).getByRole("button", { name: "Banquinho", exact: true });
+    await stool.focus();
     await page.keyboard.press("Space");
-    await expect(decorSwitch(page, "Banquinho sob a mesa")).toBeChecked();
-    await colorGroup(page, "Cor do banquinho").getByRole("button", { name: "Azul", exact: true }).click();
-    await turnOn(page, "Painel ripado", "Cor do painel ripado", "Preto");
-    await expect(page.getByText("não aparece.", { exact: false })).toHaveCount(0);
+    await expect(rowButton(card, "Banquinho")).toHaveAttribute("aria-expanded", "true");
+    await chooseColor(card, "Cor do banquinho", "Azul");
+    card = await addNamed(page, "Painel ripado", "Painel ripado");
+    await chooseColor(card, "Cor do painel ripado", "Preto");
+    // Os três cabem na cena: nenhuma linha diz que não aparece.
+    await expect(card.getByText("não aparece.", { exact: false })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: /Não aparece na cena/ })).toHaveCount(0);
+    // Já na cena, saem da lista de pôr.
+    for (const name of ["Tapete felpudo", "Banquinho", "Painel ripado"]) {
+      await expect(decorationAdder(card).getByRole("button", { name, exact: true })).toHaveCount(0);
+    }
 
-    await openPanel(page, "Peças");
     await waitForSceneDrawn(page);
-    await openGroupByMarker(page, /^Adicionar extra/);
-    await addExtraNamed(page, "Apanhador de sonhos", "Apanhador de sonhos de madeira");
-    await addExtraNamed(page, "Projetor de estrelas", "Projetor de estrelas preto");
+    await addNamed(page, "Apanhador de sonhos", "Apanhador de sonhos de madeira");
+    await addNamed(page, "Projetor de estrelas", "Projetor de estrelas preto");
     await waitForSceneDrawn(page);
 
     await saveSetup(page);
@@ -103,39 +93,40 @@ test.describe("quarto vestido", () => {
     await viewer.getByRole("link", { name: "Montar o meu" }).click();
     await viewer.waitForURL(/\/\?base=/);
     await waitForSceneDrawn(viewer);
-    await openPanel(viewer, "Cena");
-    for (const name of ["Tapete felpudo", "Banquinho sob a mesa", "Painel ripado"] as const) {
-      await expect(decorSwitch(viewer, name)).toBeChecked();
+    const copy = await openGroup(viewer, "Decoração");
+    for (const name of [
+      "Tapete felpudo",
+      "Banquinho",
+      "Painel ripado",
+      "Apanhador de sonhos de madeira",
+      "Projetor de estrelas preto",
+    ]) {
+      await expect(rowButton(copy, name)).toHaveCount(1);
     }
-    await expect(colorGroup(viewer, "Cor do tapete felpudo").getByRole("button", { name: "Rosa", exact: true })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await openRow(copy, "Tapete felpudo");
+    await expect(optionRadio(copy, "Cor do tapete felpudo", "Vermelho")).toBeChecked();
     await viewer.close();
   });
 
-  test("no celular, a decoração fica na gaveta da cena", async ({ page, isMobile }) => {
+  test("no celular, a decoração do quarto fica na folha da Decoração", async ({ page, isMobile }) => {
     test.skip(!isMobile, "caso do celular (390 px)");
     test.setTimeout(120_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
-    await openPanel(page, "Cena");
 
-    const rug = decorSwitch(page, "Tapete felpudo");
-    await rug.scrollIntoViewIfNeeded();
-    await expect(rug).toBeVisible();
     const model = modelRequest(page, "rug_fluffy.glb");
-    await rug.tap();
-    await expect(rug).toBeChecked();
+    const card = await addNamed(page, "Tapete felpudo", "Tapete felpudo");
     await model;
-    const colors = colorGroup(page, "Cor do tapete felpudo");
+    const colors = card.getByRole("radiogroup", { name: "Cor do tapete felpudo", exact: true });
     await colors.scrollIntoViewIfNeeded();
     await expect(colors).toBeVisible();
 
-    await rug.scrollIntoViewIfNeeded();
-    await rug.tap();
-    await expect(rug).not.toBeChecked();
+    const remove = card.getByRole("button", { name: "Remover tapete felpudo", exact: true });
+    await remove.scrollIntoViewIfNeeded();
+    await remove.tap();
+    await expect(rowButton(card, "Tapete felpudo")).toHaveCount(0);
     await expect(colors).toHaveCount(0);
+    await expect(decorationAdder(card).getByRole("button", { name: "Tapete felpudo", exact: true })).toBeVisible();
     await waitForSceneDrawn(page);
   });
 });
