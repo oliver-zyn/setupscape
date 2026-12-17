@@ -70,7 +70,8 @@ Não há envio de e-mail nesta versão. Ao pedir o link em `/entrar`, ele aparec
 | `npm run lint` | ESLint em todo o projeto, sem tolerar avisos |
 | `npm run typecheck` | Gera os tipos de rota do Next.js e roda `tsc --noEmit` |
 | `npm test` | Testes de unidade com Vitest |
-| `npm run test:e2e` | Testes de ponta a ponta com Playwright (veja "Testes de ponta a ponta") |
+| `npm run test:e2e` | Testes de ponta a ponta com Playwright, contra o `next dev` (veja "Testes de ponta a ponta") |
+| `npm run test:e2e:prod` | Os mesmos testes contra o build de produção: faz o `next build` e sobe o `next start` |
 | `npm run seed:vitrines` | Grava no `DATA_DIR` as vitrines que o e2e abre (`/s/Vitrine001` e `/s/Vitrine002`), se faltarem |
 | `npm run fetch:opendb` | Baixa a buildcores-open-db, no commit fixado, para `.data/opendb/` |
 | `npm run seed:catalog` | Gera `data/catalog/` a partir da base baixada |
@@ -263,14 +264,20 @@ Ficam em `e2e/` e rodam só no Chromium, em dois projetos: `desktop` (1280 × 80
 ```bash
 npx playwright install chromium   # uma vez, baixa o navegador
 npm run seed:vitrines             # grava /s/Vitrine001 e /s/Vitrine002 no DATA_DIR, se faltarem
-npm run test:e2e                  # a suíte inteira
+npm run test:e2e:prod             # a suíte inteira, contra o build de produção (a mais rápida)
+npm run test:e2e                  # a suíte inteira, contra o next dev
+npx playwright test e2e/login.spec.ts -g "no link do setup"   # um teste, contra o next dev
 npx playwright test --project=desktop   # um projeto só
 ```
 
-- O servidor é o `next dev` da porta 3210. Se ele já estiver de pé, é reaproveitado (e não é encerrado no fim); senão, o Playwright sobe um. Para outra porta: `E2E_PORT=3230 npm run test:e2e`.
+- Há duas formas de subir o servidor, com os mesmos testes:
+  - `npm run test:e2e:prod` (`playwright.prod.config.ts`): roda o `next build` (uns 15 s) e sobe o `next start`, com `APP_URL` na porta dos testes e `DEV_MAIL_IN_PRODUCTION=1` para o login. É a mais rápida para a suíte inteira, porque o React e o Next de produção gastam menos CPU que os de desenvolvimento, e ainda confere o build. Use para fechar o trabalho.
+  - `npm run test:e2e`: o `next dev`, que compila cada rota na primeira visita. Use para rodar um spec ou um teste enquanto mexe no código: não tem build, e um `npm run dev` já de pé na porta é aproveitado.
+- A porta padrão é a 3210. Para outra: `E2E_PORT=3230 npm run test:e2e:prod`. Se a porta já tiver um servidor, ele é reaproveitado como está (e não é encerrado no fim); senão, o Playwright sobe um. Cuidado: um `next start` reaproveitado serve o build antigo, e um `next dev` reaproveitado faz o `test:e2e:prod` rodar contra o modo de desenvolvimento.
+- Os testes rodam em 4 workers. O WebGL é desenhado na CPU (SwiftShader), então a CPU é o limite: numa máquina de 8 núcleos (16 lógicos), 4 navegadores ao mesmo tempo é o ponto bom, e 6 já fica mais lento. Se outra suíte estiver rodando na mesma máquina, use `--workers=2`.
 - Antes dos testes, o `e2e/global-setup.ts` roda o `seed:vitrines` (as cenas ficam em `e2e/vitrines.json`) e confere que o servidor abre as duas vitrines. Se não abrir, o servidor usa outro `DATA_DIR`: rode `npm run seed:vitrines` e reinicie o servidor.
 - A checagem visual da cena (`e2e/regressao-visual.spec.ts`) compara o canvas da Vitrine002 com uma imagem de referência gerada no Windows, então só roda no `win32`. Depois de uma mudança visual intencional, ou numa plataforma nova: `npx playwright test e2e/regressao-visual.spec.ts --update-snapshots`.
-- Em caso de falha, o trace e o print ficam em `test-results/` (abra o trace com `npx playwright show-trace <arquivo>`); com `CI`, o relatório HTML vai para `playwright-report/`.
+- Em caso de falha, o trace e o print ficam em `test-results/` (abra o trace com `npx playwright show-trace <arquivo>`); com `CI`, o relatório HTML vai para `playwright-report/`. O trace traz as ações, o console, a rede e a tira de prints, mas não os snapshots do DOM, que custavam ~6% da suíte e não mostram o canvas da cena; o `error-context.md` da falha traz a árvore acessível da página.
 - Ao contrário dos testes de unidade, o e2e grava na `.data` do `DATA_DIR`: setups sem conta (expiram em 7 dias, como qualquer outro), contas e sessões de teste com e-mails `e2e-…@example.test` e as linhas desses logins na `mail-outbox.jsonl`. Nenhum e-mail é enviado.
 
 ## Estrutura de pastas
