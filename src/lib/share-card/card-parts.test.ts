@@ -25,13 +25,14 @@ const FULL = sceneWith([
 const labels = (parts: { label: string }[]) => parts.map((part) => part.label);
 
 describe("cardParts", () => {
-  it("destaca placa de vídeo, monitor, teclado, mouse e cadeira, na ordem da lista de peças, pelas opções", () => {
-    expect(cardParts(FULL)).toEqual([
+  it("destaca gabinete, placa de vídeo, monitor, teclado e mouse, na ordem da lista de peças, pelas opções", () => {
+    const [gabinete, ...rest] = cardParts(FULL);
+    expect(gabinete).toMatchObject({ label: "Gabinete", group: "pc" });
+    expect(rest).toEqual([
       { label: "Placa de vídeo", group: "pc", name: "Placa de vídeo preta com 3 ventoinhas" },
       { label: "Monitor", group: "monitor", name: '2× Monitor plano de 27" preto' },
       { label: "Teclado", group: "perifericos", name: "Teclado 65% preto" },
       { label: "Mouse", group: "perifericos", name: "Mouse preto" },
-      { label: "Cadeira", group: "cadeira", name: "Cadeira gamer preta" },
     ]);
     expect(MAX_CARD_PARTS).toBe(5);
   });
@@ -65,7 +66,9 @@ describe("cardParts", () => {
   });
 
   it("com menos espaço, entram as de maior destaque, ainda na ordem da lista", () => {
-    expect(labels(cardParts(FULL, 3))).toEqual(["Placa de vídeo", "Monitor", "Teclado"]);
+    expect(labels(cardParts(FULL, 3))).toEqual(["Gabinete", "Placa de vídeo", "Monitor"]);
+    // O gabinete e o monitor antes do mouse.
+    expect(labels(cardParts(FULL, 4))).toEqual(["Gabinete", "Placa de vídeo", "Monitor", "Teclado"]);
     expect(labels(cardParts(FULL, 8))).toEqual([
       "Gabinete",
       "Placa de vídeo",
@@ -146,7 +149,7 @@ describe("cardParts: casos de borda", () => {
   });
 
   it("um limite menor fica com as de maior destaque", () => {
-    expect(labels(cardParts(FULL, 2))).toEqual(["Placa de vídeo", "Monitor"]);
+    expect(labels(cardParts(FULL, 2))).toEqual(["Gabinete", "Placa de vídeo"]);
     expect(labels(cardParts(FULL, 1))).toEqual(["Placa de vídeo"]);
   });
 
@@ -163,7 +166,7 @@ describe("cardParts: casos de borda", () => {
 
   it('limpa o nome antes do "2×" e pula a peça cujo nome some', () => {
     const sumir = (name: string) => (name.startsWith("Monitor") ? "" : name.toUpperCase());
-    expect(labels(cardParts(FULL, 3, sumir))).toEqual(["Placa de vídeo", "Teclado", "Mouse"]);
+    expect(labels(cardParts(FULL, 3, sumir))).toEqual(["Gabinete", "Placa de vídeo", "Teclado"]);
     const scene = sceneWith([MONITOR_27, MONITOR_27]);
     expect(cardParts(scene, 5, (name) => name.toUpperCase())).toEqual([
       { label: "Monitor", group: "monitor", name: '2× MONITOR PLANO DE 27" PRETO' },

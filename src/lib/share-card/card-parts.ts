@@ -57,21 +57,21 @@ interface Candidate {
 /** Quanto cada peça diz sobre o setup: decide quais entram quando não cabem todas. */
 const PRIORITY = {
   gpu: 0,
-  monitor: 1,
-  braco: 2,
-  teclado: 3,
-  mouse: 4,
-  cadeira: 5,
-  gabinete: 6,
+  gabinete: 1,
+  monitor: 2,
+  braco: 3,
+  teclado: 4,
+  mouse: 5,
+  cadeira: 6,
   cooler: 7,
   extra: 8,
   interior: 9,
 } as const;
 
 /**
- * As peças que mais dizem sobre o setup: placa de vídeo, monitor (e o braço
- * dele, se houver), teclado, mouse e, para completar quando faltar alguma,
- * cadeira, gabinete, cooler, extras e as outras peças de dentro do PC. No
+ * As peças que mais dizem sobre o setup: placa de vídeo, gabinete, monitor
+ * (e o braço dele, se houver), teclado, mouse e, para completar quando
+ * faltar alguma, cadeira, cooler, extras e as outras peças de dentro do PC. No
  * card elas saem na ordem da lista de peças da página (`buildPartsList`:
  * gabinete, placa de vídeo, peças de dentro, monitor, teclado, mouse,
  * cadeira, extras). `cleanName` limpa o nome antes do "2×" (a imagem

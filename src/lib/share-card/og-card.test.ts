@@ -48,17 +48,15 @@ describe("loadOgCardContent", () => {
   it("traz até 4 peças principais, com os nomes das opções, que a fonte desenha", async () => {
     const content = await loadOgCardContent("Ab3dE9xYz1", () => ({ setups: found(SCENE) }));
     expect(MAX_OG_PARTS).toBe(4);
-    expect(content).toEqual({
-      kind: "setup",
-      title: null,
-      parts: [
-        { label: "Placa de vídeo", group: "pc", name: "Placa de vídeo preta com 3 ventoinhas" },
-        { label: "Monitor", group: "monitor", name: 'Monitor plano de 27" preto' },
-        { label: "Teclado", group: "perifericos", name: "Teclado TKL preto" },
-        { label: "Mouse", group: "perifericos", name: "Mouse preto" },
-      ],
-      image: null,
-    });
+    expect(content).toMatchObject({ kind: "setup", title: null, image: null });
+    const parts = content.kind === "setup" ? content.parts : [];
+    // O gabinete e o monitor antes do mouse.
+    expect(parts[0]).toMatchObject({ label: "Gabinete", group: "pc" });
+    expect(parts.slice(1)).toEqual([
+      { label: "Placa de vídeo", group: "pc", name: "Placa de vídeo preta com 3 ventoinhas" },
+      { label: "Monitor", group: "monitor", name: 'Monitor plano de 27" preto' },
+      { label: "Teclado", group: "perifericos", name: "Teclado TKL preto" },
+    ]);
   });
 
   it("traz o título do setup limpo para a fonte; só com glifos fora dela, fica sem título", async () => {
