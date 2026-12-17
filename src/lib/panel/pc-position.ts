@@ -58,12 +58,23 @@ export function pcBlockedReason(
   return `Não cabe ${SIDE[posicao]}: ${BLOCKER[blocker]}.`;
 }
 
-/** O aviso de quando a posição escolhida deixou de caber e o gabinete foi para o automático. */
+/** Onde o gabinete está no lugar da escolha que não coube. */
+const FALLBACK: Readonly<Record<PcPosition, string>> = {
+  chao: "no chão",
+  mesa_direita: "na mesa, à direita",
+  mesa_esquerda: "na mesa, à esquerda",
+};
+
+/**
+ * O aviso de quando a posição escolhida deixou de caber: onde o gabinete está
+ * enquanto isso (`shown`, o automático) e que a escolha volta quando couber.
+ */
 export function pcRefusedNotice(
   posicao: PcDeskPosition,
   blocker: PcBlocker,
+  shown: PcPosition,
 ): string {
-  return `O gabinete não cabe na mesa, ${SIDE[posicao]}, nesta cena (${BLOCKER[blocker]}) e ficou no automático até voltar a caber.`;
+  return `O gabinete não cabe na mesa, ${SIDE[posicao]}, nesta cena (${BLOCKER[blocker]}) e está ${FALLBACK[shown]} até voltar a caber.`;
 }
 
 /** As opções do grupo "Lado do gaveteiro". */

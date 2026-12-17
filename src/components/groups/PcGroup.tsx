@@ -258,13 +258,17 @@ function CaseFields({ pc }: { pc: PcItem }) {
           spokenSuffix="do gabinete"
           valueLabel={POSITION_LABELS[position]}
           choices={positionChoices(blockers)}
-          value={position}
+          // A escolha gravada continua marcada (bloqueada, com o motivo) enquanto
+          // não cabe: o lugar em que o gabinete está agora fica livre para escolher.
+          value={refused && isDeskPosition(pc.posicao) ? pc.posicao : position}
           onChange={setPcPosition}
         />
         <PcLedColor rgb={pc.rgb} />
       </MoreOptions>
       <div role="status">
-        {refused && isDeskPosition(pc.posicao) ? <FieldNote>{pcRefusedNotice(pc.posicao, refused)}</FieldNote> : null}
+        {refused && isDeskPosition(pc.posicao) ? (
+          <FieldNote>{pcRefusedNotice(pc.posicao, refused, position)}</FieldNote>
+        ) : null}
       </div>
     </Piece>
   );
