@@ -273,3 +273,41 @@ for (const theme of ["claro", "escuro"] as const) {
     });
   });
 }
+
+test.describe("vinheta do palco com a interface cobrindo quase tudo", () => {
+  test("o holofote vai para o canto livre e a vinheta continua até a borda, sem divisa (nem com o espaço livre zerado)", async ({
+    page,
+  }) => {
+    await useMediumQuality(page);
+    await gotoEditor(page);
+    const vignette = stageVignette(page);
+    await expect(vignette).toBeVisible({ timeout: 45_000 });
+    const box = await vignette.boundingBox();
+    if (!box) throw new Error("vinheta sem caixa");
+    // Celular deitado com a folha aberta e além: sobra uma faixa de 60 × 40 px no canto de cima, à direita, ou nada.
+    for (const free of [{ width: 60, height: 40 }, { width: 0, height: 0 }]) {
+      await vignette.evaluate(
+        (element, [left, bottom]) => {
+          element.style.setProperty("--stage-inset-left", `${left}px`);
+          element.style.setProperty("--stage-inset-right", "0px");
+          element.style.setProperty("--stage-inset-bottom", `${bottom}px`);
+        },
+        [box.width - free.width, box.height - free.height],
+      );
+      await waitForVignetteAtRest(page, "vinheta-do-palco");
+      const restore = await showOnlyVignette(page, "vinheta-do-palco");
+      try {
+        const scan = await scanVignette(page, "vinheta-do-palco");
+        const where = `espaço livre de ${free.width} × ${free.height}`;
+        expect(scan.step, `salto de ${scan.step} níveis em ${scan.stepAt} (${where})`).toBeLessThanOrEqual(MAX_STEP);
+        expect(scan.brightest, `o holofote não clareia (${where})`).toBeGreaterThan(250);
+        // O canto de baixo, à esquerda, o mais longe do holofote, fica com a cor cheia.
+        expect(scan.brightest - scan.corners[2]!, `o canto de baixo sem vinheta (${where})`).toBeGreaterThan(
+          MIN_CORNER_DROP,
+        );
+      } finally {
+        await restore();
+      }
+    }
+  });
+});

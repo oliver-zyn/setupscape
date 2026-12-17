@@ -12,11 +12,7 @@
   --vignette-left: var(--stage-inset-left, 0px);
   --vignette-right: var(--stage-inset-right, 0px);
   --vignette-bottom: var(--stage-inset-bottom, 0px);
-  /*
-   * Quantas vezes o espaço livre o quadro do gradiente tem de cada lado:
-   * folga para ele passar das bordas do palco mesmo com a interface cobrindo
-   * mais de três vezes o espaço livre.
-   */
+  /* Quantas vezes o espaço livre (ou o piso dele) o quadro do gradiente tem. */
   --vignette-reach: 8;
 
   position: absolute;
@@ -34,20 +30,27 @@
  * espaço livre, para a elipse caber em porcentagens dele: o Chromium descarta
  * o `radial-gradient` cujo tamanho mistura porcentagem e comprimento num
  * `calc`, como o espaço livre (o palco menos as faixas). Posição e tamanho
- * do quadro misturam à vontade.
+ * do quadro misturam à vontade. O lado do quadro nunca fica abaixo do dobro
+ * do palco (o piso de `--frame-*`, `2 / --vignette-reach` do palco): com o
+ * holofote em qualquer ponto do palco, o quadro passa das bordas dele, mesmo
+ * com a interface cobrindo quase tudo (celular deitado, com a folha aberta).
+ * Só abaixo do piso a elipse para de encolher com o espaço livre.
  */
 .vignette::before {
   --free-width: calc(100% - var(--vignette-left) - var(--vignette-right));
   --free-height: calc(100% - var(--vignette-bottom));
+  --frame-width: max(var(--free-width), 200% / var(--vignette-reach));
+  --frame-height: max(var(--free-height), 200% / var(--vignette-reach));
 
   content: "";
   position: absolute;
-  top: calc(var(--free-height) * (var(--stage-vignette-center-y) - var(--vignette-reach) / 2));
+  top: calc(var(--free-height) * var(--stage-vignette-center-y) - var(--frame-height) * var(--vignette-reach) / 2);
   left: calc(
-    var(--vignette-left) + var(--free-width) * (var(--stage-vignette-center-x) - var(--vignette-reach) / 2)
+    var(--vignette-left) + var(--free-width) * var(--stage-vignette-center-x) - var(--frame-width) *
+      var(--vignette-reach) / 2
   );
-  width: calc(var(--free-width) * var(--vignette-reach));
-  height: calc(var(--free-height) * var(--vignette-reach));
+  width: calc(var(--frame-width) * var(--vignette-reach));
+  height: calc(var(--frame-height) * var(--vignette-reach));
   background: radial-gradient(
     calc(100% * var(--stage-vignette-radius-x) / var(--vignette-reach))
       calc(100% * var(--stage-vignette-radius-y) / var(--vignette-reach)),
