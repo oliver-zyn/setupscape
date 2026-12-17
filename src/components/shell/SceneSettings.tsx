@@ -26,11 +26,12 @@ interface SettingProps {
 }
 
 interface ViewSettingProps extends SettingProps {
-  value: CameraViewId;
+  /** A vista marcada; `null` depois que a pessoa gira ou aproxima a câmera (escolher uma volta para ela). */
+  value: CameraViewId | null;
   onChange: (view: CameraViewId) => void;
 }
 
-/** Frente ou 3/4. A vista mora na casca do editor (não é guardada); `V` alterna. */
+/** Frente ou 3/4, os pontos de partida da câmera. A vista mora na casca (não é guardada); `V` alterna. */
 export function ViewSetting({ value, onChange, ...look }: ViewSettingProps) {
   return (
     <SegmentedControl

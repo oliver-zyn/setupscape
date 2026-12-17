@@ -121,7 +121,7 @@ function horizontalFov(verticalFov: number, aspect: number): number {
   return (2 * Math.atan(Math.tan(half) * aspect) * 180) / Math.PI;
 }
 
-/** Câmera como a `FixedCamera` monta: fov ajustado ao formato do canvas. */
+/** Câmera como a `FreeCamera` monta: fov ajustado ao formato do canvas. */
 function cameraFor(cameraView: CameraView, size: { width: number; height: number }) {
   const aspect = size.width / size.height;
   const camera = new PerspectiveCamera(50, aspect, 0.1, 30);

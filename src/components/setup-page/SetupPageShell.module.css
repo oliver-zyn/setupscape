@@ -58,6 +58,18 @@
   transition: left var(--dur-panel) var(--panel-ease);
 }
 
+/* A dica da câmera, embaixo e no meio do espaço livre do palco (acima da gaveta, no celular). */
+.hint {
+  position: absolute;
+  bottom: calc(var(--stage-inset-bottom) + var(--space-l));
+  left: calc(var(--stage-inset-left) + (100% - var(--stage-inset-left)) / 2);
+  z-index: var(--z-panels);
+  translate: -50% 0;
+  transition:
+    left var(--dur-panel) var(--panel-ease),
+    bottom var(--dur-panel) var(--panel-ease);
+}
+
 .notice:empty {
   display: none;
 }

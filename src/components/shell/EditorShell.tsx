@@ -21,12 +21,11 @@ import { UndoNotice, type UndoMessage } from "@/components/editor/UndoNotice";
 import { useEditorChrome, type EditorChromeElements } from "@/components/editor/useEditorChrome";
 import { ModelManifestContext } from "@/components/groups/manifest-context";
 import type { PcTab } from "@/components/groups/PcGroup";
-import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "@/components/scene/camera-views";
 import { useMediaQuery } from "@/components/scene/marker-hooks";
 import { SceneErrorBoundary } from "@/components/scene/SceneErrorBoundary";
 import { SceneReveal } from "@/components/scene/SceneReveal";
 import { EditableSceneView } from "@/components/scene/SceneView";
-import { useLightingPreference, useQualityMotion } from "@/components/scene/useViewPreferences";
+import { useCameraHintShown, useLightingPreference, useQualityMotion } from "@/components/scene/useViewPreferences";
 import { BaseSceneNotice } from "@/components/share/BaseSceneNotice";
 import { SaveSetupPopover } from "@/components/share/SaveSetupPopover";
 import { Button } from "@/components/ui/Button";
@@ -57,6 +56,8 @@ import type { StageFrame } from "@/lib/ui/stage-insets";
 import { applyPreset } from "@/store/apply-preset";
 import { useSceneStore, useSceneStoreApi } from "@/store/SceneStoreProvider";
 import { useViewStore } from "@/store/view-store";
+import { CameraHint } from "./CameraHint";
+import { useCameraChoice } from "./useCameraChoice";
 import { useShellShortcuts } from "./useShellShortcuts";
 import styles from "./EditorShell.module.css";
 
@@ -104,7 +105,18 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
   const replaceScene = useSceneStore((state) => state.replaceScene);
   const hasPc = scene.itens.some((item) => item.slot === "pc");
 
-  const [view, setFixedView] = useState<CameraViewId>(DEFAULT_CAMERA_VIEW);
+  const camera = useCameraChoice();
+  const { markMoved } = camera;
+  const hintShown = useCameraHintShown();
+  const markHintSeen = useViewStore((state) => state.markCameraHintSeen);
+  /** A pessoa girou ou aproximou: a dica some; fora do "Por dentro", nenhuma vista fica marcada. */
+  const handleCameraMove = useCallback(
+    (spot: "fora" | "dentro") => {
+      markHintSeen();
+      if (spot === "fora") markMoved();
+    },
+    [markHintSeen, markMoved],
+  );
   const preference = useLightingPreference();
   const setLightingPreference = useViewStore((state) => state.setLighting);
   const lighting = sceneLighting(scene, preference);
@@ -210,14 +222,17 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
     setInteriorView(tab === "dentro");
   }
 
-  /** Frente ou 3/4 saem do interior; "Por dentro" entra nele e abre o PC na aba dele. */
+  /**
+   * Frente ou 3/4 levam a câmera de volta à vista (mesmo a de agora, depois
+   * de girar) e saem do interior; "Por dentro" entra nele e abre o PC na aba dele.
+   */
   function changeView(next: CameraBarView) {
     if (next === INSIDE_VIEW) {
       setInteriorView(true);
       openCard("pc");
       return;
     }
-    setFixedView(next);
+    camera.choose(next);
     setInteriorView(false);
   }
 
@@ -283,7 +298,8 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
   /** O que os atalhos `V` e `L` acabaram de trocar, para o leitor de tela. */
   const announcement = useShellShortcuts({
     onBackslash: () => (viewMode ? exitViewMode() : enterViewMode()),
-    view,
+    view: camera.view,
+    viewMoved: camera.selected === null,
     onViewChange: (next) => changeView(next),
     lighting,
     onLightingChange: changeLighting,
@@ -315,7 +331,7 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
     "--stage-inset-left": `${insets.left}px`,
     "--bottom-height": `${chrome.bottom}px`,
   } as CSSProperties;
-  const cameraView: CameraBarView = interiorOpen ? INSIDE_VIEW : view;
+  const cameraView: CameraBarView | null = interiorOpen ? INSIDE_VIEW : camera.selected;
   const pcTab: PcTab = interiorOpen ? "dentro" : "fora";
   const groupCard = (group: EditorGroupId, top?: ReactNode, scrollArea?: ScrollArea) => (
     <GroupCard
@@ -382,7 +398,9 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
               {(onReady) => (
                 <EditableSceneView
                   scene={scene}
-                  view={view}
+                  view={camera.view}
+                  viewRequest={camera.request}
+                  onCameraMove={handleCameraMove}
                   manifest={manifest}
                   lighting={lighting}
                   selectedGroup={openGroup}
@@ -458,6 +476,7 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
             <GroupDock ref={dock} open={cardOpen ? openGroup : null} cardId={cardId} onToggle={toggleCard} />
           </div>
           <div className={styles.camera}>
+            {hintShown && <CameraHint className={styles.hint} />}
             <CameraBar
               view={cameraView}
               onViewChange={changeView}

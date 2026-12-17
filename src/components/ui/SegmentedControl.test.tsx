@@ -7,7 +7,9 @@ const OPTIONS = [
   { value: "tres_quartos", label: "3/4", spokenHint: "três quartos" },
 ] as const;
 
-function render(props: { shortcut?: string; layout?: "fill" | "fit"; describedBy?: string } = {}) {
+function render(
+  props: { shortcut?: string; layout?: "fill" | "fit"; describedBy?: string; value?: "frontal" | "tres_quartos" | null } = {},
+) {
   return renderToStaticMarkup(
     <SegmentedControl
       legend="Vista"
@@ -33,6 +35,12 @@ describe("SegmentedControl", () => {
     const html = render();
     expect(html).toMatch(/<input type="radio" name="[^"]+" value="frontal"\/>/);
     expect(html).toMatch(/<input type="radio" name="[^"]+" checked="" value="tres_quartos"\/>/);
+  });
+
+  it("sem valor (a câmera saiu das vistas fixas), nenhuma opção fica marcada", () => {
+    const html = render({ value: null });
+    expect(html).not.toContain("checked");
+    expect(html.match(/<input type="radio"/g)).toHaveLength(2);
   });
 
   it("o rótulo abreviado ganha o complemento falado, e a cópia em negrito fica fora do nome", () => {

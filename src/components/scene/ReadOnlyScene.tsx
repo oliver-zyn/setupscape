@@ -10,13 +10,17 @@ import { useSceneStore } from "@/store/SceneStoreProvider";
 import { useViewStore } from "@/store/view-store";
 import { cameraViewFor, type CameraViewId } from "./camera";
 import { SceneCapture, type SceneSnapshot } from "./SceneCapture";
-import { SceneCanvas } from "./SceneCanvas";
+import { SceneCanvas, type CameraMoveSpot } from "./SceneCanvas";
 import { useSceneQuality } from "./scene-quality";
 
 export interface ReadOnlySceneProps {
   manifest: ModelManifest | null;
-  /** A vista da câmera, que mora na casca da página (o controle fica no cabeçalho). */
+  /** A vista de partida da câmera, que mora na casca da página (o controle fica no cabeçalho). */
   view: CameraViewId;
+  /** Muda a cada vista pedida, mesmo a de agora: a câmera volta para ela. */
+  viewRequest?: number;
+  /** A pessoa girou ou aproximou a câmera. */
+  onCameraMove?: (spot: CameraMoveSpot) => void;
   /**
    * Recebe a captura da cena na vista escolhida (para o card de imagem) e
    * null quando o canvas sai.
@@ -35,10 +39,20 @@ export interface ReadOnlySceneProps {
 
 /**
  * A cena do store sem a camada de edição: nada por cima do canvas. Vista e
- * luz são escolhidas fora, na casca da página; a qualidade chega pela
- * preferência guardada no navegador.
+ * luz são escolhidas fora, na casca da página (a câmera gira e aproxima com
+ * a mão, como no editor); a qualidade chega pela preferência guardada no
+ * navegador.
  */
-export function ReadOnlyScene({ manifest, view, onSnapshotReady, frame, onReady, lighting }: ReadOnlySceneProps) {
+export function ReadOnlyScene({
+  manifest,
+  view,
+  viewRequest,
+  onCameraMove,
+  onSnapshotReady,
+  frame,
+  onReady,
+  lighting,
+}: ReadOnlySceneProps) {
   const scene = useSceneStore((state) => state.scene);
   const markEffectsFailed = useViewStore((state) => state.markEffectsFailed);
   const quality = useSceneQuality();
@@ -49,6 +63,8 @@ export function ReadOnlyScene({ manifest, view, onSnapshotReady, frame, onReady,
     <SceneCanvas
       scene={scene}
       view={view}
+      viewRequest={viewRequest}
+      onCameraMove={onCameraMove}
       lighting={lighting}
       quality={quality.settings}
       onEffectsUnsupported={markEffectsFailed}

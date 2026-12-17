@@ -5,7 +5,8 @@ import { LightingSetting, ViewSetting } from "./SceneSettings";
 import styles from "./HeaderSceneControls.module.css";
 
 interface HeaderSceneControlsProps {
-  view: CameraViewId;
+  /** A vista marcada; `null` depois que a pessoa gira ou aproxima a câmera. */
+  view: CameraViewId | null;
   onViewChange: (view: CameraViewId) => void;
   lighting: LightingMode;
   onLightingChange: (lighting: LightingMode) => void;

@@ -20,6 +20,7 @@ import {
   type PoseTween,
   type Running,
 } from "./item-motion";
+import { clickEndsGesture } from "../camera-input";
 
 const MIRROR_X: Vec3 = [-1, 1, 1];
 const UNIT_SCALE: Vec3 = [1, 1, 1];
@@ -146,12 +147,15 @@ interface PlacedItemProps {
 /**
  * A peça no lugar e no giro da montagem; o gabinete com a GPU vem espelhado
  * em X. Clicável, o clique e o ponteiro param nela: a parede e o que está
- * atrás não recebem.
+ * atrás não recebem. O arrasto que começa nela gira a câmera e não a escolhe.
  */
 export function PlacedItem({ item, motionRef, pointer }: PlacedItemProps) {
+  const get = useThree((state) => state.get);
   const handlers = pointer && {
     onClick: (event: ThreeEvent<MouseEvent>) => {
       event.stopPropagation();
+      // Um arrasto girou a câmera: não é clique na peça.
+      if (clickEndsGesture(get().gl.domElement, event.delta)) return;
       pointer.onSelect(item);
     },
     onPointerOver: (event: ThreeEvent<PointerEvent>) => {

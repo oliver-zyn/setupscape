@@ -20,8 +20,12 @@ export interface SharedSetupSceneData {
 }
 
 interface SharedSetupSceneProps extends SharedSetupSceneData {
-  /** A vista da câmera, escolhida no cabeçalho da página (ou na gaveta, no celular). */
+  /** A vista de partida da câmera, escolhida no cabeçalho da página (ou na gaveta, no celular). */
   view: CameraViewId;
+  /** Muda a cada vista pedida, mesmo a de agora: a câmera volta para ela. */
+  viewRequest: number;
+  /** A pessoa girou ou aproximou a câmera. */
+  onCameraMove: () => void;
   /** A interface por cima do palco: a câmera centra o setup no espaço livre. */
   frame: StageFrame;
   /** A interface já foi medida no modo certo: a cena pode montar (`SceneReveal`). */
@@ -41,6 +45,8 @@ export function SharedSetupScene({
   scene,
   manifest,
   view,
+  viewRequest,
+  onCameraMove,
   frame,
   framed,
   lighting,
@@ -55,6 +61,8 @@ export function SharedSetupScene({
               <ReadOnlySceneView
                 manifest={manifest}
                 view={view}
+                viewRequest={viewRequest}
+                onCameraMove={onCameraMove}
                 onSnapshotReady={setSnapshot}
                 frame={frame}
                 onReady={onReady}

@@ -12,6 +12,8 @@ interface ShellShortcutsOptions {
   onBackslash: () => void;
   /** A vista da câmera, que mora na casca. */
   view: CameraViewId;
+  /** A pessoa girou ou aproximou a câmera: `V` volta para a vista de partida, em vez de trocar. */
+  viewMoved?: boolean;
   onViewChange: (view: CameraViewId) => void;
   /** Dia ou noite, como a casca mostra agora. */
   lighting: LightingMode;
@@ -28,14 +30,15 @@ interface ShellShortcutsOptions {
 
 /**
  * Os atalhos de teclado das cascas (editor e página do setup): `\`, `V`
- * para alternar a vista e `L`, a luz, só com o foco no palco, na interface
- * por cima dele ou no cabeçalho; e Esc. Devolve o que `V` e `L` acabaram de
- * trocar, para a região de status da casca: o leitor de tela ouve a escolha
- * nova.
+ * para alternar a vista (com a câmera girada, para voltar à de partida) e
+ * `L`, a luz, só com o foco no palco, na interface por cima dele ou no
+ * cabeçalho; e Esc. Devolve o que `V` e `L` acabaram de trocar, para a
+ * região de status da casca: o leitor de tela ouve a escolha nova.
  */
 export function useShellShortcuts({
   onBackslash,
   view,
+  viewMoved = false,
   onViewChange,
   lighting,
   onLightingChange,
@@ -52,7 +55,7 @@ export function useShellShortcuts({
       return;
     }
     if (shortcut === "vista") {
-      const next = nextOption(CAMERA_VIEW_IDS, view);
+      const next = viewMoved ? view : nextOption(CAMERA_VIEW_IDS, view);
       onViewChange(next);
       setAnnouncement(`Vista: ${CAMERA_VIEWS[next].spokenHint ?? CAMERA_VIEWS[next].label}`);
       return;

@@ -14,7 +14,8 @@ interface SegmentedControlProps<T extends string> {
   /** Aparência da legenda: o rótulo de seção do painel, ou escondida (no cabeçalho). */
   legendClassName?: string;
   options: readonly SegmentedOption<T>[];
-  value: T;
+  /** A opção escolhida; `null`, nenhuma (escolher qualquer uma avisa `onChange`). */
+  value: T | null;
   onChange: (value: T) => void;
   /**
    * fill: as opções dividem a largura toda, em partes iguais (painel).

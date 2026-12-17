@@ -137,7 +137,17 @@
 }
 
 .camera {
+  position: relative;
   display: flex;
+}
+
+/* A dica da câmera, ao lado da barra (no celular, acima dela): não tira a barra do centro. */
+.camera > .hint {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + var(--space-s));
+  translate: 0 -50%;
+  pointer-events: none;
 }
 
 /* A folha do grupo só existe no celular. */
@@ -273,6 +283,13 @@
 
   .shell[data-card="aberto"] .camera {
     translate: 0 calc(-1 * var(--sheet-height));
+  }
+
+  .camera > .hint {
+    top: auto;
+    bottom: calc(100% + var(--space-xs));
+    left: 50%;
+    translate: -50% 0;
   }
 
   .sheet {
