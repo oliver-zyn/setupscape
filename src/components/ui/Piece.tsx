@@ -1,4 +1,6 @@
-import { forwardRef, useId, type ReactNode } from "react";
+"use client";
+
+import { createContext, forwardRef, use, useEffect, useId, useRef, type ReactNode, type Ref } from "react";
 import { PlusIcon, TrashIcon } from "./icons";
 import styles from "./controls.module.css";
 
@@ -19,8 +21,26 @@ interface PieceProps {
  * "Remover", e os campos dela. Uma região com o nome da peça, para achar os
  * campos de cada uma quando o grupo tem várias (teclado, mouse e tapete).
  */
+/**
+ * Se o cartão já mostrava o grupo (e a aba) antes desta peça aparecer: aí ela
+ * acabou de entrar, por um botão de pôr. Fora de um cartão, nunca.
+ */
+export const PieceArrivalContext = createContext<() => boolean>(() => false);
+
 export function Piece({ name, summary, onRemove, removeLabel, children }: PieceProps) {
   const titleId = useId();
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const cardWasShowing = use(PieceArrivalContext);
+
+  // A peça que acabou de entrar (o cartão já mostrava o grupo) toma o lugar
+  // do botão de pôr, e o foco sumiu com ele: vai para o "Remover" dela, no
+  // lugar em que estava. Ao abrir o cartão ou trocar de aba, ninguém rouba o foco.
+  useEffect(() => {
+    if (!cardWasShowing()) return;
+    const active = document.activeElement;
+    if (active === null || active === document.body) removeRef.current?.focus();
+  }, [cardWasShowing]);
+
   return (
     <section className={styles.piece} aria-labelledby={titleId}>
       <div className={styles.pieceHead}>
@@ -30,7 +50,9 @@ export function Piece({ name, summary, onRemove, removeLabel, children }: PieceP
           </h3>
           {summary && <p className={styles.pieceSummary}>{summary}</p>}
         </div>
-        {onRemove && <RemoveButton label={removeLabel ?? `Remover ${name.toLowerCase()}`} onClick={onRemove} />}
+        {onRemove && (
+          <RemoveButton ref={removeRef} label={removeLabel ?? `Remover ${name.toLowerCase()}`} onClick={onRemove} />
+        )}
       </div>
       <div className={styles.pieceBody}>{children}</div>
     </section>
@@ -38,9 +60,17 @@ export function Piece({ name, summary, onRemove, removeLabel, children }: PieceP
 }
 
 /** "Remover", com o nome da peça para o leitor de tela ("Remover teclado"). */
-export function RemoveButton({ label, onClick }: { label: string; onClick: () => void }) {
+export function RemoveButton({
+  label,
+  onClick,
+  ref,
+}: {
+  label: string;
+  onClick: () => void;
+  ref?: Ref<HTMLButtonElement>;
+}) {
   return (
-    <button type="button" className={styles.remove} aria-label={label} onClick={onClick}>
+    <button ref={ref} type="button" className={styles.remove} aria-label={label} onClick={onClick}>
       <TrashIcon />
       <span>Remover</span>
     </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import { Tabs } from "@base-ui/react/tabs";
-import type { ComponentType, ReactNode, Ref } from "react";
+import { useCallback, useEffect, useRef, type ComponentType, type ReactNode, type Ref } from "react";
 import { CadeiraGroup } from "@/components/groups/CadeiraGroup";
 import { DecoracaoGroup } from "@/components/groups/DecoracaoGroup";
 import { MesaGroup } from "@/components/groups/MesaGroup";
@@ -11,6 +11,7 @@ import { PcInside } from "@/components/groups/PcInside";
 import { PerifericosGroup } from "@/components/groups/PerifericosGroup";
 import { QuartoGroup } from "@/components/groups/QuartoGroup";
 import { ChevronRightIcon, CloseIcon } from "@/components/ui/icons";
+import { PieceArrivalContext } from "@/components/ui/Piece";
 import { editorGroup, nextGroup, type EditorGroupId } from "@/lib/editor/groups";
 import styles from "./GroupCard.module.css";
 
@@ -44,7 +45,24 @@ interface GroupCardProps {
  * por baixo, as peças do grupo e o "Próximo: <grupo>" (no último, nada).
  * Mora no cartão flutuante do computador e na folha do celular.
  */
-export function GroupCard({ group, titleId, titleRef, pcTab, onPcTabChange, onClose, onNext, top }: GroupCardProps) {
+export function GroupCard(props: GroupCardProps) {
+  // O que o cartão já mostrava no último quadro (o grupo e, no PC, a aba): a
+  // peça que monta com ele igual acabou de entrar. Os efeitos dos filhos rodam
+  // antes deste, então, ao abrir ou trocar de grupo, a resposta é "não".
+  const view = props.group === "pc" ? `pc:${props.pcTab}` : props.group;
+  const showing = useRef<string | null>(null);
+  useEffect(() => {
+    showing.current = view;
+  });
+  const wasShowing = useCallback(() => showing.current === view, [view]);
+  return (
+    <PieceArrivalContext value={wasShowing}>
+      <GroupCardBody {...props} />
+    </PieceArrivalContext>
+  );
+}
+
+function GroupCardBody({ group, titleId, titleRef, pcTab, onPcTabChange, onClose, onNext, top }: GroupCardProps) {
   const pc = usePc();
   const label = editorGroup(group).label;
   const head = (tabs: ReactNode) => (
