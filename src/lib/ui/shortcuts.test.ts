@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isBackslashShortcut,
+  DIALOG_SELECTOR,
   isDialogActive,
   isTextEntry,
   keyBelongsElsewhere,
@@ -76,7 +77,7 @@ function elementIn(options: { ancestors?: string[]; modalOpen?: boolean; tagName
   return {
     tagName: options.tagName ?? "BUTTON",
     closest: (selectors: string) =>
-      selectors === 'dialog, [role="dialog"]' && ancestors.some((tag) => tag === "dialog" || tag === "role=dialog")
+      selectors === DIALOG_SELECTOR && ancestors.some((tag) => tag === "dialog" || tag === "role=dialog")
         ? {}
         : null,
     ownerDocument: {
@@ -93,6 +94,11 @@ describe("atalhos com um diálogo aberto", () => {
       expect(keyBelongsElsewhere(target), ancestor).toBe(true);
       expect(isBackslashShortcut(keydown({ target })), ancestor).toBe(false);
     }
+  });
+
+  it("a folha do celular (diálogo não modal, escopo dos atalhos) não conta como diálogo", () => {
+    expect(DIALOG_SELECTOR).toContain(':not([data-shortcut-scope])');
+    expect(DIALOG_SELECTOR.split(",").every((part) => part.includes(":not([data-shortcut-scope])"))).toBe(true);
   });
 
   it("com um diálogo modal aberto e o foco no body, a página por trás também não reage", () => {

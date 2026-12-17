@@ -59,8 +59,13 @@ export function isTextEntry(target: EventTarget | ShortcutTarget | null): boolea
   return tag === "INPUT" && !NON_TEXT_INPUTS.has((element.type ?? "text").toLowerCase());
 }
 
-/** Diálogo do site: o `<dialog>` (login) e o popover com `role="dialog"` (salvar). */
-const DIALOG_SELECTOR = "dialog, [role=\"dialog\"]";
+/**
+ * Diálogo do site: o `<dialog>` (login) e o popover com `role="dialog"`
+ * (salvar). A folha do celular também tem `role="dialog"`, mas não é modal e
+ * é escopo dos atalhos (`data-shortcut-scope`, como o cartão do computador):
+ * com o foco nela, os atalhos valem.
+ */
+export const DIALOG_SELECTOR = 'dialog:not([data-shortcut-scope]), [role="dialog"]:not([data-shortcut-scope])';
 
 /**
  * Um diálogo está com o teclado: o alvo do evento está dentro de um, ou há um
