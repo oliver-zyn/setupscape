@@ -181,6 +181,8 @@ function expectArmMounted(scene: Scene, expectedModel: MonitorArmModelId): Assem
   expect(arm?.body.kind === "model" && arm.body.model.id).toBe(expectedModel);
   if (!arm || arm.body.kind !== "model" || !arm.body.pose) throw new Error("sem braço");
   expect(arm.slot).toBe("monitor");
+  // O braço é uma peça fixa no preto da paleta.
+  expect(arm.body.color).toBe("#1e1f24");
 
   // Poste na borda de trás do tampo da mesa, em cima dele; o grampo não chega à parede nem ao gaveteiro.
   const [poleX, poleY, poleZ] = arm.position;
