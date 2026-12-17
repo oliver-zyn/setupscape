@@ -2,8 +2,11 @@ import aconchegante from "../../../data/presets/aconchegante.json";
 import gamerVermelho from "../../../data/presets/gamer-vermelho.json";
 import minimalistaBranco from "../../../data/presets/minimalista-branco.json";
 import neon from "../../../data/presets/neon.json";
+import pretoComRgb from "../../../data/presets/preto-com-rgb.json";
 import roxoSonhador from "../../../data/presets/roxo-sonhador.json";
+import sleeper from "../../../data/presets/sleeper.json";
 import streamer from "../../../data/presets/streamer.json";
+import tudoBranco from "../../../data/presets/tudo-branco.json";
 import { PresetSchema, type EditorPreset, type Preset } from "./schema";
 import { presetSwatch } from "./swatch";
 
@@ -15,6 +18,9 @@ export const PRESET_FILES: readonly unknown[] = [
   streamer,
   aconchegante,
   neon,
+  tudoBranco,
+  pretoComRgb,
+  sleeper,
 ];
 
 /** Valida cada arquivo; o primeiro inválido para tudo, com o motivo (o teste dos modelos pega antes). */
@@ -29,7 +35,7 @@ export function parsePresets(files: readonly unknown[]): Preset[] {
   });
 }
 
-/** Os seis modelos de um clique, validados. */
+/** Os modelos de um clique, validados. */
 export const PRESETS: readonly Preset[] = parsePresets(PRESET_FILES);
 
 /** Os modelos com a amostra de cores, como a lista "Começar de um modelo" os mostra. */

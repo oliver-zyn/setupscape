@@ -1,0 +1,35 @@
+{
+  "id": "sleeper",
+  "nome": "Sleeper",
+  "descricao": "Discreto por fora, forte por dentro: gabinete de madeira fechado, water cooler, 4 pentes e placa na vertical.",
+  "luz": "dia",
+  "cena": {
+    "versao": 4,
+    "quarto": { "modelo": "room_basic", "cor_parede": "#d6d1c7" },
+    "mesa": { "modelo": "desk_120", "cor": "#a47551" },
+    "ambiente": { "cor": "#fff1df", "intensidade": 0.3 },
+    "itens": [
+      {
+        "slot": "pc",
+        "tamanho": "medio",
+        "estilo": "madeira",
+        "lateral": "fechada",
+        "cor": "#8a8d93",
+        "rgb": "#f4f1ea",
+        "posicao": "chao",
+        "placa_de_video": { "ventoinhas": 3, "montagem": "vertical" },
+        "interior": {
+          "cooler": { "tipo": "water_cooler", "radiador": 240, "lugar": "frente", "bomba": "tela" },
+          "memoria": { "pentes": 4 },
+          "cabos": { "cor": "#c0392b" }
+        }
+      },
+      { "slot": "monitor", "formato": "plano", "tamanho": 24, "cor": "#8a8d93", "orientacao": "paisagem", "papel_de_parede": "escuro" },
+      { "slot": "teclado", "formato": "tkl", "cor": "#8a8d93" },
+      { "slot": "mouse", "cor": "#8a8d93" },
+      { "slot": "cadeira", "tipo": "ergonomica", "cor": "#8a8d93" },
+      { "slot": "extra", "id": "e1", "tipo": "luminaria" },
+      { "slot": "extra", "id": "e2", "tipo": "relogio" }
+    ]
+  }
+}
