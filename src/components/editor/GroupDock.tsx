@@ -35,7 +35,8 @@ interface GroupDockProps {
 /**
  * A doca dos grupos, na ordem de montagem. Um clique abre o cartão do
  * grupo; outro clique no mesmo grupo fecha. No computador, ícone e nome
- * numa pílula de vidro; no celular, só os nomes, numa faixa que rola.
+ * numa pílula de vidro; no celular, os 7 em colunas iguais, com o ícone
+ * sobre o nome, todos à vista.
  */
 export function GroupDock({ open, cardId, onToggle, ref }: GroupDockProps) {
   return (

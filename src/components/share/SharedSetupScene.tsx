@@ -1,8 +1,8 @@
 "use client";
 
-import type { CameraViewId } from "@/components/scene/camera";
+import type { CameraViewId } from "@/components/scene/camera-views";
 import type { ModelManifest } from "@/lib/models/manifest";
-import type { LightingMode } from "@/lib/scene/lighting";
+import type { LightingMode } from "@/lib/scene/lighting-mode";
 import type { Scene } from "@/lib/scene/schema";
 import type { StageFrame } from "@/lib/ui/stage-insets";
 import { SceneErrorBoundary } from "@/components/scene/SceneErrorBoundary";

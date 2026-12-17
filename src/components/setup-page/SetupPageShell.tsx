@@ -9,7 +9,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "@/components/scene/camera";
+import { DEFAULT_CAMERA_VIEW, type CameraViewId } from "@/components/scene/camera-views";
 import { useMediaQuery } from "@/components/scene/marker-hooks";
 import { useLightingPreference, useQualityMotion } from "@/components/scene/useViewPreferences";
 import { SharedSetupScene, type SharedSetupSceneData } from "@/components/share/SharedSetupScene";
@@ -20,7 +20,7 @@ import { useChromeSizes, type ChromeElements } from "@/components/shell/useChrom
 import { useShellShortcuts } from "@/components/shell/useShellShortcuts";
 import { HeaderBar } from "@/components/ui/HeaderBar";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
-import type { LightingMode } from "@/lib/scene/lighting";
+import type { LightingMode } from "@/lib/scene/lighting-mode";
 import { sceneLighting } from "@/lib/scene/scene-light";
 import { MEDIA } from "@/lib/ui/breakpoints";
 import { readMotionTiming, type MotionTiming } from "@/lib/ui/motion-tokens";

@@ -23,6 +23,17 @@ import {
 /** Os grupos na ordem da doca, que é a do "Próximo". */
 const GROUPS: readonly GroupLabel[] = ["Mesa", "PC", "Monitor", "Periféricos", "Cadeira", "Quarto", "Decoração"];
 
+/** Um controle do conteúdo de cada grupo com a cena vazia. */
+const FIRST_CONTROL: Readonly<Record<GroupLabel, string>> = {
+  Mesa: "Mais cores",
+  PC: "Adicionar PC",
+  Monitor: "Adicionar monitor",
+  Periféricos: "Adicionar teclado",
+  Cadeira: "Adicionar cadeira",
+  Quarto: "Mais cores",
+  Decoração: "Planta",
+};
+
 function viewButton(page: Page): Locator {
   return page.getByRole("button", { name: "Visualizar", exact: true });
 }
@@ -146,6 +157,45 @@ test.describe("doca e cartão do grupo", () => {
     await expect(groupCard(page)).toHaveCount(0);
     await expect(dockButton(page, "Cadeira")).toHaveAttribute("aria-expanded", "false");
     if (!isMobile) await expect(dockButton(page, "Cadeira")).toBeFocused();
+  });
+
+  test("cada grupo aberto pela doca já mostra o conteúdo, inclusive na primeira vez", async ({ page }) => {
+    await gotoEditor(page);
+    for (const group of GROUPS) {
+      const card = await openGroup(page, group);
+      // Sem esperar: o conteúdo chega junto com o título, sem cartão vazio no meio.
+      const control = card.getByRole("button", { name: FIRST_CONTROL[group], exact: true });
+      expect(await control.isVisible(), `${group} abriu sem o conteúdo`).toBe(true);
+    }
+  });
+
+  test("no celular, a doca mostra os 7 grupos de uma vez, sem rolar, a 360 e a 390 px (e a 320, só os ícones)", async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, "no computador, a doca é a pílula de sempre");
+    await gotoEditor(page);
+    for (const width of [360, 390, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      const dock = groupDock(page);
+      await expect(dock.getByRole("button")).toHaveText([...GROUPS]);
+      expect(await dock.evaluate((nav) => nav.scrollWidth - nav.clientWidth), `a doca rola a ${width} px`).toBe(0);
+      for (const group of GROUPS) {
+        const button = dockButton(page, group);
+        const found = await box(button);
+        expect(found.x, `${group} sai pela esquerda a ${width} px`).toBeGreaterThanOrEqual(0);
+        expect(found.x + found.width, `${group} sai pela direita a ${width} px`).toBeLessThanOrEqual(width);
+        expect(found.width, `${group} estreito demais para o toque`).toBeGreaterThanOrEqual(44);
+        expect(found.height, `${group} baixo demais para o toque`).toBeGreaterThanOrEqual(44);
+        // O nome inteiro cabe no botão, sem cortar nem vazar.
+        expect(await button.evaluate((element) => element.scrollWidth <= element.clientWidth), `${group} vaza`).toBe(
+          true,
+        );
+      }
+      await openGroup(page, "Decoração");
+      await expect(dockButton(page, "Decoração")).toHaveAttribute("aria-expanded", "true");
+      await closeGroup(page);
+    }
   });
 
   test("\"Próximo\" leva ao grupo seguinte com o foco no título, e o último não tem", async ({ page }) => {
@@ -352,5 +402,73 @@ test.describe("folha do grupo no celular", () => {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(groupCard(page)).toHaveCount(0);
     await expect(dockButton(page, "Mesa")).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+test.describe("folha do grupo com o mouse, numa janela estreita sem toque", () => {
+  test.skip(({ isMobile }) => isMobile, "no celular, o arrasto é do dedo");
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  /** Um arrasto do mouse para baixo, em passos, como uma pessoa faria. */
+  async function dragDown(page: Page, from: { x: number; y: number }, distance: number) {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    for (let step = 1; step <= 10; step += 1) {
+      await page.mouse.move(from.x, from.y + (distance * step) / 10);
+      await page.waitForTimeout(16);
+    }
+    await page.mouse.up();
+  }
+
+  function center(found: { x: number; y: number; width: number; height: number }) {
+    return { x: Math.round(found.x + found.width / 2), y: Math.round(found.y + found.height / 2) };
+  }
+
+  test("a alça e o cabeçalho recolhem a folha; o conteúdo rola e seleciona sem recolher", async ({ page }) => {
+    await gotoEditor(page);
+    let sheet = await openGroup(page, "Mesa");
+    const open = await box(sheet);
+    // O "Próximo", no fim do conteúdo, termina abaixo da folha: há o que rolar.
+    const next = sheet.getByRole("button", { name: "Próximo: PC", exact: true });
+    const nextBox = await box(next);
+    const before = nextBox.y;
+    expect(nextBox.y + nextBox.height).toBeGreaterThan(open.y + open.height);
+
+    // Dentro do conteúdo, o arrasto do mouse não mexe na folha.
+    const inside = { x: open.x + 6, y: Math.round(open.y + open.height * 0.6) };
+    await dragDown(page, inside, 300);
+    await expect(groupCard(page)).toHaveCount(1);
+    expect((await box(sheet)).y).toBeCloseTo(open.y, 0);
+
+    // A roda do mouse rola o conteúdo, e a folha fica onde está.
+    await page.mouse.move(inside.x, inside.y);
+    await page.mouse.wheel(0, 400);
+    await expect.poll(async () => (await box(next)).y).toBeLessThan(before);
+    expect((await box(sheet)).y).toBeCloseTo(open.y, 0);
+    await expect(dockButton(page, "Mesa")).toHaveAttribute("aria-expanded", "true");
+
+    // A alça recolhe.
+    await dragDown(page, center(await box(sheet.getByTestId("alca-da-folha"))), 350);
+    await expect(groupCard(page)).toHaveCount(0);
+    await expect(dockButton(page, "Mesa")).toHaveAttribute("aria-expanded", "false");
+
+    // O cabeçalho (o título) também.
+    sheet = await openGroup(page, "Quarto");
+    await dragDown(page, center(await box(sheet.getByRole("heading", { level: 2, name: "Quarto", exact: true }))), 350);
+    await expect(groupCard(page)).toHaveCount(0);
+    await expect(dockButton(page, "Quarto")).toHaveAttribute("aria-expanded", "false");
+
+    // As abas do PC e o ✕ são botões: apertar neles e arrastar não mexe na folha.
+    sheet = await openGroup(page, "PC");
+    await sheet.getByRole("button", { name: "Adicionar PC", exact: true }).click();
+    const outside = sheet.getByRole("tab", { name: "Por fora", exact: true });
+    await expect(outside).toHaveAttribute("aria-selected", "true");
+    await dragDown(page, center(await box(outside)), 350);
+    await expect(groupCard(page)).toHaveCount(1);
+    await expect(outside).toHaveAttribute("aria-selected", "true");
+
+    // E o ✕ continua fechando com um clique.
+    await sheet.getByRole("button", { name: "Fechar PC", exact: true }).click();
+    await expect(groupCard(page)).toHaveCount(0);
   });
 });

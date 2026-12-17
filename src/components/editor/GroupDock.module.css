@@ -1,7 +1,9 @@
 /*
  * A doca dos grupos. Computador: pílula de vidro flutuante, ícone e nome,
  * com o filete do acento sob o grupo aberto. Celular: faixa opaca na base
- * da tela, só os nomes, rolando para o lado.
+ * da tela, os 7 grupos em colunas iguais, sem rolar, com o ícone em cima e o
+ * nome embaixo, no menor texto da escala (`--text-label`) e estreito: a
+ * 360 px, "Decoração", o mais largo, ocupa 49 dos 50 px da coluna.
  */
 .dock {
   display: flex;
@@ -67,30 +69,51 @@
 
 @media (width < 720px) {
   .dock {
-    gap: var(--space-2xs);
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0;
     width: 100%;
     height: 100%;
-    align-items: center;
-    padding: 0 var(--space-s);
-    overflow-x: auto;
+    padding: var(--space-xs);
     border-radius: 0;
     background: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow: none;
-    scrollbar-width: none;
-  }
-
-  .dock::-webkit-scrollbar {
-    display: none;
   }
 
   .group {
-    padding: 0 var(--space-m);
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-xs);
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    font-size: var(--text-label);
+    font-stretch: var(--stretch-condensed);
+    line-height: var(--leading-ui);
   }
 
-  .group svg {
-    display: none;
+  .group[aria-expanded="true"]::after {
+    right: 30%;
+    left: 30%;
+  }
+}
+
+/*
+ * Os nomes precisam de ~21,5rem (7 × "Decoração"). Abaixo de 22rem por
+ * dentro da doca (menos de 360 px de tela, ou a fonte do navegador maior,
+ * porque o limite é em rem), só os ícones; o nome fica para o leitor de tela.
+ */
+@container (width < 22rem) {
+  .group span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

@@ -1,9 +1,9 @@
 "use client";
 
-import { CAMERA_VIEW_IDS, CAMERA_VIEWS, type CameraViewId } from "@/components/scene/camera";
+import { CAMERA_VIEW_IDS, CAMERA_VIEWS, type CameraViewId } from "@/components/scene/camera-views";
 import type { QualityChoice } from "@/components/scene/useViewPreferences";
 import { SegmentedControl, type SegmentedOption } from "@/components/ui/SegmentedControl";
-import { LIGHTING_LABELS, LIGHTING_MODES, type LightingMode } from "@/lib/scene/lighting";
+import { LIGHTING_LABELS, LIGHTING_MODES, type LightingMode } from "@/lib/scene/lighting-mode";
 import { QUALITY_PREFERENCE_LABELS } from "@/lib/scene/quality";
 import { LIGHTING_SHORTCUT, VIEW_SHORTCUT } from "@/lib/ui/scene-shortcuts";
 
