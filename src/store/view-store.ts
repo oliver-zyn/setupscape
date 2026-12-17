@@ -3,7 +3,7 @@ import {
   DEFAULT_LIGHTING_MODE,
   isLightingMode,
   type LightingMode,
-} from "@/lib/scene/lighting";
+} from "@/lib/scene/lighting-mode";
 import {
   DEFAULT_QUALITY_PREFERENCE,
   isQualityPreference,

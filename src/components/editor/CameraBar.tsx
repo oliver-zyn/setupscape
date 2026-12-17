@@ -3,9 +3,9 @@
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import type { ComponentType } from "react";
-import { CAMERA_VIEW_IDS, CAMERA_VIEWS, type CameraViewId } from "@/components/scene/camera";
+import { CAMERA_VIEW_IDS, CAMERA_VIEWS, type CameraViewId } from "@/components/scene/camera-views";
 import { MoonIcon, SunIcon } from "@/components/ui/icons";
-import { LIGHTING_LABELS, LIGHTING_MODES, type LightingMode } from "@/lib/scene/lighting";
+import { LIGHTING_LABELS, LIGHTING_MODES, type LightingMode } from "@/lib/scene/lighting-mode";
 import { LIGHTING_SHORTCUT, VIEW_SHORTCUT } from "@/lib/ui/scene-shortcuts";
 import styles from "./CameraBar.module.css";
 

@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { deviceQualityLevel } from "@/lib/scene/device-profile";
-import { DEFAULT_LIGHTING_MODE, type LightingMode } from "@/lib/scene/lighting";
+import { DEFAULT_LIGHTING_MODE, type LightingMode } from "@/lib/scene/lighting-mode";
 import {
   DEFAULT_QUALITY_PREFERENCE,
   resolveQualityLevel,

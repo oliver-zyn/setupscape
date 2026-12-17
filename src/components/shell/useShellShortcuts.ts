@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useEffectEvent, useState } from "react";
-import { CAMERA_VIEW_IDS, CAMERA_VIEWS, type CameraViewId } from "@/components/scene/camera";
-import { LIGHTING_LABELS, LIGHTING_MODES, type LightingMode } from "@/lib/scene/lighting";
+import { CAMERA_VIEW_IDS, CAMERA_VIEWS, type CameraViewId } from "@/components/scene/camera-views";
+import { LIGHTING_LABELS, LIGHTING_MODES, type LightingMode } from "@/lib/scene/lighting-mode";
 import { isInShortcutScope } from "@/lib/ui/shortcut-scope";
 import { nextOption, sceneShortcutOf, type SceneShortcut } from "@/lib/ui/scene-shortcuts";
 import { isBackslashShortcut, keyBelongsElsewhere } from "@/lib/ui/shortcuts";

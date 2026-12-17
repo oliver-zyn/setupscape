@@ -1,4 +1,5 @@
 import { Color, MathUtils, Vector3, type Material, type Mesh, type Object3D } from "three";
+import type { LightingMode } from "./lighting-mode";
 import {
   attachScreenGlow,
   setScreenGlowAmount,
@@ -7,25 +8,13 @@ import {
 } from "./screen-glow";
 import { isWallpaperMaterial } from "./screen-wallpaper";
 
-/**
- * Luz da cena: "dia" ou "noite". É preferência de quem olha (fica no
- * navegador), fora do JSON da cena e separada do tema do site.
- */
-export type LightingMode = "day" | "night";
-
-export const LIGHTING_MODES = ["day", "night"] as const satisfies readonly LightingMode[];
-
-export const DEFAULT_LIGHTING_MODE: LightingMode = "day";
-
-/** Rótulo do botão de cada estado. */
-export const LIGHTING_LABELS: Readonly<Record<LightingMode, string>> = {
-  day: "Dia",
-  night: "Noite",
-};
-
-export function isLightingMode(value: unknown): value is LightingMode {
-  return value === "day" || value === "night";
-}
+export {
+  DEFAULT_LIGHTING_MODE,
+  isLightingMode,
+  LIGHTING_LABELS,
+  LIGHTING_MODES,
+  type LightingMode,
+} from "./lighting-mode";
 
 /**
  * Materiais que acendem, pelo contrato do STYLE_KIT: `emissive_screen`,

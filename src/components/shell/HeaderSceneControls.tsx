@@ -1,6 +1,6 @@
 import type { Ref } from "react";
-import type { CameraViewId } from "@/components/scene/camera";
-import type { LightingMode } from "@/lib/scene/lighting";
+import type { CameraViewId } from "@/components/scene/camera-views";
+import type { LightingMode } from "@/lib/scene/lighting-mode";
 import { LightingSetting, ViewSetting } from "./SceneSettings";
 import styles from "./HeaderSceneControls.module.css";
 
