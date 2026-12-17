@@ -1,16 +1,19 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { extraPicker, filledMarkerNames, optionRadio, pieceCard, sceneRegion, setupPanel, waitForSceneDrawn } from "./helpers";
+import {
+  decorationAdder,
+  dockButton,
+  gotoEditor,
+  groupCard,
+  optionRadio,
+  piece,
+  pieceName,
+  rowButton,
+  waitForSceneDrawn,
+  type GroupLabel,
+} from "./helpers";
 
 const MAX_TABS = 60;
-
-function row(page: Page, label: string): Locator {
-  return setupPanel(page).getByRole("list", { name: "Peças" }).getByRole("button", { name: label, exact: true });
-}
-
-function cardButton(page: Page, card: string, name: string): Locator {
-  return pieceCard(page, card).getByRole("button", { name, exact: true });
-}
 
 /** Tab (ou Shift+Tab) até o elemento receber o foco. */
 async function tabTo(page: Page, target: Locator, backward = false): Promise<void> {
@@ -21,105 +24,101 @@ async function tabTo(page: Page, target: Locator, backward = false): Promise<voi
   await expect(target, `não chegou ao elemento em ${MAX_TABS} Tabs`).toBeFocused();
 }
 
-/** "Adicionar" do cartão pelo Tab e Enter: o foco fica no "Remover", que toma o lugar dele. */
-async function addWithKeyboard(page: Page, card: string, name: string): Promise<void> {
-  await tabTo(page, cardButton(page, card, `Adicionar ${name}`));
-  await page.keyboard.press("Enter");
-  await expect(cardButton(page, card, `Remover ${name}`)).toBeFocused();
+function cardButton(page: Page, name: string): Locator {
+  return groupCard(page).getByRole("button", { name, exact: true });
 }
 
-/** Tab até a opção marcada do grupo e a seta para a direita: marca a próxima. */
-async function nextOption(page: Page, card: string, legend: string, from: string, to: string): Promise<void> {
-  const current = optionRadio(pieceCard(page, card), legend, from);
-  await tabTo(page, current);
+/** O título do cartão aberto, com o nome do grupo. */
+function cardTitle(page: Page, group: GroupLabel): Locator {
+  return groupCard(page).getByRole("heading", { level: 2, name: group, exact: true });
+}
+
+/** O botão de pôr pelo Tab e Enter: o foco fica no "Remover" da peça que entrou. */
+async function addWithKeyboard(page: Page, add: string, remove: string): Promise<void> {
+  await tabTo(page, cardButton(page, add));
+  await page.keyboard.press("Enter");
+  await expect(cardButton(page, remove)).toBeFocused();
+}
+
+/** Tab até a opção marcada do campo e a seta para a direita: marca a próxima. */
+async function nextOption(scope: Locator, page: Page, label: string, from: string, to: string): Promise<void> {
+  await tabTo(page, optionRadio(scope, label, from));
   await page.keyboard.press("ArrowRight");
-  const next = optionRadio(pieceCard(page, card), legend, to);
+  const next = optionRadio(scope, label, to);
   await expect(next).toBeFocused();
   await expect(next).toBeChecked();
 }
 
-test.describe("montar o setup só com o teclado", () => {
-  test.skip(({ isMobile }) => isMobile, "o celular monta por toque (zona.spec e paineis.spec)");
+/** "Próximo: <grupo>" pelo Enter: o cartão troca e o foco vai para o título novo. */
+async function next(page: Page, group: GroupLabel): Promise<void> {
+  await tabTo(page, groupCard(page).getByRole("button", { name: `Próximo: ${group}` }));
+  await page.keyboard.press("Enter");
+  await expect(cardTitle(page, group)).toBeFocused();
+  await expect(dockButton(page, group)).toHaveAttribute("aria-expanded", "true");
+}
 
-  test("linhas, \"Adicionar\", rádios e a lista dos extras montam PC, monitor, periféricos, cadeira e um extra", async ({
+test.describe("montar o setup só com o teclado", () => {
+  test.skip(({ isMobile }) => isMobile, "o celular monta por toque (zona.spec e a casca do editor)");
+
+  test("a doca, \"Adicionar\", rádios, \"Próximo\" e a decoração montam PC, monitor, periféricos, cadeira e uma luminária", async ({
     page,
   }) => {
     test.setTimeout(180_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
 
-    // PC: Tab até a primeira linha; Enter abre o grupo, e o Tab chega ao cartão.
-    await tabTo(page, row(page, "PC"));
+    // PC: Tab até o grupo na doca; Enter abre o cartão, e o Tab chega a ele.
+    await tabTo(page, dockButton(page, "PC"));
     await page.keyboard.press("Enter");
-    await expect(row(page, "PC")).toHaveAttribute("aria-expanded", "true");
-    await expect(row(page, "PC")).toBeFocused();
-    await addWithKeyboard(page, "Gabinete", "gabinete");
-    await nextOption(page, "Gabinete", "Estilo do gabinete", "Clássico", "Frente de malha");
-    await expect(row(page, "PC")).toHaveAccessibleDescription(/Gabinete torre média preto com frente de malha/);
+    await expect(dockButton(page, "PC")).toHaveAttribute("aria-expanded", "true");
+    await expect(dockButton(page, "PC")).toBeFocused();
+    await addWithKeyboard(page, "Adicionar PC", "Remover gabinete");
+    const pcCase = piece(groupCard(page), "Gabinete");
+    await nextOption(pcCase, page, "Tamanho e estilo do gabinete", "Clássico", "Malha");
+    await expect(pieceName(pcCase)).toHaveText("Gabinete torre média preto com frente de malha");
 
-    // As setas passam de uma linha a outra.
-    await tabTo(page, row(page, "PC"), true);
-    await page.keyboard.press("ArrowDown");
-    await expect(row(page, "Monitor")).toBeFocused();
-    await page.keyboard.press("Enter");
-    await addWithKeyboard(page, "Monitor", "monitor");
-    await nextOption(page, "Monitor", "Formato do monitor", "Plano", "Curvo");
-    await expect(row(page, "Monitor")).toHaveAccessibleDescription(/Monitor curvo de 27" preto, 27 polegadas/);
+    // "Próximo" passa de um grupo ao outro, na ordem da doca.
+    await next(page, "Monitor");
+    await addWithKeyboard(page, "Adicionar monitor", "Remover monitor");
+    const monitor = piece(groupCard(page), "Monitor");
+    await nextOption(monitor, page, "Formato do monitor", "Plano", "Curvo");
+    await expect(pieceName(monitor)).toHaveText('Monitor curvo de 27" preto');
 
-    // Teclado e mouse: os dois cartões do mesmo grupo.
-    await tabTo(page, row(page, "Teclado e mouse"), true);
-    await page.keyboard.press("Enter");
-    await addWithKeyboard(page, "Teclado", "teclado");
-    await addWithKeyboard(page, "Mouse", "mouse");
+    // Periféricos: o teclado e o mouse no mesmo cartão.
+    await next(page, "Periféricos");
+    await addWithKeyboard(page, "Adicionar teclado", "Remover teclado");
+    await addWithKeyboard(page, "Adicionar mouse", "Remover mouse");
 
-    // Cadeira: Enter na linha do grupo aberto fecha, e de novo abre.
-    await tabTo(page, row(page, "Cadeira"), true);
+    // Cadeira: Enter no grupo aberto da doca fecha o cartão, e de novo abre.
+    await next(page, "Cadeira");
+    await tabTo(page, dockButton(page, "Cadeira"));
     await page.keyboard.press("Enter");
-    await expect(row(page, "Cadeira")).toHaveAttribute("aria-expanded", "true");
+    await expect(dockButton(page, "Cadeira")).toHaveAttribute("aria-expanded", "false");
+    await expect(groupCard(page)).toHaveCount(0);
     await page.keyboard.press("Enter");
-    await expect(row(page, "Cadeira")).toHaveAttribute("aria-expanded", "false");
-    await page.keyboard.press("Enter");
-    await expect(row(page, "Cadeira")).toHaveAttribute("aria-expanded", "true");
-    await addWithKeyboard(page, "Cadeira", "cadeira");
-    await nextOption(page, "Cadeira", "Tipo da cadeira", "Gamer", "Ergonômica");
+    await expect(dockButton(page, "Cadeira")).toHaveAttribute("aria-expanded", "true");
+    await addWithKeyboard(page, "Adicionar cadeira", "Remover cadeira");
+    await nextOption(piece(groupCard(page), "Cadeira"), page, "Tipo de cadeira", "Gamer", "Ergonômica");
 
-    // Extras: a linha vazia abre a lista ao lado; Esc a fecha e devolve o foco à linha.
-    await tabTo(page, row(page, "Cadeira"), true);
-    await page.keyboard.press("End");
-    await expect(row(page, "Extras")).toBeFocused();
+    // Decoração: a luminária entra pela lista e a linha dela abre, com o estilo.
+    await next(page, "Quarto");
+    await next(page, "Decoração");
+    const card = groupCard(page);
+    await expect(groupCard(page).getByRole("button", { name: /^Próximo/ })).toHaveCount(0);
+    await tabTo(page, decorationAdder(card).getByRole("button", { name: "Luminária", exact: true }));
     await page.keyboard.press("Enter");
-    const picker = extraPicker(page);
-    const types = picker.getByRole("list", { name: "Tipos de extra" });
-    await expect(types.getByRole("button").first()).toBeFocused();
-    await page.keyboard.press("Escape");
-    await expect(picker).toBeHidden();
-    await expect(row(page, "Extras")).toBeFocused();
-    // Enter fecha o grupo; de novo, abre o grupo e a lista.
-    await page.keyboard.press("Enter");
-    await expect(row(page, "Extras")).toHaveAttribute("aria-expanded", "false");
-    await page.keyboard.press("Enter");
-    await expect(types.getByRole("button").first()).toBeFocused();
-    // A seta desce até a luminária; Enter abre os estilos, a seta entra neles e Enter escolhe.
-    await page.keyboard.press("ArrowDown");
-    const lamp = types.getByRole("button", { name: /^Luminária\b/ });
-    await expect(lamp).toBeFocused();
-    await page.keyboard.press("Enter");
+    const lamp = rowButton(card, "Luminária");
     await expect(lamp).toHaveAttribute("aria-expanded", "true");
-    await page.keyboard.press("ArrowDown");
-    await expect(picker.getByRole("button", { name: /^Articulada, Luminária\b/ })).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(picker).toBeHidden();
-    await expect(row(page, "Extras")).toBeFocused();
-    await expect(row(page, "Extras")).toHaveAccessibleDescription(/1 de 12 extras/);
+    await expect(decorationAdder(card)).toContainText("1 de 12");
+    const styles = card.getByRole("radiogroup", { name: /^Estilo de Luminária/ });
+    await tabTo(page, styles.getByRole("radio", { checked: true }));
+    await page.keyboard.press("ArrowRight");
+    await expect(styles.getByRole("radio", { checked: true })).toBeFocused();
 
-    // A lista e a cena: cinco grupos com peça, quatro marcadores cheios e o de extras citando o dele.
-    for (const label of ["PC", "Monitor", "Teclado e mouse", "Cadeira", "Extras"]) {
-      await expect(row(page, label)).not.toHaveAccessibleDescription("Nenhuma peça escolhida.");
-    }
-    await expect.poll(async () => (await filledMarkerNames(page)).length).toBe(4);
-    await expect(
-      sceneRegion(page).getByRole("button", { name: "Adicionar extra (Extras: Luminária articulada preta)" }),
-    ).toBeVisible();
+    // Esc com o foco no cartão fecha e devolve o foco ao grupo na doca.
+    await page.keyboard.press("Escape");
+    await expect(groupCard(page)).toHaveCount(0);
+    await expect(dockButton(page, "Decoração")).toBeFocused();
     await waitForSceneDrawn(page);
   });
 });

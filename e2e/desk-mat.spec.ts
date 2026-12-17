@@ -1,26 +1,48 @@
 import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { addPiece, openGroupByMarker, partsList, saveSetup, setupPanel, waitForSceneDrawn } from "./helpers";
+import {
+  addPiece,
+  gotoEditor,
+  groupCard,
+  openGroup,
+  openMoreOptions,
+  partsList,
+  piece,
+  saveSetup,
+  switchControl,
+  waitForSceneDrawn,
+} from "./helpers";
 
-const KEYBOARD = { marker: "Adicionar teclado e mouse", card: "Teclado" };
+const KEYBOARD = { group: "Periféricos", add: "Adicionar teclado", piece: "Teclado" } as const;
 
-const DESK_MAT = { card: "Mousepad ou desk mat" };
+const DESK_MAT = { group: "Periféricos", add: "Adicionar tapete de mesa", piece: "Tapete de mesa" } as const;
 
-function card(page: Page, name: string): Locator {
-  return setupPanel(page).getByRole("region", { name, exact: true });
+function keyboard(page: Page): Locator {
+  return piece(groupCard(page), KEYBOARD.piece);
 }
 
-/** Os rádios "Desenho" do cartão do tapete (o nome para o leitor de tela é "Desenho do tapete"). */
+function deskMat(page: Page): Locator {
+  return piece(groupCard(page), DESK_MAT.piece);
+}
+
+/** Os rádios "Desenho" do tapete, em "Mais opções" dele (o nome dito é "Desenho do tapete"). */
 function patternGroup(page: Page): Locator {
-  return card(page, DESK_MAT.card).getByRole("group", { name: "Desenho do tapete", exact: true });
+  return deskMat(page).getByRole("radiogroup", { name: "Desenho do tapete", exact: true });
 }
 
+/** "Apoio de pulso", em "Mais opções" do teclado. */
 function wristSwitch(page: Page): Locator {
-  return card(page, KEYBOARD.card).getByRole("switch", { name: "Apoio de pulso", exact: true });
+  return switchControl(keyboard(page), "Apoio de pulso");
 }
 
 function wristColors(page: Page): Locator {
-  return card(page, KEYBOARD.card).getByRole("group", { name: "Cor do apoio de pulso", exact: true });
+  return keyboard(page).getByRole("radiogroup", { name: "Cor do apoio de pulso", exact: true });
+}
+
+/** Abre o "Mais opções" do teclado e o do tapete, onde ficam o apoio e o desenho. */
+async function openDetails(page: Page): Promise<void> {
+  await openMoreOptions(keyboard(page));
+  await openMoreOptions(deskMat(page));
 }
 
 /** O próximo pedido de um GLB. */
@@ -32,10 +54,11 @@ test.describe("desk mat temático e apoio de pulso", () => {
   test("lua e estrelas no desk mat e apoio de pulso azul; o link mantém os dois", async ({ page, context, isMobile }) => {
     test.skip(isMobile, "o celular tem o caso próprio abaixo");
     test.setTimeout(240_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
     await addPiece(page, KEYBOARD);
     await addPiece(page, DESK_MAT);
+    await openDetails(page);
 
     // Os rádios andam pelas setas: de Liso para Lua e estrelas.
     const patterns = patternGroup(page);
@@ -51,14 +74,11 @@ test.describe("desk mat temático e apoio de pulso", () => {
 
     const wristModel = modelRequest(page, "wrist_rest.glb");
     await expect(wristColors(page)).toHaveCount(0);
-    await wristSwitch(page).check();
-    await expect(wristSwitch(page)).toBeChecked();
+    await wristSwitch(page).click();
+    await expect(wristSwitch(page)).toHaveAttribute("aria-checked", "true");
     await wristModel;
-    await wristColors(page).getByRole("button", { name: "Azul", exact: true }).click();
-    await expect(wristColors(page).getByRole("button", { name: "Azul", exact: true })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await wristColors(page).getByRole("radio", { name: "Azul", exact: true }).click();
+    await expect(wristColors(page).getByRole("radio", { name: "Azul", exact: true })).toBeChecked();
     await expect(page.getByText("O apoio de pulso não aparece.", { exact: false })).toHaveCount(0);
     await waitForSceneDrawn(page);
 
@@ -76,29 +96,30 @@ test.describe("desk mat temático e apoio de pulso", () => {
     await viewer.getByRole("link", { name: "Montar o meu" }).click();
     await viewer.waitForURL(/\/\?base=/);
     await waitForSceneDrawn(viewer);
-    await openGroupByMarker(viewer, /^Teclado e mouse: /);
-    await expect(wristSwitch(viewer)).toBeChecked();
-    await expect(wristColors(viewer).getByRole("button", { name: "Azul", exact: true })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await openGroup(viewer, "Periféricos");
+    await openDetails(viewer);
+    await expect(wristSwitch(viewer)).toHaveAttribute("aria-checked", "true");
+    await expect(wristColors(viewer).getByRole("radio", { name: "Azul", exact: true })).toBeChecked();
     await expect(patternGroup(viewer).getByRole("radio", { name: "Lua e estrelas", exact: true })).toBeChecked();
 
     // Desligar tira a cor; Liso volta o tapete de sempre.
-    await wristSwitch(viewer).uncheck();
+    await wristSwitch(viewer).click();
+    await expect(wristSwitch(viewer)).toHaveAttribute("aria-checked", "false");
     await expect(wristColors(viewer)).toHaveCount(0);
-    await patternGroup(viewer).getByRole("radio", { name: "Liso", exact: true }).check();
+    await patternGroup(viewer).getByRole("radio", { name: "Liso", exact: true }).click();
+    await expect(patternGroup(viewer).getByRole("radio", { name: "Liso", exact: true })).toBeChecked();
     await expect(patternGroup(viewer).getByRole("radio", { name: "Lua e estrelas", exact: true })).not.toBeChecked();
     await viewer.close();
   });
 
-  test("no celular, o desenho e o apoio ficam na gaveta do teclado e mouse", async ({ page, isMobile }) => {
+  test("no celular, o desenho e o apoio ficam na folha dos periféricos", async ({ page, isMobile }) => {
     test.skip(!isMobile, "caso do celular (390 px)");
     test.setTimeout(180_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
     await addPiece(page, KEYBOARD);
     await addPiece(page, DESK_MAT);
+    await openDetails(page);
 
     const geometric = patternGroup(page).getByRole("radio", { name: "Geométrico", exact: true });
     await geometric.scrollIntoViewIfNeeded();
@@ -110,7 +131,7 @@ test.describe("desk mat temático e apoio de pulso", () => {
     await expect(toggle).toBeVisible();
     const model = modelRequest(page, "wrist_rest.glb");
     await toggle.tap();
-    await expect(toggle).toBeChecked();
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
     await model;
     const colors = wristColors(page);
     await colors.scrollIntoViewIfNeeded();

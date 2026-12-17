@@ -2,15 +2,20 @@ import type { Locator, Page, Request } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   addPiece,
-  openGroupByMarker,
+  chooseOption,
+  gotoEditor,
+  groupCard,
+  openGroup,
+  openMoreOptions,
+  optionRadio,
   partsList,
+  piece,
   saveSetup,
-  setupPanel,
   waitForSceneDrawn,
 } from "./helpers";
 
 /** O monitor padrão: plano de 27" (`monitor_27_flat`), que vai para retrato. */
-const MONITOR = { marker: "Adicionar monitor", card: "Monitor" };
+const MONITOR = { group: "Monitor", add: "Adicionar monitor", piece: "Monitor" } as const;
 
 /** O próximo pedido do GLB de um modelo do manifesto (o arquivo tem o nome do id). */
 function modelRequest(page: Page, id: string): Promise<Request> {
@@ -19,23 +24,28 @@ function modelRequest(page: Page, id: string): Promise<Request> {
   });
 }
 
-/** O grupo de rádio do suporte, um só para todos os monitores. */
-function standGroup(page: Page): Locator {
-  return setupPanel(page).getByRole("group", { name: "Suporte do monitor", exact: true });
+/**
+ * O suporte, em "Mais opções" do monitor à mostra: "monitor" (só um),
+ * "monitor principal" ou "segundo monitor". Um suporte vale para todos.
+ */
+function standRadio(scope: Locator, monitor: string, name: "Pé" | "Braço"): Locator {
+  return optionRadio(scope, `Suporte do ${monitor}`, name);
 }
 
 test.describe("braço articulado de monitor", () => {
   test("um monitor no braço simples, dois no duplo, e o link salvo mantém o braço", async ({ page, context, isMobile }) => {
     test.skip(isMobile, "o celular tem o caso próprio abaixo");
     test.setTimeout(240_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
     await addPiece(page, MONITOR);
+    const card = groupCard(page);
+    const monitor = piece(card, "Monitor");
+    await openMoreOptions(monitor);
 
-    // Pelo teclado: Tab entra no escolhido (Pé) e a seta passa para Braço.
-    const stand = standGroup(page);
-    const foot = stand.getByRole("radio", { name: "Pé", exact: true });
-    const arm = stand.getByRole("radio", { name: "Braço", exact: true });
+    // Pelo teclado: o foco no escolhido (Pé) e a seta passa para Braço.
+    const foot = standRadio(monitor, "monitor", "Pé");
+    const arm = standRadio(monitor, "monitor", "Braço");
     await expect(foot).toBeChecked();
     const single = modelRequest(page, "monitor_arm_single");
     await foot.focus();
@@ -45,16 +55,17 @@ test.describe("braço articulado de monitor", () => {
 
     // O segundo monitor herda o braço; em retrato, os dois ficam no duplo.
     const double = modelRequest(page, "monitor_arm_double");
-    const panel = setupPanel(page);
-    await panel.getByRole("button", { name: "Adicionar segundo monitor" }).click();
-    const orientation = panel
-      .getByRole("region", { name: "Monitor 2", exact: true })
-      .getByRole("group", { name: "Orientação do monitor 2" });
-    await orientation.getByRole("radio", { name: "Retrato" }).check();
-    await expect(orientation.getByRole("radio", { name: "Retrato" })).toBeChecked();
+    await card.getByRole("button", { name: "Adicionar segundo monitor" }).click();
+    const second = piece(card, "Segundo monitor");
+    await openMoreOptions(second);
+    await chooseOption(second, "Orientação do segundo monitor", "Retrato");
     await double;
-    await expect(standGroup(page)).toHaveCount(1);
-    await expect(standGroup(page).getByRole("radio", { name: "Braço", exact: true })).toBeChecked();
+    await expect(standRadio(second, "segundo monitor", "Braço")).toBeChecked();
+    await expect(second.getByText("Vale para os dois monitores.")).toBeVisible();
+    await chooseOption(card, "Qual monitor", "Principal");
+    const first = piece(card, "Monitor principal");
+    await openMoreOptions(first);
+    await expect(standRadio(first, "monitor principal", "Braço")).toBeChecked();
     await waitForSceneDrawn(page);
 
     await saveSetup(page);
@@ -72,22 +83,23 @@ test.describe("braço articulado de monitor", () => {
     await page.getByRole("link", { name: "Montar o meu" }).click();
     await page.waitForURL(/\/\?base=/);
     await waitForSceneDrawn(page);
-    await openGroupByMarker(page, /^Monitor: /);
-    await expect(standGroup(page).getByRole("radio", { name: "Braço", exact: true })).toBeChecked();
+    const reopened = piece(await openGroup(page, "Monitor"), "Monitor principal");
+    await openMoreOptions(reopened);
+    await expect(standRadio(reopened, "monitor principal", "Braço")).toBeChecked();
   });
 
-  test("no celular, o suporte fica na gaveta e o braço chega à cena", async ({ page, isMobile }) => {
+  test("no celular, o suporte fica na folha e o braço chega à cena", async ({ page, isMobile }) => {
     test.skip(!isMobile, "caso do celular (390 px)");
     test.setTimeout(180_000);
-    await page.goto("/");
+    await gotoEditor(page);
     await waitForSceneDrawn(page);
     await addPiece(page, MONITOR);
 
-    const stand = standGroup(page);
-    await expect(stand.getByRole("radio", { name: "Pé", exact: true })).toBeChecked();
+    const monitor = piece(groupCard(page), "Monitor");
+    await openMoreOptions(monitor);
+    await expect(standRadio(monitor, "monitor", "Pé")).toBeChecked();
     const single = modelRequest(page, "monitor_arm_single");
-    await stand.getByRole("radio", { name: "Braço", exact: true }).check();
-    await expect(stand.getByRole("radio", { name: "Braço", exact: true })).toBeChecked();
+    await chooseOption(monitor, "Suporte do monitor", "Braço");
     await single;
     await waitForSceneDrawn(page);
   });
