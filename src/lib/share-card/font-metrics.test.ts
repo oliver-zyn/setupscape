@@ -22,7 +22,7 @@ describe("readFontMetrics", () => {
   it("caractere que a fonte não tem conta como o M, e a largura cresce com o tamanho", () => {
     const body = font("archivo-500.ttf");
     expect(textWidth(body, "显", 10)).toBeCloseTo(textWidth(body, "M", 10));
-    expect(textWidth(body, "Ryzen", 20)).toBeCloseTo(textWidth(body, "Ryzen", 10) * 2);
+    expect(textWidth(body, "Mouse", 20)).toBeCloseTo(textWidth(body, "Mouse", 10) * 2);
     expect(textWidth(body, "", 20)).toBe(0);
   });
 

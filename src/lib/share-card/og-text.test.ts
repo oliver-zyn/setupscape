@@ -19,9 +19,9 @@ describe("toOgText", () => {
   });
 
   it("tira o que a fonte não desenha, sem deixar espaço sobrando", () => {
-    expect(toOgText("T-Force DELTAα RGB")).toBe("T-Force DELTA RGB");
+    expect(toOgText("Pôster A3α branco")).toBe("Pôster A3 branco");
     expect(toOgText("Setup 🎮 gamer")).toBe("Setup gamer");
-    expect(toOgText("显卡 RTX")).toBe("RTX");
+    expect(toOgText("显卡 TKL")).toBe("TKL");
   });
 
   it("troca pela letra base quando existe", () => {
@@ -29,7 +29,7 @@ describe("toOgText", () => {
   });
 
   it("junta espaços e quebras de linha", () => {
-    expect(toOgText("  Ryzen\t7\n7800X3D  ")).toBe("Ryzen 7 7800X3D");
+    expect(toOgText("  Teclado\tTKL\npreto  ")).toBe("Teclado TKL preto");
   });
 
   it("encurta texto longo com reticências", () => {
@@ -76,13 +76,13 @@ describe("toOgText: casos de borda", () => {
 
   it("tira caracteres de controle e invisíveis", () => {
     expect(toOgText("Mouse\u0000\u0007\u001F sem fio\u007F")).toBe("Mouse sem fio");
-    expect(toOgText("Hyper­X​ Cloud‍")).toBe("HyperX Cloud");
+    expect(toOgText("Head­set​ preto‍")).toBe("Headset preto");
     expect(toOgText("abc‮def‬")).toBe("abcdef");
     expect(toOgText("\uD800abc\uDFFF")).toBe("abc");
   });
 
   it("letras de largura cheia viram as letras comuns", () => {
-    expect(toOgText("ＲＴＸ ４０９０")).toBe("RTX 4090");
+    expect(toOgText("ＴＫＬ ９６")).toBe("TKL 96");
   });
 
   it("encurta só depois de 90 caracteres, sem espaço antes da reticência", () => {
