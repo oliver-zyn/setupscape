@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/Button";
 import { ITEM_SWATCHES } from "@/lib/panel/colors";
 import type { PieceText } from "@/lib/pieces/describe";
 import {
+  countedName,
   describeBoard,
   describeCables,
   describeCooler,
   describeFans,
   describeMemory,
   describePsu,
+  fanTotal,
 } from "@/lib/pieces/describe-interior";
 import {
   BOARD_COLOR_HEX,
@@ -68,6 +70,11 @@ function RgbPicker({ of, on, onChange }: { of: string; on: boolean; onChange: (o
       onChange={(value) => onChange(value === "aceso")}
     />
   );
+}
+
+/** O nome do cartão com a quantidade na frente ("2× Pente de memória preto"). */
+function counted(text: PieceText, quantity: number): PieceText {
+  return { ...text, name: countedName(text.name, quantity) };
 }
 
 /** Um cartão de peça de dentro: o título, o nome da peça e as opções dela. */
@@ -212,7 +219,7 @@ function MemoryCard({ interior }: { interior: ResolvedInterior }) {
   const setRamRgb = useSceneStore((state) => state.setRamRgb);
   const { ram, board } = interior;
   return (
-    <InteriorCard title="Memória" text={describeMemory(interior)}>
+    <InteriorCard title="Memória" text={counted(describeMemory(interior), ram.count)}>
       <OptionPicker
         legend="Pentes"
         spokenSuffix="de memória"
@@ -245,7 +252,10 @@ function FansCard({ interior }: { interior: ResolvedInterior }) {
   const { rules, fans, cooler } = interior;
   const places = FAN_PLACES.filter((place) => rules.fanSockets[place] !== undefined);
   if (places.length === 0) return null;
-  const text = describeFans(interior) ?? { label: "Ventoinhas", name: "Sem ventoinhas", measure: null, details: [] };
+  const fansText = describeFans(interior);
+  const text = fansText
+    ? counted(fansText, fanTotal(interior))
+    : { label: "Ventoinhas", name: "Sem ventoinhas", measure: null, details: [] };
   return (
     <InteriorCard title="Ventoinhas" text={text}>
       {places.map((place) => {

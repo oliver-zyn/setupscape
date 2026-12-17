@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { ItemOf } from "@/lib/scene/schema";
 import { describeGpu } from "./describe";
-import { describeInterior } from "./describe-interior";
+import { countedName, describeInterior } from "./describe-interior";
 
 type PcItem = ItemOf<"pc">;
 
+/** Os nomes com a quantidade na frente, como na lista de peças. */
 function names(pc: Partial<PcItem>): string[] {
-  return describeInterior({ slot: "pc", tamanho: "medio", ...pc } as PcItem).map((piece) => piece.text.name);
+  return describeInterior({ slot: "pc", tamanho: "medio", ...pc } as PcItem).map((piece) =>
+    countedName(piece.text.name, piece.quantity),
+  );
 }
 
 describe("describeInterior", () => {
@@ -14,8 +17,8 @@ describe("describeInterior", () => {
     expect(names({})).toEqual([
       "Placa-mãe ATX preta",
       "Cooler de torre preto",
-      "2 pentes de memória pretos com RGB",
-      "4 ventoinhas pretas com RGB",
+      "2× Pente de memória preto com RGB",
+      "4× Ventoinha preta com RGB",
       "Fonte ATX preta",
     ]);
   });
@@ -33,11 +36,11 @@ describe("describeInterior", () => {
         cabos: { cor: "#ff3d3d" },
       },
     });
-    expect(pieces.map((piece) => piece.text.name)).toEqual([
+    expect(pieces.map((piece) => countedName(piece.text.name, piece.quantity))).toEqual([
       "Placa-mãe Micro-ATX branca",
       "Water cooler branco de 360 mm no teto",
-      "4 pentes de memória brancos",
-      "3 ventoinhas brancas com RGB",
+      "4× Pente de memória branco",
+      "3× Ventoinha branca com RGB",
       "Fonte ATX branca",
       "Cabos extensores vermelhos",
     ]);
@@ -49,15 +52,15 @@ describe("describeInterior", () => {
     expect(names({ tamanho: "compacto" })).toEqual([
       "Placa-mãe Mini-ITX preta",
       "Cooler baixo preto",
-      "2 pentes de memória pretos com RGB",
+      "2× Pente de memória preto com RGB",
       "Fonte SFX preta",
     ]);
-    expect(names({ estilo: "panoramico", ventoinhas: 1 })).toContain("5 ventoinhas pretas com RGB");
+    expect(names({ estilo: "panoramico", ventoinhas: 1 })).toContain("5× Ventoinha preta com RGB");
     expect(names({ estilo: "panoramico" }).some((name) => name.startsWith("Fonte"))).toBe(false);
   });
 
-  it("uma ventoinha só fica no singular", () => {
-    expect(names({ interior: { ventoinhas: { frente: 0 } } })).toContain("1 ventoinha preta com RGB");
+  it("uma ventoinha só vai sem quantidade", () => {
+    expect(names({ interior: { ventoinhas: { frente: 0 } } })).toContain("Ventoinha preta com RGB");
   });
 });
 

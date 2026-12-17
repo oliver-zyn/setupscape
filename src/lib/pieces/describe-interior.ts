@@ -12,7 +12,8 @@ import {
  * As peças de dentro do PC em português, pelo interior resolvido (o que a
  * cena desenha: as escolhas e os padrões do gabinete): o nome da lista de
  * peças, do card e do painel ("Placa-mãe ATX preta", "Water cooler preto de
- * 360 mm no teto", "2 pentes de memória pretos com RGB").
+ * 360 mm no teto"). Os pentes e as ventoinhas vão no singular, com a
+ * quantidade à parte, como os monitores iguais ("2× Pente de memória preto").
  */
 
 /** As peças de dentro que a lista mostra, na ordem do painel. */
@@ -23,6 +24,8 @@ export interface InteriorPieceText {
   text: PieceText;
   /** A cor principal da peça (o `paint_main`), para a bolinha da lista. */
   color: string;
+  /** Unidades: os pentes e as ventoinhas; as outras peças, 1. */
+  quantity: number;
 }
 
 const PLACE_PHRASES: Readonly<Record<FanPlace, string>> = {
@@ -60,11 +63,12 @@ export function describeCooler(interior: ResolvedInterior): PieceText {
   return { label: "Cooler", name: named(heads[cooler.type], cooler.color, "m"), measure: null, details };
 }
 
+/** Um pente de memória (a quantidade é `ram.count`). */
 export function describeMemory(interior: ResolvedInterior): PieceText {
   const { ram } = interior;
   return {
     label: "Memória",
-    name: named(`${ram.count} pentes de memória`, ram.color, "mp", ram.rgb ? "com RGB" : ""),
+    name: named("Pente de memória", ram.color, "m", ram.rgb ? "com RGB" : ""),
     measure: null,
     details: [],
   };
@@ -85,18 +89,19 @@ export function fanTotal(interior: ResolvedInterior): number {
   return FAN_PLACES.reduce((sum, place) => sum + interior.fans.sockets[place].length, 0);
 }
 
-/** As ventoinhas do gabinete: o total, a cor e o RGB; os lugares nos detalhes. Sem nenhuma, `null`. */
+/**
+ * Uma ventoinha do gabinete (a quantidade é `fanTotal`), com a cor e o RGB;
+ * quantas em cada lugar nos detalhes. Sem nenhuma, `null`.
+ */
 export function describeFans(interior: ResolvedInterior): PieceText | null {
-  const total = fanTotal(interior);
-  if (total === 0) return null;
+  if (fanTotal(interior) === 0) return null;
   const { fans } = interior;
-  const head = total === 1 ? "1 ventoinha" : `${total} ventoinhas`;
   const places = FAN_PLACES.filter((place) => fans.sockets[place].length > 0).map(
     (place) => `${fans.sockets[place].length} ${PLACE_PHRASES[place]}`,
   );
   return {
     label: "Ventoinhas",
-    name: named(head, fans.color, total === 1 ? "f" : "fp", fans.rgb ? "com RGB" : ""),
+    name: named("Ventoinha", fans.color, "f", fans.rgb ? "com RGB" : ""),
     measure: null,
     details: places,
   };
@@ -112,20 +117,30 @@ export function describeCables(interior: ResolvedInterior): PieceText | null {
   };
 }
 
+/** O nome com a quantidade na frente, como no painel e na lista ("2× Pente de memória preto"). */
+export function countedName(name: string, quantity: number): string {
+  return quantity > 1 ? `${quantity}× ${name}` : name;
+}
+
 /** As peças de dentro do PC descritas, na ordem do painel (sem as que a cena não tem). */
 export function describeInterior(pc: ItemOf<"pc">): InteriorPieceText[] {
   const interior = resolveInterior(pc);
   const pieces: (InteriorPieceText | null)[] = [
-    { id: "placa_mae", text: describeBoard(interior), color: interior.board.color },
-    { id: "cooler", text: describeCooler(interior), color: interior.cooler.color },
-    { id: "memoria", text: describeMemory(interior), color: interior.ram.color },
-    withId("ventoinhas", describeFans(interior), interior.fans.color),
-    withId("fonte", describePsu(interior), interior.psu?.color),
-    withId("cabos", describeCables(interior), interior.cables?.color),
+    piece("placa_mae", describeBoard(interior), interior.board.color),
+    piece("cooler", describeCooler(interior), interior.cooler.color),
+    piece("memoria", describeMemory(interior), interior.ram.color, interior.ram.count),
+    piece("ventoinhas", describeFans(interior), interior.fans.color, fanTotal(interior)),
+    piece("fonte", describePsu(interior), interior.psu?.color),
+    piece("cabos", describeCables(interior), interior.cables?.color),
   ];
-  return pieces.filter((piece): piece is InteriorPieceText => piece !== null);
+  return pieces.filter((entry): entry is InteriorPieceText => entry !== null);
 }
 
-function withId(id: InteriorPieceId, text: PieceText | null, color: string | undefined): InteriorPieceText | null {
-  return text && color ? { id, text, color } : null;
+function piece(
+  id: InteriorPieceId,
+  text: PieceText | null,
+  color: string | undefined,
+  quantity = 1,
+): InteriorPieceText | null {
+  return text && color ? { id, text, color, quantity } : null;
 }

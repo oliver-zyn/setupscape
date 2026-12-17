@@ -4,11 +4,9 @@ import { DESKMAT_PATTERN_LABELS } from "@/lib/scene/deskmat-pattern";
 import type { ItemOf, RoomDecorPiece, SceneGpu, SceneItem } from "@/lib/scene/schema";
 import {
   CASE_DEFAULT_COLOR,
-  caseHasFans,
   caseHasSideChoice,
   CHAIR_DEFAULT_COLOR,
   CHAIR_TYPE_LABELS,
-  DEFAULT_CASE_FANS,
   DESKMAT_DEFAULT_COLOR,
   DESKMAT_SIZE_INFO,
   deskmatSizeLabel,
@@ -124,7 +122,7 @@ export interface PieceText {
   name: string;
   /** A medida principal, na fonte mono da lista ("34\"", "65%", "90 × 40 cm"); `null` sem medida. */
   measure: string | null;
-  /** Os detalhes da dica, além do nome ("lateral de vidro", "3 ventoinhas"). */
+  /** Os detalhes da dica, além do nome ("lateral de vidro", "RGB apagado"). */
   details: readonly string[];
 }
 
@@ -151,16 +149,16 @@ function fans(count: number): string {
   return count === 1 ? "1 ventoinha" : `${count} ventoinhas`;
 }
 
+/** O gabinete pelo tamanho, estilo e cor, com a lateral nos detalhes (as ventoinhas têm linha própria). */
 export function describeCase(item: ItemOf<"pc">): PieceText {
   const [head, tail] =
     item.tamanho === "medio" ? CASE_STYLE_HEADS[item.estilo ?? "classico"] : [CASE_HEADS[item.tamanho], ""];
   const side = caseHasSideChoice(item) && item.lateral === "fechada" ? "lateral fechada" : "lateral de vidro";
-  const details = caseHasFans(item) ? [side, fans(item.ventoinhas ?? DEFAULT_CASE_FANS)] : [side];
   return {
     label: "Gabinete",
     name: named(head, item.cor ?? CASE_DEFAULT_COLOR, "m", tail),
     measure: null,
-    details,
+    details: [side],
   };
 }
 
