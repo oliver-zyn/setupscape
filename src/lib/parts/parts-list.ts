@@ -210,9 +210,9 @@ function wristRestEntry(scene: Scene): PartEntry[] {
 }
 
 function extraEntries(scene: Scene): PartEntry[] {
-  // Com a posição: o mesmo tipo pode se repetir.
+  // Pelo id; sem ele, com a posição (o mesmo tipo pode se repetir).
   return extraItems(scene).map((item, index) => ({
-    key: `extra:${index}:${item.tipo}`,
+    key: item.id !== undefined ? `extra:id:${item.id}` : `extra:${index}:${item.tipo}`,
     text: describeExtra(item),
     color: colorOf(extraPiece(item)),
   }));

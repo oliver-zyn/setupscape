@@ -89,7 +89,7 @@ interface ExtraEntry {
   item: ItemOf<"extra">;
   /** A posição do extra na lista de extras da cena (`extraItems`). */
   index: number;
-  /** Estável entre montagens (`extra-<tipo>-<n>`, o n-ésimo do tipo): serve de `key` no React. */
+  /** Estável entre montagens (`extraItemKey`): serve de `key` no React. */
   key: string;
   categoria: ExtraCategoryId;
   superficie: SceneSurface;
@@ -112,6 +112,15 @@ export interface ExtraOutcome {
 }
 
 /**
+ * A chave do extra montado: pelo `id` dele (`extra-e3`), que não muda quando
+ * outro sai; sem id (cenas de antes), pelo tipo e quantos dele vêm antes
+ * (`extra-planta-1`).
+ */
+export function extraItemKey(item: ItemOf<"extra">, nth: number): string {
+  return item.id !== undefined ? `extra-${item.id}` : `extra-${item.tipo.replaceAll("_", "-")}-${nth + 1}`;
+}
+
+/**
  * Os extras da cena, na ordem da cena; o headset que vai para um suporte
  * (`hangHeadsets`) fica dentro dele.
  */
@@ -125,7 +134,7 @@ export function extraEntries(scene: Scene, manifest: ModelManifest | null): Extr
     return {
       item,
       index,
-      key: `extra-${item.tipo.replaceAll("_", "-")}-${nth + 1}`,
+      key: extraItemKey(item, nth),
       categoria,
       superficie: extraSurfaceOf(categoria, item.superficie, piece.modelId),
       body: pieceBody(piece, manifest),

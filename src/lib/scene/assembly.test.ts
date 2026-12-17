@@ -544,6 +544,15 @@ describe("assembleScene: extras por superfície", () => {
     expect(itemByKey(assembled, "extra-headset-1").position[0]).toBeGreaterThan(DESK_ANCHORS.desk_120.extras.desk.position[0]);
   });
 
+  it("com id, a chave é dele e não muda quando um extra anterior sai", () => {
+    const lamp = extra("luminaria", { id: "e1" });
+    const plant = extra("planta", { id: "e2" });
+    const otherLamp = extra("luminaria", { id: "e3" });
+    const keys = (scene: Scene) => assemble(scene).items.map((item) => item.key).sort();
+    expect(keys(sceneWith(lamp, plant, otherLamp))).toEqual(["extra-e1", "extra-e2", "extra-e3"]);
+    expect(keys(sceneWith(plant, otherLamp))).toEqual(["extra-e2", "extra-e3"]);
+  });
+
   it("o mesmo tipo duas vezes: duas chaves, cada um no seu lugar", () => {
     const assembled = assemble(sceneWith(extra("luminaria"), extra("luminaria", { variante: "cogumelo" })));
     const [first, second] = [itemByKey(assembled, "extra-luminaria-1"), itemByKey(assembled, "extra-luminaria-2")];
