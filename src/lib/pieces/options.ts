@@ -94,12 +94,15 @@ export function caseHasSideChoice(shape: CaseShape): boolean {
 
 // --- Placa de vídeo ---------------------------------------------------------------------
 
-export const GPU_FAN_COUNTS = [2, 3] as const;
+/** Ventoinhas da placa de vídeo: 1 (compacta), 2 ou 3; a de turbina tem 1 (`turbina` na cena). */
+export const GPU_FAN_COUNTS = [1, 2, 3] as const;
 export type GpuFanCount = (typeof GPU_FAN_COUNTS)[number];
-export const DEFAULT_GPU_FANS: GpuFanCount = 3;
+/** A placa de vídeo que entra com o PC novo e pelo "Adicionar". */
+export const DEFAULT_GPU_FANS: GpuFanCount = 2;
 export const GPU_DEFAULT_COLOR = BLACK;
 
-export const GPU_MODELS: Readonly<Record<GpuFanCount, "gpu_2fan" | "gpu_3fan">> = {
+export const GPU_MODELS: Readonly<Record<GpuFanCount, "gpu_1fan" | "gpu_2fan" | "gpu_3fan">> = {
+  1: "gpu_1fan",
   2: "gpu_2fan",
   3: "gpu_3fan",
 };
