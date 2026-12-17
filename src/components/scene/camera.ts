@@ -132,6 +132,25 @@ export interface CameraPose {
 /** Folga entre o plano de corte e a peça vista de perto (`CameraView.subject`). */
 const SUBJECT_CLEARANCE = 0.01;
 
+/** O plano de corte da frente mais perto que a conta aceita (o depth buffer perde precisão abaixo). */
+export const MIN_NEAR = CAMERA_NEAR / 10;
+
+/**
+ * Profundidade (ao longo de `forward`, unitário) do ponto da caixa mais
+ * perto da câmera, menos a folga: o plano de corte da frente até ali não
+ * corta a caixa. A caixa é o centro e os três semieixos.
+ */
+export function nearBeforeBox(
+  position: Vec3,
+  forward: Vector3,
+  center: Vec3,
+  axes: readonly [Vec3, Vec3, Vec3],
+): number {
+  const depth = new Vector3(...center).sub(new Vector3(...position)).dot(forward);
+  const reach = axes.reduce((sum, axis) => sum + Math.abs(forward.dot(new Vector3(...axis))), 0);
+  return Math.max(MIN_NEAR, depth - reach - SUBJECT_CLEARANCE);
+}
+
 /**
  * O plano de corte da frente logo antes da peça (`subject`): a distância da
  * câmera ao centro menos o quanto a caixa avança para a câmera e a folga.
@@ -139,12 +158,9 @@ const SUBJECT_CLEARANCE = 0.01;
  */
 export function nearForView(view: Pick<CameraView, "position" | "target" | "subject">): number | undefined {
   if (!view.subject) return undefined;
-  const offset = new Vector3(...view.position).sub(new Vector3(...view.target));
-  const distance = offset.length();
-  if (distance === 0) return undefined;
-  offset.divideScalar(distance);
-  const reach = view.subject.reduce((sum, axis) => sum + Math.abs(offset.dot(new Vector3(...axis))), 0);
-  return Math.max(CAMERA_NEAR / 10, distance - reach - SUBJECT_CLEARANCE);
+  const forward = new Vector3(...view.target).sub(new Vector3(...view.position));
+  if (forward.lengthSq() === 0) return undefined;
+  return nearBeforeBox(view.position, forward.normalize(), view.target, view.subject);
 }
 
 function withNear(pose: CameraPose, view: CameraView): CameraPose {
