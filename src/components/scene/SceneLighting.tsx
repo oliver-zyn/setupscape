@@ -27,6 +27,7 @@ import {
   type PcRgbLight,
   type RoomLight,
 } from "@/lib/scene/lighting";
+import type { InteriorFillAim } from "./interior-light";
 import { prefersReducedMotion } from "./motion";
 import { ProceduralEnvironment } from "./ProceduralEnvironment";
 import { RoomGlow, type RoomGlowDecal } from "./room-glow";
@@ -69,6 +70,13 @@ const GLOW_DISTANCE = 2.5;
  * tampo não ter contorno.
  */
 const BAR_LIGHT = { distance: 1.2, angle: 0.6, penumbra: 1 } as const;
+/**
+ * O mesmo spot como preenchimento do "Ver por dentro": abertura que cobre o
+ * gabinete inteiro de perto, borda em degradê e alcance até um pouco depois
+ * dele (`reach` vezes a distância até o centro), para a parede atrás quase
+ * não acender.
+ */
+const INTERIOR_FILL_LIGHT = { reach: 2.2, angle: 0.65, penumbra: 0.9 } as const;
 /** Antes dos outros quadros, junto da câmera: a luz já está certa no desenho. */
 const LIGHTING_FRAME_PRIORITY = -1;
 /** Cor inicial do fundo; o quadro põe a do estado de luz antes de desenhar. */
@@ -118,6 +126,12 @@ interface SceneLightingProps {
    */
   lightBar?: LightBarLight;
   /**
+   * "Ver por dentro" aberto: de onde vem e para onde vai o preenchimento do
+   * interior do gabinete. Enquanto ele acende (e até apagar, ao sair), o spot
+   * da barra vira esse preenchimento. Ausente, o modo está fechado.
+   */
+  interiorFill?: InteriorFillAim;
+  /**
    * Recebe o estado de luz posto em cada quadro (o bloom do compositor segue
    * a mesma mistura).
    */
@@ -133,8 +147,11 @@ interface SceneLightingProps {
  * hexagonal, as faces dele e o halo (sem luz nova); o RGB do
  * gabinete na cor escolhida pinta os anéis e a luz de brilho dele; a barra
  * de luz do monitor acende a face dela, a poça no tampo e o spot (a 4ª luz
- * do orçamento, sem sombra). Na troca entre
- * dia e noite, ou de luz do quarto, mistura os dois estados em uma animação
+ * do orçamento, sem sombra). No "Ver por dentro", o mesmo spot vira o
+ * preenchimento do interior do gabinete pelo lado do vidro (sem luz nova),
+ * com mais ambiente e reflexos. Na troca entre
+ * dia e noite, de luz do quarto ou ao entrar e sair do "Ver por dentro",
+ * mistura os dois estados em uma animação
  * curta, pedindo um quadro por vez; com menos movimento pedido pelo sistema,
  * troca direto. Os materiais `emissive_*` e os decalques seguem a mesma
  * mistura, e quem passa `onApply` recebe cada estado (o bloom). A luz
@@ -150,6 +167,7 @@ export function SceneLighting({
   pcRgb,
   hexPanel,
   lightBar,
+  interiorFill,
   onApply,
 }: SceneLightingProps) {
   const invalidate = useThree((state) => state.invalidate);
@@ -161,7 +179,9 @@ export function SceneLighting({
   const glowScreen = useRef<PointLight>(null);
   const glowRgb = useRef<PointLight>(null);
   const glowLed = useRef<PointLight>(null);
-  const barSpot = useRef<SpotLight>(null);
+  const spot = useRef<SpotLight>(null);
+  /** O último preenchimento do "Ver por dentro": ao sair, ele apaga no mesmo lugar. */
+  const fillAim = useRef<InteriorFillAim | null>(null);
   const applied = useRef<LightingPreset | null>(null);
   const transition = useRef<Transition | null>(null);
   const glowSync = useRef<GlowSyncState>(null);
@@ -172,6 +192,7 @@ export function SceneLighting({
   const rgbGlow = pcRgb?.glow;
   const hexColor = hexPanel?.color ?? null;
   const barColor = lightBar?.color ?? null;
+  const interiorOpen = interiorFill !== undefined;
   const target = useMemo(
     () =>
       sceneLightingPreset(
@@ -183,8 +204,9 @@ export function SceneLighting({
         rgbColor === undefined || rgbGlow === undefined ? null : { color: rgbColor, glow: rgbGlow },
         hexColor,
         barColor,
+        interiorOpen,
       ),
-    [mode, roomColor, roomIntensity, stripColor, rgbColor, rgbGlow, hexColor, barColor],
+    [mode, roomColor, roomIntensity, stripColor, rgbColor, rgbGlow, hexColor, barColor, interiorOpen],
   );
   const roomGlow = useRoomGlow(glowDecals);
   const stripGlow = useDecalGlow(glowDecals ? (ledStrips?.decals ?? NO_DECALS) : NO_DECALS, "brilho_das_fitas");
@@ -196,6 +218,14 @@ export function SceneLighting({
     transition.current = from && !prefersReducedMotion() ? { from, startedAt: null } : null;
     invalidate();
   }, [target, invalidate]);
+
+  // O gabinete mudou de lugar com o "Ver por dentro" aberto: o preenchimento vai junto.
+  useLayoutEffect(() => {
+    if (interiorFill) {
+      fillAim.current = interiorFill;
+      invalidate();
+    }
+  }, [interiorFill, invalidate]);
 
   useFrame(({ scene }) => {
     let preset = target;
@@ -227,7 +257,7 @@ export function SceneLighting({
     stripGlow?.apply(preset.stripGlow);
     hexGlow?.apply(preset.hexGlow);
     barGlow?.apply(preset.barGlow);
-    applyBarLight(barSpot.current, preset.barLight, lightBar);
+    applySpot(spot.current, preset, lightBar, fillAim.current);
     onApply?.(preset);
     glowSync.current ??= createGlowSyncState();
     applyGlowLights(scene, preset, glowSync.current, {
@@ -263,7 +293,7 @@ export function SceneLighting({
       <pointLight ref={glowRgb} intensity={0} distance={GLOW_DISTANCE} />
       <pointLight ref={glowLed} intensity={0} distance={GLOW_DISTANCE} />
       <spotLight
-        ref={barSpot}
+        ref={spot}
         intensity={0}
         distance={BAR_LIGHT.distance}
         angle={BAR_LIGHT.angle}
@@ -320,24 +350,66 @@ function applyLight(light: DirectionalLight | null, setting: LightSetting) {
 }
 
 /**
- * O spot da barra de luz: da face dela para o tampo, na cor e na força do
- * estado de luz. Existe sempre, como as luzes de brilho (trocar o número de
- * luzes recompila os materiais); sem barra, fica apagado. O alvo não está na
- * cena: a matriz dele é atualizada aqui.
+ * O spot, a 4ª luz do orçamento: existe sempre, como as luzes de brilho
+ * (trocar o número de luzes recompila os materiais). Enquanto o
+ * preenchimento do "Ver por dentro" está aceso (inclusive apagando, ao
+ * sair), é ele; senão, a luz da barra do monitor (sem barra, apagado). A
+ * barra não aparece no "Ver por dentro", e o preenchimento só vale nele.
  */
-function applyBarLight(light: SpotLight | null, setting: LightSetting, bar: LightBarLight | undefined) {
+function applySpot(
+  light: SpotLight | null,
+  preset: LightingPreset,
+  bar: LightBarLight | undefined,
+  interior: InteriorFillAim | null,
+) {
   if (!light) {
     return;
   }
+  if (interior && preset.interiorFill.intensity > 0) {
+    applyInteriorFill(light, preset.interiorFill, interior);
+  } else {
+    applyBarLight(light, preset.barLight, bar);
+  }
+}
+
+/** Aponta o spot de `source` para `target`; o alvo não está na cena: a matriz dele é atualizada aqui. */
+function aimSpot(light: SpotLight, source: Vec3, target: Vec3) {
+  light.position.set(...source);
+  light.target.position.set(...target);
+  light.target.updateMatrixWorld();
+}
+
+/** O spot como luz da barra: da face dela para o tampo, na cor e na força do estado de luz. */
+function applyBarLight(light: SpotLight, setting: LightSetting, bar: LightBarLight | undefined) {
   if (!bar) {
     light.intensity = 0;
     return;
   }
-  light.position.set(...bar.source);
-  light.target.position.set(...bar.target);
-  light.target.updateMatrixWorld();
+  aimSpot(light, bar.source, bar.target);
+  light.distance = BAR_LIGHT.distance;
+  light.angle = BAR_LIGHT.angle;
+  light.penumbra = BAR_LIGHT.penumbra;
   light.color.set(setting.color);
   light.intensity = setting.intensity;
+}
+
+/**
+ * O spot como preenchimento do "Ver por dentro": do lado do vidro para o
+ * centro do gabinete. O estado de luz dá a irradiância no centro; a força
+ * do spot sai dela pela distância (queda com o quadrado, como no three.js,
+ * descontado o corte suave no alcance).
+ */
+function applyInteriorFill(light: SpotLight, setting: LightSetting, aim: InteriorFillAim) {
+  aimSpot(light, aim.source, aim.target);
+  const [sx, sy, sz] = aim.source;
+  const [tx, ty, tz] = aim.target;
+  const distance = Math.hypot(tx - sx, ty - sy, tz - sz);
+  const cutoff = (1 - INTERIOR_FILL_LIGHT.reach ** -4) ** 2;
+  light.distance = distance * INTERIOR_FILL_LIGHT.reach;
+  light.angle = INTERIOR_FILL_LIGHT.angle;
+  light.penumbra = INTERIOR_FILL_LIGHT.penumbra;
+  light.color.set(setting.color);
+  light.intensity = (setting.intensity * distance ** 2) / cutoff;
 }
 
 /**

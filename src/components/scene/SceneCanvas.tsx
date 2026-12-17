@@ -25,19 +25,20 @@ import { ContactShadowLayer } from "./ContactShadowLayer";
 import { Desk } from "./Desk";
 import { FixedCamera } from "./FixedCamera";
 import { interiorCameraView, interiorSubjectOf, type InteriorOrbit, type InteriorSubject } from "./interior-camera";
+import { interiorFillAim } from "./interior-light";
 import { InteriorDisplayContext, type InteriorDisplay } from "./items/InteriorView";
 import { SceneItems } from "./items/SceneItems";
 import { preloadModels } from "./models/gltf";
 import { WallpaperResolutionContext } from "./models/useScreenWallpaper";
 import { ReadyProbe } from "./ReadyProbe";
 import { Room } from "./Room";
-import { applyBloom, SceneComposerContext, SceneEffects } from "./SceneEffects";
+import { applyBloom, applyOcclusion, SceneComposerContext, SceneEffects, type OcclusionPass } from "./SceneEffects";
 import { SceneFixedPieces } from "./SceneFixedPieces";
 import { SceneLedStrips } from "./SceneLedStrips";
 import { SceneLighting, type LightBarLight } from "./SceneLighting";
 import { SceneStars } from "./SceneStars";
-import styles from "./SceneCanvas.module.css";
 import { StageVignette } from "./StageVignette";
+import styles from "./SceneCanvas.module.css";
 
 /**
  * Tom neutro: preserva as cores escolhidas na cena. Com o pós-processamento,
@@ -139,15 +140,16 @@ export function SceneCanvas({
   const deskTop = DESK_ANCHORS[deskId].top;
   const composerRef = useRef<EffectComposerImpl>(null);
   const bloomRef = useRef<BloomEffect>(null);
+  const occlusionRef = useRef<OcclusionPass>(null);
   const withComposer = quality.composer !== null;
   const stripLight = useGlowLight(ledStripColor(scene), ledStrips.items.length > 0, ledStrips.glow);
   const hexLight = useGlowLight(hexPanelColor(scene), wallShelf.panel !== null, wallShelf.glow);
   const rgbColor = pcRgbColor(scene);
   const barLight = useLightBarLight(lightBarColor(scene), lightBar);
-  const followLighting = useCallback(
-    (preset: LightingPreset) => applyBloom(bloomRef.current, preset.bloom),
-    [],
-  );
+  const followLighting = useCallback((preset: LightingPreset) => {
+    applyBloom(bloomRef.current, preset.bloom);
+    applyOcclusion(occlusionRef.current, preset.occlusion);
+  }, []);
 
   useEffect(() => {
     preloadModels([roomModel, deskModel]);
@@ -196,6 +198,7 @@ export function SceneCanvas({
           pcRgb={rgbColor === null ? undefined : { color: rgbColor, glow: withComposer }}
           hexPanel={hexLight}
           lightBar={barLight}
+          interiorFill={interiorCamera?.fill}
           onApply={followLighting}
         />
         {(quality.contactShadows || quality.shadowMapSize > 0) && (
@@ -222,7 +225,12 @@ export function SceneCanvas({
           pieces={[wallShelf.shelf, wallShelf.panel, roomDecor.rug, roomDecor.stool, roomDecor.slatPanel]}
         />
         {showsStars(quality, lighting, starProjector) && <SceneStars color={starColor(scene.ambiente?.cor)} />}
-        <SceneEffects settings={quality.composer} composerRef={composerRef} bloomRef={bloomRef} />
+        <SceneEffects
+          settings={quality.composer}
+          composerRef={composerRef}
+          bloomRef={bloomRef}
+          occlusionRef={occlusionRef}
+        />
         <SceneComposerContext value={composerRef}>{children}</SceneComposerContext>
         {onReady && <ReadyProbe onReady={onReady} />}
       </Canvas>
@@ -232,9 +240,10 @@ export function SceneCanvas({
 }
 
 /**
- * A câmera do "Ver por dentro" para o PC montado: a vista sem giro e a vista
- * com o giro. Só muda de identidade quando o gabinete muda de lugar ou de
- * tamanho (outra edição da cena não reinicia a câmera); `null` sem PC.
+ * A câmera do "Ver por dentro" para o PC montado: a vista sem giro, a vista
+ * com o giro e o preenchimento de luz do interior. Só muda de identidade
+ * quando o gabinete muda de lugar ou de tamanho (outra edição da cena não
+ * reinicia a câmera); `null` sem PC.
  */
 function useInteriorCamera(pc: AssembledItem | undefined) {
   const key = pc ? JSON.stringify(interiorSubjectOf(pc)) : null;
@@ -244,6 +253,7 @@ function useInteriorCamera(pc: AssembledItem | undefined) {
     return {
       view: interiorCameraView(subject),
       orbitView: (orbit: InteriorOrbit) => interiorCameraView(subject, orbit),
+      fill: interiorFillAim(subject),
     };
   }, [key]);
 }

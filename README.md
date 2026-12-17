@@ -191,7 +191,7 @@ A cena tem três níveis de qualidade, definidos em `src/lib/scene/quality.ts`:
 | Densidade de pixels máxima | 2 | 1,75 | 1,5 |
 | Vidro fosco do site | sim | sim | não (`--glass-filter: none` no `<html>`) |
 
-**Orçamento de luz.** Além da luz principal, a cena tem no máximo 4 luzes dinâmicas: o brilho das telas, do RGB e do LED (pontuais) e o spot da barra de luz, sempre montado, com intensidade zero quando a barra não está na cena. Só a luz principal faz sombra. O resto do brilho vem dos materiais `emissive_*`, do bloom e de decalques aditivos. O teste `src/components/scene/light-budget.test.ts` conta as luzes no código; o `src/lib/scene/light-bar.test.ts` cobre o teto de intensidade da barra.
+**Orçamento de luz.** Além da luz principal, a cena tem no máximo 4 luzes dinâmicas: o brilho das telas, do RGB e do LED (pontuais) e o spot da barra de luz, sempre montado, com intensidade zero quando a barra não está na cena. No "Ver por dentro", o mesmo spot vira o preenchimento do interior do PC pelo lado do vidro (a barra não aparece nesse modo), sem luz a mais; o modo também sobe o ambiente e os reflexos e, na Alta, leva a oclusão ambiente para a escala das peças. Só a luz principal faz sombra. O resto do brilho vem dos materiais `emissive_*`, do bloom e de decalques aditivos. O teste `src/components/scene/light-budget.test.ts` conta as luzes no código; o `src/lib/scene/light-bar.test.ts` cobre o teto de intensidade da barra, e o `src/lib/scene/lighting.test.ts`, o "Ver por dentro" sem lavar o RGB.
 
 O que cada nível tira das novidades:
 
