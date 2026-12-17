@@ -1,5 +1,6 @@
 import { Euler, Vector3 } from "three";
 import type { CaseModelId } from "@/lib/models/case-models";
+import type { NodeAdjust } from "@/lib/models/instance";
 import {
   boardSocket,
   cableDropNode,
@@ -44,13 +45,6 @@ import type { ItemOf } from "./schema";
  * partes, o RGB e a pose dos nós dos cabos. Puro, pela tabela de encaixes
  * (`interior-sockets.ts`): sai igual com ou sem os GLBs, e o teste confere.
  */
-
-/** Ajuste de um nó do GLB pelo nome: a altura (`y`) e o estiramento vertical (`scaleY`). */
-export interface NodeAdjust {
-  node: string;
-  y?: number;
-  scaleY?: number;
-}
 
 /** Uma peça do interior, no sistema do gabinete. */
 export interface InteriorPart {

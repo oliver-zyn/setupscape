@@ -1,4 +1,14 @@
-import { Box3, Matrix4, type Color, type Material, type Mesh, type Object3D, type Quaternion, type Vector3 } from "three";
+import {
+  Box3,
+  Matrix4,
+  MeshStandardMaterial,
+  type Color,
+  type Material,
+  type Mesh,
+  type Object3D,
+  type Quaternion,
+  type Vector3,
+} from "three";
 import { EMISSIVE_PREFIX } from "@/lib/scene/lighting";
 import { PAINT_MATERIAL_NAME, type ModelCategory } from "./contract";
 
@@ -273,6 +283,64 @@ function localBox(node: Object3D): Box3 {
     box.union(geometry.boundingBox.clone().applyMatrix4(toNode));
   });
   return box;
+}
+
+/** O material que acende com o RGB do PC (`emissive_rgb`, STYLE_KIT). */
+export const RGB_MATERIAL_NAME = "emissive_rgb";
+
+/**
+ * O RGB apagado de uma peça: plástico escuro fosco, sem brilho. O nome não
+ * começa com `emissive_`, então a luz da cena não o acende.
+ */
+export const RGB_OFF_MATERIAL = new MeshStandardMaterial({ name: "rgb_off", color: 0x1a1b20, roughness: 0.6 });
+
+const rgbMaterials = new WeakMap<Mesh, Material>();
+
+/**
+ * Apaga (ou volta a acender) o RGB da instância: as malhas do
+ * `emissive_rgb` trocam de material pelo `RGB_OFF_MATERIAL`, compartilhado,
+ * e voltam ao delas.
+ */
+export function applyRgbOff(root: Object3D, off: boolean): void {
+  root.traverse((object) => {
+    if (!isMesh(object) || Array.isArray(object.material)) {
+      return;
+    }
+    const original = rgbMaterials.get(object);
+    if (off && !original && object.material.name === RGB_MATERIAL_NAME) {
+      rgbMaterials.set(object, object.material);
+      object.material = RGB_OFF_MATERIAL;
+    } else if (!off && original) {
+      object.material = original;
+      rgbMaterials.delete(object);
+    }
+  });
+}
+
+/** Ajuste de um nó pelo nome: a altura e o estiramento vertical (a descida dos cabos PCIe). */
+export interface NodeAdjust {
+  node: string;
+  y?: number;
+  scaleY?: number;
+}
+
+const restNodes = new WeakMap<Object3D, { y: number; scaleY: number }>();
+
+/**
+ * Ajusta os nós pelo nome (`NodeAdjust`); nome ausente é ignorado. O que o
+ * ajuste não diz volta ao do GLB, guardado no primeiro ajuste.
+ */
+export function applyNodeAdjusts(root: Object3D, adjusts: readonly NodeAdjust[]): void {
+  for (const { node, y, scaleY } of adjusts) {
+    const object = root.getObjectByName(node);
+    if (!object) {
+      continue;
+    }
+    const rest = restNodes.get(object) ?? { y: object.position.y, scaleY: object.scale.y };
+    restNodes.set(object, rest);
+    object.position.y = y ?? rest.y;
+    object.scale.y = scaleY ?? rest.scaleY;
+  }
 }
 
 /** Libera só as cópias da instância (pintura e clareadas): o resto é do cache do GLB. */

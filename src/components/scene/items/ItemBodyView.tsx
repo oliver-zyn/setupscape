@@ -3,16 +3,23 @@
 import type { ItemBody } from "@/lib/scene/assembly";
 import { GenericBox } from "../models/GenericBox";
 import { ModelInstance } from "../models/ModelInstance";
+import { CaseBodyView } from "./CaseBodyView";
 import { SocketMount } from "./SocketMount";
 
 interface ItemBodyViewProps {
   body: ItemBody;
 }
 
-/** O modelo com cor, escala e partes, ou a caixa genérica da categoria. */
+/**
+ * O modelo com cor, escala e partes, ou a caixa genérica da categoria. O
+ * gabinete com o interior montado vai pelo `CaseBodyView`.
+ */
 export function ItemBodyView({ body }: ItemBodyViewProps) {
   if (body.kind === "box") {
     return <GenericBox size={body.size} center={body.center} color={body.color} />;
+  }
+  if (body.interior) {
+    return <CaseBodyView body={body} interior={body.interior} />;
   }
   const { fallback } = body;
   return (

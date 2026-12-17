@@ -61,6 +61,12 @@ export interface QualitySettings {
   stars: boolean;
   /** Largura, em pixels, da textura do papel de parede numa tela 16:9 (`wallpaperTextureSize`). */
   wallpaperResolution: number;
+  /**
+   * De longe, o interior do PC pelo vidro com as peças de verdade (baixadas
+   * sob demanda); sem ele, o interior simplificado do gabinete. O modo "Ver
+   * por dentro" mostra as peças em qualquer nível.
+   */
+  interiorDetail: boolean;
 }
 
 /**
@@ -79,6 +85,7 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
     glowDecals: true,
     stars: true,
     wallpaperResolution: 1024,
+    interiorDetail: true,
   },
   medium: {
     composer: { multisampling: 2, ambientOcclusion: false, bloomLevels: 5 },
@@ -89,6 +96,7 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
     glowDecals: true,
     stars: false,
     wallpaperResolution: 768,
+    interiorDetail: true,
   },
   low: {
     composer: null,
@@ -99,6 +107,7 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
     glowDecals: false,
     stars: false,
     wallpaperResolution: 384,
+    interiorDetail: false,
   },
 };
 
