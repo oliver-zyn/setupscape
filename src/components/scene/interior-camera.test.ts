@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { ROOM } from "@/lib/scene/anchors";
 import { assembleScene } from "@/lib/scene/assembly";
-import type { DeskModelId } from "@/lib/scene/desks";
+import type { SolidBox } from "@/lib/scene/desk-solids";
+import { drawersOnRight, type DeskModelId } from "@/lib/scene/desks";
 import { createEmptyScene, type Scene } from "@/lib/scene/schema";
 import type { DrawerSide, PcPosition } from "@/lib/scene/slots";
 import { cameraAt, ROOM_AND_SURROUND, uncoveredPoints } from "@/test/room-raycast";
@@ -18,6 +19,7 @@ import {
   orbitOfView,
   orbitPose,
   orbitPosition,
+  outsideSolids,
   rotateOrbit,
   startPose,
   zoomOrbit,
@@ -29,6 +31,7 @@ import {
   INTERIOR_TURN,
   interiorCameraView,
   interiorLimits,
+  interiorObstacles,
   interiorSubjectOf,
   type InteriorSubject,
 } from "./interior-camera";
@@ -148,14 +151,27 @@ function sceneOf({ desk, posicao, shelf, gaveteiro }: PcCase): Scene {
       { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
       { slot: "teclado", formato: "full" },
       { slot: "mouse" },
+      { slot: "cadeira", tipo: "ergonomica" },
     ],
   };
 }
 
-function subjectOf(pcCase: PcCase): InteriorSubject {
-  const pc = assembleScene(sceneOf(pcCase), MANIFEST).items.find((item) => item.slot === "pc");
+interface Interior {
+  subject: InteriorSubject;
+  /** A mesa e as outras peças da cena, em que a câmera não entra. */
+  obstacles: SolidBox[];
+}
+
+function interiorOf(pcCase: PcCase): Interior {
+  const { items } = assembleScene(sceneOf(pcCase), MANIFEST);
+  const pc = items.find((item) => item.slot === "pc");
   if (!pc) throw new Error("o gabinete não foi desenhado");
-  return interiorSubjectOf(pc);
+  const mirrored = drawersOnRight(pcCase.desk, pcCase.gaveteiro);
+  return { subject: interiorSubjectOf(pc), obstacles: interiorObstacles(pc, items, pcCase.desk, mirrored) };
+}
+
+function subjectOf(pcCase: PcCase): InteriorSubject {
+  return interiorOf(pcCase).subject;
 }
 
 /**
@@ -195,7 +211,9 @@ function extremes(stage: OrbitStage): FreeOrbit[] {
     rotateOrbit(entry, 0, -5, stage),
     rotateOrbit(far, -5, -5, stage),
     rotateOrbit(far, 5, 5, stage),
+    rotateOrbit(far, 5, -5, stage),
     rotateOrbit(near, -5, -5, stage),
+    rotateOrbit(near, 5, -5, stage),
   ];
 }
 
@@ -214,11 +232,13 @@ describe("o interior nas mesas, com o PC em cada lugar", () => {
     expect(places.size).toBeGreaterThanOrEqual(6);
   });
 
-  it.each(PC_CASES)("$desk, $posicao, prateleira $shelf: nenhuma pose no limite sai do quarto", (pcCase) => {
-    const subject = subjectOf(pcCase);
-    const view = interiorCameraView(subject);
-    const limits = interiorLimits(subject, view);
+  it.each(PC_CASES)("$desk, $posicao, prateleira $shelf: nenhuma pose no limite sai do quarto nem entra numa peça", (pcCase) => {
+    const { subject, obstacles } = interiorOf(pcCase);
+    const view = interiorCameraView(subject, obstacles);
+    const limits = interiorLimits(subject, view, obstacles);
     expect(cameraInRoom(view.position)).toBe(true);
+    // A entrada saiu de todas as peças: nenhuma ficou de fora dos limites.
+    expect(limits.obstacles).toEqual(obstacles);
     const problems: string[] = [];
     for (const layout of INTERIOR_LAYOUTS) {
       const stage: OrbitStage = { view, size: layout.size, insets: layout.insets, limits };
@@ -226,6 +246,7 @@ describe("o interior nas mesas, com o PC em cada lugar", () => {
         const pose = orbitPose(orbit, stage);
         if (!orbitFits(orbit, stage)) problems.push(`${layout.name} #${index}: não cabe`);
         if (!cameraInRoom(orbitPosition(orbit))) problems.push(`${layout.name} #${index}: câmera fora do quarto`);
+        if (!outsideSolids(orbitPosition(orbit), obstacles)) problems.push(`${layout.name} #${index}: câmera numa peça`);
         const gaps = roomGaps(pose, stage);
         if (gaps > 0) problems.push(`${layout.name} #${index}: ${gaps} raios sem quarto`);
       }
@@ -263,5 +284,51 @@ describe("o interior nas mesas, com o PC em cada lugar", () => {
     const top = rotateOrbit(near, 0, 5, stage);
     expect(top.pitch).toBeCloseTo(stage.limits.pitch[1], 3);
     expect(MathUtils.radToDeg(top.pitch)).toBeGreaterThan(40);
+  });
+});
+
+describe("as peças em volta do gabinete", () => {
+  it("são a mesa, as pernas e as outras peças da cena, sem o gabinete", () => {
+    const pcCase = { desk: "desk_120", posicao: "chao", shelf: false } as const;
+    const { items } = assembleScene(sceneOf(pcCase), MANIFEST);
+    const pc = items.find((item) => item.slot === "pc")!;
+    const obstacles = interiorObstacles(pc, items, pcCase.desk, false);
+    // O tampo e as quatro pernas, o monitor, o teclado, o mouse e a cadeira (o assento e o encosto).
+    expect(obstacles).toHaveLength(5 + 3 + 2);
+    // O centro do gabinete, o alvo da entrada, não está em nenhuma.
+    expect(outsideSolids(interiorCameraView(interiorSubjectOf(pc)).target, obstacles)).toBe(true);
+  });
+
+  it("com o gaveteiro à direita, a entrada do gabinete no chão sai da mesa: chega mais perto e o campo abre", () => {
+    const { subject, obstacles } = interiorOf({ desk: "desk_120_drawers", posicao: "chao", shelf: false, gaveteiro: "direita" });
+    const bare = interiorCameraView(subject);
+    expect(outsideSolids(bare.position, obstacles)).toBe(false);
+    const view = interiorCameraView(subject, obstacles);
+    expect(outsideSolids(view.position, obstacles)).toBe(true);
+    expect(cameraInRoom(view.position)).toBe(true);
+    expect(view.fov).toBeGreaterThan(bare.fov);
+    expect(new Vector3(...view.position).distanceTo(new Vector3(...view.target))).toBeGreaterThanOrEqual(MIN_ZOOM_DISTANCE);
+  });
+
+  it("na mesa à esquerda, girar para o lado do monitor para antes dele", () => {
+    const { subject, obstacles } = interiorOf({ desk: "desk_120", posicao: "mesa_esquerda", shelf: false });
+    const view = interiorCameraView(subject, obstacles);
+    const layout = plainLayout(16 / 9);
+    const free: OrbitStage = { view, ...layout, limits: interiorLimits(subject, view) };
+    const blocked: OrbitStage = { view, ...layout, limits: interiorLimits(subject, view, obstacles) };
+    const far = zoomOrbit(orbitOfView(view), 10, null, blocked);
+    // Sem as peças, a câmera entraria no monitor ou no teclado.
+    expect(outsideSolids(orbitPosition(rotateOrbit(far, -5, -5, free)), obstacles)).toBe(false);
+    const stopped = rotateOrbit(far, -5, -5, blocked);
+    expect(outsideSolids(orbitPosition(stopped), obstacles)).toBe(true);
+    expect(orbitFits(stopped, blocked)).toBe(true);
+  });
+
+  it("uma peça de que a entrada não sai não entra nos limites: a câmera não fica presa", () => {
+    const view = interiorCameraView(CASE);
+    const [x, y, z] = view.position;
+    const holding: SolidBox = { min: [x - 0.05, y - 0.05, z - 0.05], max: [x + 0.05, y + 0.05, z + 0.05] };
+    const elsewhere: SolidBox = { min: [-1, 0, 1], max: [-0.9, 0.1, 1.1] };
+    expect(interiorLimits(CASE, view, [holding, elsewhere]).obstacles).toEqual([elsewhere]);
   });
 });

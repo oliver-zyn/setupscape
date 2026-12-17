@@ -1,6 +1,7 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { DESK_ANCHORS, ROOM, type Vec3 } from "@/lib/scene/anchors";
+import type { SolidBox } from "@/lib/scene/desk-solids";
 import { DESK_MODEL_IDS } from "@/lib/scene/desks";
 import { NO_INSETS } from "@/lib/ui/stage-insets";
 import { LAYOUTS, plainLayout, TOGGLES, type StageLayout } from "@/test/stage-layouts";
@@ -25,12 +26,14 @@ import {
   orbitOfView,
   orbitPose,
   orbitPosition,
+  outsideSolids,
   poseInRoom,
   roomHitDistance,
   rotateOrbit,
   sameOrbit,
   settleOrbit,
   showsOnlyRoom,
+  SOLID_CLEARANCE,
   startPose,
   viewInRoom,
   viewLimits,
@@ -354,6 +357,42 @@ describe("a vista que não cabe no quarto", () => {
 
   it("a que cabe fica igual", () => {
     expect(viewInRoom(VIEW)).toBe(VIEW);
+  });
+
+  /** Uma caixa de 20 cm em volta de um ponto. */
+  const around = ([x, y, z]: Vec3, half = 0.1): SolidBox => ({
+    min: [x - half, y - half, z - half],
+    max: [x + half, y + half, z + half],
+  });
+
+  it("dentro de uma peça, chega mais perto até sair dela, com a folga", () => {
+    const solid = around(VIEW.position);
+    const fitted = viewInRoom(VIEW, [solid]);
+    expect(outsideSolids(fitted.position, [solid])).toBe(true);
+    expect(fitted.fov).toBeGreaterThan(VIEW.fov);
+    // Logo depois da folga: não chega mais perto do que precisa.
+    const out = distance(fitted.position, VIEW.position);
+    expect(out).toBeGreaterThan(0.1 + SOLID_CLEARANCE - 1e-6);
+    expect(out).toBeLessThan(Math.sqrt(3) * (0.1 + SOLID_CLEARANCE) + 0.01);
+  });
+
+  it("uma peça que vai até perto do alvo não deixa a câmera passar do mínimo: a vista fica igual", () => {
+    const length = distance(VIEW.position, VIEW.target);
+    const solid = around(VIEW.position, length - 0.2);
+    expect(viewInRoom(VIEW, [solid], MIN_ZOOM_DISTANCE)).toBe(VIEW);
+  });
+
+  it("a câmera não fica numa peça: a órbita não cabe ali e o giro para antes dela", () => {
+    const stage = stageOf();
+    const entry = orbitOfView(VIEW);
+    const turned = rotateOrbit(entry, 0.5, 0, stage);
+    const solid = around(orbitPosition(turned), 0.05);
+    const blocked: OrbitStage = { ...stage, limits: { ...stage.limits, obstacles: [solid] } };
+    expect(orbitFits(turned, blocked)).toBe(false);
+    const stopped = rotateOrbit(entry, 0.5, 0, blocked);
+    expect(stopped.yaw).toBeGreaterThan(entry.yaw);
+    expect(stopped.yaw).toBeLessThan(turned.yaw);
+    expect(outsideSolids(orbitPosition(stopped), [solid])).toBe(true);
   });
 
   it("sem interface, o plano de corte padrão", () => {

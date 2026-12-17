@@ -8,7 +8,8 @@ import type { ModelManifest } from "@/lib/models/manifest";
 import { findModel } from "@/lib/models/params";
 import type { AssembledItem } from "@/lib/scene/assembly";
 import { DESK_ANCHORS } from "@/lib/scene/anchors";
-import { DESK_LAYOUTS, drawersOnRight, resolveDeskModel } from "@/lib/scene/desks";
+import type { SolidBox } from "@/lib/scene/desk-solids";
+import { DESK_LAYOUTS, drawersOnRight, resolveDeskModel, type DeskModelId } from "@/lib/scene/desks";
 import { ledStripColor, type GlowDecal, type LedStripAssembly } from "@/lib/scene/led-strips";
 import { lightBarColor, type LightBarGlow } from "@/lib/scene/light-bar";
 import type { LightingMode, LightingPreset } from "@/lib/scene/lighting";
@@ -25,7 +26,13 @@ import { ContactShadowLayer } from "./ContactShadowLayer";
 import { Desk } from "./Desk";
 import { CameraMemory, FreeCamera } from "./FreeCamera";
 import { viewLimits } from "./free-camera";
-import { interiorCameraView, interiorLimits, interiorSubjectOf, type InteriorSubject } from "./interior-camera";
+import {
+  interiorCameraView,
+  interiorLimits,
+  interiorObstacles,
+  interiorSubjectOf,
+  type InteriorSubject,
+} from "./interior-camera";
 import { interiorFillAim } from "./interior-light";
 import { InteriorDisplayContext, type InteriorDisplay } from "./items/InteriorView";
 import { SceneItems } from "./items/SceneItems";
@@ -168,7 +175,13 @@ export function SceneCanvas({
     preloadModels([roomModel, deskModel]);
   }, [roomModel, deskModel]);
 
-  const interiorCamera = useInteriorCamera(interiorOpen ? items.find((item) => item.slot === "pc") : undefined);
+  const mirroredDesk = drawersOnRight(deskId, scene.mesa.gaveteiro);
+  const interiorCamera = useInteriorCamera(
+    interiorOpen ? items.find((item) => item.slot === "pc") : undefined,
+    items,
+    deskId,
+    mirroredDesk,
+  );
   const outsideView = cameraViewFor(view, deskId, scene.prateleira !== undefined);
   // A órbita da pessoa sobrevive ao canvas refeito (a qualidade liga ou desliga os efeitos).
   const [cameraMemory] = useState(() => new CameraMemory());
@@ -239,7 +252,7 @@ export function SceneCanvas({
           layout={deskLayout}
           model={deskModel}
           frameColor={scene.mesa.cor}
-          mirrored={drawersOnRight(deskId, scene.mesa.gaveteiro)}
+          mirrored={mirroredDesk}
         />
         <WallpaperResolutionContext value={quality.wallpaperResolution}>
           <InteriorDisplayContext value={interiorDisplay}>
@@ -271,14 +284,22 @@ export function SceneCanvas({
  * identidade quando o gabinete muda de lugar ou de tamanho (outra edição da
  * cena não reinicia a câmera); `null` sem PC.
  */
-function useInteriorCamera(pc: AssembledItem | undefined) {
+function useInteriorCamera(
+  pc: AssembledItem | undefined,
+  items: readonly AssembledItem[],
+  desk: DeskModelId,
+  mirroredDesk: boolean,
+) {
   const key = pc ? JSON.stringify(interiorSubjectOf(pc)) : null;
+  // As peças em volta mudam a entrada e os limites, mas não são outra vista: a câmera não recomeça.
+  const obstaclesKey = pc ? JSON.stringify(interiorObstacles(pc, items, desk, mirroredDesk)) : null;
   return useMemo(() => {
-    if (key === null) return null;
+    if (key === null || obstaclesKey === null) return null;
     const subject = JSON.parse(key) as InteriorSubject;
-    const view = interiorCameraView(subject);
-    return { key, view, limits: interiorLimits(subject, view), fill: interiorFillAim(subject) };
-  }, [key]);
+    const obstacles = JSON.parse(obstaclesKey) as SolidBox[];
+    const view = interiorCameraView(subject, obstacles);
+    return { key, view, limits: interiorLimits(subject, view, obstacles), fill: interiorFillAim(subject) };
+  }, [key, obstaclesKey]);
 }
 
 /**

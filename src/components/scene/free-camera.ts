@@ -1,5 +1,6 @@
 import { Euler, MathUtils, PerspectiveCamera, Vector3 } from "three";
 import { ROOM, type Vec3 } from "@/lib/scene/anchors";
+import type { SolidBox } from "@/lib/scene/desk-solids";
 import { ROOM_PATCHES, SURROUND_PATCHES, type RoomPatch } from "@/lib/scene/room-surfaces";
 import type { StageInsets, StageSize } from "@/lib/ui/stage-insets";
 import {
@@ -154,6 +155,20 @@ export interface CameraLimits {
    * da parede ou do chão mais perto.
    */
   subject?: SubjectBox;
+  /** As peças em que a câmera não entra (no "Por dentro": a mesa, as pernas, a cadeira), com `SOLID_CLEARANCE`. */
+  obstacles?: readonly SolidBox[];
+}
+
+/** Folga da câmera às peças de `CameraLimits.obstacles`. */
+export const SOLID_CLEARANCE = 0.04;
+
+/** A câmera nesse ponto fica fora de todas as peças, com a folga. */
+export function outsideSolids([x, y, z]: Vec3, solids: readonly SolidBox[] = []): boolean {
+  const gap = SOLID_CLEARANCE;
+  return solids.every(
+    ({ min, max }) =>
+      x < min[0] - gap || x > max[0] + gap || y < min[1] - gap || y > max[1] + gap || z < min[2] - gap || z > max[2] + gap,
+  );
 }
 
 /** O zoom chega a 35 cm do ponto apontado (e do pivô): perto o bastante para ver as teclas. */
@@ -230,6 +245,7 @@ export function orbitFits(orbit: FreeOrbit, stage: OrbitStage): boolean {
   if (pivot.some((value, axis) => Math.abs(value - orbit.pivot[axis]!) > LIMIT_EPSILON)) return false;
   const position = orbitPosition(orbit);
   if (!cameraInRoom(position)) return false;
+  if (!outsideSolids(position, stage.limits.obstacles)) return false;
   if (side) {
     const along =
       (position[0] - side.point[0]) * side.normal[0] +
@@ -360,23 +376,39 @@ export function settleOrbit(orbit: FreeOrbit, stage: OrbitStage): FreeOrbit {
   return furthest((progress) => lerpOrbit(start, orbit, progress), length, stage);
 }
 
+/** Passos da busca da câmera no caminho até o alvo, em `viewInRoom`. */
+const ENTRY_STEPS = 64;
+
 /**
- * A vista com a câmera dentro do quarto: se ela fica fora (o "Por dentro"
- * com o gabinete perto da parede), chega mais perto do alvo e o campo de
- * visão abre na mesma medida, para a peça continuar inteira.
+ * A vista com a câmera dentro do quarto e fora das peças: se ela fica fora
+ * (o "Por dentro" com o gabinete perto da parede) ou dentro de uma peça (a
+ * perna da mesa), chega mais perto do alvo, até `minDistance` dele, e o
+ * campo de visão abre na mesma medida, para a peça continuar inteira.
  */
-export function viewInRoom(view: CameraView): CameraView {
-  if (cameraInRoom(view.position)) return view;
+export function viewInRoom(view: CameraView, solids: readonly SolidBox[] = [], minDistance = 0): CameraView {
+  const fits = (point: Vec3) => cameraInRoom(point) && outsideSolids(point, solids);
+  if (fits(view.position)) return view;
   if (!cameraInRoom(view.target)) return view;
   const at = (share: number) => lerpVec3(view.target, view.position, share);
+  const distance = Math.hypot(...view.position.map((value, axis) => value - view.target[axis]!));
+  const closest = distance > 0 ? Math.min(1, minDistance / distance) : 1;
+  // Do lugar da vista para o alvo, o primeiro ponto que cabe; depois, a bissecção até o que não cabe.
   let low = 0;
   let high = 1;
-  for (let step = 0; step < 20; step += 1) {
-    const middle = (low + high) / 2;
-    if (cameraInRoom(at(middle))) low = middle;
-    else high = middle;
+  for (let step = 1; step <= ENTRY_STEPS; step += 1) {
+    const share = 1 - (step / ENTRY_STEPS) * (1 - closest);
+    if (fits(at(share))) {
+      low = share;
+      break;
+    }
+    high = share;
   }
   if (low === 0) return view;
+  for (let step = 0; step < 20; step += 1) {
+    const middle = (low + high) / 2;
+    if (fits(at(middle))) low = middle;
+    else high = middle;
+  }
   const widen = (fov: number) =>
     MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(fov) / 2) / low));
   return { ...view, position: at(low), fov: widen(view.fov), minHorizontalFov: widen(view.minHorizontalFov) };

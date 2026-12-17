@@ -1,8 +1,12 @@
 import { MathUtils, Vector3 } from "three";
 import type { Vec3 } from "@/lib/scene/anchors";
 import { sizeOf, type AssembledItem } from "@/lib/scene/assembly-body";
+import { deskSolids, type SolidBox } from "@/lib/scene/desk-solids";
+import type { DeskModelId } from "@/lib/scene/desks";
+import { itemBox } from "@/lib/scene/framing-subject";
 import type { CameraView } from "./camera";
-import { MIN_ZOOM_DISTANCE, orbitOfView, viewInRoom, type CameraLimits } from "./free-camera";
+import { MIN_ZOOM_DISTANCE, orbitOfView, outsideSolids, viewInRoom, type CameraLimits } from "./free-camera";
+import { itemBoxes } from "./markers";
 
 /** O gabinete que a câmera do interior mostra: onde ele está, o giro, o espelhamento e as medidas. */
 export interface InteriorSubject {
@@ -15,6 +19,29 @@ export interface InteriorSubject {
 /** O gabinete montado como assunto da câmera do interior. */
 export function interiorSubjectOf(item: AssembledItem): InteriorSubject {
   return { position: item.position, rotationY: item.rotationY, mirrorX: item.mirrorX, size: sizeOf(item.body) };
+}
+
+/** A caixa (ou, na cadeira, o assento e o encosto) de uma peça da cena. */
+function pieceSolids(item: AssembledItem): SolidBox[] {
+  return item.body.kind === "model" && item.body.model.category === "chair" ? itemBoxes(item) : [itemBox(item)];
+}
+
+/**
+ * As peças em que a câmera do interior não entra: a mesa (tampo, pernas e
+ * gaveteiro) e as outras peças da cena. O gabinete fica de fora (o lado do
+ * vidro e o plano de corte cuidam dele), e também uma caixa que o envolva.
+ */
+export function interiorObstacles(
+  pc: AssembledItem,
+  items: readonly AssembledItem[],
+  desk: DeskModelId,
+  mirroredDesk: boolean,
+): SolidBox[] {
+  const { center } = caseFrame(interiorSubjectOf(pc));
+  const point = [center.x, center.y, center.z];
+  const holdsCase = ({ min, max }: SolidBox) => point.every((value, axis) => value >= min[axis]! && value <= max[axis]!);
+  const pieces = items.filter((item) => item.key !== pc.key).flatMap(pieceSolids);
+  return [...deskSolids(desk, mirroredDesk), ...pieces].filter((solid) => !holdsCase(solid));
 }
 
 /*
@@ -90,11 +117,11 @@ function horizontalAt(glass: Vector3, front: Vector3, turn: number): Vector3 {
  * A vista de entrada no interior do gabinete montado (o item do PC). O
  * alvo é o centro do gabinete; a câmera fica do lado do vidro, na distância
  * que mostra o gabinete inteiro com folga. Se ali ela ficaria fora do
- * quarto (o gabinete perto da parede), chega mais perto e o campo de visão
- * abre (`viewInRoom`). A caixa do gabinete vai em `subject`: o plano de
- * corte da frente fica logo antes dela.
+ * quarto (o gabinete perto da parede) ou dentro de uma peça (`obstacles`),
+ * chega mais perto e o campo de visão abre (`viewInRoom`). A caixa do
+ * gabinete vai em `subject`: o plano de corte da frente fica logo antes dela.
  */
-export function interiorCameraView(item: InteriorSubject): CameraView {
+export function interiorCameraView(item: InteriorSubject, obstacles: readonly SolidBox[] = []): CameraView {
   const [, height, depth] = item.size;
   const { center, glass, front, axes } = caseFrame(item);
   const direction = horizontalAt(glass, front, BASE_YAW)
@@ -105,7 +132,7 @@ export function interiorCameraView(item: InteriorSubject): CameraView {
   const distance = (Math.max(height, depth) * MARGIN) / 2 / Math.tan(halfFov);
   const position = center.clone().add(direction.multiplyScalar(distance));
   const minHorizontalFov = MathUtils.radToDeg(2 * Math.atan((depth * MARGIN) / 2 / distance));
-  return viewInRoom({
+  const view: CameraView = {
     id: "interior",
     label: "Por dentro",
     position: tuple(position),
@@ -113,16 +140,18 @@ export function interiorCameraView(item: InteriorSubject): CameraView {
     fov: FOV,
     minHorizontalFov,
     subject: axes,
-  });
+  };
+  return viewInRoom(view, obstacles, MIN_ZOOM_DISTANCE);
 }
 
 /**
  * Os limites da câmera no interior, além dos do quarto: o giro de
  * `INTERIOR_TURN` em volta da vista de entrada, a câmera sempre do lado de
- * fora do vidro, o zoom de 35 cm do ponto apontado até um pouco além da
- * entrada, e o plano de corte da frente logo antes do gabinete.
+ * fora do vidro e fora das peças (`obstacles`), o zoom de 35 cm do ponto
+ * apontado até um pouco além da entrada, e o plano de corte da frente logo
+ * antes do gabinete.
  */
-export function interiorLimits(item: InteriorSubject, view: CameraView): CameraLimits {
+export function interiorLimits(item: InteriorSubject, view: CameraView, obstacles: readonly SolidBox[] = []): CameraLimits {
   const [width] = item.size;
   const { center, glass, front, axes } = caseFrame(item);
   const azimuth = (turn: number) => {
@@ -137,5 +166,7 @@ export function interiorLimits(item: InteriorSubject, view: CameraView): CameraL
     yaw: [Math.min(...ends), Math.max(...ends)],
     side: { point: tuple(center.clone().addScaledVector(glass, width / 2 + GLASS_CLEARANCE)), normal: tuple(glass) },
     subject: { center: tuple(center), axes },
+    // Uma peça de que a entrada não conseguiu sair não conta: a câmera não fica presa nela.
+    obstacles: obstacles.filter((solid) => outsideSolids(view.position, [solid])),
   };
 }
