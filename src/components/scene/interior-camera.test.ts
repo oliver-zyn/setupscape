@@ -1,23 +1,43 @@
-import { Vector3 } from "three";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { MathUtils, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { CAMERA_NEAR, interpolatePose, nearForView, poseForView } from "./camera";
+import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
+import { ROOM } from "@/lib/scene/anchors";
+import { assembleScene } from "@/lib/scene/assembly";
+import type { DeskModelId } from "@/lib/scene/desks";
+import { createEmptyScene, type Scene } from "@/lib/scene/schema";
+import type { DrawerSide, PcPosition } from "@/lib/scene/slots";
+import { cameraAt, ROOM_AND_SURROUND, uncoveredPoints } from "@/test/room-raycast";
+import { editorLayouts, plainLayout, type StageLayout } from "@/test/stage-layouts";
+import { CAMERA_NEAR, interpolatePose, nearForView, poseForView, type CameraPose } from "./camera";
 import {
-  clampOrbit,
-  INTERIOR_ORBIT,
+  cameraInRoom,
+  MIN_ZOOM_DISTANCE,
+  orbitFits,
+  orbitOfView,
+  orbitPose,
+  orbitPosition,
+  rotateOrbit,
+  startPose,
+  zoomOrbit,
+  type FreeOrbit,
+  type OrbitStage,
+} from "./free-camera";
+import {
+  INTERIOR_FAR_ZOOM,
+  INTERIOR_TURN,
   interiorCameraView,
-  NO_ORBIT,
-  orbitByDrag,
-  orbitByKey,
-  orbitByZoom,
-  wheelScale,
+  interiorLimits,
+  interiorSubjectOf,
   type InteriorSubject,
 } from "./interior-camera";
 
 /** Um gabinete torre média na mesa, espelhado como na cena: o vidro fica em +X do mundo. */
 const CASE: InteriorSubject = { position: [0.4, 0.75, -0.1], rotationY: 0, mirrorX: true, size: [0.21, 0.45, 0.45] };
 
-function offsetOf(subject: InteriorSubject, orbit = NO_ORBIT): Vector3 {
-  const view = interiorCameraView(subject, orbit);
+function offsetOf(subject: InteriorSubject): Vector3 {
+  const view = interiorCameraView(subject);
   return new Vector3(...view.position).sub(new Vector3(...view.target));
 }
 
@@ -40,7 +60,7 @@ describe("interiorCameraView", () => {
   });
 
   it("acompanha o giro do gabinete", () => {
-    const turned = offsetOf({ ...CASE, rotationY: Math.PI / 2 });
+    const turned = offsetOf({ ...CASE, position: [0.4, 0.75, 1], rotationY: Math.PI / 2 });
     const straight = offsetOf(CASE);
     expect(turned.x).toBeCloseTo(straight.z);
     expect(turned.z).toBeCloseTo(-straight.x);
@@ -49,26 +69,6 @@ describe("interiorCameraView", () => {
   it("afasta para o gabinete maior caber", () => {
     const big = offsetOf({ ...CASE, size: [0.24, 0.55, 0.52] });
     expect(big.length()).toBeGreaterThan(offsetOf(CASE).length());
-  });
-
-  it("a órbita gira para a frente e para cima, e o zoom aproxima", () => {
-    const base = offsetOf(CASE);
-    const front = offsetOf(CASE, { ...NO_ORBIT, yaw: 0.4 });
-    expect(front.z / front.x).toBeGreaterThan(base.z / base.x);
-    const up = offsetOf(CASE, { ...NO_ORBIT, pitch: 0.4 });
-    expect(up.y / up.length()).toBeGreaterThan(base.y / base.length());
-    const close = offsetOf(CASE, { ...NO_ORBIT, zoom: 0.7 });
-    expect(close.length()).toBeCloseTo(base.length() * 0.7);
-  });
-
-  it("nem no limite da órbita a câmera passa para trás do vidro", () => {
-    for (const yaw of INTERIOR_ORBIT.yaw) {
-      for (const pitch of INTERIOR_ORBIT.pitch) {
-        const offset = offsetOf(CASE, { yaw, pitch, zoom: 1 });
-        expect(offset.x).toBeGreaterThan(0);
-        expect(offset.y).toBeGreaterThan(-0.2);
-      }
-    }
   });
 
   it("o plano de corte da frente fica antes do gabinete e depois do que está entre ele e a câmera", () => {
@@ -80,52 +80,188 @@ describe("interiorCameraView", () => {
     expect(near!).toBeGreaterThan(CAMERA_NEAR);
     expect(poseForView(view, 16 / 9).near).toBe(near);
   });
-});
 
-describe("órbita do interior", () => {
-  it("fica nos limites", () => {
-    expect(clampOrbit({ yaw: 9, pitch: -9, zoom: 0.01 })).toEqual({
-      yaw: INTERIOR_ORBIT.yaw[1],
-      pitch: INTERIOR_ORBIT.pitch[0],
-      zoom: INTERIOR_ORBIT.zoom[0],
-    });
-  });
-
-  it("as setas giram, + e - aproximam e afastam, outras teclas não mexem", () => {
-    expect(orbitByKey(NO_ORBIT, "ArrowLeft")!.yaw).toBeLessThan(0);
-    expect(orbitByKey(NO_ORBIT, "ArrowRight")!.yaw).toBeGreaterThan(0);
-    expect(orbitByKey(NO_ORBIT, "ArrowUp")!.pitch).toBeGreaterThan(0);
-    expect(orbitByKey(NO_ORBIT, "ArrowDown")!.pitch).toBeLessThan(0);
-    expect(orbitByKey(NO_ORBIT, "+")!.zoom).toBeLessThan(1);
-    expect(orbitByKey(NO_ORBIT, "=")!.zoom).toBeLessThan(1);
-    expect(orbitByKey(NO_ORBIT, "-")!.zoom).toBeGreaterThan(1);
-    expect(orbitByKey(NO_ORBIT, "a")).toBeNull();
-  });
-
-  it("arrastar para a esquerda traz a frente; para baixo sobe a câmera", () => {
-    expect(orbitByDrag(NO_ORBIT, -50, 0).yaw).toBeGreaterThan(0);
-    expect(orbitByDrag(NO_ORBIT, 0, 50).pitch).toBeGreaterThan(0);
-    expect(orbitByDrag(NO_ORBIT, -1e6, 1e6)).toEqual({
-      yaw: INTERIOR_ORBIT.yaw[1],
-      pitch: INTERIOR_ORBIT.pitch[1],
-      zoom: 1,
-    });
-  });
-
-  it("a roda para baixo afasta e a pinça aberta aproxima", () => {
-    expect(orbitByZoom(NO_ORBIT, wheelScale(100)).zoom).toBeGreaterThan(1);
-    expect(orbitByZoom(NO_ORBIT, wheelScale(-100)).zoom).toBeLessThan(1);
-    expect(orbitByZoom(NO_ORBIT, 1.2).zoom).toBeCloseTo(1 / 1.2);
+  it("com o vidro virado para a parede, a câmera chega mais perto e o campo de visão abre", () => {
+    // O gabinete encostado na parede da esquerda, virado para ela: a vista de sempre ficaria atrás da parede.
+    const facingWall: InteriorSubject = { ...CASE, position: [ROOM.leftWallX + 0.6, 0, 1.5], mirrorX: false };
+    const view = interiorCameraView(facingWall);
+    expect(cameraInRoom(view.position)).toBe(true);
+    expect(view.fov).toBeGreaterThan(interiorCameraView(CASE).fov);
+    expect(new Vector3(...view.position).distanceTo(new Vector3(...view.target))).toBeLessThan(offsetOf(CASE).length());
   });
 });
 
-describe("transição para o interior", () => {
-  it("o plano de corte anda junto com a câmera e volta ao padrão", () => {
-    const view = interiorCameraView(CASE);
-    const inside = poseForView(view, 16 / 9);
+describe("os limites do interior", () => {
+  const view = interiorCameraView(CASE);
+  const limits = interiorLimits(CASE, view);
+  const entry = orbitOfView(view);
+
+  it("o giro vai de INTERIOR_TURN em volta da entrada, e a inclinação também", () => {
+    const [min, max] = limits.yaw!;
+    expect(min).toBeLessThan(entry.yaw);
+    expect(max).toBeGreaterThan(entry.yaw);
+    expect(max - min).toBeCloseTo(INTERIOR_TURN.yaw[1] - INTERIOR_TURN.yaw[0]);
+    expect(limits.pitch[0]).toBeCloseTo(entry.pitch + INTERIOR_TURN.pitch[0]);
+    expect(limits.pitch[1]).toBeCloseTo(entry.pitch + INTERIOR_TURN.pitch[1]);
+  });
+
+  it("o zoom vai de 35 cm até um pouco além da entrada", () => {
+    expect(limits.distance[0]).toBe(MIN_ZOOM_DISTANCE);
+    expect(limits.distance[1]).toBeCloseTo(entry.distance * INTERIOR_FAR_ZOOM);
+  });
+
+  it("a câmera fica do lado de fora do vidro", () => {
+    const { point, normal } = limits.side!;
+    const along = (position: readonly number[]) =>
+      (position[0]! - point[0]) * normal[0] + (position[1]! - point[1]) * normal[1] + (position[2]! - point[2]) * normal[2];
+    expect(along(view.position)).toBeGreaterThan(0);
+    expect(along(view.target)).toBeLessThan(0);
+  });
+});
+
+const ROOT = process.cwd();
+
+function loadManifest(): ModelManifest {
+  const raw = JSON.parse(readFileSync(path.join(ROOT, "public", "models", "manifest.json"), "utf8")) as unknown;
+  const result = parseModelManifest(raw);
+  if (!result.ok) throw new Error(result.error);
+  return result.manifest;
+}
+
+const MANIFEST = loadManifest();
+
+interface PcCase {
+  desk: DeskModelId;
+  posicao: PcPosition;
+  shelf: boolean;
+  gaveteiro?: DrawerSide;
+}
+
+function sceneOf({ desk, posicao, shelf, gaveteiro }: PcCase): Scene {
+  const empty = createEmptyScene();
+  return {
+    ...empty,
+    mesa: { ...empty.mesa, modelo: desk, ...(gaveteiro ? { gaveteiro } : {}) },
+    ...(shelf ? { prateleira: {} } : {}),
+    itens: [
+      { slot: "pc", tamanho: "medio", posicao },
+      { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
+      { slot: "teclado", formato: "full" },
+      { slot: "mouse" },
+    ],
+  };
+}
+
+function subjectOf(pcCase: PcCase): InteriorSubject {
+  const pc = assembleScene(sceneOf(pcCase), MANIFEST).items.find((item) => item.slot === "pc");
+  if (!pc) throw new Error("o gabinete não foi desenhado");
+  return interiorSubjectOf(pc);
+}
+
+/**
+ * As mesas pedidas (120, 160 e em L, e a 120 com o gaveteiro à direita, que
+ * leva o gabinete do chão para perto da parede da esquerda), o gabinete no
+ * chão (encostado na parede de fundo) e nos dois lados da mesa, com e sem
+ * prateleira.
+ */
+const PC_CASES: PcCase[] = [
+  ...(["desk_120", "desk_160", "desk_l"] as const).flatMap((desk) =>
+    (["chao", "mesa_direita", "mesa_esquerda"] as const).flatMap((posicao) =>
+      [false, true].map((shelf) => ({ desk, posicao, shelf })),
+    ),
+  ),
+  ...[false, true].map((shelf) => ({ desk: "desk_120_drawers" as const, posicao: "chao" as const, shelf, gaveteiro: "direita" as const })),
+];
+
+/** O interior só existe no editor: as janelas do editor (uma parte delas) e os formatos sem interface mais comuns. */
+const INTERIOR_LAYOUTS: StageLayout[] = [
+  plainLayout(16 / 9),
+  plainLayout(390 / 844),
+  ...editorLayouts().filter((_, index) => index % 3 === 0),
+];
+
+/** As poses no limite: zoom para longe e para perto, giro e inclinação extremos, e combinados (o print da 019). */
+function extremes(stage: OrbitStage): FreeOrbit[] {
+  const entry = orbitOfView(stage.view);
+  const far = zoomOrbit(entry, 10, null, stage);
+  const near = zoomOrbit(entry, 0.01, stage.view.target, stage);
+  return [
+    entry,
+    far,
+    near,
+    rotateOrbit(entry, 5, 0, stage),
+    rotateOrbit(entry, -5, 0, stage),
+    rotateOrbit(entry, 0, 5, stage),
+    rotateOrbit(entry, 0, -5, stage),
+    rotateOrbit(far, -5, -5, stage),
+    rotateOrbit(far, 5, 5, stage),
+    rotateOrbit(near, -5, -5, stage),
+  ];
+}
+
+/**
+ * Conferência independente (raios do three contra as malhas do quarto, não
+ * a conta da câmera): toda linha do quadro acerta o quarto depois do plano
+ * de corte da frente (nada do quarto é cortado: sem o branco de fora).
+ */
+function roomGaps(pose: CameraPose, { size }: OrbitStage): number {
+  return uncoveredPoints(cameraAt(pose, size), ROOM_AND_SURROUND).length;
+}
+
+describe("o interior nas mesas, com o PC em cada lugar", () => {
+  it("os casos mudam o lugar do gabinete", () => {
+    const places = new Set(PC_CASES.map((pcCase) => JSON.stringify(subjectOf(pcCase).position)));
+    expect(places.size).toBeGreaterThanOrEqual(6);
+  });
+
+  it.each(PC_CASES)("$desk, $posicao, prateleira $shelf: nenhuma pose no limite sai do quarto", (pcCase) => {
+    const subject = subjectOf(pcCase);
+    const view = interiorCameraView(subject);
+    const limits = interiorLimits(subject, view);
+    expect(cameraInRoom(view.position)).toBe(true);
+    const problems: string[] = [];
+    for (const layout of INTERIOR_LAYOUTS) {
+      const stage: OrbitStage = { view, size: layout.size, insets: layout.insets, limits };
+      for (const [index, orbit] of extremes(stage).entries()) {
+        const pose = orbitPose(orbit, stage);
+        if (!orbitFits(orbit, stage)) problems.push(`${layout.name} #${index}: não cabe`);
+        if (!cameraInRoom(orbitPosition(orbit))) problems.push(`${layout.name} #${index}: câmera fora do quarto`);
+        const gaps = roomGaps(pose, stage);
+        if (gaps > 0) problems.push(`${layout.name} #${index}: ${gaps} raios sem quarto`);
+      }
+      expect(startPose(stage)).toEqual(orbitPose(orbitOfView(view), stage));
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it("no chão, encostado na parede de fundo, o zoom para longe não corta a parede (o branco do print da 019)", () => {
+    const subject = subjectOf({ desk: "desk_120", posicao: "chao", shelf: false });
+    const view = interiorCameraView(subject);
+    const stage: OrbitStage = { view, ...plainLayout(16 / 9), limits: interiorLimits(subject, view) };
+    // O pior caso da órbita de antes: longe, para trás e para baixo.
+    const worst = rotateOrbit(zoomOrbit(orbitOfView(view), 10, null, stage), -5, -5, stage);
+    const pose = orbitPose(worst, stage);
+    const toWall = pose.position[2] - ROOM.backWallZ;
+    expect(pose.near!).toBeLessThan(toWall);
+    expect(roomGaps(pose, stage)).toBe(0);
+  });
+
+  it("entrar e sair desliza com o plano de corte junto", () => {
+    const inside = poseForView(interiorCameraView(CASE), 16 / 9);
     const outside = { ...inside, near: undefined };
     expect(interpolatePose(outside, inside, 0.5).near).toBeCloseTo((CAMERA_NEAR + inside.near!) / 2);
     expect(interpolatePose(inside, outside, 1).near).toBeCloseTo(CAMERA_NEAR);
     expect(interpolatePose(outside, outside, 0.5).near).toBeUndefined();
+  });
+
+  it("perto do gabinete, a câmera vê o interior quase de cima e de lado sem entrar nele", () => {
+    const subject = subjectOf({ desk: "desk_120", posicao: "mesa_direita", shelf: false });
+    const view = interiorCameraView(subject);
+    const stage: OrbitStage = { view, ...plainLayout(16 / 9), limits: interiorLimits(subject, view) };
+    const near = zoomOrbit(orbitOfView(view), 0.01, view.target, stage);
+    expect(near.distance).toBeCloseTo(MIN_ZOOM_DISTANCE, 3);
+    const top = rotateOrbit(near, 0, 5, stage);
+    expect(top.pitch).toBeCloseTo(stage.limits.pitch[1], 3);
+    expect(MathUtils.radToDeg(top.pitch)).toBeGreaterThan(40);
   });
 });

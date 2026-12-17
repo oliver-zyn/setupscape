@@ -21,7 +21,7 @@ import {
   type MarkerProjections,
 } from "./markers";
 import { SceneCapture } from "./SceneCapture";
-import { SceneCanvas } from "./SceneCanvas";
+import { SceneCanvas, type CameraMoveSpot } from "./SceneCanvas";
 import { useSceneQuality } from "./scene-quality";
 import { SlotLabels } from "./SlotLabels";
 import { SlotMarkers } from "./SlotMarkers";
@@ -29,7 +29,12 @@ import { HIDDEN_IN_SNAPSHOT } from "./snapshot";
 
 export interface EditableSceneProps {
   scene: Scene;
+  /** A vista de partida da câmera livre (`SceneCanvas`). */
   view: CameraViewId;
+  /** Muda a cada vista pedida, mesmo a de agora: a câmera volta para ela. */
+  viewRequest?: number;
+  /** A pessoa girou ou aproximou a câmera. */
+  onCameraMove?: (spot: CameraMoveSpot) => void;
   /** A interface por cima do palco: a câmera e os marcadores ficam no espaço livre. */
   frame?: StageFrame;
   manifest: ModelManifest | null;
@@ -47,7 +52,7 @@ export interface EditableSceneProps {
   onReady?: () => void;
   /**
    * "Ver por dentro": a câmera no interior do PC. Os marcadores somem e as
-   * peças não abrem o cartão (arrastar gira em volta do gabinete).
+   * peças não abrem o cartão (a câmera gira em volta do gabinete).
    */
   interiorOpen?: boolean;
   /** Modo de visualização: só a cena, sem marcadores; as peças não abrem nada. */
@@ -74,6 +79,8 @@ const NO_MARKERS: ReturnType<typeof buildSlotMarkers> = [];
 export function EditableScene({
   scene,
   view,
+  viewRequest,
+  onCameraMove,
   frame = FULL_STAGE,
   manifest,
   lighting,
@@ -148,6 +155,8 @@ export function EditableScene({
       <SceneCanvas
         scene={scene}
         view={view}
+        viewRequest={viewRequest}
+        onCameraMove={onCameraMove}
         frame={cameraFrame}
         lighting={lighting}
         quality={quality.settings}

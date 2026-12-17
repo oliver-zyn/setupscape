@@ -2,6 +2,7 @@ import { MathUtils, Vector3 } from "three";
 import type { Vec3 } from "@/lib/scene/anchors";
 import { sizeOf, type AssembledItem } from "@/lib/scene/assembly-body";
 import type { CameraView } from "./camera";
+import { MIN_ZOOM_DISTANCE, orbitOfView, viewInRoom, type CameraLimits } from "./free-camera";
 
 /** O gabinete que a câmera do interior mostra: onde ele está, o giro, o espelhamento e as medidas. */
 export interface InteriorSubject {
@@ -19,9 +20,10 @@ export function interiorSubjectOf(item: AssembledItem): InteriorSubject {
 /*
  * A câmera do "Ver por dentro": de frente para a lateral do vidro do
  * gabinete (a -X dele, que o espelhamento leva para +X), um pouco vinda da
- * frente e de cima, perto o bastante para o gabinete encher o palco. A
- * pessoa gira em volta dele só um pouco (`INTERIOR_ORBIT`), sem sair do lado
- * do vidro.
+ * frente e de cima, perto o bastante para o gabinete encher o palco. É a
+ * mesma câmera livre da vista principal (`free-camera.ts`), com os limites
+ * do quarto e mais os do gabinete (`interiorLimits`): a pessoa gira só um
+ * pouco em volta dele, sem sair do lado do vidro nem descer abaixo do piso.
  */
 
 /** Quanto a vista vem da frente do gabinete e de cima, em radianos. */
@@ -31,33 +33,21 @@ const BASE_PITCH = MathUtils.degToRad(14);
 const FOV = 38;
 const MARGIN = 1.3;
 
-/** O giro da pessoa em volta do gabinete, somado à vista base. */
-export interface InteriorOrbit {
-  /** Para a frente (+) ou para trás (-) do gabinete, em radianos. */
-  yaw: number;
-  /** Para cima (+) ou para baixo (-), em radianos. */
-  pitch: number;
-  /** Distância sobre a da vista base: menor, mais perto. */
-  zoom: number;
-}
-
-export const NO_ORBIT: InteriorOrbit = { yaw: 0, pitch: 0, zoom: 1 };
-
-/** Até onde a órbita vai: sem passar para trás do gabinete nem para baixo do piso. */
-export const INTERIOR_ORBIT = {
+/**
+ * Até onde a pessoa gira, a partir da vista de entrada, em radianos: para
+ * a frente (+) ou para trás (-) do gabinete e para cima (+) ou para baixo
+ * (-), sem passar para trás dele nem para baixo do piso.
+ */
+export const INTERIOR_TURN = {
   yaw: [-0.55, 0.6],
   pitch: [-0.35, 0.55],
-  zoom: [0.6, 1.3],
 } as const;
 
-/** A órbita dentro dos limites (`INTERIOR_ORBIT`). */
-export function clampOrbit({ yaw, pitch, zoom }: InteriorOrbit): InteriorOrbit {
-  return {
-    yaw: MathUtils.clamp(yaw, ...INTERIOR_ORBIT.yaw),
-    pitch: MathUtils.clamp(pitch, ...INTERIOR_ORBIT.pitch),
-    zoom: MathUtils.clamp(zoom, ...INTERIOR_ORBIT.zoom),
-  };
-}
+/** O zoom para longe vai até esta parte da distância da vista de entrada. */
+export const INTERIOR_FAR_ZOOM = 1.3;
+
+/** Folga da câmera ao plano do vidro: ela nunca entra no gabinete. */
+const GLASS_CLEARANCE = 0.02;
 
 /** Um ponto do sistema do gabinete no mundo: espelhado, girado e posto no lugar da peça. */
 function toWorld(item: InteriorSubject, [x, y, z]: Vec3): Vector3 {
@@ -76,78 +66,76 @@ function tuple(vector: Vector3): Vec3 {
   return [vector.x, vector.y, vector.z];
 }
 
-/**
- * A vista do interior do gabinete montado (o item do PC), com a órbita da
- * pessoa. O alvo é o centro do gabinete; a câmera fica do lado do vidro, na
- * distância que mostra o gabinete inteiro com folga. A caixa do gabinete vai
- * em `subject`: o plano de corte da frente fica logo antes dela.
- */
-export function interiorCameraView(item: InteriorSubject, orbit: InteriorOrbit = NO_ORBIT): CameraView {
+/** O lado do vidro e a frente do gabinete, no mundo. */
+function caseFrame(item: InteriorSubject) {
   const [width, height, depth] = item.size;
-  const target = toWorld(item, [0, height / 2, 0]);
-  const glass = directionToWorld(item, [-1, 0, 0]);
-  const front = directionToWorld(item, [0, 0, 1]);
-  const { yaw, pitch, zoom } = clampOrbit(orbit);
-  const turn = BASE_YAW + yaw;
-  const rise = BASE_PITCH + pitch;
-  const horizontal = glass.clone().multiplyScalar(Math.cos(turn)).add(front.clone().multiplyScalar(Math.sin(turn)));
-  const direction = horizontal.multiplyScalar(Math.cos(rise)).add(new Vector3(0, Math.sin(rise), 0)).normalize();
-  const halfFov = MathUtils.degToRad(FOV) / 2;
-  const distance = ((Math.max(height, depth) * MARGIN) / 2 / Math.tan(halfFov)) * zoom;
-  const position = target.clone().add(direction.multiplyScalar(distance));
-  const minHorizontalFov = MathUtils.radToDeg(2 * Math.atan((depth * MARGIN) / 2 / (distance / zoom)));
   return {
-    id: "interior",
-    label: "Por dentro",
-    position: tuple(position),
-    target: tuple(target),
-    fov: FOV,
-    minHorizontalFov,
-    subject: [
+    center: toWorld(item, [0, height / 2, 0]),
+    glass: directionToWorld(item, [-1, 0, 0]),
+    front: directionToWorld(item, [0, 0, 1]),
+    axes: [
       tuple(directionToWorld(item, [width / 2, 0, 0])),
       [0, height / 2, 0],
       tuple(directionToWorld(item, [0, 0, depth / 2])),
-    ],
+    ] as const satisfies readonly [Vec3, Vec3, Vec3],
   };
 }
 
-/** Passos do teclado: setas giram, + e - aproximam. */
-export const ORBIT_KEY_STEP = { yaw: 0.12, pitch: 0.1, zoom: 0.9 } as const;
-
-/** A órbita depois de uma tecla; `null` se a tecla não mexe nela. */
-export function orbitByKey(orbit: InteriorOrbit, key: string): InteriorOrbit | null {
-  switch (key) {
-    case "ArrowLeft":
-      return clampOrbit({ ...orbit, yaw: orbit.yaw - ORBIT_KEY_STEP.yaw });
-    case "ArrowRight":
-      return clampOrbit({ ...orbit, yaw: orbit.yaw + ORBIT_KEY_STEP.yaw });
-    case "ArrowUp":
-      return clampOrbit({ ...orbit, pitch: orbit.pitch + ORBIT_KEY_STEP.pitch });
-    case "ArrowDown":
-      return clampOrbit({ ...orbit, pitch: orbit.pitch - ORBIT_KEY_STEP.pitch });
-    case "+":
-    case "=":
-      return clampOrbit({ ...orbit, zoom: orbit.zoom * ORBIT_KEY_STEP.zoom });
-    case "-":
-      return clampOrbit({ ...orbit, zoom: orbit.zoom / ORBIT_KEY_STEP.zoom });
-    default:
-      return null;
-  }
+/** A direção horizontal que vem do vidro girada `turn` para a frente do gabinete. */
+function horizontalAt(glass: Vector3, front: Vector3, turn: number): Vector3 {
+  return glass.clone().multiplyScalar(Math.cos(turn)).add(front.clone().multiplyScalar(Math.sin(turn)));
 }
 
-/** Quanto um arrasto de 1 px gira (horizontal e vertical). */
-const DRAG_RADIANS = { yaw: 0.008, pitch: 0.006 } as const;
-
-/** A órbita depois de arrastar `dx`, `dy` pixels: para a esquerda traz a frente do gabinete. */
-export function orbitByDrag(orbit: InteriorOrbit, dx: number, dy: number): InteriorOrbit {
-  return clampOrbit({ ...orbit, yaw: orbit.yaw - dx * DRAG_RADIANS.yaw, pitch: orbit.pitch + dy * DRAG_RADIANS.pitch });
+/**
+ * A vista de entrada no interior do gabinete montado (o item do PC). O
+ * alvo é o centro do gabinete; a câmera fica do lado do vidro, na distância
+ * que mostra o gabinete inteiro com folga. Se ali ela ficaria fora do
+ * quarto (o gabinete perto da parede), chega mais perto e o campo de visão
+ * abre (`viewInRoom`). A caixa do gabinete vai em `subject`: o plano de
+ * corte da frente fica logo antes dela.
+ */
+export function interiorCameraView(item: InteriorSubject): CameraView {
+  const [, height, depth] = item.size;
+  const { center, glass, front, axes } = caseFrame(item);
+  const direction = horizontalAt(glass, front, BASE_YAW)
+    .multiplyScalar(Math.cos(BASE_PITCH))
+    .add(new Vector3(0, Math.sin(BASE_PITCH), 0))
+    .normalize();
+  const halfFov = MathUtils.degToRad(FOV) / 2;
+  const distance = (Math.max(height, depth) * MARGIN) / 2 / Math.tan(halfFov);
+  const position = center.clone().add(direction.multiplyScalar(distance));
+  const minHorizontalFov = MathUtils.radToDeg(2 * Math.atan((depth * MARGIN) / 2 / distance));
+  return viewInRoom({
+    id: "interior",
+    label: "Por dentro",
+    position: tuple(position),
+    target: tuple(center),
+    fov: FOV,
+    minHorizontalFov,
+    subject: axes,
+  });
 }
 
-/** A órbita depois da roda (`deltaY` > 0 afasta) ou da pinça (`scale` > 1 aproxima). */
-export function orbitByZoom(orbit: InteriorOrbit, scale: number): InteriorOrbit {
-  return clampOrbit({ ...orbit, zoom: orbit.zoom / scale });
-}
-
-export function wheelScale(deltaY: number): number {
-  return Math.exp(-deltaY * 0.0015);
+/**
+ * Os limites da câmera no interior, além dos do quarto: o giro de
+ * `INTERIOR_TURN` em volta da vista de entrada, a câmera sempre do lado de
+ * fora do vidro, o zoom de 35 cm do ponto apontado até um pouco além da
+ * entrada, e o plano de corte da frente logo antes do gabinete.
+ */
+export function interiorLimits(item: InteriorSubject, view: CameraView): CameraLimits {
+  const [width] = item.size;
+  const { center, glass, front, axes } = caseFrame(item);
+  const azimuth = (turn: number) => {
+    const horizontal = horizontalAt(glass, front, turn);
+    return Math.atan2(horizontal.x, horizontal.z);
+  };
+  const base = azimuth(BASE_YAW);
+  const ends = INTERIOR_TURN.yaw.map((turn) => base + Math.atan2(Math.sin(azimuth(BASE_YAW + turn) - base), Math.cos(azimuth(BASE_YAW + turn) - base)));
+  return {
+    distance: [MIN_ZOOM_DISTANCE, orbitOfView(view).distance * INTERIOR_FAR_ZOOM],
+    pitch: [BASE_PITCH + INTERIOR_TURN.pitch[0], BASE_PITCH + INTERIOR_TURN.pitch[1]],
+    yaw: [Math.min(...ends), Math.max(...ends)],
+    side: { point: tuple(center.clone().addScaledVector(glass, width / 2 + GLASS_CLEARANCE)), normal: tuple(glass) },
+    subject: { center: tuple(center), axes },
+  };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, type RootState } from "@react-three/fiber";
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NeutralToneMapping, type WebGLRenderer } from "three";
 import type { BloomEffect, EffectComposer as EffectComposerImpl } from "postprocessing";
 import type { ModelManifest } from "@/lib/models/manifest";
@@ -23,8 +23,9 @@ import type { StageFrame } from "@/lib/ui/stage-insets";
 import { cameraViewFor, type CameraViewId } from "./camera";
 import { ContactShadowLayer } from "./ContactShadowLayer";
 import { Desk } from "./Desk";
-import { FixedCamera } from "./FixedCamera";
-import { interiorCameraView, interiorSubjectOf, type InteriorOrbit, type InteriorSubject } from "./interior-camera";
+import { CameraMemory, FreeCamera } from "./FreeCamera";
+import { viewLimits } from "./free-camera";
+import { interiorCameraView, interiorLimits, interiorSubjectOf, type InteriorSubject } from "./interior-camera";
 import { interiorFillAim } from "./interior-light";
 import { InteriorDisplayContext, type InteriorDisplay } from "./items/InteriorView";
 import { SceneItems } from "./items/SceneItems";
@@ -51,15 +52,25 @@ const CANVAS_STYLE = { position: "absolute", inset: 0 } as const;
 /** Mede só no redimensionamento: rolar a página não pede quadro com sombra. */
 const RESIZE_OPTIONS = { scroll: false } as const;
 
-/** O nome do palco para o leitor de tela, com os atalhos dele; no "Ver por dentro", os do giro. */
-const CANVAS_LABEL = "Cena 3D: V troca a vista, L troca a luz";
+/** O nome do palco para o leitor de tela, com os atalhos dele; no "Ver por dentro", o giro é em volta do PC. */
+const CANVAS_LABEL = "Cena 3D: V troca a vista, L troca a luz, as setas giram a câmera, + e - aproximam";
 const INTERIOR_CANVAS_LABEL = "Cena 3D, por dentro do PC: as setas giram em volta dele, + e - aproximam, V volta à vista";
-const INTERIOR_CANVAS_SHORTCUTS = "ArrowLeft ArrowRight ArrowUp ArrowDown + - V L";
+const CANVAS_SHORTCUTS = "ArrowLeft ArrowRight ArrowUp ArrowDown + - V L";
+
+/** Onde a pessoa mexeu na câmera: na vista de fora ou no "Ver por dentro". */
+export type CameraMoveSpot = "fora" | "dentro";
 
 export interface SceneCanvasProps {
   scene: Scene;
-  /** Vista fixa da câmera; trocar desliza a câmera até a nova. */
+  /** Vista de partida da câmera; trocar desliza a câmera até a nova. */
   view: CameraViewId;
+  /**
+   * Muda a cada vista pedida (o botão, `V`), mesmo a de agora: a câmera
+   * desliza de volta para ela, desfazendo o giro e o zoom da pessoa.
+   */
+  viewRequest?: number;
+  /** A pessoa mexeu na câmera: uma vez depois de cada vista pedida (e de entrar no "Por dentro"). */
+  onCameraMove?: (spot: CameraMoveSpot) => void;
   /** Interface por cima do palco (editor): a vista se centra no espaço livre. */
   frame?: StageFrame;
   /** Luz de dia ou de noite; trocar mistura uma na outra. */
@@ -115,6 +126,8 @@ export interface SceneCanvasProps {
 export function SceneCanvas({
   scene,
   view,
+  viewRequest = 0,
+  onCameraMove,
   frame,
   lighting,
   quality,
@@ -156,6 +169,15 @@ export function SceneCanvas({
   }, [roomModel, deskModel]);
 
   const interiorCamera = useInteriorCamera(interiorOpen ? items.find((item) => item.slot === "pc") : undefined);
+  const outsideView = cameraViewFor(view, deskId, scene.prateleira !== undefined);
+  // A órbita da pessoa sobrevive ao canvas refeito (a qualidade liga ou desliga os efeitos).
+  const [cameraMemory] = useState(() => new CameraMemory());
+  const onMoveRef = useRef(onCameraMove);
+  useEffect(() => {
+    onMoveRef.current = onCameraMove;
+  });
+  const inside = interiorCamera !== null;
+  const handleCameraMove = useCallback(() => onMoveRef.current?.(inside ? "dentro" : "fora"), [inside]);
   const interiorDisplay = useMemo<InteriorDisplay>(
     () => ({ detail: quality.interiorDetail, open: interiorCamera !== null }),
     [quality.interiorDetail, interiorCamera],
@@ -174,7 +196,7 @@ export function SceneCanvas({
         tabIndex={0}
         role="img"
         aria-label={interiorCamera ? INTERIOR_CANVAS_LABEL : CANVAS_LABEL}
-        aria-keyshortcuts={interiorCamera ? INTERIOR_CANVAS_SHORTCUTS : "V L"}
+        aria-keyshortcuts={CANVAS_SHORTCUTS}
         className={styles.canvas}
         onCreated={
           withComposer
@@ -184,10 +206,14 @@ export function SceneCanvas({
             : undefined
         }
       >
-        <FixedCamera
-          view={interiorCamera?.view ?? cameraViewFor(view, deskId, scene.prateleira !== undefined)}
-          orbitView={interiorCamera?.orbitView}
+        <FreeCamera
+          view={interiorCamera?.view ?? outsideView}
+          viewKey={interiorCamera ? `dentro:${interiorCamera.key}` : `${view}:${viewRequest}`}
+          interior={inside}
+          limits={interiorCamera?.limits ?? viewLimits(outsideView)}
           frame={frame}
+          memory={cameraMemory}
+          onMove={handleCameraMove}
         />
         <SceneLighting
           mode={lighting}
@@ -240,21 +266,18 @@ export function SceneCanvas({
 }
 
 /**
- * A câmera do "Ver por dentro" para o PC montado: a vista sem giro, a vista
- * com o giro e o preenchimento de luz do interior. Só muda de identidade
- * quando o gabinete muda de lugar ou de tamanho (outra edição da cena não
- * reinicia a câmera); `null` sem PC.
+ * A câmera do "Ver por dentro" para o PC montado: a vista de entrada, os
+ * limites do giro e o preenchimento de luz do interior. Só muda de
+ * identidade quando o gabinete muda de lugar ou de tamanho (outra edição da
+ * cena não reinicia a câmera); `null` sem PC.
  */
 function useInteriorCamera(pc: AssembledItem | undefined) {
   const key = pc ? JSON.stringify(interiorSubjectOf(pc)) : null;
   return useMemo(() => {
     if (key === null) return null;
     const subject = JSON.parse(key) as InteriorSubject;
-    return {
-      view: interiorCameraView(subject),
-      orbitView: (orbit: InteriorOrbit) => interiorCameraView(subject, orbit),
-      fill: interiorFillAim(subject),
-    };
+    const view = interiorCameraView(subject);
+    return { key, view, limits: interiorLimits(subject, view), fill: interiorFillAim(subject) };
   }, [key]);
 }
 

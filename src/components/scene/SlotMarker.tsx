@@ -6,6 +6,7 @@ import type {
   MarkerPlacement,
   Vec3,
 } from "@/lib/scene/anchors";
+import { DRAG_THRESHOLD_PX } from "./camera-input";
 import { MARKER_ACCENT } from "./markers";
 
 const IDLE_COLOR = "#ffffff";
@@ -41,6 +42,8 @@ export function SlotMarker({
 
   function handleClick(event: ThreeEvent<MouseEvent>) {
     event.stopPropagation();
+    // Um arrasto girou a câmera: não é clique no disco.
+    if (event.delta > DRAG_THRESHOLD_PX) return;
     onSelect();
   }
 
