@@ -232,18 +232,18 @@ export function FreeCamera({ view, viewKey, interior = false, limits, frame = FU
     const at: OrbitStage = { view, size, insets: frame.insets, limits };
     const before = stage.current;
     stage.current = at;
+    const moved = !before || !samePlace(before, at);
+    // A imagem mudou de lugar: o ponto do zoom sob o cursor tem de ser achado de novo.
+    if (moved) epoch.current += 1;
     let target: CameraPose;
     let pose: CameraPose;
     const orbit = memory.orbit();
     if (orbit) {
       // A janela, a interface por cima ou a vista mudou: a órbita ainda tem de caber.
       let goal = orbit;
-      if (!before || !samePlace(before, at)) {
+      if (moved) {
         goal = settleOrbit(orbit, at);
-        if (goal !== orbit) {
-          memory.keep(goal);
-          epoch.current += 1;
-        }
+        if (goal !== orbit) memory.keep(goal);
       }
       const step = prefersReducedMotion() ? 1 : 1 - Math.exp(-(now - lastTick.current) / DAMPING_MS);
       lastTick.current = now;

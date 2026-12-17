@@ -376,6 +376,14 @@ describe("a vista que não cabe no quarto", () => {
     expect(out).toBeLessThan(Math.sqrt(3) * (0.1 + SOLID_CLEARANCE) + 0.01);
   });
 
+  it("o alvo perto do chão (o gabinete baixo) ainda deixa a câmera chegar mais perto", () => {
+    const low: CameraView = { ...behindWall, target: [0, 0.05, 0.5] };
+    expect(cameraInRoom(low.target)).toBe(false);
+    const fitted = viewInRoom(low);
+    expect(fitted).not.toBe(low);
+    expect(cameraInRoom(fitted.position)).toBe(true);
+  });
+
   it("uma peça que vai até perto do alvo não deixa a câmera passar do mínimo: a vista fica igual", () => {
     const length = distance(VIEW.position, VIEW.target);
     const solid = around(VIEW.position, length - 0.2);
@@ -393,6 +401,18 @@ describe("a vista que não cabe no quarto", () => {
     expect(stopped.yaw).toBeGreaterThan(entry.yaw);
     expect(stopped.yaw).toBeLessThan(turned.yaw);
     expect(outsideSolids(orbitPosition(stopped), [solid])).toBe(true);
+  });
+
+  it("presa numa peça (a órbita de agora não cabe), girar leva ao primeiro passo que cabe em vez de travar", () => {
+    const stage = stageOf();
+    const entry = orbitOfView(VIEW);
+    const holding: OrbitStage = { ...stage, limits: { ...stage.limits, obstacles: [around(orbitPosition(entry), 0.05)] } };
+    expect(orbitFits(entry, holding)).toBe(false);
+    const out = rotateOrbit(entry, 0.5, 0, holding);
+    expect(out.yaw).toBeGreaterThan(entry.yaw);
+    expect(orbitFits(out, holding)).toBe(true);
+    // Um passo que não sai dela: fica onde está.
+    expect(rotateOrbit(entry, 0.001, 0, holding)).toEqual(entry);
   });
 
   it("sem interface, o plano de corte padrão", () => {

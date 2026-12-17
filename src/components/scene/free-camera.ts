@@ -133,6 +133,11 @@ export function clampToRoom([x, y, z]: Vec3): Vec3 {
   ];
 }
 
+/** O ponto onde o pivô pode ficar: no quarto, sem a folga da câmera. */
+function pivotInRoom(point: Vec3): boolean {
+  return clampToRoom(point).every((value, axis) => Math.abs(value - point[axis]!) <= LIMIT_EPSILON);
+}
+
 /** A caixa de uma peça: o centro e os três semieixos. */
 export interface SubjectBox {
   center: Vec3;
@@ -241,8 +246,7 @@ export function orbitFits(orbit: FreeOrbit, stage: OrbitStage): boolean {
   if (orbit.distance < distance[0] - LIMIT_EPSILON || orbit.distance > distance[1] + LIMIT_EPSILON) return false;
   if (orbit.pitch < pitch[0] - LIMIT_EPSILON || orbit.pitch > pitch[1] + LIMIT_EPSILON) return false;
   if (yaw && Math.abs(clampYaw(orbit.yaw, yaw) - orbit.yaw) > LIMIT_EPSILON) return false;
-  const pivot = clampToRoom(orbit.pivot);
-  if (pivot.some((value, axis) => Math.abs(value - orbit.pivot[axis]!) > LIMIT_EPSILON)) return false;
+  if (!pivotInRoom(orbit.pivot)) return false;
   const position = orbitPosition(orbit);
   if (!cameraInRoom(position)) return false;
   if (!outsideSolids(position, stage.limits.obstacles)) return false;
@@ -283,10 +287,26 @@ function furthest(path: (progress: number) => FreeOrbit, length: number, stage: 
   let low = 0;
   for (let stride = 1; stride <= strides; stride += 1) {
     const high = stride / strides;
-    if (!orbitFits(path(high), stage)) return path(bisect(path, low, high, stage));
+    if (!orbitFits(path(high), stage)) {
+      if (low === 0 && !orbitFits(path(0), stage)) return firstFitting(path, stride + 1, strides, stage);
+      return path(bisect(path, low, high, stage));
+    }
     low = high;
   }
   return path(1);
+}
+
+/**
+ * A órbita de agora já não cabe (um palco em que nem a vista cabe): em vez
+ * de travar, o movimento vai até o primeiro passo do caminho que cabe; sem
+ * nenhum, fica onde está.
+ */
+function firstFitting(path: (progress: number) => FreeOrbit, from: number, strides: number, stage: OrbitStage): FreeOrbit {
+  for (let stride = from; stride <= strides; stride += 1) {
+    const orbit = path(stride / strides);
+    if (orbitFits(orbit, stage)) return orbit;
+  }
+  return path(0);
 }
 
 /** Entre `low` (cabe) e `high` (não cabe), o ponto mais longe que ainda cabe. */
@@ -388,7 +408,8 @@ const ENTRY_STEPS = 64;
 export function viewInRoom(view: CameraView, solids: readonly SolidBox[] = [], minDistance = 0): CameraView {
   const fits = (point: Vec3) => cameraInRoom(point) && outsideSolids(point, solids);
   if (fits(view.position)) return view;
-  if (!cameraInRoom(view.target)) return view;
+  // O alvo vale como o pivô: no quarto, sem a folga da câmera (o gabinete baixo no chão, perto da parede).
+  if (!pivotInRoom(view.target)) return view;
   const at = (share: number) => lerpVec3(view.target, view.position, share);
   const distance = Math.hypot(...view.position.map((value, axis) => value - view.target[axis]!));
   const closest = distance > 0 ? Math.min(1, minDistance / distance) : 1;
