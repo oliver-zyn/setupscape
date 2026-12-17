@@ -25,23 +25,24 @@
 
 /*
  * As faixas cobertas do palco, como a vinheta as vê (`StageVignette`):
- * comprimentos registrados, para o holofote deslizar no passo dos painéis.
+ * comprimentos registrados, para o holofote deslizar no passo dos painéis,
+ * e herdados, para o quadro do gradiente (o `::before` dela) segui-los.
  */
 @property --vignette-left {
   syntax: "<length>";
-  inherits: false;
+  inherits: true;
   initial-value: 0px;
 }
 
 @property --vignette-right {
   syntax: "<length>";
-  inherits: false;
+  inherits: true;
   initial-value: 0px;
 }
 
 @property --vignette-bottom {
   syntax: "<length>";
-  inherits: false;
+  inherits: true;
   initial-value: 0px;
 }
 
