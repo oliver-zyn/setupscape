@@ -18,6 +18,7 @@ import {
   createGlowSyncState,
   DEFAULT_LIGHTING_MODE,
   glowKindOf,
+  INTERIOR_TINT,
   isEmissiveMaterial,
   isLightingMode,
   LIGHTING_PRESETS,
@@ -34,10 +35,12 @@ import {
   ROOM_TINT,
   roomLightingPreset,
   sceneLightingPreset,
+  spotHandover,
   STRIP_GLOW_MAX_LUMINANCE,
   STRIP_GLOW_STACK,
   STRIP_TINT,
   syncGlowMaterials,
+  withInteriorView,
   withPcRgb,
   withRoomLight,
   type LightingMode,
@@ -987,5 +990,109 @@ describe("RGB do gabinete na cor escolhida", () => {
     expect(`#${rgb.emissive.getHexString()}`).toBe(VERMELHO);
     expect(rgb.emissiveIntensity).toBe(preset.emissive.rgb.intensity);
     expect(centers.rgb?.toArray()).toEqual([0.5, 0.9, -0.2]);
+  });
+});
+
+describe('"Ver por dentro"', () => {
+  const MODES: readonly LightingMode[] = ["day", "night"];
+  const lum = ({ color, intensity }: { color: string; intensity: number }) => linearLuminance(color) * intensity;
+  /** Tudo o que acende de uma vez: luz do quarto no máximo, fitas, RGB, painel e barra, em branco (o pior caso). */
+  const everything = (mode: LightingMode, interior: boolean) =>
+    sceneLightingPreset(
+      mode,
+      { cor: "#ffffff", intensidade: 1 },
+      "#ffffff",
+      { color: "#ffffff", glow: true },
+      "#ffffff",
+      "#ffffff",
+      interior,
+    );
+
+  it("fechado, o estado de luz fica como era, sem o preenchimento", () => {
+    for (const mode of MODES) {
+      expect(sceneLightingPreset(mode, undefined, null, null, null, null, false)).toBe(LIGHTING_PRESETS[mode]);
+      expect(withInteriorView(day, INTERIOR_TINT[mode], false)).toBe(day);
+      expect(LIGHTING_PRESETS[mode].interiorFill.intensity).toBe(0);
+    }
+  });
+
+  it("aberto, acende o preenchimento e os reflexos (de dia, também o ambiente), mais de dia que à noite", () => {
+    for (const mode of MODES) {
+      const closed = LIGHTING_PRESETS[mode];
+      const open = sceneLightingPreset(mode, undefined, null, null, null, null, true);
+      expect(open.interiorFill).toEqual(INTERIOR_TINT[mode].fill);
+      expect(open.interiorFill.intensity, mode).toBeGreaterThan(0);
+      expect(open.ambient.intensity, mode).toBeGreaterThanOrEqual(closed.ambient.intensity);
+      expect(open.environmentIntensity, mode).toBeGreaterThan(closed.environmentIntensity);
+      // O resto da luz do quarto fica: a principal, o preenchimento e o recorte.
+      expect([open.key, open.fill, open.rim]).toEqual([closed.key, closed.fill, closed.rim]);
+    }
+    expect(INTERIOR_TINT.day.ambient).toBeGreaterThan(1);
+    expect(INTERIOR_TINT.day.fill.intensity).toBeGreaterThan(INTERIOR_TINT.night.fill.intensity);
+  });
+
+  it("a oclusão desce da escala do quarto para a das peças (o gabinete tem ~0,45 m)", () => {
+    for (const mode of MODES) {
+      const room = LIGHTING_PRESETS[mode].occlusion;
+      const open = sceneLightingPreset(mode, undefined, null, null, null, null, true).occlusion;
+      expect(room.radius).toBeGreaterThan(0.45);
+      expect(open.radius).toBeLessThan(0.45 / 4);
+      expect(open.intensity).toBeLessThan(room.intensity);
+    }
+  });
+
+  it("não lava o RGB: emissão, luzes de brilho e bloom ficam iguais, com qualquer combinação acesa", () => {
+    for (const mode of MODES) {
+      const closed = everything(mode, false);
+      const open = everything(mode, true);
+      expect(open.emissive).toEqual(closed.emissive);
+      expect(open.glow).toEqual(closed.glow);
+      expect(open.bloom).toEqual(closed.bloom);
+    }
+  });
+
+  it("à noite, nem com a luz do quarto no máximo e as fitas acesas uma superfície passa do limiar do bloom", () => {
+    // O mesmo pior caso de fora do modo (veja "fitas de LED"), agora com o preenchimento e os reflexos.
+    const colors = [...LIGHT_COLORS.map((swatch) => swatch.hex), "#ffffff", "#ffff00", "#00ff00", "#0000ff"];
+    for (const cor of colors) {
+      const open = sceneLightingPreset("night", { cor, intensidade: 1 }, cor, null, null, null, true);
+      expect(lightingLuminanceBound(open), cor).toBeLessThan(night.bloom.threshold);
+    }
+  });
+
+  it("à noite, uma superfície branca sob o preenchimento fica bem abaixo do anel das ventoinhas", () => {
+    const open = everything("night", true);
+    expect(lum(open.interiorFill) / Math.PI).toBeLessThan(lum(open.emissive.rgb) / 4);
+    expect(lum(open.interiorFill) / Math.PI).toBeLessThan(lum(night.emissive.rgb) / 4);
+  });
+
+  it("entrar e sair mistura sem salto: o preenchimento acende e a oclusão encolhe aos poucos", () => {
+    for (const mode of MODES) {
+      const closed = sceneLightingPreset(mode, undefined, null);
+      const open = sceneLightingPreset(mode, undefined, null, null, null, null, true);
+      const middle = mixPresets(closed, open, 0.5);
+      expect(middle.interiorFill.intensity).toBeCloseTo(open.interiorFill.intensity / 2);
+      expect(middle.occlusion.radius).toBeCloseTo((closed.occlusion.radius + open.occlusion.radius) / 2);
+      expect(middle.ambient.intensity).toBeCloseTo((closed.ambient.intensity + open.ambient.intensity) / 2);
+      const back = mixPresets(open, closed, 0.25);
+      expect(back.interiorFill.intensity).toBeGreaterThan(0);
+      expect(back.interiorFill.intensity).toBeLessThan(open.interiorFill.intensity);
+      expect([closed.interiorView, middle.interiorView, open.interiorView]).toEqual([0, 0.5, 1]);
+    }
+  });
+
+  it("o spot passa da barra para o preenchimento no meio da troca, sem salto, e volta do mesmo jeito", () => {
+    expect(spotHandover(0)).toEqual({ fill: false, share: 1 });
+    expect(spotHandover(0.25)).toEqual({ fill: false, share: 0.5 });
+    expect(spotHandover(0.5)).toEqual({ fill: false, share: 0 });
+    expect(spotHandover(0.75)).toEqual({ fill: true, share: 0.5 });
+    expect(spotHandover(1)).toEqual({ fill: true, share: 1 });
+    // Dos dois lados do meio, o spot está apagado: quem sai já apagou e quem entra ainda não acendeu.
+    expect(spotHandover(0.5 + 1e-9).share).toBeCloseTo(0, 6);
+    for (let step = 0; step < 100; step += 1) {
+      const a = spotHandover(step / 100);
+      const b = spotHandover((step + 1) / 100);
+      expect(Math.abs(a.share - b.share)).toBeLessThanOrEqual(0.02 + 1e-9);
+    }
   });
 });

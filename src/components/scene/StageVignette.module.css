@@ -1,0 +1,66 @@
+/*
+ * A vinheta do palco: escurece as bordas, como um holofote na mesa. Cobre o
+ * palco inteiro, sob o vidro do cartão, da doca e da folha também, para
+ * nunca deixar divisa. O holofote fica no espaço livre entre a interface
+ * (`--stage-inset-*`, da casca; o de cima não conta: a vinheta começa no
+ * topo da janela, sob a faixa do cabeçalho): centro e elipse em frações
+ * dele (`--stage-vignette-center-*` e `--stage-vignette-radius-*`), e fora
+ * da elipse a cor cheia. As faixas passam por propriedades registradas
+ * (`--vignette-*`, no `globals.css`): o holofote desliza no passo dos painéis.
+ */
+.vignette {
+  --vignette-left: var(--stage-inset-left, 0px);
+  --vignette-right: var(--stage-inset-right, 0px);
+  --vignette-bottom: var(--stage-inset-bottom, 0px);
+  /* Quantas vezes o espaço livre (ou o piso dele) o quadro do gradiente tem. */
+  --vignette-reach: 8;
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    --vignette-left var(--dur-panel) var(--panel-ease, var(--ease-standard)),
+    --vignette-right var(--dur-panel) var(--panel-ease, var(--ease-standard)),
+    --vignette-bottom var(--dur-panel) var(--panel-ease, var(--ease-standard));
+}
+
+/*
+ * O gradiente num quadro centrado no holofote, `--vignette-reach` vezes o
+ * espaço livre, para a elipse caber em porcentagens dele: o Chromium descarta
+ * o `radial-gradient` cujo tamanho mistura porcentagem e comprimento num
+ * `calc`, como o espaço livre (o palco menos as faixas). Posição e tamanho
+ * do quadro misturam à vontade. O lado do quadro nunca fica abaixo do dobro
+ * do palco (o piso de `--frame-*`, `2 / --vignette-reach` do palco): com o
+ * holofote em qualquer ponto do palco, o quadro passa das bordas dele, mesmo
+ * com a interface cobrindo quase tudo (celular deitado, com a folha aberta).
+ * Só abaixo do piso a elipse para de encolher com o espaço livre.
+ */
+.vignette::before {
+  --free-width: calc(100% - var(--vignette-left) - var(--vignette-right));
+  --free-height: calc(100% - var(--vignette-bottom));
+  --frame-width: max(var(--free-width), 200% / var(--vignette-reach));
+  --frame-height: max(var(--free-height), 200% / var(--vignette-reach));
+
+  content: "";
+  position: absolute;
+  top: calc(var(--free-height) * var(--stage-vignette-center-y) - var(--frame-height) * var(--vignette-reach) / 2);
+  left: calc(
+    var(--vignette-left) + var(--free-width) * var(--stage-vignette-center-x) - var(--frame-width) *
+      var(--vignette-reach) / 2
+  );
+  width: calc(var(--frame-width) * var(--vignette-reach));
+  height: calc(var(--frame-height) * var(--vignette-reach));
+  background: radial-gradient(
+    calc(100% * var(--stage-vignette-radius-x) / var(--vignette-reach))
+      calc(100% * var(--stage-vignette-radius-y) / var(--vignette-reach)),
+    var(--stage-vignette-stops)
+  );
+}
+
+/* No alto contraste do sistema, a cena fica sem a sombra decorativa. */
+@media (forced-colors: active) {
+  .vignette {
+    display: none;
+  }
+}

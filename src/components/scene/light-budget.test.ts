@@ -55,7 +55,15 @@ describe("orçamento de luz da cena", () => {
     const source = readFileSync(path.join(SOURCE_ROOT, SCENE_LIGHTING), "utf8");
     const spots = source.match(/<spotLight\b[^>]*\/>/g) ?? [];
     expect(spots).toHaveLength(1);
-    expect(spots[0]).toContain("ref={barSpot}");
+    expect(spots[0]).toContain("ref={spot}");
     expect(spots[0]).not.toContain("castShadow");
+  });
+
+  it('o preenchimento do "Ver por dentro" é o mesmo spot, sem luz a mais', () => {
+    const source = readFileSync(path.join(SOURCE_ROOT, SCENE_LIGHTING), "utf8");
+    // Um só lugar acende o spot por quadro, e ele escolhe entre a barra e o preenchimento do interior.
+    expect(source.match(/\bspot\.current\b/g)).toEqual(["spot.current"]);
+    expect(source).toMatch(/applySpot\(spot\.current, preset, lightBar, fillAim\.current\)/);
+    expect(source).toMatch(/function applySpot\([\s\S]*?applyInteriorFill\([\s\S]*?applyBarLight\(/);
   });
 });

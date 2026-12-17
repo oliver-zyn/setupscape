@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { WordmarkName } from "@/components/ui/Wordmark";
 import { SCENE_PATIENCE_MS, sceneMounted, sceneRevealed } from "@/lib/ui/scene-reveal";
+import { StageVignette } from "./StageVignette";
 import styles from "./SceneReveal.module.css";
 
 /** O texto do carregamento, para o leitor de tela (uma vez, sem repetir). */
@@ -56,7 +57,8 @@ export function SceneReveal({ framed, children }: SceneRevealProps) {
   return (
     <>
       <div className={styles.loading} data-pronta={revealed}>
-        <span aria-hidden="true">
+        <StageVignette testId="vinheta-do-carregamento" />
+        <span aria-hidden="true" className={styles.wordmark}>
           <WordmarkName loading={!revealed} />
         </span>
         {!revealed && (

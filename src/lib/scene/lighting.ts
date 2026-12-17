@@ -76,6 +76,12 @@ export interface BloomSetting {
   smoothing: number;
 }
 
+/** A oclusão ambiente (N8AO): raio, em metros, e força. */
+export interface OcclusionSetting {
+  radius: number;
+  intensity: number;
+}
+
 export interface LightingPreset {
   /** Fundo além das paredes. */
   background: string;
@@ -100,6 +106,13 @@ export interface LightingPreset {
    * que acende: o centro das telas, o RGB e a lâmpada.
    */
   bloom: BloomSetting;
+  /**
+   * Oclusão ambiente (quando a qualidade tem N8AO), de dia e à noite na
+   * escala do quarto: o raio do tamanho dos móveis (os cantos, debaixo da
+   * mesa), forte, no clima de diorama. O "Ver por dentro" desce para a
+   * escala das peças do PC.
+   */
+  occlusion: OcclusionSetting;
   /**
    * Quanto da área de trabalho desenhada aparece na tela (`screen-glow`), de
    * 0 (a emissão chapada do GLB) a 1 (o degradê escuro com brilho no meio).
@@ -132,6 +145,19 @@ export interface LightingPreset {
    * tampo, a 4ª luz do orçamento. Sem barra, 0.
    */
   barLight: LightSetting;
+  /**
+   * O preenchimento do "Ver por dentro": o mesmo spot da barra, emprestado
+   * enquanto o modo está aberto (a barra não aparece nele), vindo do lado do
+   * vidro para dentro do gabinete, sem sombra. A intensidade é a irradiância
+   * no centro do gabinete, como a das direcionais; a cena acha a força do
+   * spot pela distância. Fora do modo, 0.
+   */
+  interiorFill: LightSetting;
+  /**
+   * Quanto o "Ver por dentro" está aberto, de 0 (fechado) a 1 (aberto), no
+   * passo da troca: o spot passa da barra para o preenchimento no meio dela.
+   */
+  interiorView: number;
 }
 
 /** Os tipos que acendem com uma luz pontual de brilho perto deles (o `accent` nunca: só bloom). */
@@ -139,6 +165,9 @@ export type GlowLightKind = Exclude<GlowKind, "window" | "strip" | "hex" | "bar"
 
 /** Sem luz colorida no quarto (ou sem fitas): os decalques de brilho apagados. */
 const NO_ROOM_GLOW: LightSetting = { color: "#000000", intensity: 0 };
+
+/** A oclusão na escala do quarto, igual de dia e à noite. */
+const ROOM_OCCLUSION: OcclusionSetting = { radius: 0.6, intensity: 5 };
 
 /** Cores padrão de emissão do STYLE_KIT. */
 const SCREEN_COLOR = "#b8c4ff";
@@ -172,6 +201,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
     rim: { color: "#e6ecff", intensity: 2.8 },
     environmentIntensity: 0.7,
     bloom: { intensity: 0.15, threshold: 1.6, smoothing: 0.35 },
+    occlusion: ROOM_OCCLUSION,
     screenGradient: 0,
     emissive: {
       screen: { color: SCREEN_COLOR, intensity: 0.35 },
@@ -193,6 +223,8 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
     hexGlow: NO_ROOM_GLOW,
     barGlow: NO_ROOM_GLOW,
     barLight: NO_ROOM_GLOW,
+    interiorFill: NO_ROOM_GLOW,
+    interiorView: 0,
   },
   night: {
     background: "#11131b",
@@ -202,6 +234,7 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
     rim: { color: "#8b9fe0", intensity: 0.4 },
     environmentIntensity: 0.12,
     bloom: { intensity: 2.2, threshold: 1.3, smoothing: 0.3 },
+    occlusion: ROOM_OCCLUSION,
     screenGradient: 1,
     emissive: {
       screen: { color: SCREEN_COLOR, intensity: 5 },
@@ -223,6 +256,8 @@ export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = 
     hexGlow: NO_ROOM_GLOW,
     barGlow: NO_ROOM_GLOW,
     barLight: NO_ROOM_GLOW,
+    interiorFill: NO_ROOM_GLOW,
+    interiorView: 0,
   },
 };
 
@@ -291,6 +326,10 @@ export function mixPresets(
       threshold: MathUtils.lerp(from.bloom.threshold, to.bloom.threshold, progress),
       smoothing: MathUtils.lerp(from.bloom.smoothing, to.bloom.smoothing, progress),
     },
+    occlusion: {
+      radius: MathUtils.lerp(from.occlusion.radius, to.occlusion.radius, progress),
+      intensity: MathUtils.lerp(from.occlusion.intensity, to.occlusion.intensity, progress),
+    },
     screenGradient: MathUtils.lerp(from.screenGradient, to.screenGradient, progress),
     emissive: mixRecord(from.emissive, to.emissive, progress),
     glow: mixRecord(from.glow, to.glow, progress),
@@ -299,6 +338,8 @@ export function mixPresets(
     hexGlow: mixSetting(from.hexGlow, to.hexGlow, progress),
     barGlow: mixSetting(from.barGlow, to.barGlow, progress),
     barLight: mixSetting(from.barLight, to.barLight, progress),
+    interiorFill: mixSetting(from.interiorFill, to.interiorFill, progress),
+    interiorView: MathUtils.lerp(from.interiorView, to.interiorView, progress),
   };
 }
 
@@ -617,12 +658,89 @@ export function withLightBar(preset: LightingPreset, tint: BarTint, color: strin
   };
 }
 
+/** Quanto o "Ver por dentro" clareia o interior do gabinete em cada modo. */
+export interface InteriorTint {
+  /** O preenchimento pelo lado do vidro (`interiorFill`): cor e irradiância no centro do gabinete. */
+  fill: LightSetting;
+  /** Quanto a hemisférica sobe (multiplica a intensidade dela). */
+  ambient: number;
+  /** Quanto os reflexos sobem (multiplica o `environmentIntensity`): desenham o contorno das peças pretas. */
+  environment: number;
+  /**
+   * A oclusão na escala das peças: com a do quarto (~0,6 m, mais que o
+   * gabinete de ~0,45 m), o interior inteiro escurecia na Alta.
+   */
+  occlusion: OcclusionSetting;
+}
+
+/** A oclusão do "Ver por dentro": o vão entre a placa de vídeo e a placa-mãe, mais leve. */
+const INTERIOR_OCCLUSION: OcclusionSetting = { radius: 0.08, intensity: 3 };
+
+/**
+ * Dia: uma luz branca e neutra pelo vidro, como a de uma foto de produto,
+ * com mais ambiente e reflexos: as peças pretas saem do fundo do gabinete,
+ * mesmo na sombra da caixa e da mesa (a luz principal fica como está), e as
+ * brancas não estouram. Noite: um preenchimento frio e baixo e mais
+ * reflexo, sem mexer no ambiente; a emissão do RGB e o bloom não mudam, e
+ * nem com a luz do quarto no máximo a luz comum chega ao limiar dele: as
+ * ventoinhas brilham como antes.
+ */
+export const INTERIOR_TINT: Readonly<Record<LightingMode, InteriorTint>> = {
+  day: {
+    fill: { color: "#f2f4ff", intensity: 1.8 },
+    ambient: 1.5,
+    environment: 1.5,
+    occlusion: INTERIOR_OCCLUSION,
+  },
+  night: {
+    fill: { color: "#a9b8f0", intensity: 1 },
+    ambient: 1,
+    environment: 2.5,
+    occlusion: INTERIOR_OCCLUSION,
+  },
+};
+
+/**
+ * O estado de luz com o "Ver por dentro" aberto: o preenchimento pelo vidro
+ * (`interiorFill`), mais ambiente e mais reflexos e a oclusão na escala das
+ * peças, na medida do `tint`. Emissão e bloom ficam como estão. Fechado,
+ * devolve o próprio `preset`.
+ */
+export function withInteriorView(preset: LightingPreset, tint: InteriorTint, open: boolean): LightingPreset {
+  if (!open) {
+    return preset;
+  }
+  return {
+    ...preset,
+    ambient: { ...preset.ambient, intensity: preset.ambient.intensity * tint.ambient },
+    environmentIntensity: preset.environmentIntensity * tint.environment,
+    occlusion: tint.occlusion,
+    interiorFill: tint.fill,
+    interiorView: 1,
+  };
+}
+
+/** Com quem fica o spot (a barra ou o preenchimento do "Ver por dentro") e quanto da força dele. */
+export interface SpotHandover {
+  fill: boolean;
+  share: number;
+}
+
+/**
+ * A passagem do spot na troca do "Ver por dentro" (`interiorView`): até o
+ * meio, a barra, apagando; depois, o preenchimento, acendendo. Uma luz só
+ * não faz as duas ao mesmo tempo, e assim nenhuma salta.
+ */
+export function spotHandover(interiorView: number): SpotHandover {
+  return { fill: interiorView > 0.5, share: Math.min(1, Math.abs(2 * interiorView - 1)) };
+}
+
 /**
  * O estado de luz da cena num modo: a luz do quarto (`ambiente`), as fitas
  * de LED na cor delas (`null` sem fitas), o RGB do gabinete na cor escolhida
- * (`null` sem escolha), o painel hexagonal na cor dele (`null` sem painel) e
- * a barra de luz do monitor na cor dela (`null` sem barra). Sem nenhum
- * deles, o preset do modo.
+ * (`null` sem escolha), o painel hexagonal na cor dele (`null` sem painel), a
+ * barra de luz do monitor na cor dela (`null` sem barra) e o "Ver por
+ * dentro" (`interior`). Sem nenhum deles, o preset do modo.
  */
 export function sceneLightingPreset(
   mode: LightingMode,
@@ -631,6 +749,7 @@ export function sceneLightingPreset(
   rgb: PcRgbLight | null = null,
   hexColor: string | null = null,
   barColor: string | null = null,
+  interior = false,
 ): LightingPreset {
   const lit = withLightBar(
     withHexPanel(
@@ -641,27 +760,44 @@ export function sceneLightingPreset(
     BAR_TINT[mode],
     barColor,
   );
-  return rgb === null ? lit : withPcRgb(lit, rgb.glow ? RGB_TINT[mode] : RGB_FLAT_TINT, rgb.color);
+  const colored = rgb === null ? lit : withPcRgb(lit, rgb.glow ? RGB_TINT[mode] : RGB_FLAT_TINT, rgb.color);
+  return withInteriorView(colored, INTERIOR_TINT[mode], interior);
 }
 
 /**
  * Limite de cima da luminância (HDR, linear) de uma superfície branca e fosca
- * virada para a hemisférica, a principal, o preenchimento e o recorte de uma
- * vez, mais os decalques no ponto mais forte (os do quarto, até
- * `STRIP_GLOW_STACK` das fitas, o halo do painel hexagonal e a poça da barra
- * do monitor) e o spot da barra, como mais uma luz sobre a superfície branca. Nenhuma superfície real recebe tudo isso; serve para provar
- * que a luz do quarto, as fitas, o painel e a barra não acendem o bloom.
+ * só sob as luzes (sem decalque): virada para a hemisférica, a principal, o
+ * preenchimento, o recorte, o spot da barra e o preenchimento do "Ver por
+ * dentro" de uma vez. O do "Ver por dentro" conta a irradiância do centro do
+ * gabinete vezes `interiorFillGain`: 1 serve para a mesa e as paredes (onde
+ * ficam os decalques), não mais perto da luz que o centro; no gabinete, a
+ * parte mais perto da luz recebe mais (o ganho dela vem da geometria, em
+ * `interior-light`).
  */
-export function lightingLuminanceBound(preset: LightingPreset): number {
+export function lambertLuminanceBound(preset: LightingPreset, interiorFillGain = 1): number {
   const lambert =
     Math.max(linearLuminance(preset.ambient.sky), linearLuminance(preset.ambient.ground)) *
       preset.ambient.intensity +
     linearLuminance(preset.key.color) * preset.key.intensity +
     linearLuminance(preset.fill.color) * preset.fill.intensity +
     linearLuminance(preset.rim.color) * preset.rim.intensity +
-    linearLuminance(preset.barLight.color) * preset.barLight.intensity;
+    linearLuminance(preset.barLight.color) * preset.barLight.intensity +
+    linearLuminance(preset.interiorFill.color) * preset.interiorFill.intensity * interiorFillGain;
+  return lambert / Math.PI;
+}
+
+/**
+ * Limite de cima da luminância (HDR, linear) de uma superfície branca e fosca
+ * sob todas as luzes (`lambertLuminanceBound`, com o preenchimento do "Ver
+ * por dentro" como na mesa) e os decalques no ponto mais forte (os do
+ * quarto, até `STRIP_GLOW_STACK` das fitas, o halo do painel hexagonal e a
+ * poça da barra do monitor). Nenhuma superfície real recebe tudo isso; serve
+ * para provar que a luz do quarto, as fitas, o painel, a barra e o "Ver por
+ * dentro" não acendem o bloom.
+ */
+export function lightingLuminanceBound(preset: LightingPreset): number {
   return (
-    lambert / Math.PI +
+    lambertLuminanceBound(preset) +
     linearLuminance(preset.roomGlow.color) * preset.roomGlow.intensity +
     linearLuminance(preset.stripGlow.color) * preset.stripGlow.intensity * STRIP_GLOW_STACK +
     linearLuminance(preset.hexGlow.color) * preset.hexGlow.intensity +
