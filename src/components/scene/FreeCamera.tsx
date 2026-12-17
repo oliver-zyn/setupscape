@@ -2,7 +2,7 @@
 
 import { PerspectiveCamera } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import {
   Raycaster,
   Vector2,
@@ -166,10 +166,6 @@ export function FreeCamera({ view, viewKey, interior = false, limits, frame = FU
     }
   }, [frame.motion]);
 
-  useLayoutEffect(() => {
-    invalidate();
-  }, [frame.insets, limits, invalidate]);
-
   // A mão da pessoa: gira e aproxima a partir da órbita de agora, no palco do último quadro.
   useEffect(() => {
     let focus: { at: ClientPoint | null; epoch: number; point: Vec3 | null } | null = null;
@@ -226,7 +222,8 @@ export function FreeCamera({ view, viewKey, interior = false, limits, frame = FU
   }, [get, invalidate, memory]);
   useCameraInput(handlers);
 
-  useFrame(({ size }) => {
+  /** Põe a câmera na pose deste instante: a de cada quadro. */
+  function showPose(size: CanvasSize) {
     const camera = cameraRef.current;
     if (!camera) {
       return;
@@ -286,9 +283,26 @@ export function FreeCamera({ view, viewKey, interior = false, limits, frame = FU
     applyPose(camera, pose);
     lastPose.current = pose;
     publishPose(get().gl.domElement, pose);
-  }, CAMERA_FRAME_PRIORITY);
+  }
+
+  useFrame(({ size }) => showPose(size), CAMERA_FRAME_PRIORITY);
+
+  // Sem troca animada, a pose nova já vale quando a interface muda, antes do próximo quadro:
+  // um clique logo depois (o cartão acabou de fechar) escolhe a peça pela câmera da tela.
+  const showNow = useEffectEvent(() => {
+    if (!transition.current) showPose(get().size);
+  });
+  useLayoutEffect(() => {
+    showNow();
+    invalidate();
+  }, [view, viewKey, interior, frame.insets, limits, invalidate]);
 
   return <PerspectiveCamera ref={cameraRef} makeDefault near={CAMERA_NEAR} far={CAMERA_FAR} />;
+}
+
+interface CanvasSize {
+  width: number;
+  height: number;
 }
 
 const IDLE_HANDLERS: CameraInputHandlers = { turn: () => {}, zoom: () => {} };
