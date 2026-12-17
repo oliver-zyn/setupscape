@@ -32,7 +32,10 @@ export default defineConfig({
     locale: "pt-BR",
     timezoneId: "America/Sao_Paulo",
     colorScheme: "light",
-    trace: "retain-on-failure",
+    // Na falha: ações, console, rede e a tira de prints. Sem os snapshots do DOM,
+    // que custam ~6% da suíte e não mostram o canvas da cena (o contexto do erro
+    // ainda traz a árvore acessível da página).
+    trace: { mode: "retain-on-failure", snapshots: false },
     screenshot: "only-on-failure",
   },
   projects: [
