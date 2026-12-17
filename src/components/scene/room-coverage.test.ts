@@ -1,260 +1,37 @@
-import {
-  Box3,
-  Mesh,
-  MeshBasicMaterial,
-  PerspectiveCamera,
-  PlaneGeometry,
-  Raycaster,
-  Vector2,
-} from "three";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { Box3, type PerspectiveCamera } from "three";
 import { describe, expect, it } from "vitest";
+import { ROOM, type Vec3 } from "@/lib/scene/anchors";
 import { DESK_MODEL_IDS, type DeskModelId } from "@/lib/scene/desks";
 import { ROOM_PATCHES, SURROUND_PATCHES, type RoomPatch } from "@/lib/scene/room-surfaces";
-import { BREAKPOINTS, MEDIA } from "@/lib/ui/breakpoints";
-import { editorInsets } from "@/lib/ui/editor-insets";
-import { NO_INSETS, stageInsets, type StageInsets, type StageSize } from "@/lib/ui/stage-insets";
+import { cameraAt, patchMesh, ROOM_AND_SURROUND, ROOM_ONLY, uncoveredPoints } from "@/test/room-raycast";
+import { LAYOUTS, plainLayout, TOGGLES, type StageLayout } from "@/test/stage-layouts";
 import {
-  applyPose,
-  CAMERA_FAR,
-  CAMERA_NEAR,
   CAMERA_VIEW_IDS,
   cameraViewFor,
   interpolatePose,
   poseInStage,
-  type CameraPose,
   type CameraViewId,
 } from "./camera";
-
-/**
- * Formatos do canvas sem interface por cima: celular em pé, os cards (story
- * 9:16 e feed 4:5, que nunca levam o deslocamento), quadrado, a cena do link
- * público e telas largas até 2560 × 1080.
- */
-const ASPECTS = [390 / 844, 9 / 16, 4 / 5, 1, 4 / 3, 912 / 480, 16 / 9, 2560 / 1080];
-/** Tamanho virtual do canvas dos formatos acima. */
-const CANVAS_HEIGHT = 1000;
-/** Pontos de amostra por lado da grade, das bordas ao centro do quadro. */
-const GRID = 17;
-
-const GLOBALS = readFileSync(fileURLToPath(new URL("../../app/globals.css", import.meta.url)), "utf8");
-
-/** Valor de um token em px, no `:root` ou dentro da media query dada; rem a 16 px e dvh da altura. */
-function tokenPx(name: string, height: number, media?: string): number {
-  const block = media ? GLOBALS.slice(GLOBALS.indexOf(`@media ${media} {`)) : GLOBALS;
-  const value = new RegExp(`${name}:\\s*([\\d.]+)(px|rem|dvh);`).exec(block);
-  if (!value) throw new Error(`token ${name} não achado`);
-  const amount = Number(value[1]);
-  return value[2] === "rem" ? amount * 16 : value[2] === "dvh" ? (amount / 100) * height : amount;
-}
-
-/** O aviso de cópia sob o cabeçalho (até três linhas no celular): altura folgada. */
-const NOTICE = 54;
-
-interface StageLayout {
-  name: string;
-  size: StageSize;
-  insets: StageInsets;
-}
-
-/**
- * A doca com a barra da câmera embaixo, medidas no navegador (com folga):
- * no computador, a pílula da doca, a barra e os respiros; no celular, a
- * doca opaca (`--dock-height`) e a barra de 44 px acima dela.
- */
-const EDITOR_BOTTOM = 120;
-const PHONE_CAMERA_BAR = 60;
-
-/**
- * O editor com a interface por cima, com os tamanhos do `globals.css`:
- * janelas a partir de 720 px com o cartão do grupo fechado e aberto (e o
- * celular deitado, que já usa o cartão); celular em pé com a folha fechada
- * e aberta; com e sem o aviso de cópia.
- */
-function editorLayouts(): StageLayout[] {
-  const card = [
-    { width: 720, height: 600 },
-    { width: 844, height: 390 },
-    { width: 1280, height: 800 },
-    { width: 1440, height: 900 },
-    { width: 1920, height: 1080 },
-    { width: 2560, height: 1080 },
-  ];
-  const sheet = [
-    { width: 390, height: 844 },
-    { width: 360, height: 640 },
-  ];
-  const layouts: StageLayout[] = [];
-  for (const notice of [0, NOTICE]) {
-    for (const size of card) {
-      const header = tokenPx("--header-height", size.height, size.width < BREAKPOINTS.desk ? MEDIA.drawer : undefined);
-      const chrome = {
-        header,
-        notice,
-        cardRight: tokenPx("--space-l", size.height) + tokenPx("--card-width", size.height),
-        bottom: EDITOR_BOTTOM,
-        sheet: tokenPx("--sheet-height", size.height),
-      };
-      for (const groupOpen of [false, true]) {
-        layouts.push({
-          name: `editor ${size.width}×${size.height} cartão ${groupOpen ? "aberto" : "fechado"}${notice ? " e aviso" : ""}`,
-          size,
-          insets: editorInsets(chrome, { sheetMode: false, groupOpen, viewMode: false }),
-        });
-      }
-    }
-    for (const size of sheet) {
-      const chrome = {
-        header: tokenPx("--header-height", size.height, MEDIA.drawer),
-        notice,
-        cardRight: 0,
-        bottom: tokenPx("--dock-height", size.height) + PHONE_CAMERA_BAR,
-        sheet: tokenPx("--sheet-height", size.height),
-      };
-      for (const groupOpen of [false, true]) {
-        layouts.push({
-          name: `editor ${size.width}×${size.height} folha ${groupOpen ? "aberta" : "fechada"}${notice ? " e aviso" : ""}`,
-          size,
-          insets: editorInsets(chrome, { sheetMode: true, groupOpen, viewMode: false }),
-        });
-      }
-    }
-  }
-  return layouts;
-}
-
-/**
- * A página do setup com a interface por cima, com os tamanhos do
- * `globals.css`: janelas da mesa (900 a 2560 px de largura) com os painéis
- * abertos e escondidos; celular, tablet em pé e celular deitado com a gaveta
- * recolhida e aberta; com e sem o aviso de cópia.
- */
-function setupPageLayouts(): StageLayout[] {
-  const desk = [
-    { width: 900, height: 600 },
-    { width: 1280, height: 800 },
-    { width: 1440, height: 900 },
-    { width: 1920, height: 1080 },
-    { width: 2560, height: 1080 },
-  ];
-  const drawer = [
-    { width: 390, height: 844 },
-    { width: 360, height: 640 },
-    { width: 768, height: 1024 },
-    { width: 844, height: 390 },
-  ];
-  const layouts: StageLayout[] = [];
-  for (const notice of [0, NOTICE]) {
-    for (const size of desk) {
-      const wide = size.width >= BREAKPOINTS.wide ? MEDIA.wide : undefined;
-      const sizes = {
-        header: tokenPx("--header-height", size.height),
-        notice,
-        leftPanel: tokenPx("--panel-left-width", size.height, wide),
-        rightPanel: tokenPx("--panel-right-width", size.height, wide),
-        drawerPeek: 0,
-        drawerOpen: 0,
-      };
-      for (const panelsOpen of [true, false]) {
-        layouts.push({
-          name: `${size.width}×${size.height} ${panelsOpen ? "com painéis" : "sem painéis"}${notice ? " e aviso" : ""}`,
-          size,
-          insets: stageInsets(sizes, { drawerMode: false, panelsOpen, drawerOpen: false }),
-        });
-      }
-    }
-    for (const size of drawer) {
-      const sizes = {
-        header: tokenPx("--header-height", size.height, MEDIA.drawer),
-        notice,
-        leftPanel: 0,
-        rightPanel: 0,
-        drawerPeek: tokenPx("--drawer-peek", size.height),
-        drawerOpen: tokenPx("--drawer-open", size.height),
-      };
-      for (const drawerOpen of [false, true]) {
-        layouts.push({
-          name: `${size.width}×${size.height} gaveta ${drawerOpen ? "aberta" : "recolhida"}${notice ? " e aviso" : ""}`,
-          size,
-          insets: stageInsets(sizes, { drawerMode: true, panelsOpen: true, drawerOpen }),
-        });
-      }
-    }
-  }
-  return layouts;
-}
-
-const LAYOUTS: StageLayout[] = [
-  ...ASPECTS.map((aspect) => ({
-    name: `${aspect.toFixed(2)} sem interface`,
-    size: { width: CANVAS_HEIGHT * aspect, height: CANVAS_HEIGHT },
-    insets: NO_INSETS,
-  })),
-  ...editorLayouts(),
-  ...setupPageLayouts(),
-];
-
-function patchMesh({ position, rotation, size: [width, height] }: RoomPatch): Mesh {
-  // Só a face da frente, como na cena: um plano virado ao contrário não cobre nada.
-  const mesh = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial());
-  mesh.position.set(...position);
-  mesh.rotation.set(...rotation);
-  mesh.updateMatrixWorld();
-  return mesh;
-}
-
-/** Câmera como a `FixedCamera` monta: a pose com o deslocamento, no formato do canvas. */
-function cameraAt(pose: CameraPose, size: StageSize) {
-  const camera = new PerspectiveCamera(50, size.width / size.height, CAMERA_NEAR, CAMERA_FAR);
-  applyPose(camera, pose);
-  return camera;
-}
+import {
+  orbitOfView,
+  orbitPose,
+  poseInRoom,
+  rotateOrbit,
+  settleOrbit,
+  startPose,
+  viewLimits,
+  zoomOrbit,
+  type FreeOrbit,
+  type OrbitStage,
+} from "./free-camera";
 
 function cameraFor(view: CameraViewId, desk: DeskModelId, { size, insets }: StageLayout) {
   return cameraAt(poseInStage(cameraViewFor(view, desk), size, insets), size);
 }
 
-function plainLayout(aspect: number): StageLayout {
-  return { name: "", size: { width: CANVAS_HEIGHT * aspect, height: CANVAS_HEIGHT }, insets: NO_INSETS };
-}
-
-/** Pontos do quadro (em coordenadas normalizadas) cujo raio não acerta superfície nenhuma antes do plano de corte. */
-function uncoveredPoints(camera: PerspectiveCamera, surfaces: readonly Mesh[]): Vector2[] {
-  const raycaster = new Raycaster();
-  raycaster.near = CAMERA_NEAR;
-  raycaster.far = CAMERA_FAR;
-  const missed: Vector2[] = [];
-  for (let row = 0; row < GRID; row += 1) {
-    for (let column = 0; column < GRID; column += 1) {
-      const point = new Vector2((column / (GRID - 1)) * 2 - 1, (row / (GRID - 1)) * 2 - 1);
-      raycaster.setFromCamera(point, camera);
-      if (raycaster.intersectObjects([...surfaces], false).length === 0) {
-        missed.push(point);
-      }
-    }
-  }
-  return missed;
-}
-
-const ROOM_ONLY = ROOM_PATCHES.map(patchMesh);
-const ROOM_AND_SURROUND = [...ROOM_PATCHES, ...SURROUND_PATCHES].map(patchMesh);
-
 const CASES = DESK_MODEL_IDS.flatMap((desk) =>
   CAMERA_VIEW_IDS.flatMap((view) => LAYOUTS.map((layout) => ({ desk, view, layout }))),
 );
-
-/** O cartão, a folha e os painéis abrindo e fechando, e a gaveta subindo e descendo: o mesmo canvas, outra faixa. */
-const TOGGLES = [...editorLayouts(), ...setupPageLayouts()].flatMap((layout, _, all) => {
-  const closed = all.find(
-    (other) =>
-      other !== layout &&
-      other.size === layout.size &&
-      other.insets.top === layout.insets.top &&
-      (other.insets.left < layout.insets.left || other.insets.bottom < layout.insets.bottom),
-  );
-  return closed ? [{ name: layout.name, size: layout.size, from: closed.insets, to: layout.insets }] : [];
-});
 
 describe("o quarto cobre o quadro inteiro da câmera", () => {
   it("há casos com e sem interface, nos dois modos", () => {
@@ -308,6 +85,132 @@ describe("o quarto cobre o quadro inteiro da câmera", () => {
     const missed = uncoveredPoints(cameraFor("frontal", "desk_160", plainLayout(9 / 16)), ROOM_ONLY);
     expect(missed.length).toBeGreaterThan(0);
     expect(missed.every((point) => point.y > 0.5)).toBe(true);
+  });
+});
+
+/**
+ * As poses no limite da câmera livre: giro e inclinação até onde dá para
+ * cada lado, o zoom até o fim para longe e para perto (no alvo e nos cantos
+ * do fundo, onde o pivô anda junto) e esses limites combinados.
+ */
+function limitOrbits(stage: OrbitStage): FreeOrbit[] {
+  const start = orbitOfView(stage.view);
+  const far = zoomOrbit(start, 10, null, stage);
+  const corners: Vec3[] = [
+    [ROOM.leftWallX, 0, ROOM.backWallZ],
+    [ROOM.leftWallX + ROOM.width, 0, ROOM.backWallZ],
+  ];
+  const nears = [stage.view.target, ...corners].map((focus) => zoomOrbit(start, 0.01, focus, stage));
+  return [
+    far,
+    ...nears,
+    rotateOrbit(start, 5, 0, stage),
+    rotateOrbit(start, -5, 0, stage),
+    rotateOrbit(start, 0, 5, stage),
+    rotateOrbit(start, 0, -5, stage),
+    rotateOrbit(far, 5, 5, stage),
+    rotateOrbit(far, -5, 5, stage),
+    rotateOrbit(far, 0, -5, stage),
+    rotateOrbit(nears[1]!, 5, 0, stage),
+    rotateOrbit(nears[2]!, -5, 5, stage),
+  ];
+}
+
+function stageOf(view: CameraViewId, desk: DeskModelId, { size, insets }: Omit<StageLayout, "name">): OrbitStage {
+  const cameraView = cameraViewFor(view, desk);
+  return { view: cameraView, size, insets, limits: viewLimits(cameraView) };
+}
+
+/** A câmera entre as paredes, o chão e a altura delas (o quarto é aberto para a frente e para a direita). */
+function insideRoom({ position: { x, y, z } }: PerspectiveCamera): boolean {
+  return (
+    x > ROOM.leftWallX &&
+    x < ROOM.leftWallX + ROOM.width &&
+    z > ROOM.backWallZ &&
+    z < ROOM.backWallZ + ROOM.depth &&
+    y > 0 &&
+    y < ROOM.wallHeight
+  );
+}
+
+/** As órbitas no limite de cada palco, calculadas uma vez para os testes abaixo. */
+const limitsByStage = new Map<string, FreeOrbit[]>();
+
+function limitOrbitsOf(view: CameraViewId, desk: DeskModelId, layout: Omit<StageLayout, "name">): FreeOrbit[] {
+  const key = JSON.stringify([view, desk, layout.size, layout.insets]);
+  let orbits = limitsByStage.get(key);
+  if (!orbits) {
+    orbits = limitOrbits(stageOf(view, desk, layout));
+    limitsByStage.set(key, orbits);
+  }
+  return orbits;
+}
+
+const DESK_VIEWS = DESK_MODEL_IDS.flatMap((desk) => CAMERA_VIEW_IDS.map((view) => ({ desk, view })));
+
+describe("a câmera livre no limite nunca mostra o lado de fora do quarto", () => {
+  it("sem os limites, girar ou inclinar mostraria o lado de fora, e afastar tiraria a câmera do quarto", () => {
+    const layout = plainLayout(16 / 9);
+    const stage = stageOf("tres_quartos", "desk_120", layout);
+    const start = orbitOfView(stage.view);
+    const loose: FreeOrbit[] = [
+      { ...start, yaw: start.yaw + 1.6 },
+      { ...start, yaw: start.yaw - 1.6 },
+      { ...start, pitch: -0.25 },
+    ];
+    for (const orbit of loose) {
+      expect(uncoveredPoints(cameraAt(orbitPose(orbit, stage), layout.size), ROOM_AND_SURROUND).length).toBeGreaterThan(0);
+    }
+    // Longe, fora do quarto e olhando para dentro, os raios passam pelas costas das paredes: só a posição acusa.
+    const far = cameraAt(orbitPose({ ...start, distance: start.distance * 2.5 }, stage), layout.size);
+    expect(insideRoom(far)).toBe(false);
+  });
+
+  it.each(DESK_VIEWS)("$desk, partindo da $view: em todo formato e interface por cima", ({ desk, view }) => {
+    const gaps = LAYOUTS.flatMap((layout) => {
+      const stage = stageOf(view, desk, layout);
+      return limitOrbitsOf(view, desk, layout).flatMap((orbit, index) => {
+        const camera = cameraAt(orbitPose(orbit, stage), layout.size);
+        const missed = uncoveredPoints(camera, ROOM_AND_SURROUND);
+        return [
+          ...(insideRoom(camera) ? [] : [`${layout.name} #${index}: câmera fora do quarto`]),
+          ...(missed.length > 0 ? [`${layout.name} #${index}: ${missed.length} pontos`] : []),
+        ];
+      });
+    });
+    expect(gaps).toEqual([]);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: ao abrir ou fechar painel ou gaveta com a câmera no limite, ela se ajeita e continua no quarto", (desk) => {
+    const gaps = CAMERA_VIEW_IDS.flatMap((view) =>
+      TOGGLES.flatMap(({ name, size, from, to }) => {
+        const after = stageOf(view, desk, { size, insets: to });
+        return limitOrbitsOf(view, desk, { size, insets: from }).flatMap((orbit, index) => {
+          const pose = orbitPose(settleOrbit(orbit, after), after);
+          const missed = uncoveredPoints(cameraAt(pose, size), ROOM_AND_SURROUND);
+          return missed.length > 0 ? [`${view} ${name} #${index}: ${missed.length} pontos`] : [];
+        });
+      }),
+    );
+    expect(gaps).toEqual([]);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: voltando do limite para a vista de partida, o caminho mostrado fica no quarto", (desk) => {
+    const gaps = CAMERA_VIEW_IDS.flatMap((view) =>
+      LAYOUTS.filter((_, index) => index % 3 === 0).flatMap((layout) => {
+        const stage = stageOf(view, desk, layout);
+        const home = startPose(stage);
+        return limitOrbitsOf(view, desk, layout).flatMap((orbit, index) =>
+          [0.25, 0.5, 0.75].flatMap((progress) => {
+            // Como a `FreeCamera` desenha a troca: a pose do meio, com o plano de corte antes da parede, ou o fim.
+            const pose = poseInRoom(interpolatePose(orbitPose(orbit, stage), home, progress), layout.size) ?? home;
+            const missed = uncoveredPoints(cameraAt(pose, layout.size), ROOM_AND_SURROUND);
+            return missed.length > 0 ? [`${view} ${layout.name} #${index} ${progress}: ${missed.length} pontos`] : [];
+          }),
+        );
+      }),
+    );
+    expect(gaps).toEqual([]);
   });
 });
 
