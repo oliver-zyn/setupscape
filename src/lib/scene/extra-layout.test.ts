@@ -74,6 +74,6 @@ describe("extraPlaceOptions e addExtraWhereItFits", () => {
   it("recusa a superfície cheia com a explicação e põe na padrão sem pedido", () => {
     const scene = createEmptyScene();
     expect(() => addExtraWhereItFits(scene, lamp, null, "prateleira")).toThrow(SceneEditError);
-    expect(addExtraWhereItFits(scene, lamp, null).itens).toEqual([{ slot: "extra", tipo: "luminaria" }]);
+    expect(addExtraWhereItFits(scene, lamp, null).itens).toEqual([{ slot: "extra", id: "e1", tipo: "luminaria" }]);
   });
 });

@@ -12,6 +12,7 @@ import {
   extraSurfaceOf,
   followRoomLightWithHexPanel,
   followRoomLightWithStrips,
+  nextExtraId,
   removeExtra,
   removeMonitor,
   removeRoomLight,
@@ -125,7 +126,7 @@ describe("item de um slot", () => {
       scene = addSlotItem(scene, slot);
     }
     expect(expectValid(scene).itens).toEqual([
-      { slot: "pc", tamanho: "medio" },
+      { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 2 } },
       plano(27),
       { slot: "teclado", formato: "full" },
       { slot: "mouse" },
@@ -232,22 +233,29 @@ describe("placa de vídeo", () => {
     return item?.slot === "pc" ? item.placa_de_video : undefined;
   };
 
-  it("põe a placa com 3 ventoinhas, troca para 2, pinta e tira (a cor vai junto)", () => {
+  it("põe a placa com 2 ventoinhas, troca para 1 e 3, pinta e tira (a cor vai junto)", () => {
     const on = expectValid(setGpu(pc, true));
-    expect(gpuOf(on)).toEqual({ ventoinhas: 3 });
-    const two = expectValid(setGpuFans(on, 2));
-    expect(gpuOf(two)).toEqual({ ventoinhas: 2 });
-    const white = expectValid(setGpuColor(two, "#FFFFFF"));
-    expect(gpuOf(white)).toEqual({ ventoinhas: 2, cor: "#ffffff" });
-    expect(gpuOf(setGpuColor(white, null))).toEqual({ ventoinhas: 2 });
+    expect(gpuOf(on)).toEqual({ ventoinhas: 2 });
+    expect(gpuOf(expectValid(setGpuFans(on, 1)))).toEqual({ ventoinhas: 1 });
+    const three = expectValid(setGpuFans(on, 3));
+    expect(gpuOf(three)).toEqual({ ventoinhas: 3 });
+    const white = expectValid(setGpuColor(three, "#FFFFFF"));
+    expect(gpuOf(white)).toEqual({ ventoinhas: 3, cor: "#ffffff" });
+    expect(gpuOf(setGpuColor(white, null))).toEqual({ ventoinhas: 3 });
     expect(expectValid(setGpu(white, false))).toEqual(pc);
+  });
+
+  it("as ventoinhas tiram a turbina", () => {
+    const blower = sceneWith([{ slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 1, turbina: true } }]);
+    expect(gpuOf(expectValid(setGpuFans(blower, 1)))).toEqual({ ventoinhas: 1 });
+    expect(gpuOf(expectValid(setGpuFans(blower, 3)))).toEqual({ ventoinhas: 3 });
   });
 
   it("repetir o estado devolve a mesma cena", () => {
     expect(setGpu(pc, false)).toBe(pc);
     const on = frozen(setGpu(pc, true));
     expect(setGpu(on, true)).toBe(on);
-    expect(setGpuFans(on, 3)).toBe(on);
+    expect(setGpuFans(on, 2)).toBe(on);
     expect(setGpuColor(on, null)).toBe(on);
   });
 
@@ -255,15 +263,15 @@ describe("placa de vídeo", () => {
     expect(() => setGpuFans(pc, 2)).toThrow("o PC está sem placa de vídeo: ponha a placa antes");
     expect(() => setGpuColor(pc, "#ffffff")).toThrow(SceneEditError);
     const on = setGpu(pc, true);
-    expect(() => setGpuFans(on, 1 as never)).toThrow(SceneEditError);
+    expect(() => setGpuFans(on, 4 as never)).toThrow(SceneEditError);
     expect(() => setGpuColor(on, "branco")).toThrow(SceneEditError);
     expect(() => setGpu(pc, "sim" as never)).toThrow(SceneEditError);
   });
 
   it("trocar o tamanho ou o estilo do gabinete mantém a placa", () => {
     const on = setGpu(pc, true);
-    expect(gpuOf(setCaseSize(on, "compacto"))).toEqual({ ventoinhas: 3 });
-    expect(gpuOf(setCaseStyle(on, "panoramico"))).toEqual({ ventoinhas: 3 });
+    expect(gpuOf(setCaseSize(on, "compacto"))).toEqual({ ventoinhas: 2 });
+    expect(gpuOf(setCaseStyle(on, "panoramico"))).toEqual({ ventoinhas: 2 });
   });
 });
 
@@ -396,10 +404,24 @@ describe("extras", () => {
     scene = addExtra(scene, { tipo: "planta" }, "prateleira");
     scene = addExtra(scene, { tipo: "poster", variante: "a2" });
     expect(expectValid(scene).itens).toEqual([
-      { slot: "extra", tipo: "luminaria" },
-      { slot: "extra", tipo: "planta", superficie: "prateleira" },
-      { slot: "extra", tipo: "poster", variante: "a2" },
+      { slot: "extra", id: "e1", tipo: "luminaria" },
+      { slot: "extra", id: "e2", tipo: "planta", superficie: "prateleira" },
+      { slot: "extra", id: "e3", tipo: "poster", variante: "a2" },
     ]);
+  });
+
+  it("o extra novo ganha o id seguinte ao maior da cena; trocar a variante ou a superfície mantém o id", () => {
+    const scene = sceneWith([
+      { slot: "extra", tipo: "planta" },
+      { slot: "extra", id: "e7", tipo: "poster" },
+      { slot: "extra", id: "abc", tipo: "headset" },
+    ]);
+    expect(nextExtraId(scene)).toBe("e8");
+    expect(nextExtraId(createEmptyScene())).toBe("e1");
+    const added = expectValid(addExtra(scene, { tipo: "luminaria" }));
+    expect(added.itens[3]).toEqual({ slot: "extra", id: "e8", tipo: "luminaria" });
+    expect(expectValid(setExtraVariant(scene, 1, "a2")).itens[1]).toEqual({ slot: "extra", id: "e7", tipo: "poster", variante: "a2" });
+    expect(expectValid(setExtraSurface(added, 3, "mesa")).itens[3]).toMatchObject({ id: "e8" });
   });
 
   it("recusa superfície que o extra não aceita, tipo desconhecido e variante de outro tipo", () => {

@@ -1,5 +1,6 @@
 import { KEYBOARD_FORMATS, type KeyboardFormat } from "../models/keyboard-layouts";
 import type { ExtraCategoryId } from "../pieces/categories";
+import { fitInterior } from "../pieces/interior";
 import {
   CASE_FAN_COUNTS,
   CASE_SIDES,
@@ -207,14 +208,15 @@ export function extraItems(scene: Scene): ItemOf<"extra">[] {
 
 /**
  * O item novo de cada slot, nas opções padrão: o que "Adicionar" põe. O
- * gabinete é a torre média clássica; o monitor, o plano de 27"; o teclado,
+ * gabinete é a torre média clássica, com a placa de vídeo de 2 ventoinhas e
+ * o interior padrão (sem o campo: `pieces/interior.ts`); o monitor, o plano de 27"; o teclado,
  * o completo; o tapete, o desk mat de 90 × 40 cm; a cadeira, a gamer. A cor
  * fica sem escolha (a padrão da peça).
  */
 export function defaultItem(slot: MainSlotId): SceneItem {
   switch (slot) {
     case "pc":
-      return { slot, tamanho: "medio" };
+      return { slot, tamanho: "medio", placa_de_video: { ventoinhas: DEFAULT_GPU_FANS } };
     case "monitor":
       return {
         slot,
@@ -262,15 +264,15 @@ export function setSlotColor(scene: Scene, slot: ColorableSlotId, cor: string | 
 
 /**
  * O gabinete sem as escolhas que o modelo dele não tem: o estilo fora da
- * torre média, a lateral fechada no panorâmico e as ventoinhas no gabinete
- * sem ventoinhas à mostra.
+ * torre média, a lateral fechada no panorâmico, as ventoinhas no gabinete
+ * sem ventoinhas à mostra e o interior que não cabe nele (`fitInterior`).
  */
 function fittingCase(pc: ItemOf<"pc">): ItemOf<"pc"> {
   const next = { ...pc };
   if (next.tamanho !== "medio") delete next.estilo;
   if (!caseHasSideChoice(next)) delete next.lateral;
   if (!caseHasFans(next)) delete next.ventoinhas;
-  return next;
+  return fitInterior(next);
 }
 
 /** O tamanho do gabinete. Fora da torre média, o estilo sai; o que o modelo novo não tem também. */
@@ -325,7 +327,7 @@ export function setCaseFans(scene: Scene, ventoinhas: CaseFanCount): Scene {
   return replaceItem(scene, pc, ventoinhas === DEFAULT_CASE_FANS ? next : { ...next, ventoinhas });
 }
 
-/** Põe (com 3 ventoinhas) ou tira a placa de vídeo do PC. Tirar leva a cor dela. */
+/** Põe (com 2 ventoinhas) ou tira a placa de vídeo do PC. Tirar leva a cor dela. */
 export function setGpu(scene: Scene, on: boolean): Scene {
   if (typeof on !== "boolean") {
     throw new SceneEditError("diga se a placa de vídeo entra (true) ou sai (false)");
@@ -339,7 +341,8 @@ export function setGpu(scene: Scene, on: boolean): Scene {
   return replaceItem(scene, pc, on ? { ...next, placa_de_video: { ventoinhas: DEFAULT_GPU_FANS } } : next);
 }
 
-function requireGpu(scene: Scene): { pc: ItemOf<"pc">; gpu: NonNullable<ItemOf<"pc">["placa_de_video"]> } {
+/** O PC e a placa de vídeo dele; sem um dos dois, `SceneEditError`. */
+export function requireGpu(scene: Scene): { pc: ItemOf<"pc">; gpu: NonNullable<ItemOf<"pc">["placa_de_video"]> } {
   const pc = requirePc(scene);
   if (!pc.placa_de_video) {
     throw new SceneEditError("o PC está sem placa de vídeo: ponha a placa antes");
@@ -347,13 +350,16 @@ function requireGpu(scene: Scene): { pc: ItemOf<"pc">; gpu: NonNullable<ItemOf<"
   return { pc, gpu: pc.placa_de_video };
 }
 
-/** As ventoinhas da placa de vídeo: 2 ou 3. */
+/** As ventoinhas da placa de vídeo: 1, 2 ou 3 (a de turbina vira a de ventoinhas). */
 export function setGpuFans(scene: Scene, ventoinhas: GpuFanCount): Scene {
   checkOneOf(ventoinhas, GPU_FAN_COUNTS, "ventoinhas da placa de vídeo inválidas");
   const { pc, gpu } = requireGpu(scene);
-  return gpu.ventoinhas === ventoinhas
-    ? scene
-    : replaceItem(scene, pc, { ...pc, placa_de_video: { ...gpu, ventoinhas } });
+  if (gpu.ventoinhas === ventoinhas && !gpu.turbina) {
+    return scene;
+  }
+  const next = { ...gpu, ventoinhas };
+  delete next.turbina;
+  return replaceItem(scene, pc, { ...pc, placa_de_video: next });
 }
 
 /** Cor da placa de vídeo (`null` volta à padrão). */
@@ -544,7 +550,8 @@ export function setChairType(scene: Scene, tipo: ChairType): Scene {
  * Acrescenta um extra do tipo (na variante, sem ela a padrão) na
  * `superficie` (sem ela, a padrão dele), no fim da lista: os que já estão
  * ficam onde estão. O mesmo tipo pode entrar de novo. A variante e a
- * superfície padrão não são gravadas. Passar de 12 extras é recusado. Se cabe
+ * superfície padrão não são gravadas; o extra novo ganha um `id` próprio
+ * (`nextExtraId`). Passar de 12 extras é recusado. Se cabe
  * no lugar, quem decide é a montagem: quem chama confere antes
  * (`addExtraWhereItFits`).
  */
@@ -560,8 +567,18 @@ export function addExtra(scene: Scene, extra: ExtraChoice, superficie?: SceneSur
   if (extraItems(scene).length >= MAX_EXTRAS) {
     throw new SceneEditError(`a cena já tem ${MAX_EXTRAS} extras: tire um antes de pôr outro`);
   }
-  const added: SceneItem = { slot: "extra", ...choice, ...surfaceField(rule, target) };
+  const added: SceneItem = { slot: "extra", id: nextExtraId(scene), ...choice, ...surfaceField(rule, target) };
   return { ...scene, itens: [...scene.itens, added] };
+}
+
+/**
+ * Id do extra novo: `e` mais um número acima do maior já usado na cena (o
+ * `id` é a chave estável do extra; os sem id ficam com a chave antiga).
+ */
+export function nextExtraId(scene: Scene): string {
+  const used = extraItems(scene).map((extra) => /^e(\d+)$/.exec(extra.id ?? "")?.[1]);
+  const highest = used.reduce((max, digits) => (digits === undefined ? max : Math.max(max, Number(digits))), 0);
+  return `e${highest + 1}`;
 }
 
 /** Tira o extra na posição `index` da lista de extras; fora da lista, não muda nada. */
@@ -587,7 +604,12 @@ export function setExtraVariant(scene: Scene, index: number, variante: string): 
   const rule = extraRule(choice);
   const current = extraSurface(extra);
   const target = rule.permitidas.includes(current) ? current : rule.padrao;
-  const next: ItemOf<"extra"> = { slot: "extra", ...choice, ...surfaceField(rule, target) };
+  const next: ItemOf<"extra"> = {
+    slot: "extra",
+    ...(extra.id === undefined ? {} : { id: extra.id }),
+    ...choice,
+    ...surfaceField(rule, target),
+  };
   return replaceItem(scene, extra, extra.cor === undefined ? next : { ...next, cor: extra.cor });
 }
 
@@ -1109,7 +1131,8 @@ function monitorAt(scene: Scene, index: MonitorIndex): MonitorItem | undefined {
   return monitorItems(scene)[index];
 }
 
-function requirePc(scene: Scene): ItemOf<"pc"> {
+/** O PC da cena; sem ele, `SceneEditError`. */
+export function requirePc(scene: Scene): ItemOf<"pc"> {
   const pc = findItem(scene, "pc");
   if (!pc) {
     throw new SceneEditError("ponha o gabinete antes de configurar o PC");
@@ -1117,7 +1140,8 @@ function requirePc(scene: Scene): ItemOf<"pc"> {
   return pc;
 }
 
-function replaceItem(scene: Scene, previous: SceneItem, next: SceneItem): Scene {
+/** A cena com `previous` trocado por `next`; o mesmo item devolve a própria cena. */
+export function replaceItem(scene: Scene, previous: SceneItem, next: SceneItem): Scene {
   if (next === previous) {
     return scene;
   }
@@ -1133,7 +1157,7 @@ function withoutItems(scene: Scene, matches: (item: SceneItem) => boolean): Scen
  * Cópia com a cor trocada, ou sem a chave `cor` quando `null`. Se a cor já é
  * essa (ou já não há cor), devolve o próprio `target`.
  */
-function withColor<T extends { cor?: string }>(target: T, cor: string | null): T {
+export function withColor<T extends { cor?: string }>(target: T, cor: string | null): T {
   if (cor === null) {
     if (target.cor === undefined) return target;
     const copy = { ...target };
@@ -1145,7 +1169,7 @@ function withColor<T extends { cor?: string }>(target: T, cor: string | null): T
 }
 
 /** Confere em tempo de execução o que o tipo já restringe (chamadas vindas de JS). */
-function checkOneOf<T extends string | number>(value: T, allowed: readonly T[], message: string): void {
+export function checkOneOf<T extends string | number>(value: T, allowed: readonly T[], message: string): void {
   if (!allowed.includes(value)) {
     throw new SceneEditError(`${message}: ${describeValue(value)}`);
   }

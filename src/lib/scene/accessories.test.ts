@@ -432,7 +432,7 @@ describe("acessórios: planta pendente e cacto", () => {
   it("o cacto vai para a mesa sem escolha e aceita a prateleira", () => {
     const added = addExtraWhereItFits(sceneWith([monitor(M27)], "desk_120", shelf), CACTUS, MANIFEST);
     // A mesa é a padrão do cacto: a cena não grava o campo.
-    expect(added.itens.at(-1)).toEqual({ slot: "extra", tipo: "planta", variante: "cacto" });
+    expect(added.itens.at(-1)).toEqual({ slot: "extra", id: "e1", tipo: "planta", variante: "cacto" });
     const onShelf = sceneWith([monitor(M27), extra(CACTUS, "prateleira")], "desk_120", shelf);
     expect(outcomeOf(onShelf, CACTUS)?.encaixe).toMatch(/^socket_item_/);
   });
