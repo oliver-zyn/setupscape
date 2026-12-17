@@ -39,7 +39,14 @@ export interface EditableSceneProps {
   onItemSelect: (item: AssembledItem) => void;
   /** Primeiro quadro com a cena inteira (`SceneCanvas`): o palco tira o carregamento. */
   onReady?: () => void;
+  /**
+   * "Ver por dentro": a câmera no interior do PC. Os marcadores somem e as
+   * peças não abrem o painel (arrastar gira em volta do gabinete).
+   */
+  interiorOpen?: boolean;
 }
+
+const NO_MARKERS: ReturnType<typeof buildSlotMarkers> = [];
 
 /**
  * A cena com a camada de edição por cima: discos, hastes e rótulos dos
@@ -60,13 +67,15 @@ export function EditableScene({
   onSlotSelect,
   onItemSelect,
   onReady,
+  interiorOpen = false,
 }: EditableSceneProps) {
   const capture = useOptionalShareCard();
   const lighting = useViewStore((state) => state.lighting);
   const markEffectsFailed = useViewStore((state) => state.markEffectsFailed);
   const quality = useSceneQuality();
   const assembled = useMemo(() => assembleScene(scene, manifest), [scene, manifest]);
-  const markers = useMemo(() => buildSlotMarkers(assembled), [assembled]);
+  const allMarkers = useMemo(() => buildSlotMarkers(assembled), [assembled]);
+  const markers = interiorOpen ? NO_MARKERS : allMarkers;
   const desk = resolveDeskModel(scene.mesa.modelo);
   const direct = quality.level === "low";
   const cameraFrame = useMemo(
@@ -110,7 +119,8 @@ export function EditableScene({
         roomDecor={assembled.roomDecor}
         starProjector={assembled.starProjector}
         lightBar={assembled.lightBar}
-        onItemSelect={onItemSelect}
+        onItemSelect={interiorOpen ? undefined : onItemSelect}
+        interiorOpen={interiorOpen}
         onReady={onReady}
       >
         <group userData={HIDDEN_IN_SNAPSHOT}>

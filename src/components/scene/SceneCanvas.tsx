@@ -23,6 +23,8 @@ import { cameraViewFor, type CameraViewId } from "./camera";
 import { ContactShadowLayer } from "./ContactShadowLayer";
 import { Desk } from "./Desk";
 import { FixedCamera } from "./FixedCamera";
+import { interiorCameraView, interiorSubjectOf, type InteriorOrbit, type InteriorSubject } from "./interior-camera";
+import { InteriorDisplayContext, type InteriorDisplay } from "./items/InteriorView";
 import { SceneItems } from "./items/SceneItems";
 import { preloadModels } from "./models/gltf";
 import { WallpaperResolutionContext } from "./models/useScreenWallpaper";
@@ -75,6 +77,11 @@ export interface SceneCanvasProps {
   /** Editor: clicar numa peça a escolhe. Sem ele (link público), as peças não reagem ao ponteiro. */
   onItemSelect?: (item: AssembledItem) => void;
   /**
+   * "Ver por dentro" (editor): a câmera vai para o lado do vidro do PC e gira
+   * pouco em volta dele, e o gabinete fica sem a lateral. Sem PC, nada muda.
+   */
+  interiorOpen?: boolean;
+  /**
    * Chamado uma vez, logo depois do primeiro quadro com a cena inteira (nada
    * baixando): até lá, o palco mostra o carregamento.
    */
@@ -110,6 +117,7 @@ export function SceneCanvas({
   starProjector,
   lightBar,
   onItemSelect,
+  interiorOpen = false,
   onReady,
   children,
 }: SceneCanvasProps) {
@@ -135,6 +143,12 @@ export function SceneCanvas({
     preloadModels([roomModel, deskModel]);
   }, [roomModel, deskModel]);
 
+  const interiorCamera = useInteriorCamera(interiorOpen ? items.find((item) => item.slot === "pc") : undefined);
+  const interiorDisplay = useMemo<InteriorDisplay>(
+    () => ({ detail: quality.interiorDetail, open: interiorCamera !== null }),
+    [quality.interiorDetail, interiorCamera],
+  );
+
   return (
     <>
       <Canvas
@@ -158,7 +172,11 @@ export function SceneCanvas({
             : undefined
         }
       >
-        <FixedCamera view={cameraViewFor(view, deskId, scene.prateleira !== undefined)} frame={frame} />
+        <FixedCamera
+          view={interiorCamera?.view ?? cameraViewFor(view, deskId, scene.prateleira !== undefined)}
+          orbitView={interiorCamera?.orbitView}
+          frame={frame}
+        />
         <SceneLighting
           mode={lighting}
           roomLight={scene.ambiente}
@@ -185,7 +203,9 @@ export function SceneCanvas({
           mirrored={drawersOnRight(deskId, scene.mesa.gaveteiro)}
         />
         <WallpaperResolutionContext value={quality.wallpaperResolution}>
-          <SceneItems items={items} onSelect={onItemSelect} />
+          <InteriorDisplayContext value={interiorDisplay}>
+            <SceneItems items={items} onSelect={onItemSelect} />
+          </InteriorDisplayContext>
         </WallpaperResolutionContext>
         <SceneLedStrips strips={ledStrips.items} />
         <SceneFixedPieces
@@ -199,6 +219,23 @@ export function SceneCanvas({
       <div className={styles.vignette} aria-hidden="true" data-testid="vinheta-do-palco" />
     </>
   );
+}
+
+/**
+ * A câmera do "Ver por dentro" para o PC montado: a vista sem giro e a vista
+ * com o giro. Só muda de identidade quando o gabinete muda de lugar ou de
+ * tamanho (outra edição da cena não reinicia a câmera); `null` sem PC.
+ */
+function useInteriorCamera(pc: AssembledItem | undefined) {
+  const key = pc ? JSON.stringify(interiorSubjectOf(pc)) : null;
+  return useMemo(() => {
+    if (key === null) return null;
+    const subject = JSON.parse(key) as InteriorSubject;
+    return {
+      view: interiorCameraView(subject),
+      orbitView: (orbit: InteriorOrbit) => interiorCameraView(subject, orbit),
+    };
+  }, [key]);
 }
 
 /**

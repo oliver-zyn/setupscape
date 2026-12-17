@@ -92,6 +92,21 @@ describe("store da cena", () => {
     expect(() => store.getState().setGpuFans(2)).toThrow(SceneEditError);
   });
 
+  it("o \"Ver por dentro\" só abre com PC e fecha quando ele sai ou a cena troca", () => {
+    const store = createSceneStore(createEmptyScene());
+    store.getState().setInteriorView(true);
+    expect(store.getState().interiorView).toBe(false);
+    store.getState().addSlotItem("pc");
+    store.getState().setInteriorView(true);
+    expect(store.getState().interiorView).toBe(true);
+    store.getState().removeSlotItem("pc");
+    expect(store.getState().interiorView).toBe(false);
+    store.getState().addSlotItem("pc");
+    store.getState().setInteriorView(true);
+    store.getState().replaceScene(store.getState().scene);
+    expect(store.getState().interiorView).toBe(false);
+  });
+
   it("as escolhas do interior vão para a cena; o que não cabe é recusado sem mudar nada", () => {
     const store = createSceneStore(createEmptyScene());
     const actions = store.getState();

@@ -46,10 +46,14 @@ export interface SceneStoreState {
   scene: Scene;
   /** Grupo de slots aberto no painel. */
   selectedGroup: SlotGroupId | null;
+  /** "Ver por dentro" aberto: a câmera no interior do PC. Fecha quando o PC sai ou a cena troca. */
+  interiorView: boolean;
 }
 
 export interface SceneStoreActions {
   selectGroup(group: SlotGroupId | null): void;
+  /** Abre ou fecha o "Ver por dentro"; sem PC na cena, fica fechado. */
+  setInteriorView(open: boolean): void;
   /** Põe a peça padrão do slot ("Adicionar"); com o slot ocupado, não muda nada. */
   addSlotItem(slot: edit.MainSlotId): void;
   removeSlotItem(slot: edit.MainSlotId): void;
@@ -198,11 +202,22 @@ export function createSceneStore(initialScene: Scene): SceneStoreApi {
     return {
       scene: initialScene,
       selectedGroup: null,
+      interiorView: false,
 
       selectGroup: (group) =>
         set((state) => (state.selectedGroup === group ? state : { selectedGroup: group })),
+      setInteriorView: (open) =>
+        set((state) => {
+          const next = open && state.scene.itens.some((item) => item.slot === "pc");
+          return state.interiorView === next ? state : { interiorView: next };
+        }),
       addSlotItem: (slot) => change((scene) => edit.addSlotItem(scene, slot)),
-      removeSlotItem: (slot) => change((scene) => edit.removeSlotItem(scene, slot)),
+      removeSlotItem: (slot) =>
+        set((state) => {
+          const scene = edit.removeSlotItem(state.scene, slot);
+          if (scene === state.scene) return state;
+          return slot === "pc" ? { scene, interiorView: false } : { scene };
+        }),
       addExtra: (extra, superficie, manifest = null) =>
         change((scene) => addExtraWhereItFits(scene, extra, manifest, superficie)),
       setExtraSurface: (index, superficie, manifest = null) =>
@@ -283,7 +298,7 @@ export function createSceneStore(initialScene: Scene): SceneStoreApi {
       replaceScene: (scene) => {
         const parsed = parseScene(scene);
         if (!parsed.ok) throw new edit.SceneEditError(`cena inválida: ${parsed.error}`);
-        set({ scene: parsed.scene, selectedGroup: null });
+        set({ scene: parsed.scene, selectedGroup: null, interiorView: false });
       },
     };
   });
