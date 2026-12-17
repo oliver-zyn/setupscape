@@ -92,6 +92,41 @@ describe("store da cena", () => {
     expect(() => store.getState().setGpuFans(2)).toThrow(SceneEditError);
   });
 
+  it("as escolhas do interior vão para a cena; o que não cabe é recusado sem mudar nada", () => {
+    const store = createSceneStore(createEmptyScene());
+    const actions = store.getState();
+    actions.addSlotItem("pc");
+    actions.setCaseSize("grande");
+    actions.setGpuKind("turbina");
+    actions.setGpuMount("vertical");
+    actions.setCoolerType("water_cooler");
+    actions.setRadiatorPlace("frente");
+    actions.setPumpFace("tela");
+    actions.setRamCount(4);
+    actions.setFanCount("traseira", 0);
+    actions.setCables(true);
+    actions.setCablesColor("#ff3d3d");
+    actions.setFansRgb(false);
+    const { scene } = store.getState();
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+    expect(scene.itens).toEqual([
+      {
+        slot: "pc",
+        tamanho: "grande",
+        placa_de_video: { ventoinhas: 1, turbina: true, montagem: "vertical" },
+        interior: {
+          cooler: { tipo: "water_cooler", lugar: "frente", bomba: "tela" },
+          memoria: { pentes: 4 },
+          ventoinhas: { traseira: 0, rgb: false },
+          cabos: { cor: "#ff3d3d" },
+        },
+      },
+    ]);
+    expect(() => store.getState().setBoardSize("eatx" as never)).toThrow(SceneEditError);
+    expect(() => store.getState().setFanCount("frente", 1)).toThrow("O radiador do water cooler ocupa a frente.");
+    expect(store.getState().scene).toBe(scene);
+  });
+
   it("o formato, as polegadas e a cor do monitor vão para a cena", () => {
     const store = createSceneStore(createEmptyScene());
     const actions = store.getState();
