@@ -1,7 +1,10 @@
-import { Vector3 } from "three";
+import { Box3, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
+import { CASE_MODELS } from "@/lib/models/case-models";
+import { LIGHT_COLORS } from "@/lib/panel/colors";
+import { LIGHTING_PRESETS, lambertLuminanceBound, sceneLightingPreset } from "@/lib/scene/lighting";
 import { interiorCameraView, type InteriorSubject } from "./interior-camera";
-import { interiorFillAim } from "./interior-light";
+import { interiorFillAim, interiorFillPeakGain } from "./interior-light";
 
 /** Um gabinete médio (0,22 × 0,47 × 0,45 m) na mesa, à direita. */
 const PC: InteriorSubject = { position: [0.45, 0.76, -0.12], rotationY: 0, mirrorX: false, size: [0.22, 0.47, 0.45] };
@@ -35,6 +38,35 @@ describe('preenchimento do "Ver por dentro"', () => {
         // A luz vem quase de onde a câmera olha (menos de ~35° dela), um pouco mais de cima.
         expect(light.dot(eye), `${mirrorX} ${rotationY}`).toBeGreaterThan(Math.cos((35 * Math.PI) / 180));
         expect(light.y).toBeGreaterThan(eye.y);
+      }
+    }
+  });
+
+  it("o canto do gabinete do lado da luz recebe mais que o centro, na conta da caixa no mundo", () => {
+    const { source, target } = interiorFillAim(PC);
+    const [width, height, depth] = PC.size;
+    const box = new Box3().setFromCenterAndSize(vector(target), new Vector3(width, height, depth));
+    const nearest = box.clampPoint(vector(source), new Vector3());
+    const expected = (vector(source).distanceTo(vector(target)) / vector(source).distanceTo(nearest)) ** 2;
+    expect(interiorFillPeakGain(PC)).toBeCloseTo(expected, 6);
+    expect(interiorFillPeakGain(PC)).toBeGreaterThan(2);
+    // Giro e espelhamento não mudam as distâncias.
+    for (const mirrorX of [false, true]) {
+      for (const rotationY of [Math.PI / 2, -0.4]) {
+        expect(interiorFillPeakGain({ ...PC, mirrorX, rotationY })).toBeCloseTo(expected, 6);
+      }
+    }
+  });
+
+  it("à noite, nem a parte do gabinete mais perto do preenchimento passa do limiar do bloom, com qualquer gabinete", () => {
+    // O pior caso do modo (luz do quarto no máximo e fitas acesas); no gabinete não há decalque.
+    const colors = [...LIGHT_COLORS.map((swatch) => swatch.hex), "#ffffff", "#ffff00", "#00ff00", "#0000ff"];
+    const threshold = LIGHTING_PRESETS.night.bloom.threshold;
+    for (const [model, { width, height, depth }] of Object.entries(CASE_MODELS)) {
+      const gain = interiorFillPeakGain({ ...PC, size: [width, height, depth] });
+      for (const cor of colors) {
+        const open = sceneLightingPreset("night", { cor, intensidade: 1 }, cor, null, null, null, true);
+        expect(lambertLuminanceBound(open, gain), `${model} ${cor}`).toBeLessThan(threshold);
       }
     }
   });

@@ -777,15 +777,15 @@ export function sceneLightingPreset(
 
 /**
  * Limite de cima da luminância (HDR, linear) de uma superfície branca e fosca
- * virada para a hemisférica, a principal, o preenchimento e o recorte de uma
- * vez, mais os decalques no ponto mais forte (os do quarto, até
- * `STRIP_GLOW_STACK` das fitas, o halo do painel hexagonal e a poça da barra
- * do monitor) e o spot da barra e o preenchimento do "Ver por dentro", como
- * mais duas luzes sobre a superfície branca. Nenhuma superfície real recebe
- * tudo isso; serve para provar que a luz do quarto, as fitas, o painel, a
- * barra e o "Ver por dentro" não acendem o bloom.
+ * só sob as luzes (sem decalque): virada para a hemisférica, a principal, o
+ * preenchimento, o recorte, o spot da barra e o preenchimento do "Ver por
+ * dentro" de uma vez. O do "Ver por dentro" conta a irradiância do centro do
+ * gabinete vezes `interiorFillGain`: 1 serve para a mesa e as paredes (onde
+ * ficam os decalques), não mais perto da luz que o centro; no gabinete, a
+ * parte mais perto da luz recebe mais (o ganho dela vem da geometria, em
+ * `interior-light`).
  */
-export function lightingLuminanceBound(preset: LightingPreset): number {
+export function lambertLuminanceBound(preset: LightingPreset, interiorFillGain = 1): number {
   const lambert =
     Math.max(linearLuminance(preset.ambient.sky), linearLuminance(preset.ambient.ground)) *
       preset.ambient.intensity +
@@ -793,9 +793,22 @@ export function lightingLuminanceBound(preset: LightingPreset): number {
     linearLuminance(preset.fill.color) * preset.fill.intensity +
     linearLuminance(preset.rim.color) * preset.rim.intensity +
     linearLuminance(preset.barLight.color) * preset.barLight.intensity +
-    linearLuminance(preset.interiorFill.color) * preset.interiorFill.intensity;
+    linearLuminance(preset.interiorFill.color) * preset.interiorFill.intensity * interiorFillGain;
+  return lambert / Math.PI;
+}
+
+/**
+ * Limite de cima da luminância (HDR, linear) de uma superfície branca e fosca
+ * sob todas as luzes (`lambertLuminanceBound`, com o preenchimento do "Ver
+ * por dentro" como na mesa) e os decalques no ponto mais forte (os do
+ * quarto, até `STRIP_GLOW_STACK` das fitas, o halo do painel hexagonal e a
+ * poça da barra do monitor). Nenhuma superfície real recebe tudo isso; serve
+ * para provar que a luz do quarto, as fitas, o painel, a barra e o "Ver por
+ * dentro" não acendem o bloom.
+ */
+export function lightingLuminanceBound(preset: LightingPreset): number {
   return (
-    lambert / Math.PI +
+    lambertLuminanceBound(preset) +
     linearLuminance(preset.roomGlow.color) * preset.roomGlow.intensity +
     linearLuminance(preset.stripGlow.color) * preset.stripGlow.intensity * STRIP_GLOW_STACK +
     linearLuminance(preset.hexGlow.color) * preset.hexGlow.intensity +
