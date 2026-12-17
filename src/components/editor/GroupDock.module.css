@@ -69,6 +69,7 @@
 
 @media (width < 720px) {
   .dock {
+    container-type: inline-size;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 0;
@@ -97,6 +98,22 @@
   .group[aria-expanded="true"]::after {
     right: 30%;
     left: 30%;
+  }
+}
+
+/*
+ * Os nomes precisam de ~21,5rem (7 × "Decoração"). Abaixo de 22rem por
+ * dentro da doca (menos de 360 px de tela, ou a fonte do navegador maior,
+ * porque o limite é em rem), só os ícones; o nome fica para o leitor de tela.
+ */
+@container (width < 22rem) {
+  .group span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
