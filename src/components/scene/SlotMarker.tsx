@@ -1,12 +1,12 @@
 "use client";
 
-import type { ThreeEvent } from "@react-three/fiber";
+import { useThree, type ThreeEvent } from "@react-three/fiber";
 import type {
   AnchorSurface,
   MarkerPlacement,
   Vec3,
 } from "@/lib/scene/anchors";
-import { DRAG_THRESHOLD_PX } from "./camera-input";
+import { clickEndsGesture } from "./camera-input";
 import { MARKER_ACCENT } from "./markers";
 
 const IDLE_COLOR = "#ffffff";
@@ -39,11 +39,12 @@ export function SlotMarker({
   onSelect,
 }: SlotMarkerProps) {
   const dot = DOT_POSE[placement.surface];
+  const get = useThree((state) => state.get);
 
   function handleClick(event: ThreeEvent<MouseEvent>) {
     event.stopPropagation();
     // Um arrasto girou a câmera: não é clique no disco.
-    if (event.delta > DRAG_THRESHOLD_PX) return;
+    if (clickEndsGesture(get().gl.domElement, event.delta)) return;
     onSelect();
   }
 

@@ -259,6 +259,14 @@ test.describe("a câmera livre no editor", () => {
 
     // A tela do monitor, acima do pé: arrastar a partir dela só gira.
     const screen = { x: monitorAt.x, y: monitorAt.y - 100 };
+    // Mesmo indo e voltando para perto de onde desceu: a câmera girou, não é clique.
+    await page.mouse.move(screen.x, screen.y);
+    await page.mouse.down();
+    await page.mouse.move(screen.x + 120, screen.y, { steps: 10 });
+    await page.mouse.move(screen.x + 1, screen.y, { steps: 10 });
+    await page.mouse.up();
+    await settledPose(page);
+    await expect(dockButton(page, "Monitor")).toHaveAttribute("aria-expanded", "false");
     await mouseDrag(page, screen, 120, 0);
     await expect(dockButton(page, "Monitor")).toHaveAttribute("aria-expanded", "false");
     expect(poseGap(await settledPose(page), start)).toBeGreaterThan(0.05);

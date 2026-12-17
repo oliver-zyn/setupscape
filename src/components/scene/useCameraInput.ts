@@ -2,7 +2,15 @@
 
 import { useThree } from "@react-three/fiber";
 import { useEffect, type RefObject } from "react";
-import { cameraKeyMove, DRAG_THRESHOLD_PX, dragTurn, pinchZoom, wheelZoom, type CameraTurn } from "./camera-input";
+import {
+  cameraKeyMove,
+  DRAG_THRESHOLD_PX,
+  dragTurn,
+  markGestureMove,
+  pinchZoom,
+  wheelZoom,
+  type CameraTurn,
+} from "./camera-input";
 
 /** Um ponto da janela, em px (`clientX`, `clientY`). */
 export interface ClientPoint {
@@ -19,7 +27,8 @@ export interface CameraInputHandlers {
 
 /**
  * A mão da pessoa no canvas: arrastar com o botão esquerdo ou um dedo gira
- * (só depois de `DRAG_THRESHOLD_PX`: um clique continua clique), a roda
+ * (só depois de `DRAG_THRESHOLD_PX`: um clique continua clique; o gesto
+ * que mexeu na câmera não termina em clique, `clickEndsGesture`), a roda
  * (também sobre os marcadores) e a pinça aproximam para onde apontam, e as
  * setas e `+`/`-` fazem o mesmo com o palco em foco (o `tabIndex` fica na
  * caixa do canvas). Gestos na interface por cima (cartão, folha, doca,
@@ -59,6 +68,8 @@ export function useCameraInput(handlers: RefObject<CameraInputHandlers>): void {
       if (event.pointerType === "mouse" && event.button !== 0) return;
       canvas.setPointerCapture(event.pointerId);
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      // O primeiro toque de um gesto: o clique no fim dele volta a valer.
+      if (pointers.size === 1) markGestureMove(canvas, false);
       restart();
     }
 
@@ -72,12 +83,14 @@ export function useCameraInput(handlers: RefObject<CameraInputHandlers>): void {
           handlers.current.turn(dragTurn(now.x - last.x, now.y - last.y));
         } else if (pressed && Math.hypot(now.x - pressed.x, now.y - pressed.y) > DRAG_THRESHOLD_PX) {
           dragging = true;
+          markGestureMove(canvas, true);
           handlers.current.turn(dragTurn(now.x - pressed.x, now.y - pressed.y));
         }
         return;
       }
       const fingers = twoFingers();
       if (!pinch || !fingers) return;
+      markGestureMove(canvas, true);
       handlers.current.zoom(pinchZoom(pinch.spread, fingers.spread), pinch.at);
       pinch = { spread: fingers.spread, at: pinch.at };
     }

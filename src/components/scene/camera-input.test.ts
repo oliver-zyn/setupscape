@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { cameraKeyMove, DRAG_RADIANS, dragTurn, KEY_STEP, pinchZoom, wheelZoom } from "./camera-input";
+import {
+  cameraKeyMove,
+  clickEndsGesture,
+  DRAG_RADIANS,
+  DRAG_THRESHOLD_PX,
+  dragTurn,
+  KEY_STEP,
+  markGestureMove,
+  pinchZoom,
+  wheelZoom,
+} from "./camera-input";
 
 describe("arrastar", () => {
   it("para a direita, a cena vai junto (o azimute da câmera diminui); para baixo, a câmera sobe", () => {
@@ -50,5 +60,27 @@ describe("roda e pinça", () => {
     expect(pinchZoom(100, 200)).toBe(0.5);
     expect(pinchZoom(200, 100)).toBe(2);
     expect(pinchZoom(100, 0)).toBe(1);
+    // Os dois dedos no mesmo ponto no começo: nenhum salto até o zoom máximo.
+    expect(pinchZoom(0, 50)).toBe(1);
+  });
+});
+
+describe("clique ou gesto", () => {
+  it("o clique sem mexer na câmera escolhe; o que passa do limite, não", () => {
+    const canvas = {};
+    markGestureMove(canvas, false);
+    expect(clickEndsGesture(canvas, 0)).toBe(false);
+    expect(clickEndsGesture(canvas, DRAG_THRESHOLD_PX)).toBe(false);
+    expect(clickEndsGesture(canvas, DRAG_THRESHOLD_PX + 1)).toBe(true);
+  });
+
+  it("o gesto que girou a câmera e voltou para perto do começo não termina em clique, até o próximo gesto", () => {
+    const canvas = {};
+    const other = {};
+    markGestureMove(canvas, true);
+    expect(clickEndsGesture(canvas, 1)).toBe(true);
+    expect(clickEndsGesture(other, 1)).toBe(false);
+    markGestureMove(canvas, false);
+    expect(clickEndsGesture(canvas, 1)).toBe(false);
   });
 });
