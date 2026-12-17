@@ -8,6 +8,7 @@ import {
   pieceCard,
   pieceName,
   saveSetup,
+  scenePanel,
   sceneRegion,
   setupPanel,
   waitForSceneDrawn,
@@ -103,7 +104,7 @@ test.describe("Ver por dentro", () => {
     await viewer.close();
   });
 
-  test("trocar de vista sai do interior", async ({ page, isMobile }) => {
+  test("V sai do interior para a mesma vista; escolher outra vista também sai", async ({ page, isMobile }) => {
     test.skip(isMobile, "o celular tem o caso próprio abaixo");
     test.setTimeout(150_000);
     await page.goto("/");
@@ -115,6 +116,13 @@ test.describe("Ver por dentro", () => {
     await page.keyboard.press("v");
     await expect(exitButton(page)).toHaveCount(0);
     await expect(page.getByRole("img", { name: /^Cena 3D: V troca a vista/ })).toBeVisible();
+    const views = scenePanel(page).getByRole("group", { name: "Vista", exact: true });
+    await expect(views.getByRole("radio", { name: "3/4 (três quartos)", exact: true })).toBeChecked();
+
+    await openButton(page).click();
+    await expect(exitButton(page)).toBeVisible();
+    await views.getByRole("radio", { name: "Frente", exact: true }).check();
+    await expect(exitButton(page)).toHaveCount(0);
   });
 
   test("no celular, entra pela gaveta, o botão de sair cabe na tela e a troca de cooler funciona", async ({

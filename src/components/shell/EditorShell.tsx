@@ -245,7 +245,13 @@ export function EditorShell({
   }
 
   /** O que os atalhos `V` e `L` acabaram de trocar, para o leitor de tela. */
-  const announcement = useShellShortcuts({ onTogglePanels: toggle, view, onViewChange: setView });
+  const announcement = useShellShortcuts({
+    onTogglePanels: toggle,
+    view,
+    onViewChange: setView,
+    interiorOpen,
+    onExitInterior: () => setInteriorView(false),
+  });
 
   const noticeStyle = { "--notice-height": `${sizes.notice}px` } as CSSProperties;
 

@@ -14,6 +14,9 @@ interface ShellShortcutsOptions {
   /** A vista da câmera, que mora na casca. */
   view: CameraViewId;
   onViewChange: (view: CameraViewId) => void;
+  /** Com o "Ver por dentro" aberto, `V` só fecha ele e volta à vista de antes (`onExitInterior`). */
+  interiorOpen?: boolean;
+  onExitInterior?: () => void;
 }
 
 /**
@@ -27,10 +30,17 @@ export function useShellShortcuts({
   onTogglePanels,
   view,
   onViewChange,
+  interiorOpen = false,
+  onExitInterior,
 }: ShellShortcutsOptions): string {
   const [announcement, setAnnouncement] = useState("");
 
   function runSceneShortcut(shortcut: SceneShortcut) {
+    if (shortcut === "vista" && interiorOpen && onExitInterior) {
+      onExitInterior();
+      setAnnouncement(`Vista: ${CAMERA_VIEWS[view].spokenHint ?? CAMERA_VIEWS[view].label}`);
+      return;
+    }
     if (shortcut === "vista") {
       const next = nextOption(CAMERA_VIEW_IDS, view);
       onViewChange(next);
