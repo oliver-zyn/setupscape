@@ -14,6 +14,9 @@ import {
 export const LIGHTING_STORAGE_KEY = "setupscape:luz-da-cena";
 /** Chave da qualidade da cena no `localStorage`, como a luz. */
 export const QUALITY_STORAGE_KEY = "setupscape:qualidade-da-cena";
+/** Chave da dica da câmera livre no `localStorage`: com qualquer valor, a pessoa já mexeu na câmera. */
+export const CAMERA_HINT_STORAGE_KEY = "setupscape:dica-da-camera";
+const CAMERA_HINT_SEEN = "vista";
 
 type ReadableStorage = Pick<Storage, "getItem">;
 type WritableStorage = Pick<Storage, "setItem">;
@@ -69,6 +72,15 @@ export function writeQualityPreference(
   writePreference(storage, QUALITY_STORAGE_KEY, preference);
 }
 
+/** A pessoa já mexeu na câmera neste navegador (a dica não aparece mais); armazenamento bloqueado conta como não. */
+export function readCameraHintSeen(storage: ReadableStorage | undefined): boolean {
+  try {
+    return (storage?.getItem(CAMERA_HINT_STORAGE_KEY) ?? null) !== null;
+  } catch {
+    return false;
+  }
+}
+
 function browserStorage(): Storage | undefined {
   try {
     return typeof window === "undefined" ? undefined : window.localStorage;
@@ -89,14 +101,18 @@ export interface ViewState {
    */
   effectsFailed: boolean;
   markEffectsFailed: () => void;
+  /** A pessoa já mexeu na câmera: a dica "Arraste para girar" não aparece mais (guardado). */
+  cameraHintSeen: boolean;
+  markCameraHintSeen: () => void;
 }
 
 /**
  * Preferências de visualização da cena que não vão para o JSON: a luz de dia
- * ou de noite e a qualidade, as mesmas no editor e no link público.
+ * ou de noite e a qualidade, as mesmas no editor e no link público, e se a
+ * dica da câmera já foi vista.
  */
 export function createViewStore(storage: () => Storage | undefined = browserStorage) {
-  return create<ViewState>()((set) => ({
+  return create<ViewState>()((set, get) => ({
     lighting: readLightingPreference(storage()),
     setLighting: (mode) => {
       set({ lighting: mode });
@@ -109,6 +125,12 @@ export function createViewStore(storage: () => Storage | undefined = browserStor
     },
     effectsFailed: false,
     markEffectsFailed: () => set({ effectsFailed: true }),
+    cameraHintSeen: readCameraHintSeen(storage()),
+    markCameraHintSeen: () => {
+      if (get().cameraHintSeen) return;
+      set({ cameraHintSeen: true });
+      writePreference(storage(), CAMERA_HINT_STORAGE_KEY, CAMERA_HINT_SEEN);
+    },
   }));
 }
 

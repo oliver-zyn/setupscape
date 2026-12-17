@@ -1,0 +1,24 @@
+/*
+ * A dica da câmera: uma pílula de vidro pequena, com o texto de apoio. Entra
+ * devagar e não pega o ponteiro (o arrasto que começa nela gira a cena).
+ */
+.hint {
+  margin: 0;
+  padding: var(--space-xs) var(--space-m);
+  border-radius: var(--radius-pill);
+  background: var(--color-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-float);
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: hint-in var(--dur-base) var(--ease-out);
+}
+
+@keyframes hint-in {
+  from {
+    opacity: 0;
+  }
+}

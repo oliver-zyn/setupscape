@@ -34,6 +34,15 @@ export function useLightingPreference(): LightingMode {
   return useBrowserValue((state) => state.lighting, DEFAULT_LIGHTING_MODE);
 }
 
+/**
+ * A dica da câmera ("Arraste para girar") ainda aparece: a pessoa nunca
+ * mexeu na câmera neste navegador. No servidor e na hidratação, não (sem
+ * piscar para quem já viu).
+ */
+export function useCameraHintShown(): boolean {
+  return !useBrowserValue((state) => state.cameraHintSeen, true);
+}
+
 export interface QualityChoice {
   /** O que a pessoa escolheu. */
   preference: QualityPreference;

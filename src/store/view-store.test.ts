@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  CAMERA_HINT_STORAGE_KEY,
   createViewStore,
   LIGHTING_STORAGE_KEY,
   QUALITY_STORAGE_KEY,
+  readCameraHintSeen,
   readLightingPreference,
   readQualityPreference,
   writeLightingPreference,
@@ -304,5 +306,45 @@ describe("store da qualidade da cena", () => {
     expect(store.getState().quality).toBe("auto");
     expect(() => store.getState().setQuality("low")).not.toThrow();
     expect(store.getState().quality).toBe("low");
+  });
+});
+
+describe("dica da câmera livre", () => {
+  it("aparece até a pessoa mexer na câmera, e depois não volta neste navegador", () => {
+    const storage = memoryStorage();
+    const store = createViewStore(() => storage as unknown as Storage);
+    expect(store.getState().cameraHintSeen).toBe(false);
+    store.getState().markCameraHintSeen();
+    expect(store.getState().cameraHintSeen).toBe(true);
+    expect(storage.data.has("setupscape:dica-da-camera")).toBe(true);
+    expect(createViewStore(() => storage as unknown as Storage).getState().cameraHintSeen).toBe(true);
+  });
+
+  it("grava uma vez só, na chave própria, sem mexer na luz nem na qualidade", () => {
+    const storage = memoryStorage({ [LIGHTING_STORAGE_KEY]: "night", [QUALITY_STORAGE_KEY]: "low" });
+    const setItem = vi.spyOn(storage, "setItem");
+    const store = createViewStore(() => storage as unknown as Storage);
+    store.getState().markCameraHintSeen();
+    store.getState().markCameraHintSeen();
+    expect(setItem).toHaveBeenCalledTimes(1);
+    expect(setItem).toHaveBeenCalledWith(CAMERA_HINT_STORAGE_KEY, expect.any(String));
+    expect(storage.data.get(LIGHTING_STORAGE_KEY)).toBe("night");
+    expect(storage.data.get(QUALITY_STORAGE_KEY)).toBe("low");
+  });
+
+  it("sem armazenamento ou com ele bloqueado, a dica aparece e sumir dela não lança", () => {
+    const blocked = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    expect(readCameraHintSeen(undefined)).toBe(false);
+    expect(readCameraHintSeen(blocked)).toBe(false);
+    const store = createViewStore(() => blocked as unknown as Storage);
+    expect(() => store.getState().markCameraHintSeen()).not.toThrow();
+    expect(store.getState().cameraHintSeen).toBe(true);
   });
 });
