@@ -13,8 +13,9 @@ const BASE_URL = `http://localhost:${PORT}`;
 export default defineConfig({
   testDir: "e2e",
   globalSetup: "./e2e/global-setup.ts",
-  // O WebGL roda no processador (SwiftShader): poucos navegadores ao mesmo tempo.
-  workers: process.env.CI ? 1 : 2,
+  // O WebGL roda no processador (SwiftShader): a CPU é o limite. Numa máquina de
+  // 8 núcleos (16 lógicos), 4 navegadores é o ponto bom; 6 já é mais lento que 4.
+  workers: process.env.CI ? 1 : 4,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
