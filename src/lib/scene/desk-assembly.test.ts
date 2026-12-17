@@ -8,6 +8,7 @@ import {
   assembleScene,
   MONITOR_GAP,
   PC_MONITOR_GAP,
+  SECOND_MONITOR_TURN,
   sizeOf,
   type AssembledItem,
   type AssembledScene,
@@ -23,6 +24,15 @@ import {
   type DeskModelId,
   type TopRect,
 } from "./desks";
+import {
+  axisSolid,
+  monitorSolids,
+  panelSolid,
+  solidCorners,
+  solidsCross,
+  standSolid,
+  type Solid,
+} from "@/test/monitor-solids";
 import { createEmptyScene, type Scene, type SceneItem } from "./schema";
 
 const EPS = 1e-9;
@@ -139,15 +149,49 @@ function boxesCross(a: Box3D, b: Box3D): boolean {
   );
 }
 
-/** As caixas da cena (as dos marcadores: giradas, a cadeira em duas) que se atravessam. */
+/**
+ * As partes de cada peça para os cruzamentos: as caixas dos marcadores
+ * (giradas, a cadeira em duas); o monitor girado (o segundo, virado para a
+ * cadeira), em painel, base e pescoço girados com ele, porque a caixa
+ * alinhada aos eixos dele cobre ar vazio.
+ */
+function solidsOf(item: AssembledItem): Solid[] {
+  if (item.slot === "monitor" && item.rotationY !== 0) return monitorSolids(item);
+  return itemBoxes(item).map((box) => axisSolid(item.key, box.min, box.max));
+}
+
+/** As peças da cena que se atravessam. */
 function collisionsOf(items: readonly AssembledItem[]): string[] {
-  const boxes = items.map((item) => ({ key: item.key, boxes: itemBoxes(item) }));
-  return boxes.flatMap((a, index) =>
-    boxes
+  const solids = items.map((item) => ({ key: item.key, solids: solidsOf(item) }));
+  return solids.flatMap((a, index) =>
+    solids
       .slice(index + 1)
-      .filter((b) => a.boxes.some((boxA) => b.boxes.some((boxB) => boxesCross(boxA, boxB))))
+      .filter((b) => a.solids.some((solidA) => b.solids.some((solidB) => solidsCross(solidA, solidB))))
       .map((b) => `${a.key} atravessa ${b.key}`),
   );
+}
+
+/** Plano da parede da direita (o quarto acaba ali). */
+const RIGHT_WALL_X = ROOM.leftWallX + ROOM.width;
+
+/** Os cantos de uma parte do monitor no plano do tampo; sem a parte (caixa genérica), nenhum. */
+function cornersOf(solid: Solid | null): [number, number][] {
+  return solid ? solidCorners(solid) : [];
+}
+
+/** Com dois monitores, cada um: a base do pé no tampo e o painel entre as paredes, à frente da de trás. */
+function pairMonitorProblems(item: AssembledItem, top: TopRect): string[] {
+  const problems: string[] = [];
+  const stand = cornersOf(standSolid(item));
+  const panel = cornersOf(panelSolid(item));
+  if (stand.length === 0 || panel.length === 0) return [`${item.key} sem o modelo da família`];
+  if (stand.some(([x, z]) => x < top.minX - EPS || x > top.maxX + EPS || z < top.minZ - EPS || z > top.maxZ + EPS)) {
+    problems.push(`${item.key}: o pé sai do tampo`);
+  }
+  if (panel.some(([x, z]) => x < ROOM.leftWallX - EPS || x > RIGHT_WALL_X + EPS || z < ROOM.backWallZ - EPS)) {
+    problems.push(`${item.key}: a tela passa da parede`);
+  }
+  return problems;
 }
 
 /** Tudo o que está errado numa cena montada sobre a mesa `id`. */
@@ -176,6 +220,8 @@ function problemsOf(id: DeskModelId, assembled: AssembledScene): string[] {
     }
     if (item.slot === "extra") {
       if (!inside(area, arm ?? top)) problems.push(`${item.key} fora do ${arm ? "braço" : "tampo"}`);
+    } else if (item.slot === "monitor" && monitors.length > 1) {
+      problems.push(...pairMonitorProblems(item, top));
     } else if (item.slot === "monitor" && monitorSpan > top.maxX - top.minX) {
       const [x] = item.position;
       if (x < top.minX || x > top.maxX) problems.push(`${item.key}: o pé sai do tampo`);
@@ -319,36 +365,40 @@ describe("assembleScene: encaixes da mesa escolhida", () => {
 });
 
 describe("assembleScene: monitores em cada mesa", () => {
-  it.each(DESK_MODEL_IDS)("%s: dois ultrawide são mais largos que o tampo: centrados nele, pés no tampo", (id) => {
-    const top = mainTopRect(DESK_LAYOUTS[id]);
-    const assembled = assemble(id, ...monitorItem("ultrawide", 2), pcItem);
-    const [left, right] = [drawn(assembled, "monitor-0"), drawn(assembled, "monitor-1")];
-    const width = sizeOf(left.body)[0];
-    expect(2 * width + MONITOR_GAP).toBeGreaterThan(top.maxX - top.minX);
-    expect((left.position[0] + right.position[0]) / 2).toBeCloseTo((top.minX + top.maxX) / 2, 9);
-    for (const monitor of [left, right]) {
-      expect(monitor.position[0]).toBeGreaterThan(top.minX);
-      expect(monitor.position[0]).toBeLessThan(top.maxX);
-    }
-    expect(drawn(assembled, "pc").position).toEqual(DESK_ANCHORS[id].pcFloor.position);
-  });
+  it.each(DESK_MODEL_IDS)(
+    "%s: dois ultrawide são mais largos que o tampo: o par anda para a esquerda só até o pé do segundo encostar na borda direita",
+    (id) => {
+      const top = mainTopRect(DESK_LAYOUTS[id]);
+      const assembled = assemble(id, ...monitorItem("ultrawide", 2), pcItem);
+      const [left, right] = [drawn(assembled, "monitor-0"), drawn(assembled, "monitor-1")];
+      const width = sizeOf(left.body)[0];
+      expect(2 * width + MONITOR_GAP).toBeGreaterThan(top.maxX - top.minX);
+      expect(left.position[0]).toBeLessThan(DESK_ANCHORS[id].monitor.position[0] - 0.1);
+      expect(Math.max(...cornersOf(standSolid(right)).map(([x]) => x))).toBeCloseTo(top.maxX, 9);
+      expect(problemsOf(id, assembled)).toEqual([]);
+      expect(drawn(assembled, "pc").position).toEqual(DESK_ANCHORS[id].pcFloor.position);
+    },
+  );
 
   it("na L, um monitor fica no socket_monitor, 0,10 m à direita, em frente à cadeira", () => {
     const assembled = assemble("desk_l", ...monitorItem('27"', 1));
     expect(drawn(assembled, "monitor-0").position).toEqual([0.1, 0.75, -0.12]);
   });
 
-  it("na L, dois 32\" passariam da borda direita: o par anda para a esquerda até caber", () => {
+  it("na L, dois 32\" passariam da borda direita: o par anda para a esquerda até o pé do segundo caber", () => {
     const assembled = assemble("desk_l", ...monitorItem('32"', 2));
     const right = drawn(assembled, "monitor-1");
-    expect(footprint(right).maxX).toBeCloseTo(0.8, 9);
+    expect(Math.max(...cornersOf(standSolid(right)).map(([x]) => x))).toBeCloseTo(0.8, 9);
     expect(drawn(assembled, "monitor-0").position[0]).toBeLessThan(0.1);
   });
 
-  it("dois 27\" na 160 ficam centrados no socket_monitor e o gabinete cai para o chão", () => {
+  it("dois 27\" na 160: o principal fica no socket_monitor, o segundo girado à direita, e o gabinete cai para o chão", () => {
     const assembled = assemble("desk_160", ...monitorItem('27"', 2), pcItem);
-    expect(drawn(assembled, "monitor-0").position[0]).toBeCloseTo(-0.3175, 9);
-    expect(drawn(assembled, "monitor-1").position[0]).toBeCloseTo(0.3175, 9);
+    const [main, second] = [drawn(assembled, "monitor-0"), drawn(assembled, "monitor-1")];
+    expect(main.position).toEqual(DESK_ANCHORS.desk_160.monitor.position.map((value, axis) => (axis === 1 ? DESK_TOP_Y : value)));
+    expect(main.rotationY).toBe(0);
+    expect(second.rotationY).toBe(-SECOND_MONITOR_TURN);
+    expect(second.position[0]).toBeGreaterThan(main.position[0] + sizeOf(main.body)[0] / 2);
     expect(drawn(assembled, "pc").position).toEqual(DESK_ANCHORS.desk_160.pcFloor.position);
   });
 
@@ -359,16 +409,22 @@ describe("assembleScene: monitores em cada mesa", () => {
 });
 
 describe("assembleScene: extra da mesa em cada mesa", () => {
-  it.each(["desk_120", "desk_140", "desk_160"] as const)(
-    "%s: a luminária vai para a frente com dois 27\" e fica no socket_extra com um",
-    (id) => {
+  it.each([
+    ["desk_120", "extraFront"],
+    ["desk_140", "desk"],
+    ["desk_160", "desk"],
+  ] as const)(
+    "%s: com dois 27\", a luminária fica em %s (o par cresce para a direita do principal); com um, no socket_extra",
+    (id, place) => {
       const anchors = DESK_ANCHORS[id];
       expect(drawn(assemble(id, ...monitorItem('27"', 1), LAMP.item), "extra-luminaria-1").position).toEqual(
         anchors.extras.desk.position,
       );
-      expect(drawn(assemble(id, ...monitorItem('27"', 2), LAMP.item), "extra-luminaria-1").position).toEqual(
-        anchors.extraFront.position,
+      const pair = assemble(id, ...monitorItem('27"', 2), LAMP.item);
+      expect(drawn(pair, "extra-luminaria-1").position).toEqual(
+        place === "desk" ? anchors.extras.desk.position : anchors.extraFront.position,
       );
+      expect(problemsOf(id, pair)).toEqual([]);
     },
   );
 
@@ -514,11 +570,13 @@ describe("footprint com giro", () => {
     expect(area.maxX - area.minX).toBeCloseTo((width + depth) * Math.SQRT1_2, 9);
   });
 
-  it("hoje, tudo o que fica no tampo está sem giro", () => {
-    const { itens } = COMBINATIONS[0] ?? { itens: [] };
+  it("no tampo, só o segundo monitor gira (para a cadeira)", () => {
+    const pairs = COMBINATIONS.filter(({ label }) => label.startsWith("2×")).slice(0, 20);
     for (const id of DESK_MODEL_IDS) {
-      for (const item of assemble(id, ...itens).items.filter((entry) => entry.position[1] >= DESK_TOP_Y)) {
-        expect(item.rotationY, `${id} ${item.key}`).toBe(0);
+      for (const { itens } of pairs) {
+        for (const item of assemble(id, ...itens).items.filter((entry) => entry.position[1] >= DESK_TOP_Y)) {
+          expect(item.rotationY, `${id} ${item.key}`).toBe(item.key === "monitor-1" ? -SECOND_MONITOR_TURN : 0);
+        }
       }
     }
   });
@@ -559,13 +617,18 @@ describe("assembleScene: o que os marcadores recebem", () => {
   it("na L, o marcador do monitor fica no centro do par puxado para dentro do tampo", () => {
     for (const size of MONITOR_SIZES) {
       const assembled = assemble("desk_l", ...monitorItem(size, 2));
-      const [left, right] = [drawn(assembled, "monitor-0"), drawn(assembled, "monitor-1")];
-      const center = (left.position[0] + right.position[0]) / 2;
+      // O centro do par: o meio entre a borda de fora de cada tela (a do segundo, girado, na quina da frente).
+      const xs = ["monitor-0", "monitor-1"].flatMap((key) => cornersOf(panelSolid(drawn(assembled, key))).map(([x]) => x));
+      const center = (Math.min(...xs) + Math.max(...xs)) / 2;
       expect(assembled.slotAnchors.monitor.position[0], size).toBeCloseTo(center, 9);
       expect(assembled.slotAnchors.monitor.position[2]).toBe(DESK_ANCHORS.desk_l.monitor.position[2]);
     }
-    const pulled = assemble("desk_l", ...monitorItem('32"', 2)).slotAnchors.monitor;
-    expect(pulled.position[0]).toBeLessThan(DESK_ANCHORS.desk_l.monitor.position[0] - 0.04);
+    // O par de 32" foi puxado para a esquerda: o principal sai do encaixe e o marcador vai junto.
+    const pulled = assemble("desk_l", ...monitorItem('32"', 2));
+    const [mainX] = drawn(pulled, "monitor-0").position;
+    expect(mainX).toBeLessThan(DESK_ANCHORS.desk_l.monitor.position[0] - 0.04);
+    expect(pulled.slotAnchors.monitor.position[0]).toBeGreaterThan(mainX);
+    expect(pulled.slotAnchors.monitor.position[0]).toBeLessThan(drawn(pulled, "monitor-1").position[0]);
   });
 
   it.each(DESK_MODEL_IDS)("%s: sem monitor ou com um que cabe no encaixe, o marcador é o socket_monitor", (id) => {

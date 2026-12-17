@@ -194,7 +194,7 @@ describe("prateleira: lugar na parede, em todas as mesas", () => {
     ["dois 32\"", [monitor("m32"), monitor("m32")]],
     ["ultrawide curvo", [monitor("m34c")]],
     ["ultrawide curvo no braço", [monitor("m34c", "paisagem", "braco")]],
-  ] as const)("%s: sem lado livre, a prateleira sobe e o painel fica inteiro acima dos monitores", (_name, itens) => {
+  ] as const)("%s: o painel cabe; sem lado livre, a prateleira sobe para ele passar por cima dos monitores", (_name, itens) => {
     const heights = DESK_MODEL_IDS.map((desk) => {
       const { layout } = layoutOf(sceneWith([...itens], desk));
       expect(layout.panel, desk).not.toBeNull();

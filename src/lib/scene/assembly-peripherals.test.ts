@@ -25,6 +25,7 @@ import {
   mainTopRect,
   type TopRect,
 } from "./desks";
+import { crossingsOf } from "@/test/monitor-solids";
 import { createEmptyScene, parseScene, type Scene, type SceneItem } from "./schema";
 
 const EPS = 1e-6;
@@ -88,7 +89,15 @@ function box(item: AssembledItem) {
   return { minX, maxX, minZ, maxZ, minY: y, maxY: y + sizeOf(item.body)[1] };
 }
 
+/**
+ * As duas peças se atravessam. Com o segundo monitor girado para a cadeira,
+ * pelas partes dele (painel, base e pescoço) giradas: a caixa alinhada aos
+ * eixos cobre ar vazio na quina de dentro.
+ */
 function intersects3d(a: AssembledItem, b: AssembledItem): boolean {
+  if (a.rotationY !== 0 || b.rotationY !== 0) {
+    return crossingsOf(a, b).length > 0;
+  }
   const p = box(a);
   const q = box(b);
   return overlaps(p, q) && p.minY < q.maxY - EPS && q.minY < p.maxY - EPS;

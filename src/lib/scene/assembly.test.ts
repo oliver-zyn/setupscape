@@ -27,6 +27,7 @@ import {
   MONITOR_ARM_KEY,
   MONITOR_GAP,
   PC_MONITOR_GAP,
+  SECOND_MONITOR_TURN,
   sizeOf,
   type AssembledItem,
   type AssembledScene,
@@ -38,6 +39,7 @@ import { PC_LEG_GAP } from "./assembly-pc";
 import { DESK_LAYOUTS, DESK_MODEL_IDS, DESK_TOP_Y, type DeskModelId } from "./desks";
 import { itemBox as itemBoxOf } from "./framing-subject";
 import { createEmptyScene, type Scene, type SceneItem } from "./schema";
+import { solidCorners, standSolid } from "@/test/monitor-solids";
 
 function loadRealManifest(): ModelManifest {
   const file = path.join(process.cwd(), "public", "models", "manifest.json");
@@ -112,6 +114,23 @@ const M24: MonitorItem = { slot: "monitor", formato: "plano", tamanho: 24, orien
 const M27: MonitorItem = { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" };
 const M32: MonitorItem = { slot: "monitor", formato: "plano", tamanho: 32, orientacao: "paisagem" };
 const M34: MonitorItem = { slot: "monitor", formato: "ultrawide_plano", tamanho: 34, orientacao: "paisagem" };
+/**
+ * A quina da frente de dentro do segundo monitor (x, z): o canto do painel
+ * em torno do qual ele gira, a partir da origem dele e da frente da tela na
+ * borda (`front`), sem o modelo (vale também para a caixa).
+ */
+function innerCornerOf({ position: [x, , z] }: AssembledItem, width: number, front: number): [number, number] {
+  const [cos, sin] = [Math.cos(SECOND_MONITOR_TURN), Math.sin(SECOND_MONITOR_TURN)];
+  return [x - (width / 2) * cos - front * sin, z - (width / 2) * sin + front * cos];
+}
+
+/** O ponto mais à direita da base do pé do monitor (girada com ele). */
+function standRight(item: AssembledItem): number {
+  const stand = standSolid(item);
+  if (!stand) throw new Error("monitor sem o modelo da família");
+  return Math.max(...solidCorners(stand).map(([x]) => x));
+}
+
 /** Um monitor, ou dois iguais lado a lado. */
 const monitor = (item: MonitorItem, quantidade: 1 | 2 = 1): SceneItem[] =>
   Array.from({ length: quantidade }, () => ({ ...item }));
@@ -481,18 +500,23 @@ describe("assembleScene: monitor", () => {
     expect(assembled.items).toHaveLength(1);
   });
 
-  it("põe dois monitores lado a lado, centrados no encaixe, com folga pequena", () => {
-    const assembled = assemble({ ...sceneWith(...monitor(M32, 2)), mesa: { modelo: "desk_160", cor: "#f1f1f1" } });
-    const left = itemByKey(assembled, "monitor-0");
-    const right = itemByKey(assembled, "monitor-1");
-    const width = 0.615 * 1.19;
-    expect(sizeOf(left.body)[0]).toBeCloseTo(width, 6);
+  it("põe o principal no encaixe e o segundo à direita, girado para a cadeira, com folga pequena na quina de dentro", () => {
     const [x, y, z] = DESK_ANCHORS.desk_160.monitor.position;
-    expectPosition(left.position, [x - (width + MONITOR_GAP) / 2, y, z]);
-    expectPosition(right.position, [x + (width + MONITOR_GAP) / 2, y, z]);
-    const gap = right.position[0] - width / 2 - (left.position[0] + width / 2);
-    expect(gap).toBeCloseTo(MONITOR_GAP, 6);
-    expect(gap).toBeLessThanOrEqual(0.05);
+    const pair = assemble({ ...sceneWith(...monitor(M27, 2)), mesa: { modelo: "desk_160", cor: "#f1f1f1" } });
+    const main = itemByKey(pair, "monitor-0");
+    const second = itemByKey(pair, "monitor-1");
+    expectPosition(main.position, [x, y, z]);
+    expect([main.rotationY, second.rotationY]).toEqual([0, -SECOND_MONITOR_TURN]);
+    const [innerX, innerZ] = innerCornerOf(second, 0.615, 0.017);
+    expect(innerX - (x + 0.615 / 2)).toBeCloseTo(MONITOR_GAP, 6);
+    expect(innerZ).toBeCloseTo(z + 0.017, 6);
+    expect(MONITOR_GAP).toBeLessThanOrEqual(0.05);
+    // Dois 32" (escala 1,19): o pé do segundo sairia do tampo; o par anda para a esquerda só até ele caber.
+    const wide = assemble({ ...sceneWith(...monitor(M32, 2)), mesa: { modelo: "desk_160", cor: "#f1f1f1" } });
+    const width = 0.615 * 1.19;
+    expect(sizeOf(itemByKey(wide, "monitor-0").body)[0]).toBeCloseTo(width, 6);
+    expect(itemByKey(wide, "monitor-0").position[0]).toBeLessThan(x);
+    expect(standRight(itemByKey(wide, "monitor-1"))).toBeCloseTo(DESK_ANCHORS.desk_160.top.maxX, 6);
   });
 
   it("informa o topo do monitor para o rótulo", () => {
@@ -739,15 +763,21 @@ describe("assembleScene com o public/models/manifest.json real", () => {
     );
   });
 
-  it("um 27\" fica no socket_monitor com a largura do modelo; dois ficam lado a lado com 2 cm de folga", () => {
+  it("um 27\" fica no socket_monitor com a largura do modelo; com dois, a quina de dentro do segundo fica a 2 cm do principal", () => {
     const one = assemble(sceneWith(M27));
     const drawn = itemByKey(one, "monitor-0");
     expectPosition(drawn.position, [0, 0.75, -0.12]);
     expect(sizeOf(drawn.body)[0]).toBeCloseTo(0.615, 6);
     expect(one.monitorTop).toBeCloseTo(0.75 + 0.466, 6);
+    // Na desk_120, o pé do segundo, girado, sairia do tampo com o principal no encaixe: o par anda para a esquerda.
     const two = assemble(sceneWith(...monitor(M27, 2)));
-    expectPosition(itemByKey(two, "monitor-0").position, [-0.3175, 0.75, -0.12]);
-    expectPosition(itemByKey(two, "monitor-1").position, [0.3175, 0.75, -0.12]);
+    const main = itemByKey(two, "monitor-0");
+    const second = itemByKey(two, "monitor-1");
+    expect(main.position[1]).toBe(0.75);
+    expect(main.position[2]).toBe(-0.12);
+    expect(main.position[0]).toBeLessThan(0);
+    expect(standRight(second)).toBeCloseTo(0.6, 6);
+    expect(innerCornerOf(second, 0.615, 0.017)[0] - (main.position[0] + 0.615 / 2)).toBeCloseTo(MONITOR_GAP, 6);
   });
 
   it("dois monitores sem modelo usam a largura da caixa para a folga", () => {
@@ -756,8 +786,11 @@ describe("assembleScene com o public/models/manifest.json real", () => {
     const right = itemByKey(assembled, "monitor-1");
     const width = asBox(left.body).size[0];
     expect(width).toBeCloseTo(0.615 * (24 / 27), 2);
-    expect(right.position[0] - left.position[0]).toBeCloseTo(width + MONITOR_GAP, 6);
-    expect(left.position[0] + right.position[0]).toBeCloseTo(0, 6);
+    const [innerX, innerZ] = innerCornerOf(right, width, 0.017);
+    expect(innerX - (left.position[0] + width / 2)).toBeCloseTo(MONITOR_GAP, 6);
+    expect(innerZ).toBeCloseTo(left.position[2] + 0.017, 6);
+    // Sem o modelo, no mesmo lugar que com ele.
+    expect(right.position).toEqual(itemByKey(assemble(sceneWith(...monitor(M24, 2))), "monitor-1").position);
   });
 
   it("põe o headset na mesa: no socket_extra sozinho, com 27\" e com 32\"; na frente com o ultrawide de 34\"", () => {
