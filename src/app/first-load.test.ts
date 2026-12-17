@@ -5,18 +5,26 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 /*
- * O JavaScript inicial do editor (`/`) não leva o three.js nem a pilha 3D:
- * eles chegam com a cena, que o `SceneView` carrega sob demanda
- * (`next/dynamic`). O three sozinho tem ~99 kB com gzip; entrou sem querer
- * porque a casca importava constantes de módulos que usam o three. Este teste
- * segue os imports estáticos de valor a partir da rota (os `import type` e os
- * `import()` dinâmicos ficam de fora) e reprova se algum chega à pilha 3D.
+ * O JavaScript inicial do editor (`/`) e do link público (`/s/[slug]`) não
+ * leva o three.js nem a pilha 3D: eles chegam com a cena, que o `SceneView`
+ * carrega sob demanda (`next/dynamic`). O three sozinho tem ~99 kB com gzip;
+ * entrou sem querer porque a casca importava constantes de módulos que usam o
+ * three. Este teste segue os imports estáticos de valor a partir da rota (os
+ * `import type` e os `import()` dinâmicos ficam de fora) e reprova se algum
+ * chega à pilha 3D, direto ou por um pacote que dependa do three.
  */
 
 const SRC = fileURLToPath(new URL("..", import.meta.url));
-const ENTRIES = ["app/page.tsx", "app/layout.tsx"];
+const NODE_MODULES = path.join(SRC, "..", "node_modules");
+const ROUTES: Readonly<Record<string, readonly string[]>> = {
+  "/": ["app/page.tsx", "app/layout.tsx"],
+  "/s/[slug]": ["app/s/[slug]/page.tsx", "app/layout.tsx"],
+};
 const HEAVY_3D = [/^three(\/|$)/, /^three-stdlib(\/|$)/, /^@react-three\//, /^postprocessing$/, /^n8ao$/, /^maath(\/|$)/];
-const EXTENSIONS = [".ts", ".tsx", "/index.ts", "/index.tsx"];
+const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs"];
+const RESOLVE_SUFFIXES = [...SOURCE_EXTENSIONS, ...SOURCE_EXTENSIONS.map((extension) => `/index${extension}`)];
+/** Estilos, dados e imagens: folhas do grafo, sem imports. */
+const LEAF = /\.(css|json|svg|png|jpe?g|webp|gif|avif|ico|woff2?|ttf)$/;
 
 /** Os módulos que o arquivo importa como valor (import, export ... from), sem os só de tipo. */
 function valueImports(file: string): string[] {
@@ -46,17 +54,37 @@ function valueImports(file: string): string[] {
   return specifiers;
 }
 
-/** O arquivo do projeto de um import (`@/` ou relativo); pacotes, CSS e JSON ficam com `null`. */
+/** O arquivo do projeto de um import (`@/` ou relativo); pacotes e folhas (CSS, JSON, imagens) ficam com `null`. */
 function resolveLocal(from: string, specifier: string): string | null {
-  if (/\.(css|json)$/.test(specifier)) return null;
+  if (LEAF.test(specifier)) return null;
   let base: string;
   if (specifier.startsWith("@/")) base = path.join(SRC, specifier.slice(2));
   else if (specifier.startsWith(".")) base = path.resolve(path.dirname(from), specifier);
   else return null;
-  if (/\.tsx?$/.test(base) && existsSync(base)) return base;
-  const found = EXTENSIONS.map((extension) => base + extension).find((candidate) => existsSync(candidate));
+  if (SOURCE_EXTENSIONS.includes(path.extname(base)) && existsSync(base)) return base;
+  const found = RESOLVE_SUFFIXES.map((suffix) => base + suffix).find((candidate) => existsSync(candidate));
   if (!found) throw new Error(`import não resolvido: ${specifier} (em ${path.relative(SRC, from)})`);
   return found;
+}
+
+const packageCache = new Map<string, boolean>();
+
+/** Se um pacote do npm depende da pilha 3D (nas `dependencies` ou nas `peerDependencies`). */
+function packageNeeds3d(specifier: string): boolean {
+  if (specifier.startsWith("node:")) return false;
+  const parts = specifier.split("/");
+  const name = specifier.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]!;
+  const cached = packageCache.get(name);
+  if (cached !== undefined) return cached;
+  const manifest = path.join(NODE_MODULES, name, "package.json");
+  let needs = false;
+  if (existsSync(manifest)) {
+    const json = JSON.parse(readFileSync(manifest, "utf8")) as Record<string, Record<string, string> | undefined>;
+    const dependencies = [...Object.keys(json.dependencies ?? {}), ...Object.keys(json.peerDependencies ?? {})];
+    needs = dependencies.some((dependency) => HEAVY_3D.some((pattern) => pattern.test(dependency)));
+  }
+  packageCache.set(name, needs);
+  return needs;
 }
 
 /** O caminho (do primeiro arquivo ao pacote) até um import da pilha 3D, ou `null`. */
@@ -78,9 +106,15 @@ function pathTo3d(entries: readonly string[]): string[] | null {
   while (queue.length > 0) {
     const file = queue.shift()!;
     for (const specifier of valueImports(file)) {
-      if (HEAVY_3D.some((pattern) => pattern.test(specifier))) return [...chain(file), specifier];
       const local = resolveLocal(file, specifier);
-      if (local === null || parent.has(local)) continue;
+      if (local === null) {
+        const bare = !LEAF.test(specifier) && !specifier.startsWith(".") && !specifier.startsWith("@/");
+        if (bare && (HEAVY_3D.some((pattern) => pattern.test(specifier)) || packageNeeds3d(specifier))) {
+          return [...chain(file), specifier];
+        }
+        continue;
+      }
+      if (parent.has(local)) continue;
       parent.set(local, file);
       queue.push(local);
     }
@@ -88,12 +122,18 @@ function pathTo3d(entries: readonly string[]): string[] | null {
   return null;
 }
 
-describe("JavaScript inicial do editor", () => {
-  it("não importa o three.js nem a pilha 3D (a cena chega sob demanda)", () => {
-    expect(pathTo3d(ENTRIES)).toBeNull();
+describe("JavaScript inicial das páginas", () => {
+  it.each(Object.entries(ROUTES))("%s não importa o three.js nem a pilha 3D (a cena chega sob demanda)", (_, entries) => {
+    expect(pathTo3d(entries)).toBeNull();
   });
 
   it("acha o three quando um módulo do caminho o importa", () => {
     expect(pathTo3d(["components/scene/camera.ts"])).toEqual(["components/scene/camera.ts", "three"]);
+  });
+
+  it("acha um pacote que depende do three", () => {
+    expect(packageNeeds3d("@react-three/drei")).toBe(true);
+    expect(packageNeeds3d("zustand")).toBe(false);
+    expect(packageNeeds3d("@base-ui/react/drawer")).toBe(false);
   });
 });
