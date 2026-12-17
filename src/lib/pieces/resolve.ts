@@ -3,7 +3,7 @@ import { BASE_MONITOR_MODEL, MONITOR_MODELS, type MonitorModelId } from "@/lib/m
 import type { ModelParams } from "@/lib/models/params";
 import type { ItemOf, SceneGpu } from "@/lib/scene/schema";
 import type { CategoryId } from "./categories";
-import { gpuModelOf } from "./interior";
+import { gpuModelOf, resolveInterior } from "./interior";
 import {
   CASE_DEFAULT_COLOR,
   caseHasFans,
@@ -88,7 +88,8 @@ const FAN_PARTS = ["part_fan_1", "part_fan_2", "part_fan_3"] as const;
 /**
  * O gabinete: o modelo pelo tamanho e pelo estilo; o vidro ou a tampa
  * fechada na lateral (sempre um ou outro); no de malha, as ripas de madeira
- * só no estilo madeira; nos que têm ventoinhas, as N primeiras.
+ * só no estilo madeira; nos que têm ventoinhas, as N primeiras que o
+ * interior deixa (o radiador do water cooler na frente tira as dela).
  */
 export function casePiece(item: ItemOf<"pc">): Piece {
   const modelId = caseModelOfShape(item);
@@ -96,7 +97,9 @@ export function casePiece(item: ItemOf<"pc">): Piece {
   const partes: Record<string, boolean> = { part_glass_panel: glass, part_side_panel: !glass };
   if (modelId === "case_mid_mesh") partes.part_front_wood = item.estilo === "madeira";
   if (caseHasFans(item)) {
-    const visible = item.ventoinhas ?? DEFAULT_CASE_FANS;
+    const { rules, fans } = resolveInterior(item);
+    const place = rules.partFanPlace;
+    const visible = place ? fans.sockets[place].length : (item.ventoinhas ?? DEFAULT_CASE_FANS);
     FAN_PARTS.forEach((part, index) => {
       partes[part] = index < visible;
     });

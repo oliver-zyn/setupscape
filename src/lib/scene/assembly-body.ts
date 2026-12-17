@@ -57,6 +57,8 @@ export interface ModelBody {
   deskmatPattern?: DeskmatSurface;
   /** Gabinete: o interior montado, que a cena mostra de perto ou pelo vidro (`InteriorBody`). */
   interior?: InteriorBody;
+  /** RGB apagado (a placa de vídeo de longe): o `emissive_rgb` vira plástico escuro. */
+  rgbOff?: boolean;
 }
 
 /**

@@ -32,6 +32,7 @@ export function ItemBodyView({ body }: ItemBodyViewProps) {
       joints={body.pose?.joints}
       wallpaper={body.wallpaper}
       deskmatPattern={body.deskmatPattern}
+      rgbOff={body.rgbOff}
       fallback={
         <GenericBox size={fallback.size} center={fallback.center} color={fallback.color} />
       }

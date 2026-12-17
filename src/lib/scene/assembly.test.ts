@@ -278,6 +278,21 @@ describe("assembleScene: PC", () => {
     expect(asModel(itemByKey(assemble(sceneWith(pc())), "pc").body).parts).not.toHaveProperty("part_fan_1");
   });
 
+  it("a placa de vídeo de longe apaga o RGB quando ele está apagado", () => {
+    const gpuOf = (rgb: boolean | undefined) => {
+      const body = asModel(itemByKey(assemble(sceneWith(pc({ placa_de_video: { ventoinhas: 2, ...(rgb === undefined ? {} : { rgb }) } }))), "pc").body);
+      return asModel(body.attachments[0]?.body ?? body);
+    };
+    expect(gpuOf(false).rgbOff).toBe(true);
+    expect(gpuOf(undefined).rgbOff).toBeUndefined();
+  });
+
+  it("o radiador do water cooler na frente tira as ventoinhas da frente do gabinete", () => {
+    const water = pc({ estilo: "vidro", ventoinhas: 3, interior: { cooler: { tipo: "water_cooler", lugar: "frente" } } });
+    const parts = asModel(itemByKey(assemble(sceneWith(water)), "pc").body).parts;
+    expect(parts).toMatchObject({ part_fan_1: false, part_fan_2: false, part_fan_3: false });
+  });
+
   it.each([
     [2, "gpu_2fan"],
     [3, "gpu_3fan"],

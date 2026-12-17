@@ -97,7 +97,10 @@ export function assemblePc(
               key: "gpu",
               socket: GPU_SOCKET,
               rotationY: GPU_ROTATION_Y,
-              body: pieceBody({ ...gpu, params: fittedGpu(gpu.params, maxGpuLength(body)) }, manifest),
+              body: withRgbOff(
+                pieceBody({ ...gpu, params: fittedGpu(gpu.params, maxGpuLength(body)) }, manifest),
+                item.placa_de_video?.rgb === false,
+              ),
             },
           ],
         }
@@ -270,6 +273,11 @@ function fittedGpu(params: ModelParams, maxLength: number | null): ModelParams {
   }
   const maxScaleX = maxLength / GPU_BASE_LENGTH;
   return scaleX <= maxScaleX ? params : { ...params, escala: { ...params.escala, x: maxScaleX } };
+}
+
+/** O corpo com o RGB apagado, quando é modelo; aceso, como veio. */
+function withRgbOff(body: ItemBody, off: boolean): ItemBody {
+  return off && body.kind === "model" ? { ...body, rgbOff: true } : body;
 }
 
 /** `inner` inteiro dentro de `outer` (encostar na borda vale). */
