@@ -16,6 +16,7 @@ import { pcRgbColor } from "@/lib/scene/pc-rgb";
 import type { QualitySettings } from "@/lib/scene/quality";
 import type { RoomDecorAssembly } from "@/lib/scene/room-decor";
 import type { Scene } from "@/lib/scene/schema";
+import type { SlotId } from "@/lib/scene/slots";
 import { showsStars, starColor } from "@/lib/scene/stars";
 import { hexPanelColor, type WallShelfAssembly } from "@/lib/scene/wall-shelf";
 import type { StageFrame } from "@/lib/ui/stage-insets";
@@ -81,6 +82,8 @@ export interface SceneCanvasProps {
   lightBar: LightBarGlow | null;
   /** Editor: clicar numa peça a escolhe. Sem ele (link público), as peças não reagem ao ponteiro. */
   onItemSelect?: (item: AssembledItem) => void;
+  /** Editor: o slot da peça sob o ponteiro, ou `null` (os marcadores aparecem nela). */
+  onItemHover?: (slot: SlotId | null) => void;
   /**
    * "Ver por dentro" (editor): a câmera vai para o lado do vidro do PC e gira
    * pouco em volta dele, e o gabinete fica sem a lateral. Sem PC, nada muda.
@@ -122,6 +125,7 @@ export function SceneCanvas({
   starProjector,
   lightBar,
   onItemSelect,
+  onItemHover,
   interiorOpen = false,
   onReady,
   children,
@@ -209,7 +213,7 @@ export function SceneCanvas({
         />
         <WallpaperResolutionContext value={quality.wallpaperResolution}>
           <InteriorDisplayContext value={interiorDisplay}>
-            <SceneItems items={items} onSelect={onItemSelect} />
+            <SceneItems items={items} onSelect={onItemSelect} onHoverSlot={onItemHover} />
           </InteriorDisplayContext>
         </WallpaperResolutionContext>
         <SceneLedStrips strips={ledStrips.items} />

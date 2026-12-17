@@ -27,6 +27,7 @@ import {
   itemBoxes,
   markerAccessibleName,
   nextHighlight,
+  shownMarkers,
   type MarkerHighlight,
   type MarkerLayout,
   type SlotMarkerModel,
@@ -190,8 +191,8 @@ describe("buildSlotMarkers: rótulo do grupo preenchido", () => {
   it.each([
     ["pc", [pc], "PC"],
     ["monitor", monitor(M27, 2), "Monitor"],
-    ["perifericos", [keyboard], "Teclado e mouse"],
-    ["perifericos", [mouse], "Teclado e mouse"],
+    ["perifericos", [keyboard], "Periféricos"],
+    ["perifericos", [mouse], "Periféricos"],
     ["cadeira", [chair], "Cadeira"],
   ] as const)("%s: mostra o nome do grupo", (groupId, itens, label) => {
     const marker = markerOf(groupId, layoutOf([...itens]));
@@ -208,16 +209,16 @@ describe("buildSlotMarkers: rótulo do grupo preenchido", () => {
     for (const tipos of sets) {
       const marker = markerOf("extras", layoutOf(extras(...tipos)));
       expect(marker, tipos.join(" + ")).toMatchObject({
-        label: "Adicionar extra",
+        label: "Adicionar decoração",
         filled: false,
       });
     }
   });
 
-  it("extras: com as três superfícies ocupadas ainda sobra lugar; sem encaixe livre, mostra \"Extras\"", () => {
+  it("extras: com as três superfícies ocupadas ainda sobra lugar; sem encaixe livre, mostra \"Decoração\"", () => {
     const layout = layoutOf(extras("headset", "planta", "poster"));
-    expect(markerOf("extras", layout)).toMatchObject({ label: "Adicionar extra", filled: false });
-    expect(markerOf("extras", withoutFreeExtra(layout))).toMatchObject({ label: "Extras", filled: true });
+    expect(markerOf("extras", layout)).toMatchObject({ label: "Adicionar decoração", filled: false });
+    expect(markerOf("extras", withoutFreeExtra(layout))).toMatchObject({ label: "Decoração", filled: true });
   });
 
   it("com os modelos 3D ainda carregando, as peças viram caixas e os marcadores dizem o mesmo", () => {
@@ -418,6 +419,28 @@ describe("isMarkerActive", () => {
   });
 });
 
+describe("shownMarkers", () => {
+  const all = SLOT_GROUPS.map((group) => ({ groupId: group.id }));
+  const quiet = { empty: false, piece: null, hovered: null, focused: null };
+  const ids = (list: readonly { groupId: SlotGroupId }[]) => list.map((marker) => marker.groupId);
+
+  it("com a cena vazia, todos", () => {
+    expect(ids(shownMarkers(all, { ...quiet, empty: true }))).toEqual(ids(all));
+  });
+
+  it("com peças e o ponteiro longe, nenhum", () => {
+    expect(shownMarkers(all, quiet)).toEqual([]);
+  });
+
+  it("com o ponteiro na peça, só o do grupo dela; o rótulo sob o ponteiro ou com foco fica", () => {
+    expect(ids(shownMarkers(all, { ...quiet, piece: "monitor" }))).toEqual(["monitor"]);
+    expect(ids(shownMarkers(all, { ...quiet, hovered: "pc", focused: "cadeira" }))).toEqual([
+      "pc",
+      "cadeira",
+    ]);
+  });
+});
+
 describe("nextHighlight", () => {
   it("passa o destaque ao grupo que entra", () => {
     expect(nextHighlight(null, "pc", true)).toBe("pc");
@@ -567,14 +590,14 @@ describe("nome acessível do marcador", () => {
     };
     expect(name("monitor")).toBe('Monitor: Monitor ultrawide plano de 34" preto');
     expect(name("cadeira")).toBe("Adicionar cadeira");
-    expect(name("extras")).toBe("Adicionar extra");
+    expect(name("extras")).toBe("Adicionar decoração");
   });
 
   it("extras pela metade: convida a adicionar e diz o que já tem", () => {
     const scene = sceneOf({ slot: "extra", tipo: "luminaria", variante: "cogumelo" });
     const marker = markerOf("extras", assembleScene(scene, REAL_MANIFEST));
     expect(markerAccessibleName(marker, groupPieceNames("extras", scene))).toBe(
-      "Adicionar extra (Extras: Luminária cogumelo branca)",
+      "Adicionar decoração (Decoração: Luminária cogumelo branca)",
     );
   });
 });
@@ -602,9 +625,9 @@ describe("nome acessível de cada grupo", () => {
     expect(namesOf([])).toEqual({
       pc: "Adicionar PC",
       monitor: "Adicionar monitor",
-      perifericos: "Adicionar teclado e mouse",
+      perifericos: "Adicionar periféricos",
       cadeira: "Adicionar cadeira",
-      extras: "Adicionar extra",
+      extras: "Adicionar decoração",
     });
   });
 
@@ -612,21 +635,21 @@ describe("nome acessível de cada grupo", () => {
     expect(namesOf(FULL, REAL_MANIFEST, true)).toEqual({
       pc: "PC: Gabinete torre média preto com frente de vidro",
       monitor: 'Monitor: 2× Monitor plano de 27" preto',
-      perifericos: "Teclado e mouse: Teclado 65% preto, Mouse preto",
+      perifericos: "Periféricos: Teclado 65% preto, Mouse preto",
       cadeira: "Cadeira: Cadeira gamer vermelha",
-      extras: "Extras: Luminária articulada preta, Planta pequena em vaso branco, Pôster A3 com moldura preta",
+      extras: "Decoração: Luminária articulada preta, Planta pequena em vaso branco, Pôster A3 com moldura preta",
     });
   });
 
   it("teclado e mouse: com um só, diz qual", () => {
-    expect(namesOf([keyboard]).perifericos).toBe("Teclado e mouse: Teclado 65% preto");
-    expect(namesOf([mouse]).perifericos).toBe("Teclado e mouse: Mouse preto");
+    expect(namesOf([keyboard]).perifericos).toBe("Periféricos: Teclado 65% preto");
+    expect(namesOf([mouse]).perifericos).toBe("Periféricos: Mouse preto");
   });
 
   it("extras: com uma ou duas superfícies ocupadas, convida a adicionar e lista o que já tem", () => {
-    expect(namesOf(extras("planta")).extras).toBe("Adicionar extra (Extras: Planta pequena em vaso branco)");
+    expect(namesOf(extras("planta")).extras).toBe("Adicionar decoração (Decoração: Planta pequena em vaso branco)");
     expect(namesOf(extras("luminaria", "poster")).extras).toBe(
-      "Adicionar extra (Extras: Luminária articulada preta, Pôster A3 com moldura preta)",
+      "Adicionar decoração (Decoração: Luminária articulada preta, Pôster A3 com moldura preta)",
     );
   });
 

@@ -29,9 +29,9 @@ const MARKER_STYLES: Record<SlotGroupId, MarkerStyle> = {
   pc: { add: "Adicionar PC", labelHeight: 0.3 },
   // Acima do topo do monitor de 27" (~1,22 m); um monitor maior sobe o rótulo.
   monitor: { add: "Adicionar monitor", labelHeight: 0.5 },
-  perifericos: { add: "Adicionar teclado e mouse", labelHeight: 0.1 },
+  perifericos: { add: "Adicionar periféricos", labelHeight: 0.1 },
   cadeira: { add: "Adicionar cadeira", labelHeight: 0.35 },
-  extras: { add: "Adicionar extra", labelHeight: 0.2 },
+  extras: { add: "Adicionar decoração", labelHeight: 0.2 },
 };
 
 /** Todos os textos que um rótulo pode mostrar, para medir uma vez só. */
@@ -48,7 +48,7 @@ export interface Box3D {
 
 export interface SlotMarkerModel {
   groupId: SlotGroupId;
-  /** Nome do grupo no painel ("Monitor", "Teclado e mouse"). */
+  /** Nome do grupo no editor ("Monitor", "Periféricos"). */
   groupLabel: string;
   /** Texto visível: "Adicionar ..." ou, com o grupo preenchido, o nome dele. */
   label: string;
@@ -253,7 +253,7 @@ function monitorNames(scene: Scene): string[] {
 /**
  * Nome acessível completo do marcador, mesmo com a etiqueta recolhida:
  * "Cadeira: Cadeira gamer vermelha" no grupo preenchido, "Adicionar
- * monitor" no vazio e "Adicionar extra (Extras: ...)" com parte dos extras
+ * monitor" no vazio e "Adicionar decoração (Decoração: ...)" com parte dos extras
  * na cena.
  * Sempre começa pelo texto visível.
  */
@@ -298,4 +298,31 @@ export function nextHighlight<Id extends string>(
     return id;
   }
   return current === id ? null : current;
+}
+
+/** O que decide quais marcadores aparecem no editor. */
+export interface MarkerShowing {
+  /** A cena não tem nenhuma peça: todos aparecem, para dar o rumo. */
+  empty: boolean;
+  /** O grupo da peça sob o ponteiro (ou que acabou de sair dela). */
+  piece: SlotGroupId | null;
+  /** Marcador sob o ponteiro ou com foco: fica enquanto a pessoa está nele. */
+  hovered: SlotGroupId | null;
+  focused: SlotGroupId | null;
+}
+
+/**
+ * Os marcadores à mostra: todos com a cena vazia; com peças, só o do grupo
+ * da peça sob o ponteiro, e o que está sob o ponteiro ou com foco (o rótulo
+ * não some no caminho da peça até ele). O resto do caminho é a doca.
+ */
+export function shownMarkers<Marker extends Pick<SlotMarkerModel, "groupId">>(
+  markers: readonly Marker[],
+  showing: MarkerShowing,
+): readonly Marker[] {
+  if (showing.empty) return markers;
+  return markers.filter(
+    ({ groupId }) =>
+      groupId === showing.piece || groupId === showing.hovered || groupId === showing.focused,
+  );
 }

@@ -2,17 +2,19 @@ import { cookies } from "next/headers";
 import { AccountNav } from "@/components/auth/AccountNav";
 import { SceneWorkspace } from "@/components/scene/SceneWorkspace";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { opensGalleryOnArrival } from "@/lib/editor/first-visit";
 import { loadModelManifest } from "@/lib/models/manifest.server";
 import { EDITOR_PRESETS } from "@/lib/presets/presets";
 import { getSetupRepository } from "@/lib/server/repositories";
+import { hasEditCookies } from "@/lib/setups/edit-cookie";
 import { BASE_PARAM } from "@/lib/setups/share-path";
 import { loadBaseScene } from "@/lib/setups/shared-setup";
-import { PANELS_COOKIE_NAME, parsePanelsState } from "@/lib/ui/panels";
 
 /**
  * O editor. Com `?base=<slug>` ("Montar o meu" no link público), abre com uma
- * cópia da cena desse setup; salvar sempre cria um setup novo. Painéis
- * escondidos ou à mostra vêm do cookie, para a primeira pintura sair certa.
+ * cópia da cena desse setup; salvar sempre cria um setup novo. Na primeira
+ * visita (editor vazio, nada salvo neste navegador nem na conta), a galeria
+ * de setups prontos abre sozinha.
  */
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const base = (await searchParams)[BASE_PARAM];
@@ -22,8 +24,22 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
     loadBaseScene(base, getSetupRepository),
     cookies(),
   ]);
-  // Os modelos só servem ao editor vazio: com peças na cena, não vão para o navegador.
-  const presets = start.scene.itens.length === 0 ? EDITOR_PRESETS : [];
+  const savedHere = hasEditCookies(
+    cookieStore.getAll().map((cookie) => cookie.name),
+    process.env,
+  );
+  const sceneHasItems = start.scene.itens.length > 0;
+  // Só consulta a conta quando a resposta ainda decide alguma coisa.
+  const mayOpen = opensGalleryOnArrival({
+    baseStatus: start.status,
+    sceneHasItems,
+    savedHere,
+    savedInAccount: false,
+  });
+  const savedInAccount =
+    mayOpen && user !== null
+      ? (await getSetupRepository().listByOwner(user.id, { limite: 1 })).total > 0
+      : false;
 
   return (
     <SceneWorkspace
@@ -31,10 +47,10 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
       scene={start.scene}
       manifest={manifest}
       signedIn={user !== null}
-      initialPanels={parsePanelsState(cookieStore.get(PANELS_COOKIE_NAME)?.value)}
       baseStatus={start.status}
       account={<AccountNav />}
-      presets={presets}
+      presets={EDITOR_PRESETS}
+      galleryOnArrival={mayOpen && !savedInAccount}
     />
   );
 }

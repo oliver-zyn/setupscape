@@ -1,19 +1,16 @@
 /*
- * O palco é a janela inteira; cabeçalho, aviso e painéis (ou a gaveta)
- * ficam por cima, nas bordas. O canvas nunca muda de tamanho. O
- * estado vem nos atributos (postos pelo servidor a partir do cookie), então a
- * primeira pintura já sai certa, sem JavaScript.
+ * O palco é a janela inteira; a interface flutua por cima: o cabeçalho de
+ * vidro em cima, o cartão do grupo no canto de cima à esquerda, a doca e a
+ * barra da câmera embaixo, no centro. No celular, a doca vai para a base,
+ * opaca, e o grupo abre numa folha até a metade, logo acima dela, com a
+ * barra da câmera por cima da folha. O canvas nunca muda de tamanho.
  *
- * As faixas cobertas também ficam em variáveis, para os controles da cena se
- * afastarem dos painéis: `--stage-inset-*` (a de cima soma o aviso, medido).
- * Entrada com `--ease-out`, saída com `--ease-in`, em `--dur-panel`.
+ * As faixas cobertas vêm do JavaScript (`--stage-inset-*`, medidas), para as
+ * mensagens da cena ficarem no espaço livre; `--bottom-height` é a altura
+ * da doca com a barra. Entrada com `--ease-out`, saída com `--ease-in`.
  */
 .shell {
-  --panel-ease: var(--ease-out);
-  --stage-inset-top: calc(var(--header-height) + var(--notice-height, 0px));
-  --stage-inset-right: 0px;
-  --stage-inset-bottom: 0px;
-  --stage-inset-left: 0px;
+  --notice-bottom: calc(var(--bottom-height, 0px) + var(--space-m));
 
   position: relative;
   flex: 1;
@@ -21,9 +18,8 @@
   overflow: hidden;
   /*
    * Luz por zona: a troca de `data-accent` acende a cor nova devagar, e tudo
-   * o que usa o acento (botão principal, LED do wordmark, tintas, foco) vai
-   * junto. Com menos movimento, `--dur-accent` é zero; na qualidade Baixa
-   * (`data-movimento="direto"`), também direta.
+   * o que usa o acento vai junto. Com menos movimento, `--dur-accent` é
+   * zero; na qualidade Baixa (`data-movimento="direto"`), também direta.
    */
   transition: --accent var(--dur-accent) var(--ease-standard);
 }
@@ -32,14 +28,13 @@
   transition: none;
 }
 
-.shell[data-panels="escondidos"] {
-  --panel-ease: var(--ease-in);
-}
-
-.header {
+.shell .header {
   position: absolute;
   inset: 0 0 auto;
   z-index: var(--z-header);
+  background: var(--color-glass);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
 }
 
 .main {
@@ -55,230 +50,276 @@
   overflow: hidden;
 }
 
-/*
- * Aviso de cópia: uma linha no topo do palco, entre os painéis. Começa sob o
- * fim transparente da faixa do cabeçalho, para as duas faixas se emendarem.
- */
+/* Cabeçalho: os rótulos de "Setups prontos" e "Visualizar" somem no celular (o nome fica). */
+.separator {
+  width: 1px;
+  height: var(--icon-size);
+  margin: 0 var(--space-xs);
+  background: var(--color-line);
+}
+
+.account {
+  display: contents;
+}
+
+/* Aviso de cópia: no alto, à direita, longe do cartão. */
 .notice {
   position: absolute;
-  top: var(--panel-top);
-  right: var(--stage-inset-right);
-  left: var(--stage-inset-left);
+  top: calc(var(--header-height) + var(--space-l));
+  right: var(--space-l);
   z-index: var(--z-panels);
-  padding-top: var(--space-s);
-  transition:
-    left var(--dur-panel) var(--panel-ease),
-    right var(--dur-panel) var(--panel-ease);
+  max-width: min(var(--popover-width), calc(100% - var(--card-width) - 3 * var(--space-l)));
 }
 
 .notice:empty {
   display: none;
 }
 
-/* Coluna de vidro: sem borda, raio nem sombra; cada uma rola sozinha. */
-.panel {
-  overflow-y: auto;
-  overscroll-behavior: contain;
+/*
+ * O cartão do grupo: vidro forte, sobre o palco, acima da doca. O corpo
+ * rola por dentro. Fechado, apaga e sai um pouco para a esquerda e, no fim
+ * da saída, deixa a ordem de tabulação (`visibility` atrasada).
+ */
+.card {
+  position: absolute;
+  top: calc(var(--header-height) + var(--space-l));
+  left: var(--space-l);
+  z-index: var(--z-panels);
+  display: flex;
+  flex-direction: column;
+  width: var(--card-width);
+  max-height: calc(100% - var(--header-height) - var(--bottom-height, 0px) - 2 * var(--space-l));
+  overflow: hidden;
+  border-radius: var(--radius-dialog);
+  background: var(--color-glass-strong);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-pop);
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    translate var(--dur-panel) var(--ease-out),
+    visibility 0s linear;
+}
+
+.card:empty,
+.shell[data-card="fechado"] .card {
+  visibility: hidden;
+  opacity: 0;
+  translate: calc(-1 * var(--space-m)) 0;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-base) var(--ease-in),
+    translate var(--dur-panel) var(--ease-in),
+    visibility 0s linear var(--dur-panel);
+}
+
+/* A doca e, logo abaixo, a barra da câmera, no centro da base. */
+.bottom {
+  position: absolute;
+  bottom: var(--space-m);
+  left: 50%;
+  z-index: var(--z-panels);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-s);
+  translate: -50% 0;
+}
+
+.camera {
+  display: flex;
+}
+
+/* A folha do grupo só existe no celular. */
+.sheetHost,
+.sheetViewport {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-panels);
+  pointer-events: none;
+}
+
+.sheetRuler {
+  position: absolute;
+  width: 0;
+  height: var(--sheet-height);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Modo de visualização: a interface apaga e sai do caminho; fica só a cena e o "Editar". */
+.shell .header,
+.notice,
+.bottom {
+  transition:
+    opacity var(--dur-base) var(--ease-out),
+    visibility 0s linear;
+}
+
+.shell[data-view="visualizar"] .header,
+.shell[data-view="visualizar"] .notice,
+.shell[data-view="visualizar"] .bottom {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-base) var(--ease-in),
+    visibility 0s linear var(--dur-base);
+}
+
+.edit {
+  position: absolute;
+  top: var(--space-l);
+  right: var(--space-l);
+  z-index: var(--z-header);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+  height: var(--control-height);
+  padding: 0 var(--space-l) 0 var(--space-m);
+  border: 0;
+  border-radius: var(--radius-pill);
   background: var(--color-glass);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: 600;
+  cursor: pointer;
+  animation: edit-in var(--dur-base) var(--ease-out);
 }
 
-/*
- * Coluna do seletor de peça: o seletor aberto chega por portal; vazia, não
- * aparece. Ela rola por dentro (só os resultados).
- */
-.picker {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+.edit svg {
+  width: var(--icon-size-s);
+  height: var(--icon-size-s);
 }
 
-.picker:empty {
-  display: none;
-}
-
-/*
- * Computador: os dois painéis presos às laterais, do cabeçalho à base.
- * Escondidos, saem pela borda e, no fim da saída, deixam a
- * ordem de tabulação (`visibility` atrasada).
- */
-@media (width >= 900px) {
-  .shell[data-panels="abertos"] {
-    --stage-inset-left: var(--panel-left-width);
-    --stage-inset-right: var(--panel-right-width);
-  }
-
-  .drawer {
-    display: contents;
-  }
-
-  .drawer > :first-child {
-    display: none;
-  }
-
-  .panel {
-    position: absolute;
-    top: var(--panel-top);
-    bottom: 0;
-    z-index: var(--z-panels);
-    padding: calc(var(--space-s) + var(--space-l)) var(--space-l) var(--space-l);
-    transition:
-      transform var(--dur-panel) var(--panel-ease),
-      visibility 0s linear;
-  }
-
-  .left {
-    left: 0;
-    width: var(--panel-left-width);
-  }
-
-  .right {
-    right: 0;
-    width: var(--panel-right-width);
-  }
-
-  .shell[data-panels="escondidos"] .panel {
-    visibility: hidden;
-    transition:
-      transform var(--dur-panel) var(--panel-ease),
-      visibility 0s linear var(--dur-panel);
-  }
-
-  .shell[data-panels="escondidos"] .left {
-    transform: translateX(-100%);
-  }
-
-  /*
-   * O seletor abre como coluna de vidro forte ao lado do painel de peças,
-   * sobre o palco (não é modal: a cena continua à mostra). Com ele aberto, o
-   * aviso e as mensagens da cena se afastam dele, e a câmera
-   * recentra o setup no palco que sobra, no passo da coluna (`--dur-base`).
-   * Escondendo os painéis, ele sai junto.
-   */
-  .picker {
-    position: absolute;
-    top: var(--panel-top);
-    bottom: 0;
-    left: var(--panel-left-width);
-    z-index: var(--z-panels);
-    width: var(--picker-width);
-    padding: calc(var(--space-s) + var(--space-l)) var(--space-l) var(--space-l);
-    background: var(--color-glass-strong);
-    -webkit-backdrop-filter: var(--glass-filter);
-    backdrop-filter: var(--glass-filter);
-    animation: picker-in var(--dur-base) var(--ease-out);
-    transition:
-      opacity var(--dur-panel) var(--panel-ease),
-      visibility 0s linear;
-  }
-
-  /*
-   * Fechar o seletor (Esc, "Fechar", escolher): a coluna vazia apaga em
-   * `--dur-base` antes de sair, em vez de sumir de uma vez. Ela fica por
-   * cima do palco, então nada no layout se mexe; enquanto apaga, os cliques
-   * passam para o palco.
-   */
-  .picker:empty {
-    pointer-events: none;
-    opacity: 0;
-    transition:
-      opacity var(--dur-base) var(--ease-in),
-      display var(--dur-base) allow-discrete;
-  }
-
-  .shell[data-panels="abertos"]:has(.picker:not(:empty)) {
-    --stage-inset-left: calc(var(--panel-left-width) + var(--picker-width));
-  }
-
-  .shell[data-panels="escondidos"] .picker {
-    visibility: hidden;
-    opacity: 0;
-    transition:
-      opacity var(--dur-panel) var(--panel-ease),
-      visibility 0s linear var(--dur-panel);
-  }
-
-  .shell[data-panels="escondidos"] .right {
-    transform: translateX(100%);
-  }
-}
-
-/*
- * Celular e tablet em pé: uma gaveta inferior com alça e abas. Recolhida,
- * mostra só `--drawer-peek`; aberta, `--drawer-open`. Uma aba à mostra por vez.
- */
-@media (width < 900px) {
-  .shell {
-    --panel-ease: var(--ease-in);
-    --drawer-shift: calc(var(--drawer-open) - var(--drawer-peek));
-    --stage-inset-bottom: calc(var(--drawer-open) - var(--drawer-shift));
-  }
-
-  .shell[data-drawer="aberta"] {
-    --panel-ease: var(--ease-out);
-    --drawer-shift: 0px;
-  }
-
-  .drawer {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: var(--z-drawer);
-    display: flex;
-    flex-direction: column;
-    height: var(--drawer-open);
-    border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
-    background: var(--color-glass-strong);
-    -webkit-backdrop-filter: var(--glass-filter);
-    backdrop-filter: var(--glass-filter);
-    transform: translateY(var(--drawer-shift));
-    transition: transform var(--dur-panel) var(--panel-ease);
-  }
-
-  .panel {
-    flex: 1;
-    min-height: 0;
-    padding: var(--space-m) var(--space-l) var(--space-l);
-    background: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    transition: visibility 0s linear;
-  }
-
-  .shell[data-drawer="recolhida"] .panel {
-    visibility: hidden;
-    transition: visibility 0s linear var(--dur-panel);
-  }
-
-  .shell[data-tab="pecas"] .right,
-  .shell[data-tab="cena"] .left,
-  .shell[data-tab="cena"] .picker {
-    display: none;
-  }
-
-  /* O seletor ocupa a própria gaveta, no lugar do painel de peças. */
-  .picker {
-    flex: 1;
-    padding: var(--space-m) var(--space-l) var(--space-l);
-    animation: picker-in var(--dur-base) var(--ease-out);
-    transition: visibility 0s linear;
-  }
-
-  .drawer:has(> .picker:not(:empty)) > .left {
-    display: none;
-  }
-
-  .shell[data-drawer="recolhida"] .picker {
-    visibility: hidden;
-    transition: visibility 0s linear var(--dur-panel);
-  }
-}
-
-@keyframes picker-in {
+@keyframes edit-in {
   from {
     opacity: 0;
-    translate: calc(-1 * var(--shift)) 0;
+  }
+}
+
+/*
+ * Celular: a doca opaca na base (`--dock-height`), a barra da câmera logo
+ * acima dela e, com o grupo aberto, a folha entre as duas (a barra sobe a
+ * altura da folha). Arrastar a folha para baixo a fecha.
+ */
+@media (width < 720px) {
+  .shell[data-card="aberto"] {
+    --notice-bottom: calc(var(--bottom-height, 0px) + var(--sheet-height) + var(--space-m));
+  }
+
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .separator,
+  .account {
+    display: none;
+  }
+
+  .notice {
+    right: var(--space-s);
+    left: var(--space-s);
+    max-width: none;
+  }
+
+  .card {
+    display: none;
+  }
+
+  .bottom {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 0;
+    translate: none;
+  }
+
+  .dock {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    height: var(--dock-height);
+    border-top: 1px solid var(--color-line);
+    background: var(--color-surface);
+  }
+
+  .camera {
+    justify-content: center;
+    margin-bottom: var(--space-s);
+    transition: translate var(--dur-panel) var(--ease-out);
+  }
+
+  .shell[data-card="aberto"] .camera {
+    translate: 0 calc(-1 * var(--sheet-height));
+  }
+
+  .sheet {
+    position: absolute;
+    right: 0;
+    bottom: var(--dock-height);
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    height: var(--sheet-height);
+    border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+    background: var(--color-surface);
+    box-shadow: var(--shadow-pop);
+    color: var(--color-text);
+    outline: none;
+    pointer-events: auto;
+    transform: translateY(var(--drawer-swipe-movement-y, 0px));
+    transition: transform var(--dur-panel) var(--ease-out);
+  }
+
+  .sheet[data-starting-style],
+  .sheet[data-ending-style] {
+    transform: translateY(100%);
+  }
+
+  .sheet[data-ending-style] {
+    transition-timing-function: var(--ease-in);
+  }
+
+  .sheet[data-swiping] {
+    transition-duration: 0s;
+  }
+
+  .sheetContent {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .handle {
+    display: grid;
+    place-items: center;
+    height: var(--space-xl);
+    cursor: grab;
+  }
+
+  .handle span {
+    width: var(--handle-width);
+    height: var(--handle-height);
+    border-radius: var(--radius-pill);
+    background: var(--color-line-strong);
+  }
+
+  .edit {
+    top: var(--space-s);
+    right: var(--space-s);
+    height: var(--hit-min);
   }
 }
