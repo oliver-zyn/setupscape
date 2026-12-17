@@ -24,12 +24,33 @@ function formatConsoleMessage(message: ConsoleMessage): string {
  */
 const HIDE_NEXT_DEV_TOOLS = "nextjs-portal { display: none !important; }";
 
+/** Chave da dica da câmera livre (src/store/view-store.ts): com ela, a dica já foi vista. */
+export const CAMERA_HINT_KEY = "setupscape:dica-da-camera";
+
 /**
  * `test` com uma guarda automática: cada teste falha se a página mostrar um
  * erro no console, uma exceção sem tratamento ou um aviso fora da lista acima.
- * E, também automático, sem o botão das ferramentas do Next por cima da página.
+ * E, também automático, sem o botão das ferramentas do Next por cima da página
+ * e com a dica da câmera já vista (as capturas não mudam); os testes da dica
+ * usam `test.use({ cameraHintSeen: false })`.
  */
-export const test = base.extend<{ consoleGuard: void; hideNextDevTools: void }>({
+export const test = base.extend<{ consoleGuard: void; hideNextDevTools: void; cameraHint: void; cameraHintSeen: boolean }>({
+  cameraHintSeen: [true, { option: true }],
+  cameraHint: [
+    async ({ context, cameraHintSeen }, use) => {
+      if (cameraHintSeen) {
+        await context.addInitScript((key) => {
+          try {
+            window.localStorage.setItem(key, "vista");
+          } catch {
+            // Sem armazenamento (about:blank): a dica não importa ali.
+          }
+        }, CAMERA_HINT_KEY);
+      }
+      await use();
+    },
+    { auto: true },
+  ],
   hideNextDevTools: [
     async ({ page }, use) => {
       await page.addInitScript((css) => {
