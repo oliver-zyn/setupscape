@@ -12,16 +12,6 @@ export function sceneRegion(page: Page): Locator {
   return page.getByRole("region", { name: "Cena 3D do setup" });
 }
 
-/** Painel esquerdo do editor (aba "Peças" da gaveta no celular): os grupos e as peças. */
-export function setupPanel(page: Page): Locator {
-  return page.getByRole("complementary", { name: "Painel do setup" });
-}
-
-/** Painel direito do editor (aba "Cena" da gaveta no celular): vista, luz, qualidade, mesa e quarto. */
-export function scenePanel(page: Page): Locator {
-  return page.getByRole("complementary", { name: "Cena", exact: true });
-}
-
 export function sceneCanvas(page: Page): Locator {
   return sceneRegion(page).locator("canvas");
 }
@@ -37,14 +27,18 @@ export function sceneControls(page: Page): Locator[] {
 
 /**
  * Tudo o que fica por cima do canvas, mascarado nas capturas: os controles
- * da cena, a casca do editor (cabeçalho, painéis, alça e abas da
- * gaveta), que cobre as bordas do palco da janela inteira, e o botão do Next
- * em desenvolvimento, preso ao canto de baixo da janela.
+ * da cena, a interface do editor (cabeçalho, cartão do grupo, doca, barra da
+ * câmera, aviso de desfazer, "Editar"), a do /s (painéis, alça e abas da
+ * gaveta) e o botão do Next em desenvolvimento, preso ao canto da janela.
  */
 export function sceneOverlays(page: Page): Locator[] {
   return [
     ...sceneControls(page),
     page.getByRole("banner"),
+    groupCard(page),
+    groupDock(page),
+    cameraBar(page),
+    page.getByRole("button", { name: "Editar", exact: true }),
     page.getByRole("complementary"),
     page.getByRole("tablist", { name: "Painéis" }),
     drawerHandle(page),
@@ -52,17 +46,14 @@ export function sceneOverlays(page: Page): Locator[] {
   ];
 }
 
-/**
- * Alça da gaveta do celular: no editor, "Abrir painel" ou "Recolher painel";
- * no /s, "Peças", com o estado no `aria-expanded`.
- */
+/** Alça "Peças" da gaveta do /s (no celular; no computador, escondida). */
 export function drawerHandle(page: Page): Locator {
-  return page.getByRole("button", { name: /^((Abrir|Recolher) painel|Peças)$/ });
+  return page.getByRole("button", { name: "Peças", exact: true });
 }
 
 /** Alça "Peças" da gaveta do /s (só no celular; no computador, escondida). */
 export function setupDrawerHandle(page: Page): Locator {
-  return page.getByRole("button", { name: "Peças", exact: true });
+  return drawerHandle(page);
 }
 
 /**
@@ -79,34 +70,136 @@ export async function openSetupDrawer(page: Page): Promise<void> {
   }).toPass();
 }
 
-/**
- * Põe à mostra o painel de peças ou o da cena: no celular, toca a aba da
- * gaveta (que abre junto); no computador, mostra os painéis se estiverem
- * escondidos.
- */
-export async function openPanel(page: Page, tab: "Peças" | "Cena"): Promise<Locator> {
-  const panel = tab === "Peças" ? setupPanel(page) : scenePanel(page);
-  const tabButton = page.getByRole("tab", { name: tab, exact: true });
-  if (await tabButton.isVisible()) {
-    await tabButton.click();
-  } else {
-    const show = page.getByRole("button", { name: "Mostrar painéis" });
-    if (await show.isVisible()) await show.click();
-  }
-  await expect(panel).toBeVisible();
-  return panel;
+/** A galeria de setups prontos: "Comece por um setup pronto" na primeira visita, "Setups prontos" depois. */
+export function presetGallery(page: Page): Locator {
+  return page.getByRole("dialog", { name: /^(Comece por um setup pronto|Setups prontos)$/ });
 }
 
 /**
- * Escolhe a vista da câmera no editor: no painel da cena ou, com os painéis
- * escondidos, no cabeçalho (só um dos dois está à mostra).
+ * Abre o editor (`/` ou outro caminho dele) num navegador sem setup em
+ * edição: a galeria de setups prontos abre sozinha e é fechada no "Fechar",
+ * como uma pessoa que quer montar do zero. A cena fica vazia e nenhum grupo
+ * aberto. Para voltar a um setup em edição, use `page.goto` ou `page.reload`
+ * (a galeria não abre).
  */
-export async function chooseCameraView(page: Page, name: "Frente" | "3/4 (três quartos)"): Promise<void> {
-  const option = page
+export async function gotoEditor(page: Page, path = "/"): Promise<void> {
+  await page.goto(path);
+  const gallery = presetGallery(page);
+  await expect(gallery).toBeVisible({ timeout: 30_000 });
+  await gallery.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(gallery).toBeHidden();
+}
+
+/**
+ * Abre a galeria pelo "Setups prontos" do cabeçalho (no celular, só o
+ * ícone, com o mesmo nome) e escolhe um setup pelo nome do cartão.
+ */
+export async function applyPreset(page: Page, name: string): Promise<void> {
+  const gallery = presetGallery(page);
+  if (!(await gallery.isVisible())) await page.getByRole("button", { name: "Setups prontos", exact: true }).click();
+  await expect(gallery).toBeVisible();
+  await gallery.getByRole("button", { name: new RegExp(`^${escapeRegExp(name)}\\b`) }).click();
+  await expect(gallery).toBeHidden();
+}
+
+/** Os grupos do editor, na ordem da doca. */
+export type GroupLabel = "Mesa" | "PC" | "Monitor" | "Periféricos" | "Cadeira" | "Quarto" | "Decoração";
+
+/** A doca dos grupos, embaixo (no celular, na base da tela). */
+export function groupDock(page: Page): Locator {
+  return page.getByRole("navigation", { name: "Grupos" });
+}
+
+/** O botão de um grupo na doca; `aria-expanded` diz se o cartão dele está aberto. */
+export function dockButton(page: Page, group: GroupLabel): Locator {
+  return groupDock(page).getByRole("button", { name: group, exact: true });
+}
+
+/**
+ * O cartão do grupo aberto: no computador, flutuando no canto de cima, à
+ * esquerda; no celular, a folha que sobe até a metade. O título (nível 2) é
+ * o nome do grupo.
+ */
+export function groupCard(page: Page): Locator {
+  return page.getByTestId("cartao-do-grupo").filter({ visible: true });
+}
+
+/** Abre um grupo pela doca (se ainda não estiver aberto) e devolve o cartão dele. */
+export async function openGroup(page: Page, group: GroupLabel): Promise<Locator> {
+  const button = dockButton(page, group);
+  await expect(async () => {
+    if ((await button.getAttribute("aria-expanded")) !== "true") await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true", { timeout: 2_000 });
+  }).toPass();
+  const card = groupCard(page);
+  await expect(card.getByRole("heading", { level: 2, name: group, exact: true })).toBeVisible();
+  return card;
+}
+
+/** Fecha o cartão aberto pelo "Fechar <grupo>" dele. */
+export async function closeGroup(page: Page): Promise<void> {
+  const card = groupCard(page);
+  await card.getByRole("button", { name: /^Fechar / }).click();
+  await expect(card).toHaveCount(0);
+}
+
+/**
+ * Abre um grupo pelo marcador da cena (o detalhe aparece no cartão) e
+ * devolve o cartão. `group` é o grupo que o marcador abre.
+ */
+export async function openGroupByMarker(page: Page, marker: string | RegExp, group: GroupLabel): Promise<Locator> {
+  const name = typeof marker === "string" ? { name: marker, exact: true } : { name: marker };
+  await sceneRegion(page).getByRole("button", name).click();
+  const card = groupCard(page);
+  await expect(card.getByRole("heading", { level: 2, name: group, exact: true })).toBeVisible();
+  return card;
+}
+
+/** A barra da câmera, embaixo da doca: a vista (Frente, 3/4, Por dentro) e a luz (Dia, Noite). */
+export function cameraBar(page: Page): Locator {
+  return page.getByRole("group", { name: "Câmera", exact: true });
+}
+
+export type CameraViewName = "Frente" | "3/4 (três quartos)" | "Por dentro do PC";
+
+/** Um botão da vista na barra da câmera; o escolhido tem `aria-pressed="true"`. */
+export function cameraViewButton(page: Page, name: CameraViewName): Locator {
+  return cameraBar(page)
     .getByRole("group", { name: "Vista", exact: true })
-    .getByRole("radio", { name, exact: true });
-  await option.check();
-  await expect(option).toBeChecked();
+    .getByRole("button", { name, exact: true });
+}
+
+/** Escolhe a vista da câmera na barra e espera o botão dela pressionado. */
+export async function chooseCameraView(page: Page, name: CameraViewName): Promise<void> {
+  const option = cameraViewButton(page, name);
+  await option.click();
+  await expect(option).toHaveAttribute("aria-pressed", "true");
+}
+
+/** Um botão da luz na barra da câmera ("Dia" ou "Noite"). */
+export function lightingButton(page: Page, name: "Dia" | "Noite"): Locator {
+  return cameraBar(page)
+    .getByRole("group", { name: "Luz", exact: true })
+    .getByRole("button", { name, exact: true });
+}
+
+/** Escolhe a luz da cena na barra da câmera e espera o botão dela pressionado. */
+export async function chooseLighting(page: Page, name: "Dia" | "Noite"): Promise<void> {
+  const option = lightingButton(page, name);
+  await option.click();
+  await expect(option).toHaveAttribute("aria-pressed", "true");
+}
+
+/** Entra no modo de visualização pelo "Visualizar" do cabeçalho: só o "Editar" fica. */
+export async function enterViewMode(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Visualizar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Editar", exact: true })).toBeVisible();
+}
+
+/** Sai do modo de visualização pelo "Editar". */
+export async function exitViewMode(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
+  await expect(groupDock(page)).toBeVisible();
 }
 
 /** "Salvar e compartilhar" do cabeçalho: abre o popover, põe o título (se houver) e cria o link. */
@@ -184,14 +277,19 @@ export function stageVignette(page: Page): Locator {
 }
 
 /**
- * Esconde a casca do editor (cabeçalho e painéis) e a vinheta do
- * palco sem mudar o estado dela: a câmera continua deslocada como se ela
- * estivesse lá, e o canvas aparece inteiro, inclusive sob o vidro, com as
- * cores do quarto como o three.js desenhou. Devolve quem mostra de volta.
+ * Esconde a interface do editor (cabeçalho, cartão, doca, barra da câmera e
+ * o "Editar" do modo de visualização; no /s, os painéis) e a vinheta do palco sem mudar o estado dela: a câmera
+ * continua deslocada como se ela estivesse lá, e o canvas aparece inteiro,
+ * inclusive sob o vidro, com as cores do quarto como o three.js desenhou.
+ * Devolve quem mostra de volta.
  */
 export async function hideEditorChrome(page: Page): Promise<() => Promise<void>> {
   await page
     .getByRole("banner")
+    .or(groupCard(page))
+    .or(groupDock(page))
+    .or(cameraBar(page))
+    .or(page.getByRole("button", { name: "Editar", exact: true }))
     .or(page.getByRole("complementary"))
     .or(stageVignette(page))
     .evaluateAll((elements, attribute) => {
@@ -260,122 +358,118 @@ export async function waitForSceneDrawn(page: Page): Promise<CanvasStats> {
 }
 
 /**
- * A lista "Adicionar extra", numa coluna ao lado do painel de peças (no
- * celular, no lugar dele, dentro da gaveta), fora do cartão que a abriu.
+ * Uma peça no cartão do grupo, pelo título: "Gabinete", "Monitor principal",
+ * "Segundo monitor", "Teclado", "Mouse", "Tapete de mesa", "Cadeira",
+ * "Prateleira"... As peças de dentro do PC e as decorações são linhas que
+ * abrem (`row`), não peças.
  */
-export function extraPicker(page: Page): Locator {
-  return page.getByRole("region", { name: "Adicionar extra", exact: true });
+export function piece(card: Locator, title: string): Locator {
+  return card.getByRole("region", { name: title, exact: true });
+}
+
+/** O nome da peça, embaixo do título ("Monitor plano de 27\" preto"). */
+export function pieceName(pieceRegion: Locator): Locator {
+  return pieceRegion.getByRole("paragraph").first();
 }
 
 /**
- * Cartão de uma peça no painel, pelo título: "Gabinete", "Placa de vídeo",
- * "Monitor" (com dois, "Monitor 1" e "Monitor 2"), "Teclado", "Mouse",
- * "Mousepad ou desk mat" e "Cadeira".
+ * Uma opção de um campo pelo rótulo dito inteiro, com o complemento só do
+ * leitor de tela ("Tamanho e estilo do gabinete"), e pelo nome dela ("Torre grande").
  */
-export function pieceCard(page: Page, title: string): Locator {
-  return setupPanel(page).getByRole("region", { name: title, exact: true });
+export function optionRadio(scope: Locator, label: string, option: string): Locator {
+  return scope
+    .getByRole("radiogroup", { name: label, exact: true })
+    .getByRole("radio", { name: option, exact: true });
 }
 
-/** O nome da peça no cartão ("Monitor plano de 27\" preto"), ou o texto do cartão vazio. */
-export function pieceName(card: Locator): Locator {
-  return card.getByRole("paragraph").first();
-}
-
-/** Uma opção de um cartão pela legenda dita ("Tamanho do gabinete") e pelo rótulo ("Torre grande"). */
-export function optionRadio(scope: Locator, legend: string, option: string): Locator {
-  return scope.getByRole("group", { name: legend, exact: true }).getByRole("radio", { name: option, exact: true });
-}
-
-/** Escolhe uma opção de um cartão (`optionRadio`) e espera ela marcada. */
-export async function chooseOption(scope: Locator, legend: string, option: string): Promise<void> {
-  const radio = optionRadio(scope, legend, option);
-  await radio.check();
+/** Escolhe uma opção de um campo (`optionRadio`) e espera ela marcada. */
+export async function chooseOption(scope: Locator, label: string, option: string): Promise<void> {
+  const radio = optionRadio(scope, label, option);
+  await radio.click();
   await expect(radio).toBeChecked();
 }
 
+/** Um interruptor pelo rótulo ("Luz colorida", "Barra de luz"). */
+export function switchControl(scope: Locator, label: string): Locator {
+  return scope.getByRole("switch", { name: label, exact: true });
+}
+
+/** Liga ou desliga um interruptor (`switchControl`) e espera o estado novo. */
+export async function setSwitch(scope: Locator, label: string, on: boolean): Promise<void> {
+  const control = switchControl(scope, label);
+  if ((await control.getAttribute("aria-checked")) !== String(on)) await control.click();
+  await expect(control).toHaveAttribute("aria-checked", String(on));
+}
+
+/** Abre o "Mais opções" de uma peça (se fechado); o nome dito pode ter um complemento. */
+export async function openMoreOptions(scope: Locator): Promise<void> {
+  const trigger = scope.getByRole("button", { name: /^Mais opções\b/ }).first();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+}
+
+/**
+ * Uma linha que abre (peça de dentro do PC, decoração), pelo começo do
+ * nome: o botão dela diz o nome e o resumo ("Placa-mãe ATX preta"). Só os
+ * botões das linhas (no cabeçalho de nível 3 delas), não os de pôr com o
+ * mesmo nome em "Adicionar decoração".
+ */
+export function rowButton(scope: Locator, name: string): Locator {
+  return scope
+    .getByRole("heading", { level: 3 })
+    .getByRole("button", { name: new RegExp(`^${escapeRegExp(name)}\\b`) });
+}
+
+/** Abre uma linha (`rowButton`), se fechada. */
+export async function openRow(scope: Locator, name: string): Promise<void> {
+  const trigger = rowButton(scope, name).first();
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+}
+
+/** O que `addPiece` põe: o grupo, o texto do botão de pôr e a peça que aparece. */
 interface AddPieceOptions {
-  /** Marcador da cena a clicar antes, como "Adicionar monitor": abre o grupo no painel. */
-  marker?: string | RegExp;
-  /** Cartão do painel, como "Monitor" ou "Placa de vídeo". */
-  card: string;
-  /** Opções a escolher depois de pôr a peça, pela legenda dita: `{ "Tamanho do gabinete": "Torre grande" }`. */
+  group: GroupLabel;
+  /** O botão que põe a peça: "Adicionar PC", "Adicionar monitor", "Teclado", "Mouse"... */
+  add: string;
+  /** O título da peça que aparece ("Gabinete", "Monitor principal", "Teclado"). */
+  piece: string;
+  /** Opções a escolher depois de pôr a peça, pelo rótulo dito: `{ "Tamanho e estilo do gabinete": "Torre grande" }`. */
   options?: Readonly<Record<string, string>>;
 }
 
 /**
- * Põe uma peça pelo painel, como uma pessoa faria: o marcador abre o grupo,
- * "Adicionar" do cartão põe a peça padrão e as opções do cartão a ajustam.
- * Devolve o nome da peça mostrado no cartão.
+ * Põe uma peça pelo cartão, como uma pessoa faria: a doca abre o grupo, o
+ * botão de pôr põe a peça padrão e as opções a ajustam. Devolve o nome da
+ * peça mostrado nela.
  */
-export async function addPiece(page: Page, { marker, card, options = {} }: AddPieceOptions): Promise<string> {
-  if (marker !== undefined) await openGroupByMarker(page, marker);
-  const section = pieceCard(page, card);
-  const add = `Adicionar ${card.charAt(0).toLowerCase()}${card.slice(1)}`;
-  await section.getByRole("button", { name: add, exact: true }).click();
-  await expect(section.getByRole("button", { name: add, exact: true })).toHaveCount(0);
-  for (const [legend, option] of Object.entries(options)) await chooseOption(section, legend, option);
-  return (await pieceName(section).innerText()).trim();
+export async function addPiece(page: Page, { group, add, piece: title, options = {} }: AddPieceOptions): Promise<string> {
+  const card = await openGroup(page, group);
+  await card.getByRole("button", { name: add, exact: true }).click();
+  const added = piece(card, title);
+  await expect(added).toBeVisible();
+  for (const [label, option] of Object.entries(options)) await chooseOption(added, label, option);
+  return (await pieceName(added).innerText()).trim();
+}
+
+/** A lista "Adicionar decoração" do grupo Decoração. */
+export function decorationAdder(card: Locator): Locator {
+  return card.getByRole("region", { name: /^Adicionar decoração/ });
 }
 
 /**
- * Escolhe um tipo na lista "Adicionar extra" já aberta: o tipo direto ou,
- * com `variant`, a variante dele (o tipo abre a lista das variantes antes).
+ * Põe uma decoração pelo grupo Decoração: abre o grupo e toca o tipo
+ * ("Caneca", "Planta", "Prateleira"...) na lista "Adicionar decoração". A
+ * linha dela abre sozinha, com o estilo, o tamanho e o lugar. Devolve o cartão.
  */
-export async function chooseExtra(page: Page, type: string, variant?: string): Promise<void> {
-  const picker = extraPicker(page);
-  const typeButton = picker
-    .getByRole("list", { name: "Tipos de extra" })
-    .getByRole("button", { name: new RegExp(`^${escapeRegExp(type)}\\b`) })
-    .first();
-  if (variant === undefined) {
-    await typeButton.click();
-  } else {
-    if ((await typeButton.getAttribute("aria-expanded")) === "false") await typeButton.click();
-    await picker.getByRole("button", { name: new RegExp(`^${escapeRegExp(`${variant}, ${type}`)}\\b`) }).click();
-  }
-  await expect(picker).toBeHidden();
-}
-
-/**
- * Põe um extra pelo painel: abre o grupo "Extras" (pelo marcador, que já
- * abre a lista, ou pelo "Adicionar extra" do cartão) e escolhe o tipo e a
- * variante (`chooseExtra`).
- */
-export async function addExtra(page: Page, type: string, variant?: string): Promise<void> {
-  const picker = extraPicker(page);
-  if (!(await picker.isVisible())) {
-    const trigger = setupPanel(page).getByRole("button", { name: "Adicionar extra", exact: true });
-    if (await trigger.isVisible()) {
-      await trigger.click();
-    } else {
-      await sceneRegion(page).getByRole("button", { name: /^(Adicionar extra|Extras: )/ }).click();
-    }
-  }
-  await expect(picker).toBeVisible();
-  await chooseExtra(page, type, variant);
+export async function addDecoration(page: Page, type: string): Promise<Locator> {
+  const card = await openGroup(page, "Decoração");
+  await decorationAdder(card).getByRole("button", { name: type, exact: true }).click();
+  return card;
 }
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/**
- * Abre um grupo pelo marcador da cena: o detalhe dele fica no painel. O
- * marcador dos extras abre também a lista "Adicionar extra", que o Esc fecha
- * antes de conferir o painel (no celular, ela ocupa o lugar dele na gaveta).
- */
-export async function openGroupByMarker(page: Page, marker: string | RegExp): Promise<void> {
-  const name = typeof marker === "string" ? { name: marker, exact: true } : { name: marker };
-  const button = sceneRegion(page).getByRole("button", name);
-  const label = (await button.getAttribute("aria-label")) ?? (await button.innerText());
-  await button.click();
-  if (/^(Adicionar extra|Extras: )/.test(label)) {
-    const picker = extraPicker(page);
-    await expect(picker).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(picker).toBeHidden();
-  }
-  await expect(setupPanel(page).getByRole("status").filter({ hasText: /^Painel mostrando: / })).toHaveCount(1);
 }
 
 /** Nomes dos marcadores de slot cheio ("Monitor: Monitor plano de 27\" preto"), na ordem da cena. */

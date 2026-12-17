@@ -60,6 +60,9 @@ import { useViewStore } from "@/store/view-store";
 import { useShellShortcuts } from "./useShellShortcuts";
 import styles from "./EditorShell.module.css";
 
+/** O cartão do grupo aberto (a folha, no celular), para os testes de ponta a ponta. */
+const CARD_TEST_ID = "cartao-do-grupo";
+
 interface EditorShellProps {
   /** Aviso de cópia ("Montar o meu"), no topo do palco. */
   baseStatus: BaseScene["status"];
@@ -397,8 +400,9 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
             ref={card}
             id={sheetMode ? undefined : cardId}
             className={styles.card}
-            aria-labelledby={titleId}
+            aria-labelledby={sheetMode ? undefined : titleId}
             inert={!cardOpen || sheetMode}
+            data-testid={sheetMode ? undefined : CARD_TEST_ID}
             data-shortcut-scope=""
           >
             {!sheetMode && shownGroup !== null && groupCard(shownGroup)}
@@ -419,6 +423,7 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
                   id={cardId}
                   className={styles.sheet}
                   aria-labelledby={titleId}
+                  data-testid={CARD_TEST_ID}
                   initialFocus={title}
                   finalFocus={() => dockButton(shownGroup)}
                   data-shortcut-scope=""
