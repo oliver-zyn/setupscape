@@ -48,6 +48,11 @@ const CANVAS_STYLE = { position: "absolute", inset: 0 } as const;
 /** Mede só no redimensionamento: rolar a página não pede quadro com sombra. */
 const RESIZE_OPTIONS = { scroll: false } as const;
 
+/** O nome do palco para o leitor de tela, com os atalhos dele; no "Ver por dentro", os do giro. */
+const CANVAS_LABEL = "Cena 3D: V troca a vista, L troca a luz";
+const INTERIOR_CANVAS_LABEL = "Cena 3D, por dentro do PC: as setas giram em volta dele, + e - aproximam, V volta à vista";
+const INTERIOR_CANVAS_SHORTCUTS = "ArrowLeft ArrowRight ArrowUp ArrowDown + - V L";
+
 export interface SceneCanvasProps {
   scene: Scene;
   /** Vista fixa da câmera; trocar desliza a câmera até a nova. */
@@ -161,8 +166,8 @@ export function SceneCanvas({
         style={CANVAS_STYLE}
         tabIndex={0}
         role="img"
-        aria-label="Cena 3D: V troca a vista, L troca a luz"
-        aria-keyshortcuts="V L"
+        aria-label={interiorCamera ? INTERIOR_CANVAS_LABEL : CANVAS_LABEL}
+        aria-keyshortcuts={interiorCamera ? INTERIOR_CANVAS_SHORTCUTS : "V L"}
         className={styles.canvas}
         onCreated={
           withComposer

@@ -7,7 +7,7 @@ import { orbitByDrag, orbitByKey, orbitByZoom, wheelScale, type InteriorOrbit } 
 /**
  * O giro em volta do gabinete no "Ver por dentro", pelo canvas: arrastar
  * (mouse ou um dedo) gira, a roda e a pinça aproximam, as setas e `+`/`-`
- * fazem o mesmo com o canvas em foco. Muda só a órbita (`orbit.current`) e
+ * fazem o mesmo com o palco em foco (o `tabIndex` fica na caixa do canvas). Muda só a órbita (`orbit.current`) e
  * pede um quadro; a câmera lê a órbita no quadro seguinte. Desligado, não
  * escuta nada e o canvas volta a rolar a página no toque.
  */
@@ -18,6 +18,7 @@ export function useOrbitInput(enabled: boolean, orbit: RefObject<InteriorOrbit>)
   useEffect(() => {
     if (!enabled) return;
     const canvas = get().gl.domElement;
+    const keyTarget = canvas.closest<HTMLElement>("[tabindex]") ?? canvas;
     const pointers = new Map<number, { x: number; y: number }>();
     let pinch: number | null = null;
 
@@ -80,7 +81,7 @@ export function useOrbitInput(enabled: boolean, orbit: RefObject<InteriorOrbit>)
     canvas.addEventListener("pointerup", onPointerUp);
     canvas.addEventListener("pointercancel", onPointerUp);
     canvas.addEventListener("wheel", onWheel, { passive: false });
-    canvas.addEventListener("keydown", onKeyDown);
+    keyTarget.addEventListener("keydown", onKeyDown);
     return () => {
       canvas.style.touchAction = touchAction;
       canvas.removeEventListener("pointerdown", onPointerDown);
@@ -88,7 +89,7 @@ export function useOrbitInput(enabled: boolean, orbit: RefObject<InteriorOrbit>)
       canvas.removeEventListener("pointerup", onPointerUp);
       canvas.removeEventListener("pointercancel", onPointerUp);
       canvas.removeEventListener("wheel", onWheel);
-      canvas.removeEventListener("keydown", onKeyDown);
+      keyTarget.removeEventListener("keydown", onKeyDown);
     };
   }, [enabled, get, orbit, invalidate]);
 }
