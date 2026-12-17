@@ -360,22 +360,22 @@ function escapeRegExp(text: string): string {
 }
 
 /**
- * Abre um grupo pelo marcador da cena: o detalhe dele fica no painel (o
- * marcador dos extras abre também a lista "Adicionar extra", que o Esc
- * fecha; no celular, ela cobria o painel na gaveta).
+ * Abre um grupo pelo marcador da cena: o detalhe dele fica no painel. O
+ * marcador dos extras abre também a lista "Adicionar extra", que o Esc fecha
+ * antes de conferir o painel (no celular, ela ocupa o lugar dele na gaveta).
  */
 export async function openGroupByMarker(page: Page, marker: string | RegExp): Promise<void> {
   const name = typeof marker === "string" ? { name: marker, exact: true } : { name: marker };
   const button = sceneRegion(page).getByRole("button", name);
   const label = (await button.getAttribute("aria-label")) ?? (await button.innerText());
   await button.click();
-  await expect(setupPanel(page).getByRole("status").filter({ hasText: /^Painel mostrando: / })).toHaveCount(1);
   if (/^(Adicionar extra|Extras: )/.test(label)) {
     const picker = extraPicker(page);
     await expect(picker).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(picker).toBeHidden();
   }
+  await expect(setupPanel(page).getByRole("status").filter({ hasText: /^Painel mostrando: / })).toHaveCount(1);
 }
 
 /** Nomes dos marcadores de slot cheio ("Monitor: Monitor plano de 27\" preto"), na ordem da cena. */
