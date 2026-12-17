@@ -28,6 +28,16 @@ export interface MonitorModelSpec {
   height: number;
   /** Largura da base do pé sem escala: cresce com a escala x e não gira no retrato. */
   standWidth: number;
+  /** Fundo da base do pé (z): a profundidade não escala. */
+  baseDepth: number;
+  /**
+   * Frente do painel na borda (z), relativa à origem: o ponto mais à frente
+   * do `<id>_body`. No plano, a tela (0,017); no curvo, a borda vem para a
+   * frente a flecha da curva. A profundidade não escala.
+   */
+  front: number;
+  /** Fundo do modelo inteiro (z do `dimensions_m`): o da caixa genérica. */
+  depth: number;
 }
 
 /** O monitor do contrato do site, que o catálogo usava para tudo antes da família. */
@@ -37,8 +47,28 @@ const SCREEN_27 = { diagonalIn: 27, aspect: { width: 16, height: 9 } } as const;
 const SCREEN_34_ULTRAWIDE = { diagonalIn: 34, aspect: { width: 3440, height: 1440 } } as const;
 
 export const MONITOR_MODELS: Readonly<Record<MonitorModelId, MonitorModelSpec>> = {
-  monitor_27_flat: { ...SCREEN_27, curved: false, ultrawide: false, width: 0.615, height: 0.466, standWidth: 0.26 },
-  monitor_27_curved: { ...SCREEN_27, curved: true, ultrawide: false, width: 0.617, height: 0.466, standWidth: 0.26 },
+  monitor_27_flat: {
+    ...SCREEN_27,
+    curved: false,
+    ultrawide: false,
+    width: 0.615,
+    height: 0.466,
+    standWidth: 0.26,
+    baseDepth: 0.19,
+    front: 0.017,
+    depth: 0.19,
+  },
+  monitor_27_curved: {
+    ...SCREEN_27,
+    curved: true,
+    ultrawide: false,
+    width: 0.617,
+    height: 0.466,
+    standWidth: 0.26,
+    baseDepth: 0.19,
+    front: 0.0467,
+    depth: 0.19,
+  },
   monitor_ultrawide_flat: {
     ...SCREEN_34_ULTRAWIDE,
     curved: false,
@@ -46,6 +76,9 @@ export const MONITOR_MODELS: Readonly<Record<MonitorModelId, MonitorModelSpec>> 
     width: 0.814,
     height: 0.463,
     standWidth: 0.3,
+    baseDepth: 0.2,
+    front: 0.017,
+    depth: 0.2,
   },
   monitor_ultrawide_curved: {
     ...SCREEN_34_ULTRAWIDE,
@@ -54,6 +87,9 @@ export const MONITOR_MODELS: Readonly<Record<MonitorModelId, MonitorModelSpec>> 
     width: 0.813,
     height: 0.463,
     standWidth: 0.3,
+    baseDepth: 0.2,
+    front: 0.0609,
+    depth: 0.2,
   },
   monitor_superwide_curved: {
     diagonalIn: 49,
@@ -63,6 +99,9 @@ export const MONITOR_MODELS: Readonly<Record<MonitorModelId, MonitorModelSpec>> 
     width: 1.159,
     height: 0.466,
     standWidth: 0.38,
+    baseDepth: 0.24,
+    front: 0.1929,
+    depth: 0.313,
   },
 };
 
