@@ -1,7 +1,9 @@
+import { editorGroup, type EditorGroupId } from "@/lib/editor/groups";
 import {
   colorName,
   describeCase,
   describeChair,
+  describeDesk,
   describeDeskmat,
   describeExtra,
   describeGpu,
@@ -39,7 +41,14 @@ import { monitorLines } from "@/lib/scene/monitors";
 import { ROOM_DECOR_PIECES, type ItemOf, type Scene, type SceneItem } from "@/lib/scene/schema";
 import { hexPanelColor } from "@/lib/scene/wall-shelf";
 
-export type PartsGroupId = "pc" | "monitor" | "perifericos" | "cadeira" | "extras";
+/**
+ * Os grupos da lista, na ordem do que se vê: a mesa, o que fica em cima
+ * dela, a cadeira, o PC e, no fim, a decoração (os extras e o que a cena põe
+ * no quarto). São grupos do editor, com o nome e a zona de cor dele.
+ */
+export type PartsGroupId = Exclude<EditorGroupId, "quarto">;
+
+export const PARTS_GROUP_ORDER: readonly PartsGroupId[] = ["mesa", "monitor", "perifericos", "cadeira", "pc", "decoracao"];
 
 export interface PartsLine {
   /** Chave estável da linha (serve de `key` no React). */
@@ -61,7 +70,10 @@ export interface PartsLine {
 export interface PartsGroup {
   id: PartsGroupId;
   label: string;
+  /** As linhas à mostra (no PC, o gabinete e a placa de vídeo). */
   lines: readonly PartsLine[];
+  /** As outras peças de dentro do PC, recolhidas em "Por dentro"; vazio nos outros grupos. */
+  inside: readonly PartsLine[];
 }
 
 /** Uma peça da cena já descrita, antes de virar linha. */
@@ -77,40 +89,55 @@ interface PartEntry {
 }
 
 /**
- * A lista das peças da cena, agrupada para mostrar: PC (gabinete, placa de
- * vídeo e as peças de dentro), Monitor, Periféricos (teclado, mouse e
- * tapete), Cadeira e Extras. Grupos vazios ficam de fora. Cada peça pelas opções dela, em português:
- * sem marca, preço nem link de loja.
+ * A lista das peças da cena, agrupada na ordem do que se vê
+ * (`PARTS_GROUP_ORDER`): Mesa, Monitor, Periféricos (teclado, mouse e
+ * tapete), Cadeira, PC (gabinete e placa de vídeo, com as peças de dentro à
+ * parte) e Decoração. Grupos vazios ficam de fora. A mesa existe em toda
+ * cena e entra junto com as outras peças: sem nenhuma outra, a lista fica
+ * vazia. Cada peça pelas opções dela, em português: sem marca, preço nem
+ * link de loja.
  */
 export function buildPartsList(scene: Scene): PartsGroup[] {
-  const groups: { id: PartsGroupId; label: string; entries: PartEntry[] }[] = [
-    { id: "pc", label: "PC", entries: pcEntries(findItem(scene, "pc")) },
-    { id: "monitor", label: "Monitor", entries: monitorEntries(scene) },
-    {
-      id: "perifericos",
-      label: "Periféricos",
-      entries: [
+  const pc = findItem(scene, "pc");
+  const entries: Readonly<Record<PartsGroupId, { lines: PartEntry[]; inside?: PartEntry[] }>> = {
+    mesa: { lines: [{ key: "mesa", text: describeDesk(scene.mesa), color: scene.mesa.cor }] },
+    monitor: { lines: monitorEntries(scene) },
+    perifericos: {
+      lines: [
         ...itemEntry("teclado", findItem(scene, "teclado"), describeKeyboard, keyboardPiece),
         ...wristRestEntry(scene),
         ...itemEntry("mouse", findItem(scene, "mouse"), describeMouse, mousePiece),
         ...itemEntry("tapete", findItem(scene, "tapete"), describeDeskmat, deskmatPiece),
       ],
     },
-    { id: "cadeira", label: "Cadeira", entries: itemEntry("cadeira", findItem(scene, "cadeira"), describeChair, chairPiece) },
-    { id: "extras", label: "Extras", entries: [...extraEntries(scene), ...decorEntries(scene)] },
-  ];
-  return groups
-    .filter((group) => group.entries.length > 0)
-    .map(({ id, label, entries }) => ({ id, label, lines: entries.map(toLine) }));
+    cadeira: { lines: itemEntry("cadeira", findItem(scene, "cadeira"), describeChair, chairPiece) },
+    pc: { lines: pcEntries(pc), inside: insideEntries(pc) },
+    decoracao: { lines: [...extraEntries(scene), ...decorEntries(scene)] },
+  };
+  const groups = PARTS_GROUP_ORDER.map((id) => ({
+    id,
+    label: editorGroup(id).label,
+    lines: entries[id].lines.map(toLine),
+    inside: (entries[id].inside ?? []).map(toLine),
+  })).filter((group) => group.lines.length + group.inside.length > 0);
+  return groups.some((group) => group.id !== "mesa") ? groups : [];
+}
+
+/** Quantas peças a lista tem: uma por linha, com as de dentro do PC ("2× Monitor" conta uma). */
+export function partsCount(groups: readonly PartsGroup[]): number {
+  return groups.reduce((total, group) => total + group.lines.length + group.inside.length, 0);
 }
 
 /**
  * A lista em texto simples, um grupo por bloco e uma peça por linha:
- * "- Monitor: 2× Monitor plano de 27\" branco". Cena vazia devolve "".
+ * "- Monitor: 2× Monitor plano de 27\" branco". As peças de dentro do PC
+ * vêm logo depois dele, mesmo recolhidas na tela. Lista vazia devolve "".
  */
 export function partsListAsText(groups: readonly PartsGroup[]): string {
   return groups
-    .map((group) => [group.label, ...group.lines.map((line) => `- ${lineAsText(line)}`)].join("\n"))
+    .map((group) =>
+      [group.label, ...[...group.lines, ...group.inside].map((line) => `- ${lineAsText(line)}`)].join("\n"),
+    )
     .join("\n\n");
 }
 
@@ -149,15 +176,20 @@ function itemEntry<S extends "teclado" | "mouse" | "tapete" | "cadeira">(
   return item ? [{ key: slot, text: describe(item), color: colorOf(piece(item)) }] : [];
 }
 
+/** O gabinete e a placa de vídeo: o que o grupo PC mostra. */
 function pcEntries(pc: ItemOf<"pc"> | undefined): PartEntry[] {
   if (!pc) return [];
   const gpu = pc.placa_de_video;
   return [
     { key: "pc", text: describeCase(pc), color: colorOf(casePiece(pc)) },
     ...(gpu ? [{ key: "pc:gpu", text: describeGpu(gpu), color: colorOf(gpuPiece(gpu)) }] : []),
-    // As peças de dentro, como a cena desenha (as escolhas e os padrões do gabinete).
-    ...describeInterior(pc).map(({ id, text, color, quantity }) => ({ key: `pc:${id}`, text, color, quantity })),
   ];
+}
+
+/** As outras peças de dentro, como a cena desenha (as escolhas e os padrões do gabinete). */
+function insideEntries(pc: ItemOf<"pc"> | undefined): PartEntry[] {
+  if (!pc) return [];
+  return describeInterior(pc).map(({ id, text, color, quantity }) => ({ key: `pc:${id}`, text, color, quantity }));
 }
 
 /** "luz roxa": a cor da luz que a peça acende, para o texto. */

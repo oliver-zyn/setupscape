@@ -31,7 +31,7 @@ import { resolvePublicOrigin } from "@/lib/setups/public-origin";
 import { SETUP_IMAGE_TYPE } from "@/lib/setups/setup-image";
 import { SITE_DESCRIPTION } from "@/lib/site";
 
-export const alt = "Setup compartilhado no Setupscape, com as peças principais";
+export const alt = "Setup compartilhado no Setupscape";
 export const size = { width: OG_CARD_FORMAT.width, height: OG_CARD_FORMAT.height };
 export const contentType = "image/png";
 /** Lê o setup a cada pedido: ele pode expirar ou mudar de cena. */
@@ -43,8 +43,8 @@ const CACHE_CONTROL = "public, max-age=3600";
 /**
  * Prévia do link `/s/[slug]` em redes e mensagens, no visual do card: fundo
  * escuro com vinheta, a cena à esquerda (a imagem guardada ao salvar) e a
- * marca, o título, as peças e o link à direita, nas instâncias estáticas da
- * Archivo (nada baixado). Sem a imagem da cena (setups antigos, vitrines,
+ * marca, o título e o link à direita, nas instâncias estáticas da Archivo
+ * (nada baixado). As peças ficam no link. Sem a imagem da cena (setups antigos, vitrines,
  * falha na captura ou imagem que não abre), o lugar dela traz o título
  * grande. Setup inexistente ou expirado sai com a imagem genérica do site,
  * no mesmo visual, nunca com erro.
@@ -90,7 +90,6 @@ function cardContent(
   if (content.kind === "generic") {
     return {
       heading: OG_GENERIC_HEADLINE,
-      parts: [],
       description: SITE_DESCRIPTION,
       link: origin === null ? null : new URL(origin).host.replace(/^www\./i, ""),
       linkPrefix: OG_GENERIC_LINK_PREFIX,
@@ -99,8 +98,6 @@ function cardContent(
   return {
     title: content.title,
     heading: withImage ? null : sharedSetupHeading(content.title),
-    parts: content.parts,
-    description: content.parts.length === 0 ? SITE_DESCRIPTION : null,
     link: origin === null ? null : shortSetupLink(origin, slug),
   };
 }
@@ -162,16 +159,6 @@ function OgCard({ layout, image }: { layout: ShareCardLayout; image: Uint8Array 
           boxShadow: `0 0 ${led.glow}px ${rgba(led.color, CARD_LED_GLOW_ALPHA)}`,
         }}
       />
-      {layout.dots.map((dot, index) => (
-        <div
-          key={`ponto-${index}`}
-          style={{
-            ...box({ x: dot.x - dot.radius, y: dot.y - dot.radius, width: dot.radius * 2, height: dot.radius * 2 }),
-            borderRadius: dot.radius,
-            background: dot.color,
-          }}
-        />
-      ))}
       {layout.texts.map((text, index) => (
         <div
           key={`texto-${index}`}
@@ -185,7 +172,6 @@ function OgCard({ layout, image }: { layout: ShareCardLayout; image: Uint8Array 
             fontFamily: CARD_TYPE[text.role].ogFamily,
             fontSize: text.size,
             lineHeight: `${text.lineHeight}px`,
-            letterSpacing: text.tracking,
             color: text.color,
             whiteSpace: "nowrap",
             ...(text.skew === 0 ? {} : { transform: `skewX(${text.skew}deg)` }),

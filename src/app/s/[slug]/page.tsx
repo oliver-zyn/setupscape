@@ -11,11 +11,10 @@ import { ShareCardProvider } from "@/components/share/ShareCardProvider";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { loginHref } from "@/lib/auth/return-to";
 import { loadModelManifest } from "@/lib/models/manifest.server";
-import { buildPartsList, partsListAsText } from "@/lib/parts/parts-list";
+import { buildPartsList, partsCount, partsListAsText } from "@/lib/parts/parts-list";
 import { readEditSecret } from "@/lib/setups/edit-cookie";
 import { expirationLabel } from "@/lib/setups/expiration-label";
 import { setupPath } from "@/lib/setups/share-path";
-import { cardParts } from "@/lib/share-card/card-parts";
 import { sharedSetupHeading, sharedSetupMetadata } from "@/lib/share-card/metadata";
 import { shortSetupLink } from "@/lib/share-card/short-link";
 import { claimSetupAction } from "../actions";
@@ -37,8 +36,8 @@ export async function generateMetadata({ params }: PageProps<"/s/[slug]">): Prom
  * editor. Só o `PublicSetup` vai para o navegador; o segredo
  * de edição fica no cookie httpOnly e aqui só se confere se ele existe. O
  * link do card e do "Copiar link" vem da origem pública (APP_URL), nunca da
- * barra do navegador. O painel começa à mostra no computador e a gaveta,
- * recolhida no celular; a cena abre na luz do setup.
+ * barra do navegador. A cena abre na tela toda, na luz do setup: o painel
+ * das peças começa fechado no computador e a gaveta, recolhida no celular.
  */
 export default async function SharedSetupPage({ params }: PageProps<"/s/[slug]">) {
   const { slug } = await params;
@@ -75,15 +74,12 @@ export default async function SharedSetupPage({ params }: PageProps<"/s/[slug]">
           <ShareActions
             slug={setup.slug}
             href={new URL(setupPath(setup.slug), origin).href}
-            card={{
-              title: setup.titulo,
-              link: shortSetupLink(origin, setup.slug),
-              parts: cardParts(setup.cena),
-            }}
+            card={{ title: setup.titulo, link: shortSetupLink(origin, setup.slug) }}
           />
         }
-        panelTools={groups.length > 0 && <CopyPartsButton text={partsListAsText(groups)} />}
+        panelTools={<CopyPartsButton text={partsListAsText(groups)} />}
         panel={<PartsList groups={groups} />}
+        partsCount={partsCount(groups)}
         scene={{ slug: setup.slug, scene: setup.cena, manifest }}
       />
     </ShareCardProvider>

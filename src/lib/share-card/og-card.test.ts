@@ -2,7 +2,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { CATEGORIES } from "@/lib/pieces/categories";
 import { createEmptyScene, type Scene } from "@/lib/scene/schema";
 import { ANONYMOUS_SETUP_TTL_MS } from "@/lib/setups/expiration";
 import { createFileSetupRepository } from "@/lib/setups/file-repository";
@@ -13,12 +12,7 @@ import { fakeJpeg } from "@/test/jpeg";
 import { CARD_WORDMARK } from "./card-style";
 import { CARD_LINK_PREFIX } from "./layout";
 import { SHARED_SETUP_TITLE } from "./metadata";
-import {
-  loadOgCardContent,
-  MAX_OG_PARTS,
-  OG_GENERIC_HEADLINE,
-  OG_GENERIC_LINK_PREFIX,
-} from "./og-card";
+import { loadOgCardContent, OG_GENERIC_HEADLINE, OG_GENERIC_LINK_PREFIX } from "./og-card";
 import { toOgText } from "./og-text";
 
 const SCENE: Scene = {
@@ -45,18 +39,9 @@ function setup(cena: Scene): PublicSetup {
 const found = (cena: Scene) => ({ getBySlug: vi.fn(async () => setup(cena)) });
 
 describe("loadOgCardContent", () => {
-  it("traz até 4 peças principais, com os nomes das opções, que a fonte desenha", async () => {
+  it("traz só o título e a imagem: as peças ficam no link", async () => {
     const content = await loadOgCardContent("Ab3dE9xYz1", () => ({ setups: found(SCENE) }));
-    expect(MAX_OG_PARTS).toBe(4);
-    expect(content).toMatchObject({ kind: "setup", title: null, image: null });
-    const parts = content.kind === "setup" ? content.parts : [];
-    // O gabinete e o monitor antes do mouse.
-    expect(parts[0]).toMatchObject({ label: "Gabinete", group: "pc" });
-    expect(parts.slice(1)).toEqual([
-      { label: "Placa de vídeo", group: "pc", name: "Placa de vídeo preta com 3 ventoinhas" },
-      { label: "Monitor", group: "monitor", name: 'Monitor plano de 27" preto' },
-      { label: "Teclado", group: "perifericos", name: "Teclado TKL preto" },
-    ]);
+    expect(content).toEqual({ kind: "setup", title: null, image: null });
   });
 
   it("traz o título do setup limpo para a fonte; só com glifos fora dela, fica sem título", async () => {
@@ -70,9 +55,9 @@ describe("loadOgCardContent", () => {
     expect(await load("🎮🎮")).toMatchObject({ kind: "setup", title: null });
   });
 
-  it("setup sem peças ainda é um setup, sem linhas", async () => {
+  it("setup sem peças ainda é um setup", async () => {
     const content = await loadOgCardContent("Ab3dE9xYz1", () => ({ setups: found(createEmptyScene()) }));
-    expect(content).toEqual({ kind: "setup", title: null, parts: [], image: null });
+    expect(content).toEqual({ kind: "setup", title: null, image: null });
   });
 
   it("setup inexistente ou expirado dá a imagem genérica", async () => {
@@ -109,7 +94,7 @@ describe("loadOgCardContent com o repositório de arquivo", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it("setup sem conta: mostra as peças até expirar e a imagem genérica depois dos 7 dias", async () => {
+  it("setup sem conta: mostra o setup até expirar e a imagem genérica depois dos 7 dias", async () => {
     const { setup: saved } = await setups.create({ cena: SCENE, dono_id: null });
     clock = new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS - 1);
     expect((await loadOgCardContent(saved.slug, () => ({ setups }))).kind).toBe("setup");
@@ -117,12 +102,11 @@ describe("loadOgCardContent com o repositório de arquivo", () => {
     expect(await loadOgCardContent(saved.slug, () => ({ setups }))).toEqual({ kind: "generic" });
   });
 
-  it("setup com conta não expira: a prévia continua com as peças", async () => {
+  it("setup com conta não expira: a prévia continua sendo a do setup", async () => {
     const { setup: saved } = await setups.create({ cena: SCENE, dono_id: "usuario-1" });
     clock = new Date(START.getTime() + 365 * 24 * 60 * 60 * 1000);
     const content = await loadOgCardContent(saved.slug, () => ({ setups }));
     expect(content.kind).toBe("setup");
-    if (content.kind === "setup") expect(content.parts).toHaveLength(MAX_OG_PARTS);
   });
 
   it.each(["Zz9zZ9zZ9z", "../../etc", "<script>", "", "a".repeat(5000)])(
@@ -156,20 +140,6 @@ describe("loadOgCardContent nunca lança", () => {
       loadOgCardContent("Ab3dE9xYz1", () => ({ setups: rejectsString })),
     ).resolves.toEqual({ kind: "generic" });
   });
-
-  it("nunca passa de 4 peças, mesmo com a cena cheia", async () => {
-    const content = await loadOgCardContent("Ab3dE9xYz1", () => ({
-      setups: found({
-        ...SCENE,
-        itens: [
-          ...SCENE.itens,
-          { slot: "extra", tipo: "planta" },
-          { slot: "cadeira", tipo: "gamer" },
-        ],
-      }),
-    }));
-    expect(content.kind === "setup" && content.parts.length).toBe(MAX_OG_PARTS);
-  });
 });
 
 describe("loadOgCardContent: repositórios", () => {
@@ -194,7 +164,6 @@ describe("textos fixos da imagem Open Graph", () => {
       SHARED_SETUP_TITLE,
       OG_GENERIC_HEADLINE,
       SITE_DESCRIPTION,
-      ...Object.values(CATEGORIES).map((category) => category.label),
     ];
     for (const text of fixed) expect(toOgText(text)).toBe(text);
   });
@@ -290,12 +259,11 @@ describe("loadOgCardContent: a imagem da cena", () => {
       "Ab3dE9xYz1",
       withImages(async () => new TextEncoder().encode("<svg onload=alert(1)>")),
     );
-    expect(content).toMatchObject({ kind: "setup", image: null });
-    expect(content.kind === "setup" && content.parts.length).toBe(MAX_OG_PARTS);
+    expect(content).toEqual({ kind: "setup", title: null, image: null });
     expect(warn).toHaveBeenCalledOnce();
   });
 
-  it("erro ao ler a imagem não derruba a prévia: sai com as peças e sem imagem", async () => {
+  it("erro ao ler a imagem não derruba a prévia: sai sem imagem", async () => {
     const content = await loadOgCardContent(
       "Ab3dE9xYz1",
       withImages(async () => {

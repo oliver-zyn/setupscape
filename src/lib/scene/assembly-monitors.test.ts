@@ -8,7 +8,6 @@ import { buildPartsList } from "@/lib/parts/parts-list";
 import { MONITOR_MODELS } from "@/lib/models/monitor-models";
 import { MONITOR_FORMAT_MODELS, type MonitorFormat } from "@/lib/pieces/options";
 import { monitorPiece } from "@/lib/pieces/resolve";
-import { cardParts } from "@/lib/share-card/card-parts";
 import { DESK_ANCHORS, ROOM } from "./anchors";
 import { assembleScene, monitorsFit, shownMonitors, sizeOf, type AssembledItem } from "./assembly";
 import { MONITOR_GAP, monitorStandWidth, SECOND_MONITOR_TURN } from "./assembly-monitors";
@@ -669,11 +668,10 @@ describe("o par que não cabe na mesa", () => {
       [UW38, 1],
       [`${UW38} (não coube na mesa)`, 1],
     ]);
-    expect(cardParts(narrow).map((part) => part.name)).toEqual([UW38]);
     expect(groupPieceNames("monitor", narrow)).toEqual([UW38]);
   });
 
-  it('dois superwides de 49": a cena desenha um, e lista, card e marcador contam um', () => {
+  it('dois superwides de 49": a cena desenha um, e a lista e o marcador contam um', () => {
     const scene = sceneOn("desk_160", monitor("m49s"), monitor("m49s"));
     const name = 'Monitor superwide curvo de 49" preto';
     expect(monitorsOf(scene)).toHaveLength(1);
@@ -682,7 +680,6 @@ describe("o par que não cabe na mesa", () => {
       [name, 1],
       [`${name} (não coube na mesa)`, 1],
     ]);
-    expect(cardParts(scene).map((part) => part.name)).toEqual([name]);
     expect(groupPieceNames("monitor", scene)).toEqual([name]);
   });
 });
@@ -690,26 +687,23 @@ describe("o par que não cabe na mesa", () => {
 const M27 = 'Monitor plano de 27" preto';
 const M24 = 'Monitor plano de 24" preto';
 
-describe("lista de peças e card", () => {
+describe("lista de peças", () => {
   it("dois iguais viram 2×; diferentes ficam um por linha, com o retrato marcado", () => {
     const same = sceneOn("desk_120", monitor("m27"), monitor("m27"));
     expect(monitorListLines(same)).toEqual([[M27, 2]]);
-    expect(cardParts(same).map((part) => part.name)).toEqual([`2× ${M27}`]);
     const mixed = sceneOn("desk_120", monitor("m27"), monitor("m24", "retrato"));
     expect(monitorListLines(mixed)).toEqual([
       [M27, 1],
       [`${M24} (retrato)`, 1],
     ]);
-    expect(cardParts(mixed).map((part) => part.name)).toEqual([M27, M24]);
   });
 
-  it("o mesmo monitor em paisagem e em retrato: duas linhas na lista, 2× no card e no marcador", () => {
+  it("o mesmo monitor em paisagem e em retrato: duas linhas na lista, 2× no marcador", () => {
     const scene = sceneOn("desk_120", monitor("m24"), monitor("m24", "retrato"));
     expect(monitorListLines(scene)).toEqual([
       [M24, 1],
       [`${M24} (retrato)`, 1],
     ]);
-    expect(cardParts(scene).map((part) => part.name)).toEqual([`2× ${M24}`]);
     expect(groupPieceNames("monitor", scene)).toEqual([`2× ${M24}`]);
   });
 

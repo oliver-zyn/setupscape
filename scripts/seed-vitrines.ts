@@ -2,8 +2,8 @@
  * Grava em DATA_DIR/setups.json os setups que os testes de ponta a ponta
  * abrem pelo link, copiados de e2e/vitrines.json:
  *
- * - `setups`: as vitrines (/s/Vitrine001 e /s/Vitrine002), cenas válidas da
- *   versão atual que o repositório precisa abrir;
+ * - `setups`: as vitrines (/s/Vitrine001, /s/Vitrine002 e a /s/Vitrine003, sem
+ *   peças), cenas válidas da versão atual que o repositório precisa abrir;
  * - `antigas`: setups gravados por versões antigas do site (a Antiga0001 é a
  *   Vitrine001 da rodada 1, com ids de produto), que o site trata como link
  *   que não existe mais, sem quebrar.

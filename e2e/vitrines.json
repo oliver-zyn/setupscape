@@ -146,6 +146,28 @@
       "expira_em": null,
       "criado_em": "2026-12-04T13:00:00.000Z",
       "atualizado_em": "2026-12-04T13:00:00.000Z"
+    },
+    {
+      "id": "45a307cf-3ad5-467a-9358-b85b3b849592",
+      "slug": "Vitrine003",
+      "dono_id": "setupscape-vitrines",
+      "segredo_hash": null,
+      "titulo": null,
+      "cena": {
+        "versao": 4,
+        "quarto": {
+          "modelo": "room_basic",
+          "cor_parede": "#2b2d42"
+        },
+        "mesa": {
+          "modelo": "desk_120",
+          "cor": "#f1f1f1"
+        },
+        "itens": []
+      },
+      "expira_em": null,
+      "criado_em": "2026-12-04T13:00:00.000Z",
+      "atualizado_em": "2026-12-04T13:00:00.000Z"
     }
   ],
   "antigas": [

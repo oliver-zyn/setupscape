@@ -1,5 +1,4 @@
 import type { SceneSnapshot } from "@/components/scene/SceneCapture";
-import type { CardPart } from "@/lib/share-card/card-parts";
 import {
   CARD_COLORS,
   CARD_FALLBACK_FAMILY,
@@ -22,7 +21,6 @@ interface RenderShareCardInput {
   format: ShareCardFormat;
   /** Título do setup; null sem título. */
   title: string | null;
-  parts: readonly CardPart[];
   /** Link curto que aparece no rodapé. */
   link: string;
   snapshot: SceneSnapshot;
@@ -33,13 +31,12 @@ const ARCHIVO_VARIABLE = "--font-archivo";
 
 /**
  * Compõe o card num canvas 2D, no visual do site (fundo escuro com
- * vinheta, marca com o filete de LED, cena, peças e link), na mesma Archivo
+ * vinheta, marca com o filete de LED, cena, título e link), na mesma Archivo
  * da página, e devolve o PNG.
  */
 export async function renderShareCard({
   format,
   title,
-  parts,
   link,
   snapshot,
 }: RenderShareCardInput): Promise<Blob> {
@@ -52,10 +49,9 @@ export async function renderShareCard({
 
   const layout = layoutShareCard(
     format,
-    { title, parts, link },
+    { title, link },
     (text, font) => {
       context.font = font;
-      context.letterSpacing = "0px";
       return context.measureText(text).width;
     },
     family,
@@ -96,12 +92,6 @@ function drawShareCard(
   drawVignette(context, { x: 0, y: 0, width: layout.width, height: layout.height });
 
   drawLed(context, layout);
-  for (const dot of layout.dots) {
-    context.beginPath();
-    context.arc(dot.x, dot.y, dot.radius, 0, Math.PI * 2);
-    context.fillStyle = dot.color;
-    context.fill();
-  }
   context.textAlign = "left";
   context.textBaseline = "middle";
   for (const text of layout.texts) drawText(context, text);
@@ -152,11 +142,10 @@ function drawLed(context: CanvasRenderingContext2D, { led }: ShareCardLayout): v
   context.restore();
 }
 
-/** Uma linha: com espaçamento entre letras (rótulos) e inclinada em volta do meio (marca). */
+/** Uma linha, inclinada em volta do meio na marca. */
 function drawText(context: CanvasRenderingContext2D, text: CardText): void {
   context.save();
   context.font = text.font;
-  context.letterSpacing = `${text.tracking}px`;
   context.fillStyle = text.color;
   if (text.skew !== 0) {
     context.translate(0, text.y);

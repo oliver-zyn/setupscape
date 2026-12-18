@@ -13,15 +13,11 @@
   background: linear-gradient(var(--color-stage-fade) calc(100% - var(--space-s)), transparent);
 }
 
-/* Com o botão de menu na frente, o ícone (e não a borda dele) alinha com o texto dos painéis. */
-.withStart {
-  padding-left: var(--space-s);
-}
-
+/* O nome do site e, na página do setup, o botão do painel logo depois. */
 .start {
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
+  gap: var(--space-l);
   min-width: 0;
 }
 
@@ -33,7 +29,7 @@
 }
 
 /*
- * Celular: menu, nome, tema, conta e salvar cabem em 360 px com respiros
+ * Celular: nome, tema, conta e salvar cabem em 360 px com respiros
  * menores, e os botões de texto do cabeçalho com menos recheio dos lados.
  */
 @media (width < 900px) {

@@ -5,7 +5,6 @@ import { KEYBOARD_FORMATS } from "@/lib/models/keyboard-layouts";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { buildPartsList } from "@/lib/parts/parts-list";
 import { fixedPieceColor } from "@/lib/pieces/resolve";
-import { cardParts } from "@/lib/share-card/card-parts";
 import { DESK_ANCHORS } from "./anchors";
 import { assembleScene, sizeOf, wristRestFit, wristRestShown, type AssembledScene } from "./assembly";
 import { DESK_MODEL_IDS, type DeskModelId } from "./desks";
@@ -167,7 +166,7 @@ describe("apoio de pulso: lista de peças e card", () => {
     MOUSE,
   ]);
 
-  it("aparece na lista de peças logo depois do teclado, com a cor, e no card", () => {
+  it("aparece na lista de peças logo depois do teclado, com a cor", () => {
     expect(wristRestShown(asked)).toBe(true);
     const peripherals = buildPartsList(asked).find((group) => group.id === "perifericos");
     const keys = peripherals?.lines.map((line) => line.key);
@@ -175,14 +174,12 @@ describe("apoio de pulso: lista de peças e card", () => {
     const line = peripherals?.lines[1];
     expect(line?.name).toBe("Apoio de pulso roxo");
     expect(line?.color).toBe("#7b2cbf");
-    expect(cardParts(asked, 10).map((part) => part.label)).toContain("Apoio de pulso");
   });
 
-  it("sem o apoio (ou sem teclado), nem na lista nem no card", () => {
+  it("sem o apoio (ou sem teclado), fora da lista", () => {
     const plain = sceneWith("desk_120", [keyboard(), MOUSE]);
     expect(wristRestShown(plain)).toBe(false);
     const all = buildPartsList(plain).flatMap((group) => group.lines.map((line) => line.key));
     expect(all).not.toContain("teclado:apoio_pulso");
-    expect(cardParts(plain, 10).map((part) => part.label)).not.toContain("Apoio de pulso");
   });
 });

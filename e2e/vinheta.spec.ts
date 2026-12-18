@@ -6,7 +6,7 @@ import {
   gotoEditor,
   groupCard,
   openGroup,
-  openSetupDrawer,
+  openSetupParts,
   sceneRegion,
   stageVignette,
 } from "./helpers";
@@ -252,7 +252,7 @@ for (const theme of ["claro", "escuro"] as const) {
     test("no /s, sem divisa com o painel (ou a gaveta) aberto", async ({ page }) => {
       await page.goto("/s/Vitrine002");
       await expect(stageVignette(page)).toBeVisible({ timeout: 45_000 });
-      await openSetupDrawer(page);
+      await openSetupParts(page);
       await waitForVignetteAtRest(page, "vinheta-do-palco");
       expect(Math.max(...(await vignetteInsets(page, "vinheta-do-palco")))).toBeGreaterThan(100);
       await expectCoversStage(page, "vinheta-do-palco");

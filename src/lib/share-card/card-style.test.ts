@@ -2,16 +2,13 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { SLOT_GROUPS } from "@/lib/scene/slots";
 import {
   CARD_COLOR_TOKENS,
   CARD_COLORS,
-  CARD_LABEL_TRACKING_EM,
   CARD_TYPE,
   CARD_TYPEFACES,
   CARD_VIGNETTE,
   CARD_WORDMARK,
-  CARD_ZONE_COLORS,
   cardColorChannels,
   cardFont,
   parseCardFont,
@@ -69,21 +66,11 @@ describe("cores do card", () => {
     expect(CARD_COLORS[color]).toBe(DARK.get(CARD_COLOR_TOKENS[color]));
   });
 
-  it.each(SLOT_GROUPS.map((group) => group.id))("o ponto da zona %s é a cor dela no tema escuro", (group) => {
-    expect(CARD_ZONE_COLORS[group]).toBe(DARK.get(`--color-zone-${group}`));
-  });
-
-  it("o texto e os rótulos passam 4,5:1 no fundo, na superfície da cena e com a vinheta", () => {
+  it("o texto e o convite passam 4,5:1 no fundo, na superfície da cena e com a vinheta", () => {
     const vignetted = over(CARD_COLORS.vignette, CARD_COLORS.background);
     for (const surface of [CARD_COLORS.background, CARD_COLORS.raised, vignetted]) {
       expect(contrast(CARD_COLORS.text, surface), surface).toBeGreaterThanOrEqual(4.5);
       expect(contrast(CARD_COLORS.muted, surface), surface).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-
-  it("os pontos das zonas passam 3:1 no fundo, como indicador", () => {
-    for (const color of Object.values(CARD_ZONE_COLORS)) {
-      expect(contrast(color, CARD_COLORS.background), color).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -96,10 +83,9 @@ describe("cores do card", () => {
   });
 });
 
-describe("marca, rótulos e vinheta", () => {
+describe("marca e vinheta", () => {
   it("espelham os tokens do site", () => {
     expect(SHARED.get("--wordmark-skew")).toBe(`${CARD_WORDMARK.skewDeg}deg`);
-    expect(SHARED.get("--label-tracking")).toBe(`${CARD_LABEL_TRACKING_EM}em`);
     expect(CARD_WORDMARK.text).toBe("setupscape");
     const vignette = SHARED.get("--stage-vignette") ?? "";
     expect(vignette).toContain(`farthest-corner at ${CARD_VIGNETTE.centerX * 100}% ${CARD_VIGNETTE.centerY * 100}%`);
@@ -136,9 +122,8 @@ describe("marca, rótulos e vinheta", () => {
 describe("tipos do card", () => {
   it("a largura e o peso de cada papel seguem a direção do site", () => {
     expect(CARD_TYPE.wordmark).toMatchObject({ stretch: "expanded", weight: 900 });
-    expect(CARD_TYPE.label.stretch).toBe("semi-expanded");
-    expect(CARD_TYPE.name.stretch).toBe("semi-condensed");
-    expect(CARD_TYPE.body.stretch).toBe("normal");
+    expect(CARD_TYPE.title).toBe(CARD_TYPE.wordmark);
+    expect(CARD_TYPE.body).toMatchObject({ stretch: "normal", weight: 500 });
   });
 
   it("cardFont e parseCardFont vão e voltam", () => {
@@ -150,7 +135,7 @@ describe("tipos do card", () => {
   });
 
   it("cada instância estática existe, com o mesmo mapa de caracteres da fonte do site", () => {
-    expect(CARD_TYPEFACES.map((face) => face.ogFile)).toHaveLength(4);
+    expect(CARD_TYPEFACES.map((face) => face.ogFile)).toEqual(["archivo-expanded-900.ttf", "archivo-500.ttf"]);
     const maps = CARD_TYPEFACES.map(
       (face) => readFontMetrics(readFileSync(path.join(FONTS_DIR, face.ogFile))).codePoints,
     );
@@ -159,17 +144,11 @@ describe("tipos do card", () => {
     for (const map of maps) expect([...map].sort((a, b) => a - b)).toEqual(first);
   });
 
-  it("as instâncias têm larguras diferentes, na ordem da direção", () => {
+  it("a instância da marca é mais larga que a do texto", () => {
     const width = (file: string) => {
       const metrics = readFontMetrics(readFileSync(path.join(FONTS_DIR, file)));
       return (metrics.advance(0x6e) ?? 0) / metrics.unitsPerEm;
     };
-    const expanded = width(CARD_TYPE.wordmark.ogFile);
-    const wide = width(CARD_TYPE.label.ogFile);
-    const normal = width(CARD_TYPE.body.ogFile);
-    const condensed = width(CARD_TYPE.name.ogFile);
-    expect(expanded).toBeGreaterThan(wide);
-    expect(wide).toBeGreaterThan(normal);
-    expect(normal).toBeGreaterThan(condensed);
+    expect(width(CARD_TYPE.wordmark.ogFile)).toBeGreaterThan(width(CARD_TYPE.body.ogFile));
   });
 });

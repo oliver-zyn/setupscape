@@ -19,7 +19,7 @@ interface ShareActionsProps {
   slug: string;
   /** Endereço completo do link público, na origem pública (APP_URL). */
   href: string;
-  /** Título, link curto e peças principais do card de imagem. */
+  /** Título e link curto do card de imagem. */
   card: ShareCardContent;
 }
 
