@@ -49,14 +49,24 @@ interface BoxDeskProps {
 /**
  * Mesa em caixas, nas medidas do tampo da mesa: sem modelo ou enquanto ele
  * carrega. Na `desk_l`, o braço é o pedaço à frente do tampo principal, com
- * dois pés na frente dele.
+ * dois pés na frente dele. Na `desk_160_drawers`, os dois gaveteiros no
+ * lugar dos pés.
  */
 function BoxDesk({ layout, frameColor }: BoxDeskProps) {
   const { width, depth } = layout.top;
   const main: TopRect = { minX: -width / 2, maxX: width / 2, minZ: -depth / 2, maxZ: depth / 2 };
   const arm = layout.arm && { ...layout.arm, minZ: main.maxZ };
   const tops = arm ? [main, arm] : [main];
-  const legs = [...legsOf(main, true), ...(arm ? legsOf(arm, false) : [])];
+  const { pedestals } = layout;
+  const legs = pedestals ? [] : [...legsOf(main, true), ...(arm ? legsOf(arm, false) : [])];
+  const blocks: TopRect[] = pedestals
+    ? [-1, 1].map((side) => ({
+        minX: Math.min(side * pedestals.innerX, side * pedestals.outerX),
+        maxX: Math.max(side * pedestals.innerX, side * pedestals.outerX),
+        minZ: pedestals.minZ,
+        maxZ: pedestals.maxZ,
+      }))
+    : [];
   return (
     <group>
       {tops.map((top) => (
@@ -68,6 +78,12 @@ function BoxDesk({ layout, frameColor }: BoxDeskProps) {
       {legs.map((position) => (
         <mesh key={position.join()} position={position} castShadow>
           <boxGeometry args={[LEG_SIZE, LEG_HEIGHT, LEG_SIZE]} />
+          <meshStandardMaterial color={frameColor} roughness={0.6} metalness={0.1} />
+        </mesh>
+      ))}
+      {blocks.map((block) => (
+        <mesh key={rectKey(block)} position={[(block.minX + block.maxX) / 2, LEG_HEIGHT / 2, (block.minZ + block.maxZ) / 2]} castShadow>
+          <boxGeometry args={[block.maxX - block.minX, LEG_HEIGHT, block.maxZ - block.minZ]} />
           <meshStandardMaterial color={frameColor} roughness={0.6} metalness={0.1} />
         </mesh>
       ))}

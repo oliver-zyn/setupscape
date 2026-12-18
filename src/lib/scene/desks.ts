@@ -11,6 +11,7 @@ export const DESK_MODEL_IDS = [
   "desk_120_drawers",
   "desk_140",
   "desk_160",
+  "desk_160_drawers",
   "desk_l",
 ] as const;
 
@@ -26,6 +27,18 @@ export const DESK_TOP_Y = 0.75;
 export interface TopRect {
   minX: number;
   maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+/**
+ * Os dois gaveteiros da `desk_160_drawers`, do chão até o tampo, relativos à
+ * origem: as faces de dentro e de fora (x) do da direita, e o da esquerda é
+ * o simétrico em volta da origem; a frente e o fundo (z) dos dois.
+ */
+export interface Pedestals {
+  innerX: number;
+  outerX: number;
   minZ: number;
   maxZ: number;
 }
@@ -47,10 +60,15 @@ export interface DeskLayout {
   /**
    * Gabinete no chão, embaixo do lado direito, relativo à origem: o lugar do
    * `pc_case_mid`. Um gabinete mais largo anda para a esquerda até ficar
-   * longe da perna (`rightLegInnerX`).
+   * longe da perna (`rightLegInnerX`). Com os dois gaveteiros (`pedestals`),
+   * ao lado da mesa, à direita do gaveteiro da direita.
    */
   pcFloor: Vec3;
-  /** Face interna das pernas da direita (x), relativa à origem: o gabinete no chão não passa dela. */
+  /**
+   * Face interna das pernas da direita (x), relativa à origem: o gabinete no
+   * chão não passa dela. Com os dois gaveteiros, a face de dentro do da
+   * direita: o vão embaixo do tampo acaba nela.
+   */
   rightLegInnerX: number;
   /** Extra da mesa que não cabe ao lado dos monitores, relativo à origem. */
   extraFront: Vec3;
@@ -58,6 +76,8 @@ export interface DeskLayout {
   extraFloor: Vec3;
   /** Braço da `desk_l`, relativo à origem (inclui o canto que é do tampo principal). */
   arm: TopRect | null;
+  /** Os gaveteiros sob as duas pontas da `desk_160_drawers`, no lugar das pernas; `null` nas outras. */
+  pedestals: Pedestals | null;
 }
 
 const at = (x: number, z: number): Vec3 => [x, DESK_TOP_Y, z];
@@ -81,6 +101,7 @@ const DESK_120: DeskLayout = {
   extraFront: at(-0.48, 0.12),
   extraFloor: onFloor(0.85, -0.1),
   arm: null,
+  pedestals: null,
 };
 
 interface DeepDesk {
@@ -112,14 +133,32 @@ function deep({ width, pcX, pcFloorX, legInnerX, extraX, plantX }: DeepDesk): De
     // A planta fica em z = -0,10 no sistema do site, como nas outras mesas.
     extraFloor: onFloor(plantX, -0.15),
     arm: null,
+    pedestals: null,
   };
 }
+
+const DESK_160 = deep({ width: 1.6, pcX: 0.65, pcFloorX: 0.58, legInnerX: 0.725, extraX: -0.65, plantX: 1.05 });
+
+/**
+ * Os gaveteiros da `desk_160_drawers` (0,38 × 0,58 m), a 3 cm da borda do
+ * lado e a 4 cm da de trás, como em `tools/blender/desk_120.py`. A cadeira
+ * (x de -0,35 a 0,35) passa entre eles com 4 cm de folga de cada lado.
+ */
+const TWIN_PEDESTALS: Pedestals = { innerX: 0.39, outerX: 0.77, minZ: -0.31, maxZ: 0.27 };
 
 export const DESK_LAYOUTS: Readonly<Record<DeskModelId, DeskLayout>> = {
   desk_120: DESK_120,
   desk_120_drawers: DESK_120,
   desk_140: deep({ width: 1.4, pcX: 0.55, pcFloorX: 0.48, legInnerX: 0.625, extraX: -0.55, plantX: 0.95 }),
-  desk_160: deep({ width: 1.6, pcX: 0.65, pcFloorX: 0.58, legInnerX: 0.725, extraX: -0.65, plantX: 1.05 }),
+  desk_160: DESK_160,
+  // Os encaixes de cima são os da Reta 160. Embaixo não sobra lugar: o gabinete no chão vai ao
+  // lado da mesa, 1 cm à direita do gaveteiro (0,77 + 0,01 + 0,21 / 2 no `pc_case_mid`).
+  desk_160_drawers: {
+    ...DESK_160,
+    pcFloor: onFloor(0.885, -0.08),
+    rightLegInnerX: TWIN_PEDESTALS.innerX,
+    pedestals: TWIN_PEDESTALS,
+  },
   desk_l: {
     origin: [0, 0, 0],
     top: { width: 1.6, depth: 0.6 },
@@ -139,10 +178,14 @@ export const DESK_LAYOUTS: Readonly<Record<DeskModelId, DeskLayout>> = {
     extraFront: at(-0.55, 0.35),
     extraFloor: onFloor(1.05, -0.1),
     arm: { minX: -0.8, maxX: -0.3, minZ: -0.3, maxZ: 0.7 },
+    pedestals: null,
   },
 };
 
-/** A única mesa com gaveteiro: o lado dele (`mesa.gaveteiro`) só vale nela. */
+/**
+ * A única mesa com o gaveteiro de um lado: o lado dele (`mesa.gaveteiro`) só
+ * vale nela. A `desk_160_drawers`, com um de cada lado, é simétrica.
+ */
 export const DRAWERS_DESK: DeskModelId = "desk_120_drawers";
 
 /**

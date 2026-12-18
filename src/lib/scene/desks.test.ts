@@ -36,11 +36,12 @@ const CONTRACT = {
   desk_120_drawers: { width: 1.2, depth: 0.6, origin: [0, 0, 0] },
   desk_140: { width: 1.4, depth: 0.7, origin: [0, 0, 0.05] },
   desk_160: { width: 1.6, depth: 0.7, origin: [0, 0, 0.05] },
+  desk_160_drawers: { width: 1.6, depth: 0.7, origin: [0, 0, 0.05] },
   desk_l: { width: 1.6, depth: 0.6, origin: [0, 0, 0] },
 } as const;
 
 describe("mesas do contrato", () => {
-  it("tem as cinco mesas do STYLE_KIT, com tampo e origem da tabela", () => {
+  it("tem as seis mesas do STYLE_KIT, com tampo e origem da tabela", () => {
     expect(Object.keys(DESK_LAYOUTS).sort()).toEqual([...DESK_MODEL_IDS].sort());
     for (const id of DESK_MODEL_IDS) {
       const { width, depth, origin } = CONTRACT[id];
@@ -138,6 +139,7 @@ const SOCKETS: Readonly<Record<DeskModelId, Readonly<Record<DeskSocket, Vec3>>>>
     desk_120_drawers: desk120,
     desk_140: deep(0.55, -0.55),
     desk_160: deep(0.65, -0.65),
+    desk_160_drawers: deep(0.65, -0.65),
     desk_l: {
       monitor: [0.1, 0.75, -0.12],
       keyboard: [0.02, 0.75, 0.15],
@@ -166,6 +168,13 @@ const COMPUTED: Readonly<
   },
   desk_140: { pcFloor: [0.48, 0, -0.08], rightLegInnerX: 0.625, extraFront: [-0.55, 0.75, 0.18], plant: [0.95, 0, -0.15] },
   desk_160: { pcFloor: [0.58, 0, -0.08], rightLegInnerX: 0.725, extraFront: [-0.65, 0.75, 0.18], plant: [1.05, 0, -0.15] },
+  // Ao lado da mesa, 1 cm à direita do gaveteiro (face de fora em 0,77); o vão embaixo acaba no gaveteiro.
+  desk_160_drawers: {
+    pcFloor: [0.885, 0, -0.08],
+    rightLegInnerX: 0.39,
+    extraFront: [-0.65, 0.75, 0.18],
+    plant: [1.05, 0, -0.15],
+  },
   desk_l: { pcFloor: [0.58, 0, -0.05], rightLegInnerX: 0.725, extraFront: [-0.55, 0.75, 0.35], plant: [1.05, 0, -0.1] },
 };
 
@@ -212,6 +221,57 @@ describe("encaixes de cada mesa", () => {
     expect(x > (arm?.minX ?? 0) && x < (arm?.maxX ?? 0) && z > (arm?.minZ ?? 0) && z < (arm?.maxZ ?? 0)).toBe(true);
     for (const id of DESK_MODEL_IDS.filter((desk) => desk !== "desk_l")) {
       expect(DESK_LAYOUTS[id].arm, id).toBeNull();
+    }
+  });
+});
+
+describe("mesa com dois gaveteiros (desk_160_drawers)", () => {
+  const twin = DESK_LAYOUTS.desk_160_drawers;
+
+  it("tem o tampo, a origem e os encaixes de cima da Reta 160", () => {
+    const straight = DESK_LAYOUTS.desk_160;
+    expect(twin.origin).toEqual(straight.origin);
+    expect(twin.top).toEqual(straight.top);
+    expect(twin.sockets).toEqual(straight.sockets);
+    expect(twin.extraFront).toEqual(straight.extraFront);
+    expect(twin.extraFloor).toEqual(straight.extraFloor);
+    expect(twin.arm).toBeNull();
+    const anchors = DESK_ANCHORS.desk_160_drawers;
+    for (const key of ["monitor", "keyboard", "mouse", "deskmat", "pc", "cadeira", "extraFront"] as const) {
+      expect(anchors[key], key).toEqual(DESK_ANCHORS.desk_160[key]);
+    }
+    expect(anchors.extras).toEqual(DESK_ANCHORS.desk_160.extras);
+  });
+
+  it("os gaveteiros (0,38 × 0,58) ficam a 3 cm da borda do lado e a 4 cm da de trás, como no Blender", () => {
+    const { pedestals } = twin;
+    expect(pedestals).toEqual({ innerX: 0.39, outerX: 0.77, minZ: -0.31, maxZ: 0.27 });
+    const top = mainTopRect(twin);
+    expect(top.maxX - (twin.origin[0] + (pedestals?.outerX ?? 0))).toBeCloseTo(0.03, 9);
+    expect((pedestals?.outerX ?? 0) - (pedestals?.innerX ?? 0)).toBeCloseTo(0.38, 9);
+    expect((pedestals?.maxZ ?? 0) - (pedestals?.minZ ?? 0)).toBeCloseTo(0.58, 9);
+    expect(twin.origin[2] + (pedestals?.minZ ?? 0) - top.minZ).toBeCloseTo(0.04, 9);
+    // O vão embaixo do tampo acaba no gaveteiro da direita.
+    expect(twin.rightLegInnerX).toBe(pedestals?.innerX);
+  });
+
+  it("a cadeira passa entre os gaveteiros com folga (vão de x -0,35 a 0,35 em volta do socket_chair)", () => {
+    const [chairX] = deskSocket(twin, "chair");
+    const inner = twin.origin[0] + (twin.pedestals?.innerX ?? 0);
+    expect(inner - (chairX + 0.35)).toBeGreaterThanOrEqual(0.04 - 1e-9);
+    expect(chairX - 0.35 - -inner).toBeGreaterThanOrEqual(0.04 - 1e-9);
+  });
+
+  it("o gabinete no chão do contrato (pc_case_mid, 0,21 m) fica ao lado da mesa, 1 cm à direita do gaveteiro", () => {
+    const anchors = DESK_ANCHORS.desk_160_drawers;
+    expect(anchors.pcBesideX).toBe(0.77);
+    expect(anchors.pcFloor.position[0] - 0.21 / 2 - (anchors.pcBesideX ?? 0)).toBeCloseTo(0.01, 9);
+  });
+
+  it("só ela tem os gaveteiros dos dois lados e o gabinete ao lado da mesa", () => {
+    for (const id of DESK_MODEL_IDS.filter((desk) => desk !== "desk_160_drawers")) {
+      expect(DESK_LAYOUTS[id].pedestals, id).toBeNull();
+      expect(DESK_ANCHORS[id].pcBesideX, id).toBeNull();
     }
   });
 });
