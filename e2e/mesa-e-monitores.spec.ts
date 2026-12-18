@@ -34,6 +34,7 @@ const DESKS = [
   { label: "Reta 140", full: "Reta, 140 × 70 cm" },
   { label: "Reta 160", full: "Reta, 160 × 70 cm" },
   { label: "Gaveteiro", full: "Com gaveteiro, 120 × 60 cm" },
+  { label: "2 gaveteiros", full: "Com dois gaveteiros, 160 × 70 cm" },
   { label: "Em L", full: "Em L, 160 cm, braço à esquerda" },
 ] as const;
 
