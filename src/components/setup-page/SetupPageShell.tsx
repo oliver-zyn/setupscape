@@ -16,7 +16,6 @@ import { SharedSetupScene, type SharedSetupSceneData } from "@/components/share/
 import { CameraHint } from "@/components/shell/CameraHint";
 import { HeaderSceneControls } from "@/components/shell/HeaderSceneControls";
 import { LightingSetting, ViewSetting } from "@/components/shell/SceneSettings";
-import { PanelsToggle } from "@/components/shell/PanelsToggle";
 import { useCameraChoice } from "@/components/shell/useCameraChoice";
 import { useChromeSizes, type ChromeElements } from "@/components/shell/useChromeSizes";
 import { useShellShortcuts } from "@/components/shell/useShellShortcuts";
@@ -29,13 +28,8 @@ import { readMotionTiming, type MotionTiming } from "@/lib/ui/motion-tokens";
 import { stageInsets, type StageFrame } from "@/lib/ui/stage-insets";
 import { useViewStore } from "@/store/view-store";
 import { headingSize } from "./heading-size";
+import { PartsLabel, PartsToggle, SETUP_PANEL_TITLE } from "./PartsToggle";
 import styles from "./SetupPageShell.module.css";
-
-/** Nome do painel das peças, que também é o título dele. */
-export const SETUP_PANEL_TITLE = "Peças do setup";
-
-/** Nome da alça da gaveta do celular (o estado vai no `aria-expanded`). */
-export const SETUP_DRAWER_HANDLE = "Peças";
 
 interface SetupPageShellProps {
   /** Entrar ou a conta, renderizada no servidor. */
@@ -50,6 +44,8 @@ interface SetupPageShellProps {
   panelTools: ReactNode;
   /** A lista de peças. */
   panel: ReactNode;
+  /** Quantas peças a lista tem (`partsCount`); 0: sem botão, painel nem gaveta. */
+  partsCount: number;
   scene: SharedSetupSceneData;
 }
 
@@ -58,11 +54,13 @@ interface SetupPageShellProps {
  * janela inteira e a interface fica por cima, nas bordas. Em cima, o aviso
  * e o título grande, com as ações ao lado. Nada fica por cima da cena.
  *
- * No computador, vista e luz ficam no cabeçalho, sempre à mostra; à
- * esquerda, o painel "Peças do setup", que o botão de menu (ou `\`) mostra
- * e esconde. No celular, o painel é uma gaveta inferior com a alça "Peças",
- * que sempre começa recolhida; vista e luz ficam no fim dela, porque o
- * cabeçalho de 390 px não tem lugar. Painel e gaveta valem só nesta visita.
+ * O link abre com a cena na tela toda. No computador, vista e luz ficam no
+ * cabeçalho, sempre à mostra, e o botão "Peças do setup" com a contagem,
+ * logo depois do nome do site (ou `\`), mostra e esconde o painel à
+ * esquerda, que começa fechado. No celular, o painel é uma gaveta inferior,
+ * sempre recolhida no começo, com o mesmo rótulo na alça; vista e luz ficam
+ * no fim dela, porque o cabeçalho de 390 px não tem lugar. Sem peças, não há
+ * botão, painel nem gaveta. Painel e gaveta valem só nesta visita.
  * A luz abre na do setup (`luz`), ou na preferência de quem olha se o setup
  * não diz. `V` e `L` alternam vista e luz em qualquer estado. A câmera
  * recentra o setup no espaço livre, medido do DOM, no mesmo passo do painel.
@@ -76,11 +74,13 @@ export function SetupPageShell({
   actions,
   panelTools,
   panel,
+  partsCount,
   scene,
 }: SetupPageShellProps) {
   const drawerMode = useMediaQuery(MEDIA.drawer);
-  // O painel começa à mostra e a escolha vale só nesta visita.
-  const [panelsOpen, setPanelsOpen] = useState(true);
+  const hasParts = partsCount > 0;
+  // O link abre com a cena na tela toda: o painel começa fechado, e a escolha vale só nesta visita.
+  const [panelsOpen, setPanelsOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const camera = useCameraChoice();
   const { markMoved } = camera;
@@ -148,6 +148,7 @@ export function SetupPageShell({
   }
 
   function toggle() {
+    if (!hasParts) return;
     if (drawerMode) {
       setDrawer(!drawerOpen);
     } else {
@@ -172,17 +173,22 @@ export function SetupPageShell({
       style={bandStyle}
       data-panels={panelsOpen ? "abertos" : "escondidos"}
       data-drawer={drawerOpen ? "aberta" : "recolhida"}
+      data-pecas={hasParts ? undefined : "nenhuma"}
     >
       <HeaderBar
         ref={header}
         className={styles.header}
-        start={
-          <PanelsToggle
-            ref={toggleRef}
-            expanded={drawerMode ? drawerOpen : panelsOpen}
-            controls={panelId}
-            onToggle={toggle}
-          />
+        lead={
+          hasParts && (
+            <PartsToggle
+              ref={toggleRef}
+              count={partsCount}
+              className={styles.headerToggle}
+              expanded={panelsOpen}
+              controls={panelId}
+              onToggle={() => setPanels(!panelsOpen)}
+            />
+          )
         }
       >
         <HeaderSceneControls
@@ -217,40 +223,39 @@ export function SetupPageShell({
           lighting={lighting}
         />
         {hintShown && <CameraHint className={styles.hint} />}
-        <aside
-          ref={panelRef}
-          id={panelId}
-          aria-labelledby={panelTitleId}
-          className={styles.panel}
-        >
-          <div ref={panelTop} className={styles.panelTop}>
-            <button
-              ref={handleRef}
-              type="button"
-              className={styles.handle}
-              aria-label={SETUP_DRAWER_HANDLE}
-              aria-expanded={drawerOpen}
-              aria-controls={contentId}
-              onClick={() => setDrawer(!drawerOpen)}
-            >
-              <span className={styles.grip} aria-hidden="true" />
-            </button>
-            <div className={styles.panelHeader}>
-              <h2 id={panelTitleId} className={styles.panelTitle}>
-                {SETUP_PANEL_TITLE}
-              </h2>
-              {panelTools}
+        {hasParts && (
+          <aside ref={panelRef} id={panelId} aria-labelledby={panelTitleId} className={styles.panel}>
+            <div ref={panelTop} className={styles.panelTop}>
+              <button
+                ref={handleRef}
+                type="button"
+                className={styles.handle}
+                aria-expanded={drawerOpen}
+                aria-controls={contentId}
+                onClick={() => setDrawer(!drawerOpen)}
+              >
+                <span className={styles.grip} aria-hidden="true" />
+                <span className={styles.handleLabel}>
+                  <PartsLabel count={partsCount} />
+                </span>
+              </button>
+              <div className={styles.panelHeader}>
+                <h2 id={panelTitleId} className={styles.panelTitle}>
+                  {SETUP_PANEL_TITLE}
+                </h2>
+                {panelTools}
+              </div>
             </div>
-          </div>
-          <div ref={panelContent} id={contentId} className={styles.panelContent}>
-            <div className={styles.panelBody}>{panel}</div>
-            {/* No computador, vista e luz moram no cabeçalho; no celular, aqui. */}
-            <div className={`${styles.settings} ${styles.drawerSettings}`}>
-              <ViewSetting legendClassName={styles.label} value={camera.selected} onChange={camera.choose} />
-              <LightingSetting legendClassName={styles.label} value={lighting} onChange={setLighting} />
+            <div ref={panelContent} id={contentId} className={styles.panelContent}>
+              <div className={styles.panelBody}>{panel}</div>
+              {/* No computador, vista e luz moram no cabeçalho; no celular, aqui. */}
+              <div className={`${styles.settings} ${styles.drawerSettings}`}>
+                <ViewSetting legendClassName={styles.label} value={camera.selected} onChange={camera.choose} />
+                <LightingSetting legendClassName={styles.label} value={lighting} onChange={setLighting} />
+              </div>
             </div>
-          </div>
-        </aside>
+          </aside>
+        )}
       </main>
     </div>
   );
