@@ -19,10 +19,7 @@ import type { GlowDecal } from "./led-strips";
 import { monitorItems } from "./monitors";
 import { LIGHT_BAR_FOLLOWS_ROOM, type Scene } from "./schema";
 
-/**
- * A barra de luz no topo do monitor 1 (`barra_luz`): lugar, escala, cor e a luz que ela joga no tampo. Medidas em
- * docs/MODELOS_3D.md ("Barra de luz do monitor").
- */
+/** A barra de luz no topo do monitor 1 (docs/MODELOS_3D.md, "Barra de luz do monitor"). */
 
 /** A chave da barra entre as peças desenhadas: estável, fora das dos monitores (`monitor-<i>`). */
 export const LIGHT_BAR_KEY = "monitor:barra_luz";
@@ -40,17 +37,10 @@ export const LIGHT_BAR_FACE_TILT = (35 * Math.PI) / 180;
 
 const WEBCAM_HALF_WIDTH = centerAndSize(ACCESSORY_BOXES.webcam).size[0] / 2;
 const WEBCAM_BAR_GAP = 0.005;
-/**
- * Com a barra, a webcam só cabe ao lado dela em monitores com pelo menos esta
- * meia largura na borda de cima (os ultrawide e o superwide, docs/MODELOS_3D.md).
- */
+/** Com a barra, a webcam só cabe ao lado em monitores com esta meia largura (ultrawide e superwide). */
 const WEBCAM_BESIDE_BAR_MIN_HALF_WIDTH = 0.32;
 
-/**
- * A poça de luz no tampo: largura além da barra e fundo. Fica 3,5 mm acima
- * do tampo: sobre o desk mat (3 mm) e abaixo da câmera da sombra de contato
- * da mesa (4 mm), que não a vê.
- */
+/** A poça no tampo; 3,5 mm acima dele: sobre o desk mat (3 mm) e abaixo da câmera da sombra de contato (4 mm). */
 const POOL = { extraWidth: 0.3, depth: 0.45, lift: 0.0035, weight: 1 } as const;
 /** A poça menor que isso, cortada pela borda do tampo, não vale o plano. */
 const POOL_MIN_SIDE = 0.05;
@@ -62,11 +52,7 @@ export function lightBarAsked(scene: Scene): boolean {
   return scene.barra_luz !== undefined && monitorItems(scene).length > 0;
 }
 
-/**
- * A cor da luz da barra: a escolhida; com `ambiente`, a da luz do quarto,
- * senão o roxo padrão dela (como as fitas); sem escolha, a branca quente.
- * `null` sem barra na cena (ou sem monitor para ela).
- */
+/** A cor da barra: a escolhida; `ambiente`, a do quarto (ou o roxo padrão); sem escolha, a branca quente. */
 export function lightBarColor(scene: Scene): string | null {
   if (!lightBarAsked(scene)) return null;
   const cor = scene.barra_luz?.cor;
@@ -74,40 +60,27 @@ export function lightBarColor(scene: Scene): string | null {
   return cor === LIGHT_BAR_FOLLOWS_ROOM ? (scene.ambiente?.cor ?? DEFAULT_ROOM_LIGHT_COLOR) : cor;
 }
 
-/**
- * Largura da borda de cima do monitor desenhado: a do painel em paisagem e a
- * altura dele em retrato (a lateral fica em cima). Na caixa genérica, a
- * largura dela (a de pé já tem a medida do retrato).
- */
+/** Largura da borda de cima do monitor: a do painel em paisagem e a altura dele em retrato. */
 function monitorTopEdgeWidth(body: ItemBody): number {
   if (body.kind === "box" || !isMonitorModelId(body.model.id)) return sizeOf(body)[0];
   const [scaleX, scaleY] = body.scale;
   return body.portrait ? MONITOR_PANEL.height * scaleY : MONITOR_MODELS[body.model.id].width * scaleX;
 }
 
-/**
- * Escala x da barra numa borda de cima: inteira (0,45 m) com 1 cm de folga
- * de cada lado; mais curta numa borda estreita (o retrato). Nunca alonga.
- */
+/** Escala x da barra numa borda: inteira (0,45 m) com 1 cm de folga, mais curta numa estreita; nunca alonga. */
 export function lightBarScaleX(edgeWidth: number): number {
   const scale = (edgeWidth - LIGHT_BAR_EDGE_MARGIN) / LIGHT_BAR_LENGTH;
   return toNanometer(Math.min(1, Math.max(SCALE_MIN, scale)));
 }
 
-/**
- * Onde a webcam fica ao longo da borda de cima do monitor 1 com a barra: logo à direita dela, se a borda é larga
- * o bastante; senão `null` (ela não aparece).
- */
+/** Onde a webcam fica com a barra: logo à direita dela, se a borda é larga o bastante; senão `null`. */
 export function webcamShiftBesideBar(monitor: AssembledItem): number | null {
   const edge = monitorTopEdgeWidth(monitor.body);
   if (edge / 2 < WEBCAM_BESIDE_BAR_MIN_HALF_WIDTH - EPSILON) return null;
   return toNanometer((LIGHT_BAR_LENGTH * lightBarScaleX(edge)) / 2 + WEBCAM_BAR_GAP + WEBCAM_HALF_WIDTH);
 }
 
-/**
- * A barra no ponto de apoio do monitor 1 (`monitorTopAnchor`), com o giro
- * dele, na escala da borda de cima. `null` sem barra pedida ou sem o monitor.
- */
+/** A barra no ponto de apoio do monitor 1, com o giro dele; `null` sem barra pedida ou sem o monitor. */
 export function placeLightBar(
   scene: Scene,
   monitor: AssembledItem | undefined,
@@ -130,10 +103,7 @@ export interface LightBarGlow {
   pool: readonly GlowDecal[];
 }
 
-/**
- * O spot e a poça de luz da barra: o eixo da face chega ao tampo a tan(35°) × a altura dela à frente
- * (docs/MODELOS_3D.md). A poça fica centrada ali, cortada pelas bordas do tampo principal.
- */
+/** O spot e a poça: o eixo da face chega ao tampo a tan(35°) × a altura à frente; a poça é cortada pelo tampo. */
 export function lightBarGlow(bar: AssembledItem, desk: DeskModelId): LightBarGlow {
   const cos = Math.cos(bar.rotationY);
   const sin = Math.sin(bar.rotationY);

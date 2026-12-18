@@ -35,15 +35,9 @@ import { RoomGlow, type RoomGlowDecal } from "./room-glow";
 
 /** Sol pela frente, à direita e acima (cerca de 43°): bate quase igual no chão e na parede, sem estourar o chão. */
 const KEY_POSITION: Vec3 = [1, 2.9, 3];
-/**
- * Preenchimento quase horizontal pela frente, sem sombra: clareia as paredes e o lado das peças virado para a câmera
- * quase sem somar luz no chão.
- */
+/** Preenchimento quase horizontal pela frente, sem sombra: clareia paredes e peças quase sem somar no chão. */
 const FILL_POSITION: Vec3 = [1.2, 0.15, 3];
-/**
- * Recorte pela esquerda e por trás, baixo, sem sombra: desenha a quina e o
- * topo da cadeira contra a parede. Não alcança as paredes, viradas para +X e +Z.
- */
+/** Recorte baixo pela esquerda e por trás, sem sombra: desenha a quina e o topo da cadeira contra a parede. */
 const RIM_POSITION: Vec3 = [-3, 0.8, -1.5];
 /** Metade do lado da área com sombra: mesa, cadeira e extras do chão. */
 const SHADOW_EXTENT = 1.8;
@@ -57,16 +51,9 @@ const GLOW_OFFSETS: Readonly<Record<GlowLightKind, Vec3>> = {
 };
 /** Alcance das luzes de brilho: só a mesa e a parede perto delas. */
 const GLOW_DISTANCE = 2.5;
-/**
- * O spot da barra de luz do monitor: alcance curto (da face ao tampo são
- * ~0,6 m), meia abertura de ~34° e borda toda em degradê, para a poça no
- * tampo não ter contorno.
- */
+/** Spot da barra de luz: alcance curto (~0,6 m até o tampo), meia abertura de ~34° e borda em degradê. */
 const BAR_LIGHT = { distance: 1.2, angle: 0.6, penumbra: 1 } as const;
-/**
- * O mesmo spot como preenchimento do "Ver por dentro": cobre o gabinete de perto e vai até um pouco depois dele
- * (`reach` × a distância), para a parede atrás quase não acender.
- */
+/** O mesmo spot no "Ver por dentro": cobre o gabinete e vai pouco além (`reach` × a distância). */
 const INTERIOR_FILL_LIGHT = { reach: 2.2, angle: 0.65, penumbra: 0.9 } as const;
 /** Antes dos outros quadros, junto da câmera: a luz já está certa no desenho. */
 const LIGHTING_FRAME_PRIORITY = -1;
@@ -103,20 +90,15 @@ interface SceneLightingProps {
   hexPanel?: { color: string; decals: readonly RoomGlowDecal[] };
   /** Barra de luz no topo do monitor 1: a face, o spot (em toda qualidade) e a poça (só com os decalques). */
   lightBar?: LightBarLight;
-  /**
-   * "Ver por dentro" aberto: de onde vem e para onde vai o preenchimento do interior. Enquanto ele acende (e até
-   * apagar), o spot da barra vira esse preenchimento.
-   */
+  /** "Ver por dentro" aberto: de onde vem e para onde vai o preenchimento, que o spot da barra vira. */
   interiorFill?: InteriorFillAim;
   /** Recebe o estado de luz posto em cada quadro (o bloom do compositor segue a mesma mistura). */
   onApply?: (preset: LightingPreset) => void;
 }
 
 /**
- * Luz da cena: ambiente, principal com sombra, preenchimento, recorte, reflexos procedurais, luzes de brilho e o
- * spot; o que acende ajusta os materiais e os decalques (`lighting.ts`). Nas trocas de estado mistura os dois numa
- * animação curta (direto, com menos movimento pedido). A luz principal é refeita quando o tamanho do mapa de sombra
- * muda: o three.js não troca o tamanho de um mapa já criado.
+ * Luz da cena (`lighting.ts`); nas trocas, mistura os dois estados numa animação curta. A luz principal é refeita
+ * quando o mapa de sombra muda de tamanho: o three.js não troca o tamanho de um mapa já criado.
  */
 export function SceneLighting({
   mode,
@@ -299,10 +281,7 @@ function applyLight(light: DirectionalLight | null, setting: LightSetting) {
   }
 }
 
-/**
- * O spot, a 4ª luz do orçamento, existe sempre (trocar o número de luzes recompila os materiais): fora do "Ver por
- * dentro", a luz da barra; nele, o preenchimento pelo vidro; na troca, passa de um ao outro (`spotHandover`).
- */
+/** O spot, a 4ª luz, existe sempre (mudar o número de luzes recompila os materiais): a barra ou o "Ver por dentro". */
 function applySpot(
   light: SpotLight | null,
   preset: LightingPreset,
@@ -341,10 +320,7 @@ function applyBarLight(light: SpotLight, setting: LightSetting, bar: LightBarLig
   light.intensity = setting.intensity * share;
 }
 
-/**
- * O spot como preenchimento do "Ver por dentro", do vidro para o centro do gabinete: a força sai da irradiância
- * pedida pela distância (queda com o quadrado, como no three.js), vezes `share`.
- */
+/** O spot como preenchimento do vidro para o centro do gabinete: força pela irradiância e pela distância ao quadrado. */
 function applyInteriorFill(light: SpotLight, setting: LightSetting, aim: InteriorFillAim, share: number) {
   aimSpot(light, aim.source, aim.target);
   const [sx, sy, sz] = aim.source;

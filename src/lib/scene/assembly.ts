@@ -85,10 +85,7 @@ export type { PcBlocker } from "./assembly-pc";
 export { KEYBOARD_MOUSE_GAP } from "./assembly-peripherals";
 
 export interface AssembledScene {
-  /**
-   * As peças escolhidas e os extras. O que se apoia no tampo e cruza o tapete já subiu a espessura dele; o braço,
-   * preso na borda, e os monitores que ele segura não sobem.
-   */
+  /** As peças e os extras; o que cruza o tapete já subiu a espessura dele (o braço e os seus monitores, não). */
   items: readonly AssembledItem[];
   /** Onde a peça de cada slot está ou entraria (os marcadores apontam para cá). */
   slotAnchors: Readonly<Record<SlotId, SlotAnchor>>;
@@ -106,10 +103,7 @@ export interface AssembledScene {
   ledStrips: LedStripAssembly;
   /** A prateleira e o painel hexagonal, com o lugar (ou o motivo) e o halo. Fora de `items`, como as fitas. */
   wallShelf: WallShelfAssembly;
-  /**
-   * O quarto vestido, com o lugar de cada peça. Fora de `items`, e nada sobe por cima do tapete. Com o painel
-   * ripado, o que está pendurado na parede sobre ele já fica nas ripas.
-   */
+  /** O quarto vestido; fora de `items`, e nada sobe sobre o tapete. */
   roomDecor: RoomDecorAssembly;
   /** Algum projetor de estrelas está desenhado: à noite, na qualidade Alta, a cena acende as estrelas. */
   starProjector: boolean;
@@ -117,10 +111,7 @@ export interface AssembledScene {
   lightBar: LightBarGlow | null;
 }
 
-/**
- * Monta o que desenhar a partir da cena e do manifesto, nos encaixes da mesa (a `desk_120` se o site não conhece
- * a da cena). Mesa e quarto ficam de fora. Peça sem modelo no manifesto vira a caixa da categoria.
- */
+/** Monta o que desenhar a partir da cena e do manifesto; mesa e quarto ficam de fora, peça sem modelo vira caixa. */
 export function assembleScene(scene: Scene, manifest: ModelManifest | null): AssembledScene {
   const base = assembleBase(scene, manifest);
   const { desk, anchors, monitors, pc, peripherals, entries, first, bar } = base;
@@ -214,10 +205,7 @@ interface WallAssembly {
   late: LateExtras;
 }
 
-/**
- * A parede sobre a base. Com uma planta pendente, a prateleira sobe para os ramos caírem livres, mas só se a
- * planta aparece nela assim e o painel não perde o lugar; senão a planta fica guardada com o motivo.
- */
+/** A parede sobre a base; com a planta pendente, a prateleira sobe se ela e o painel ainda couberem. */
 function placeWall(scene: Scene, base: AssembledBase, manifest: ModelManifest | null): WallAssembly {
   const at = (raiseForPlant: boolean) => assembleWall(scene, base, manifest, raiseForPlant);
   if (scene.prateleira === undefined || !asksHangingPlant(base.entries)) return at(false);
@@ -245,10 +233,7 @@ function assembleWall(
   return { wallShelf, ledStrips, surroundings, late: placeLateExtras(entries, items, surroundings, anchors) };
 }
 
-/**
- * Onde a prateleira e o painel caberiam na cena (ou por que não), com os dois ligados: o painel do editor
- * bloqueia o interruptor que não cabe e diz o motivo.
- */
+/** Onde a prateleira e o painel caberiam, com os dois ligados, para o painel do editor bloquear o interruptor. */
 export function wallShelfFit(scene: Scene, manifest: ModelManifest | null = null): WallShelfLayout {
   const asked: Scene = { ...scene, prateleira: { ...scene.prateleira, painel: true } };
   return placeWall(asked, assembleBase(asked, manifest), manifest).wallShelf.layout;
@@ -275,10 +260,7 @@ export function roomDecorShown(scene: Scene): RoomDecorShown {
   return roomDecorShownOf(scene, assembleScene(scene, null).roomDecor.layout);
 }
 
-/**
- * Onde o apoio de pulso caberia (pedido ou não), ou por que não, para o painel bloquear o interruptor. Só olha o
- * teclado e a mesa.
- */
+/** Onde o apoio de pulso caberia, ou por que não, para o painel bloquear o interruptor. */
 export function wristRestFit(scene: Scene, manifest: ModelManifest | null = null): WristRestLayout {
   const anchors = DESK_ANCHORS[resolveDeskModel(scene.mesa.modelo)];
   return assemblePeripherals(scene, manifest, anchors).wristRest;
@@ -290,9 +272,8 @@ export function wristRestShown(scene: Scene): boolean {
 }
 
 /**
- * O que vai antes do gabinete (monitores, braço e o 1º extra de cima da mesa) e o que disso ele não pode
- * cobrir. Com caixas de som, o 1º extra sai para fora da caixa do lado dele só se o gabinete deixa o par
- * inteiro no tampo; senão fica no lugar de sempre e o par não cabe.
+ * O que vai antes do gabinete (monitores, braço e o 1º extra de cima) e o que ele não pode cobrir. Com caixas de
+ * som, o 1º extra só sai para fora da caixa se o gabinete deixa o par inteiro no tampo.
  */
 function beforeCase(scene: Scene, manifest: ModelManifest | null) {
   const desk = resolveDeskModel(scene.mesa.modelo);

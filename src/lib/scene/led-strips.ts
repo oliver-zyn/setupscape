@@ -30,10 +30,7 @@ import {
 import type { Scene } from "./schema";
 import { WALL_SHELF_SIZE, WALL_SHELF_SOCKETS, type ShelfPlacement } from "./wall-shelf";
 
-/**
- * Fitas de LED da cena: sob o tampo, atrás de cada monitor desenhado e sob a prateleira, com as medidas de
- * docs/MODELOS_3D.md ("Fita de LED"). O brilho é o `emissive_strip`, o bloom e os decalques, sem luz nova.
- */
+/** Fitas de LED (docs/MODELOS_3D.md): sob o tampo, atrás dos monitores e sob a prateleira; sem luz nova. */
 
 const LED_STRIP_PLACES = ["mesa", "monitor", "prateleira"] as const;
 
@@ -72,11 +69,7 @@ export interface AssembledStrip {
   place: LedStripPlace;
   /** Origem do modelo: o centro da face de fixação. */
   position: Vec3;
-  /**
-   * Giro em ângulos de Euler, na ordem `LED_STRIP_ROTATION_ORDER`: x deita a
-   * fita na traseira do monitor (luz para a parede), z acompanha o painel em
-   * retrato e y, o giro do monitor.
-   */
+  /** Giro na ordem `LED_STRIP_ROTATION_ORDER`: x deita a fita na traseira, z segue o retrato e y, o giro do monitor. */
   rotation: Vec3;
   /** Comprimento, em metros (a escala x do modelo). */
   length: number;
@@ -105,10 +98,7 @@ const NO_LED_STRIPS: LedStripAssembly = { items: [], glow: [] };
 
 /** Espessura do tampo de todas as mesas do contrato (de 0,72 a 0,75). */
 const DESK_TOP_THICKNESS = 0.03;
-/**
- * Da borda de trás do tampo ao eixo da fita: logo à frente da travessa de
- * trás (de 0,03 a 0,05 da borda), com 4 mm de folga para a fita de 12 mm.
- */
+/** Da borda de trás do tampo ao eixo da fita: à frente da travessa (até 0,05), com 4 mm de folga. */
 export const DESK_STRIP_BACK_INSET = 0.06;
 /** Da borda do lado ao fim da fita: as pernas vão de 0,03 a 0,075 da borda, mais 1 cm. */
 const DESK_STRIP_SIDE_INSET = 0.085;
@@ -185,10 +175,7 @@ function isDrawnMonitor(item: AssembledItem): boolean {
   return item.slot === "monitor" && DRAWN_MONITOR_KEY.test(item.key);
 }
 
-/**
- * Sob o tampo principal, perto da borda de trás, entre as pernas ou ao lado do gaveteiro, com a face de fixação na
- * face de baixo do tampo e a luz para o chão.
- */
+/** Sob o tampo principal, perto da borda de trás, entre as pernas ou ao lado do gaveteiro, com a luz para o chão. */
 export function deskStrip(desk: DeskModelId, drawersRight = false): StripPlacement {
   const layout = DESK_LAYOUTS[desk];
   const top = mainTopRect(layout);
@@ -244,10 +231,7 @@ interface MonitorFrame {
   portrait: boolean;
 }
 
-/**
- * Lido do corpo montado. A caixa genérica (sem GLB) vale como o monitor-base
- * nas medidas dela; de pé (mais alta que larga), é a caixa do retrato.
- */
+/** Lido do corpo montado; a caixa genérica vale como o monitor-base (de pé, a do retrato). */
 function monitorFrameOf(body: ItemBody): MonitorFrame {
   if (body.kind === "model") {
     const [scaleX, scaleY] = body.scale;
@@ -269,8 +253,8 @@ function monitorFrameOf(body: ItemBody): MonitorFrame {
 }
 
 /**
- * Na traseira da carcaça, acima do pescoço e da placa do braço, deitada com a luz para a parede; em retrato, gira com
- * o painel. No curvo, vai até a ponta ficar a `CURVE_MAX_GAP` da carcaça. Devolve também o painel no mundo (o halo).
+ * Na traseira, acima do pescoço e da placa do braço, com a luz para a parede; gira com o retrato e, no curvo, vai
+ * até `CURVE_MAX_GAP` da carcaça. Devolve também o painel no mundo (o halo).
  */
 function monitorStrip(monitor: AssembledItem): { strip: StripPlacement; panel: readonly [number, number] } {
   const { modelId, scaleX, scaleY, portrait } = monitorFrameOf(monitor.body);
@@ -345,10 +329,7 @@ function clampLength(length: number): number {
   return Math.min(SCALE_MAX, Math.max(SCALE_MIN, length));
 }
 
-/**
- * A fita pende da face de fixação (y de -0,006 a 0): a caixa genérica, que
- * nasce em pé sobre a origem, desce para o mesmo lugar do modelo.
- */
+/** A fita pende da face de fixação: a caixa genérica, em pé sobre a origem, desce para o lugar do modelo. */
 function hangingBody(body: ItemBody): ItemBody {
   return body.kind === "box" ? hangingBox(body) : { ...body, fallback: hangingBox(body.fallback) };
 }

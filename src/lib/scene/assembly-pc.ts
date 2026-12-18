@@ -25,10 +25,7 @@ export const GPU_ROTATION_Y = -Math.PI / 2;
 export const PC_MONITOR_GAP = 0.01;
 /** Folga mínima entre o gabinete na mesa e o lugar do mouse e do teclado. */
 export const PC_MOUSE_GAP = 0.01;
-/**
- * Folga mínima entre o gabinete no chão e a face interna das pernas do lado
- * dele (ou, ao lado da `desk_160_drawers`, a face de fora do gaveteiro).
- */
+/** Folga do gabinete no chão até as pernas do lado dele (ou o gaveteiro da `desk_160_drawers`). */
 export const PC_LEG_GAP = 0.01;
 /** Folga mínima entre o gabinete na mesa e o extra da mesa. */
 const PC_EXTRA_GAP = 0.01;
@@ -65,9 +62,8 @@ export interface PcSurroundings {
 }
 
 /**
- * Gabinete espelhado em X, para o vidro (lateral -X) ficar virado para a câmera 3/4, onde a cena pede (`posicao`) ou
- * no automático. A placa de vídeo entra no `socket_gpu`, até o comprimento que o modelo aceita; sem o modelo do
- * gabinete, a caixa opaca a esconderia, então ela não aparece.
+ * Gabinete espelhado em X (vidro para a câmera 3/4), onde a cena pede ou no automático. A GPU entra no `socket_gpu`
+ * até o comprimento que o modelo aceita; sem o modelo do gabinete, ela não aparece.
  */
 export function assemblePc(
   item: ItemOf<"pc"> | undefined,
@@ -118,10 +114,7 @@ function interiorBody(item: ItemOf<"pc">, manifest: ModelManifest | null, glass:
   return { layout, models, glass };
 }
 
-/**
- * Por que o gabinete da cena não cabe em cada lado do tampo (`null`: cabe),
- * com a mesma conta de `assemblePc`; `null` sem gabinete na cena.
- */
+/** Por que o gabinete não cabe em cada lado do tampo, pela conta de `assemblePc`; `null` sem gabinete. */
 export function pcDeskBlockers(
   item: ItemOf<"pc"> | undefined,
   manifest: ModelManifest | null,
@@ -138,10 +131,7 @@ export function pcDeskBlockers(
   };
 }
 
-/**
- * No chão, no lado sem o gaveteiro; no lado pedido do tampo, se couber lá; senão, ou sem pedido, no `socket_pc` se
- * couber, senão no chão.
- */
+/** No chão, no lado sem o gaveteiro; no lado pedido do tampo, se cabe; senão no `socket_pc` se cabe, senão no chão. */
 function pcAnchor(
   size: Vec3,
   posicao: PcPosition | undefined,
@@ -168,10 +158,7 @@ function deskAnchor(posicao: PcDeskPosition, { pc, top }: PcAnchors): SlotAnchor
   return { ...pc, position: [toNanometer(top.minX + top.maxX - x), y, z] };
 }
 
-/**
- * O gabinete centrado no lugar do lado cabe no tampo principal, com folga dos monitores e do braço, sem cobrir o
- * lugar do teclado e do mouse nem um extra. O primeiro que impede é o motivo.
- */
+/** O primeiro motivo de o gabinete não caber no lado do tampo (monitores, braço, teclado, mouse, extra). */
 function deskBlocker(
   [width, , depth]: Vec3,
   posicao: PcDeskPosition,
@@ -197,10 +184,7 @@ function deskBlocker(
   return deskExtras.some((extra) => overlaps(area, grown(extra, PC_EXTRA_GAP))) ? "extra" : null;
 }
 
-/**
- * O lugar do mouse-base ou do teclado completo, mais a folga: fixo, para o gabinete não pular de lugar quando muda o
- * mouse ou o teclado.
- */
+/** O lugar fixo do mouse-base ou do teclado completo, mais a folga: o gabinete não pula quando eles mudam. */
 function baseArea({ position: [x, , z] }: SlotAnchor, categoria: "mouse" | "keyboard"): TopRect {
   const [width, , depth] = boxSizeOf(categoria);
   return grown({ minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 }, PC_MOUSE_GAP);
@@ -211,9 +195,8 @@ function grown(rect: TopRect, gap: number): TopRect {
 }
 
 /**
- * No chão, no `pcFloor`, com a face de fora a `PC_LEG_GAP` da perna e a traseira sem passar da borda de trás do
- * tampo; com o gaveteiro à direita, no simétrico. Ao lado da `desk_160_drawers`, a face de dentro fica a
- * `PC_LEG_GAP` do gaveteiro e o mais largo cresce para fora.
+ * No chão, no `pcFloor`, a `PC_LEG_GAP` da perna e sem passar da borda de trás; com o gaveteiro à direita, no
+ * simétrico. Ao lado da `desk_160_drawers`, a `PC_LEG_GAP` do gaveteiro, crescendo para fora.
  */
 function floorAnchor(
   [width, , depth]: Vec3,
@@ -235,10 +218,7 @@ function floorAnchor(
   return { ...pcFloor, position: [movedX ? toNanometer(x) : floorX, y, movedZ ? toNanometer(z) : floorZ] };
 }
 
-/**
- * GPU máxima do gabinete desenhado (a do modelo da família, que cresce com a
- * escala z do gabinete, como o `socket_gpu`); `null` sem limite conhecido.
- */
+/** GPU máxima do gabinete (a do modelo da família, com a escala z dele); `null` sem limite conhecido. */
 function maxGpuLength(body: ItemBody): number | null {
   if (body.kind !== "model") {
     return null;
