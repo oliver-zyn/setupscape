@@ -43,10 +43,7 @@ import { screenAspectOf } from "./wallpaper";
 /** Folga entre dois monitores lado a lado: da borda do principal à quina de dentro do segundo. */
 export const MONITOR_GAP = 0.02;
 
-/**
- * Giro do segundo monitor em torno da quina da frente de dentro, com a borda de fora virada para a cadeira
- * (`-SECOND_MONITOR_TURN` à direita do principal). 20° ficou melhor que 15° e 25° nas prints.
- */
+/** Giro do segundo monitor em torno da quina da frente de dentro, para a cadeira; 20° ficou melhor nas prints. */
 export const SECOND_MONITOR_TURN = (20 * Math.PI) / 180;
 
 type Toward = -1 | 1;
@@ -114,10 +111,7 @@ function pairAllowed(bodies: readonly MonitorBody[]): boolean {
   return bodies.filter((entry) => entry.superwide).length < 2;
 }
 
-/**
- * O principal no `socket_monitor`, reto; o segundo do `lado` dele, girado para a cadeira. O conjunto anda o mínimo
- * para caber; o par que girado não cabe fica lado a lado e, se nem assim cabe, só o principal aparece.
- */
+/** O principal reto no `socket_monitor` e o segundo girado ao lado; sem caber, lado a lado, senão só o principal. */
 export function assembleMonitors(
   scene: Scene,
   manifest: ModelManifest | null,
@@ -212,10 +206,7 @@ function turned([x, z]: TopPoint, angle: number): TopPoint {
   return [x * cos + z * sin, -x * sin + z * cos];
 }
 
-/**
- * O principal na origem do conjunto, reto; o segundo do lado `toward`, a `MONITOR_GAP` da borda do principal e
- * girado `turn` em torno da quina de dentro, então as telas nunca se cruzam, nem no curvo.
- */
+/** O principal reto na origem e o segundo a `MONITOR_GAP`, girado `turn` na quina de dentro: as telas não se cruzam. */
 function setPoses(bodies: readonly MonitorBody[], turn: number, toward: Toward): SetPose[] {
   const [main, second] = bodies;
   if (!main) return [];
@@ -256,10 +247,7 @@ function panelCorners(pose: SetPose): TopPoint[] {
   return cornersOf(pose, width / 2, back, front);
 }
 
-/**
- * A frente do tampo que é do teclado e do mouse, medida com o teclado completo para os monitores não mudarem com o
- * teclado. No braço, uma tela pode passar por cima dela, no ar.
- */
+/** A frente do tampo do teclado (o completo) e do mouse; no braço, uma tela pode passar por cima dela. */
 function peripheralZone({ keyboard, mouse, top }: MonitorAnchors): TopRect {
   const [keyboardWidth, , keyboardDepth] = boxSizeOf("keyboard");
   const [mouseWidth, , mouseDepth] = boxSizeOf("mouse");
@@ -294,10 +282,7 @@ function entersArea(points: readonly TopPoint[], area: TopRect): boolean {
   });
 }
 
-/**
- * A caixa da peça vista de cima, girada com ela, entra em `area` (encostar não conta). No segundo monitor girado, é
- * mais justa que a caixa alinhada aos eixos.
- */
+/** A caixa da peça vista de cima, girada com ela, entra em `area`; mais justa que a alinhada no segundo girado. */
 export function footprintEnters({ body, position, rotationY, mirrorX }: AssembledItem, area: TopRect): boolean {
   const { center, size } = localBoxOf(body);
   const x = mirrorX ? -center[0] : center[0];
@@ -367,10 +352,7 @@ function placeAt(set: readonly SetPose[], x: number, { monitor: socket }: Monito
   return { items, anchor };
 }
 
-/**
- * Ponto VESA (tabela em docs/MODELOS_3D.md), relativo à origem do monitor: a altura escala com o y e a
- * profundidade não escala. Em retrato, o centro do painel girado, como `applyPanelPose` o põe.
- */
+/** Ponto VESA (docs/MODELOS_3D.md) relativo à origem: a altura escala com y, a profundidade não; retrato gira. */
 function vesaPoint(modelId: string | null, scaleX: number, scaleY: number, portrait: boolean): Vec3 {
   const id = isMonitorModelId(modelId) ? modelId : BASE_MONITOR_MODEL;
   const { y, z } = MONITOR_VESA[id];
@@ -402,10 +384,7 @@ interface ArmMount {
   segments: ArmSegment[];
 }
 
-/**
- * Os monitores no braço, se pedido e se ele alcança: cada um com a placa VESA do braço no ponto VESA dele, avançando
- * o mínimo se o cotovelo bateria na parede ou nas traseiras. Sem pose, no pé.
- */
+/** Os monitores no braço, se ele alcança: a placa VESA no ponto VESA, avançando o mínimo para o cotovelo caber. */
 function withArm(
   set: Omit<AssembledMonitors, "arm" | "armKind" | "onArm" | "armArea">,
   bodies: readonly MonitorBody[],
@@ -454,10 +433,7 @@ function armAreaOf({ origin: [x, , z], segments }: ArmMount): TopRect {
   };
 }
 
-/**
- * Onde o poste do duplo pode ficar, na ordem de tentar: no meio do vão entre o principal e o segundo; senão
- * no x em que os dois punhos ficam à mesma distância dele, com o grampo inteiro no tampo.
- */
+/** Onde o poste do duplo pode ficar: no meio do vão entre os monitores, senão onde os punhos ficam equidistantes. */
 function doublePoles(
   main: { item: AssembledItem; body: MonitorBody },
   toward: Toward,
@@ -475,10 +451,7 @@ function doublePoles(
   return Math.abs(pole - gap) < EPSILON ? [gap] : [gap, pole];
 }
 
-/**
- * Onde o braço se prende e a pose dele, avançando os monitores de `ARM_SHIFT_STEP` até caber. O cotovelo vai para
- * fora do conjunto; com um monitor só, para a esquerda.
- */
+/** Onde o braço se prende e a pose, avançando os monitores até caber; o cotovelo vai para fora do conjunto. */
 function planArmMount(
   items: readonly AssembledItem[],
   bodies: readonly MonitorBody[],

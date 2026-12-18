@@ -8,10 +8,7 @@ import { itemBox, type SubjectBox } from "./framing-subject";
 import type { GlowDecal } from "./led-strips";
 import { HEX_PANEL_FOLLOWS_ROOM, type Scene } from "./schema";
 
-/**
- * Prateleira na parede de fundo e o painel hexagonal sob ela, com as medidas de docs/MODELOS_3D.md ("Prateleira
- * flutuante" e "Painel hexagonal de LED"). O painel acende pelo `emissive_hex`, o bloom e o halo, sem luz nova.
- */
+/** Prateleira e painel hexagonal (docs/MODELOS_3D.md); o painel acende pelo `emissive_hex`, sem luz nova. */
 
 /** O `wall_shelf` sem escala: largura (x), espessura (y) e fundo (z). */
 export const WALL_SHELF_SIZE = { width: 0.8, thickness: 0.025, depth: 0.2 } as const;
@@ -33,11 +30,7 @@ const SIDE_WALL_GAP = 0.05;
 const ON_WALL = 0.005;
 /** O que fica a menos disso da parede de fundo está embaixo da prateleira: o fundo dela e mais 5 cm. */
 const SHELF_COLUMN = WALL_SHELF_SIZE.depth + 0.05;
-/**
- * Quanto os ramos da planta pendente descem abaixo da face de cima da
- * prateleira (docs/MODELOS_3D.md, `plant_hanging`): com ela, a prateleira sobe (até
- * `SHELF_BOTTOM.max`) para as pontas pararem no topo do que está embaixo.
- */
+/** Quanto os ramos da `plant_hanging` descem da face de cima: com ela, a prateleira sobe até `SHELF_BOTTOM.max`. */
 const HANGING_DROP = 0.36;
 
 /** O `hex_panel`: largura, altura e espessura do conjunto, sem escala (`scale_axes` vazio). */
@@ -58,11 +51,7 @@ const DECAL_WALL_GAP = 0.003;
 
 const EPSILON = 1e-9;
 
-/**
- * Encaixes do `wall_shelf` (docs/MODELOS_3D.md), relativos à origem, na escala 1: os
- * quatro objetos sobre a tábua, as duas plantas pendentes nas quinas da
- * frente e a fita sob a borda da frente.
- */
+/** Encaixes do `wall_shelf` (docs/MODELOS_3D.md), na escala 1: os quatro objetos, as plantas pendentes e a fita. */
 export const WALL_SHELF_SOCKETS = {
   socket_item_1: [-0.3, 0.025, 0.1],
   socket_item_2: [-0.1, 0.025, 0.1],
@@ -90,10 +79,7 @@ export interface PanelPlacement {
   position: Vec3;
 }
 
-/**
- * Por que a prateleira não cabe: `poster`, sobra menos de 0,6 m de parede sobre o tampo; `altura`, a face de baixo
- * passaria de 1,60 m.
- */
+/** `poster`: sobra menos de 0,6 m de parede; `altura`: a face de baixo passaria de 1,60 m. */
 export type WallShelfBlocker = "poster" | "altura";
 
 /** Por que o painel não cabe: `prateleira`, ela não cabe; `espaco`, não sobra parede livre sob ela. */
@@ -113,9 +99,8 @@ interface Span {
 }
 
 /**
- * Onde a prateleira (e, com `panel`, o painel sob ela) fica na parede de fundo: em x, no meio do maior trecho sobre
- * o tampo principal livre de pôster; em y, `SHELF_CLEARANCE` acima do que está embaixo, entre `SHELF_BOTTOM.min` e
- * `.max`. O que não cabe fica `null`, com o motivo.
+ * Onde ficam a prateleira e, com `panel`, o painel: em x, no meio do maior trecho sobre o tampo sem pôster; em y,
+ * `SHELF_CLEARANCE` acima do que está embaixo, dentro de `SHELF_BOTTOM`. O que não cabe fica `null`, com o motivo.
  */
 export function placeWallShelf(
   desk: DeskModelId,
@@ -215,10 +200,7 @@ function crossesX(box: SubjectBox, span: Span): boolean {
   return box.min[0] < span.maxX - EPSILON && box.max[0] > span.minX + EPSILON;
 }
 
-/**
- * O painel sob a prateleira na altura `bottom`; sem lado livre, a prateleira sobe o mínimo (até
- * `SHELF_BOTTOM_WITH_PANEL`) para ele passar por cima. O pôster continua bloqueando de lado.
- */
+/** O painel sob a prateleira; sem lado livre, ela sobe o mínimo (até `SHELF_BOTTOM_WITH_PANEL`) para ele passar. */
 function placePanel(
   span: Span,
   bottom: number,
@@ -231,8 +213,7 @@ function placePanel(
   }
   const reach = panelReach(span);
   const underneath = obstacles.filter((box) => !onWall.includes(box) && crossesX(box, reach));
-  // Uma altura por topo, do mais baixo ao mais alto: o painel passa por cima
-  // dos mais baixos e desvia de lado dos mais altos; vale a primeira que cabe.
+  // Uma altura por topo, do mais baixo ao mais alto: vale a primeira em que o painel cabe.
   const tops = [...new Set(underneath.map((box) => box.max[1]))].sort((a, b) => a - b);
   for (const top of tops) {
     const raised = toNanometer(top + HEX_PANEL_CLEARANCE.over + HEX_PANEL_SIZE.height + HEX_PANEL_GAP.min);
@@ -292,10 +273,7 @@ export function wallShelfItemWidth({ width }: ShelfPlacement): number {
   return toNanometer((SHELF_ITEM_WIDTH * width) / WALL_SHELF_SIZE.width);
 }
 
-/**
- * A cor do painel hexagonal: a própria, senão a da luz do quarto, senão o
- * roxo padrão da luz do quarto. `null` sem o painel pedido.
- */
+/** A cor do painel: a própria, senão a da luz do quarto, senão o roxo padrão; `null` sem o painel pedido. */
 export function hexPanelColor(scene: Scene): string | null {
   const shelf = scene.prateleira;
   if (shelf?.painel !== true) return null;
@@ -380,10 +358,7 @@ function hexHalo({ position: [x, y] }: PanelPlacement): GlowDecal {
   };
 }
 
-/**
- * Os dois modelos crescem da parede para a frente (+Z): a caixa genérica, centrada em z, vem para a frente da
- * parede, de pé sobre a origem (`base`, a prateleira) ou centrada nela em y (`center`, o painel).
- */
+/** A caixa genérica vem para a frente da parede, de pé na origem (`base`) ou centrada nela em y (`center`). */
 function againstWall(body: ItemBody, origin: "base" | "center"): ItemBody {
   return body.kind === "box" ? wallBox(body, origin) : { ...body, fallback: wallBox(body.fallback, origin) };
 }

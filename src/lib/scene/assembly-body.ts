@@ -56,10 +56,7 @@ export interface ModelBody {
   rgbOff?: boolean;
 }
 
-/**
- * O interior do gabinete montado pelos encaixes (`interior-layout.ts`). Fica fora da assinatura do corpo: mudar o
- * interior não faz o gabinete sair e voltar.
- */
+/** O interior do gabinete montado; fora da assinatura do corpo, então mudá-lo não faz o gabinete sair e voltar. */
 export interface InteriorBody {
   layout: InteriorLayout;
   models: Readonly<Record<string, ModelEntry>>;
@@ -146,10 +143,7 @@ const BOX_SIZES: Readonly<Record<CategoryId, Vec3>> = {
   wrist_rest: [0.44, 0.02, 0.08],
 };
 
-/**
- * Centro da caixa fora do meio da base, sem escala: o microfone tem a origem no grampo e o braço vai para a frente;
- * a webcam fica no topo do monitor e desce atrás dele.
- */
+/** Centro da caixa fora do meio da base, sem escala (o microfone no grampo, a webcam no topo do monitor). */
 const BOX_CENTERS: Partial<Readonly<Record<CategoryId, Vec3>>> = {
   // O eixo da barra de luz, acima e um pouco à frente do ponto de apoio (docs/MODELOS_3D.md).
   monitor_light_bar: [0, 0.021, 0.0105],
@@ -159,10 +153,7 @@ const BOX_CENTERS: Partial<Readonly<Record<CategoryId, Vec3>>> = {
   star_projector: centerAndSize(ACCESSORY_BOXES.star_projector).center,
 };
 
-/**
- * Painel do `monitor_27_flat` sem escala (a malha `monitor_27_flat_body`): altura e folga da borda de baixo sobre a
- * mesa. Só ele vai para retrato.
- */
+/** Painel do `monitor_27_flat` sem escala: altura e folga da borda de baixo; só ele vai para retrato. */
 export const MONITOR_PANEL = { height: 0.3607, lift: 0.105 } as const;
 
 /** Medidas da caixa da categoria sem escala, para a peça que ainda não existe. */
@@ -170,10 +161,7 @@ export function boxSizeOf(categoria: CategoryId): Vec3 {
   return BOX_SIZES[categoria];
 }
 
-/**
- * Caixa do monitor sem escala, nas medidas do modelo da família, para a caixa decidir igual ao modelo (também
- * com o segundo girado); sem modelo da família, a da categoria.
- */
+/** Caixa do monitor sem escala nas medidas do modelo da família, para decidir igual a ele; senão, a da categoria. */
 export function monitorBoxSize(modelId: string | null | undefined): Vec3 {
   const model = monitorModelOf(modelId);
   return model ? [model.width, model.height, model.depth] : BOX_SIZES.monitor;
@@ -230,10 +218,7 @@ export function localBoxOf(body: ItemBody): { center: Vec3; size: Vec3 } {
   return { center: [0, size[1] / 2, 0], size };
 }
 
-/**
- * O monitor em retrato: o modelo gira só o painel; a caixa genérica fica de pé com as medidas do modelo em retrato,
- * para a montagem decidir igual sem o GLB.
- */
+/** O monitor em retrato: o modelo gira o painel; a caixa genérica fica de pé com as medidas do modelo em retrato. */
 export function inPortrait(body: ItemBody): ItemBody {
   return body.kind === "box"
     ? standingBox(body)
@@ -258,10 +243,7 @@ export function findItem<S extends SceneItem["slot"]>(
   return scene.itens.find((item): item is ItemOf<S> => item.slot === slot);
 }
 
-/**
- * Modelo do manifesto, se existir e for da categoria da peça; senão o substituto (um `keyboard_60` vira o
- * `keyboard_full` estreitado; a caixa do teclado leva a escala dele); senão a caixa da categoria.
- */
+/** O modelo do manifesto da categoria, senão o substituto (`keyboard_60` → `keyboard_full` estreito), senão a caixa. */
 export function resolveBody(
   categoria: CategoryId,
   modelId: string | null,
@@ -300,8 +282,7 @@ function genericBox(
     height * clampScale(escala?.y),
     depth * clampScale(escala?.z),
   ];
-  // A GPU tem a origem no suporte traseiro, na face das ventoinhas: a placa
-  // corre para +X e a espessura para +Y.
+  // A GPU tem a origem no suporte traseiro: a placa corre para +X e a espessura para +Y.
   const centerX = categoria === "gpu" ? size[0] / 2 : 0;
   const center: Vec3 = offCenter
     ? [offCenter[0] * (size[0] / width), offCenter[1] * (size[1] / height), offCenter[2] * (size[2] / depth)]

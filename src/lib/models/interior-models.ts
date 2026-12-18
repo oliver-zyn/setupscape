@@ -2,9 +2,8 @@ import type { CaseModelId } from "./case-models";
 import type { ModelCategory } from "./contract";
 
 /**
- * Peças internas do PC (docs/MODELOS_3D.md, "Interior do PC"): ids, o que cada gabinete aceita e as regras dos
- * encaixes, no sistema do site (vidro em -X) e na escala 1; as peças não herdam a escala do gabinete. Sem Zod;
- * conferido contra o manifesto e os GLBs em `interior-models.test.ts`.
+ * Peças internas do PC (docs/MODELOS_3D.md, "Interior do PC") no sistema do site (vidro em -X) e na escala 1; as
+ * peças não herdam a escala do gabinete. Conferido contra o manifesto e os GLBs em `interior-models.test.ts`.
  */
 
 type Triple = readonly [number, number, number];
@@ -79,11 +78,7 @@ export const GPU_POWER_PLUGS: Readonly<Record<(typeof INTERIOR_GPU_MODEL_IDS)[nu
   gpu_blower: 1,
 };
 
-/**
- * Nas GPUs de um conector, o site desloca o cabo PCIe este tanto (meio passo de
- * plugue) para a ponta da GPU, no Z do gabinete (no slot e na vertical, a ponta
- * fica em +Z): um plugue no conector e o outro de fora.
- */
+/** Nas GPUs de um conector, o cabo PCIe anda meio plugue para a ponta da GPU (Z): um plugue fica de fora. */
 export const SINGLE_PLUG_SHIFT = 0.0115;
 
 /** Saídas da bomba e dos radiadores, nas pontas, onde a mangueira começa. */
@@ -135,9 +130,8 @@ export interface CaseInterior {
 }
 
 /**
- * O que cada gabinete aceita no interior detalhado. `tools/blender/interior_set.py`
- * monta todas essas combinações, confere que nada se cruza e que as regras dele
- * (cooler, radiadores, ventoinhas, cabo) batem com esta tabela: mude os dois juntos.
+ * O que cada gabinete aceita no interior. `tools/blender/interior_set.py` confere estas regras com os modelos:
+ * mude os dois juntos.
  */
 export const CASE_INTERIOR: Readonly<Record<CaseModelId, CaseInterior>> = {
   pc_case_mid: {
@@ -224,10 +218,7 @@ export type EulerTuple = readonly [number, number, number, "XYZ" | "ZYX"];
 
 const HALF_PI = Math.PI / 2;
 
-/**
- * Giros das peças nos encaixes; as outras entram sem giro. Ventoinhas e radiadores vêm montados no teto (face de
- * montagem para cima), e o giro deixa o corpo deles dentro do gabinete.
- */
+/** Giros das peças nos encaixes; ventoinhas e radiadores vêm montados no teto e o giro os põe dentro do gabinete. */
 export const INTERIOR_TURNS = {
   fanTop: [0, 0, 0, "XYZ"],
   fanFront: [HALF_PI, 0, 0, "XYZ"],
@@ -255,9 +246,8 @@ export function fanTurnOf(socket: string): EulerTuple | undefined {
 export type PcieCableId = "cable_pcie" | "cable_pcie_angled" | "cable_pcie_vertical";
 
 /**
- * Descida dos cabos PCIe, na altura (y) relativa ao plugue, sem ajuste: `top` é
- * o topo da fita reta (origem do nó <id>_drop) e `floor`, o passa-cabo (origem
- * do nó <id>_foot). Os dois nós são filhos do <id>_body, só com translação.
+ * Descida dos cabos PCIe, em y relativo ao plugue: `top` é a origem do nó <id>_drop e `floor`, a do <id>_foot,
+ * ambos filhos do <id>_body, só com translação.
  */
 export const PCIE_CABLE_DROP: Readonly<Record<PcieCableId, { top: number; floor: number }>> = {
   cable_pcie: { top: -0.015, floor: -0.15 },
@@ -280,12 +270,7 @@ export function cableFootNode(cable: PcieCableId): string {
   return `${cable}_foot`;
 }
 
-/**
- * Ajuste do cabo PCIe posto no socket_power (y do mundo `powerY`) para a
- * descida terminar no piso (`floorY`, o y do socket de PCIE_CABLE_FLOOR): o
- * <id>_foot vai para `footY` e o <id>_drop estica `dropScaleY` em y. Plugues,
- * curva e passa-cabo não deformam.
- */
+/** Ajuste do cabo PCIe no socket_power para a descida acabar no piso: move o <id>_foot e estica o <id>_drop em y. */
 export function pcieCablePose(
   cable: PcieCableId,
   powerY: number,
@@ -297,11 +282,7 @@ export function pcieCablePose(
   return { dropScaleY: (top - footY) / (top - floor), footY };
 }
 
-/**
- * Mangueiras do water cooler (não são GLB: o site desenha). Para cada par de
- * saídas, uma CatmullRomCurve3 centrípeta pelos pontos de `hoseControlPoints`
- * e um TubeGeometry de `radius`, `tubularSegments` e `radialSegments`.
- */
+/** Mangueiras do water cooler, desenhadas pelo site: curva centrípeta por `hoseControlPoints` num TubeGeometry. */
 export const HOSE = {
   radius: 0.006,
   /** Trecho reto na direção de cada saída: da bomba e do radiador. */
@@ -332,13 +313,9 @@ function dot(a: Triple, b: Triple): number {
 }
 
 /**
- * Os pontos das duas mangueiras, em coordenadas do gabinete: [A, A + a x
- * pumpStub, M, B + b x radiatorStub, B], com A e B as saídas da bomba e do
- * radiador, a e b as direções delas (já giradas) e M o meio dos dois do meio
- * afastado da placa por `lift` na direção `away` (-X; +X no gabinete
- * espelhado). A saída da bomba mais perto do radiador vai na saída do
- * radiador mais perto da placa; a outra mangueira passa por fora, com
- * `spread` a mais.
+ * Os pontos das duas mangueiras no gabinete: [A, A + a × pumpStub, M, B + b × radiatorStub, B], com M afastado da
+ * placa por `lift`. A saída da bomba mais perto do radiador vai na do radiador mais perto da placa; a outra passa
+ * por fora, com `spread` a mais.
  */
 export function hoseControlPoints(
   pump: readonly [Triple, Triple],

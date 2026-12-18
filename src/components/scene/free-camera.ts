@@ -14,11 +14,7 @@ import {
   type CameraView,
 } from "./camera";
 
-/*
- * A câmera livre: gira em volta de um pivô e aproxima para onde aponta, sem nunca ver o lado de fora do quarto.
- * Toda pose nova é conferida por raios contra o quarto e a continuação dele (os planos do `room-coverage.test.ts`);
- * o movimento que sairia para no último ponto que cabe.
- */
+/* A câmera livre: gira em volta de um pivô e aproxima, conferida por raios para nunca ver fora do quarto. */
 
 export interface FreeOrbit {
   /** O ponto em volta do qual a câmera gira e para onde ela olha. */
@@ -90,10 +86,7 @@ const RIGHT_X = ROOM.leftWallX + ROOM.width;
 const BACK_Z = ROOM.backWallZ;
 const FRONT_Z = ROOM.backWallZ + ROOM.depth;
 
-/**
- * Onde a câmera pode ficar: dentro do quarto (4 × 4 m, paredes de 2,8 m), com folga das paredes de fundo e da
- * esquerda e do chão; a frente e a direita são abertas.
- */
+/** Onde a câmera pode ficar: no quarto (4 × 4 m, paredes de 2,8 m), com folga do fundo, da esquerda e do chão. */
 export const CAMERA_ROOM = {
   wallClearance: 0.2,
   floorClearance: 0.12,
@@ -187,10 +180,7 @@ export interface OrbitStage {
   limits: CameraLimits;
 }
 
-/**
- * A pose da órbita no palco, com o campo de visão e o deslocamento da vista de partida; com uma peça de perto, o
- * plano de corte da frente antes dela e da parede.
- */
+/** A pose da órbita no palco; com uma peça de perto, o plano de corte da frente antes dela e da parede. */
 export function orbitPose(orbit: FreeOrbit, { view, size, insets, limits }: OrbitStage): CameraPose {
   const position = orbitPosition(orbit);
   const pose = poseInStage({ ...view, position, target: orbit.pivot, subject: undefined }, size, insets);
@@ -245,16 +235,10 @@ function clampYaw(yaw: number, [min, max]: readonly [number, number]): number {
 
 /** Passos da bissecção: a câmera para a menos de 1/4096 do trecho em que o limite está. */
 const SEARCH_STEPS = 12;
-/**
- * O maior trecho conferido de uma vez (radianos, ou o logaritmo da escala
- * do zoom): um passo grande não atravessa uma região proibida estreita.
- */
+/** Maior trecho conferido de uma vez (radianos ou log do zoom), para não atravessar uma faixa proibida. */
 const MAX_STRIDE = 0.05;
 
-/**
- * Anda pelo caminho (`path(0)` cabe) até o fim, se couber; senão, até o último ponto que cabe, por trechos de até
- * `MAX_STRIDE` e, no trecho do limite, por bissecção.
- */
+/** Anda pelo caminho até o fim ou até o último ponto que cabe, por trechos de `MAX_STRIDE` e bissecção. */
 function furthest(path: (progress: number) => FreeOrbit, length: number, stage: OrbitStage): FreeOrbit {
   const strides = Math.max(1, Math.ceil(Math.abs(length) / MAX_STRIDE));
   let low = 0;
@@ -311,10 +295,7 @@ export function rotateOrbit(orbit: FreeOrbit, yawDelta: number, pitchDelta: numb
   return next;
 }
 
-/**
- * Aproxima (`factor` < 1) ou afasta em direção a `focus`, como num mapa: a câmera e o pivô andam juntos e o ponto
- * fica no mesmo lugar da imagem. Sem ponto, em direção ao pivô.
- */
+/** Aproxima (`factor` < 1) ou afasta em direção a `focus`, que fica no mesmo lugar da imagem; sem ele, o pivô. */
 export function zoomOrbit(orbit: FreeOrbit, factor: number, focus: Vec3 | null, stage: OrbitStage): FreeOrbit {
   const center = focus ? clampToRoom(focus) : orbit.pivot;
   const [x, y, z] = orbitPosition(orbit);
@@ -342,10 +323,7 @@ function scaledOrbit(orbit: FreeOrbit, center: Vec3, scale: number): FreeOrbit {
   };
 }
 
-/**
- * A órbita que cabe no palco de agora: a mesma, se couber; senão (o cartão abriu, a janela mudou), a mais perto dela
- * no caminho que vem da vista de partida.
- */
+/** A órbita que cabe no palco de agora: a mesma, ou a mais perto dela no caminho desde a vista de partida. */
 export function settleOrbit(orbit: FreeOrbit, stage: OrbitStage): FreeOrbit {
   if (orbitFits(orbit, stage)) return orbit;
   const start = orbitOfView(stage.view);
@@ -362,10 +340,7 @@ export function settleOrbit(orbit: FreeOrbit, stage: OrbitStage): FreeOrbit {
 /** Passos da busca da câmera no caminho até o alvo, em `viewInRoom`. */
 const ENTRY_STEPS = 64;
 
-/**
- * A vista com a câmera dentro do quarto e fora das peças; senão, chega mais perto do alvo (até `minDistance`) e abre
- * o campo de visão na mesma medida, para a peça continuar inteira.
- */
+/** A vista com a câmera no quarto e fora das peças; senão, mais perto do alvo e com o campo de visão aberto. */
 export function viewInRoom(view: CameraView, solids: readonly SolidBox[] = [], minDistance = 0): CameraView {
   const fits = (point: Vec3) => cameraInRoom(point) && outsideSolids(point, solids);
   if (fits(view.position)) return view;
@@ -475,10 +450,7 @@ export function showsOnlyRoom(pose: CameraPose, size: StageSize): boolean {
   return castPose(pose, size, (distance, depth) => distance <= CAMERA_FAR && depth >= near);
 }
 
-/**
- * A pose de passagem (troca de vista, amortecimento) com o plano de corte da frente antes da parede ou do chão mais
- * perto; `null` se mostraria o lado de fora mesmo assim.
- */
+/** A pose de passagem com o plano de corte antes da parede ou do chão; `null` se mostraria o lado de fora. */
 export function poseInRoom(pose: CameraPose, size: StageSize): CameraPose | null {
   let nearest = Infinity;
   const covered = castPose(pose, size, (distance, depth) => {

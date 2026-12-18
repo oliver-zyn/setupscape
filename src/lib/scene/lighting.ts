@@ -76,10 +76,7 @@ export interface LightingPreset {
   rim: LightSetting;
   /** Reflexos dos painéis de luz procedurais (`scene.environmentIntensity`). */
   environmentIntensity: number;
-  /**
-   * Bloom em HDR, antes do tone mapping. O limiar fica acima da luz comum (de dia, o corpo claro das peças e a
-   * janela) e abaixo do que acende: o centro das telas, o RGB e a lâmpada.
-   */
+  /** Bloom em HDR antes do tone mapping; o limiar fica acima da luz comum e abaixo do que acende. */
   bloom: BloomSetting;
   /** Oclusão (N8AO) na escala do quarto, forte, no clima de diorama; o "Ver por dentro" desce para a das peças. */
   occlusion: OcclusionSetting;
@@ -94,10 +91,7 @@ export interface LightingPreset {
   barGlow: LightSetting;
   /** Spot sem sombra da barra do monitor para o tampo, a 4ª luz do orçamento. Sem barra, 0. */
   barLight: LightSetting;
-  /**
-   * Preenchimento do "Ver por dentro": o spot da barra, emprestado, do lado do vidro e sem sombra. A intensidade
-   * é a irradiância no centro do gabinete; a cena acha a força do spot pela distância. Fora do modo, 0.
-   */
+  /** Preenchimento do "Ver por dentro" com o spot da barra; a intensidade é a irradiância no centro do gabinete. */
   interiorFill: LightSetting;
   /** Abertura do "Ver por dentro", de 0 a 1, no passo da troca (`spotHandover`). */
   interiorView: number;
@@ -121,10 +115,7 @@ const ACCENT_INTENSITY = { day: 1, night: 5 } as const;
 /** Teto da luminância do brilho decorativo à noite: um fio de bloom, abaixo da tela e do RGB. */
 export const ACCENT_MAX_LUMINANCE = 1.6;
 
-/**
- * Dia: sol morno pela frente, acima do resto para as sombras darem volume, sem estourar o chão. Noite:
- * ambiente azul e baixo, com telas, RGB e luminária em destaque.
- */
+/** Dia: sol morno pela frente, alto para as sombras darem volume. Noite: ambiente azul e baixo. */
 export const LIGHTING_PRESETS: Readonly<Record<LightingMode, LightingPreset>> = {
   day: {
     background: "#f4f4f2",
@@ -292,10 +283,7 @@ export interface RoomTint {
   glow: number;
 }
 
-/**
- * Dia: um toque (a cor só tinge a parede). Noite: a cor domina o quarto, sem
- * mexer na luz principal (a das sombras) nem nas luzes de brilho.
- */
+/** Dia: a cor só tinge a parede. Noite: domina o quarto, sem mexer na luz principal nem nas de brilho. */
 export const ROOM_TINT: Readonly<Record<LightingMode, RoomTint>> = {
   day: { ambient: 0.16, fill: 0.1, rim: 0.08, boost: 0, glow: 0.1 },
   night: { ambient: 0.85, fill: 0.8, rim: 0.65, boost: 0.6, glow: 0.6 },
@@ -304,10 +292,7 @@ export const ROOM_TINT: Readonly<Record<LightingMode, RoomTint>> = {
 /** O chão da hemisférica (o que a luz do quarto rebate de baixo) leva só parte da cor. */
 const ROOM_TINT_GROUND_SHARE = 0.6;
 
-/**
- * Teto da luminância (HDR, linear) dos decalques do quarto no ponto mais forte: qualquer cor brilha tanto
- * quanto o roxo, e a soma com a parede fica bem abaixo do limiar do bloom.
- */
+/** Teto da luminância (HDR, linear) dos decalques do quarto: qualquer cor brilha como o roxo, abaixo do bloom. */
 export const ROOM_GLOW_MAX_LUMINANCE = 0.14;
 
 const luminanceColor = new Color();
@@ -318,10 +303,7 @@ export function linearLuminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/**
- * A cor do quarto entra na hemisférica e nas direcionais sem sombra e acende os decalques, na medida do
- * `tint` vezes a intensidade. Sem luz, devolve o próprio `preset`.
- */
+/** A cor do quarto na hemisférica, nas direcionais sem sombra e nos decalques; sem luz, o próprio `preset`. */
 export function withRoomLight(
   preset: LightingPreset,
   tint: RoomTint,
@@ -355,20 +337,14 @@ export function roomLightingPreset(mode: LightingMode, light: RoomLight | undefi
   return withRoomLight(LIGHTING_PRESETS[mode], ROOM_TINT[mode], light);
 }
 
-/**
- * Quanto as fitas de LED acendem em cada modo: `emissiveIntensity` da lente, teto da luminância (HDR, linear) dela
- * com qualquer cor e força dos decalques.
- */
+/** Quanto as fitas acendem em cada modo: a lente, o teto da luminância dela e a força dos decalques. */
 export interface StripTint {
   emissive: number;
   maxEmissiveLuminance: number;
   glow: number;
 }
 
-/**
- * Dia: a lente só colore e os decalques quase somem. Noite: a lente passa um pouco do limiar do bloom e os
- * decalques pintam o chão e a parede.
- */
+/** Dia: a lente só colore. Noite: passa um pouco do limiar do bloom e os decalques pintam chão e parede. */
 export const STRIP_TINT: Readonly<Record<LightingMode, StripTint>> = {
   day: { emissive: 1.2, maxEmissiveLuminance: 0.8, glow: 0.04 },
   night: { emissive: 10, maxEmissiveLuminance: 1.9, glow: 0.7 },
@@ -410,10 +386,7 @@ export interface RgbTint {
   glow: number;
 }
 
-/**
- * Com uma cor escolhida, as forças do azul padrão. Os tetos deixam o azul (luminância de 1,85 à noite) como
- * está e seguram as cores claras na mesma altura: o bloom não estoura.
- */
+/** Com uma cor escolhida, as forças do azul padrão; os tetos seguram as cores claras na altura dele. */
 export const RGB_TINT: Readonly<Record<LightingMode, RgbTint>> = {
   day: {
     emissive: LIGHTING_PRESETS.day.emissive.rgb.intensity,
@@ -454,10 +427,7 @@ export function withPcRgb(preset: LightingPreset, tint: RgbTint, color: string |
   };
 }
 
-/**
- * De dia as faces só colorem; à noite passam do limiar e o halo pinta a parede. Sem luz pontual: o brilho é
- * a emissão, o bloom e o halo.
- */
+/** Dia: as faces só colorem. Noite: passam do limiar e o halo pinta a parede; sem luz pontual. */
 export const HEX_TINT: Readonly<Record<LightingMode, StripTint>> = {
   day: { emissive: 1.2, maxEmissiveLuminance: 0.8, glow: 0.05 },
   night: { emissive: 9, maxEmissiveLuminance: 1.9, glow: 0.65 },
@@ -488,10 +458,7 @@ export interface BarTint {
   light: number;
 }
 
-/**
- * Dia: a face só colore a barra e o spot clareia de leve o tampo. Noite: a face passa um pouco do limiar, e
- * o spot e o decalque desenham a poça morna na mesa.
- */
+/** Dia: a face colore e o spot clareia de leve o tampo. Noite: o spot e o decalque desenham a poça morna. */
 export const BAR_TINT: Readonly<Record<LightingMode, BarTint>> = {
   day: { emissive: 1.2, maxEmissiveLuminance: 0.8, glow: 0.04, light: 0.15 },
   night: { emissive: 10, maxEmissiveLuminance: 1.9, glow: 0.5, light: 0.6 },
@@ -525,20 +492,14 @@ export interface InteriorTint {
   ambient: number;
   /** Quanto os reflexos sobem (multiplica o `environmentIntensity`): desenham o contorno das peças pretas. */
   environment: number;
-  /**
-   * A oclusão na escala das peças: com a do quarto (~0,6 m, mais que o
-   * gabinete de ~0,45 m), o interior inteiro escurecia na Alta.
-   */
+  /** A oclusão na escala das peças: a do quarto (~0,6 m) escurecia o interior inteiro na Alta. */
   occlusion: OcclusionSetting;
 }
 
 /** A oclusão do "Ver por dentro": o vão entre a placa de vídeo e a placa-mãe, mais leve. */
 const INTERIOR_OCCLUSION: OcclusionSetting = { radius: 0.08, intensity: 3 };
 
-/**
- * Dia: luz branca e neutra pelo vidro, como numa foto de produto. Noite: preenchimento frio e baixo, abaixo do
- * limiar do bloom mesmo com a luz do quarto no máximo.
- */
+/** Dia: luz branca e neutra pelo vidro. Noite: preenchimento frio e baixo, abaixo do limiar do bloom. */
 export const INTERIOR_TINT: Readonly<Record<LightingMode, InteriorTint>> = {
   day: {
     fill: { color: "#f2f4ff", intensity: 1.8 },
@@ -575,10 +536,7 @@ export interface SpotHandover {
   share: number;
 }
 
-/**
- * A passagem do spot na troca do "Ver por dentro": até o meio, a barra, apagando; depois, o preenchimento,
- * acendendo. Uma luz só não faz as duas ao mesmo tempo.
- */
+/** A passagem do spot no "Ver por dentro": até o meio, a barra apagando; depois, o preenchimento acendendo. */
 export function spotHandover(interiorView: number): SpotHandover {
   return { fill: interiorView > 0.5, share: Math.min(1, Math.abs(2 * interiorView - 1)) };
 }
@@ -623,10 +581,7 @@ export function lambertLuminanceBound(preset: LightingPreset, interiorFillGain =
   return lambert / Math.PI;
 }
 
-/**
- * `lambertLuminanceBound` mais os decalques no ponto mais forte. Nenhuma superfície recebe tudo isso: serve
- * para provar que nada do que acende passa do limiar do bloom.
- */
+/** `lambertLuminanceBound` mais os decalques no ponto mais forte: prova que nada passa do limiar do bloom. */
 export function lightingLuminanceBound(preset: LightingPreset): number {
   return (
     lambertLuminanceBound(preset) +
@@ -650,10 +605,7 @@ export function isEmissiveMaterial(material: Material): material is Material & E
 
 const settingColor = new Color();
 
-/**
- * Põe a cor e a intensidade de emissão; diz se algo mudou. Com `keepColor`
- * (o `emissive_accent`), só a intensidade: a cor fica a do GLB.
- */
+/** Põe cor e intensidade de emissão e diz se mudou; com `keepColor` (o `emissive_accent`), só a intensidade. */
 export function applyEmissive(material: EmissiveMaterial, setting: LightSetting, keepColor = false): boolean {
   if (keepColor) {
     if (material.emissiveIntensity === setting.intensity) return false;
@@ -672,16 +624,10 @@ export function applyEmissive(material: EmissiveMaterial, setting: LightSetting,
   return true;
 }
 
-/**
- * Emissão branca da tela com papel (as cores são as do papel): o ponto mais claro dele
- * (`WALLPAPER_MAX_LUMINANCE`) fica abaixo do limiar do bloom de dia e mal encosta nele à noite.
- */
+/** Emissão da tela com papel: o ponto mais claro dele fica abaixo do limiar do bloom de dia e mal o toca à noite. */
 export const WALLPAPER_INTENSITY = { day: 0.9, night: 2.2 } as const;
 
-/**
- * A emissão da tela com papel a partir da emissão da tela padrão: na mesma
- * altura da troca entre o dia e a noite, entre as duas forças do papel.
- */
+/** Emissão da tela com papel a partir da padrão, na mesma altura da troca entre dia e noite. */
 export function wallpaperEmissive(screen: LightSetting): LightSetting {
   const day = LIGHTING_PRESETS.day.emissive.screen.intensity;
   const night = LIGHTING_PRESETS.night.emissive.screen.intensity;
@@ -753,10 +699,7 @@ export function createGlowSyncState(screenGlow: ScreenGlow = sharedScreenGlow())
   return state;
 }
 
-/**
- * Aplica o estado de luz aos materiais que acendem na parte visível da cena e devolve o centro das malhas de cada
- * tipo. Material compartilhado é ajustado uma vez, e só quando o estado muda.
- */
+/** Aplica a luz aos materiais que acendem na parte visível e devolve o centro das malhas de cada tipo. */
 export function syncGlowMaterials(
   root: Object3D,
   preset: LightingPreset,

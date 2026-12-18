@@ -328,7 +328,6 @@ export function setGpuFans(scene: Scene, ventoinhas: GpuFanCount): Scene {
   return replaceItem(scene, pc, { ...pc, placa_de_video: next });
 }
 
-/** Cor da placa de vídeo (`null` volta à padrão). */
 export function setGpuColor(scene: Scene, cor: string | null): Scene {
   const { pc, gpu } = requireGpu(scene);
   const next = withColor(gpu, cor);
@@ -389,7 +388,6 @@ export function setMonitorFormat(scene: Scene, index: MonitorIndex, formato: Mon
   return replaceItem(scene, current, { ...current, formato, tamanho, orientacao });
 }
 
-/** As polegadas do monitor `index`, entre as do formato dele. */
 export function setMonitorSize(scene: Scene, index: MonitorIndex, tamanho: number): Scene {
   const monitor = monitorAt(scene, index);
   if (!monitor) {
@@ -404,7 +402,6 @@ export function setMonitorSize(scene: Scene, index: MonitorIndex, tamanho: numbe
   return monitor.tamanho === tamanho ? scene : replaceItem(scene, monitor, { ...monitor, tamanho });
 }
 
-/** Cor do monitor `index` (`null` volta à padrão). */
 export function setMonitorColor(scene: Scene, index: MonitorIndex, cor: string | null): Scene {
   const monitor = monitorAt(scene, index);
   if (!monitor) {
@@ -558,7 +555,6 @@ export function nextExtraId(scene: Scene): string {
 /** O `id` do extra tem até 16 caracteres (o schema). */
 const MAX_EXTRA_ID_LENGTH = 16;
 
-/** Tira o extra na posição `index` da lista de extras; fora da lista, não muda nada. */
 export function removeExtra(scene: Scene, index: number): Scene {
   const extra = extraItems(scene)[index];
   return extra ? withoutItems(scene, (item) => item === extra) : scene;
@@ -587,7 +583,6 @@ export function setExtraVariant(scene: Scene, index: number, variante: string): 
   return replaceItem(scene, extra, extra.cor === undefined ? next : { ...next, cor: extra.cor });
 }
 
-/** Cor do extra `index` (`null` volta à padrão da variante). */
 export function setExtraColor(scene: Scene, index: number, cor: string | null): Scene {
   const extra = extraAt(scene, index);
   return replaceItem(scene, extra, withColor(extra, cor));
@@ -675,7 +670,6 @@ export function setWristRestColor(scene: Scene, cor: string): Scene {
     : replaceItem(scene, keyboard, { ...keyboard, apoio_pulso: { ...keyboard.apoio_pulso, cor: normalized } });
 }
 
-/** "Cor original": o apoio de pulso volta à cor padrão. */
 export function resetWristRestColor(scene: Scene): Scene {
   const keyboard = findItem(scene, "teclado");
   if (keyboard?.apoio_pulso?.cor === undefined) {
@@ -736,7 +730,6 @@ export function setRoomLightIntensity(scene: Scene, intensidade: number): Scene 
     : { ...scene, ambiente: { ...scene.ambiente, intensidade } };
 }
 
-/** "Sem luz colorida": tira o campo. */
 export function removeRoomLight(scene: Scene): Scene {
   if (!scene.ambiente) {
     return scene;
@@ -790,7 +783,6 @@ export function setLedStripColor(scene: Scene, cor: string): Scene {
   return normalized === scene.fitas.cor ? scene : { ...scene, fitas: { ...scene.fitas, cor: normalized } };
 }
 
-/** "Seguir a luz do quarto": tira a cor própria das fitas. */
 export function followRoomLightWithStrips(scene: Scene): Scene {
   if (scene.fitas?.cor === undefined) {
     return scene;
@@ -830,7 +822,6 @@ export function setWallShelfColor(scene: Scene, cor: string): Scene {
   return normalized === shelf.cor ? scene : { ...scene, prateleira: { ...shelf, cor: normalized } };
 }
 
-/** "Cor original": a prateleira volta ao branco padrão. */
 export function resetWallShelfColor(scene: Scene): Scene {
   if (scene.prateleira?.cor === undefined) {
     return scene;
@@ -869,7 +860,6 @@ export function setHexPanelColor(scene: Scene, cor: string): Scene {
     : { ...scene, prateleira: { ...scene.prateleira, cor_painel: normalized } };
 }
 
-/** "Seguir a luz do quarto": tira a cor própria do painel. */
 export function followRoomLightWithHexPanel(scene: Scene): Scene {
   if (scene.prateleira?.cor_painel === undefined) {
     return scene;
@@ -913,7 +903,6 @@ export function setRoomDecorColor(scene: Scene, piece: RoomDecorPiece, cor: stri
     : { ...scene, decoracao: { ...scene.decoracao, [piece]: { ...current, cor: normalized } } };
 }
 
-/** "Cor original": a peça do quarto vestido volta à cor padrão. */
 export function resetRoomDecorColor(scene: Scene, piece: RoomDecorPiece): Scene {
   requireDecorPiece(piece);
   const current = scene.decoracao?.[piece];
