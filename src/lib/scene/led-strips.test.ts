@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildPartsList } from "@/lib/parts/parts-list";
-import { cardParts } from "@/lib/share-card/card-parts";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { MONITOR_VESA } from "@/lib/models/monitor-arm-models";
 import { MONITOR_MODELS } from "@/lib/models/monitor-models";
@@ -231,8 +230,6 @@ describe("fita atrás do monitor", () => {
       .flatMap((group) => group.lines)
       .find((entry) => entry.name === "Fita de LED");
     expect(line?.quantity).toBe(items.length);
-    const card = cardParts(scene).find((part) => part.label === "Fita de LED");
-    expect(card?.name).toBe(items.length > 1 ? `${items.length}× Fita de LED` : "Fita de LED");
   });
 
   it("no braço, acompanha o monitor no ar e fica fora da placa VESA", () => {
@@ -260,19 +257,17 @@ describe("fita atrás do monitor", () => {
   });
 });
 
-describe("fitas na lista de peças e no card", () => {
-  it("uma linha \"Fita de LED\" nos extras, contando a da mesa e a de cada monitor, com a cor delas", () => {
+describe("fitas na lista de peças", () => {
+  it("uma linha \"Fita de LED\" na decoração, contando a da mesa e a de cada monitor, com a cor delas", () => {
     const scene = sceneWith({ mesa: true, monitor: true, cor: "#ff4fa8" }, [monitor("m27"), monitor("m27")]);
-    const extras = buildPartsList(scene).find((group) => group.id === "extras");
-    expect(extras?.lines).toEqual([
+    const decor = buildPartsList(scene).find((group) => group.id === "decoracao");
+    expect(decor?.lines).toEqual([
       expect.objectContaining({ name: "Fita de LED", quantity: 3, color: "#ff4fa8" }),
     ]);
-    expect(cardParts(scene)).toContainEqual(expect.objectContaining({ label: "Fita de LED", name: "3× Fita de LED" }));
   });
 
-  it("sem fita acesa, nem a lista nem o card falam dela", () => {
+  it("sem fita acesa, a lista não fala dela", () => {
     const scene = sceneWith(undefined, [monitor("m27")]);
-    expect(buildPartsList(scene).some((group) => group.id === "extras")).toBe(false);
-    expect(cardParts(scene).some((part) => part.label === "Fita de LED")).toBe(false);
+    expect(buildPartsList(scene).some((group) => group.id === "decoracao")).toBe(false);
   });
 });

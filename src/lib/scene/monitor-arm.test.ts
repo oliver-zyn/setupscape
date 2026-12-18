@@ -4,7 +4,6 @@ import { BoxGeometry, Group, Mesh, Object3D, Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { groupPieceNames, buildSlotMarkers } from "@/components/scene/markers";
 import { buildPartsList, partsListAsText } from "@/lib/parts/parts-list";
-import { cardParts } from "@/lib/share-card/card-parts";
 import { applyJointPoses, applyPanelPose } from "@/lib/models/instance";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { armNodes, MONITOR_ARM, MONITOR_VESA, type MonitorArmModelId } from "@/lib/models/monitor-arm-models";
@@ -522,7 +521,7 @@ describe("o que não muda", () => {
   });
 });
 
-describe("lista de peças, card, marcador e enquadramento", () => {
+describe("lista de peças, marcador e enquadramento do card", () => {
   const scene = sceneOn("desk_160", monitor("m27"), monitor("m27", "retrato"));
 
   it("a lista mostra o braço no grupo do monitor, e o texto copiado também", () => {
@@ -535,12 +534,7 @@ describe("lista de peças, card, marcador e enquadramento", () => {
     expect(single?.lines.at(-1)).toMatchObject({ name: "Braço articulado simples" });
   });
 
-  it("o card mostra o braço no grupo do monitor, logo depois dele", () => {
-    const parts = cardParts(scene);
-    const index = parts.findIndex((part) => part.name === "Braço articulado duplo");
-    expect(parts[index]).toEqual({ label: "Suporte do monitor", group: "monitor", name: "Braço articulado duplo" });
-    expect(parts[index - 1]?.group).toBe("monitor");
-    // O marcador do monitor continua só com os monitores.
+  it("o marcador do monitor continua só com os monitores, sem o braço", () => {
     expect(groupPieceNames("monitor", scene)).toEqual(['2× Monitor plano de 27" preto']);
   });
 

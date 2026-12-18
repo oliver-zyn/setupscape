@@ -6,7 +6,6 @@ import { createStarPoints, MAX_POINT_SIZE } from "@/components/scene/SceneStars"
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { buildPartsList } from "@/lib/parts/parts-list";
 import { EXTRA_TYPE_INFO, type ExtraType } from "@/lib/pieces/options";
-import { cardParts } from "@/lib/share-card/card-parts";
 import { ROOM } from "./anchors";
 import { assembleScene, roomDecorFit, roomDecorShown, type AssembledItem } from "./assembly";
 import { DESK_LAYOUTS, DESK_MODEL_IDS, mainTopRect, type DeskModelId } from "./desks";
@@ -338,11 +337,11 @@ describe("projetor de estrelas e estrelas", () => {
   });
 });
 
-describe("lista de peças e card", () => {
-  it("as peças da decoração entram na lista e no card só quando aparecem", () => {
+describe("lista de peças", () => {
+  it("as peças da decoração entram na lista só quando aparecem", () => {
     const scene = sceneWith([MONITOR], "desk_120", { decoracao: { ...ALL_DECOR, tapete: { cor: "#ec8fb0" } } });
     expect(roomDecorShown(scene)).toEqual({ tapete: true, banquinho: true, painel_ripado: true });
-    const extras = buildPartsList(scene).find((group) => group.id === "extras");
+    const extras = buildPartsList(scene).find((group) => group.id === "decoracao");
     const names = extras?.lines.map((line) => line.name);
     expect(names).toEqual([
       expect.stringMatching(/^Tapete felpudo rosa/),
@@ -350,8 +349,6 @@ describe("lista de peças e card", () => {
       expect.stringMatching(/^Painel ripado /),
     ]);
     expect(extras?.lines.map((line) => line.categoryLabel)).toEqual(["Tapete felpudo", "Banquinho", "Painel ripado"]);
-    const card = cardParts(scene, 20).map((part) => part.label);
-    expect(card).toEqual(expect.arrayContaining(["Tapete felpudo", "Banquinho", "Painel ripado"]));
     expect(roomDecorShown(sceneWith([MONITOR]))).toEqual({ tapete: false, banquinho: false, painel_ripado: false });
   });
 

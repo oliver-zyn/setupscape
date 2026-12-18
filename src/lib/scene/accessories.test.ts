@@ -8,7 +8,6 @@ import { extraBlockedReason, extraHiddenNotice } from "@/lib/panel/extras";
 import { buildPartsList } from "@/lib/parts/parts-list";
 import { describeExtra } from "@/lib/pieces/describe";
 import { EXTRA_TYPE_INFO, EXTRA_TYPES } from "@/lib/pieces/options";
-import { cardParts } from "@/lib/share-card/card-parts";
 import { hangingPlantSpot, MIC_ARM_TURN, monitorTopSupport, SPEAKER_GAP } from "./accessory-spots";
 import { ROOM } from "./anchors";
 import { assembleScene, pcDeskFit, wallShelfFit, type AssembledItem } from "./assembly";
@@ -486,7 +485,7 @@ describe("acessórios: planta pendente e cacto", () => {
   });
 });
 
-describe("acessórios: cena completa, lista e card", () => {
+describe("acessórios: cena completa e lista", () => {
   const ALL = [SPEAKERS, WEBCAM, MIC, STAND, HEADSET, MUSHROOM_LAMP, GAMEPAD];
   const ON_SHELF = [CLOCK, LILAC_FIGURE, CACTUS, HANGING];
   const scene = sceneWith(
@@ -511,16 +510,14 @@ describe("acessórios: cena completa, lista e card", () => {
     expect(total).toBeLessThan(100_000);
   });
 
-  it("a lista de peças e o card mostram cada um com o nome em português; o par conta como um item", () => {
-    const lines = buildPartsList(scene).find((group) => group.id === "extras")?.lines ?? [];
+  it("a lista de peças mostra cada um com o nome em português; o par conta como um item", () => {
+    const lines = buildPartsList(scene).find((group) => group.id === "decoracao")?.lines ?? [];
     const names = lines.map((line) => line.name);
     for (const spec of [...ALL, ...ON_SHELF]) {
       expect(names, spec.tipo).toContain(describeExtra(spec).name);
     }
     const speakers = describeExtra(SPEAKERS).name;
-    expect(lines.find((line) => line.name === speakers)?.quantity).toBe(1);
-    const card = cardParts(scene, 100);
-    expect(card.some((line) => line.name === speakers && line.label === "Caixas de som")).toBe(true);
+    expect(lines.find((line) => line.name === speakers)).toMatchObject({ quantity: 1, categoryLabel: "Caixas de som" });
   });
 });
 

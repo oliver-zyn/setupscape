@@ -1,7 +1,8 @@
 import { KEYBOARD_FORMAT_LABELS } from "@/lib/models/keyboard-layouts";
 import type { MonitorArmKind } from "@/lib/models/monitor-arm-models";
 import { DESKMAT_PATTERN_LABELS } from "@/lib/scene/deskmat-pattern";
-import type { ItemOf, RoomDecorPiece, SceneGpu, SceneItem } from "@/lib/scene/schema";
+import { DRAWERS_DESK, resolveDeskModel, type DeskModelId } from "@/lib/scene/desks";
+import type { ItemOf, RoomDecorPiece, Scene, SceneGpu, SceneItem } from "@/lib/scene/schema";
 import {
   CASE_DEFAULT_COLOR,
   caseHasSideChoice,
@@ -129,6 +130,35 @@ export interface PieceText {
 /** O nome com a cor no meio: o que vem antes, a cor e o complemento. */
 export function named(head: string, cor: string, form: ColorForm, tail = ""): string {
   return [head, colorName(cor, form), tail].filter((part) => part !== "").join(" ");
+}
+
+/** Cada mesa pelo tipo e pelas medidas do tampo, como no grupo Mesa do editor. */
+const DESK_WORDING: Readonly<Record<DeskModelId, { head: string; measure: string }>> = {
+  desk_120: { head: "Mesa reta de 120 × 60 cm", measure: "120 × 60 cm" },
+  desk_140: { head: "Mesa reta de 140 × 70 cm", measure: "140 × 70 cm" },
+  desk_160: { head: "Mesa reta de 160 × 70 cm", measure: "160 × 70 cm" },
+  desk_120_drawers: { head: "Mesa com gaveteiro, 120 × 60 cm", measure: "120 × 60 cm" },
+  desk_160_drawers: { head: "Mesa com dois gaveteiros, 160 × 70 cm", measure: "160 × 70 cm" },
+  desk_l: { head: "Mesa em L de 160 cm", measure: "160 cm" },
+};
+
+/**
+ * A mesa pelo tipo, pelas medidas e pela cor ("Mesa reta de 120 × 60 cm,
+ * estrutura branca"). A cor pinta só a estrutura (pés ou gaveteiros): o
+ * tampo é sempre de madeira, e diz isso nos detalhes, com o lado do
+ * gaveteiro (na mesa com um só) e o do braço do L.
+ */
+export function describeDesk(mesa: Scene["mesa"]): PieceText {
+  const model = resolveDeskModel(mesa.modelo);
+  const { head, measure } = DESK_WORDING[model];
+  const side =
+    model === DRAWERS_DESK ? [`gaveteiro à ${mesa.gaveteiro ?? "esquerda"}`] : model === "desk_l" ? ["braço à esquerda"] : [];
+  return {
+    label: "Mesa",
+    name: `${head}, estrutura ${colorName(mesa.cor, "f")}`,
+    measure,
+    details: [...side, "tampo de madeira"],
+  };
 }
 
 const CASE_HEADS = {

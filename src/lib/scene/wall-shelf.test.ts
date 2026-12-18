@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildPartsList } from "@/lib/parts/parts-list";
-import { cardParts } from "@/lib/share-card/card-parts";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { ROOM } from "./anchors";
 import { assembleScene, wallShelfFit, wallShelfShown, type AssembledItem } from "./assembly";
@@ -293,16 +292,14 @@ describe("prateleira: montagem, peças, lista e card", () => {
     expect(ledStrips.glow.map((decal) => decal.name)).toContain("brilho_fita_prateleira");
     expect(hexPanelColor(scene)).toBe("#ff4fa8");
 
-    const extras = buildPartsList(scene).find((group) => group.id === "extras");
+    const extras = buildPartsList(scene).find((group) => group.id === "decoracao");
     const names = extras?.lines.map((line) => line.name);
     expect(names).toEqual(["Prateleira flutuante preta", "Painel hexagonal de LED", "Fita de LED"]);
-    const card = cardParts(scene, 20).map((part) => part.name);
-    expect(card).toEqual(expect.arrayContaining(["Prateleira flutuante preta", "Painel hexagonal de LED", "Fita de LED"]));
   });
 
   it("a fita da prateleira soma na quantidade de fitas", () => {
     const scene = sceneWith([monitor("m27")], "desk_120", { prateleira: {}, fitas: { mesa: true, prateleira: true } });
-    const extras = buildPartsList(scene).find((group) => group.id === "extras");
+    const extras = buildPartsList(scene).find((group) => group.id === "decoracao");
     expect(extras?.lines.find((line) => line.key === "extra:fitas")?.quantity).toBe(2);
   });
 
@@ -312,7 +309,7 @@ describe("prateleira: montagem, peças, lista e card", () => {
     expect(wallShelf).toMatchObject({ shelf: null, panel: null, glow: [] });
     expect(ledStrips.items).toEqual([]);
     expect(wallShelfShown(scene)).toEqual({ shelf: false, panel: false, strip: false });
-    expect(buildPartsList(scene).find((group) => group.id === "extras")).toBeUndefined();
+    expect(buildPartsList(scene).find((group) => group.id === "decoracao")).toBeUndefined();
     expect(wallShelfFit(scene, MANIFEST)).toMatchObject({ shelfBlocker: "altura", panelBlocker: "prateleira" });
   });
 

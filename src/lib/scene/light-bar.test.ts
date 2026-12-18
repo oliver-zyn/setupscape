@@ -7,7 +7,6 @@ import { extraHiddenNotice } from "@/lib/panel/extras";
 import { buildPartsList } from "@/lib/parts/parts-list";
 import type { MonitorFormat } from "@/lib/pieces/options";
 import { monitorPiece } from "@/lib/pieces/resolve";
-import { cardParts } from "@/lib/share-card/card-parts";
 import { createSceneStore } from "@/store/scene-store";
 import { monitorTopSupport } from "./accessory-spots";
 import { assembleScene, type AssembledItem } from "./assembly";
@@ -163,16 +162,14 @@ describe("barra de luz: cor e peça", () => {
     expect(lightBarColor(withBar([]))).toBeNull();
   });
 
-  it("a peça entra na lista (após o monitor) e no card só com a barra num monitor", () => {
+  it("a peça entra na lista (após o monitor) só com a barra num monitor", () => {
     const scene = withBar([monitor("m27")], "#00ff88");
     const lines = buildPartsList(scene).find((group) => group.id === "monitor")?.lines ?? [];
     expect(lines.map((line) => line.key)).toEqual(["monitor", "monitor:barra_luz"]);
     expect(lines[1]).toMatchObject({ name: expect.stringContaining("Barra de luz"), color: "#00ff88" });
-    expect(cardParts(scene).map((part) => part.label)).toContain("Barra de luz");
     for (const empty of [withBar([]), sceneWith([monitor("m27")])]) {
       const keys = buildPartsList(empty).flatMap((group) => group.lines.map((line) => line.key));
       expect(keys).not.toContain("monitor:barra_luz");
-      expect(cardParts(empty).map((part) => part.label)).not.toContain("Barra de luz");
     }
   });
 });

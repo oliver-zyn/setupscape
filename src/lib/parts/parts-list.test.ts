@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { describeDesk } from "@/lib/pieces/describe";
+import { DESK_PALETTE, MATERIAL_COLORS } from "@/lib/panel/colors";
+import { DESK_MODEL_IDS } from "@/lib/scene/desks";
 import { createEmptyScene, parseScene, type Scene } from "@/lib/scene/schema";
-import { buildPartsList, partsListAsText, type PartsGroup, type PartsLine } from "./parts-list";
+import {
+  buildPartsList,
+  PARTS_GROUP_ORDER,
+  partsCount,
+  partsListAsText,
+  type PartsGroup,
+  type PartsLine,
+} from "./parts-list";
 
 function sceneWith(itens: unknown[], extra: Record<string, unknown> = {}): Scene {
   const result = parseScene({ ...createEmptyScene(), ...extra, itens });
@@ -37,8 +47,9 @@ function group(groups: readonly PartsGroup[], id: PartsGroup["id"]): PartsGroup 
   return found;
 }
 
+/** Uma linha da lista, à mostra ou dentro do "Por dentro". */
 function line(groups: readonly PartsGroup[], key: string): PartsLine {
-  const found = groups.flatMap((entry) => entry.lines).find((candidate) => candidate.key === key);
+  const found = groups.flatMap((entry) => [...entry.lines, ...entry.inside]).find((candidate) => candidate.key === key);
   if (!found) throw new Error(`linha ${key} ausente`);
   return found;
 }
@@ -46,15 +57,16 @@ function line(groups: readonly PartsGroup[], key: string): PartsLine {
 const names = (lines: readonly PartsLine[]) => lines.map((entry) => entry.name);
 
 describe("buildPartsList", () => {
-  it("devolve os grupos na ordem PC, Monitor, Periféricos, Cadeira, Extras", () => {
+  it("devolve os grupos na ordem do que se vê: Mesa, Monitor, Periféricos, Cadeira, PC e Decoração", () => {
     const groups = buildPartsList(FULL_SCENE);
-    expect(groups.map((item) => item.id)).toEqual(["pc", "monitor", "perifericos", "cadeira", "extras"]);
-    expect(groups.map((item) => item.label)).toEqual(["PC", "Monitor", "Periféricos", "Cadeira", "Extras"]);
+    expect(PARTS_GROUP_ORDER).toEqual(["mesa", "monitor", "perifericos", "cadeira", "pc", "decoracao"]);
+    expect(groups.map((item) => item.id)).toEqual(PARTS_GROUP_ORDER);
+    expect(groups.map((item) => item.label)).toEqual(["Mesa", "Monitor", "Periféricos", "Cadeira", "PC", "Decoração"]);
   });
 
-  it("o PC tem o gabinete, a placa de vídeo e as peças de dentro, cada um pelas opções", () => {
+  it("o PC mostra o gabinete e a placa de vídeo; as outras peças de dentro ficam à parte, cada uma pelas opções", () => {
     const pc = group(buildPartsList(FULL_SCENE), "pc");
-    expect(pc.lines).toEqual([
+    expect([...pc.lines, ...pc.inside]).toEqual([
       {
         key: "pc",
         categoryLabel: "Gabinete",
@@ -87,6 +99,14 @@ describe("buildPartsList", () => {
       },
       expect.objectContaining({ key: "pc:fonte", name: "Fonte ATX preta" }),
     ]);
+    expect(pc.lines.map((entry) => entry.key)).toEqual(["pc", "pc:gpu"]);
+    expect(pc.inside.map((entry) => entry.key)).toEqual(["pc:placa_mae", "pc:cooler", "pc:memoria", "pc:ventoinhas", "pc:fonte"]);
+  });
+
+  it("só o PC tem peças de dentro", () => {
+    for (const entry of buildPartsList(FULL_SCENE)) {
+      if (entry.id !== "pc") expect(entry.inside, entry.id).toEqual([]);
+    }
   });
 
   it("as peças de dentro seguem as escolhas do interior", () => {
@@ -107,9 +127,10 @@ describe("buildPartsList", () => {
     expect(line(groups, "pc:cabos")).toMatchObject({ name: "Cabos extensores vermelhos", color: "#c0392b" });
   });
 
-  it("PC sem placa de vídeo nem ventoinhas: o gabinete e as outras peças de dentro", () => {
+  it("PC sem placa de vídeo nem ventoinhas: o gabinete à mostra e as outras peças de dentro à parte", () => {
     const pc = group(buildPartsList(sceneWith([{ slot: "pc", tamanho: "compacto" }])), "pc");
-    expect(pc.lines.map((entry) => entry.key)).toEqual(["pc", "pc:placa_mae", "pc:cooler", "pc:memoria", "pc:fonte"]);
+    expect(pc.lines.map((entry) => entry.key)).toEqual(["pc"]);
+    expect(pc.inside.map((entry) => entry.key)).toEqual(["pc:placa_mae", "pc:cooler", "pc:memoria", "pc:fonte"]);
     expect(pc.lines[0]).toEqual(expect.objectContaining({ name: "Gabinete compacto preto", details: ["lateral de vidro"] }));
   });
 
@@ -197,7 +218,7 @@ describe("buildPartsList", () => {
   });
 
   it("lista os extras na ordem da cena, com o rótulo do tipo", () => {
-    const extras = group(buildPartsList(FULL_SCENE), "extras");
+    const extras = group(buildPartsList(FULL_SCENE), "decoracao");
     expect(extras.lines.map((entry) => [entry.categoryLabel, entry.name])).toEqual([
       ["Planta", "Planta pequena em vaso branco"],
       ["Headset", "Headset azul"],
@@ -212,18 +233,102 @@ describe("buildPartsList", () => {
         { slot: "extra", tipo: "planta" },
       ]),
     );
-    expect(group(groups, "extras").lines.map((entry) => entry.key)).toEqual(["extra:0:planta", "extra:1:planta"]);
+    expect(group(groups, "decoracao").lines.map((entry) => entry.key)).toEqual(["extra:0:planta", "extra:1:planta"]);
   });
 
-  it("deixa de fora os grupos vazios", () => {
+  it("deixa de fora os grupos vazios; a mesa entra com a primeira peça", () => {
     const groups = buildPartsList(sceneWith([{ slot: "mouse" }]));
-    expect(groups.map((item) => item.id)).toEqual(["perifericos"]);
-    expect(buildPartsList(createEmptyScene())).toEqual([]);
+    expect(groups.map((item) => item.id)).toEqual(["mesa", "perifericos"]);
   });
 
-  it("as chaves das linhas são únicas na lista inteira", () => {
-    const keys = buildPartsList(FULL_SCENE).flatMap((entry) => entry.lines.map((item) => item.key));
+  it("sem nenhuma peça, nem a mesa: a lista fica vazia", () => {
+    expect(buildPartsList(createEmptyScene())).toEqual([]);
+    expect(buildPartsList(sceneWith([], { mesa: { modelo: "desk_l", cor: "#1e1f24" } }))).toEqual([]);
+  });
+
+  it("o que a cena põe sozinha também conta como peça: a mesa entra com ela", () => {
+    const groups = buildPartsList(sceneWith([], { prateleira: { cor: "#f1f1f1" } }));
+    expect(groups.map((item) => item.id)).toEqual(["mesa", "decoracao"]);
+  });
+
+  it("as chaves das linhas são únicas na lista inteira, com as de dentro", () => {
+    const keys = buildPartsList(FULL_SCENE).flatMap((entry) => [...entry.lines, ...entry.inside].map((item) => item.key));
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("buildPartsList: a mesa", () => {
+  const deskOf = (mesa: Record<string, unknown>) => group(buildPartsList(sceneWith([{ slot: "mouse" }], { mesa })), "mesa");
+
+  it("é uma linha só, pelo tipo, pelas medidas e pela cor da estrutura, com a amostra da cor", () => {
+    expect(deskOf({ modelo: "desk_120", cor: "#f1f1f1" }).lines).toEqual([
+      {
+        key: "mesa",
+        categoryLabel: "Mesa",
+        quantity: 1,
+        name: "Mesa reta de 120 × 60 cm, estrutura branca",
+        measure: "120 × 60 cm",
+        details: ["tampo de madeira"],
+        color: "#f1f1f1",
+      },
+    ]);
+  });
+
+  it.each([
+    ["desk_120", "Mesa reta de 120 × 60 cm, estrutura preta", "120 × 60 cm", ["tampo de madeira"]],
+    ["desk_140", "Mesa reta de 140 × 70 cm, estrutura preta", "140 × 70 cm", ["tampo de madeira"]],
+    ["desk_160", "Mesa reta de 160 × 70 cm, estrutura preta", "160 × 70 cm", ["tampo de madeira"]],
+    ["desk_120_drawers", "Mesa com gaveteiro, 120 × 60 cm, estrutura preta", "120 × 60 cm", ["gaveteiro à esquerda", "tampo de madeira"]],
+    ["desk_160_drawers", "Mesa com dois gaveteiros, 160 × 70 cm, estrutura preta", "160 × 70 cm", ["tampo de madeira"]],
+    ["desk_l", "Mesa em L de 160 cm, estrutura preta", "160 cm", ["braço à esquerda", "tampo de madeira"]],
+  ])("%s: %s", (modelo, name, measure, details) => {
+    const [desk] = deskOf({ modelo, cor: "#1e1f24" }).lines;
+    expect(desk).toMatchObject({ name, measure, details, color: "#1e1f24" });
+  });
+
+  it("o lado do gaveteiro vale só na mesa com um gaveteiro", () => {
+    const side = (modelo: string, gaveteiro?: string) =>
+      deskOf({ modelo, cor: "#f1f1f1", ...(gaveteiro ? { gaveteiro } : {}) }).lines[0]?.details;
+    expect(side("desk_120_drawers", "direita")).toEqual(["gaveteiro à direita", "tampo de madeira"]);
+    expect(side("desk_120_drawers", "esquerda")).toEqual(["gaveteiro à esquerda", "tampo de madeira"]);
+    expect(side("desk_120_drawers")).toEqual(["gaveteiro à esquerda", "tampo de madeira"]);
+    expect(side("desk_160_drawers", "direita")).toEqual(["tampo de madeira"]);
+    expect(side("desk_120", "direita")).toEqual(["tampo de madeira"]);
+  });
+
+  it("toda mesa nas cores do grupo Mesa: a cor é a da estrutura e o tampo é sempre de madeira", () => {
+    const colors = { "#f1f1f1": "branca", "#1e1f24": "preta", "#c9a47c": "de madeira", "#8a8d93": "cinza" } as const;
+    expect(DESK_PALETTE.shown).toEqual(Object.keys(colors));
+    for (const modelo of DESK_MODEL_IDS) {
+      for (const [cor, word] of Object.entries(colors)) {
+        expect(describeDesk({ modelo, cor }).name, `${modelo} ${cor}`).toMatch(new RegExp(`^Mesa .+, estrutura ${word}$`));
+      }
+    }
+  });
+
+  it("toda mesa em toda cor da paleta (o \"+\" do grupo Mesa): a cor só na estrutura, o tampo de madeira nos detalhes", () => {
+    for (const modelo of DESK_MODEL_IDS) {
+      for (const { hex } of MATERIAL_COLORS) {
+        const text = describeDesk({ modelo, cor: hex });
+        expect(text.label).toBe("Mesa");
+        expect(text.name, `${modelo} ${hex}`).toMatch(/^Mesa .+, estrutura [\p{L} ]+$/u);
+        expect(text.name).not.toMatch(/tampo/);
+        expect(text.details.at(-1)).toBe("tampo de madeira");
+      }
+    }
+  });
+
+  it("modelo de mesa que o site não conhece é descrito como a mesa que a cena desenha (a reta de 120)", () => {
+    expect(describeDesk({ modelo: "desk_999", cor: "#f1f1f1" }).name).toBe("Mesa reta de 120 × 60 cm, estrutura branca");
+  });
+});
+
+describe("partsCount", () => {
+  it("conta uma peça por linha, com as de dentro do PC e a mesa", () => {
+    const groups = buildPartsList(FULL_SCENE);
+    // Mesa, a linha dos 2 monitores, teclado, mouse, cadeira, gabinete, placa de vídeo, 5 de dentro e 3 extras.
+    expect(partsCount(groups)).toBe(15);
+    expect(partsCount([])).toBe(0);
   });
 });
 
@@ -258,7 +363,7 @@ describe("buildPartsList: o que a cena põe sozinha", () => {
 
   it("prateleira, painel, fitas (numa linha, com a luz) e o quarto vestido, depois dos extras", () => {
     const groups = buildPartsList(sceneWith([{ slot: "extra", tipo: "planta" }, MONITOR_27], room));
-    expect(group(groups, "extras").lines.map((entry) => [entry.name, entry.quantity, entry.details])).toEqual([
+    expect(group(groups, "decoracao").lines.map((entry) => [entry.name, entry.quantity, entry.details])).toEqual([
       ["Planta pequena em vaso branco", 1, []],
       ["Prateleira flutuante branca", 1, []],
       ["Painel hexagonal de LED", 1, ["luz roxa"]],
@@ -270,22 +375,16 @@ describe("buildPartsList: o que a cena põe sozinha", () => {
 
   it("sem nada disso na cena, os extras ficam só com as peças escolhidas", () => {
     const groups = buildPartsList(sceneWith([{ slot: "extra", tipo: "planta" }]));
-    expect(names(group(groups, "extras").lines)).toEqual(["Planta pequena em vaso branco"]);
+    expect(names(group(groups, "decoracao").lines)).toEqual(["Planta pequena em vaso branco"]);
   });
 });
 
 describe("partsListAsText", () => {
-  it("escreve um bloco por grupo e uma peça por linha, com quantidade e detalhes", () => {
+  it("escreve um bloco por grupo na ordem nova, com a mesa e as peças de dentro logo depois do PC", () => {
     expect(partsListAsText(buildPartsList(FULL_SCENE))).toBe(
       [
-        "PC",
-        "- Gabinete: Gabinete torre média preto com frente de vidro · lateral fechada",
-        "- Placa de vídeo: Placa de vídeo branca com 2 ventoinhas",
-        "- Placa-mãe: Placa-mãe ATX preta",
-        "- Cooler: Cooler de torre preto",
-        "- Memória: 2× Pente de memória preto com RGB",
-        "- Ventoinhas: 5× Ventoinha preta com RGB · 2 na frente · 2 no topo · 1 atrás",
-        "- Fonte: Fonte ATX preta",
+        "Mesa",
+        "- Mesa: Mesa reta de 120 × 60 cm, estrutura branca · tampo de madeira",
         "",
         "Monitor",
         '- Monitor: 2× Monitor plano de 27" preto',
@@ -297,7 +396,16 @@ describe("partsListAsText", () => {
         "Cadeira",
         "- Cadeira: Cadeira gamer vermelha",
         "",
-        "Extras",
+        "PC",
+        "- Gabinete: Gabinete torre média preto com frente de vidro · lateral fechada",
+        "- Placa de vídeo: Placa de vídeo branca com 2 ventoinhas",
+        "- Placa-mãe: Placa-mãe ATX preta",
+        "- Cooler: Cooler de torre preto",
+        "- Memória: 2× Pente de memória preto com RGB",
+        "- Ventoinhas: 5× Ventoinha preta com RGB · 2 na frente · 2 no topo · 1 atrás",
+        "- Fonte: Fonte ATX preta",
+        "",
+        "Decoração",
         "- Planta: Planta pequena em vaso branco",
         "- Headset: Headset azul",
         "- Pôster: Pôster A2 com moldura preta",
@@ -305,11 +413,11 @@ describe("partsListAsText", () => {
     );
   });
 
-  it("cena vazia vira texto vazio; só extras começa no grupo, sem linha em branco nas pontas", () => {
+  it("cena vazia vira texto vazio; sem linha em branco nas pontas", () => {
     expect(partsListAsText(buildPartsList(createEmptyScene()))).toBe("");
     expect(partsListAsText([])).toBe("");
     expect(partsListAsText(buildPartsList(sceneWith([{ slot: "extra", tipo: "relogio" }])))).toBe(
-      "Extras\n- Relógio: Relógio retrô coral",
+      "Mesa\n- Mesa: Mesa reta de 120 × 60 cm, estrutura branca · tampo de madeira\n\nDecoração\n- Relógio: Relógio retrô coral",
     );
   });
 
