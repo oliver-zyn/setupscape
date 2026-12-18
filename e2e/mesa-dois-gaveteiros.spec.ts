@@ -76,7 +76,7 @@ test.describe("mesa com dois gaveteiros", () => {
     await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
     const slug = new URL(page.url()).pathname.split("/").pop()!;
 
-    // A cena gravada: a mesa nova, sem o campo do gaveteiro; o gabinete ao lado dela e a planta logo depois.
+    // A cena gravada: a mesa nova, sem o campo do gaveteiro; o gabinete ao lado dela e a planta depois dele.
     const scene = await savedScene(slug);
     expect(scene.mesa.modelo).toBe("desk_160_drawers");
     expect(Object.hasOwn(scene.mesa, "gaveteiro")).toBe(false);
@@ -85,7 +85,7 @@ test.describe("mesa com dois gaveteiros", () => {
     const plant = itemBox(items.find((item) => item.slot === "extra")!);
     expect(pc.min[1]).toBe(0);
     expect(pc.min[0]).toBeCloseTo(0.78, 6);
-    expect(plant.min[0] - pc.max[0]).toBeCloseTo(0.01, 6);
+    expect(plant.min[0] - pc.max[0]).toBeCloseTo(0.2, 6);
 
     // O link aberto em outra aba monta a mesma mesa.
     const viewer = await context.newPage();

@@ -5,6 +5,7 @@ import { itemBoxes } from "@/components/scene/markers";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { DESK_ANCHORS, ROOM } from "./anchors";
 import { assembleScene, type AssembledItem, type AssembledScene } from "./assembly";
+import { FLOOR_NEIGHBOR_GAP } from "./assembly-extras";
 import { deskSolids, type SolidBox } from "./desk-solids";
 import { DESK_MODEL_IDS, type DeskModelId } from "./desks";
 import { itemBox } from "./framing-subject";
@@ -86,7 +87,19 @@ describe("mesa com dois gaveteiros: a planta do chão", () => {
     }
   });
 
-  it.each(FLOOR_CASES)("gabinete $tamanho $estilo no chão: a planta vai logo depois dele, à direita, 1 cm depois", (pc) => {
+  it("a folga para o gabinete ao lado é a que a planta tem dele sob as outras mesas (18 a 25 cm)", () => {
+    expect(FLOOR_NEIGHBOR_GAP).toBe(0.2);
+    for (const desk of DESK_MODEL_IDS.filter((id) => id !== DESK)) {
+      for (const plant of FLOOR_PLANTS) {
+        const assembled = assemble(desk, FLOOR_CASES[2]!, plant);
+        const gap = itemBox(drawn(assembled, "extra", "planta")).min[0] - itemBox(drawn(assembled, "pc")).max[0];
+        expect(gap, `${desk} ${label(plant)}`).toBeGreaterThan(0.17);
+        expect(gap, `${desk} ${label(plant)}`).toBeLessThan(0.25);
+      }
+    }
+  });
+
+  it.each(FLOOR_CASES)("gabinete $tamanho $estilo no chão: a planta vai para depois dele, à direita, a 20 cm", (pc) => {
     for (const plant of FLOOR_PLANTS) {
       const assembled = assemble(DESK, pc, plant);
       const pcBox = itemBox(drawn(assembled, "pc"));
@@ -94,8 +107,7 @@ describe("mesa com dois gaveteiros: a planta do chão", () => {
       const plantBox = itemBox(placed);
       const usual = DESK_ANCHORS[DESK].extras.floor.position;
       expect(cross(pcBox, plantBox), label(plant)).toBe(false);
-      expect(plantBox.min[0] - pcBox.max[0], label(plant)).toBeGreaterThanOrEqual(0.01 - 1e-6);
-      expect(plantBox.min[0] - pcBox.max[0], label(plant)).toBeLessThan(0.012);
+      expect(plantBox.min[0] - pcBox.max[0], label(plant)).toBeCloseTo(FLOOR_NEIGHBOR_GAP, 6);
       // Só anda para a direita, no mesmo z e no chão.
       expect(placed.position[0]).toBeGreaterThanOrEqual(usual[0]);
       expect(placed.position[1]).toBe(0);
