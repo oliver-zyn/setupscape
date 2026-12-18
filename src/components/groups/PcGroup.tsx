@@ -10,6 +10,7 @@ import { MoreOptions } from "@/components/ui/MoreOptions";
 import { EmptyPiece, Piece } from "@/components/ui/Piece";
 import { SwitchRow } from "@/components/ui/SwitchRow";
 import { DEFAULT_PC_RGB_COLOR, ITEM_PALETTE } from "@/lib/panel/colors";
+import { caseFitsWithSide, sideFreeingCase } from "@/lib/panel/monitor-side";
 import { isDeskPosition, pcBlockedReason, pcRefusedNotice } from "@/lib/panel/pc-position";
 import { describeCase } from "@/lib/pieces/describe";
 import {
@@ -189,6 +190,11 @@ function CaseFields({ pc }: { pc: PcItem }) {
   const fans = fanPlace ? interior.fans.sockets[fanPlace].length : null;
   const position = shownPcPosition(pc.posicao, blockers);
   const refused = isDeskPosition(pc.posicao) ? (blockers?.[pc.posicao] ?? null) : null;
+  // Com o gabinete fora do lugar pedido, o aviso diz se trocar o lado do segundo monitor resolve.
+  const freeingSide = useMemo(
+    () => (refused ? sideFreeingCase(scene, manifest) : null),
+    [refused, scene, manifest],
+  );
   const moreSummary = [
     fans === null ? null : `${fans} ${fans === 1 ? "ventoinha" : "ventoinhas"}`,
     POSITION_SHORT[position],
@@ -267,7 +273,10 @@ function CaseFields({ pc }: { pc: PcItem }) {
       </MoreOptions>
       <div role="status">
         {refused && isDeskPosition(pc.posicao) ? (
-          <FieldNote>{pcRefusedNotice(pc.posicao, refused, position)}</FieldNote>
+          <FieldNote>
+            {pcRefusedNotice(pc.posicao, refused, position)}
+            {freeingSide ? ` ${caseFitsWithSide(freeingSide)}` : null}
+          </FieldNote>
         ) : null}
       </div>
     </Piece>

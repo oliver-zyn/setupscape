@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useModelManifest } from "@/components/groups/manifest-context";
 import { useMonitorFit, useSecondMonitorHidden } from "@/components/groups/monitor-fit";
 import { ChoiceCards, ChoicePills } from "@/components/ui/ChoiceGroup";
 import { blockReason, type Choice } from "@/components/ui/choice";
@@ -11,6 +12,14 @@ import { MoreOptions } from "@/components/ui/MoreOptions";
 import { EmptyPiece, Piece, SoftButton } from "@/components/ui/Piece";
 import { SwitchRow } from "@/components/ui/SwitchRow";
 import { defaultItemColor, ITEM_PALETTE } from "@/lib/panel/colors";
+import {
+  CASE_WOULD_MOVE,
+  SECOND_SIDE_LABELS,
+  secondHiddenNotice,
+  secondSideBlock,
+  secondSideBlockedReason,
+  sideShowingSecond,
+} from "@/lib/panel/monitor-side";
 import { describeMonitor } from "@/lib/pieces/describe";
 import {
   formatAllowsPortrait,
@@ -21,14 +30,16 @@ import {
 } from "@/lib/pieces/options";
 import * as edit from "@/lib/scene/edit";
 import { DEFAULT_LIGHT_BAR_COLOR } from "@/lib/scene/light-bar";
-import { monitorItems, type MonitorIndex, type MonitorItem } from "@/lib/scene/monitors";
+import { monitorItems, secondMonitorSide, type MonitorIndex, type MonitorItem } from "@/lib/scene/monitors";
 import { LIGHT_BAR_FOLLOWS_ROOM, type Scene } from "@/lib/scene/schema";
 import {
   MONITOR_STANDS,
   MONITOR_WALLPAPERS,
+  SECOND_MONITOR_SIDES,
   type MonitorOrientation,
   type MonitorStand,
   type MonitorWallpaper,
+  type SecondMonitorSide,
 } from "@/lib/scene/slots";
 import { drawDefaultScreen, drawWallpaper, WALLPAPER_LABELS } from "@/lib/scene/wallpaper";
 import { useSceneStore } from "@/store/SceneStoreProvider";
@@ -44,9 +55,6 @@ const SINGLE_SIZE_REASON = "Maior do que cabe nesta mesa.";
 const PAIR_REASON = "Os dois monitores não cabem lado a lado nesta mesa.";
 /** Por que o segundo monitor não entra. */
 export const SECOND_REASON = "Um segundo monitor igual não cabe ao lado nesta mesa.";
-/** O segundo que chegou sem caber (a mesa trocada) e não aparece na cena. */
-export const SECOND_HIDDEN =
-  "O segundo monitor não cabe ao lado do principal nesta mesa e não aparece na cena. Troque o formato, o tamanho ou a mesa, ou remova este.";
 
 const FORMAT_CHOICES: readonly Choice<MonitorFormat>[] = MONITOR_FORMATS.map((value) => ({
   value,
@@ -69,15 +77,17 @@ const WALLPAPER_CHOICES: readonly Choice<WallpaperChoice>[] = [
 const MONITOR_NAMES: Readonly<Record<MonitorIndex, string>> = { 0: "Principal", 1: "Segundo" };
 
 /**
- * Grupo Monitor: com dois, a escolha de qual editar; o monitor (formato,
- * polegadas, cor e a imagem da tela); em "Mais opções", a orientação (só no
- * plano), o suporte e a barra de luz; e "Adicionar segundo monitor". O que
- * deixaria os monitores fora do tampo fica bloqueado com o motivo curto.
+ * Grupo Monitor: com dois, a escolha de qual editar; o monitor (no segundo,
+ * o lado; formato, polegadas, cor e a imagem da tela); em "Mais opções", a
+ * orientação (só no plano), o suporte e a barra de luz; e "Adicionar segundo
+ * monitor". O que deixaria os monitores fora do tampo fica bloqueado com o
+ * motivo curto.
  */
 export function MonitorGroup() {
   const scene = useSceneStore((state) => state.scene);
   const addSlotItem = useSceneStore((state) => state.addSlotItem);
   const addSecondMonitor = useSceneStore((state) => state.addSecondMonitor);
+  const manifest = useModelManifest();
   const fits = useMonitorFit();
   const secondHidden = useSecondMonitorHidden();
   const reasonId = useId();
@@ -128,7 +138,7 @@ export function MonitorGroup() {
         index={index}
         item={item}
         paired={paired}
-        notice={index === 1 && secondHidden ? SECOND_HIDDEN : null}
+        notice={index === 1 && secondHidden ? secondHiddenNotice(sideShowingSecond(scene, manifest)) : null}
         onRemoved={() => {
           setChosen(0);
           setFocusAdd((count) => count + 1);
@@ -177,6 +187,8 @@ function MonitorPiece({ index, item, paired, notice, onRemoved }: MonitorPiecePr
   const setOrientation = useSceneStore((state) => state.setMonitorOrientation);
   const setWallpaper = useSceneStore((state) => state.setMonitorWallpaper);
   const setStand = useSceneStore((state) => state.setMonitorStand);
+  const setSide = useSceneStore((state) => state.setSecondMonitorSide);
+  const manifest = useModelManifest();
   const fits = useMonitorFit();
   const name = paired ? (index === 0 ? "Monitor principal" : "Segundo monitor") : "Monitor";
   const spoken = `do ${name.toLowerCase()}`;
@@ -190,6 +202,13 @@ function MonitorPiece({ index, item, paired, notice, onRemoved }: MonitorPiecePr
   function orientationBlock(orientacao: MonitorOrientation) {
     if (orientacao === item.orientacao) return null;
     return blockReason(DOES_NOT_FIT_DESK, fits(edit.setMonitorOrientation(scene, index, orientacao)) ? null : PAIR_REASON);
+  }
+
+  /** O motivo do lado do segundo que não dá: o par não cabe ou o gabinete na mesa ficaria sem lugar. */
+  function sideBlock(lado: SecondMonitorSide) {
+    const block = secondSideBlock(scene, lado, manifest);
+    if (block === null) return null;
+    return blockReason(block.kind === "par" ? DOES_NOT_FIT_DESK : CASE_WOULD_MOVE, secondSideBlockedReason(lado, block));
   }
 
   const portrait = formatAllowsPortrait(item.formato);
@@ -215,6 +234,19 @@ function MonitorPiece({ index, item, paired, notice, onRemoved }: MonitorPiecePr
         <div role="status">
           <FieldNote>{notice}</FieldNote>
         </div>
+      )}
+      {index === 1 && (
+        <ChoicePills<SecondMonitorSide>
+          label="Lado"
+          spokenSuffix={spoken}
+          choices={SECOND_MONITOR_SIDES.map((lado) => ({
+            value: lado,
+            label: SECOND_SIDE_LABELS[lado],
+            blocked: sideBlock(lado),
+          }))}
+          value={secondMonitorSide(scene)}
+          onChange={setSide}
+        />
       )}
       <ChoiceCards<MonitorFormat>
         label="Formato"
