@@ -1,4 +1,4 @@
-"""case_fan: ventoinha de gabinete do Setupscape (peça interna, tarefa 012).
+"""case_fan: ventoinha de gabinete do Setupscape (peça interna).
 
 Modelo-base fan_120: ventoinha de 120 mm x 25 mm, quadro de cantos arredondados com o furo
 redondo, nove pás inclinadas, miolo com a etiqueta escura e quatro braços do motor no lado
@@ -10,9 +10,9 @@ Variantes publicadas (FAMILY): fan_120_rgb, fan_140 e fan_140_rgb.
 
 Montada como instalada no teto do gabinete (sistema do site): a face de montagem (a de trás,
 com os braços) fica em y = 0 e o corpo desce até y = -0,025; o eixo é Y. Origem no centro
-da face de montagem. Nos outros lugares o site gira a ventoinha (STYLE_KIT, "Interior do
-PC"): na frente rotation.x = +90 graus (o corpo vai para trás), na traseira -90 graus (vai
-para a frente) e no piso 180 graus (sobe).
+da face de montagem. Nos outros lugares o site gira a ventoinha (docs/MODELOS_3D.md,
+"Interior do PC"): na frente rotation.x = +90 graus (o corpo vai para trás), na traseira
+-90 graus (vai para a frente) e no piso 180 graus (sobe).
 
 fan_geometry() é o desenho compartilhado: o cooler a ar (cpu_cooler.py) e o radiador
 (aio_radiator.py) usam a mesma ventoinha.

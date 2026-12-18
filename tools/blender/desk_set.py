@@ -2,7 +2,7 @@
 
 1. Interpenetração. Para cada mesa (desk_120, desk_140, desk_160, desk_120_drawers,
    desk_160_drawers e desk_l), monta como o site: o quarto room_basic na origem, a mesa na origem dela no
-   site (STYLE_KIT, "Rodada 2: contrato das mesas"), monitor, teclado e mouse nos
+   site (docs/MODELOS_3D.md, "Mesas"), monitor, teclado e mouse nos
    encaixes, a luminária no socket_extra (na desk_l, sobre o braço), a cadeira no
    socket_chair girada 180 graus e o gabinete espelhado em x (como no site), uma vez no
    chão na posição do contrato e outra no socket_pc. Cada peça sobe 1 mm sobre o que a

@@ -4,15 +4,15 @@ O mesmo desenho gera gpu_3fan (tools/blender/gpu_3fan.py muda só os padrões) e
 de FAMILY: gpu_1fan (compacta, 1 ventoinha, 200 mm) e gpu_blower (estilo antigo, turbina
 radial na ponta e carcaça fechada, 267 mm).
 
-Padrão: 300 mm de comprimento em X (medida nominal do STYLE_KIT; o catálogo usa
-escala x = comprimento_mm / 300; na gpu_1fan a base é 200 mm e na gpu_blower 267 mm),
+Padrão: 300 mm de comprimento em X (medida nominal de docs/MODELOS_3D.md; a
+escala x é comprimento_mm / 300; na gpu_1fan a base é 200 mm e na gpu_blower 267 mm),
 0,12 m de altura da placa e espessura de 2 slots (2 x 20,32 mm), 2 ventoinhas. Shroud
 (carcaça) em paint_main, que o site recolore; backplate e suporte traseiro em <id>_metal
 (cinza neutro); fundo das ventoinhas, miolo das aletas e conectores em <id>_dark; aletas
 e placa de circuito em <id>_fins; pás em <id>_blades; faixa de luz fina na borda da frente
 em emissive_rgb (acento #3d5afe, que o site acende e pode recolorir).
 
-Detalhes de perto (tarefa 012): pás curvas, aletas do dissipador à mostra nas bordas
+Detalhes de perto: pás curvas, aletas do dissipador à mostra nas bordas
 (placas finas sobre o miolo escuro), placa de circuito entre as aletas e o backplate,
 conector de energia (2 x 8 pinos; 1 na compacta) na borda da frente, perto da ponta, e os
 encaixes socket_pcie (borda PCIe) e socket_power (face do conector de energia). A caixa
@@ -36,7 +36,7 @@ Encaixes (sistema do site, relativos à origem, escala 1):
     socket_pcie   (0, placa de circuito, -altura / 2): a borda PCIe, no plano do suporte.
                   Com a placa-mãe detalhada, a GPU vai para que este ponto (girado) caia no
                   socket_pcie_x16 da placa-mãe; na vertical, no socket_gpu_vertical do
-                  gabinete (STYLE_KIT, "Interior do PC").
+                  gabinete (docs/MODELOS_3D.md, "Interior do PC").
     socket_power  face do conector de energia, na borda da frente: o cable_pcie começa aqui.
 
 Escala no site: scale_axes ["x"]. As ventoinhas ficam ovais quando a escala foge

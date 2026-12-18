@@ -1,8 +1,8 @@
-"""accessories: acessórios genéricos da rodada 3b do Setupscape (T87).
+"""accessories: acessórios genéricos do Setupscape.
 
 Um script para dez modelos pequenos, um por --kind (cada um é um modelo-base, sem marca e sem
-copiar produto nem personagem real). Contrato completo no STYLE_KIT, seção "Rodada 3b:
-acessórios":
+copiar produto nem personagem real). Contrato completo em docs/MODELOS_3D.md, seção
+"Acessórios":
 
     clock_retro    relógio despertador retrô de dois sinos, mostrador claro (categoria clock)
     lamp_small     luminária cogumelo, cúpula em emissive_accent, sem luz (categoria lamp)
@@ -1013,7 +1013,7 @@ def make_parser(kind: str = DEFAULT_KIND) -> sk.ArgumentParser:
     o próprio kind como padrão: escolher o modelo nunca conta como variante."""
     parser = sk.base_parser(
         SPECS[kind],
-        "Acessórios da rodada 3b do Setupscape: --kind " + ", ".join(KINDS) + ". Cada tipo é um modelo-base.",
+        "Acessórios do Setupscape: --kind " + ", ".join(KINDS) + ". Cada tipo é um modelo-base.",
         color=DEFAULT_COLORS[kind],
     )
     parser.prog = "accessories.py"

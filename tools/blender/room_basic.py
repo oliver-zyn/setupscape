@@ -1,6 +1,6 @@
 """room_basic: canto de quarto paramétrico do Setupscape (duas paredes e chão).
 
-Geometria do STYLE_KIT, no sistema do site, com a origem da mesa em (0, 0, 0):
+Geometria de docs/MODELOS_3D.md, no sistema do site, com a origem da mesa em (0, 0, 0):
 parede de fundo com a face interna no plano z = -0,32 (virada para +Z), de x = -1,2
 a 2,8; parede da esquerda com a face interna no plano x = -1,2 (virada para +X), de
 z = -0,32 a 3,68; 2,8 m de altura; chão de 4,0 x 4,0 m com a face de cima em y = 0.
@@ -49,7 +49,7 @@ MODEL = sk.ModelSpec(
     preview_sun_from=(0.7, -0.9, 1.4),
 )
 
-# Planos das faces internas no sistema do site (STYLE_KIT): fixos em todas as variantes.
+# Planos das faces internas no sistema do site (docs/MODELOS_3D.md): fixos em todas as variantes.
 BACK_Z = -0.32
 LEFT_X = -1.2
 

@@ -3,7 +3,7 @@
 Mesmo desenho de tools/blender/gpu_2fan.py (shroud paint_main, backplate neutro,
 orientação, origem, socket_gpu e prévia descritos lá); este script só muda os
 padrões: 3 ventoinhas e 2,5 slots de espessura. Também 300 mm de comprimento em X
-(medida nominal do STYLE_KIT; o catálogo usa escala x = comprimento_mm / 300).
+(medida nominal de docs/MODELOS_3D.md; a escala x é comprimento_mm / 300).
 
 No gabinete: origem no socket_gpu e giro de -90 graus em Y no site
 (rotation.y = -Math.PI / 2), com as ventoinhas para baixo.

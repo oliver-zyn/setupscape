@@ -1,6 +1,6 @@
 """deskmat_set: prévia do tapete nos quatro tamanhos sobre a desk_120 (não exporta nem mexe no manifesto).
 
-Para cada tamanho do STYLE_KIT (mousepad 0,278 x 0,525; 80 x 30 em 0,889 x 0,75; 90 x 40
+Para cada tamanho de docs/MODELOS_3D.md (mousepad 0,278 x 0,525; 80 x 30 em 0,889 x 0,75; 90 x 40
 em 1 x 1; 120 x 60 em 1,333 x 1,5), monta a desk_120 com o keyboard_full e o mouse_basic
 nos encaixes e o deskmat esticado em x e z como o site faz (escala no objeto), e
 renderiza do ponto de vista da câmera 3/4 do site (a posição de CAMERAS["tres_quartos"]

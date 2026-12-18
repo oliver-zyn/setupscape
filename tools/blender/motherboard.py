@@ -1,4 +1,4 @@
-"""motherboard: placa-mãe do Setupscape (peça interna, tarefa 012).
+"""motherboard: placa-mãe do Setupscape (peça interna).
 
 Modelo-base mb_atx (305 x 244 mm); variantes mb_matx (244 x 244 mm) e mb_itx (170 x 170 mm).
 Placa de circuito em paint_main (o site recolore; padrão body_dark), dissipadores (VRM,

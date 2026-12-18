@@ -5,7 +5,7 @@ Tampo em madeira da paleta (<id>_wood). Pernas quadradas chanfradas e travessas 
 o tampo usam paint_main, que o site recolore. Origem no centro da base do tampo
 principal, no chão.
 
-Formatos (SHAPES, STYLE_KIT "Rodada 2: contrato das mesas"), cada um com o próprio
+Formatos (SHAPES, docs/MODELOS_3D.md, "Mesas"), cada um com o próprio
 script e GLB, que só chama desk_entry daqui:
     desk_120          1,20 x 0,60 (este script)
     desk_140          1,40 x 0,70 (desk_140.py)
@@ -55,7 +55,7 @@ importlib.reload(sk)  # pega edições do kit ao rodar de novo na mesma sessão 
 MODEL_ID = "desk_120"
 MODEL = sk.ModelSpec(MODEL_ID, "desk", scale_axes=("x", "z"))
 
-# Medidas da mesa de referência (STYLE_KIT), em metros. São também os padrões.
+# Medidas da mesa de referência (docs/MODELOS_3D.md), em metros. São também os padrões.
 DEFAULT_WIDTH = 1.20
 DEFAULT_DEPTH = 0.60
 DEFAULT_HEIGHT = 0.75
@@ -73,7 +73,7 @@ APRON_THICKNESS = 0.02
 APRON_TUCK = 0.01  # quanto a travessa entra na perna (esconde a ponta aberta atrás do chanfro)
 
 CHAIR_GAP = 0.25  # da borda frontal do tampo até socket_chair
-# Vão das pernas da cadeira (STYLE_KIT, contrato das mesas): x a CHAIR_CLEAR_HALF do
+# Vão das pernas da cadeira (docs/MODELOS_3D.md, "Mesas"): x a CHAIR_CLEAR_HALF do
 # socket_chair, z a partir de 0 (na mesa com gaveteiro, da frente dele), livre até 0,65 m.
 # As travessas ficam acima disso; nenhuma perna pode entrar nele.
 CHAIR_CLEAR_HALF = 0.35

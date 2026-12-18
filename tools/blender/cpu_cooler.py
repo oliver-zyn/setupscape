@@ -1,4 +1,4 @@
-"""cpu_cooler: coolers do processador do Setupscape (peça interna, tarefa 012).
+"""cpu_cooler: coolers do processador do Setupscape (peça interna).
 
 Modelo-base cooler_tower: torre de uma ventoinha de 120 mm na frente, aletas em placas
 finas, seis pontas de heat pipe à mostra entre a base e as aletas e tampa no topo com uma
@@ -20,7 +20,7 @@ torre) fica em +Z, para a frente do gabinete. Entra sem giro.
 
 Na bomba, as saídas apontam para cima (+Y no site), na borda de cima do bloco: a mangueira
 sai de socket_hose_a/b nessa direção. A bomba entra sem giro com o radiador no teto ou na
-frente: as mangueiras sobem e passam por cima das memórias pela receita do STYLE_KIT
+frente: as mangueiras sobem e passam por cima das memórias pela receita de docs/MODELOS_3D.md
 ("Interior do PC"), conferida no interior_set.py.
 
 Executar: veja tools/blender/README.md. Exemplos:

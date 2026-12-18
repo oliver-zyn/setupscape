@@ -5,7 +5,7 @@ Mesmo desenho de tools/blender/desk_120.py (tampo <id>_wood com chanfro leve, pe
 quadradas chanfradas e travessas em paint_main escuro), com as medidas e os encaixes
 do formato desk_120_drawers em SHAPES, tampo a 0,75 m, origem no centro da base do tampo
 principal e scale_axes ["x", "z"]. O contrato (posição no site, encaixes, espaços
-livres) está no STYLE_KIT.md, "Rodada 2: contrato das mesas". Este script só fixa o id.
+livres) está em docs/MODELOS_3D.md, "Mesas". Este script só fixa o id.
 
 Executar: veja tools/blender/README.md.
     blender --background --factory-startup --python tools/blender/desk_120_drawers.py

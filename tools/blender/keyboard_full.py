@@ -48,7 +48,7 @@ MODEL_ID = "keyboard_full"
 MODEL = sk.ModelSpec(MODEL_ID, "keyboard", scale_axes=("x",))
 
 DEFAULT_LAYOUT = "full"
-DEFAULT_WIDTH = 0.44  # largura do teclado completo (STYLE_KIT)
+DEFAULT_WIDTH = 0.44  # largura do teclado completo (docs/MODELOS_3D.md)
 DEFAULT_COLOR = "body_light"
 DEFAULT_KEY_COLOR = "neutral_gray"
 

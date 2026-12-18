@@ -46,7 +46,7 @@ MODEL_ID = "chair_gaming"
 # Só largura (cadeiras XL): esticar altura ou profundidade deixaria rodas e pistão ovais.
 MODEL = sk.ModelSpec(MODEL_ID, "chair", scale_axes=("x",))
 
-DEFAULT_SEAT_HEIGHT = 0.45  # topo do miolo do assento (STYLE_KIT: ~0,45 m)
+DEFAULT_SEAT_HEIGHT = 0.45  # topo do miolo do assento (docs/MODELOS_3D.md: ~0,45 m)
 DEFAULT_HEIGHT = 1.22  # o assento a 0,45 m baixa a cadeira inteira, como o pistão
 DEFAULT_COLOR = "body_light"
 DEFAULT_INSERT_COLOR = "screen_off"
