@@ -1,38 +1,22 @@
 """cable_ext: cabos extensores trançados do Setupscape (peça interna).
 
 Modelo-base cable_24pin: o plugue no conector de 24 pinos da placa-mãe e a fita de fios
-trançados (12 x 2, com o relevo de cada fio) que sai para o vidro, faz a curva em U para a
-frente e volta para a bandeja, onde passa pelo passa-cabo de borracha; um pente prende os
-fios no meio da volta. Variante cable_pcie: dois plugues de 8 pinos na placa de vídeo, com
-duas fitas de 4 x 2 fios que saem para o vidro, descem e entram no passa-cabo da cobertura
-da fonte. Variante cable_pcie_angled: os mesmos plugues em L, com as fitas descendo logo da
-face de baixo do plugue, para os gabinetes estreitos (case_compact e case_mini), onde a curva
-do cable_pcie passaria do vidro. Variante cable_pcie_vertical: os mesmos plugues para a GPU
-na vertical (conectores para cima); as fitas sobem, fazem a curva em U para a bandeja e
-descem atrás da GPU até o passa-cabo da cobertura. Fios em paint_main (o site recolore;
-padrão body_light), plugues, pente e passa-cabos em <id>_dark.
+trançados (12 x 2) que sai para o vidro, faz a curva em U e volta para a bandeja pelo
+passa-cabo; um pente prende os fios no meio da volta. Variantes de dois plugues de 8 pinos
+na placa de vídeo, com as fitas descendo até o passa-cabo da cobertura da fonte:
+cable_pcie, cable_pcie_angled (plugues em L, para os gabinetes estreitos, onde a curva do
+cable_pcie passaria do vidro) e cable_pcie_vertical (GPU na vertical: as fitas sobem, fazem
+a curva e descem atrás dela). Fios em paint_main, o resto em <id>_dark.
 
-Sistema do site, origem no plugue:
-    cable_24pin  origem no socket_24pin da placa-mãe (topo do conector), sem giro. O plugue
-                 vai até x = -0,02; a bandeja fica em x = +0,021 (espaçadores de 6 mm), e o
-                 passa-cabo fica 35 mm à frente do conector (+Z).
-    cable_pcie   origem no socket_power da GPU instalada (face dos conectores, virada para
-                 o vidro), sem giro. A fita sai 28 mm para o vidro, faz a curva e desce a
-                 43 mm da origem; o passa-cabo fica 0,15 m abaixo da origem.
-    cable_pcie_angled  o mesmo lugar e giro; a fita desce a 12,7 mm da origem e o cabo não
-                 passa de 20,7 mm (o cable_pcie vai a 55 mm).
-    cable_pcie_vertical  origem no socket_power da GPU na vertical (face dos conectores,
-                 virada para cima), sem giro. A descida fica 30 mm para a bandeja (+X),
-                 atrás da GPU, e vai 0,14 m abaixo da origem: com a GPU no riser, é o piso
-                 onde o riser fica.
-    Descida dos cabos PCIe: plugues e curva ficam no <id>_body; a fita reta e o pente, no nó
-    <id>_drop (origem no topo da fita reta); o passa-cabo, no nó <id>_foot (origem no piso).
-    Os dois são filhos do <id>_body, só com translação. O site põe o <id>_foot na altura do
-    piso do gabinete (socket_floor ou socket_floor_vertical) e estica o <id>_drop em y até
-    ele: plugues, curva e passa-cabo não deformam (docs/MODELOS_3D.md, "Interior do PC").
-    Os dois plugues dos cabos PCIe servem as GPUs de dois conectores (gpu_2fan e gpu_3fan);
-    nas de um (gpu_1fan e gpu_blower), o site desloca o cabo meio passo de plugue (11,5 mm)
-    para a ponta da GPU e o segundo plugue fica de fora.
+Origens, alturas e o nó <id>_drop que o site estica até o <id>_foot (para plugues, curva e
+passa-cabo não deformarem) em docs/MODELOS_3D.md, "Cabos". Medidas no sistema do site:
+    cable_24pin  o plugue vai até x = -0,02; a bandeja fica em x = +0,021 (espaçadores de
+                 6 mm), e o passa-cabo fica 35 mm à frente do conector (+Z).
+    cable_pcie   a fita sai 28 mm para o vidro, faz a curva e desce a 43 mm da origem; o
+                 passa-cabo fica 0,15 m abaixo da origem.
+    cable_pcie_angled  a fita desce a 12,7 mm da origem e o cabo não passa de 20,7 mm.
+    cable_pcie_vertical  a descida fica 30 mm para a bandeja (+X), atrás da GPU, e vai 0,14 m
+                 abaixo da origem: com a GPU no riser, é o piso onde o riser fica.
 
 Executar: veja tools/blender/README.md. Exemplos:
     blender --background --factory-startup --python tools/blender/cable_ext.py

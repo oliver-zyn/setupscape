@@ -1,87 +1,18 @@
 """pc_case_mid: família de gabinetes do Setupscape (torre média clássica e os tipos).
 
-Modelo-base (--kind classic, o padrão): 0,21 x 0,45 x 0,45 m (largura x altura x
-profundidade), sobre 4 pés baixos. Corpo e painel frontal usam paint_main, que o site
-recolore. Detalhes fixos: tela de ventilação escura na frente e no topo, faixa de luz
-vertical na frente em emissive_rgb (o site acende e pode recolorir), botão de ligar na
-cor de acento (sem emissão), aberturas traseiras escuras. Por dentro, uma ventoinha de
-exaustão de 120 mm no alto da parede de trás, virada para a frente, com o anel em
-emissive_rgb e pás e miolo escuros: é ela que o vidro mostra na vista 3/4 do site (com o
-gabinete espelhado). Ventoinhas na parede da frente ficariam viradas para trás, atrás do
-painel frontal, e não apareceriam em nenhuma das câmeras do site.
+Contrato, tipos (--kind, tabela KINDS), medidas, partes e encaixes em docs/MODELOS_3D.md,
+"Gabinetes" e "Interior do PC". Modelo-base (--kind classic): 0,21 x 0,45 x 0,45 m, origem
+no centro da base, frente para -Y no Blender e lateral -X aberta, com part_glass_panel e
+part_side_panel no mesmo lugar; a tampa fica 1 mm por dentro do vidro para os dois não
+brigarem em profundidade quando aparecem juntos.
 
-Lateral -X (esquerda de quem olha de frente, igual no Blender e no site): o corpo é
-oco, com essa lateral aberta numa moldura de RIM e o interior escuro e liso
-(<id>_interior, sem detalhes internos). Duas partes ocupam o mesmo lugar sobre a
-abertura, e o site mostra uma ou outra:
-    part_glass_panel  vidro fumê translúcido (sk.glass, alphaMode BLEND no GLB);
-    part_side_panel   tampa sólida opaca em paint_main (gabinete sem janela).
-A tampa sólida fica 1 mm por dentro do vidro: se as duas aparecerem juntas, o vidro
-fica na frente, sem briga de profundidade. Escondendo as duas, a lateral fica aberta.
-O lado +X é sempre sólido.
+A ventoinha de exaustão do clássico fica no alto da parede de trás, virada para a frente:
+é ela que o vidro mostra na vista 3/4 do site (com o gabinete espelhado). Na parede da
+frente ela ficaria atrás do painel, fora de todas as câmeras.
 
-Encaixe socket_gpu (só posição, sem rotação): onde fica a GPU instalada no slot
-PCIe de cima, como numa placa-mãe ATX presa na parede +X. O ponto marca a origem da
-GPU-base (gpu_2fan e gpu_3fan): a ponta do suporte traseiro (bracket), na face de
-baixo, no meio da altura da placa. Fica encostado na parede de trás por dentro, com
-a borda PCIe da placa a GPU_MOBO_CLEARANCE da parede +X. A GPU-base tem 300 mm em X;
-aqui dentro ela corre ao longo de Z (da traseira para a frente), então o site gira a
-GPU -90 graus em Y (rotation.y = -Math.PI / 2 no three.js): X da GPU vira +Z do
-site (para a frente do gabinete) e a borda da frente da GPU (+Z dela, com a faixa
-de luz) vira -X, para o vidro. Ventoinhas para baixo (-Y), como numa GPU instalada
-de verdade. Cabe GPU de até ~0,40 m (escala x até ~1,35) sem passar da parede da frente.
-
-Escala no site: scale_axes ["x", "y", "z"]. É uma caixa, então esticar qualquer
-eixo (mini ITX a full tower) continua limpo; só pés e botão acompanham a escala. A
-ventoinha de trás também: com escala y abaixo de ~0,68 (gpu_3fan) ou ~0,54 (gpu_2fan),
-o anel desce até a GPU, que não herda a escala, e os dois se cruzam.
-O socket_gpu acompanha a escala do gabinete; a GPU não deve herdar essa escala.
-
-Origem no centro da base, apoiada na mesa (fica no socket_pc da mesa).
-Frente para -Y no Blender.
-
-Tipos (--kind; tabela KINDS): mesmo contrato (origem, frente, paint_main, par
-part_glass_panel / part_side_panel na lateral -X, socket_gpu com a mesma convenção,
-espelhável com scale.x = -1), mais um interior simplificado onde o vidro mostra: placa-mãe
-escura na parede +X, cooler do processador, dois pentes de memória com o topo aceso,
-cobertura da fonte em paint_main e ventoinha de exaustão (fixa). A GPU mais grossa aceita
-(sk.GPU_MAX_SLOTS) cabe entre o piso e a zona do processador. Um só vidro (<id>_glass)
-para lateral e frente; anéis das ventoinhas em emissive_rgb, pás e miolo escuros.
-    mesh       frente em módulo com tela de malha escura (barras cruzadas, furos de verdade
-               até o fundo escuro do módulo); part_front_wood: ripas verticais de madeira
-               sobre a malha (o site mostra na "frente de madeira").
-    glass      frente de vidro (fixa, no corpo) com 3 ventoinhas viradas para a frente
-               atrás dela (part_fan_1 a part_fan_3, de cima para baixo) e entrada de ar
-               na lateral do módulo.
-    panoramic  aquário de dupla câmara: vidro na frente (fixo) e na lateral -X, emendados
-               no canto sem coluna; câmara da fonte fechada à direita (a divisória escura
-               é a parede da placa-mãe); 3 ventoinhas no piso viradas para cima
-               (part_fan_1 a part_fan_3, da frente para trás), radiador com 3 ventoinhas
-               no teto por dentro e bomba do water cooler na placa.
-    compact    caixa baixa e curta (mini-ITX): painel da frente igual ao clássico, cooler
-               baixo com a ventoinha virada para o vidro, sem cobertura nem ventoinha de trás.
-    mini       como a clássica, menor (micro-ATX), com o interior.
-    full       torre alta e funda: frente de malha com 3 ventoinhas de 140 mm logo atrás
-               dela, viradas para a frente (part_fan_1 a part_fan_3, de cima para baixo),
-               aparecendo pelos furos da malha; placa E-ATX e folga no teto.
-Variantes publicadas (FAMILY): o --id de uma delas completa sozinho os parâmetros dela e
-recusa outros valores, e cada uma tem orçamento próprio de triângulos (BUDGET).
-
-Interior detalhado (tabela DETAIL, contrato em docs/MODELOS_3D.md, "Interior do PC"):
-o interior simplificado (placa, cooler, memórias, ventoinha de trás do clássico) fica num
-nó próprio, <id>_lod_interior, que o site esconde quando monta as peças de verdade; a
-cobertura da fonte e o resto do corpo não mudam, e por fora o gabinete fica igual. As
-peças entram pelos encaixes (só posição; giros em docs/MODELOS_3D.md): socket_mb_<atx|matx|itx>
-(um por tamanho que cabe, no mesmo ponto), socket_psu, socket_fan_front_N (no módulo da
-frente, no lugar das part_fan_N, ou por dentro da parede da frente), socket_fan_top_N,
-socket_fan_rear, socket_fan_bottom_N (panorâmico), socket_rad_top, socket_rad_front,
-socket_gpu_vertical (menos no mini), socket_floor (a altura do piso onde termina o cabo da
-GPU no slot: topo da cobertura, piso de dentro no clássico, base ao lado das ventoinhas do
-piso no panorâmico) e socket_floor_vertical (o do cabo da GPU na vertical: no panorâmico,
-sobre as ventoinhas do piso). O clássico não tem cobertura: a fonte fica à mostra, atrás e
-embaixo; no compacto a SFX fica no alto da frente. Em medidas fora das publicadas, as
-ventoinhas da frente e do teto e os radiadores ficam só até onde cabem. Os encaixes acompanham a escala e
-o espelhamento do gabinete; as peças não herdam a escala.
+O socket_gpu acompanha a escala do gabinete, mas a GPU não: com escala y abaixo de ~0,68
+(gpu_3fan) ou ~0,54 (gpu_2fan), o anel da ventoinha de trás desce até a GPU e os dois se
+cruzam.
 
 Executar: veja tools/blender/README.md. Exemplos:
     blender --background --factory-startup --python tools/blender/pc_case_mid.py -- --id case_panoramic
