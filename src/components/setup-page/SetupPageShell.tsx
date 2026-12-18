@@ -60,7 +60,9 @@ interface SetupPageShellProps {
  * esquerda, que começa fechado. No celular, o painel é uma gaveta inferior,
  * sempre recolhida no começo, com o mesmo rótulo na alça; vista e luz ficam
  * no fim dela, porque o cabeçalho de 390 px não tem lugar. Sem peças, não há
- * botão, painel nem gaveta. Painel e gaveta valem só nesta visita.
+ * botão, painel nem gaveta: no celular, vista e luz ficam numa faixa no pé
+ * do palco, do tamanho da gaveta recolhida. Painel e gaveta valem só nesta
+ * visita.
  * A luz abre na do setup (`luz`), ou na preferência de quem olha se o setup
  * não diz. `V` e `L` alternam vista e luz em qualquer estado. A câmera
  * recentra o setup no espaço livre, medido do DOM, no mesmo passo do painel.
@@ -173,7 +175,6 @@ export function SetupPageShell({
       style={bandStyle}
       data-panels={panelsOpen ? "abertos" : "escondidos"}
       data-drawer={drawerOpen ? "aberta" : "recolhida"}
-      data-pecas={hasParts ? undefined : "nenhuma"}
     >
       <HeaderBar
         ref={header}
@@ -223,7 +224,7 @@ export function SetupPageShell({
           lighting={lighting}
         />
         {hintShown && <CameraHint className={styles.hint} />}
-        {hasParts && (
+        {hasParts ? (
           <aside ref={panelRef} id={panelId} aria-labelledby={panelTitleId} className={styles.panel}>
             <div ref={panelTop} className={styles.panelTop}>
               <button
@@ -255,6 +256,12 @@ export function SetupPageShell({
               </div>
             </div>
           </aside>
+        ) : (
+          // Sem peças, sem gaveta: no celular, vista e luz ficam aqui (no computador, só no cabeçalho).
+          <div ref={panelTop} className={styles.sceneBar}>
+            <ViewSetting legendClassName={styles.label} value={camera.selected} onChange={camera.choose} />
+            <LightingSetting legendClassName={styles.label} value={lighting} onChange={setLighting} />
+          </div>
         )}
       </main>
     </div>

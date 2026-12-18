@@ -219,25 +219,24 @@ test.describe("gaveta da /s no celular", () => {
     await expect(setupDrawerHandle(page)).toHaveAttribute("aria-expanded", "false");
   });
 
-  test("sem peças, nem alça nem gaveta: o palco vai até o pé da tela", async ({ page }) => {
-    /** A faixa de baixo que a interface tira do palco, em pixels (`--stage-inset-bottom`, medida numa sonda). */
-    const insetBottom = () =>
-      page.locator("[data-drawer]").evaluate((shell) => {
-        const probe = document.createElement("div");
-        probe.style.height = "var(--stage-inset-bottom)";
-        shell.append(probe);
-        const height = probe.getBoundingClientRect().height;
-        probe.remove();
-        return height;
-      });
-    await page.goto("/s/Vitrine002");
-    await expect(setupDrawerHandle(page)).toBeVisible();
-    expect(await insetBottom()).toBeGreaterThan(0);
-
+  test("sem peças, nem alça nem gaveta: vista e luz ficam numa faixa no pé do palco", async ({ page }) => {
     await page.goto("/s/Vitrine003");
     await waitForSceneDrawn(page);
     await expect(setupPartsPanel(page)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Peças do setup/ })).toHaveCount(0);
-    expect(await insetBottom()).toBe(0);
+    const main = page.getByRole("main");
+    const light = sceneGroup(main, "Luz");
+    await expect(sceneGroup(main, "Vista")).toBeVisible();
+    await expect(light).toBeVisible();
+    // No pé da tela, no lugar da gaveta recolhida.
+    const viewport = page.viewportSize()!;
+    const box = (await light.boundingBox())!;
+    expect(box.y).toBeGreaterThan(viewport.height - 88);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+
+    const night = light.getByRole("radio", { name: "Noite", exact: true });
+    await night.tap();
+    await expect(night).toBeChecked();
+    await expectNothingOverScene(page);
   });
 });

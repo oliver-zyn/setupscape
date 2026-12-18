@@ -3,9 +3,8 @@
  * cabeçalho, faixa do título e painel (ou a gaveta) ficam por cima, nas
  * bordas. O canvas nunca muda de tamanho. O estado vem nos atributos:
  * `data-panels` (computador) e `data-drawer` (celular), que começam
- * escondido e recolhida no servidor, e `data-pecas="nenhuma"` (sem peças:
- * sem painel nem gaveta), então a primeira pintura já sai certa, sem
- * JavaScript.
+ * escondido e recolhida no servidor, então a primeira pintura já sai certa,
+ * sem JavaScript.
  *
  * As faixas cobertas ficam em `--stage-inset-*`, para a vinheta e o
  * carregamento da cena ficarem no espaço livre; a de cima soma a faixa do
@@ -190,7 +189,8 @@
 }
 
 /* No computador, vista e luz ficam no cabeçalho. */
-.drawerSettings {
+.drawerSettings,
+.sceneBar {
   display: none;
 }
 
@@ -256,11 +256,6 @@
   .shell[data-drawer="aberta"] {
     --panel-ease: var(--ease-out);
     --drawer-shift: 0px;
-  }
-
-  /* Sem peças, sem gaveta: a cena vai até a base. */
-  .shell[data-pecas="nenhuma"] {
-    --stage-inset-bottom: 0px;
   }
 
   .band {
@@ -386,5 +381,25 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: var(--space-l);
+  }
+
+  /*
+   * Sem peças, sem gaveta: vista e luz numa faixa no pé do palco, do tamanho
+   * e no vidro da gaveta recolhida (a faixa de baixo do palco fica a mesma).
+   */
+  .sceneBar {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--z-drawer);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-l);
+    align-content: center;
+    height: var(--drawer-peek);
+    padding: 0 var(--space-l);
+    border-radius: var(--radius-dialog) var(--radius-dialog) 0 0;
+    background: var(--color-glass-strong);
   }
 }

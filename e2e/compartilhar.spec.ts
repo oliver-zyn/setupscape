@@ -289,6 +289,10 @@ test.describe("painel \"Peças do setup\"", () => {
     await expect(page.getByRole("button", { name: "Copiar lista" })).toHaveCount(0);
     // As ações do setup continuam: o card e o link não dependem das peças.
     await expect(page.getByRole("button", { name: "Baixar card" })).toBeVisible();
+    // Vista e luz ficam ao alcance: no cabeçalho do computador ou na faixa do pé, no celular.
+    for (const name of ["Vista", "Luz"]) {
+      await expect(page.getByRole("group", { name, exact: true })).toBeVisible();
+    }
     await expect(page.getByRole("link", { name: "Montar o meu" })).toBeVisible();
 
     // Com o foco no palco, onde o \ valeria.
@@ -297,6 +301,6 @@ test.describe("painel \"Peças do setup\"", () => {
     await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height * 0.95);
     await page.keyboard.press("\\");
     await expect(setupPartsPanel(page)).toHaveCount(0);
-    await expect(page.locator("[data-pecas]")).toHaveAttribute("data-pecas", "nenhuma");
+    await expect(page.getByRole("button", { name: /^Peças do setup/ })).toHaveCount(0);
   });
 });

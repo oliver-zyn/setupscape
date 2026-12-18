@@ -80,7 +80,6 @@ describe("SetupPageShell: a primeira pintura", () => {
     const root = html.slice(0, html.indexOf(">") + 1);
     expect(root).toContain('data-panels="escondidos"');
     expect(root).toContain('data-drawer="recolhida"');
-    expect(root).not.toContain("data-pecas");
   });
 
   it("no cabeçalho, depois da marca, o botão \"Peças do setup\" com a contagem, fechado, controla o painel", () => {
@@ -125,17 +124,17 @@ describe("SetupPageShell: a primeira pintura", () => {
     expect(html).not.toMatch(/(Abrir|Recolher) painel|(Esconder|Mostrar) painéis/);
   });
 
-  it("sem peças, nem botão, nem painel, nem gaveta: só a cena", () => {
+  it("sem peças, nem botão, nem painel, nem gaveta; vista e luz no cabeçalho e, para o celular, numa faixa fora da cena", () => {
     const empty = scene([]);
     expect(buildPartsList(empty)).toEqual([]);
     const html = render(empty);
-    const root = html.slice(0, html.indexOf(">") + 1);
-    expect(root).toContain('data-pecas="nenhuma"');
     expect(html).not.toContain("<aside");
     expect(html).not.toContain("Peças do setup");
     expect(html).not.toMatch(/aria-keyshortcuts="\\"/);
-    // Vista e luz continuam no cabeçalho.
     expect(groups(element(html, "header", /class="[^"]*header/))).toEqual(["Vista", "Luz"]);
+    const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+    expect(groups(main)).toEqual(["Vista", "Luz"]);
+    expect(groups(element(html, "section", /aria-label="Cena 3D do setup"/))).toEqual([]);
   });
 
   it("o painel tem o nome do título dele, e o título do setup é o h1", () => {
