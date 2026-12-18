@@ -125,6 +125,11 @@ describe("cardParts: casos de borda", () => {
     ]);
   });
 
+  it("o segundo monitor à esquerda conta igual ao da direita", () => {
+    const left = { ...MONITOR_27, lado: "esquerda" };
+    expect(cardParts(sceneWith([MONITOR_27, left]))).toEqual(cardParts(sceneWith([MONITOR_27, MONITOR_27])));
+  });
+
   it("o segundo monitor que não cabe na mesa fica de fora, sem 2×", () => {
     const superwide = { slot: "monitor", formato: "superwide_curvo", tamanho: 49, orientacao: "paisagem" };
     expect(cardParts(sceneWith([superwide, superwide]))).toEqual([

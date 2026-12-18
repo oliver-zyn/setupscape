@@ -59,6 +59,11 @@ function monitor(name: keyof typeof MONITORS, orientacao: MonitorOrientation = "
   return { slot: "monitor", ...MONITORS[name], orientacao, ...(suporte ? { suporte } : {}) };
 }
 
+/** O segundo monitor à esquerda do principal. */
+function onLeft(item: SceneItem): SceneItem {
+  return { ...item, lado: "esquerda" } as SceneItem;
+}
+
 function sceneWith(itens: SceneItem[], desk: DeskModelId = "desk_120", extra: Partial<Scene> = {}): Scene {
   const empty = createEmptyScene();
   return { ...empty, ...extra, mesa: { ...empty.mesa, modelo: desk }, itens };
@@ -79,6 +84,10 @@ const CASES: readonly [string, SceneItem[]][] = [
   ["pôster", [POSTER]],
   ["27\" e pôster", [monitor("m27"), POSTER]],
   ["dois 27\" e pôster", [monitor("m27"), monitor("m27"), POSTER]],
+  ["dois 27\", o segundo à esquerda", [monitor("m27"), onLeft(monitor("m27"))]],
+  ["27\" e 27\" em retrato à esquerda", [monitor("m27"), onLeft(monitor("m27", "retrato"))]],
+  ["dois 27\" no braço, o segundo à esquerda", [monitor("m27", "paisagem", "braco"), onLeft(monitor("m27", "paisagem", "braco"))]],
+  ["dois 27\" e pôster, o segundo à esquerda", [monitor("m27"), onLeft(monitor("m27")), POSTER]],
 ];
 
 interface Rect {

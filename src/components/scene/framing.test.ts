@@ -54,10 +54,25 @@ const monitor = (name: keyof typeof MONITORS, orientacao: "paisagem" | "retrato"
   orientacao,
 });
 
-/** Os casos que mais ocupam: dois monitores em retrato (27 e 32), dois em paisagem, ultrawide, a outra cadeira. */
+/** O segundo monitor à esquerda do principal. */
+const onLeft = (item: SceneItem): SceneItem => ({ ...item, lado: "esquerda" }) as SceneItem;
+
+/**
+ * Os casos que mais ocupam: dois monitores em retrato (27 e 32), dois em
+ * paisagem (com o segundo à direita ou à esquerda), ultrawide, a outra cadeira.
+ */
 const SETUPS = {
   "dois 27 em retrato": [pc, monitor("m27", "retrato"), monitor("m27", "retrato"), chair],
   "dois 32 em retrato": [pc, monitor("m32", "retrato"), monitor("m32", "retrato"), chair],
+  "dois 32 em retrato, o segundo à esquerda": [pc, monitor("m32", "retrato"), onLeft(monitor("m32", "retrato")), chair],
+  "dois 27 em paisagem, o segundo à esquerda, com extras": [
+    pc,
+    monitor("m27", "paisagem"),
+    onLeft(monitor("m27", "paisagem")),
+    chair,
+    { slot: "teclado", formato: "full" },
+    { slot: "extra", tipo: "luminaria" },
+  ],
   "dois 27 em paisagem com extras": [
     pc,
     monitor("m27", "paisagem"),
