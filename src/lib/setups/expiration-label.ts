@@ -1,5 +1,5 @@
 /** Fuso dos textos de data do site: o público é brasileiro. */
-export const SITE_TIME_ZONE = "America/Sao_Paulo";
+const SITE_TIME_ZONE = "America/Sao_Paulo";
 
 const EXPIRATION_FORMAT = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "long",

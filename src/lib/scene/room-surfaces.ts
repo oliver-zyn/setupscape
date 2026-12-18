@@ -6,7 +6,7 @@ import { ROOM, type Vec3 } from "./anchors";
  * Só dados, sem React: a cena desenha e os testes conferem as mesmas peças.
  */
 
-export type RoomSurfaceKind = "floor" | "wall";
+type RoomSurfaceKind = "floor" | "wall";
 
 /** Um retângulo plano, como um `<planeGeometry>` com a face para +Z antes do giro. */
 export interface RoomPatch {

@@ -59,7 +59,7 @@ import { DOES_NOT_FIT_CASE, fanCountChoices, PcLedColor, usePc } from "./PcGroup
 type PcItem = ItemOf<"pc">;
 
 /** A placa aparece pela lateral de vidro: com a lateral fechada, ela fica escondida. */
-export const GPU_HIDDEN_HINT = "Com a lateral fechada, a placa de vídeo não aparece na cena.";
+const GPU_HIDDEN_HINT = "Com a lateral fechada, a placa de vídeo não aparece na cena.";
 
 const FAN_PLACE_TITLES: Readonly<Record<FanPlace, string>> = {
   frente: "Na frente",

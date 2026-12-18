@@ -58,7 +58,7 @@ const CASE_KINDS: readonly { value: CaseArtKind; label: string; full: string }[]
 const CASE_CHOICES: readonly Choice<CaseArtKind>[] = CASE_KINDS.map(({ value, label }) => ({ value, label }));
 
 /** O cartão do gabinete: o tamanho e, na torre média, o estilo da frente. */
-export function caseKindOf(pc: Pick<PcItem, "tamanho" | "estilo">): CaseArtKind {
+function caseKindOf(pc: Pick<PcItem, "tamanho" | "estilo">): CaseArtKind {
   return pc.tamanho === "medio" ? (pc.estilo ?? "classico") : pc.tamanho;
 }
 
@@ -74,7 +74,7 @@ const FAN_PLACE_PHRASES: Readonly<Record<FanPlace, string>> = {
 };
 
 /** O motivo curto de quando não cabem tantas ventoinhas num lugar. */
-export function fanCountReason(
+function fanCountReason(
   place: FanPlace,
   count: number,
   interior: ResolvedInterior,
@@ -113,7 +113,7 @@ type DeskBlockers = Readonly<Record<PcDeskPosition, PcBlocker | null>> | null;
  * Onde o gabinete está de fato: o lugar pedido, se dá; senão (ou sem pedido)
  * o automático, na mesa à direita se couber, senão no chão.
  */
-export function shownPcPosition(posicao: PcPosition | undefined, blockers: DeskBlockers): PcPosition {
+function shownPcPosition(posicao: PcPosition | undefined, blockers: DeskBlockers): PcPosition {
   if (posicao === "chao") return posicao;
   if (posicao !== undefined && !blockers?.[posicao]) return posicao;
   return blockers?.mesa_direita ? "chao" : "mesa_direita";

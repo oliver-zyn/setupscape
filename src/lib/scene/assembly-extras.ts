@@ -128,7 +128,7 @@ export interface ExtraOutcome {
  * outro sai; sem id (cenas de antes), pelo tipo e quantos dele vêm antes
  * (`extra-planta-1`).
  */
-export function extraItemKey(item: ItemOf<"extra">, nth: number): string {
+function extraItemKey(item: ItemOf<"extra">, nth: number): string {
   return item.id !== undefined ? `extra-${item.id}` : `extra-${item.tipo.replaceAll("_", "-")}-${nth + 1}`;
 }
 

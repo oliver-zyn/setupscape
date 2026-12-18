@@ -340,7 +340,7 @@ function panelCorners(pose: SetPose): TopPoint[] {
  * pé para a frente). No braço, o avanço dele (`withArm`) pode levar uma tela
  * por cima desta faixa, no ar, sem tocar o teclado nem o mouse.
  */
-export function peripheralZone({ keyboard, mouse, top }: MonitorAnchors): TopRect {
+function peripheralZone({ keyboard, mouse, top }: MonitorAnchors): TopRect {
   const [keyboardWidth, , keyboardDepth] = boxSizeOf("keyboard");
   const [mouseWidth, , mouseDepth] = boxSizeOf("mouse");
   return {

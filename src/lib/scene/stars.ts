@@ -13,7 +13,7 @@ import type { QualitySettings } from "./quality";
 /** Quantos pontos: o bastante para encher o alto das paredes sem pesar. */
 export const STAR_COUNT = 280;
 /** Semente do gerador: as estrelas ficam no mesmo lugar em toda cena e todo aparelho. */
-export const STAR_SEED = 0x2f6e2b1;
+const STAR_SEED = 0x2f6e2b1;
 
 /** Faixa de altura das estrelas: do alto dos objetos da parede até quase o teto. */
 export const STAR_BAND = { minY: 1.95, maxY: ROOM.wallHeight - 0.05 } as const;

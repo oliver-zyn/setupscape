@@ -303,13 +303,13 @@ function localBox(node: Object3D): Box3 {
 }
 
 /** O material que acende com o RGB do PC (`emissive_rgb`, docs/MODELOS_3D.md). */
-export const RGB_MATERIAL_NAME = "emissive_rgb";
+const RGB_MATERIAL_NAME = "emissive_rgb";
 
 /**
  * O RGB apagado de uma peça: plástico escuro fosco, sem brilho. O nome não
  * começa com `emissive_`, então a luz da cena não o acende.
  */
-export const RGB_OFF_MATERIAL = new MeshStandardMaterial({ name: "rgb_off", color: 0x1a1b20, roughness: 0.6 });
+const RGB_OFF_MATERIAL = new MeshStandardMaterial({ name: "rgb_off", color: 0x1a1b20, roughness: 0.6 });
 
 const rgbMaterials = new WeakMap<Mesh, Material>();
 

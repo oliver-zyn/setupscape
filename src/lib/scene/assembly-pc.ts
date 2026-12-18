@@ -31,7 +31,7 @@ export const PC_MOUSE_GAP = 0.01;
  */
 export const PC_LEG_GAP = 0.01;
 /** Folga mínima entre o gabinete na mesa e o extra da mesa. */
-export const PC_EXTRA_GAP = 0.01;
+const PC_EXTRA_GAP = 0.01;
 
 /** Comprimento da GPU-base do contrato (`gpu_2fan`, `gpu_3fan`): a escala vale sobre ele. */
 const GPU_BASE_LENGTH = boxSizeOf("gpu")[0];

@@ -20,7 +20,7 @@ import { HEX_PANEL_FOLLOWS_ROOM, type Scene } from "./schema";
 /** O `wall_shelf` sem escala: largura (x), espessura (y) e fundo (z). */
 export const WALL_SHELF_SIZE = { width: 0.8, thickness: 0.025, depth: 0.2 } as const;
 /** A largura que a montagem usa: a do modelo, ou até 0,6 m (escala 0,75) quando um pôster toma a parede. */
-export const WALL_SHELF_WIDTH = { min: 0.6, max: 0.8 } as const;
+const WALL_SHELF_WIDTH = { min: 0.6, max: 0.8 } as const;
 /** Altura da face de baixo da prateleira (docs/MODELOS_3D.md): acima de um 27" com pé (topo a 1,216 m). */
 export const SHELF_BOTTOM = { min: 1.45, max: 1.6 } as const;
 /**
@@ -115,7 +115,7 @@ export type WallShelfBlocker = "poster" | "altura";
  * Por que o painel não cabe: `prateleira`, ela mesma não cabe; `espaco`, sob
  * a prateleira não sobra parede fora dos monitores, do braço e do pôster.
  */
-export type HexPanelBlocker = "prateleira" | "espaco";
+type HexPanelBlocker = "prateleira" | "espaco";
 
 export interface WallShelfLayout {
   shelf: ShelfPlacement | null;

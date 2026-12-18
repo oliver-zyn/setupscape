@@ -20,7 +20,7 @@ import type { ComposerSettings } from "@/lib/scene/quality";
 export type ComposerRef = RefObject<EffectComposerImpl | null>;
 
 /** O bloom, quando há: a luz ajusta a força e o limiar a cada quadro (dia ou noite). */
-export type BloomRef = RefObject<BloomEffect | null>;
+type BloomRef = RefObject<BloomEffect | null>;
 
 /** O passe do N8AO (o pacote não traz tipos): só o que a luz ajusta a cada quadro. */
 export interface OcclusionPass {
@@ -28,7 +28,7 @@ export interface OcclusionPass {
 }
 
 /** A oclusão ambiente, quando há (só na Alta): a luz ajusta o raio e a força (o "Ver por dentro"). */
-export type OcclusionRef = RefObject<OcclusionPass | null>;
+type OcclusionRef = RefObject<OcclusionPass | null>;
 
 export const SceneComposerContext = createContext<ComposerRef | null>(null);
 

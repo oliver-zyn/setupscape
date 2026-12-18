@@ -36,7 +36,7 @@ export interface TopRect {
  * origem: as faces de dentro e de fora (x) do da direita, e o da esquerda é
  * o simétrico em volta da origem; a frente e o fundo (z) dos dois.
  */
-export interface Pedestals {
+interface Pedestals {
   innerX: number;
   outerX: number;
   minZ: number;

@@ -545,7 +545,7 @@ export type SceneInterior = NonNullable<ItemOf<"pc">["interior"]>;
 /** A prateleira flutuante, quando a cena tem uma. */
 export type SceneWallShelf = NonNullable<Scene["prateleira"]>;
 /** A barra de luz do monitor, quando a cena tem uma. */
-export type SceneLightBar = NonNullable<Scene["barra_luz"]>;
+type SceneLightBar = NonNullable<Scene["barra_luz"]>;
 /** A cor da barra de luz, quando a cena tem uma: `#rrggbb` ou `ambiente`. */
 export type LightBarColor = NonNullable<SceneLightBar["cor"]>;
 /** A cor do RGB do PC, quando a cena tem uma: `#rrggbb` ou `ambiente`. */

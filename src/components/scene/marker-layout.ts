@@ -356,7 +356,7 @@ export function openShift(
 const BOX_PADDING = 0.04;
 
 /** Caixa na tela que envolve a caixa 3D: os oito cantos projetados. */
-export function projectBox(box: Box3D, project: (point: Vec3) => ScreenPoint): ScreenRect {
+function projectBox(box: Box3D, project: (point: Vec3) => ScreenPoint): ScreenRect {
   const [x0, y0, z0] = box.min;
   const [x1, y1, z1] = box.max;
   const rect = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };

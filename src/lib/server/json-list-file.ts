@@ -11,7 +11,7 @@ import {
   writeFileAtomic,
 } from "./file-store";
 
-export interface ListState<T> {
+interface ListState<T> {
   items: T[];
   /** Registros que não passam na validação: ignorados, mas regravados como estão. */
   ignored: unknown[];
@@ -38,7 +38,7 @@ export interface JsonListFile<T> {
   save(state: ListState<T>): Promise<void>;
 }
 
-export class JsonListFileError extends Error {
+class JsonListFileError extends Error {
   override name = "JsonListFileError";
 }
 

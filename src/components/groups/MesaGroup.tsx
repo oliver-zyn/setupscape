@@ -16,7 +16,7 @@ import { useSceneStore } from "@/store/SceneStoreProvider";
 import { DeskArt } from "./art";
 
 /** O aviso de quando a mesa nova não tem lugar para o segundo monitor. */
-export const SECOND_MONITOR_HIDDEN = "O segundo monitor não cabe nesta mesa e saiu da cena.";
+const SECOND_MONITOR_HIDDEN = "O segundo monitor não cabe nesta mesa e saiu da cena.";
 
 const DESK_CHOICES = DESK_OPTIONS.map((option) => ({ value: option.id, label: option.label }));
 

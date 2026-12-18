@@ -49,7 +49,7 @@ const DRAWERS_TOP = 0.75;
 /** O `slat_panel` sem escala: largura, altura e espessura (frente das ripas a 3 cm da parede). */
 export const SLAT_PANEL_SIZE = { width: 1.2, height: 1, depth: 0.03 } as const;
 /** Largura que a montagem usa (escala x de 0,75 a 1,5): a do tampo principal, dentro disso. */
-export const SLAT_PANEL_WIDTH = { min: 0.9, max: 1.8 } as const;
+const SLAT_PANEL_WIDTH = { min: 0.9, max: 1.8 } as const;
 /** Borda de baixo: acima do tampo e dos grampos que passam atrás da borda dele. */
 export const SLAT_PANEL_BOTTOM = 0.8;
 /** Folga entre o topo do que encosta na parede e a borda de baixo do painel. */

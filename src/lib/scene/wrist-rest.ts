@@ -22,7 +22,7 @@ export const WRIST_REST_SIZE = { width: 0.44, height: 0.02, depth: 0.08 } as con
 export const WRIST_REST_GAP = 0.003;
 
 /** Escala x: do teclado 60% (0,29 m) ao completo (0,44 m); os cantos não entortam nessa faixa. */
-export const WRIST_REST_SCALE = { min: 0.66, max: 1 } as const;
+const WRIST_REST_SCALE = { min: 0.66, max: 1 } as const;
 
 /** Por que o apoio não aparece: sem teclado desenhado ou sem espaço até a borda da frente da mesa. */
 export type WristRestBlocker = "sem_teclado" | "espaco";

@@ -40,7 +40,7 @@ export interface CardText {
 }
 
 /** O filete de LED sob a marca, com brilho de `glow` pixels. */
-export interface CardLed extends CardBox {
+interface CardLed extends CardBox {
   color: string;
   glow: number;
 }

@@ -12,7 +12,7 @@ import { relativeLuminance, seededRandom, type Paint2D } from "./wallpaper";
  */
 
 /** Os temas que desenham alguma coisa. */
-export type DrawnDeskmatPattern = Exclude<DeskmatPattern, "liso">;
+type DrawnDeskmatPattern = Exclude<DeskmatPattern, "liso">;
 
 export const DESKMAT_PATTERN_LABELS: Readonly<Record<DeskmatPattern, string>> = {
   liso: "Liso",
@@ -296,7 +296,7 @@ function sparkle(context: PatternPaint2D, x: number, y: number, radius: number) 
 // suave e alguns preenchidos (sorteados pela semente).
 
 /** Raio (centro ao vértice) de cada hexágono. */
-export const HEX_RADIUS = 0.035;
+const HEX_RADIUS = 0.035;
 const HEX_LINE = 0.0014;
 
 const paintGeometric: Painter = (context, { width, height, scale, random, tones }) => {

@@ -4,7 +4,7 @@
  * cabeçalho, que guarda os controles de vista e luz e o botão dos painéis.
  * Fora disso (avisos, título, o `body` sem foco), a tecla não faz nada.
  */
-export const SHORTCUT_SCOPE_ATTRIBUTE = "data-shortcut-scope";
+const SHORTCUT_SCOPE_ATTRIBUTE = "data-shortcut-scope";
 
 export const SHORTCUT_SCOPE_SELECTOR = [
   "header",

@@ -17,7 +17,7 @@ import {
  */
 
 /** As peças de dentro que a lista mostra, na ordem do painel. */
-export type InteriorPieceId = "placa_mae" | "cooler" | "memoria" | "ventoinhas" | "fonte" | "cabos";
+type InteriorPieceId = "placa_mae" | "cooler" | "memoria" | "ventoinhas" | "fonte" | "cabos";
 
 export interface InteriorPieceText {
   id: InteriorPieceId;

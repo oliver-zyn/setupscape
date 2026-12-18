@@ -20,7 +20,7 @@ export function sceneCanvas(page: Page): Locator {
  * Controles HTML da cena por cima do canvas: no editor, só os marcadores; no
  * /s, nenhum (vista, luz e qualidade ficam no cabeçalho e no painel).
  */
-export function sceneControls(page: Page): Locator[] {
+function sceneControls(page: Page): Locator[] {
   const region = sceneRegion(page);
   return [region.getByRole("button"), region.getByRole("group")];
 }
@@ -47,13 +47,13 @@ export function sceneOverlays(page: Page): Locator[] {
 }
 
 /** O rótulo do botão e da alça que abrem as peças do /s: "Peças do setup" e a contagem. */
-export const SETUP_PARTS_NAME = /^Peças do setup \d+$/;
+const SETUP_PARTS_NAME = /^Peças do setup \d+$/;
 
 /**
  * O que abre as peças do /s na tela atual: no computador, o botão do
  * cabeçalho; no celular, a alça da gaveta (o outro fica fora da página).
  */
-export function drawerHandle(page: Page): Locator {
+function drawerHandle(page: Page): Locator {
   return page.getByRole("button", { name: SETUP_PARTS_NAME });
 }
 
@@ -494,7 +494,7 @@ export async function pngSize(file: string): Promise<{ width: number; height: nu
 }
 
 /** Caixa de saída do e-mail de desenvolvimento (src/lib/auth/dev-mail-sender.ts, em DATA_DIR). */
-export function mailOutboxFile(): string {
+function mailOutboxFile(): string {
   return path.resolve(process.env.DATA_DIR ?? ".data", "mail-outbox.jsonl");
 }
 

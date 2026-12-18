@@ -49,7 +49,7 @@ import type {
   SecondMonitorSide,
 } from "@/lib/scene/slots";
 
-export interface SceneStoreState {
+interface SceneStoreState {
   /** A cena em edição: única fonte de verdade para renderizar e salvar. */
   scene: Scene;
   /** Grupo do editor aberto no cartão (ou na folha, no celular). */
@@ -58,7 +58,7 @@ export interface SceneStoreState {
   interiorView: boolean;
 }
 
-export interface SceneStoreActions {
+interface SceneStoreActions {
   selectGroup(group: EditorGroupId | null): void;
   /** Abre ou fecha o "Ver por dentro"; sem PC na cena, fica fechado. */
   setInteriorView(open: boolean): void;

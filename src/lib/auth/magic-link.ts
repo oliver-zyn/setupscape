@@ -22,7 +22,7 @@ export function buildMagicLink(appUrl: string, token: string): string {
   return url.href;
 }
 
-export function buildLoginEmail(email: string, link: string): MailMessage {
+function buildLoginEmail(email: string, link: string): MailMessage {
   return {
     para: email,
     assunto: `Seu link para entrar no ${SITE_NAME}`,

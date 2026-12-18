@@ -4,7 +4,7 @@ import { isValidSlug } from "@/lib/setups/slug";
 import { SITE_NAME } from "@/lib/site";
 
 export const SHARED_SETUP_TITLE = "Setup compartilhado";
-export const SHARED_SETUP_DESCRIPTION =
+const SHARED_SETUP_DESCRIPTION =
   "Veja este setup em 3D, com a lista das peças, e monte o seu no Setupscape.";
 
 /** O título do setup, se a pessoa deu um; senão, "Setup compartilhado". */

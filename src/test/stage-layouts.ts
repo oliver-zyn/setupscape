@@ -11,9 +11,9 @@ import { NO_INSETS, stageInsets, type StageInsets, type StageSize } from "@/lib/
  * 9:16 e feed 4:5, que nunca levam o deslocamento), quadrado, a cena do link
  * público e telas largas até 2560 × 1080.
  */
-export const ASPECTS = [390 / 844, 9 / 16, 4 / 5, 1, 4 / 3, 912 / 480, 16 / 9, 2560 / 1080];
+const ASPECTS = [390 / 844, 9 / 16, 4 / 5, 1, 4 / 3, 912 / 480, 16 / 9, 2560 / 1080];
 /** Tamanho virtual do canvas dos formatos acima. */
-export const CANVAS_HEIGHT = 1000;
+const CANVAS_HEIGHT = 1000;
 
 const GLOBALS = readFileSync(fileURLToPath(new URL("../app/globals.css", import.meta.url)), "utf8");
 
@@ -107,7 +107,7 @@ export function editorLayouts(): StageLayout[] {
  * abertos e escondidos; celular, tablet em pé e celular deitado com a gaveta
  * recolhida e aberta; com e sem o aviso de cópia.
  */
-export function setupPageLayouts(): StageLayout[] {
+function setupPageLayouts(): StageLayout[] {
   const desk = [
     { width: 900, height: 600 },
     { width: 1280, height: 800 },

@@ -63,7 +63,7 @@ const FORMAT_SCALE: Readonly<Partial<Record<KeyboardFormat, KeyboardScale>>> = {
   "96": { x: 0.88 },
 };
 
-export function layoutOf(format: KeyboardFormat): KeyboardLayout {
+function layoutOf(format: KeyboardFormat): KeyboardLayout {
   return FORMAT_LAYOUT[format];
 }
 

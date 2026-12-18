@@ -1,14 +1,9 @@
 import type { PcBlocker } from "@/lib/scene/assembly";
 import type { DrawerSide, PcDeskPosition, PcPosition } from "@/lib/scene/slots";
 
-/** Valor do rádio "Automático": a cena sem `posicao`. */
-export const PC_POSITION_AUTO = "auto";
-
-export type PcPositionChoice = PcPosition | typeof PC_POSITION_AUTO;
-
 /** A opção é um lado do tampo (as que podem não caber). */
 export function isDeskPosition(
-  value: PcPositionChoice | undefined,
+  value: PcPosition | undefined,
 ): value is PcDeskPosition {
   return value === "mesa_direita" || value === "mesa_esquerda";
 }

@@ -44,7 +44,7 @@ export interface LoginTokenRequest {
 }
 
 /** O pedido a gravar: sem `navegador_hash`, ele fica null. */
-export type NewLoginTokenRequest = Omit<LoginTokenRequest, "navegador_hash"> & {
+type NewLoginTokenRequest = Omit<LoginTokenRequest, "navegador_hash"> & {
   navegador_hash?: string | null;
 };
 

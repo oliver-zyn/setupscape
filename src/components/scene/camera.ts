@@ -59,7 +59,7 @@ const DESK_VIEWS: Readonly<Partial<Record<DeskModelId, Partial<Record<CameraView
  * 0,47 m acima da tábua, com ela na altura mais alta, 1,85 m) aparecem
  * inteiros na Frente e na 3/4, no computador e no celular.
  */
-export const SHELF_VIEW_SHIFT: Readonly<Record<CameraViewId, { up: number; fov: number }>> = {
+const SHELF_VIEW_SHIFT: Readonly<Record<CameraViewId, { up: number; fov: number }>> = {
   frontal: { up: 0.1, fov: 4 },
   tres_quartos: { up: 0.4, fov: 5 },
 };
@@ -115,7 +115,7 @@ export function fitVerticalFov(view: CameraView, aspect: number): number {
  * Quanto o centro da imagem anda (`setViewOffset`), em fração da largura e da
  * altura do canvas: x para a direita, y para baixo.
  */
-export interface ViewShift {
+interface ViewShift {
   x: number;
   y: number;
 }

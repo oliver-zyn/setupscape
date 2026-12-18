@@ -116,7 +116,7 @@ export function interiorLayout(pc: ItemOf<"pc">): InteriorLayout {
 }
 
 /** A montagem de um interior já resolvido (`resolveInterior`). */
-export function layoutOf(interior: ResolvedInterior): InteriorLayout {
+function layoutOf(interior: ResolvedInterior): InteriorLayout {
   const { rules } = interior;
   const caseId = rules.caseId;
   const parts: InteriorPart[] = [];

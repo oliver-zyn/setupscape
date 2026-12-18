@@ -37,7 +37,7 @@ export interface ItemEntries {
  * trocar de lugar: sai de um e entra no outro, sem atravessar o tampo. Menos
  * (a peça que sobe a espessura do tapete) desliza.
  */
-export const RELOCATION_HEIGHT = 0.05;
+const RELOCATION_HEIGHT = 0.05;
 
 /** A montagem inicial, ou de um setup aberto: tudo no lugar, sem animação. */
 export function initialEntries(items: readonly AssembledItem[]): ItemEntries {
@@ -167,7 +167,7 @@ export interface ItemPose {
 export const REST_POSE: ItemPose = { scale: 1, lift: 0 };
 
 export const ENTER_MS = 420;
-export const SWAP_IN_MS = 250;
+const SWAP_IN_MS = 250;
 export const EXIT_MS = 200;
 /** Deslize de uma peça que mudou de lugar no tampo (o monitor quando chega o segundo). */
 export const GLIDE_MS = 250;

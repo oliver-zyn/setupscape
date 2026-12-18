@@ -17,7 +17,7 @@ export interface CleanupTargets {
   sessions: Pick<SessionRepository, "deleteExpired">;
 }
 
-export type CleanupTarget = keyof CleanupTargets;
+type CleanupTarget = keyof CleanupTargets;
 
 export type CleanupResult =
   | { target: CleanupTarget; ok: true; removed: number }

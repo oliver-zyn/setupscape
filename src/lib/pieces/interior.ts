@@ -277,7 +277,7 @@ function resolveCooler(pc: PcItem, rules: CaseInteriorRules): ResolvedInterior["
 }
 
 /** Slots de memória que a placa usa: 2 pentes nos slots 2 e 4 (os do par), 4 em todos; a ITX tem 2. */
-export function ramSlotsOf(size: BoardSize, count: RamCount): readonly number[] {
+function ramSlotsOf(size: BoardSize, count: RamCount): readonly number[] {
   if (size === "itx") return [1, 2];
   return count === 4 ? [1, 2, 3, 4] : [2, 4];
 }

@@ -478,7 +478,7 @@ function capped(intensity: number, color: string, maxLuminance: number): number 
  * (`emissive.strip`) e os decalques (`stripGlow`), na medida do `tint`, com
  * os tetos de luminância. Sem fitas (`null`), devolve o próprio `preset`.
  */
-export function withLedStrips(preset: LightingPreset, tint: StripTint, color: string | null): LightingPreset {
+function withLedStrips(preset: LightingPreset, tint: StripTint, color: string | null): LightingPreset {
   if (color === null) {
     return preset;
   }
@@ -586,7 +586,7 @@ export const HEX_GLOW_MAX_LUMINANCE = 0.14;
  * (`emissive.hex`) e o halo (`hexGlow`), na medida do `tint`, com os tetos de
  * luminância. Sem painel (`null`), devolve o próprio `preset`.
  */
-export function withHexPanel(preset: LightingPreset, tint: StripTint, color: string | null): LightingPreset {
+function withHexPanel(preset: LightingPreset, tint: StripTint, color: string | null): LightingPreset {
   if (color === null) {
     return preset;
   }
@@ -641,7 +641,7 @@ export const BAR_LIGHT_MAX_LUMINANCE = 0.55;
  * medida do `tint`, com os tetos de luminância. Sem barra (`null`), devolve o
  * próprio `preset`.
  */
-export function withLightBar(preset: LightingPreset, tint: BarTint, color: string | null): LightingPreset {
+function withLightBar(preset: LightingPreset, tint: BarTint, color: string | null): LightingPreset {
   if (color === null) {
     return preset;
   }

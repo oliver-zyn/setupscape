@@ -1,7 +1,7 @@
 import type { Scene } from "@/lib/scene/schema";
 
 /** Quantas cores a amostra do modelo mostra. */
-export const SWATCH_SIZE = 4;
+const SWATCH_SIZE = 4;
 
 const HEX = /^#[0-9a-f]{6}$/;
 

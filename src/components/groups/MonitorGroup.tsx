@@ -41,18 +41,18 @@ import groupStyles from "./groups.module.css";
 import { OwnLightColor } from "./OwnLightColor";
 
 /** O motivo curto do que deixaria os monitores fora do tampo. */
-export const DOES_NOT_FIT_DESK = "Não cabe nesta mesa";
+const DOES_NOT_FIT_DESK = "Não cabe nesta mesa";
 
 const PAIR_SIZE_REASON = "Maior do que cabe ao lado do outro monitor nesta mesa.";
 const SINGLE_SIZE_REASON = "Maior do que cabe nesta mesa.";
 const PAIR_REASON = "Os dois monitores não cabem lado a lado nesta mesa.";
 /** Por que o segundo monitor não entra. */
-export const SECOND_REASON = "Um segundo monitor igual não cabe ao lado nesta mesa.";
+const SECOND_REASON = "Um segundo monitor igual não cabe ao lado nesta mesa.";
 /**
  * O segundo que chegou sem caber (a mesa trocada) e não aparece na cena. O
  * encaixe do par não depende do lado: trocar o lado não o faz caber.
  */
-export const SECOND_HIDDEN =
+const SECOND_HIDDEN =
   "O segundo monitor não cabe ao lado do principal nesta mesa e não aparece na cena. Troque o formato, o tamanho ou a mesa, ou remova este.";
 
 const FORMAT_CHOICES: readonly Choice<MonitorFormat>[] = MONITOR_FORMATS.map((value) => ({

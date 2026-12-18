@@ -4,7 +4,7 @@
  * escolha, o layout lê o cookie no servidor e põe `data-theme` no `<html>`,
  * então a primeira pintura já sai no tema certo.
  */
-export const THEMES = ["claro", "escuro"] as const;
+const THEMES = ["claro", "escuro"] as const;
 export type Theme = (typeof THEMES)[number];
 
 export const THEME_COOKIE_NAME = "setupscape_tema";

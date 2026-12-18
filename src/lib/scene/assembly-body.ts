@@ -86,7 +86,7 @@ export interface ScreenWallpaper {
 }
 
 /** Pose de um modelo articulado, aplicada na instância pelos nomes dos nós. */
-export interface ModelPose {
+interface ModelPose {
   joints: readonly JointPose[];
   /**
    * Caixa da peça posada, em relação à origem dela: vale no lugar das
@@ -98,7 +98,7 @@ export interface ModelPose {
 export type ItemBody = ModelBody | BoxBody;
 
 /** Peça posta num empty `socket_*` do modelo que a segura (a GPU no gabinete). */
-export interface SocketAttachment {
+interface SocketAttachment {
   key: string;
   socket: string;
   rotationY: number;

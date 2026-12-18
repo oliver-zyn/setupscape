@@ -12,14 +12,14 @@ import type { ModelCategory } from "./contract";
 
 type Triple = readonly [number, number, number];
 
-export const MOTHERBOARD_MODEL_IDS = ["mb_atx", "mb_matx", "mb_itx"] as const;
-export const CPU_COOLER_MODEL_IDS = ["cooler_tower", "cooler_tower_dual", "cooler_low", "aio_pump"] as const;
+const MOTHERBOARD_MODEL_IDS = ["mb_atx", "mb_matx", "mb_itx"] as const;
+const CPU_COOLER_MODEL_IDS = ["cooler_tower", "cooler_tower_dual", "cooler_low", "aio_pump"] as const;
 export const RADIATOR_MODEL_IDS = ["aio_rad_120", "aio_rad_240", "aio_rad_360"] as const;
-export const RAM_MODEL_IDS = ["ram_stick", "ram_stick_rgb"] as const;
-export const PSU_MODEL_IDS = ["psu_atx", "psu_sfx"] as const;
+const RAM_MODEL_IDS = ["ram_stick", "ram_stick_rgb"] as const;
+const PSU_MODEL_IDS = ["psu_atx", "psu_sfx"] as const;
 export const CASE_FAN_MODEL_IDS = ["fan_120", "fan_120_rgb", "fan_140", "fan_140_rgb"] as const;
-export const CABLE_MODEL_IDS = ["cable_24pin", "cable_pcie", "cable_pcie_angled", "cable_pcie_vertical"] as const;
-export const GPU_RISER_MODEL_IDS = ["gpu_riser"] as const;
+const CABLE_MODEL_IDS = ["cable_24pin", "cable_pcie", "cable_pcie_angled", "cable_pcie_vertical"] as const;
+const GPU_RISER_MODEL_IDS = ["gpu_riser"] as const;
 /** As GPUs do interior: as duas revisadas (mesmo id e contrato de antes) e as duas novas. */
 export const INTERIOR_GPU_MODEL_IDS = ["gpu_2fan", "gpu_3fan", "gpu_1fan", "gpu_blower"] as const;
 
@@ -112,7 +112,7 @@ export const CASE_FAN_SIZE: Readonly<Record<CaseFanModelId, 0.12 | 0.14>> = {
 };
 
 /** Nó do interior simplificado de cada gabinete: o site o esconde quando monta as peças. */
-export const INTERIOR_LOD_SUFFIX = "_lod_interior";
+const INTERIOR_LOD_SUFFIX = "_lod_interior";
 
 export function lodInteriorNode(caseId: CaseModelId): string {
   return `${caseId}${INTERIOR_LOD_SUFFIX}`;

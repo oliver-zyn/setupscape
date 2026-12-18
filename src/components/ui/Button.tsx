@@ -7,10 +7,10 @@ import styles from "./Button.module.css";
  * secondary: as outras ações, na tinta forte do acento. ghost: as discretas,
  * sem fundo (Entrar, Remover, Cancelar, os ícones do cabeçalho).
  */
-export type ButtonVariant = "primary" | "secondary" | "ghost";
+type ButtonVariant = "primary" | "secondary" | "ghost";
 
 /** compact: na altura das pílulas (`--control-height-s`), para ações miúdas. */
-export type ButtonSize = "normal" | "compact";
+type ButtonSize = "normal" | "compact";
 
 interface ButtonLook {
   variant?: ButtonVariant;

@@ -15,10 +15,10 @@ import { CheckIcon, PlusIcon } from "./icons";
 import styles from "./controls.module.css";
 
 /** Nome da escolha sem cor própria quando a cor do padrão não está na paleta. */
-export const DEFAULT_COLOR_LABEL = "Padrão";
+const DEFAULT_COLOR_LABEL = "Padrão";
 
 /** Nome da cor livre, a que não está na paleta. */
-export const CUSTOM_COLOR_LABEL = "Outra cor";
+const CUSTOM_COLOR_LABEL = "Outra cor";
 
 /** Chave da amostra do padrão quando ele não está na paleta; da cor livre, a outra. */
 const DEFAULT_KEY = "padrao";

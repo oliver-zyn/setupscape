@@ -84,7 +84,7 @@ export function lightBarColor(scene: Scene): string | null {
  * altura dele em retrato (a lateral fica em cima). Na caixa genérica, a
  * largura dela (a de pé já tem a medida do retrato).
  */
-export function monitorTopEdgeWidth(body: ItemBody): number {
+function monitorTopEdgeWidth(body: ItemBody): number {
   if (body.kind === "box" || !isMonitorModelId(body.model.id)) return sizeOf(body)[0];
   const [scaleX, scaleY] = body.scale;
   return body.portrait ? MONITOR_PANEL.height * scaleY : MONITOR_MODELS[body.model.id].width * scaleX;

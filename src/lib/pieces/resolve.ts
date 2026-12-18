@@ -39,12 +39,12 @@ export interface Piece {
 type Scale = NonNullable<ModelParams["escala"]>;
 
 /** Razão arredondada em 2 casas, o bastante para a escala de um modelo. */
-export function ratio(value: number, base: number): number {
+function ratio(value: number, base: number): number {
   return Math.round((value / base) * 100) / 100;
 }
 
 /** Escala só com os eixos diferentes de 1; sem nenhum, `undefined`. */
-export function scaleOrUndefined(axes: Scale): Scale | undefined {
+function scaleOrUndefined(axes: Scale): Scale | undefined {
   const changed = Object.entries(axes).filter(([, value]) => value !== undefined && value !== 1);
   return changed.length > 0 ? Object.fromEntries(changed) : undefined;
 }
@@ -65,7 +65,7 @@ function screenSize(diagonal: number, aspect: AspectRatio) {
  * ultrawide (34" 3440x1440) e no superwide (49" 32:9), a escala é sobre a
  * tela deles.
  */
-export function monitorScale(
+function monitorScale(
   diagonalIn: number,
   aspect: AspectRatio = MONITOR_MODELS[BASE_MONITOR_MODEL].aspect,
   modelId: MonitorModelId = BASE_MONITOR_MODEL,
@@ -135,7 +135,7 @@ function fineRatio(value: number, base: number): number {
 }
 
 /** Escala do `deskmat` (90 × 40 cm) para o tamanho; o próprio 90 × 40, sem escala. */
-export function deskmatScale(tamanho: DeskmatSize): Scale | undefined {
+function deskmatScale(tamanho: DeskmatSize): Scale | undefined {
   const { widthCm, depthCm } = DESKMAT_SIZE_INFO[tamanho];
   const base = DESKMAT_SIZE_INFO[DEFAULT_DESKMAT_SIZE];
   return scaleOrUndefined({ x: fineRatio(widthCm, base.widthCm), z: fineRatio(depthCm, base.depthCm) });

@@ -11,7 +11,7 @@ import { menuKeyResult, openingForKey, openingIndex, type MenuOpening } from "./
 import styles from "./ShareActions.module.css";
 
 /** Nome de cada formato no menu; a medida do PNG vai ao lado, na mono. */
-export const SHARE_CARD_FORMAT_LABELS: Readonly<Record<ShareCardFormatId, string>> = {
+const SHARE_CARD_FORMAT_LABELS: Readonly<Record<ShareCardFormatId, string>> = {
   story: "Story",
   feed: "Feed",
 };

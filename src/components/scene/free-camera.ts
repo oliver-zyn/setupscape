@@ -139,7 +139,7 @@ function pivotInRoom(point: Vec3): boolean {
 }
 
 /** A caixa de uma peça: o centro e os três semieixos. */
-export interface SubjectBox {
+interface SubjectBox {
   center: Vec3;
   axes: readonly [Vec3, Vec3, Vec3];
 }

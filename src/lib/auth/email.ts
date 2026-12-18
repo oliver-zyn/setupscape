@@ -7,7 +7,7 @@ export const EMAIL_MAX_LENGTH = 254;
  * E-mail como chave da conta: sem espaços nas pontas e todo em minúsculas,
  * para `Fulano@Example.com` e `fulano@example.com` serem a mesma pessoa.
  */
-export const EmailSchema = z
+const EmailSchema = z
   .string()
   .trim()
   .max(EMAIL_MAX_LENGTH)

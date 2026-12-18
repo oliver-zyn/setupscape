@@ -61,7 +61,7 @@ export function centerAndSize({ min, max }: LocalBox): { center: Triple; size: T
   };
 }
 
-export function isAccessoryModelId(value: unknown): value is AccessoryModelId {
+function isAccessoryModelId(value: unknown): value is AccessoryModelId {
   return typeof value === "string" && (ACCESSORY_MODEL_IDS as readonly string[]).includes(value);
 }
 

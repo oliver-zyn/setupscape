@@ -2,7 +2,7 @@ import type { Scene } from "../scene/schema";
 import type { PublicSetup, SetupMutationResult } from "./setup";
 import { clampInteger } from "@/lib/pagination";
 
-export interface CreateSetupInput {
+interface CreateSetupInput {
   cena: Scene;
   /** null para quem não tem conta: o setup expira em 7 dias. */
   dono_id: string | null;
@@ -13,7 +13,7 @@ export interface CreateSetupInput {
   titulo?: string | null;
 }
 
-export interface CreateSetupResult {
+interface CreateSetupResult {
   setup: PublicSetup;
   /**
    * Segredo de edição em texto aberto, só para setup sem dono (com dono é
@@ -22,14 +22,14 @@ export interface CreateSetupResult {
   segredo: string | null;
 }
 
-export interface UpdateSetupInput {
+interface UpdateSetupInput {
   slug: string;
   /** Dono da sessão. O repositório só altera se for o dono do setup. */
   dono_id: string;
   cena: Scene;
 }
 
-export interface ClaimSetupInput {
+interface ClaimSetupInput {
   slug: string;
   /** Dono da sessão que vai assumir o setup. */
   dono_id: string;
@@ -44,7 +44,7 @@ export interface ListByOwnerOptions {
   offset?: number;
 }
 
-export interface ListByOwnerResult {
+interface ListByOwnerResult {
   setups: PublicSetup[];
   /** Total de setups do dono, para a paginação. */
   total: number;
@@ -53,8 +53,8 @@ export interface ListByOwnerResult {
   offset: number;
 }
 
-export const DEFAULT_LIST_LIMIT = 20;
-export const MAX_LIST_LIMIT = 50;
+const DEFAULT_LIST_LIMIT = 20;
+const MAX_LIST_LIMIT = 50;
 
 /** Aplica padrão e faixa de limite e offset: todo adaptador usa a mesma regra. */
 export function normalizeListOptions(options: ListByOwnerOptions = {}) {

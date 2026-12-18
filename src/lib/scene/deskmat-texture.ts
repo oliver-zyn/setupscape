@@ -26,7 +26,7 @@ import { browserCanvas } from "./screen-wallpaper";
  * Não é emissivo.
  */
 
-export interface PatternCanvas {
+interface PatternCanvas {
   image: HTMLCanvasElement | OffscreenCanvas;
   context: PatternPaint2D;
 }

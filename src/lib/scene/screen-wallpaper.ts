@@ -24,7 +24,7 @@ import {
  */
 
 /** Um canvas pronto para o desenho: a imagem que vira textura e o contexto dela. */
-export interface WallpaperCanvas {
+interface WallpaperCanvas {
   image: HTMLCanvasElement | OffscreenCanvas;
   context: Paint2D;
 }

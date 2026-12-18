@@ -15,13 +15,13 @@ import { useSceneStore } from "@/store/SceneStoreProvider";
 import { OwnLightColor } from "./OwnLightColor";
 
 /** Por que a fita atrás do monitor não liga. */
-export const NO_MONITOR_REASON = "Sem monitor na cena: escolha um monitor para acender a fita atrás dele.";
+const NO_MONITOR_REASON = "Sem monitor na cena: escolha um monitor para acender a fita atrás dele.";
 /** A fita atrás do monitor acesa, mas o monitor saiu: ela fica guardada sem aparecer. */
-export const HIDDEN_STRIP_NOTE = "Sem monitor na cena: a fita atrás do monitor não aparece.";
+const HIDDEN_STRIP_NOTE = "Sem monitor na cena: a fita atrás do monitor não aparece.";
 /** Por que a fita da prateleira não liga. */
-export const NO_SHELF_REASON = "Sem prateleira na cena: ponha a prateleira (em Decoração) para acender a fita dela.";
+const NO_SHELF_REASON = "Sem prateleira na cena: ponha a prateleira (em Decoração) para acender a fita dela.";
 /** A fita da prateleira acesa numa cena sem prateleira: ela fica guardada sem aparecer. */
-export const HIDDEN_SHELF_STRIP_NOTE = "Sem prateleira na cena: a fita da prateleira não aparece.";
+const HIDDEN_SHELF_STRIP_NOTE = "Sem prateleira na cena: a fita da prateleira não aparece.";
 
 const STRIP_LABELS: Readonly<Record<LedStripPlace, string>> = {
   mesa: "Sob a mesa",

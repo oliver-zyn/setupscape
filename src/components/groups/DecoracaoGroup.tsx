@@ -31,23 +31,23 @@ import { OwnLightColor } from "./OwnLightColor";
 import styles from "./groups.module.css";
 
 /** Quantas decorações a cena aceita. */
-export const MAX_DECOR = SLOTS.extra.maxItems;
+const MAX_DECOR = SLOTS.extra.maxItems;
 
 /** O texto do grupo vazio. */
-export const EMPTY_DECOR_TEXT = `Plantas, pôsteres, luminárias e o que mais couber, até ${MAX_DECOR} na mesa, na prateleira e na parede.`;
+const EMPTY_DECOR_TEXT = `Plantas, pôsteres, luminárias e o que mais couber, até ${MAX_DECOR} na mesa, na prateleira e na parede.`;
 
 /** Por que a prateleira não cabe na parede. */
-export const SHELF_BLOCKED_REASONS: Readonly<Record<WallShelfBlocker, string>> = {
+const SHELF_BLOCKED_REASONS: Readonly<Record<WallShelfBlocker, string>> = {
   poster: "Sem espaço na parede: o pôster ocupa o lugar da prateleira acima da mesa.",
   altura: "Os monitores sobem demais: não sobra parede para a prateleira acima deles.",
 };
 
 /** Por que o painel não cabe sob a prateleira (ela cabe). */
-export const PANEL_BLOCKED_REASON =
+const PANEL_BLOCKED_REASON =
   "Sem espaço sob a prateleira: os monitores, o braço e o pôster ocupam a parede dos dois lados.";
 
 /** Por que a peça do quarto não cabe na cena (o tapete sempre cabe). */
-export const DECOR_BLOCKED_REASONS: Readonly<Record<Exclude<RoomDecorPiece, "tapete">, string>> = {
+const DECOR_BLOCKED_REASONS: Readonly<Record<Exclude<RoomDecorPiece, "tapete">, string>> = {
   banquinho: "Sem espaço sob a mesa: o gaveteiro, o gabinete no chão e o que está embaixo dela ocupam o vão.",
   painel_ripado: "Sem espaço na parede atrás da mesa: o que encosta nela sobe demais para o painel ripado.",
 };
@@ -66,7 +66,7 @@ const SURFACE_PHRASES: Readonly<Record<SceneSurface, string>> = {
 };
 
 /** A peça do quarto pedida (ou a pedir) não tem lugar na cena; o motivo, ou `null` se cabe. */
-export function decorBlockedReason(piece: RoomDecorPiece, layout: RoomDecorLayout): string | null {
+function decorBlockedReason(piece: RoomDecorPiece, layout: RoomDecorLayout): string | null {
   if (piece === "banquinho" && layout.stool === null) return DECOR_BLOCKED_REASONS.banquinho;
   if (piece === "painel_ripado" && layout.slatPanel === null) return DECOR_BLOCKED_REASONS.painel_ripado;
   return null;

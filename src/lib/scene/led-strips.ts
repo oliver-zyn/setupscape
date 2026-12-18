@@ -40,7 +40,7 @@ import { WALL_SHELF_SIZE, WALL_SHELF_SOCKETS, type ShelfPlacement } from "./wall
  * do modelo, o bloom e os decalques.
  */
 
-export const LED_STRIP_PLACES = ["mesa", "monitor", "prateleira"] as const;
+const LED_STRIP_PLACES = ["mesa", "monitor", "prateleira"] as const;
 
 /** Onde vai uma fita: sob o tampo principal, atrás dos monitores ou na borda da prateleira. */
 export type LedStripPlace = (typeof LED_STRIP_PLACES)[number];
@@ -118,7 +118,7 @@ export interface LedStripAssembly {
   glow: readonly GlowDecal[];
 }
 
-export const NO_LED_STRIPS: LedStripAssembly = { items: [], glow: [] };
+const NO_LED_STRIPS: LedStripAssembly = { items: [], glow: [] };
 
 /** Espessura do tampo de todas as mesas do contrato (de 0,72 a 0,75). */
 const DESK_TOP_THICKNESS = 0.03;
@@ -300,7 +300,7 @@ function monitorFrameOf(body: ItemBody): MonitorFrame {
  * a `CURVE_MAX_GAP` da carcaça. Devolve também o tamanho do painel no mundo
  * (largura e altura), para o halo.
  */
-export function monitorStrip(monitor: AssembledItem): { strip: StripPlacement; panel: readonly [number, number] } {
+function monitorStrip(monitor: AssembledItem): { strip: StripPlacement; panel: readonly [number, number] } {
   const { modelId, scaleX, scaleY, portrait } = monitorFrameOf(monitor.body);
   const panelWidth = MONITOR_MODELS[modelId].width * scaleX;
   const panelHeight = MONITOR_PANEL.height * scaleY;
@@ -349,7 +349,7 @@ function monitorHalo({ key, position: [x, y] }: StripPlacement, [width, height]:
  * face de baixo, perto da borda da frente, com a luz para o chão. Vai até 2
  * cm antes de cada ponta da tábua.
  */
-export function shelfStrip(shelf: ShelfPlacement): StripPlacement {
+function shelfStrip(shelf: ShelfPlacement): StripPlacement {
   const [x, y, z] = shelf.position;
   const [sx, sy, sz] = WALL_SHELF_SOCKETS.socket_strip;
   const scale = shelf.width / WALL_SHELF_SIZE.width;

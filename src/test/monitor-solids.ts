@@ -120,7 +120,7 @@ export function axisSolid(name: string, min: Vec3, max: Vec3): Solid {
  * segundo, virado para a cadeira) em painel, base e pescoço; o resto, a caixa
  * inteira, como as caixas alinhadas de antes (sem giro, é a mesma).
  */
-export function pieceSolids(item: AssembledItem): Solid[] {
+function pieceSolids(item: AssembledItem): Solid[] {
   return item.slot === "monitor" && item.rotationY !== 0 && item.key.startsWith("monitor-")
     ? monitorSolids(item)
     : [boxSolid(item)];

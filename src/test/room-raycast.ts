@@ -7,7 +7,7 @@ import { ROOM_PATCHES, SURROUND_PATCHES, type RoomPatch } from "@/lib/scene/room
 import type { StageSize } from "@/lib/ui/stage-insets";
 
 /** Pontos de amostra por lado da grade, das bordas ao centro do quadro. */
-export const GRID = 17;
+const GRID = 17;
 
 export function patchMesh({ position, rotation, size: [width, height] }: RoomPatch): Mesh {
   // Só a face da frente, como na cena: um plano virado ao contrário não cobre nada.

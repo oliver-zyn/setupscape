@@ -4,7 +4,7 @@
  * a do quarto vazio ("Montar do zero"). Quem gera é o
  * `scripts/miniaturas-setups-prontos.mjs`, com o app rodando.
  */
-export const THUMBNAIL_DIR = "setups-prontos";
+const THUMBNAIL_DIR = "setups-prontos";
 
 /** O `id` da miniatura do quarto vazio. */
 export const EMPTY_THUMBNAIL_ID = "vazio";

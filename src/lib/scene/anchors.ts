@@ -31,7 +31,7 @@ export interface SlotAnchor {
 }
 
 /** Folga entre o fundo do tampo e a parede de fundo (igual em todas as mesas). */
-export const WALL_GAP = 0.02;
+const WALL_GAP = 0.02;
 
 /**
  * Quarto em canto: chão, parede de fundo atrás da mesa e parede à esquerda,

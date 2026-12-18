@@ -7,10 +7,10 @@ import { readFontMetrics, textWidth, type FontMetrics } from "./font-metrics";
 import type { MeasureText } from "./text";
 
 /** Pasta das fontes, a partir da raiz do projeto (o Next roda com ela como diretório atual). */
-export const OG_FONTS_DIR = "src/app/fonts";
+const OG_FONTS_DIR = "src/app/fonts";
 
 /** Uma fonte como o `ImageResponse` recebe. */
-export interface OgFont {
+interface OgFont {
   name: string;
   data: ArrayBuffer;
   /** Cada instância é uma família só; o peso dela já está no desenho das letras. */

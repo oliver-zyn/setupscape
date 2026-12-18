@@ -7,7 +7,7 @@ import styles from "./SetupPageShell.module.css";
 export const SETUP_PANEL_TITLE = "Peças do setup";
 
 /** A dica do botão: diz o que o clique faz. */
-export function partsToggleTitle(open: boolean): string {
+function partsToggleTitle(open: boolean): string {
   return `${open ? "Esconder" : "Mostrar"} as peças do setup (${BACKSLASH_SHORTCUT})`;
 }
 

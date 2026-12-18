@@ -96,7 +96,7 @@ export function assemblePeripherals(
  * teclado completo, mais perto nos formatos menores, sem nunca cruzar o
  * teclado.
  */
-export function mouseAnchor(
+function mouseAnchor(
   sockets: PeripheralSockets,
   keyboardWidth: number | null,
   mouseWidth: number,
@@ -111,7 +111,7 @@ export function mouseAnchor(
 }
 
 /** O que o mousepad evita: o gabinete no tampo, sem tirar o mouse de cima dele. */
-export interface MousepadContext {
+interface MousepadContext {
   /** Largura do mouse (já escalada), centrado em `mouseAt`. */
   mouseWidth: number;
   /** Contorno do gabinete no tampo; `null` sem gabinete ou com ele no chão. */
@@ -125,7 +125,7 @@ export interface MousepadContext {
  * do tampo principal até o tapete caber nele inteiro; o que é maior que o
  * tampo fica centrado nele.
  */
-export function deskmatAnchor(
+function deskmatAnchor(
   sockets: PeripheralSockets,
   [width, , depth]: Vec3,
   mouseAt: SlotAnchor,
@@ -243,7 +243,7 @@ export function clampCenter(center: number, size: number, min: number, max: numb
  * escaladas, para o desenho não esticar). Liso (ou sem o campo) e a caixa
  * genérica ficam como estão.
  */
-export function withDeskmatPattern(body: ItemBody, desenho: DeskmatPattern | undefined): ItemBody {
+function withDeskmatPattern(body: ItemBody, desenho: DeskmatPattern | undefined): ItemBody {
   if (body.kind !== "model" || desenho === undefined || desenho === "liso") {
     return body;
   }
