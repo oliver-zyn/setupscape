@@ -1,10 +1,4 @@
-/*
- * A doca dos grupos. Computador: pílula de vidro flutuante, ícone e nome,
- * com o filete do acento sob o grupo aberto. Celular: faixa opaca na base
- * da tela, os 7 grupos em colunas iguais, sem rolar, com o ícone em cima e o
- * nome embaixo, no menor texto da escala (`--text-label`) e estreito: a
- * 360 px, "Decoração", o mais largo, ocupa 49 dos 50 px da coluna.
- */
+/* A doca: pílula de vidro no computador; no celular, faixa opaca com os 7 grupos em colunas iguais, sem rolar. */
 .dock {
   display: flex;
   gap: var(--space-2xs);
@@ -101,11 +95,7 @@
   }
 }
 
-/*
- * Os nomes precisam de ~21,5rem (7 × "Decoração"). Abaixo de 22rem por
- * dentro da doca (menos de 360 px de tela, ou a fonte do navegador maior,
- * porque o limite é em rem), só os ícones; o nome fica para o leitor de tela.
- */
+/* Os nomes pedem ~21,5rem (7 × "Decoração"); abaixo de 22rem (em rem, segue a fonte), só os ícones. */
 @container (width < 22rem) {
   .group span {
     position: absolute;

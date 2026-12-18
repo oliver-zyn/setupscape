@@ -56,12 +56,7 @@
   font-weight: 500;
 }
 
-/*
- * Aviso de expiração na página do setup: uma linha discreta no topo do
- * palco, centrada no espaço livre, sem cartão (a faixa do palco vem da casca
- * da página). As mensagens do "Guardar na minha conta" entram logo abaixo;
- * vazias, não abrem espaço.
- */
+/* Aviso de expiração: linha discreta no topo do palco, no espaço livre; as mensagens vazias não abrem espaço. */
 .expiration {
   font-size: var(--text-meta);
   line-height: var(--leading-ui);
@@ -92,10 +87,7 @@
   font-weight: 550;
 }
 
-/*
- * Aviso de cópia no editor: uma linha discreta no topo do palco, sobre a
- * faixa do palco (opaca onde está o texto, transparente na base), sem cartão.
- */
+/* Aviso de cópia no editor: linha discreta no topo do palco, sem cartão. */
 .baseNotice {
   padding: var(--space-xs) var(--space-l) var(--space-s);
   background: linear-gradient(var(--color-stage-fade) calc(100% - var(--space-s)), transparent);
@@ -106,10 +98,7 @@
   text-wrap: balance;
 }
 
-/*
- * Cena do link público: o palco inteiro da página do setup, por baixo da
- * interface. A câmera centra o setup no espaço livre entre ela.
- */
+/* Cena do link público: o palco inteiro, por baixo da interface. */
 .stage {
   position: absolute;
   inset: 0;

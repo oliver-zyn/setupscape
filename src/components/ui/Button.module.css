@@ -1,10 +1,4 @@
-/*
- * O botão do site (veja "Componentes" em `docs/UI_DIRECTION.md`). A sombra
- * junta o anel de foco e o brilho do principal: cada estado troca só a sua
- * parte (`--button-ring`, `--button-glow`), e o foco nunca some no hover. O
- * hover só vale com ponteiro de verdade (no toque, ele ficaria preso no botão
- * tocado); o pressionado vale nos dois.
- */
+/* O botão do site: a sombra junta anel de foco e brilho, e cada estado troca só a sua parte; hover só com ponteiro. */
 .button {
   --button-ring: 0 0 transparent;
   --button-glow: 0 0 transparent;
@@ -61,12 +55,7 @@
   display: block;
 }
 
-/*
- * Principal: um só em todo o site, sempre no ciano da marca (a zona Monitor),
- * em qualquer tela e zona (a /s não tem zona, e o neutro sairia claro). O
- * foco e o secundário seguem o acento da zona. O brilho acende mais no hover;
- * o clique afunda 1 px e apaga.
- */
+/* Principal: um só, sempre no ciano da marca (a /s não tem zona); o brilho acende no hover e o clique afunda 1 px. */
 .primary {
   --primary: var(--color-zone-monitor);
   --primary-glow: var(--glow-primary-shape) color-mix(in srgb, var(--primary) 55%, transparent);
@@ -132,11 +121,7 @@
   width: var(--control-height-s);
 }
 
-/*
- * Desabilitado: apagado, sem brilho, e o motivo em texto perto (quem usa).
- * Ocupado (`aria-busy`) também não aceita clique, mas fica aceso: o texto
- * diz o que está acontecendo.
- */
+/* Desabilitado: apagado, com o motivo em texto perto. Ocupado (`aria-busy`) não aceita clique, mas fica aceso. */
 .button:disabled,
 .button[aria-disabled="true"]:not([aria-busy="true"]) {
   --button-glow: 0 0 transparent;

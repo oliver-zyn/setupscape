@@ -1,13 +1,6 @@
 /*
- * O palco é a janela inteira; a interface flutua por cima: o cabeçalho de
- * vidro em cima, o cartão do grupo no canto de cima à esquerda, a doca e a
- * barra da câmera embaixo, no centro. No celular, a doca vai para a base,
- * opaca, e o grupo abre numa folha até a metade, logo acima dela, com a
- * barra da câmera por cima da folha. O canvas nunca muda de tamanho.
- *
- * As faixas cobertas vêm do JavaScript (`--stage-inset-*`, medidas), para as
- * mensagens da cena ficarem no espaço livre; `--bottom-height` é a altura
- * da doca com a barra. Entrada com `--ease-out`, saída com `--ease-in`.
+ * O palco é a janela inteira e a interface flutua por cima; o canvas nunca muda de tamanho. As faixas cobertas vêm
+ * do JavaScript (`--stage-inset-*`); `--bottom-height` é a doca com a barra.
  */
 .shell {
   --notice-bottom: calc(var(--bottom-height, 0px) + var(--space-m));
@@ -16,11 +9,7 @@
   flex: 1;
   height: 100dvh;
   overflow: hidden;
-  /*
-   * Luz por zona: a troca de `data-accent` acende a cor nova devagar, e tudo
-   * o que usa o acento vai junto. Com menos movimento, `--dur-accent` é
-   * zero; na qualidade Baixa (`data-movimento="direto"`), também direta.
-   */
+  /* Luz por zona: a troca de `data-accent` acende a cor nova devagar (direta com menos movimento ou na Baixa). */
   transition: --accent var(--dur-accent) var(--ease-standard);
 }
 
@@ -75,11 +64,7 @@
   display: none;
 }
 
-/*
- * O cartão do grupo: vidro forte, sobre o palco, acima da doca. O corpo
- * rola por dentro. Fechado, apaga e sai um pouco para a esquerda e, no fim
- * da saída, deixa a ordem de tabulação (`visibility` atrasada).
- */
+/* O cartão do grupo; fechado, apaga, sai para a esquerda e deixa a tabulação (`visibility` atrasada). */
 .card {
   position: absolute;
   top: calc(var(--header-height) + var(--space-l));
@@ -113,11 +98,7 @@
     visibility 0s linear var(--dur-panel);
 }
 
-/*
- * A doca e, logo abaixo, a barra da câmera, no centro da base. A caixa em
- * volta não pega o ponteiro: só a doca e a barra. No celular, a barra sobe
- * por cima da folha e o lugar onde ela estava fica sobre o fim da folha.
- */
+/* A doca e a barra da câmera no centro da base; a caixa em volta não pega o ponteiro. */
 .bottom {
   position: absolute;
   bottom: var(--space-m);
@@ -222,11 +203,7 @@
   }
 }
 
-/*
- * Celular: a doca opaca na base (`--dock-height`), a barra da câmera logo
- * acima dela e, com o grupo aberto, a folha entre as duas (a barra sobe a
- * altura da folha). Arrastar a folha para baixo a fecha.
- */
+/* Celular: a doca opaca na base, a barra acima e, com o grupo aberto, a folha entre as duas. */
 @media (width < 720px) {
   .shell[data-card="aberto"] {
     --notice-bottom: calc(var(--bottom-height, 0px) + var(--sheet-height) + var(--space-m));

@@ -1,8 +1,4 @@
-/*
- * A galeria de setups prontos: o diálogo largo sobre a cena escurecida,
- * com as miniaturas em grade (5 colunas no computador, 2 no celular). A
- * grade rola dentro dele; o cabeçalho fica.
- */
+/* A galeria: diálogo largo com as miniaturas em grade, que rola dentro dele. */
 .backdrop {
   position: fixed;
   inset: 0;

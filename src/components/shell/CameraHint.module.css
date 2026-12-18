@@ -1,7 +1,4 @@
-/*
- * A dica da câmera: uma pílula de vidro pequena, com o texto de apoio. Entra
- * devagar e não pega o ponteiro (o arrasto que começa nela gira a cena).
- */
+/* A dica da câmera: pílula de vidro pequena que não pega o ponteiro (o arrasto nela gira a cena). */
 .hint {
   margin: 0;
   padding: var(--space-xs) var(--space-m);

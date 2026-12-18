@@ -1,8 +1,4 @@
-/*
- * O menu de Ajustes, na superfície elevada como os outros menus: a
- * qualidade com a marca na escolhida, a nota do Auto e, só no celular, a
- * conta. Entra descendo `--shift` em `--dur-base`.
- */
+/* O menu de Ajustes na superfície elevada; entra descendo `--shift` em `--dur-base`. */
 .positioner {
   z-index: var(--z-popover);
 }

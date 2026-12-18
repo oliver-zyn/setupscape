@@ -1,9 +1,4 @@
-/*
- * Os controles dos cartões de grupo (pílulas, cartões com miniatura,
- * amostras de cor, interruptor, "Mais opções", peça). Escolhido e foco nunca
- * se confundem: o escolhido tem o anel de dentro, no acento, e a marca; o
- * foco, o contorno de fora. O que não dá fica apagado, mas focável.
- */
+/* Controles dos cartões de grupo: o escolhido tem o anel de dentro e a marca; o foco, o contorno de fora. */
 
 /* Campo: rótulo e escolha da vez, o controle e a linha de apoio. */
 .field {
