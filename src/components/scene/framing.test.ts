@@ -172,8 +172,8 @@ function marginOf({ width, height, fade }: CardScene): number {
 }
 
 describe("framedPose: nenhuma peça principal cortada", () => {
-  it("há casos das cinco mesas, nas duas vistas, nos três formatos", () => {
-    expect(new Set(CASES.map((entry) => entry.desk)).size).toBe(5);
+  it("há casos das seis mesas, nas duas vistas, nos três formatos", () => {
+    expect(new Set(CASES.map((entry) => entry.desk)).size).toBe(6);
     expect(new Set(AREAS.map((area) => area.name.split(" ")[0]))).toEqual(new Set(["story", "feed", "og"]));
   });
 

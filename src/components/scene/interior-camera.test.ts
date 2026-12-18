@@ -176,9 +176,10 @@ function subjectOf(pcCase: PcCase): InteriorSubject {
 }
 
 /**
- * As mesas pedidas (120, 160 e em L, e a 120 com o gaveteiro à direita, que
- * leva o gabinete do chão para perto da parede da esquerda), o gabinete no
- * chão (encostado na parede de fundo) e nos dois lados da mesa, com e sem
+ * As mesas pedidas (120, 160 e em L, a 120 com o gaveteiro à direita, que
+ * leva o gabinete do chão para perto da parede da esquerda, e a de dois
+ * gaveteiros, com o gabinete do chão ao lado dela), o gabinete no chão
+ * (encostado na parede de fundo) e nos dois lados da mesa, com e sem
  * prateleira.
  */
 const PC_CASES: PcCase[] = [
@@ -188,6 +189,7 @@ const PC_CASES: PcCase[] = [
     ),
   ),
   ...[false, true].map((shelf) => ({ desk: "desk_120_drawers" as const, posicao: "chao" as const, shelf, gaveteiro: "direita" as const })),
+  ...[false, true].map((shelf) => ({ desk: "desk_160_drawers" as const, posicao: "chao" as const, shelf })),
 ];
 
 /** O interior só existe no editor: as janelas do editor (uma parte delas) e os formatos sem interface mais comuns. */

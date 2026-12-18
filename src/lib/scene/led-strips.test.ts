@@ -132,6 +132,16 @@ describe("fita sob a mesa", () => {
     expect(stripSpan(strip).minX).toBeGreaterThan(-0.155);
   });
 
+  it("na mesa de dois gaveteiros, vai de um gaveteiro ao outro sem atravessar nenhum (x de -0,39 a 0,39)", () => {
+    const [strip] = assemble(sceneWith({ mesa: true }, [], "desk_160_drawers")).ledStrips.items as [AssembledStrip];
+    const span = stripSpan(strip);
+    expect(span.minX).toBeGreaterThan(-0.39);
+    expect(span.maxX).toBeLessThan(0.39);
+    expect(strip.length).toBeGreaterThan(0.7);
+    // No meio da mesa, como a mesa é simétrica.
+    expect(strip.position[0]).toBeCloseTo(0, 9);
+  });
+
   it("o modelo estica só em x, no comprimento; sem o GLB, a caixa fina pende da face de fixação", () => {
     const [model] = assemble(sceneWith({ mesa: true })).ledStrips.items as [AssembledStrip];
     expect(model.body.kind).toBe("model");

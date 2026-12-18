@@ -26,18 +26,21 @@ const NARROW_FRONTAL: CameraView = { ...CAMERA_VIEWS.frontal, minHorizontalFov: 
 
 /**
  * Vistas próprias das mesas de 160 cm. Na 3/4 de sempre, a cadeira, à frente
- * do centro, tapava o que fica à esquerda na frente. Na 160, a câmera sobe
- * 60 cm e vai um pouco para a direita: a luminária aparece inteira por cima
- * do encosto. Na L, a câmera vem mais pela frente (cerca de 17° da frontal,
+ * do centro, tapava o que fica à esquerda na frente. Na 160 (a reta e a com
+ * dois gaveteiros, com o mesmo tampo), a câmera sobe 60 cm e vai um pouco
+ * para a direita: a luminária aparece inteira por cima do encosto. Na L, a câmera vem mais pela frente (cerca de 17° da frontal,
  * contra 40° da 3/4 de sempre), mais alta, e mira à esquerda: o braço e a
  * luminária aparecem ao lado da cadeira. As outras mesas usam `CAMERA_VIEWS`,
  * sem mudança.
  */
+const VIEWS_160: Partial<Record<CameraViewId, CameraView>> = {
+  frontal: NARROW_FRONTAL,
+  tres_quartos: { ...CAMERA_VIEWS.tres_quartos, position: [2.5, 2.4, 2.9], target: [-0.15, 0.74, 0.1] },
+};
+
 const DESK_VIEWS: Readonly<Partial<Record<DeskModelId, Partial<Record<CameraViewId, CameraView>>>>> = {
-  desk_160: {
-    frontal: NARROW_FRONTAL,
-    tres_quartos: { ...CAMERA_VIEWS.tres_quartos, position: [2.5, 2.4, 2.9], target: [-0.15, 0.74, 0.1] },
-  },
+  desk_160: VIEWS_160,
+  desk_160_drawers: VIEWS_160,
   desk_l: {
     frontal: NARROW_FRONTAL,
     tres_quartos: {
