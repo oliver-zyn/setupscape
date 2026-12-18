@@ -55,10 +55,7 @@ export const MODEL_AXES = ["x", "y", "z"] as const;
 
 export type ModelAxis = (typeof MODEL_AXES)[number];
 
-/**
- * Faixa de escala por eixo aceita pelo catálogo (`params_3d.escala`) e
- * aplicada pelo site. Mais que isso deforma os modelos-base.
- */
+/** Faixa de escala por eixo aceita na cena e aplicada pelo site; mais que isso deforma os modelos-base. */
 export const SCALE_MIN = 0.25;
 export const SCALE_MAX = 4;
 

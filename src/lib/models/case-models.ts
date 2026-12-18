@@ -1,10 +1,6 @@
 /**
- * Família de gabinetes de docs/MODELOS_3D.md ("Gabinetes por tipo"): um
- * GLB por tipo, todos com o mesmo contrato do `pc_case_mid` (origem no centro
- * da base, lateral de vidro em -X, `socket_gpu` na parede de trás). O
- * catálogo escolhe o modelo pelo tipo da peça; a cena usa as medidas para a
- * caixa genérica e a GPU máxima para a GPU não atravessar a frente. Sem Zod:
- * entra no navegador.
+ * Família de gabinetes de docs/MODELOS_3D.md ("Gabinetes por tipo"): um GLB por tipo, todos com o contrato do
+ * `pc_case_mid` (origem no centro da base, vidro em -X, `socket_gpu` na parede de trás). Sem Zod: entra no navegador.
  */
 export const CASE_MODEL_IDS = [
   "pc_case_mid",
@@ -23,10 +19,7 @@ export interface CaseModelSpec {
   width: number;
   height: number;
   depth: number;
-  /**
-   * Comprimento máximo da GPU sem escala, da parede de trás à da frente por
-   * dentro: a GPU mais comprida que isso atravessaria a frente.
-   */
+  /** Comprimento máximo da GPU sem escala, entre as paredes de trás e da frente por dentro. */
   maxGpuLength: number;
 }
 

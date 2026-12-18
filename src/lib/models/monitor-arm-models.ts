@@ -1,12 +1,9 @@
 import type { MonitorModelId } from "./monitor-models";
 
 /**
- * Braço articulado de monitor (docs/MODELOS_3D.md, "Braço de monitor"): um
- * poste preso por grampo na borda de trás do tampo, com um ou dois braços
- * de dois segmentos. O site posa as juntas pelos nomes dos nós
- * do GLB (`armNodes`) para a placa VESA encostar na traseira do monitor. Sem
- * Zod: entra no navegador. As medidas são conferidas contra os GLBs em
- * `monitor-arm-models.test.ts`.
+ * Braço articulado de monitor (docs/MODELOS_3D.md, "Braço de monitor"): um poste na borda de trás do tampo com um ou
+ * dois braços de dois segmentos; o site posa as juntas pelos nomes dos nós. Sem Zod; medidas conferidas contra os
+ * GLBs em `monitor-arm-models.test.ts`.
  */
 export const MONITOR_ARM_MODEL_IDS = ["monitor_arm_single", "monitor_arm_double"] as const;
 
@@ -45,19 +42,13 @@ export const MONITOR_ARM = {
   elbowRadius: 0.024,
   /** Raio do colar em volta do poste. */
   collarRadius: 0.028,
-  /**
-   * Menor distância, na horizontal, do eixo do poste ao pivô do punho: o
-   * braço dobrado, com a placa 0,12 à frente do poste.
-   */
+  /** Menor distância horizontal do eixo do poste ao pivô do punho: o braço dobrado, com a placa 0,12 à frente. */
   minWristDistance: 0.06,
   /** Topo do poste acima do tampo. */
   poleTop: 0.5,
   /** Grampo em C, relativo à origem: meia largura, fundo do manípulo e placas de trás e de cima. */
   clamp: { halfWidth: 0.035, bottom: -0.068, back: -0.043, front: 0.042 },
-  /**
-   * Parte do grampo embaixo do tampo (mordente, sapata e manípulo): só até
-   * esta distância à frente da borda de trás.
-   */
+  /** Parte do grampo embaixo do tampo (mordente, sapata e manípulo): só até esta distância da borda de trás. */
   clampUnderReach: 0.024,
   /** Lado da placa VESA (100 × 100) e espessura dela com o suporte atrás. */
   plateSize: 0.11,
@@ -86,16 +77,15 @@ export function armNodes(index: 1 | 2): {
 
 /** Ponto VESA de um monitor da família, relativo à origem dele (centro da base), sem escala. */
 export interface MonitorVesa {
-  /** Altura do centro do painel em paisagem: escala com o y do catálogo. */
+  /** Altura do centro do painel em paisagem: escala com o y da peça. */
   y: number;
   /** Centro da traseira da carcaça atrás do centro do painel: a profundidade não escala. */
   z: number;
 }
 
 /**
- * Ponto VESA de cada monitor da família, medido nos GLBs (tabela em
- * docs/MODELOS_3D.md): o centro da traseira da carcaça atrás do centro do painel, em
- * paisagem. A frente da tela fica 0,047 à frente dele em todos.
+ * Ponto VESA de cada monitor, medido nos GLBs (tabela em docs/MODELOS_3D.md): o centro da traseira atrás do centro
+ * do painel, em paisagem. A frente da tela fica 0,047 à frente dele.
  */
 export const MONITOR_VESA: Readonly<Record<MonitorModelId, MonitorVesa>> = {
   monitor_27_flat: { y: 0.2854, z: -0.03 },

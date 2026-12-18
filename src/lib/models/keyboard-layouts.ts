@@ -22,10 +22,8 @@ export function keyboardModelId(layout: KeyboardLayout): KeyboardModelId {
 }
 
 /**
- * Formato do teclado, do menor para o maior. O `layout` escolhe o modelo 3D;
- * o 96% tem rótulo próprio e usa o modelo completo estreitado, porque tem
- * teclado numérico. É o que o catálogo infere de cada peça e o que a pessoa
- * escolhe no painel (campo `formato` do teclado na cena).
+ * Formato do teclado (campo `formato` na cena), do menor para o maior. O `layout` escolhe o modelo; o 96% usa o
+ * completo estreitado, porque tem teclado numérico.
  */
 export const KEYBOARD_FORMATS = ["60", "65", "75", "tkl", "96", "full"] as const;
 
@@ -54,11 +52,7 @@ export interface KeyboardScale {
   x: number;
 }
 
-/**
- * Escala sobre o modelo do formato. Só o 96% tem: usa o `keyboard_full`
- * estreitado (~0,39 m sobre os 0,44 m). Os outros formatos têm modelo próprio
- * na largura certa e ficam sem escala, para não estreitar duas vezes.
- */
+/** Escala sobre o modelo: só o 96%, com o `keyboard_full` estreitado; os outros têm modelo na largura certa. */
 const FORMAT_SCALE: Readonly<Partial<Record<KeyboardFormat, KeyboardScale>>> = {
   "96": { x: 0.88 },
 };

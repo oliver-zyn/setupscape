@@ -25,11 +25,7 @@ import {
   type DeskmatSize,
 } from "./options";
 
-/**
- * Uma peça pronta para a montagem: a categoria (a da caixa genérica), o
- * modelo do manifesto e os parâmetros dele (cor do `paint_main`, escala
- * sobre o modelo e partes visíveis), tudo tirado das opções da cena.
- */
+/** Uma peça pronta para a montagem: a categoria (a da caixa genérica), o modelo do manifesto e os parâmetros dele. */
 export interface Piece {
   categoria: CategoryId;
   modelId: string;
@@ -60,10 +56,8 @@ function screenSize(diagonal: number, aspect: AspectRatio) {
 }
 
 /**
- * Escala da tela sobre a tela nominal do modelo (`models/monitor-models.ts`):
- * no `monitor_27_flat` (27" 16:9), um 16:9 dá x = y = polegadas / 27; no
- * ultrawide (34" 3440x1440) e no superwide (49" 32:9), a escala é sobre a
- * tela deles.
+ * Escala da tela sobre a tela nominal do modelo: no `monitor_27_flat` (27" 16:9), x = y = polegadas / 27; no
+ * ultrawide e no superwide, sobre a tela deles.
  */
 function monitorScale(
   diagonalIn: number,
@@ -86,10 +80,8 @@ function piece(categoria: CategoryId, modelId: string, cor: string, escala?: Sca
 const FAN_PARTS = ["part_fan_1", "part_fan_2", "part_fan_3"] as const;
 
 /**
- * O gabinete: o modelo pelo tamanho e pelo estilo; o vidro ou a tampa
- * fechada na lateral (sempre um ou outro); no de malha, as ripas de madeira
- * só no estilo madeira; nos que têm ventoinhas, as N primeiras que o
- * interior deixa (o radiador do water cooler na frente tira as dela).
+ * O gabinete: o modelo pelo tamanho e pelo estilo, o vidro ou a tampa na lateral, as ripas no estilo madeira e as N
+ * primeiras ventoinhas que o interior deixa (o radiador na frente tira as dela).
  */
 export function casePiece(item: ItemOf<"pc">): Piece {
   const modelId = caseModelOfShape(item);

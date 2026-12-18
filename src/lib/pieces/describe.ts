@@ -23,10 +23,8 @@ import {
 import { fixedPieceColor } from "./resolve";
 
 /*
- * As peças da cena descritas em português, pelas opções: o nome que a lista
- * de peças e o card mostram ("Teclado 65% preto", "Monitor ultrawide curvo
- * de 34\" preto"), a medida principal e os detalhes da dica. Sem marca nem
- * modelo de produto.
+ * As peças da cena descritas em português pelas opções: o nome da lista e do card ("Teclado 65% preto"), a medida
+ * principal e os detalhes da dica. Sem marca nem modelo de produto.
  */
 
 /** Gênero e número da palavra que a cor acompanha. */
@@ -143,10 +141,8 @@ const DESK_WORDING: Readonly<Record<DeskModelId, { head: string; measure: string
 };
 
 /**
- * A mesa pelo tipo, pelas medidas e pela cor ("Mesa reta de 120 × 60 cm,
- * estrutura branca"). A cor pinta só a estrutura (pés ou gaveteiros): o
- * tampo é sempre de madeira, e diz isso nos detalhes, com o lado do
- * gaveteiro (na mesa com um só) e o do braço do L.
+ * A mesa pelo tipo, pelas medidas e pela cor ("Mesa reta de 120 × 60 cm, estrutura branca"): a cor pinta só a
+ * estrutura, e o tampo de madeira vai nos detalhes.
  */
 export function describeDesk(mesa: Scene["mesa"]): PieceText {
   const model = resolveDeskModel(mesa.modelo);
@@ -192,11 +188,7 @@ export function describeCase(item: ItemOf<"pc">): PieceText {
   };
 }
 
-/**
- * A placa de vídeo pelo tipo e pela cor ("Placa de vídeo preta com 2
- * ventoinhas", "Placa de vídeo branca de turbina"), com ", na vertical"
- * quando ela vai no suporte; o RGB apagado vai nos detalhes.
- */
+/** A placa de vídeo pelo tipo e pela cor ("Placa de vídeo preta com 2 ventoinhas"), com ", na vertical" no suporte. */
 export function describeGpu(gpu: SceneGpu): PieceText {
   const kind = gpu.turbina ? "de turbina" : `com ${fans(gpu.ventoinhas)}`;
   const name = named("Placa de vídeo", gpu.cor ?? GPU_DEFAULT_COLOR, "f", kind);

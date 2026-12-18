@@ -5,13 +5,9 @@ import type { ItemOf } from "@/lib/scene/schema";
 import { caseModelOfShape, DEFAULT_CASE_FANS, GPU_DEFAULT_COLOR, GPU_MODELS, type GpuFanCount } from "./options";
 
 /*
- * O interior do PC pelas opções: o que cada peça de dentro
- * oferece, o que cabe em cada gabinete (`CASE_INTERIOR` e os encaixes dos
- * GLBs), o padrão de cada escolha e o motivo do que não cabe. A cena grava só
- * o que a pessoa mudou (`interior` e `placa_de_video` do PC); o resto é o
- * padrão do gabinete. O que a cena pede e o gabinete não tem (vindo de fora,
- * ou de outro gabinete) cai no mais próximo que cabe, sem erro. Sem Zod:
- * entra no navegador.
+ * O interior do PC pelas opções: o que cada peça oferece, o que cabe em cada gabinete, o padrão de cada escolha e o
+ * motivo do que não cabe. A cena grava só o que a pessoa mudou; o que ela pede e o gabinete não tem cai no mais
+ * próximo que cabe, sem erro. Sem Zod: entra no navegador.
  */
 
 const BLACK = "#1e1f24";
@@ -113,10 +109,7 @@ export const INTERIOR_DEFAULT_COLORS = {
   cables: WHITE,
 } as const;
 
-/**
- * As ventoinhas que o gabinete já mostra de longe (`part_fan_N`, contadas
- * por `ventoinhas` do PC): no lugar delas, o interior usa o mesmo número.
- */
+/** As ventoinhas que o gabinete mostra de longe (`part_fan_N`): ali, o interior usa as `ventoinhas` do PC. */
 const PART_FAN_PLACE: Readonly<Partial<Record<CaseModelId, FanPlace>>> = {
   case_mid_glass: "frente",
   case_full: "frente",
@@ -389,14 +382,8 @@ function withoutUndefined<T extends object>(value: T): T {
 }
 
 /**
- * O PC com o interior gravado só no que cabe no gabinete dele (depois de
- * trocar o tamanho ou o estilo): a placa que não cabe volta à maior, o
- * cooler que não cabe volta ao padrão (o water cooler sem lugar, junto com
- * o radiador), o radiador maior que o lugar volta ao maior dele, 4 pentes
- * na ITX voltam a 2, a GPU na vertical sem suporte volta ao slot e as
- * ventoinhas a mais num lugar (ou num lugar que o gabinete não tem) voltam
- * ao padrão (todas as que cabem). As
- * escolhas que cabem ficam; a cor da fonte fica mesmo onde ela não aparece.
+ * O PC com o interior gravado só no que cabe no gabinete dele (depois de trocar o tamanho ou o estilo): a escolha
+ * que não cabe volta ao padrão ou ao maior que cabe; as que cabem ficam, e a cor da fonte fica mesmo escondida.
  */
 export function fitInterior(pc: PcItem): PcItem {
   const rules = interiorRules(pc);

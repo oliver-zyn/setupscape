@@ -34,9 +34,8 @@ export function acceptsColor(model: ModelEntry): boolean {
 }
 
 /**
- * Escala final por eixo. Só os eixos de `scale_axes` mudam; os outros ficam
- * em 1. Valor não finito vira 1 e o resto fica entre `SCALE_MIN` e
- * `SCALE_MAX` (sem espelhar: quem espelha é o grupo que monta a cena).
+ * Escala final por eixo: só os de `scale_axes` mudam (os outros ficam em 1), entre `SCALE_MIN` e `SCALE_MAX`; não
+ * finito vira 1. Sem espelhar: quem espelha é o grupo da cena.
  */
 export function resolveScale(
   model: ModelEntry,
@@ -48,10 +47,7 @@ export function resolveScale(
   return [axisScale("x"), axisScale("y"), axisScale("z")];
 }
 
-/**
- * Visibilidade de cada parte do manifesto. Partes que o modelo não tem são
- * ignoradas; parte sem valor fica visível.
- */
+/** Visibilidade de cada parte do manifesto; a que o modelo não tem é ignorada, e sem valor fica visível. */
 export function resolvePartVisibility(
   model: ModelEntry,
   partes: ModelParams["partes"],

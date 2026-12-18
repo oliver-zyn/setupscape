@@ -10,9 +10,8 @@ import { findModel, type ModelParams } from "./params";
 type Scale = NonNullable<ModelParams["escala"]>;
 
 /**
- * Modelo planejado que pode sair de outro já existente: o modelo-base esticado
- * pela razão das medidas nominais. Enquanto o GLB próprio não está no
- * manifesto, o site usa o base; quando o GLB chega, ele passa a valer sozinho.
+ * Modelo planejado que sai de outro já existente, esticado pela razão das medidas nominais: enquanto o GLB próprio
+ * não está no manifesto, o site usa o base.
  */
 export interface ModelSubstitute {
   baseId: string;
@@ -52,11 +51,7 @@ export function multiplyScale(
   return result;
 }
 
-/**
- * Escala da peça sobre as medidas do modelo-base: a do catálogo vezes a do
- * substituto, se o modelo pedido tiver um. Serve para a caixa genérica, que
- * tem as medidas do modelo-base.
- */
+/** Escala da peça sobre as medidas do modelo-base (a da peça vezes a do substituto), para a caixa genérica. */
 export function scaleOnBase(
   modelId: string | null | undefined,
   escala: ModelParams["escala"],
@@ -66,9 +61,8 @@ export function scaleOnBase(
 }
 
 /**
- * Modelo a desenhar: o próprio, se estiver no manifesto (com a escala do
- * catálogo); senão o modelo-base do substituto com a escala multiplicada;
- * senão `null` (a peça usa a caixa genérica).
+ * Modelo a desenhar: o próprio, se estiver no manifesto; senão o modelo-base do substituto com a escala
+ * multiplicada; senão `null` (a caixa genérica).
  */
 export function resolveModel(
   manifest: ModelManifest | null,

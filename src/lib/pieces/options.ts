@@ -3,17 +3,13 @@ import type { MonitorModelId } from "@/lib/models/monitor-models";
 import type { ExtraCategoryId } from "./categories";
 
 /*
- * As opções visuais de cada peça da cena: o que o painel oferece, o que a
- * cena grava (`schema.ts`) e o que move os modelos (`resolve.ts`). Sem marca,
- * nome de modelo nem id de produto: só forma, tamanho, cor e estilo. Sem Zod:
- * entra no navegador.
+ * As opções visuais de cada peça: o que o painel oferece, o que a cena grava (`schema.ts`) e o que move os modelos
+ * (`resolve.ts`). Só forma, tamanho, cor e estilo, sem marca nem produto. Sem Zod: entra no navegador.
  */
 
 /** Cor de uma peça sem cor escolhida na cena, do preto da paleta de docs/MODELOS_3D.md. */
 const BLACK = "#1e1f24";
 const WHITE = "#f1f1f1";
-
-// --- Gabinete --------------------------------------------------------------------------
 
 /** Tamanho do gabinete, do menor para o maior. */
 export const CASE_SIZES = ["compacto", "mini", "medio", "grande"] as const;
@@ -72,8 +68,6 @@ export function caseHasSideChoice(shape: CaseShape): boolean {
   return !(shape.tamanho === "medio" && shape.estilo === "panoramico");
 }
 
-// --- Placa de vídeo ---------------------------------------------------------------------
-
 /** Ventoinhas da placa de vídeo: 1 (compacta), 2 ou 3; a de turbina tem 1 (`turbina` na cena). */
 export const GPU_FAN_COUNTS = [1, 2, 3] as const;
 export type GpuFanCount = (typeof GPU_FAN_COUNTS)[number];
@@ -86,8 +80,6 @@ export const GPU_MODELS: Readonly<Record<GpuFanCount, "gpu_1fan" | "gpu_2fan" | 
   2: "gpu_2fan",
   3: "gpu_3fan",
 };
-
-// --- Monitor ------------------------------------------------------------------------------
 
 /** Formato do monitor: um modelo da família para cada um. */
 export const MONITOR_FORMATS = ["plano", "curvo", "ultrawide_plano", "ultrawide_curvo", "superwide_curvo"] as const;
@@ -138,8 +130,6 @@ export function formatAllowsPortrait(formato: MonitorFormat): boolean {
   return formato === "plano";
 }
 
-// --- Teclado, mouse, tapete e cadeira ------------------------------------------------
-
 export const DEFAULT_KEYBOARD_FORMAT = "full";
 export const KEYBOARD_DEFAULT_COLOR = BLACK;
 export const MOUSE_DEFAULT_COLOR = BLACK;
@@ -187,8 +177,6 @@ export const CHAIR_MODELS: Readonly<Record<ChairType, "chair_gaming" | "chair_er
 
 export const DEFAULT_CHAIR_TYPE: ChairType = "gamer";
 export const CHAIR_DEFAULT_COLOR = BLACK;
-
-// --- Extras ---------------------------------------------------------------------------------
 
 /** Uma variante de um tipo de extra: o modelo, a escala sobre ele e a cor sem escolha. */
 export interface ExtraVariant {

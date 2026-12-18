@@ -2,12 +2,9 @@ import type { CaseModelId } from "./case-models";
 import type { ModelCategory } from "./contract";
 
 /**
- * Peças internas do PC (docs/MODELOS_3D.md, "Interior do PC"): os ids
- * por categoria, o que cada gabinete aceita e as regras para pôr as peças nos
- * encaixes (giros, cabos e mangueiras). Tudo no sistema do site (Y para cima,
- * frente para +Z, vidro em -X), na escala 1: os encaixes acompanham a escala e
- * o espelhamento do gabinete, as peças não herdam a escala. Sem Zod: entra no
- * navegador. Conferido contra o manifesto e os GLBs em `interior-models.test.ts`.
+ * Peças internas do PC (docs/MODELOS_3D.md, "Interior do PC"): ids, o que cada gabinete aceita e as regras dos
+ * encaixes, no sistema do site (vidro em -X) e na escala 1; as peças não herdam a escala do gabinete. Sem Zod;
+ * conferido contra o manifesto e os GLBs em `interior-models.test.ts`.
  */
 
 type Triple = readonly [number, number, number];
@@ -20,14 +17,13 @@ const PSU_MODEL_IDS = ["psu_atx", "psu_sfx"] as const;
 export const CASE_FAN_MODEL_IDS = ["fan_120", "fan_120_rgb", "fan_140", "fan_140_rgb"] as const;
 const CABLE_MODEL_IDS = ["cable_24pin", "cable_pcie", "cable_pcie_angled", "cable_pcie_vertical"] as const;
 const GPU_RISER_MODEL_IDS = ["gpu_riser"] as const;
-/** As GPUs do interior: as duas revisadas (mesmo id e contrato de antes) e as duas novas. */
 export const INTERIOR_GPU_MODEL_IDS = ["gpu_2fan", "gpu_3fan", "gpu_1fan", "gpu_blower"] as const;
 
 export type MotherboardModelId = (typeof MOTHERBOARD_MODEL_IDS)[number];
 export type RadiatorModelId = (typeof RADIATOR_MODEL_IDS)[number];
 export type CaseFanModelId = (typeof CASE_FAN_MODEL_IDS)[number];
 
-/** Os ids de cada categoria nova do manifesto (as GPUs seguem na categoria gpu). */
+/** Os ids de cada categoria do interior no manifesto (as GPUs ficam na categoria `gpu`). */
 export const INTERIOR_MODELS_BY_CATEGORY = {
   motherboard: MOTHERBOARD_MODEL_IDS,
   cpu_cooler: CPU_COOLER_MODEL_IDS,
@@ -229,10 +225,8 @@ export type EulerTuple = readonly [number, number, number, "XYZ" | "ZYX"];
 const HALF_PI = Math.PI / 2;
 
 /**
- * Giros das peças nos encaixes. As outras entram sem giro: placa-mãe, cooler,
- * bomba (saídas para cima), memória, fonte (ventoinha para baixo), riser e
- * cabos. Ventoinhas e radiadores vêm montados no teto (face de montagem para
- * cima); o giro deixa o corpo deles dentro do gabinete.
+ * Giros das peças nos encaixes; as outras entram sem giro. Ventoinhas e radiadores vêm montados no teto (face de
+ * montagem para cima), e o giro deixa o corpo deles dentro do gabinete.
  */
 export const INTERIOR_TURNS = {
   fanTop: [0, 0, 0, "XYZ"],
