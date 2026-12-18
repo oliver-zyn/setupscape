@@ -7,6 +7,7 @@ exports[`prateleira: lugar na parede, em todas as mesas > 27" e 27" em retrato (
   1.52,
   1.52,
   1.52,
+  1.52,
 ]
 `;
 
@@ -17,11 +18,13 @@ exports[`prateleira: lugar na parede, em todas as mesas > dois 27" no braço: o 
   1.624,
   1.45,
   1.45,
+  1.45,
 ]
 `;
 
 exports[`prateleira: lugar na parede, em todas as mesas > dois 32": o painel cabe; sem lado livre, a prateleira sobe para ele passar por cima dos monitores 1`] = `
 [
+  1.71254,
   1.71254,
   1.71254,
   1.71254,
@@ -36,12 +39,14 @@ exports[`prateleira: lugar na parede, em todas as mesas > ultrawide curvo no bra
   1.621,
   1.621,
   1.621,
+  1.621,
   1.45,
 ]
 `;
 
 exports[`prateleira: lugar na parede, em todas as mesas > ultrawide curvo: o painel cabe; sem lado livre, a prateleira sobe para ele passar por cima dos monitores 1`] = `
 [
+  1.621,
   1.621,
   1.621,
   1.621,

@@ -15,6 +15,7 @@ import { DESK_ANCHORS, ROOM } from "./anchors";
 import { assembleScene, sizeOf, type AssembledItem, type AssembledScene, type ModelBody } from "./assembly";
 import { PC_LEG_GAP, PC_MOUSE_GAP } from "./assembly-pc";
 import { footprint, overlaps } from "./assembly-peripherals";
+import { deskSolids } from "./desk-solids";
 import { DESK_LAYOUTS, DESK_MODEL_IDS, DESK_TOP_Y, mainTopRect, type DeskModelId } from "./desks";
 import { framingBoxes } from "./framing-subject";
 import { createEmptyScene, type Scene, type SceneItem } from "./schema";
@@ -124,7 +125,12 @@ function caseProblems(desk: DeskModelId, assembled: AssembledScene): string[] {
     .map((item) => `atravessa ${item.key}`);
   if (onFloor(pc)) {
     const anchors = DESK_ANCHORS[desk];
-    if (box.max[0] > anchors.rightLegInnerX - PC_LEG_GAP + EPS) problems.push("encosta na perna da direita");
+    if (anchors.pcBesideX === null) {
+      if (box.max[0] > anchors.rightLegInnerX - PC_LEG_GAP + EPS) problems.push("encosta na perna da direita");
+    } else if (box.min[0] < anchors.pcBesideX + PC_LEG_GAP - EPS) {
+      problems.push("encosta no gaveteiro da direita");
+    }
+    if (deskSolids(desk).some((solid) => boxesCross(box, solid))) problems.push("atravessa a mesa");
     if (box.min[2] < ROOM.backWallZ + WALL_CLEARANCE - EPS) problems.push("perto demais da parede de fundo");
     if (box.max[1] > UNDER_CROSSBAR + EPS) problems.push("bate na travessa");
     if (box.min[2] < mainTopRect(DESK_LAYOUTS[desk]).minZ - EPS) problems.push("passa da borda de trás do tampo");
@@ -178,6 +184,15 @@ describe("gabinete no chão: x pelo tamanho, longe da perna", () => {
     desk_120_drawers: { default: 0.4, case_panoramic: 0.375, case_full: 0.395 },
     desk_140: { default: 0.48, case_panoramic: 0.475 },
     desk_160: { default: 0.58, case_panoramic: 0.575 },
+    // Ao lado da mesa: a face de dentro fica sempre a 1 cm do gaveteiro (0,78), e o mais largo cresce para fora.
+    desk_160_drawers: {
+      default: 0.885,
+      case_mid_glass: 0.89,
+      case_panoramic: 0.92,
+      case_compact: 0.87,
+      case_mini: 0.88,
+      case_full: 0.9,
+    },
     desk_l: { default: 0.58, case_panoramic: 0.575 },
   };
 
@@ -188,21 +203,28 @@ describe("gabinete no chão: x pelo tamanho, longe da perna", () => {
       const expectedX = FLOOR_X[desk][id] ?? FLOOR_X[desk].default;
       expect(pc.position[0], id).toBeCloseTo(expectedX, 9);
       expect([pc.position[1], pc.position[2]], id).toEqual([0, anchors.pcFloor.position[2]]);
-      // A fórmula: o lugar do contrato, ou a face interna da perna menos a folga e meia largura.
-      const formula = Math.min(anchors.pcFloor.position[0], anchors.rightLegInnerX - PC_LEG_GAP - CASE_MODELS[id].width / 2);
+      // A fórmula: o lugar do contrato, ou a face interna da perna menos a folga e meia largura;
+      // ao lado da mesa, a face de fora do gaveteiro mais a folga e meia largura.
+      const half = CASE_MODELS[id].width / 2;
+      const formula =
+        anchors.pcBesideX === null
+          ? Math.min(anchors.pcFloor.position[0], anchors.rightLegInnerX - PC_LEG_GAP - half)
+          : anchors.pcBesideX + PC_LEG_GAP + half;
       expect(pc.position[0], id).toBeCloseTo(formula, 9);
     }
   });
 
-  it("o panorâmico, mais largo que o espaço do contrato, anda para a esquerda: 0,375, 0,475 e 0,575", () => {
+  it("o panorâmico, mais largo que o espaço do contrato, anda para a esquerda: 0,375, 0,475 e 0,575; ao lado da mesa, para fora (0,92)", () => {
     const xs = DESK_MODEL_IDS.map((desk) => drawnPc(assemble(desk, pcItem("case_panoramic"), ...MONITOR_SETS['dois 27"'])).position[0]);
-    expect(xs).toEqual([0.375, 0.375, 0.475, 0.575, 0.575]);
+    expect(xs).toEqual([0.375, 0.375, 0.475, 0.575, 0.92, 0.575]);
   });
 
   it("os modelos que cabem no lugar do contrato apontam o mesmo encaixe da mesa (o pc_case_mid nunca muda)", () => {
     for (const desk of DESK_MODEL_IDS) {
       const anchors = DESK_ANCHORS[desk];
-      for (const id of ["pc_case_mid", "case_mid_mesh", "case_compact", "case_mini"] as const) {
+      // Ao lado da mesa, só os da largura do pc_case_mid ficam no lugar do contrato: a face de dentro é fixa.
+      const same = anchors.pcBesideX === null ? (["case_compact", "case_mini"] as const) : [];
+      for (const id of ["pc_case_mid", "case_mid_mesh", ...same] as const) {
         const assembled = assemble(desk, pcItem(id), ...MONITOR_SETS['dois 27"']);
         expect(assembled.slotAnchors.pc, `${desk} ${id}`).toBe(anchors.pcFloor);
       }
@@ -238,6 +260,7 @@ describe("gabinete sobre a mesa: só se couber inteiro no tampo", () => {
     },
     desk_140: { "sem monitor": [], 'um 27"': [], 'um 34"': ["case_panoramic"], 'dois 27"': ALL, 'dois 34"': ALL },
     desk_160: { "sem monitor": [], 'um 27"': [], 'um 34"': [], 'dois 27"': ALL, 'dois 34"': ALL },
+    desk_160_drawers: { "sem monitor": [], 'um 27"': [], 'um 34"': [], 'dois 27"': ALL, 'dois 34"': ALL },
     desk_l: { "sem monitor": [], 'um 27"': [], 'um 34"': ["case_panoramic"], 'dois 27"': ALL, 'dois 34"': ALL },
   };
 

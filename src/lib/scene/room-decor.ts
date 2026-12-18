@@ -155,9 +155,11 @@ export function placeStool(desk: DeskModelId, drawersRight: boolean, obstacles: 
     x <= range.max + EPSILON &&
     blocked.every((block) => x <= block.min + EPSILON || x >= block.max - EPSILON);
   const side = drawersRight ? -1 : 1;
+  // O vão entre os gaveteiros da `desk_160_drawers` é mais estreito: o lado vai até onde ele deixa.
+  const within = (x: number) => Math.min(range.max, Math.max(range.min, x));
   const candidates = [
-    chairX + side * STOOL_SIDE_OFFSET,
-    chairX - side * STOOL_SIDE_OFFSET,
+    within(chairX + side * STOOL_SIDE_OFFSET),
+    within(chairX - side * STOOL_SIDE_OFFSET),
     // Os dois lados tomados: o centro livre mais perto do meio, entre o que está lá.
     ...[range.min, range.max, ...blocked.flatMap((block) => [block.min, block.max])].sort(
       (a, b) => Math.abs(a - chairX) - Math.abs(b - chairX),

@@ -1,7 +1,7 @@
-"""desk_set: conferência e prévias das cinco mesas (não exporta nem mexe no manifesto).
+"""desk_set: conferência e prévias das seis mesas (não exporta nem mexe no manifesto).
 
-1. Interpenetração. Para cada mesa (desk_120, desk_140, desk_160, desk_120_drawers e
-   desk_l), monta como o site: o quarto room_basic na origem, a mesa na origem dela no
+1. Interpenetração. Para cada mesa (desk_120, desk_140, desk_160, desk_120_drawers,
+   desk_160_drawers e desk_l), monta como o site: o quarto room_basic na origem, a mesa na origem dela no
    site (STYLE_KIT, "Rodada 2: contrato das mesas"), monitor, teclado e mouse nos
    encaixes, a luminária no socket_extra (na desk_l, sobre o braço), a cadeira no
    socket_chair girada 180 graus e o gabinete espelhado em x (como no site), uma vez no
@@ -11,15 +11,17 @@
    A conferência roda com cada cadeira de CHAIRS (chair_gaming e chair_ergonomic), ou
    só com a de --chair.
    Também confere as caixas livres do contrato: o espaço do gabinete no chão (até
-   0,47 m) e o vão das pernas da cadeira (x a 0,35 m do socket_chair, z a partir de 0
+   0,47 m; na desk_160_drawers, ao lado da mesa, à direita do gaveteiro da direita, na
+   largura do gabinete mais largo) e o vão das pernas da cadeira (x a 0,35 m do socket_chair, z a partir de 0
    ou, na desk_120_drawers, de 0,23, à frente do gaveteiro, até 0,65 m), procurando
    triângulos e vértices da mesa dentro delas. As caixas encolhem 1 mm em cada face, para
    encostar na divisa (a frente dos puxadores em z 0,23) não contar como invasão. E o
    contrário: tudo o que a cadeira põe sob o tampo principal (atrás da borda da frente
    dele) tem de ficar dentro do vão das pernas da cadeira, que aqui cresce 2 mm em cada
    face (a cadeira sobe 1 mm); braço ou assento acima de 0,65 m ali conta como problema.
-2. tools/blender/previews/desk_set.png: as cinco mesas, sem nada em cima, em duas
-   fileiras (atrás 120, 140 e 160; na frente a com gaveteiro e a em L), de frente e do alto.
+2. tools/blender/previews/desk_set.png: as seis mesas, sem nada em cima, em duas
+   fileiras (atrás 120, 140 e 160; na frente a com gaveteiro, a com dois gaveteiros e a em
+   L), de frente e do alto.
 3. tools/blender/previews/desk_l_set.png: a desk_l montada (monitor, teclado, mouse,
    gabinete no socket_pc com a GPU dentro, luminária no braço e cadeira) no quarto, lado a
    lado pelas duas câmeras do site: 3/4 (à esquerda; nela a cadeira esconde o braço) e
@@ -56,15 +58,17 @@ importlib.reload(sk)  # pega edições do kit ao rodar de novo na mesma sessão 
 SET_ID = "desk_set"
 L_SET_ID = "desk_l_set"
 PILOT = runpy.run_path(os.path.join(HERE, "pilot_set.py"))
-SHAPES = runpy.run_path(os.path.join(HERE, "desk_120.py"))["SHAPES"]
+DESK_MODULE = runpy.run_path(os.path.join(HERE, "desk_120.py"))
+SHAPES = DESK_MODULE["SHAPES"]
 
-DESKS = ("desk_120", "desk_140", "desk_160", "desk_120_drawers", "desk_l")
+DESKS = ("desk_120", "desk_140", "desk_160", "desk_120_drawers", "desk_160_drawers", "desk_l")
 # Do contrato, no sistema do site: origem de cada mesa e gabinete no chão (relativo à mesa).
 DESK_ORIGIN = {
     "desk_120": (0.0, 0.0, 0.0),
     "desk_140": (0.0, 0.0, 0.05),
     "desk_160": (0.0, 0.0, 0.05),
     "desk_120_drawers": (0.0, 0.0, 0.0),
+    "desk_160_drawers": (0.0, 0.0, 0.05),
     "desk_l": (0.0, 0.0, 0.0),
 }
 PC_FLOOR = {
@@ -72,13 +76,33 @@ PC_FLOOR = {
     "desk_140": (0.48, 0.0, -0.08),
     "desk_160": (0.58, 0.0, -0.08),
     "desk_120_drawers": (0.40, 0.0, -0.05),
+    "desk_160_drawers": (0.885, 0.0, -0.08),  # ao lado da mesa: 1 cm à direita do gaveteiro
     "desk_l": (0.58, 0.0, -0.05),
 }
 # Caixas livres do contrato (relativas à mesa, sistema do site).
 PC_FLOOR_FREE = (0.125, 0.25, 0.47)  # à esquerda do gabinete, à frente dele, altura
 CHAIR_FREE = (0.35, 0.65)  # meia largura em volta do socket_chair, altura
 CHAIR_FREE_FROM = {"desk_120_drawers": 0.23}  # z onde o vão começa (os outros: 0)
-LEG_INNER_FACE = {"desk_120": 0.525, "desk_140": 0.625, "desk_160": 0.725, "desk_120_drawers": 0.525, "desk_l": 0.725}
+# Face interna das pernas da direita (na desk_160_drawers, a do gaveteiro da direita).
+LEG_INNER_FACE = {
+    "desk_120": 0.525,
+    "desk_140": 0.625,
+    "desk_160": 0.725,
+    "desk_120_drawers": 0.525,
+    "desk_160_drawers": 0.39,
+    "desk_l": 0.725,
+}
+# Face de fora do gaveteiro da direita (x relativo, sistema do site), das medidas do desk_120.py.
+PEDESTAL_OUTER_FACE = {
+    desk_id: DESK_MODULE["twin_bounds"](shape.width, shape.depth)[1][1]
+    for desk_id, shape in SHAPES.items()
+    if shape.twin_drawers
+}
+# Mesas com o gabinete no chão ao lado, fora da mesa: x da face esquerda dele (1 cm à direita
+# do gaveteiro da direita, que vai até 0,77) e a largura do mais largo (case_panoramic).
+PC_BESIDE_GAP = 0.01
+PC_BESIDE = {desk_id: round(outer + PC_BESIDE_GAP, 6) for desk_id, outer in PEDESTAL_OUTER_FACE.items()}
+PC_BESIDE_WIDTH = 0.28
 
 # Peças sobre a mesa: (modelo, encaixe). A luminária vai no socket_extra (na desk_l, o braço).
 ON_DESK = (
@@ -93,7 +117,7 @@ CHAIR_ID = "chair_gaming"  # a das prévias, sem --chair
 CHAIRS = ("chair_gaming", "chair_ergonomic")  # o site põe qualquer uma no socket_chair
 LIFT = 0.001  # folga de apoio no teste de interpenetração (e de divisa nas caixas livres)
 
-SET_ROWS = (("desk_120", "desk_140", "desk_160"), ("desk_120_drawers", "desk_l"))  # de trás para a frente
+SET_ROWS = (("desk_120", "desk_140", "desk_160"), ("desk_120_drawers", "desk_160_drawers", "desk_l"))  # de trás para a frente
 SET_GAP = 0.35  # entre mesas da mesma fileira
 ROW_GAP = 0.7  # entre as fileiras
 SET_VIEW = (0.35, -1.4, 1.0)
@@ -199,8 +223,12 @@ def free_boxes(desk_id: str, margin: float = LIFT) -> dict[str, tuple[Vector, Ve
     left, front, height = PC_FLOOR_FREE
     chair_x = shape.sockets["socket_chair"][0]
     half, chair_h = CHAIR_FREE
+    if desk_id in PC_BESIDE:
+        floor_x = (PC_BESIDE[desk_id], PC_BESIDE[desk_id] + PC_BESIDE_WIDTH)
+    else:
+        floor_x = (pc_x - left, LEG_INNER_FACE[desk_id])
     free = {
-        "gabinete no chão": ((pc_x - left, 0.0, -shape.depth / 2.0), (LEG_INNER_FACE[desk_id], height, pc_z + front)),
+        "gabinete no chão": ((floor_x[0], 0.0, -shape.depth / 2.0), (floor_x[1], height, pc_z + front)),
         "pernas da cadeira": (
             (chair_x - half, 0.0, CHAIR_FREE_FROM.get(desk_id, 0.0)),
             (chair_x + half, chair_h, 2.0),
@@ -272,7 +300,7 @@ def remove_sockets(objects: list[bpy.types.Object]) -> list[bpy.types.Object]:
 
 
 def render_set() -> str:
-    """As cinco mesas em duas fileiras, alinhadas pela borda de trás de cada fileira."""
+    """As seis mesas em duas fileiras, alinhadas pela borda de trás de cada fileira."""
     scene = sk.build_scene()
     objects: list[bpy.types.Object] = []
     back = 0.0  # borda de trás da fileira (y do Blender, decrescendo para a frente)
@@ -318,7 +346,7 @@ def render_l_set(chair_id: str = CHAIR_ID) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> dict | None:
-    """Confere as cinco mesas com as cadeiras e renderiza as prévias. Devolve os problemas
+    """Confere as seis mesas com as cadeiras e renderiza as prévias. Devolve os problemas
     (por mesa e cadeira) e os caminhos (None com --help)."""
     parser = sk.ArgumentParser(prog="desk_set.py", description="Conferência e prévias das mesas")
     parser.add_argument("--check-only", action="store_true", help="só a conferência, sem prévias")

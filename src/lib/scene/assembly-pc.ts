@@ -25,7 +25,10 @@ export const GPU_ROTATION_Y = -Math.PI / 2;
 export const PC_MONITOR_GAP = 0.01;
 /** Folga mínima entre o gabinete na mesa e o lugar do mouse e do teclado. */
 export const PC_MOUSE_GAP = 0.01;
-/** Folga mínima entre o gabinete no chão e a face interna das pernas do lado dele. */
+/**
+ * Folga mínima entre o gabinete no chão e a face interna das pernas do lado
+ * dele (ou, ao lado da `desk_160_drawers`, a face de fora do gaveteiro).
+ */
 export const PC_LEG_GAP = 0.01;
 /** Folga mínima entre o gabinete na mesa e o extra da mesa. */
 export const PC_EXTRA_GAP = 0.01;
@@ -52,10 +55,13 @@ export interface AssembledPc {
 
 /**
  * O que decide o lugar do gabinete numa mesa: o `socket_pc` no tampo, o lugar
- * no chão e a perna da direita, e o tampo, o teclado e o mouse, que o
- * gabinete na mesa não cobre.
+ * no chão e a perna da direita (ou o gaveteiro ao lado do qual ele fica), e o
+ * tampo, o teclado e o mouse, que o gabinete na mesa não cobre.
  */
-export type PcAnchors = Pick<DeskAnchors, "pc" | "pcFloor" | "rightLegInnerX" | "top" | "mouse" | "keyboard">;
+export type PcAnchors = Pick<
+  DeskAnchors,
+  "pc" | "pcFloor" | "rightLegInnerX" | "pcBesideX" | "top" | "mouse" | "keyboard"
+>;
 
 /** O que já está na mesa antes do gabinete, e o lado do gaveteiro. */
 export interface PcSurroundings {
@@ -236,13 +242,20 @@ function grown(rect: TopRect, gap: number): TopRect {
  * face de fora a pelo menos `PC_LEG_GAP` da perna (o gabinete mais largo anda
  * para dentro) e a traseira sem passar da borda de trás do tampo (o mais
  * fundo anda para a frente, longe da parede e do rodapé). Com o gaveteiro à
- * direita (`drawersRight`), no simétrico, embaixo do lado esquerdo.
+ * direita (`drawersRight`), no simétrico, embaixo do lado esquerdo. Ao lado
+ * da mesa (`pcBesideX`, na `desk_160_drawers`), a face de dentro fica sempre
+ * a `PC_LEG_GAP` do gaveteiro: o mais largo cresce para fora da mesa.
  */
-function floorAnchor([width, , depth]: Vec3, { pcFloor, rightLegInnerX, top }: PcAnchors, drawersRight: boolean): SlotAnchor {
+function floorAnchor(
+  [width, , depth]: Vec3,
+  { pcFloor, rightLegInnerX, pcBesideX, top }: PcAnchors,
+  drawersRight: boolean,
+): SlotAnchor {
   const [floorX, y, floorZ] = pcFloor.position;
-  const x = Math.min(floorX, rightLegInnerX - PC_LEG_GAP - width / 2);
+  const x =
+    pcBesideX === null ? Math.min(floorX, rightLegInnerX - PC_LEG_GAP - width / 2) : pcBesideX + PC_LEG_GAP + width / 2;
   const z = Math.max(floorZ, top.minZ + depth / 2);
-  const movedX = floorX - x > EPSILON;
+  const movedX = Math.abs(floorX - x) > EPSILON;
   const movedZ = z - floorZ > EPSILON;
   if (drawersRight) {
     return { ...pcFloor, position: [toNanometer(top.minX + top.maxX - x), y, movedZ ? toNanometer(z) : floorZ] };

@@ -146,8 +146,10 @@ const DESK_TOP_THICKNESS = 0.03;
 export const DESK_STRIP_BACK_INSET = 0.06;
 /** Da borda do lado ao fim da fita: as pernas vão de 0,03 a 0,075 da borda, mais 1 cm. */
 const DESK_STRIP_SIDE_INSET = 0.085;
-/** Lado direito do gaveteiro da `desk_120_drawers` (x, relativo à origem), mais 1 cm de folga. */
-const DRAWERS_RIGHT_X = -0.155 + 0.01;
+/** Folga da fita até o gaveteiro. */
+const DRAWERS_STRIP_GAP = 0.01;
+/** Lado direito do gaveteiro da `desk_120_drawers` (x, relativo à origem), mais a folga. */
+const DRAWERS_RIGHT_X = -0.155 + DRAWERS_STRIP_GAP;
 
 /** Da face de fixação até a carcaça: meio milímetro, sem briga de profundidade. */
 const MONITOR_STRIP_GAP = 0.0005;
@@ -225,20 +227,23 @@ function isDrawnMonitor(item: AssembledItem): boolean {
 /**
  * Sob o tampo principal, perto da borda de trás, entre as pernas (na
  * `desk_120_drawers`, ao lado do gaveteiro: à direita dele, ou à esquerda
- * com ele à direita, `drawersRight`), com a face de fixação na face de baixo
- * do tampo e a luz para o chão.
+ * com ele à direita, `drawersRight`; na `desk_160_drawers`, no vão entre os
+ * dois), com a face de fixação na face de baixo do tampo e a luz para o chão.
  */
 export function deskStrip(desk: DeskModelId, drawersRight = false): StripPlacement {
   const layout = DESK_LAYOUTS[desk];
   const top = mainTopRect(layout);
   const drawers = desk === DRAWERS_DESK;
+  const twinInner = layout.pedestals ? layout.pedestals.innerX - DRAWERS_STRIP_GAP : Number.POSITIVE_INFINITY;
   const left = Math.max(
     top.minX + DESK_STRIP_SIDE_INSET,
     drawers && !drawersRight ? layout.origin[0] + DRAWERS_RIGHT_X : Number.NEGATIVE_INFINITY,
+    layout.origin[0] - twinInner,
   );
   const right = Math.min(
     top.maxX - DESK_STRIP_SIDE_INSET,
     drawers && drawersRight ? layout.origin[0] - DRAWERS_RIGHT_X : Number.POSITIVE_INFINITY,
+    layout.origin[0] + twinInner,
   );
   return {
     key: "fita-mesa",

@@ -7,11 +7,13 @@
    no clássico, a profundidade da cavidade; no máximo os 0,40 m que o gpu_2fan.py aceita),
    1 mm à frente da parede de trás, e procura
    cruzamento triângulo contra triângulo (BVH) com o gabinete (corpo, vidro e ventoinhas).
-2. Embaixo das cinco mesas. Monta como o site (tools/blender/desk_set.py): quarto, mesa
+2. Embaixo das seis mesas. Monta como o site (tools/blender/desk_set.py): quarto, mesa
    na origem dela, as duas cadeiras no socket_chair (giradas 180 graus) e o gabinete com a
    gpu_3fan, espelhado em x (scale.x = -1 no site), no chão na posição do contrato
    (PC_FLOOR do desk_set.py). Gabinete mais largo que WIDE (0,25 m) vai para x = face
-   interna da perna da direita - largura / 2 - 0,01. Tudo sobe 1 mm (LIFT) e cada par
+   interna da perna da direita - largura / 2 - 0,01. Na desk_160_drawers o gabinete fica
+   ao lado da mesa, com a face esquerda 1 cm à direita do gaveteiro da direita (PC_BESIDE
+   do desk_set.py), em qualquer largura. Tudo sobe 1 mm (LIFT) e cada par
    (gabinete com quarto, mesa e cada cadeira) passa pelo teste BVH. Também confere a
    altura (abaixo de MAX_FLOOR_HEIGHT, sob as travessas da mesa).
 3. tools/blender/previews/case_set.png e case_set_noite.png: os tipos lado a lado (da
@@ -146,7 +148,10 @@ def check_gpus(case_id: str) -> list[str]:
 
 def floor_x(desk_id: str, width: float) -> float:
     """x do gabinete no chão (relativo à mesa): o do contrato ou, se for largo, encostado
-    na face interna da perna da direita com LEG_MARGIN de folga."""
+    na face interna da perna da direita com LEG_MARGIN de folga. Ao lado da mesa
+    (PC_BESIDE), a face esquerda fica sempre no mesmo lugar."""
+    if desk_id in DESK["PC_BESIDE"]:
+        return DESK["PC_BESIDE"][desk_id] + width / 2.0
     x = DESK["PC_FLOOR"][desk_id][0]
     if width > WIDE:
         x = DESK["LEG_INNER_FACE"][desk_id] - width / 2.0 - LEG_MARGIN
@@ -201,9 +206,12 @@ def floor_report() -> list[str]:
             x = floor_x(desk_id, width)
             _x, _y, z = DESK["PC_FLOOR"][desk_id]
             back = DESK["DESK_ORIGIN"][desk_id][2] + z - depth / 2.0  # absoluto (a parede fica em -0,32)
-            leg = DESK["LEG_INNER_FACE"][desk_id] - (x + width / 2.0)
+            if desk_id in DESK["PC_BESIDE"]:
+                leg, where, what = x - width / 2.0 - DESK["PEDESTAL_OUTER_FACE"][desk_id], "ao lado da", "do gaveteiro"
+            else:
+                leg, where, what = DESK["LEG_INNER_FACE"][desk_id] - (x + width / 2.0), "sob", "da perna"
             lines.append(
-                f"{case_id} sob {desk_id}: x {x:.3f}, folga da perna {leg * 100:.1f} cm, "
+                f"{case_id} {where} {desk_id}: x {x:.3f}, folga {what} {leg * 100:.1f} cm, "
                 f"traseira em z {back:.3f} (parede a {(back + 0.32) * 100:.1f} cm)"
             )
     return lines
@@ -274,7 +282,8 @@ def main(argv: Sequence[str] | None = None) -> dict | None:
             problems[f"{case_id} gpu"] = found
             for desk_id in DESK["DESKS"]:
                 found = check_desk(desk_id, case_id)
-                print(f"{case_id} sob {desk_id}:", "nada se cruza" if not found else "; ".join(found))
+                where = "ao lado da" if desk_id in DESK["PC_BESIDE"] else "sob"
+                print(f"{case_id} {where} {desk_id}:", "nada se cruza" if not found else "; ".join(found))
                 problems[f"{case_id} {desk_id}"] = found
         for line in floor_report():
             print(line)

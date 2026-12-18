@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import type { ChairType, MonitorFormat } from "@/lib/pieces/options";
 import type { DeskModelId } from "@/lib/scene/desks";
@@ -188,13 +188,14 @@ export function MonitorArt({ format }: { format: MonitorFormat }) {
   );
 }
 
-type DeskShape = "reta" | "gaveteiro" | "l";
+type DeskShape = "reta" | "gaveteiro" | "dois_gaveteiros" | "l";
 
 const DESK_SHAPES: Readonly<Record<DeskModelId, readonly [DeskShape, number]>> = {
   desk_120: ["reta", 30],
   desk_140: ["reta", 36],
   desk_160: ["reta", 42],
   desk_120_drawers: ["gaveteiro", 32],
+  desk_160_drawers: ["dois_gaveteiros", 42],
   desk_l: ["l", 36],
 };
 
@@ -229,35 +230,48 @@ export function DeskArt({ model }: { model: DeskModelId }) {
     );
   const drawerWidth = 11;
   const drawerX = x0 + width - drawerWidth - 0.5;
+  // Com dois gaveteiros não há pernas: um gaveteiro de cinco gavetas, de puxador cavado, em cada ponta.
+  const twin = shape === "dois_gaveteiros";
+  const drawerUnit = (x: number, count: number, cut: boolean) => (
+    <Fragment key={x}>
+      <path
+        d={`M${x + drawerWidth} ${y + thickness} l${depth * 0.55} -${rise * 0.55} v${legHeight} l-${depth * 0.55} ${rise * 0.55} Z`}
+        fill={SIDE}
+      />
+      <rect x={x} y={y + thickness} width={drawerWidth} height={legHeight} fill={FACE} stroke={LINE} strokeWidth={0.6} strokeOpacity={0.45} />
+      {Array.from({ length: count - 1 }, (_, index) => index + 1).map((index) => (
+        <path key={index} d={`M${x} ${round(y + thickness + (legHeight * index) / count)}h${drawerWidth}`} stroke={LINE} strokeWidth={0.6} opacity={0.45} />
+      ))}
+      {Array.from({ length: count }, (_, index) => index).map((index) => (
+        <path
+          key={`handle-${index}`}
+          d={
+            cut
+              ? `M${x + drawerWidth / 2 - 2} ${round(y + thickness + (legHeight * index) / count + 0.5)}q2 1.6 4 0`
+              : `M${x + drawerWidth / 2 - 2} ${round(y + thickness + (legHeight * index) / count + 3)}h4`
+          }
+          fill="none"
+          stroke={ACCENT}
+          strokeWidth={cut ? 0.8 : 1}
+          strokeLinecap="round"
+        />
+      ))}
+    </Fragment>
+  );
   return (
     <svg viewBox="0 0 64 40" aria-hidden="true" focusable="false">
-      <rect x={x0 + width + depth - 3} y={y - rise + thickness} width={1.8} height={legHeight} fill={SIDE} />
-      {shape !== "l" && <rect x={x0 + depth} y={y - rise + thickness} width={1.8} height={legHeight} fill={SIDE} />}
+      {!twin && <rect x={x0 + width + depth - 3} y={y - rise + thickness} width={1.8} height={legHeight} fill={SIDE} />}
+      {shape !== "l" && !twin && <rect x={x0 + depth} y={y - rise + thickness} width={1.8} height={legHeight} fill={SIDE} />}
+      {/* Os gaveteiros ficam sob o tampo: desenhados antes dele, a lateral não passa por cima da borda da frente. */}
+      {shape === "gaveteiro" && drawerUnit(drawerX, 3, false)}
+      {twin && [x0 + 0.5, drawerX].map((x) => drawerUnit(x, 5, true))}
       {top}
       <rect x={x0} y={y} width={width} height={thickness} fill={FACE} stroke={LINE} strokeWidth={0.6} strokeOpacity={0.4} />
       <path d={`M${x0 + width} ${y} l${depth} -${rise} v${thickness} l-${depth} ${rise} Z`} fill={SIDE} />
-      <rect x={x0 + 1} y={y + thickness} width={2.2} height={legHeight} fill={FACE} stroke={LINE} strokeWidth={0.5} strokeOpacity={0.4} />
-      {shape === "gaveteiro" ? (
-        <>
-          <path
-            d={`M${drawerX + drawerWidth} ${y + thickness} l${depth * 0.55} -${rise * 0.55} v${legHeight} l-${depth * 0.55} ${rise * 0.55} Z`}
-            fill={SIDE}
-          />
-          <rect x={drawerX} y={y + thickness} width={drawerWidth} height={legHeight} fill={FACE} stroke={LINE} strokeWidth={0.6} strokeOpacity={0.45} />
-          {[1, 2].map((index) => (
-            <path key={index} d={`M${drawerX} ${round(y + thickness + (legHeight * index) / 3)}h${drawerWidth}`} stroke={LINE} strokeWidth={0.6} opacity={0.45} />
-          ))}
-          {[0, 1, 2].map((index) => (
-            <path
-              key={`handle-${index}`}
-              d={`M${drawerX + drawerWidth / 2 - 2} ${round(y + thickness + (legHeight * index) / 3 + 3)}h4`}
-              stroke={ACCENT}
-              strokeWidth={1}
-              strokeLinecap="round"
-            />
-          ))}
-        </>
-      ) : (
+      {!twin && (
+        <rect x={x0 + 1} y={y + thickness} width={2.2} height={legHeight} fill={FACE} stroke={LINE} strokeWidth={0.5} strokeOpacity={0.4} />
+      )}
+      {(shape === "reta" || shape === "l") && (
         <rect x={x0 + width - 3.2} y={y + thickness} width={2.2} height={legHeight} fill={FACE} stroke={LINE} strokeWidth={0.5} strokeOpacity={0.4} />
       )}
     </svg>

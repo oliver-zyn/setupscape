@@ -1134,6 +1134,18 @@ describe("posição do gabinete e lado do gaveteiro", () => {
     expect(expectScene(input)).toEqual(input);
   });
 
+  it("a mesa de dois gaveteiros entra sem mudar a versão, com ou sem o campo do gaveteiro", () => {
+    const empty = createEmptyScene();
+    for (const mesa of [
+      { ...empty.mesa, modelo: "desk_160_drawers" },
+      { ...empty.mesa, modelo: "desk_160_drawers", gaveteiro: "direita" as const },
+    ]) {
+      const input = v4({ mesa });
+      expect(expectScene(input)).toEqual(input);
+      expect(expectScene(input).versao).toBe(4);
+    }
+  });
+
   it("sem os campos, a cena não ganha o padrão escrito", () => {
     const scene = expectScene(v4({ itens: [pc() as SceneItem] }));
     expect(Object.hasOwn(scene.itens[0]!, "posicao")).toBe(false);

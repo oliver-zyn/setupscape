@@ -79,6 +79,12 @@ export interface DeskAnchors {
   pcFloor: SlotAnchor;
   /** Face interna das pernas da direita (x): o gabinete no chão não passa dela. */
   rightLegInnerX: number;
+  /**
+   * Face de fora do gaveteiro da direita (x) na `desk_160_drawers`: o
+   * gabinete no chão fica ao lado da mesa, à direita dela. `null` nas outras
+   * mesas (o gabinete fica embaixo do tampo).
+   */
+  pcBesideX: number | null;
   /** `socket_chair`, de frente para a mesa. */
   cadeira: SlotAnchor;
   /**
@@ -107,6 +113,7 @@ function anchorsOf(desk: DeskLayout): DeskAnchors {
     pc: onTop(deskSocket(desk, "pc")),
     pcFloor: { position: onDesk(desk, desk.pcFloor), rotationY: 0, surface: "floor" },
     rightLegInnerX: desk.origin[0] + desk.rightLegInnerX,
+    pcBesideX: desk.pedestals ? desk.origin[0] + desk.pedestals.outerX : null,
     cadeira: { position: deskSocket(desk, "chair"), rotationY: Math.PI, surface: "floor" },
     extras: {
       desk: onTop(deskSocket(desk, "extra")),

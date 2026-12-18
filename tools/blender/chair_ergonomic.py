@@ -22,7 +22,7 @@ Encaixe na mesa (STYLE_KIT, contrato das mesas): com o socket_chair 0,25 m à fr
 borda do tampo, só o assento (0,255 m à frente do pistão, a 0,46 m) e os rodízios da
 frente passam sob a borda, abaixo de 0,65 m e dentro do vão das pernas da cadeira. Os
 braços ficam com o topo a 0,645 m e terminam 0,16 m à frente do pistão, longe da
-travessa (0,66 a 0,72 m). Conferido por desk_set.py -- --check-only nas cinco mesas.
+travessa (0,66 a 0,72 m). Conferido por desk_set.py -- --check-only nas seis mesas.
 Essa altura dos braços vale para o assento padrão: o topo sobe junto com --seat-height
 (0,705 m com 0,52 m), o que não pega no tampo, porque os braços terminam antes da borda.
 

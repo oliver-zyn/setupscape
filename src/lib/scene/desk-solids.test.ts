@@ -26,7 +26,8 @@ describe("deskSolids", () => {
     const solids = deskSolids(desk);
     const top = mainTopRect(DESK_LAYOUTS[desk]);
     const legs = standing(solids);
-    expect(legs.length).toBeGreaterThanOrEqual(3);
+    // A de dois gaveteiros fica só sobre eles; as outras têm ao menos três apoios.
+    expect(legs.length).toBeGreaterThanOrEqual(DESK_LAYOUTS[desk].pedestals ? 2 : 3);
     for (const solid of solids) {
       expect(solid.max[1]).toBeLessThanOrEqual(DESK_TOP_Y);
       for (const axis of [0, 1, 2]) expect(solid.min[axis]!).toBeLessThan(solid.max[axis]!);
@@ -48,11 +49,31 @@ describe("deskSolids", () => {
     for (const leg of right) expect(leg.min[0]).toBeCloseTo(DESK_ANCHORS[desk].rightLegInnerX);
   });
 
-  it("a em L tem o braço e cinco pernas; as retas, quatro; a de gaveteiro, duas e o gaveteiro", () => {
+  it("a em L tem o braço e cinco pernas; as retas, quatro; a de gaveteiro, duas e o gaveteiro; a de dois, só os gaveteiros", () => {
     expect(standing(deskSolids("desk_l"))).toHaveLength(5);
     expect(deskSolids("desk_l").filter(({ max }) => max[1] === DESK_TOP_Y)).toHaveLength(2);
     for (const desk of ["desk_120", "desk_140", "desk_160"] as const) expect(standing(deskSolids(desk))).toHaveLength(4);
     expect(standing(deskSolids("desk_120_drawers"))).toHaveLength(3);
+    expect(standing(deskSolids("desk_160_drawers"))).toHaveLength(2);
+  });
+
+  it("na de dois gaveteiros, o tampo sem travessas e os gaveteiros de tools/blender/desk_120.py (0,38 × 0,58)", () => {
+    const [slab, ...pedestals] = deskSolids("desk_160_drawers");
+    const near = (actual: readonly number[], expected: readonly number[]) =>
+      expected.forEach((value, axis) => expect(actual[axis]).toBeCloseTo(value, 9));
+    // Sem travessas: só o tampo de 3 cm, com a origem 5 cm à frente.
+    near(slab!.min, [-0.8, DESK_TOP_Y - 0.03, -0.3]);
+    near(slab!.max, [0.8, DESK_TOP_Y, 0.4]);
+    expect(pedestals).toHaveLength(2);
+    near(pedestals[0]!.min, [-0.77, 0, -0.26]);
+    near(pedestals[0]!.max, [-0.39, DESK_TOP_Y - 0.03, 0.32]);
+    near(pedestals[1]!.min, [0.39, 0, -0.26]);
+    near(pedestals[1]!.max, [0.77, DESK_TOP_Y - 0.03, 0.32]);
+    // Simétrica: espelhada é ela mesma.
+    const mirrored = deskSolids("desk_160_drawers", true);
+    expect(new Set(mirrored.map((solid) => `${solid.min[0].toFixed(6)} ${solid.max[0].toFixed(6)}`))).toEqual(
+      new Set(deskSolids("desk_160_drawers").map((solid) => `${solid.min[0].toFixed(6)} ${solid.max[0].toFixed(6)}`)),
+    );
   });
 
   it("o gaveteiro fica onde o gabinete no chão desvia dele, dos dois lados", () => {
@@ -97,7 +118,7 @@ describe("o gabinete no chão e as partes da mesa", () => {
     (["esquerda", "direita"] as const satisfies readonly DrawerSide[]).map((gaveteiro) => ({ desk, gaveteiro })),
   );
 
-  it.each(cases)("$desk, gaveteiro à $gaveteiro: o gabinete não atravessa perna nem gaveteiro", ({ desk, gaveteiro }) => {
+  it.each(cases)("$desk, gaveteiro à $gaveteiro: o gabinete não atravessa perna, gaveteiro nem tampo", ({ desk, gaveteiro }) => {
     const empty = createEmptyScene();
     const scene = {
       ...empty,
@@ -107,7 +128,30 @@ describe("o gabinete no chão e as partes da mesa", () => {
     const pc = assembleScene(scene, MANIFEST).items.find((item) => item.slot === "pc");
     expect(pc).toBeDefined();
     const box = itemBox(pc!);
-    const crossed = standing(deskSolids(desk, drawersOnRight(desk, gaveteiro))).filter((solid) => cross(box, solid));
+    const crossed = deskSolids(desk, drawersOnRight(desk, gaveteiro)).filter((solid) => cross(box, solid));
     expect(crossed).toEqual([]);
+  });
+
+  it("na de dois gaveteiros, todo gabinete no chão fica fora da mesa, 1 cm à direita do gaveteiro", () => {
+    const empty = createEmptyScene();
+    for (const [tamanho, estilo] of [
+      ["compacto", undefined],
+      ["mini", undefined],
+      ["medio", undefined],
+      ["medio", "panoramico"],
+      ["grande", undefined],
+    ] as const) {
+      const scene = {
+        ...empty,
+        mesa: { ...empty.mesa, modelo: "desk_160_drawers" },
+        itens: [{ slot: "pc" as const, tamanho, ...(estilo ? { estilo } : {}), posicao: "chao" as const }],
+      };
+      const pc = assembleScene(scene, MANIFEST).items.find((item) => item.slot === "pc");
+      const box = itemBox(pc!);
+      const label = `${tamanho} ${estilo ?? ""}`;
+      expect(box.min[0], label).toBeCloseTo(0.78, 9);
+      expect(box.min[0], label).toBeGreaterThan(mainTopRect(DESK_LAYOUTS.desk_160_drawers).maxX - 0.03);
+      expect(deskSolids("desk_160_drawers").filter((solid) => cross(box, solid)), label).toEqual([]);
+    }
   });
 });

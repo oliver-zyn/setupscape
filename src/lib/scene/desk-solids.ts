@@ -10,8 +10,9 @@ export interface SolidBox {
 /*
  * As partes sólidas das mesas, com as medidas de `tools/blender/desk_120.py`
  * (que gera todas): o tampo com as travessas embaixo dele, as pernas e o
- * gaveteiro. Servem para a câmera do "Por dentro" não entrar na mesa: o vão
- * embaixo do tampo, entre as pernas, continua livre.
+ * gaveteiro (ou os dois gaveteiros da `desk_160_drawers`, de `pedestals`).
+ * Servem para a câmera do "Por dentro" não entrar na mesa: o vão embaixo do
+ * tampo, entre as pernas, continua livre.
  */
 const TOP_THICKNESS = 0.03;
 const APRON_HEIGHT = 0.06;
@@ -33,8 +34,8 @@ interface Rect {
   maxZ: number;
 }
 
-function slab({ minX, maxX, minZ, maxZ }: Rect): SolidBox {
-  return { min: [minX, UNDER_TOP - APRON_HEIGHT, minZ], max: [maxX, DESK_TOP_Y, maxZ] };
+function slab({ minX, maxX, minZ, maxZ }: Rect, aprons = true): SolidBox {
+  return { min: [minX, aprons ? UNDER_TOP - APRON_HEIGHT : UNDER_TOP, minZ], max: [maxX, DESK_TOP_Y, maxZ] };
 }
 
 function leg(x: number, z: number): SolidBox {
@@ -44,14 +45,25 @@ function leg(x: number, z: number): SolidBox {
 
 /**
  * As partes sólidas da mesa na cena: o tampo (com as travessas), as pernas
- * e, na mesa com gaveteiro, o gaveteiro no lugar das pernas da esquerda.
+ * e, na mesa com gaveteiro, o gaveteiro no lugar das pernas da esquerda. Na
+ * `desk_160_drawers`, o tampo sem travessas e os dois gaveteiros.
  * `mirrored`: a mesa espelhada em X (o gaveteiro à direita).
  */
 export function deskSolids(desk: DeskModelId, mirrored = false): SolidBox[] {
   const layout = DESK_LAYOUTS[desk];
   const top = mainTopRect(layout);
-  const solids: SolidBox[] = [slab(top)];
-  if (layout.arm) {
+  const { pedestals } = layout;
+  const solids: SolidBox[] = [slab(top, pedestals === null)];
+  if (pedestals) {
+    // Os dois gaveteiros, do chão ao tampo, sem pernas nem travessas.
+    const [x, , z] = layout.origin;
+    for (const [minX, maxX] of [
+      [-pedestals.outerX, -pedestals.innerX],
+      [pedestals.innerX, pedestals.outerX],
+    ] as const) {
+      solids.push({ min: [x + minX, 0, z + pedestals.minZ], max: [x + maxX, UNDER_TOP, z + pedestals.maxZ] });
+    }
+  } else if (layout.arm) {
     // O L: o braço sai da borda esquerda para a frente, sobre cinco pernas (sem a do canto de dentro).
     const [x, , z] = layout.origin;
     const arm = { minX: x + layout.arm.minX, maxX: x + layout.arm.maxX, minZ: z + layout.arm.minZ, maxZ: z + layout.arm.maxZ };
