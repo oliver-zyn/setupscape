@@ -38,6 +38,7 @@ import {
   PC_POSITIONS,
   SCENE_SLOT_LIMITS,
   SCENE_SURFACES,
+  SECOND_MONITOR_SIDES,
   SLOT_IDS,
   type SlotId,
 } from "./slots";
@@ -224,10 +225,11 @@ const PcItemSchema = z
   });
 
 /**
- * Um monitor; o primeiro da lista é o principal e o segundo fica à direita
- * dele. O formato escolhe o modelo e as polegadas, a escala sobre ele (só as
- * do formato). Sem `suporte`, fica no pé; sem `papel_de_parede`, a tela
- * padrão. Só o plano vai para retrato.
+ * Um monitor; o primeiro da lista é o principal e o segundo fica ao lado
+ * dele, do `lado` escolhido (sem o campo, à direita; o principal nunca tem o
+ * campo, `SceneItemsSchema`). O formato escolhe o modelo e as polegadas, a
+ * escala sobre ele (só as do formato). Sem `suporte`, fica no pé; sem
+ * `papel_de_parede`, a tela padrão. Só o plano vai para retrato.
  */
 const MonitorItemSchema = z
   .strictObject({
@@ -246,6 +248,9 @@ const MonitorItemSchema = z
       .optional(),
     papel_de_parede: z
       .enum(MONITOR_WALLPAPERS, `papel de parede inválido: use ${orList(MONITOR_WALLPAPERS)}`)
+      .optional(),
+    lado: z
+      .enum(SECOND_MONITOR_SIDES, `lado do segundo monitor inválido: use ${orList(SECOND_MONITOR_SIDES)}`)
       .optional(),
   })
   .superRefine((item, ctx) => {
@@ -352,7 +357,10 @@ const SceneItemSchema = z.discriminatedUnion(
   },
 );
 
-/** Itens da cena: no máximo `MAX_SCENE_ITEMS`, com o limite de cada slot. */
+/**
+ * Itens da cena: no máximo `MAX_SCENE_ITEMS`, com o limite de cada slot. O
+ * `lado` é só do segundo monitor: o primeiro da lista (o principal) não o tem.
+ */
 const SceneItemsSchema = z
   .array(SceneItemSchema)
   .max(MAX_SCENE_ITEMS, tooManyItemsMessage(MAX_SCENE_ITEMS))
@@ -360,6 +368,9 @@ const SceneItemsSchema = z
     const counts = new Map<SlotId, number>();
     const extraIds = new Set<string>();
     items.forEach((item, index) => {
+      if (item.slot === "monitor" && item.lado !== undefined && !counts.has("monitor")) {
+        ctx.addIssue({ code: "custom", path: [index, "lado"], message: "o lado só existe no segundo monitor" });
+      }
       if (item.slot === "extra" && item.id !== undefined) {
         if (extraIds.has(item.id)) {
           ctx.addIssue({ code: "custom", path: [index, "id"], message: `id do extra repetido: "${item.id}"` });

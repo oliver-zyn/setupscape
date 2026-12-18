@@ -54,6 +54,7 @@ import {
   setWallShelf,
   setWallShelfColor,
   setSceneLight,
+  setSecondMonitorSide,
 } from "./edit";
 import type { DeskModelId } from "./desks";
 import { createEmptyScene, DEFAULT_ROOM_LIGHT_INTENSITY, parseScene, type Scene, type SceneItem } from "./schema";
@@ -607,6 +608,8 @@ describe("nenhuma edição muta a entrada e o resultado sempre é válido", () =
     ["setMonitorColor", (s) => setMonitorColor(s, 0, "#ABCDEF")],
     ["setMonitorOrientation", (s) => setMonitorOrientation(s, 0, "retrato")],
     ["removeMonitor", (s) => removeMonitor(s, 0)],
+    ["setSecondMonitorSide esquerda", (s) => setSecondMonitorSide(s, "esquerda")],
+    ["removeMonitor do principal com o segundo à esquerda", (s) => removeMonitor(setSecondMonitorSide(s, "esquerda"), 0)],
     ["setKeyboardFormat", (s) => setKeyboardFormat(s, "tkl")],
     ["setDeskmatSize", (s) => setDeskmatSize(s, "120x60")],
     ["setChairType", (s) => setChairType(s, "ergonomica")],
@@ -974,6 +977,55 @@ describe("setPcRgb", () => {
     expect(setCaseSize(scene, "grande").itens[0]).toEqual({ ...pc, tamanho: "grande", rgb: "ambiente" });
     expect(setCaseStyle(scene, "vidro").itens[0]).toEqual({ ...pc, estilo: "vidro", rgb: "ambiente" });
     expect(removeSlotItem(scene, "pc").itens).toEqual([]);
+  });
+});
+
+describe("setSecondMonitorSide", () => {
+  const two = frozen(addSecondMonitor(sceneWith([plano(27), { slot: "mouse" }])));
+
+  it("esquerda grava o campo no segundo e direita o tira: a cena volta a ser a de antes", () => {
+    const left = expectValid(setSecondMonitorSide(two, "esquerda"));
+    expect(left.itens).toEqual([plano(27), { ...plano(27), lado: "esquerda" }, { slot: "mouse" }]);
+    const right = expectValid(setSecondMonitorSide(frozen(left), "direita"));
+    expect(right).toEqual(two);
+    expect(right.itens.some((item) => Object.hasOwn(item, "lado"))).toBe(false);
+  });
+
+  it("o mesmo lado devolve a mesma cena", () => {
+    expect(setSecondMonitorSide(two, "direita")).toBe(two);
+    const left = frozen(setSecondMonitorSide(two, "esquerda"));
+    expect(setSecondMonitorSide(left, "esquerda")).toBe(left);
+  });
+
+  it("só com o segundo monitor; o lado é esquerda ou direita", () => {
+    expect(() => setSecondMonitorSide(sceneWith([plano(27)]), "esquerda")).toThrow(
+      "adicione o segundo monitor antes de escolher o lado dele",
+    );
+    expect(() => setSecondMonitorSide(sceneWith([]), "direita")).toThrow(SceneEditError);
+    expect(() => setSecondMonitorSide(two, "meio" as never)).toThrow("lado do segundo monitor inválido");
+  });
+
+  it("as outras edições do segundo guardam o lado; o principal nunca o ganha", () => {
+    const left = frozen(setSecondMonitorSide(two, "esquerda"));
+    const edited = expectValid(
+      setMonitorStand(
+        setMonitorWallpaper(setMonitorOrientation(setMonitorSize(setMonitorFormat(left, 1, "plano"), 1, 24), 1, "retrato"), 1, "jogo"),
+        "braco",
+      ),
+    );
+    expect(edited.itens[1]).toMatchObject({ tamanho: 24, orientacao: "retrato", papel_de_parede: "jogo", suporte: "braco", lado: "esquerda" });
+    expect(Object.hasOwn(edited.itens[0]!, "lado")).toBe(false);
+    expect(expectValid(setMonitorFormat(left, 1, "curvo")).itens[1]).toMatchObject({ formato: "curvo", lado: "esquerda" });
+    expect(expectValid(setMonitorColor(left, 1, "#ffffff")).itens[1]).toMatchObject({ cor: "#ffffff", lado: "esquerda" });
+  });
+
+  it("tirado o principal, o segundo vira o principal sem o lado; tirado o segundo, o lado sai com ele", () => {
+    const left = frozen(setMonitorSize(setSecondMonitorSide(two, "esquerda"), 1, 24));
+    const promoted = expectValid(removeMonitor(left, 0));
+    expect(promoted.itens).toEqual([plano(24), { slot: "mouse" }]);
+    expect(expectValid(removeMonitor(left, 1))).toEqual(sceneWith([plano(27), { slot: "mouse" }]));
+    // De volta a dois, o novo segundo começa à direita (sem o campo).
+    expect(expectValid(addSecondMonitor(promoted)).itens[1]).not.toHaveProperty("lado");
   });
 });
 

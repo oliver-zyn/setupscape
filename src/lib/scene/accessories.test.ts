@@ -77,6 +77,8 @@ const extra = (spec: ExtraSpec, superficie?: "mesa" | "prateleira"): SceneItem =
   ...spec,
   ...(superficie ? { superficie } : {}),
 });
+/** O segundo monitor à esquerda do principal. */
+const onLeft = (item: SceneItem): SceneItem => ({ ...item, lado: "esquerda" }) as SceneItem;
 const pcOnDesk: SceneItem = { slot: "pc", tamanho: "medio", posicao: "mesa_direita" };
 const pcOnFloor: SceneItem = { slot: "pc", tamanho: "medio", posicao: "chao" };
 
@@ -134,8 +136,14 @@ describe("acessórios: modelos e opções", () => {
 });
 
 describe("acessórios: caixas de som (par)", () => {
-  it.each(DESK_MODEL_IDS)("%s: uma de cada lado dos monitores, a 2 cm, dentro do tampo", (desk) => {
-    for (const monitors of [[monitor(M27)], [monitor(M27), monitor(M27)], [monitor(M27, "retrato")]]) {
+  it.each(DESK_MODEL_IDS)("%s: uma de cada lado dos monitores (o segundo à direita ou à esquerda), a 2 cm, dentro do tampo", (desk) => {
+    const portrait24: SceneItem = { ...monitor(M27, "retrato"), tamanho: 24 } as SceneItem;
+    const pairs = [
+      [monitor(M27), monitor(M27)],
+      [monitor(M27), portrait24],
+      [monitor(M27), onLeft(portrait24)],
+    ];
+    for (const monitors of [[monitor(M27)], ...pairs, [monitor(M27, "retrato")]]) {
       const scene = sceneWith([...monitors, extra(SPEAKERS)], desk);
       const outcome = outcomeOf(scene, SPEAKERS);
       if (monitors.length === 2 && outcome?.blocker === "lados") continue; // dois monitores tomam o tampo
@@ -153,6 +161,26 @@ describe("acessórios: caixas de som (par)", () => {
         expect(box.min[0]).toBeGreaterThanOrEqual(top.minX - 1e-9);
         expect(box.max[0]).toBeLessThanOrEqual(top.maxX + 1e-9);
       }
+    }
+  });
+
+  it.each(["desk_160", "desk_l"] as const)("%s: com o segundo à esquerda, o par fica em volta do conjunto, no tampo", (desk) => {
+    const portrait24: SceneItem = { ...monitor(M27, "retrato"), tamanho: 24 } as SceneItem;
+    for (const suporte of [undefined, "braco"] as const) {
+      const pair = [monitor(M27, "paisagem", suporte), onLeft({ ...portrait24, ...(suporte ? { suporte } : {}) } as SceneItem)];
+      const scene = sceneWith([...pair, pcOnFloor, extra(SPEAKERS)], desk);
+      expect(outcomeOf(scene, SPEAKERS), `${desk} ${suporte ?? "pe"}`).toMatchObject({ encaixe: "mesa_par", blocker: null });
+      const assembled = assemble(scene);
+      const second = assembled.items.find((item) => item.key === "monitor-1");
+      const main = assembled.items.find((item) => item.key === "monitor-0");
+      expect((second?.position[0] ?? 0) < (main?.position[0] ?? 0)).toBe(true);
+      const [left, right] = itemsOf(scene, keyOf(SPEAKERS));
+      const span = monitorSpan(assembled.items);
+      expect(itemBox(left!).max[0]).toBeCloseTo(span.left - SPEAKER_GAP, 6);
+      expect(itemBox(right!).min[0]).toBeCloseTo(span.right + SPEAKER_GAP, 6);
+      const top = mainTopRect(DESK_LAYOUTS[desk]);
+      expect(itemBox(left!).min[0]).toBeGreaterThanOrEqual(top.minX - 1e-9);
+      expect(itemBox(right!).max[0]).toBeLessThanOrEqual(top.maxX + 1e-9);
     }
   });
 
@@ -236,8 +264,13 @@ describe("acessórios: caixas de som (par)", () => {
 });
 
 describe("acessórios: microfone com braço", () => {
-  it.each(DESK_MODEL_IDS)("%s: grampo na borda de trás, ao lado dos monitores, girado para o centro", (desk) => {
-    for (const monitors of [[monitor(M27)], [monitor(M27), monitor(M27)], [monitor(M27, "paisagem", "braco")]]) {
+  it.each(DESK_MODEL_IDS)("%s: grampo na borda de trás, ao lado dos monitores (o segundo de qualquer lado), girado para o centro", (desk) => {
+    const pairs = [
+      [monitor(M27), monitor(M27)],
+      [monitor(M27), onLeft(monitor(M27))],
+      [monitor(M27, "paisagem", "braco"), onLeft(monitor(M27, "paisagem", "braco"))],
+    ];
+    for (const monitors of [[monitor(M27)], ...pairs, [monitor(M27, "paisagem", "braco")]]) {
       const scene = sceneWith([...monitors, pcOnFloor, extra(MIC)], desk);
       const outcome = outcomeOf(scene, MIC);
       if (monitors.length === 2 && outcome?.blocker === "borda") continue; // dois monitores tomam a borda
@@ -265,6 +298,21 @@ describe("acessórios: microfone com braço", () => {
     expect(outcomeOf(scene, MIC)).toMatchObject({ encaixe: "borda_direita", blocker: null });
     expect(right?.rotationY).toBeLessThan(0);
   });
+
+  it.each(["desk_140", "desk_160", "desk_l"] as const)(
+    "%s: com o segundo à esquerda, a borda da esquerda fica com ele e o grampo vai para a direita, girado para o centro",
+    (desk) => {
+      for (const suporte of [undefined, "braco"] as const) {
+        const pair = [monitor(M27, "paisagem", suporte), onLeft(monitor(M27, "paisagem", suporte))];
+        const scene = sceneWith([...pair, pcOnFloor, extra(MIC)], desk);
+        expect(outcomeOf(scene, MIC), `${desk} ${suporte ?? "pe"}`).toMatchObject({ encaixe: "borda_direita", blocker: null });
+        const [mic] = itemsOf(scene, keyOf(MIC));
+        expect(mic?.rotationY).toBeCloseTo(-MIC_ARM_TURN, 6);
+        const right = sceneWith([monitor(M27, "paisagem", suporte), monitor(M27, "paisagem", suporte), pcOnFloor, extra(MIC)], desk);
+        expect(outcomeOf(right, MIC)?.encaixe).toBe("borda_esquerda");
+      }
+    },
+  );
 
   it("sem lugar dos dois lados, recusa; máximo um", () => {
     const full = sceneWith([monitor(M34), pcOnDesk, extra(LAMP), extra(MIC), extra(WHITE_MIC)]);

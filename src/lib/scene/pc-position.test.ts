@@ -43,6 +43,8 @@ interface Setup {
   posicao?: PcPosition;
   gaveteiro?: DrawerSide;
   monitors?: number;
+  /** O lado do segundo monitor; sem ele, à direita. */
+  lado?: "esquerda";
   suporte?: MonitorStand;
   /** Polegadas do monitor plano. */
   monitor?: number;
@@ -55,6 +57,7 @@ function sceneOf({
   posicao,
   gaveteiro,
   monitors = 1,
+  lado,
   suporte,
   monitor = 24,
   pc = CASE,
@@ -62,12 +65,13 @@ function sceneOf({
 }: Setup): Scene {
   const empty = createEmptyScene();
   const pcItems: SceneItem[] = pc ? [{ ...pc, ...(posicao ? { posicao } : {}) }] : [];
-  const monitorItems = Array.from({ length: monitors }, (): SceneItem => ({
+  const monitorItems = Array.from({ length: monitors }, (_, index): SceneItem => ({
     slot: "monitor",
     formato: "plano",
     tamanho: monitor,
     orientacao: "paisagem",
     ...(suporte ? { suporte } : {}),
+    ...(index === 1 && lado ? { lado } : {}),
   }));
   return {
     ...empty,
@@ -130,14 +134,22 @@ const POSITIONS: readonly (PcPosition | undefined)[] = [
 ];
 
 describe("posição do gabinete nas cinco mesas", () => {
+  // Com dois monitores, o segundo à direita (sem o campo) ou à esquerda.
+  const monitorSets = [
+    { monitors: 1, lado: undefined, label: "1 monitor" },
+    { monitors: 2, lado: undefined, label: "2 monitores" },
+    { monitors: 2, lado: "esquerda", label: "2 monitores (o segundo à esquerda)" },
+  ] as const;
   const cases = DESK_MODEL_IDS.flatMap((desk) =>
     POSITIONS.flatMap((posicao) =>
-      ([1, 2] as const).flatMap((monitors) =>
+      monitorSets.flatMap(({ monitors, lado, label }) =>
         (["pe", "braco"] as const).flatMap((suporte) =>
           (["esquerda", "direita"] as const).map((gaveteiro) => ({
             desk,
             posicao,
             monitors,
+            lado,
+            label,
             suporte,
             gaveteiro,
           })),
@@ -147,7 +159,7 @@ describe("posição do gabinete nas cinco mesas", () => {
   );
 
   it.each(cases)(
-    "$desk, $posicao, $monitors monitor(es) no $suporte, gaveteiro à $gaveteiro",
+    "$desk, $posicao, $label no $suporte, gaveteiro à $gaveteiro",
     (setup) => {
       const scene = sceneOf(setup);
       const assembled = assembleScene(scene, MANIFEST);
@@ -263,6 +275,19 @@ describe("lugares e recusas", () => {
     expect(
       pcDeskFit(sceneOf({ desk: "desk_120", monitors: 0, pc: PANORAMIC_CASE }), MANIFEST),
     ).toEqual({ mesa_direita: "teclado_mouse", mesa_esquerda: null });
+  });
+
+  it("com o segundo monitor à esquerda, ele bloqueia a esquerda; a direita fica livre", () => {
+    for (const desk of ["desk_140", "desk_160"] as const) {
+      expect(
+        pcDeskFit(sceneOf({ desk, monitors: 2, lado: "esquerda" }), MANIFEST),
+        desk,
+      ).toEqual({ mesa_direita: null, mesa_esquerda: "monitor" });
+      expect(
+        pcDeskFit(sceneOf({ desk, monitors: 2 }), MANIFEST),
+        desk,
+      ).toEqual({ mesa_direita: "monitor", mesa_esquerda: null });
+    }
   });
 
   it("o braço posado bloqueia o lado que ele ocupa", () => {

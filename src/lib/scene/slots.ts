@@ -65,6 +65,14 @@ export const MONITOR_STANDS = ["pe", "braco"] as const;
 export type MonitorStand = (typeof MONITOR_STANDS)[number];
 
 /**
+ * De que lado do principal fica o segundo monitor (`lado` do segundo). Sem o
+ * campo, à direita; o principal nunca tem o campo.
+ */
+export const SECOND_MONITOR_SIDES = ["esquerda", "direita"] as const;
+
+export type SecondMonitorSide = (typeof SECOND_MONITOR_SIDES)[number];
+
+/**
  * Papel de parede gerado em código na tela de cada monitor. Sem o campo, a
  * tela de sempre (a emissão do GLB de dia, a área de trabalho azul à noite).
  */

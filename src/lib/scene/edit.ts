@@ -64,6 +64,7 @@ import {
   MONITOR_WALLPAPERS,
   PC_POSITIONS,
   SCENE_SURFACES,
+  SECOND_MONITOR_SIDES,
   SLOTS,
   type DeskmatPattern,
   type DrawerSide,
@@ -72,6 +73,7 @@ import {
   type MonitorWallpaper,
   type PcPosition,
   type SceneSurface,
+  type SecondMonitorSide,
   type SlotId,
 } from "./slots";
 
@@ -488,11 +490,40 @@ export function addSecondMonitor(scene: Scene): Scene {
 
 /**
  * Tira o monitor `index`; sem o principal, o segundo passa a ser o principal
- * (e a barra de luz vai com ele). Tirar o último leva a barra junto.
+ * (e a barra de luz vai com ele), sem o `lado`, que é só do segundo. Tirar o
+ * último leva a barra junto.
  */
 export function removeMonitor(scene: Scene, index: MonitorIndex): Scene {
   const monitor = monitorAt(scene, index);
-  return monitor ? withoutLightBarIfNoMonitor(withoutItems(scene, (item) => item === monitor)) : scene;
+  if (!monitor) {
+    return scene;
+  }
+  const without = withoutItems(scene, (item) => item === monitor);
+  const [main] = monitorItems(without);
+  return withoutLightBarIfNoMonitor(main?.lado === undefined ? without : replaceItem(without, main, withoutSide(main)));
+}
+
+/**
+ * De que lado do principal fica o segundo monitor. "direita" tira o campo: a
+ * cena fica igual à de antes da escolha. Só com o segundo na cena.
+ */
+export function setSecondMonitorSide(scene: Scene, lado: SecondMonitorSide): Scene {
+  checkOneOf(lado, SECOND_MONITOR_SIDES, "lado do segundo monitor inválido");
+  const second = monitorAt(scene, 1);
+  if (!second) {
+    throw new SceneEditError("adicione o segundo monitor antes de escolher o lado dele");
+  }
+  if (lado === "direita" ? second.lado === undefined : second.lado === lado) {
+    return scene;
+  }
+  return replaceItem(scene, second, lado === "direita" ? withoutSide(second) : { ...withoutSide(second), lado });
+}
+
+/** O monitor sem o campo `lado`. */
+function withoutSide(monitor: MonitorItem): MonitorItem {
+  const next = { ...monitor };
+  delete next.lado;
+  return next;
 }
 
 /** Paisagem ou retrato no monitor `index`; só o plano vai para retrato. */

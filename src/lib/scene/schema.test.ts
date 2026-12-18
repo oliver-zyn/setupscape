@@ -1069,6 +1069,54 @@ describe("papel de parede do monitor (papel_de_parede)", () => {
   });
 });
 
+describe("lado do segundo monitor (lado)", () => {
+  const v4 = (itens: unknown[]) => ({ ...createEmptyScene(), itens });
+  const main = { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" };
+  const second = (extra: Record<string, unknown> = {}) => ({ ...main, tamanho: 24, ...extra });
+
+  it("o lado é opcional: esquerda ou direita", () => {
+    expectTypeOf<Extract<SceneItem, { slot: "monitor" }>["lado"]>().toEqualTypeOf<"esquerda" | "direita" | undefined>();
+  });
+
+  it.each(["esquerda", "direita"] as const)("o segundo à %s vai e volta igual", (lado) => {
+    const input = v4([main, second({ lado })]);
+    const scene = expectScene(input);
+    expect(scene).toEqual(input);
+    expect(SceneSchema.parse(JSON.parse(JSON.stringify(scene)))).toEqual(scene);
+  });
+
+  it("sem o campo, o segundo fica sem ele (à direita): a cena não ganha o padrão escrito", () => {
+    const scene = expectScene(v4([main, second()]));
+    expect(scene.itens.some((item) => Object.hasOwn(item, "lado"))).toBe(false);
+  });
+
+  it.each(["Esquerda", "meio", "left", "", null, 1])("recusa o lado %j em pt-BR", (lado) => {
+    expect(expectError(v4([main, second({ lado })]))).toBe(
+      "itens[1].lado: lado do segundo monitor inválido: use esquerda ou direita",
+    );
+  });
+
+  it.each(["esquerda", "direita"] as const)("o principal (o primeiro monitor da lista) não tem lado, nem %s", (lado) => {
+    expect(expectError(v4([{ ...main, lado }, second()]))).toBe("itens[0].lado: o lado só existe no segundo monitor");
+    expect(expectError(v4([{ ...main, lado }]))).toBe("itens[0].lado: o lado só existe no segundo monitor");
+    // O principal é o primeiro monitor, mesmo depois de outras peças.
+    expect(expectError(v4([MINIMAL_ITEMS.pc, { ...main, lado }, second({ lado })]))).toBe(
+      "itens[1].lado: o lado só existe no segundo monitor",
+    );
+    expect(expectScene(v4([MINIMAL_ITEMS.pc, main, MINIMAL_ITEMS.mouse, second({ lado })])).itens[3]).toMatchObject({ lado });
+  });
+
+  it("lado só no monitor", () => {
+    expect(expectError(v4([{ slot: "teclado", formato: "full", lado: "esquerda" }]))).toBe(
+      'itens[0]: chave desconhecida: "lado"',
+    );
+  });
+
+  it("a versão da cena não muda", () => {
+    expect(SCENE_VERSION).toBe(4);
+  });
+});
+
 describe("posição do gabinete e lado do gaveteiro", () => {
   const v4 = (scene: Partial<Scene>) => ({ ...createEmptyScene(), ...scene });
   const pc = (extra: Record<string, unknown> = {}) => ({ slot: "pc", tamanho: "medio", ...extra });

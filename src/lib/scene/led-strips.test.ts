@@ -7,7 +7,13 @@ import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { MONITOR_VESA } from "@/lib/models/monitor-arm-models";
 import { MONITOR_MODELS } from "@/lib/models/monitor-models";
 import { ROOM, type Vec3 } from "./anchors";
-import { assembleScene, MONITOR_ARM_KEY, type AssembledItem, type AssembledScene } from "./assembly";
+import {
+  assembleScene,
+  MONITOR_ARM_KEY,
+  SECOND_MONITOR_TURN,
+  type AssembledItem,
+  type AssembledScene,
+} from "./assembly";
 import { DESK_LAYOUTS, DESK_MODEL_IDS, DESK_TOP_Y, mainTopRect, type DeskModelId } from "./desks";
 import {
   DESK_STRIP_BACK_INSET,
@@ -159,9 +165,11 @@ describe("fita atrás do monitor", () => {
     expect(strip.position[2] - 0.006).toBeGreaterThan(ROOM.backWallZ);
   }
 
-  it("uma por monitor desenhado, com halo na parede; nenhuma fita entra no outro monitor", () => {
-    const assembled = assemble(sceneWith({ monitor: true }, [monitor("m27"), monitor("m27")]));
+  it.each(["direita", "esquerda"] as const)("o segundo à %s: uma por monitor desenhado, com halo na parede, girada com ele", (lado) => {
+    const second = { ...monitor("m27"), ...(lado === "esquerda" ? { lado } : {}) } as SceneItem;
+    const assembled = assemble(sceneWith({ monitor: true }, [monitor("m27"), second]));
     const monitors = monitorsOf(assembled);
+    expect(monitors[1]?.rotationY).toBeCloseTo((lado === "esquerda" ? 1 : -1) * SECOND_MONITOR_TURN, 9);
     const { items, glow } = assembled.ledStrips;
     expect(items).toHaveLength(2);
     expect(glow.map((decal) => decal.name)).toEqual(["brilho_fita_monitor_0", "brilho_fita_monitor_1"]);
@@ -197,6 +205,10 @@ describe("fita atrás do monitor", () => {
   it.each([
     ["simples", [monitor("m27", "paisagem", "braco")]],
     ["duplo", [monitor("m27", "paisagem", "braco"), monitor("m27", "paisagem", "braco")]],
+    [
+      "duplo, com o segundo à esquerda",
+      [monitor("m27", "paisagem", "braco"), { ...monitor("m27", "paisagem", "braco"), lado: "esquerda" } as SceneItem],
+    ],
   ] as const)("no braço %s, uma fita e um halo por monitor, nenhum no braço; a lista e o card contam igual", (_kind, monitors) => {
     const scene = sceneWith({ monitor: true }, [...monitors]);
     const assembled = assemble(scene);

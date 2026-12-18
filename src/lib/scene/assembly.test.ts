@@ -39,7 +39,8 @@ import { PC_LEG_GAP } from "./assembly-pc";
 import { DESK_LAYOUTS, DESK_MODEL_IDS, DESK_TOP_Y, type DeskModelId } from "./desks";
 import { itemBox as itemBoxOf } from "./framing-subject";
 import { createEmptyScene, type Scene, type SceneItem } from "./schema";
-import { solidCorners, standSolid } from "@/test/monitor-solids";
+import { itemBoxes } from "@/components/scene/markers";
+import { axisSolid, monitorSolids, solidCorners, solidsCross, standSolid } from "@/test/monitor-solids";
 
 function loadRealManifest(): ModelManifest {
   const file = path.join(process.cwd(), "public", "models", "manifest.json");
@@ -630,6 +631,91 @@ describe("assembleScene: extras por superfície", () => {
       }
     },
   );
+
+  describe("o 1º extra da mesa com o segundo monitor à esquerda", () => {
+    const PAIRS = MONITOR_FORMATS.flatMap((formato) =>
+      MONITOR_SIZES[formato].map((tamanho) => ({ ...M27, formato, tamanho })),
+    );
+    const onDesk = (desk: DeskModelId, ...itens: SceneItem[]): Scene => ({
+      ...sceneWith(...itens),
+      mesa: { modelo: desk, cor: "#f1f1f1" },
+    });
+    const outcomeOf = (assembled: AssembledScene, index: number) =>
+      assembled.extras.find((outcome) => outcome.index === index);
+
+    it.each(["desk_120", "desk_140", "desk_160"] as const)(
+      "%s: fica do lado oposto ao segundo, no simétrico do lugar da direita (com e sem caixas de som); o gabinete, no chão",
+      (desk) => {
+        const { top } = DESK_ANCHORS[desk];
+        let compared = 0;
+        for (const [main, second] of PAIRS.flatMap((main) => PAIRS.map((second) => [main, second] as const))) {
+          for (const speakers of [[], [extra("caixas_de_som")]]) {
+            const itens = (lado?: "esquerda") => [
+              pc(),
+              main,
+              { ...second, ...(lado ? { lado } : {}) },
+              KEYBOARD,
+              MOUSE,
+              extra("luminaria"),
+              ...speakers,
+            ];
+            const right = assemble(onDesk(desk, ...itens()));
+            const left = assemble(onDesk(desk, ...itens("esquerda")));
+            if (!left.items.some((item) => item.key === "monitor-1")) continue;
+            const label = `${main.formato} ${main.tamanho}" + ${second.formato} ${second.tamanho}"${speakers.length ? ", com caixas de som" : ""}`;
+            const [rightLamp, leftLamp] = [itemByKey(right, "extra-luminaria-1"), itemByKey(left, "extra-luminaria-1")];
+            expect(leftLamp.position[0], label).toBeCloseTo(top.minX + top.maxX - rightLamp.position[0], 9);
+            expect(leftLamp.position[2], label).toBe(rightLamp.position[2]);
+            expect(outcomeOf(right, 0)?.encaixe, label).toBe("mesa_esquerda_1");
+            expect(outcomeOf(left, 0)?.encaixe, label).toBe("mesa_direita_1");
+            expect(itemByKey(left, "pc").position, label).toEqual(itemByKey(right, "pc").position);
+            expect(itemByKey(left, "pc").position[1], label).toBe(0);
+            compared += 1;
+          }
+        }
+        expect(compared).toBeGreaterThan(100);
+      },
+    );
+
+    it("desk_l: fica no braço da mesa, como com o segundo à direita, se o segundo girado não entra nele; senão vai para outro lugar, sem cruzar o segundo", () => {
+      const { extraFront } = DESK_ANCHORS.desk_l;
+      let onArm = 0;
+      let moved = 0;
+      for (const suporte of ["pe", "braco"] as const) {
+        for (const [main, second] of PAIRS.flatMap((main) => PAIRS.map((second) => [main, second] as const))) {
+          const itens = [
+            { ...main, suporte },
+            { ...second, suporte, lado: "esquerda" as const },
+          ];
+          const assembled = assemble(onDesk("desk_l", pc(), ...itens, KEYBOARD, MOUSE, extra("luminaria")));
+          const drawnSecond = assembled.items.find((item) => item.key === "monitor-1");
+          if (!drawnSecond) continue;
+          const label = `${main.formato} ${main.tamanho}" + ${second.formato} ${second.tamanho}" (${suporte})`;
+          const lamp = assembled.items.find((item) => item.key === "extra-luminaria-1");
+          if (lamp?.position.every((value, axis) => value === extraFront.position[axis])) {
+            expect(outcomeOf(assembled, 0)?.encaixe, label).toBe("mesa_esquerda_1");
+            onArm += 1;
+          } else {
+            moved += 1;
+          }
+          if (!lamp) continue;
+          const lampSolids = itemBoxes(lamp).map((box) => axisSolid("luminária", box.min, box.max));
+          const crossing = monitorSolids(drawnSecond).filter((solid) => lampSolids.some((own) => solidsCross(own, solid)));
+          expect(
+            crossing.map((solid) => solid.name),
+            label,
+          ).toEqual([]);
+        }
+      }
+      expect(onArm).toBeGreaterThan(100);
+      expect(moved).toBeGreaterThan(0);
+    });
+
+    it("com um monitor só, o lado não conta: a luminária fica no lugar de sempre", () => {
+      const assembled = assemble(onDesk("desk_140", { ...M27 }, extra("luminaria")));
+      expect(itemByKey(assembled, "extra-luminaria-1").position).toEqual(DESK_ANCHORS.desk_140.extras.desk.position);
+    });
+  });
 
   it("não muda os encaixes do chão e da parede por causa do monitor", () => {
     const assembled = assemble(sceneWith(...monitor(M34, 2), extra("planta"), extra("poster")));

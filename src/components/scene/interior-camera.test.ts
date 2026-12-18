@@ -325,31 +325,38 @@ describe("as peças em volta do gabinete", () => {
     expect(orbitFits(stopped, blocked)).toBe(true);
   });
 
-  it.each(DESK_MODEL_IDS)("%s: com dois monitores, o segundo (girado para a cadeira) entra pela caixa girada, e a entrada do gabinete fica fora de todas as peças", (desk) => {
-    const empty = createEmptyScene();
-    const scene: Scene = {
-      ...empty,
-      mesa: { ...empty.mesa, modelo: desk },
-      itens: [
-        { slot: "pc", tamanho: "medio", posicao: "chao" },
-        { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
-        { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
-        { slot: "teclado", formato: "full" },
-        { slot: "mouse" },
-        { slot: "cadeira", tipo: "ergonomica" },
-      ],
-    };
-    const { items } = assembleScene(scene, MANIFEST);
-    const pc = items.find((item) => item.slot === "pc");
-    const second = items.find((item) => item.key === "monitor-1");
-    if (!pc || !second) throw new Error("faltou o gabinete ou o segundo monitor");
-    expect(second.rotationY).toBe(-SECOND_MONITOR_TURN);
-    const obstacles = interiorObstacles(pc, items, desk, drawersOnRight(desk, undefined));
-    expect(obstacles).toContainEqual(itemBox(second));
-    const view = interiorCameraView(interiorSubjectOf(pc), obstacles);
-    expect(outsideSolids(view.position, obstacles)).toBe(true);
-    expect(cameraInRoom(view.position)).toBe(true);
-  });
+  it.each(DESK_MODEL_IDS.flatMap((desk) => (["direita", "esquerda"] as const).map((lado) => [desk, lado] as const)))(
+    "%s: com dois monitores, o segundo à %s (girado para a cadeira) entra pela caixa girada, e a entrada do gabinete (no chão e na mesa do lado livre) fica fora de todas as peças",
+    (desk, lado) => {
+      const empty = createEmptyScene();
+      // O lado livre do tampo é o oposto ao segundo.
+      const freeSide = lado === "esquerda" ? "mesa_direita" : "mesa_esquerda";
+      for (const posicao of ["chao", freeSide] as const) {
+        const scene: Scene = {
+          ...empty,
+          mesa: { ...empty.mesa, modelo: desk },
+          itens: [
+            { slot: "pc", tamanho: "medio", posicao },
+            { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
+            { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem", ...(lado === "esquerda" ? { lado } : {}) },
+            { slot: "teclado", formato: "full" },
+            { slot: "mouse" },
+            { slot: "cadeira", tipo: "ergonomica" },
+          ],
+        };
+        const { items } = assembleScene(scene, MANIFEST);
+        const pc = items.find((item) => item.slot === "pc");
+        const second = items.find((item) => item.key === "monitor-1");
+        if (!pc || !second) throw new Error("faltou o gabinete ou o segundo monitor");
+        expect(second.rotationY).toBe((lado === "esquerda" ? 1 : -1) * SECOND_MONITOR_TURN);
+        const obstacles = interiorObstacles(pc, items, desk, drawersOnRight(desk, undefined));
+        expect(obstacles).toContainEqual(itemBox(second));
+        const view = interiorCameraView(interiorSubjectOf(pc), obstacles);
+        expect(outsideSolids(view.position, obstacles), `${posicao}`).toBe(true);
+        expect(cameraInRoom(view.position), `${posicao}`).toBe(true);
+      }
+    },
+  );
 
   it("uma peça de que a entrada não sai não entra nos limites: a câmera não fica presa", () => {
     const view = interiorCameraView(CASE);

@@ -11,16 +11,18 @@ import {
 } from "./assembly-body";
 import {
   asksHangingPlant,
+  beyondSpeaker,
   extraEntries,
   leadArea,
   leadingDeskExtra,
+  leadRoom,
   MAIN_MONITOR_KEY,
   nextExtra,
   placeFirstExtras,
   placeLateExtras,
   placeMonitorExtras,
   showsHangingPlant,
-  speakerPairLeft,
+  speakerPairEdges,
   usedSurfaces,
   type ExtraOutcome,
   type LateExtras,
@@ -40,6 +42,7 @@ import { drawersOnRight, resolveDeskModel, type TopRect } from "./desks";
 import { itemBox } from "./framing-subject";
 import { assembleLedStrips, type LedStripAssembly } from "./led-strips";
 import { LIGHT_BAR_KEY, lightBarGlow, placeLightBar, type LightBarGlow } from "./light-bar";
+import { secondMonitorSide } from "./monitors";
 import {
   assembleRoomDecor,
   mountOnSlatPanel,
@@ -172,7 +175,7 @@ export function assembleScene(scene: Scene, manifest: ModelManifest | null): Ass
     late,
     items: base.items,
     surroundings,
-    monitorLeft: base.monitorLeft,
+    leadRoom: base.room,
     desk,
     anchors,
     extraCount: scene.itens.filter((item) => item.slot === "extra").length,
@@ -212,7 +215,7 @@ export function assembleScene(scene: Scene, manifest: ModelManifest | null): Ass
 function assembleBase(scene: Scene, manifest: ModelManifest | null) {
   const desk = resolveDeskModel(scene.mesa.modelo);
   const anchors = DESK_ANCHORS[desk];
-  const { monitors, entries, lead, monitorLeft, pc } = beforeCase(scene, manifest);
+  const { monitors, entries, lead, room, pc } = beforeCase(scene, manifest);
   const peripherals = assemblePeripherals(scene, manifest, anchors, caseOnTop(pc.items));
   const fixed = [
     ...pc.items,
@@ -232,7 +235,7 @@ function assembleBase(scene: Scene, manifest: ModelManifest | null) {
   const bar = placeLightBar(scene, raised.find((item) => item.key === MAIN_MONITOR_KEY), manifest);
   const first = { ...placedFirst, outcomes: [...placedFirst.outcomes, ...onMonitor.outcomes] };
   const items = [...raised, ...onMonitor.items, ...(bar ? [bar] : [])];
-  return { desk, anchors, monitors, pc, peripherals, entries, first, monitorLeft, items, bar };
+  return { desk, anchors, monitors, pc, peripherals, entries, first, room, items, bar };
 }
 
 type AssembledBase = ReturnType<typeof assembleBase>;
@@ -341,11 +344,12 @@ export function wristRestShown(scene: Scene): boolean {
 /**
  * O que a montagem põe antes do gabinete (monitores, o braço deles e o 1º
  * extra de cima da mesa), o que disso o gabinete na mesa não pode cobrir e o
- * gabinete. Com caixas de som, uma decisão só: o 1º extra sai do lugar de
- * sempre para fora da caixa da esquerda só se, com ele lá, o gabinete (onde
- * ele fica então) deixa o par inteiro no tampo; senão o 1º extra fica no
- * lugar de sempre e o par não cabe. Os outros extras da mesa vêm depois e
- * desviam do gabinete.
+ * gabinete. O 1º extra fica do lado oposto ao segundo monitor (`leadRoom`).
+ * Com caixas de som, uma decisão só: o 1º extra sai do lugar de sempre para
+ * fora da caixa do lado dele só se, com ele lá, o gabinete (onde ele fica
+ * então) deixa o par inteiro no tampo; senão o 1º extra fica no lugar de
+ * sempre e o par não cabe. Os outros extras da mesa vêm depois e desviam do
+ * gabinete.
  */
 function beforeCase(scene: Scene, manifest: ModelManifest | null) {
   const desk = resolveDeskModel(scene.mesa.modelo);
@@ -353,7 +357,8 @@ function beforeCase(scene: Scene, manifest: ModelManifest | null) {
   const monitors = assembleMonitors(scene, manifest, anchors);
   const span = spanOf(monitors.items);
   const entries = extraEntries(scene, manifest);
-  const monitorLeft = span?.left ?? null;
+  const secondLeft = monitors.items.length > 1 && secondMonitorSide(scene) === "esquerda";
+  const room = leadRoom(span, secondLeft, anchors);
   const around = (lead: LeadExtra | null): PcSurroundings => ({
     monitors: span,
     arm: monitors.armArea,
@@ -364,18 +369,18 @@ function beforeCase(scene: Scene, manifest: ModelManifest | null) {
     const surroundings = around(lead);
     return { lead, surroundings, pc: assemblePc(findItem(scene, "pc"), manifest, surroundings, anchors) };
   };
-  const plain = withLead(leadingDeskExtra(entries, monitorLeft, anchors));
+  const plain = withLead(leadingDeskExtra(entries, room, monitors.items, anchors));
   const monitorSet = [...monitors.items, ...(monitors.arm ? [monitors.arm] : [])];
-  const pairLeft = (pc: AssembledPc) => speakerPairLeft(entries, monitorSet, pc.items, desk, anchors);
+  const pairEdges = (pc: AssembledPc) => speakerPairEdges(entries, monitorSet, pc.items, desk, anchors);
   const chosen = (() => {
-    const left = pairLeft(plain.pc);
-    if (left === null) return plain;
-    const lead = leadingDeskExtra(entries, Math.min(left, monitorLeft ?? left), anchors);
+    const pair = pairEdges(plain.pc);
+    if (pair === null) return plain;
+    const lead = leadingDeskExtra(entries, beyondSpeaker(room, pair), monitors.items, anchors);
     if (samePlace(lead, plain.lead)) return plain;
     const moved = withLead(lead);
-    return pairLeft(moved.pc) === null ? plain : moved;
+    return pairEdges(moved.pc) === null ? plain : moved;
   })();
-  return { monitors, entries, monitorLeft, ...chosen };
+  return { monitors, entries, room, ...chosen };
 }
 
 /** Os dois 1º extras estão no mesmo lugar (ou não há nenhum): o gabinete fica igual. */

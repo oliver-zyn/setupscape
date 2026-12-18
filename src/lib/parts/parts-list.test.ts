@@ -142,6 +142,11 @@ describe("buildPartsList", () => {
     expect(group(groups, "monitor").lines.map((entry) => entry.key)).toEqual(["monitor", "monitor:1"]);
   });
 
+  it("o segundo monitor à esquerda entra na lista igual ao da direita", () => {
+    const left = { ...MONITOR_27, lado: "esquerda" };
+    expect(buildPartsList(sceneWith([MONITOR_27, left]))).toEqual(buildPartsList(sceneWith([MONITOR_27, MONITOR_27])));
+  });
+
   it("o segundo monitor que não cabe na mesa fica na lista, avisando", () => {
     const superwide = { slot: "monitor", formato: "superwide_curvo", tamanho: 49, orientacao: "paisagem" };
     const groups = buildPartsList(sceneWith([superwide, superwide]));
