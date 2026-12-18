@@ -29,11 +29,9 @@ import { HIDDEN_IN_SNAPSHOT } from "./snapshot";
 
 export interface EditableSceneProps {
   scene: Scene;
-  /** A vista de partida da câmera livre (`SceneCanvas`). */
   view: CameraViewId;
   /** Muda a cada vista pedida, mesmo a de agora: a câmera volta para ela. */
   viewRequest?: number;
-  /** A pessoa girou ou aproximou a câmera. */
   onCameraMove?: (spot: CameraMoveSpot) => void;
   /** A interface por cima do palco: a câmera e os marcadores ficam no espaço livre. */
   frame?: StageFrame;
@@ -46,35 +44,23 @@ export interface EditableSceneProps {
   panelId: string;
   /** Marcador clicado: o rótulo vai junto, para receber o foco de volta; o disco 3D, não. */
   onSlotSelect: (groupId: SlotGroupId, opener: HTMLElement | null) => void;
-  /** Peça clicada na cena. */
   onItemSelect: (item: AssembledItem) => void;
   /** Primeiro quadro com a cena inteira (`SceneCanvas`): o palco tira o carregamento. */
   onReady?: () => void;
-  /**
-   * "Ver por dentro": a câmera no interior do PC. Os marcadores somem e as
-   * peças não abrem o cartão (a câmera gira em volta do gabinete).
-   */
+  /** "Ver por dentro": a câmera no interior do PC; os marcadores somem e as peças não abrem o cartão. */
   interiorOpen?: boolean;
   /** Modo de visualização: só a cena, sem marcadores; as peças não abrem nada. */
   viewOnly?: boolean;
 }
 
-/**
- * Quanto o marcador da peça fica depois que o ponteiro sai dela, para dar
- * tempo de chegar ao rótulo (que, sob o ponteiro, fica).
- */
+/** Quanto o marcador da peça fica depois que o ponteiro sai, para dar tempo de chegar ao rótulo. */
 const PIECE_HOVER_GRACE_MS = 300;
 
 const NO_MARKERS: ReturnType<typeof buildSlotMarkers> = [];
 
 /**
- * A cena com a camada de edição por cima: discos, hastes e rótulos dos
- * slots, e as peças clicáveis (o ponteiro vira a mãozinha sobre elas). Os
- * marcadores aparecem todos só com a cena vazia; com peças, só o da peça sob
- * o ponteiro (`shownMarkers`), e o caminho de sempre é a doca. Na qualidade
- * Baixa, a câmera recentraliza direto quando o cartão abre ou fecha. Com o
- * `ShareCardProvider` em volta, oferece a captura da cena (sem os discos dos
- * encaixes) para o salvar mandar a imagem da prévia do link.
+ * A cena com a camada de edição por cima: discos, hastes e rótulos dos slots, e as peças clicáveis. Com o
+ * `ShareCardProvider` em volta, oferece a captura da cena (sem os discos) para o salvar mandar a prévia do link.
  */
 export function EditableScene({
   scene,

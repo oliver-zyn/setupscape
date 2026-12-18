@@ -19,17 +19,10 @@ export interface ReadOnlySceneProps {
   view: CameraViewId;
   /** Muda a cada vista pedida, mesmo a de agora: a câmera volta para ela. */
   viewRequest?: number;
-  /** A pessoa girou ou aproximou a câmera. */
   onCameraMove?: (spot: CameraMoveSpot) => void;
-  /**
-   * Recebe a captura da cena na vista escolhida (para o card de imagem) e
-   * null quando o canvas sai.
-   */
+  /** Recebe a captura da cena na vista escolhida (para o card) e null quando o canvas sai. */
   onSnapshotReady?: (snapshot: SceneSnapshot | null) => void;
-  /**
-   * A interface por cima do palco (página do setup): a câmera centra o setup
-   * no espaço livre. Sem ele, no centro do canvas.
-   */
+  /** A interface por cima do palco: a câmera centra o setup no espaço livre (sem ela, no centro do canvas). */
   frame?: StageFrame;
   /** Primeiro quadro com a cena inteira (`SceneCanvas`): o palco tira o carregamento. */
   onReady?: () => void;
@@ -37,12 +30,7 @@ export interface ReadOnlySceneProps {
   lighting: LightingMode;
 }
 
-/**
- * A cena do store sem a camada de edição: nada por cima do canvas. Vista e
- * luz são escolhidas fora, na casca da página (a câmera gira e aproxima com
- * a mão, como no editor); a qualidade chega pela preferência guardada no
- * navegador.
- */
+/** A cena do store sem a camada de edição; vista e luz vêm da casca da página e a qualidade, da preferência. */
 export function ReadOnlyScene({
   manifest,
   view,

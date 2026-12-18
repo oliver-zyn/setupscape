@@ -1,10 +1,8 @@
 import type { Vec3 } from "@/lib/scene/anchors";
 
 /*
- * As vistas fixas da câmera, só os dados (sem o three.js): a casca do editor e
- * a do `/s` importam daqui (a barra da câmera, os atalhos, a vista inicial),
- * para o three não entrar no JavaScript inicial. A conta das vistas fica em
- * `camera.ts`, que reexporta tudo isto para o código da cena.
+ * As vistas fixas da câmera, só os dados (sem o three.js): as cascas do editor e do `/s` importam daqui, para o
+ * three não entrar no JavaScript inicial. A conta das vistas fica em `camera.ts`, que reexporta tudo isto.
  */
 
 export type CameraViewId = "frontal" | "tres_quartos";
@@ -23,19 +21,15 @@ export interface CameraView {
   /** Campo de visão horizontal que a vista precisa mostrar, em graus. */
   minHorizontalFov: number;
   /**
-   * A peça que a vista mostra de perto (o gabinete no "Ver por dentro"): os
-   * três semieixos da caixa dela, centrada no `target`. O plano de corte da
-   * frente vai até logo antes dela, para nada entre a câmera e a peça tapar.
+   * A peça vista de perto (o gabinete no "Ver por dentro"): os semieixos da caixa dela, centrada no `target`. O
+   * plano de corte da frente vai até logo antes dela.
    */
   subject?: readonly [Vec3, Vec3, Vec3];
 }
 
 /**
- * As duas vistas fixas. A frontal olha reto para a parede de fundo, alta o
- * bastante para ver a tela do monitor por cima do encosto da cadeira (1,25 m)
- * e com o pôster inteiro no quadro; fica 6 cm à esquerda do centro da mesa
- * para equilibrar a planta, no chão à esquerda. A 3/4 vem da frente e da
- * direita, os lados abertos do quarto.
+ * As duas vistas fixas. A frontal olha reto para a parede de fundo, alta para ver a tela por cima do encosto e 6 cm
+ * à esquerda para equilibrar a planta; a 3/4 vem da frente e da direita, os lados abertos do quarto.
  */
 export const CAMERA_VIEWS: Readonly<Record<CameraViewId, CameraView & { id: CameraViewId }>> = {
   frontal: {

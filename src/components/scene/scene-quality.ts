@@ -12,11 +12,9 @@ import {
 import { useViewStore } from "@/store/view-store";
 
 export interface SceneQuality {
-  /** O que a pessoa escolheu no seletor. */
   preference: QualityPreference;
   /** O nível que o automático escolhe para este aparelho. */
   deviceLevel: QualityLevel;
-  /** O nível que vale agora. */
   level: QualityLevel;
   settings: QualitySettings;
   /** Os efeitos falharam e a cena caiu para o baixo. */
@@ -51,10 +49,8 @@ type InlineStyle = Pick<CSSStyleDeclaration, "setProperty" | "removeProperty">;
 const GLASS_COLORS = ["--color-glass", "--color-glass-strong"] as const;
 
 /**
- * Tira o vidro fosco do site como o `globals.css` faz sem `backdrop-filter`:
- * sem desfoque e os dois vidros na superfície lisa (translúcido sem desfoque,
- * o texto dos painéis perderia contraste sobre a cena). Devolve a função que
- * desfaz.
+ * Tira o vidro fosco do site como o `globals.css` faz sem `backdrop-filter`: sem desfoque, os vidros vão para a
+ * superfície lisa (translúcido, o texto perderia contraste). Devolve a função que desfaz.
  */
 export function disableGlass(style: InlineStyle): () => void {
   style.setProperty("--glass-filter", "none");
@@ -85,10 +81,8 @@ const MOTION_TOKENS = {
 } as const;
 
 /**
- * Tira o movimento do site como o `globals.css` faz com menos movimento:
- * painéis, gaveta e seletor aparecem e somem sem transição, a troca de cor
- * da zona é imediata e o pulso do carregamento fica parado. A câmera, que lê
- * a duração dos painéis do <html>, recentra direto. Devolve a função que desfaz.
+ * Tira o movimento do site como o `globals.css` faz com menos movimento; a câmera, que lê a duração dos painéis do
+ * <html>, recentra direto. Devolve a função que desfaz.
  */
 export function disableMotion(style: InlineStyle): () => void {
   for (const [name, value] of Object.entries(MOTION_TOKENS)) {
@@ -101,10 +95,7 @@ export function disableMotion(style: InlineStyle): () => void {
   };
 }
 
-/**
- * Depois de uma falha da cena ao montar, cai para o baixo (sem compositor).
- * Diz se mudou algo: se a cena já estava no baixo, não há para onde cair.
- */
+/** Depois de uma falha ao montar, cai para o baixo; diz se mudou (já no baixo, não há para onde cair). */
 export function fallBackToLowQuality(): boolean {
   const { quality, effectsFailed, markEffectsFailed } = useViewStore.getState();
   if (resolveQualityLevel(quality, deviceQualityLevel(), effectsFailed) === "low") {

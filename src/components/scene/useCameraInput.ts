@@ -26,14 +26,9 @@ export interface CameraInputHandlers {
 }
 
 /**
- * A mão da pessoa no canvas: arrastar com o botão esquerdo ou um dedo gira
- * (só depois de `DRAG_THRESHOLD_PX`: um clique continua clique; o gesto
- * que mexeu na câmera não termina em clique, `clickEndsGesture`), a roda
- * (também sobre os marcadores) e a pinça aproximam para onde apontam, e as
- * setas e `+`/`-` fazem o mesmo com o palco em foco (o `tabIndex` fica na
- * caixa do canvas). Gestos na interface por cima (cartão, folha, doca,
- * barra) não chegam aqui: a roda sobre o cartão rola o cartão. O canvas não
- * rola a página no toque.
+ * A mão da pessoa no canvas: arrastar gira (só depois de `DRAG_THRESHOLD_PX`; o gesto que mexeu na câmera não
+ * termina em clique), a roda e a pinça aproximam para onde apontam, e as setas e `+`/`-` fazem o mesmo com o palco
+ * em foco. Gestos na interface por cima não chegam aqui.
  */
 export function useCameraInput(handlers: RefObject<CameraInputHandlers>): void {
   const get = useThree((state) => state.get);

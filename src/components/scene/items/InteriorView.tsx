@@ -34,10 +34,8 @@ interface InteriorViewProps {
 }
 
 /**
- * As peças do interior no sistema do gabinete (filho do `ModelInstance`
- * dele). Baixa os GLBs sob demanda e só mostra as peças quando todos
- * chegaram (`ready`); daí em diante, a peça trocada aparece quando o GLB
- * novo chega, sem o interior simplificado voltar.
+ * As peças do interior no sistema do gabinete: baixa os GLBs sob demanda e só as mostra quando todos chegaram
+ * (`ready`). Depois, a peça trocada aparece quando o GLB novo chega.
  */
 export function InteriorView({ interior, ready, onReady }: InteriorViewProps) {
   return (

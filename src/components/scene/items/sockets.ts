@@ -2,9 +2,8 @@ import { Vector3, type Object3D } from "three";
 import type { Vec3 } from "@/lib/scene/anchors";
 
 /**
- * Onde fica o empty `name` no modelo `root` depois da escala `hostScale`, em
- * relação à origem do modelo. Quem se prende ali fica fora do modelo
- * escalado, então não herda a escala dele. `null` se o empty não existe.
+ * Onde fica o empty `name` no modelo `root` depois da escala `hostScale`, relativo à origem. Quem se prende ali fica
+ * fora do modelo escalado e não herda a escala; `null` sem o empty.
  */
 export function findSocketPosition(
   root: Object3D,

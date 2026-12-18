@@ -20,10 +20,8 @@ interface RoomProps {
 }
 
 /**
- * Quarto do GLB com a cor da cena nas paredes (`paint_main`), e o chão e as
- * paredes continuados além dele (`SURROUND_PATCHES`), para a câmera nunca
- * ver o fundo da cena pelos lados abertos. Só recebe sombra: chão e paredes
- * projetando sombra só custariam o mapa.
+ * Quarto do GLB com a cor da cena nas paredes, e o chão e as paredes continuados além dele (`SURROUND_PATCHES`).
+ * Só recebe sombra: projetar custaria o mapa.
  */
 export function Room({ model, wallColor }: RoomProps) {
   return (
@@ -61,10 +59,7 @@ function RoomPlanes({ patches, wallColor }: RoomPlanesProps) {
   );
 }
 
-/**
- * O rodapé do GLB continuado com as paredes. Só com o GLB carregado: o
- * quarto em planos não tem rodapé.
- */
+/** O rodapé do GLB continuado com as paredes; o quarto em planos não tem rodapé. */
 function SurroundBaseboards() {
   return (
     <group>

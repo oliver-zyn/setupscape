@@ -10,24 +10,16 @@ import styles from "./SceneReveal.module.css";
 export const SCENE_LOADING_TEXT = "Carregando a cena";
 
 interface SceneRevealProps {
-  /**
-   * A interface por cima do palco já foi medida no modo certo: a cena monta
-   * aí, e o primeiro quadro já sai no enquadramento final.
-   */
+  /** A interface por cima do palco já foi medida: a cena monta aí, e o 1º quadro sai no enquadramento final. */
   framed: boolean;
   /** A cena, com quem avisa o primeiro quadro completo (`onReady` do `SceneCanvas`). */
   children: (onReady: () => void) => ReactNode;
 }
 
 /**
- * O palco enquanto a cena carrega: no lugar da tela vazia, o wordmark com o
- * filete pulsando e um status "Carregando a cena". A cena monta quando a
- * interface está medida e fica escondida até o primeiro quadro completo;
- * então acende por cima do carregamento, que apaga no mesmo passo. A
- * paciência conta desde que o palco abre: ao fim dela, a cena monta (se a
- * medida não chegou) e aparece com o que tiver. Nada pisca nem pula: nem enquadramento errado, nem caixas no
- * lugar dos modelos. Fica dentro do `SceneErrorBoundary`: a falha troca tudo
- * pelo aviso, e a nova tentativa começa o carregamento de novo.
+ * O palco enquanto a cena carrega: o wordmark com o filete pulsando e um status "Carregando a cena". A cena monta
+ * quando a interface está medida (ou ao fim da paciência) e fica escondida até o primeiro quadro completo; então
+ * acende por cima do carregamento, sem piscar nem mostrar caixas.
  */
 export function SceneReveal({ framed, children }: SceneRevealProps) {
   const [timedOut, setTimedOut] = useState(false);

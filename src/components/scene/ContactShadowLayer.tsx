@@ -31,14 +31,9 @@ interface ContactShadowLayerProps {
 }
 
 /**
- * Sombras de contato suaves, no chão (mesa, cadeira, planta, gabinete) e no
- * tampo (monitor, teclado, mouse, extras), e o momento de desenhar de novo
- * as sombras: elas e o mapa de sombra da luz principal só mudam quando a
- * cena muda (peça que entra, sai, se mexe ou termina de carregar), não com a
- * câmera nem com a luz. A cada quadro, compara a assinatura da cena com a do
- * último desenho; se mudou, desenha as sombras, pede o mapa de sombra e mais
- * um quadro, que confere se a cena parou (uma animação mexe na peça depois
- * desta conferência).
+ * Sombras de contato no chão e no tampo, e o momento de redesenhar as sombras: elas e o mapa da luz principal só
+ * mudam quando a cena muda, não com a câmera nem com a luz. A cada quadro, compara a assinatura da cena com a do
+ * último desenho; se mudou, redesenha e pede mais um quadro para conferir se a cena parou.
  */
 export function ContactShadowLayer({
   contactShadows,
@@ -89,11 +84,7 @@ export function ContactShadowLayer({
   return shadows.map((shadow) => <primitive key={shadow.object.uuid} object={shadow.object} />);
 }
 
-/**
- * As duas sombras de contato na resolução dada, recriadas só quando a
- * resolução ou o tampo mudam. As antigas são liberadas: trocar de qualidade
- * ou de mesa várias vezes não deixa alvos de desenho para trás na GPU.
- */
+/** As duas sombras de contato, recriadas só quando a resolução ou o tampo mudam; as antigas saem da GPU. */
 function useContactShadows(
   resolution: ContactShadowResolution | null,
   { minX, maxX, minZ, maxZ }: TopRect,

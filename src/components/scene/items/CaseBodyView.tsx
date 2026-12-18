@@ -15,11 +15,8 @@ interface CaseBodyViewProps {
 }
 
 /**
- * O gabinete com o interior. De longe, na qualidade com `interiorDetail` e
- * com a lateral de vidro, as peças de verdade aparecem pelo vidro; no modo
- * "Ver por dentro", em qualquer qualidade, e a lateral sai. Enquanto os GLBs
- * do interior baixam, fica o interior simplificado do gabinete e a placa de
- * vídeo de longe; quando chegam, os dois saem e as peças entram.
+ * O gabinete com o interior: as peças de verdade aparecem pelo vidro (com `interiorDetail`) ou no "Ver por dentro",
+ * sem a lateral. Enquanto os GLBs baixam, fica o interior simplificado.
  */
 export function CaseBodyView({ body, interior }: CaseBodyViewProps) {
   const display = use(InteriorDisplayContext);

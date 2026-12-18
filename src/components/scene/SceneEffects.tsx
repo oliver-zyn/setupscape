@@ -46,11 +46,7 @@ export function applyBloom(bloom: BloomEffect | null, setting: BloomSetting): vo
   }
 }
 
-/**
- * Põe o raio e a força do estado de luz na oclusão, quando ela existe. O
- * N8AO só recomeça o acúmulo quando o valor muda: a cada quadro de uma
- * troca, e não nos outros.
- */
+/** Põe o raio e a força do estado de luz na oclusão; o N8AO só recomeça o acúmulo quando o valor muda. */
 export function applyOcclusion(pass: OcclusionPass | null, setting: OcclusionSetting): void {
   if (pass) {
     pass.configuration.aoRadius = setting.radius;
@@ -76,13 +72,8 @@ interface SceneEffectsProps {
 }
 
 /**
- * Oclusão ambiente (N8AO em meia resolução, só no alto), bloom e o tone
- * mapping neutro no fim: o compositor desliga o do renderer. O bloom soma
- * (HDR) e só pega o que passa do limiar: a força, o limiar e a rampa vêm do
- * estado da luz (`SceneLighting`), alto de dia (quase nada brilha) e, à
- * noite, acima da luz comum e abaixo do que acende (as telas, o RGB e a
- * lâmpada). O raio e a força da oclusão também vêm dele: na escala do
- * quarto, e na das peças no "Ver por dentro".
+ * Oclusão ambiente (N8AO em meia resolução, só no alto), bloom e o tone mapping neutro no fim (o compositor desliga
+ * o do renderer). O bloom soma em HDR e só pega o que passa do limiar; força, limiar e oclusão vêm do estado da luz.
  */
 export function SceneEffects({ settings, composerRef, bloomRef, occlusionRef }: SceneEffectsProps) {
   if (!settings) {

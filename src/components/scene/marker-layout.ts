@@ -16,17 +16,11 @@ export interface BoxSize {
   height: number;
 }
 
-/**
- * Como o marcador aparece:
- * - `dot`: indicador pequeno do grupo preenchido, sem texto;
- * - `plus`: só o "+" do grupo vazio, na cena estreita;
- * - `label`: a etiqueta inteira, com o texto.
- */
+/** Como o marcador aparece: `dot` (preenchido, sem texto), `plus` (vazio na cena estreita) ou `label` (a etiqueta). */
 export type MarkerDisplay = "dot" | "plus" | "label";
 
 interface DisplayState {
   filled: boolean;
-  /** Escolhido no painel. */
   selected: boolean;
   /** Sob o ponteiro ou com foco de teclado. */
   highlighted: boolean;
@@ -34,10 +28,7 @@ interface DisplayState {
   compact: boolean;
 }
 
-/**
- * Em repouso: o escolhido mostra o nome; o preenchido recolhe num ponto e o
- * vazio convida a adicionar (só o "+" na cena estreita).
- */
+/** Em repouso: o escolhido mostra o nome, o preenchido recolhe num ponto e o vazio convida a adicionar. */
 export function restingDisplay({ filled, selected, compact }: Omit<DisplayState, "highlighted">): MarkerDisplay {
   if (selected) {
     return "label";
@@ -56,10 +47,7 @@ export function shownDisplay(state: DisplayState): MarkerDisplay {
 /** Cena mais estreita que isto (em px) recolhe os vazios no "+". */
 export const COMPACT_SCENE_WIDTH = 576;
 
-/**
- * As faixas do canvas cobertas pela interface (cabeçalho, painéis, gaveta),
- * como obstáculos: um marcador ali ficaria por baixo dela.
- */
+/** As faixas do canvas cobertas pela interface, como obstáculos: um marcador ali ficaria por baixo dela. */
 export function coveredRects(insets: StageInsets, viewport: BoxSize): ScreenRect[] {
   const { width, height } = viewport;
   const rects: ScreenRect[] = [
@@ -84,7 +72,6 @@ export interface MarkerMetrics {
   pip: number;
   /** Diâmetro do "+" do grupo vazio na cena estreita. */
   plus: number;
-  /** Altura da etiqueta. */
   labelHeight: number;
   /** Respiro da etiqueta antes do ícone e depois do texto. */
   padStart: number;
@@ -129,16 +116,13 @@ export interface MarkerSpot {
   y: number;
   /** A etiqueta cresce a partir daqui para o lado oposto, sem voltar sobre a peça. */
   side: MarkerSide;
-  /** Caixa visível em repouso. */
   rect: ScreenRect;
 }
 
 export interface MarkerRequest {
   groupId: SlotGroupId;
   projection: MarkerProjection;
-  /** Tamanho visível em repouso. */
   size: BoxSize;
-  /** Menor área de toque. */
   hit: number;
   /** Menor vai primeiro e escolhe o melhor lugar. */
   priority: number;
@@ -203,10 +187,8 @@ interface Candidate {
 }
 
 /**
- * Lugares a tentar, do preferido ao último recurso. Com peça: acima da
- * silhueta, com folga; depois mais acima, ao lado e embaixo, sempre fora
- * dela. Sem peça: no ponto preferido acima do encaixe (a linha liga os
- * dois) e em volta dele, sempre fora do disco.
+ * Lugares a tentar, do preferido ao último recurso: com peça, acima da silhueta, depois mais acima, ao lado e
+ * embaixo, sempre fora dela; sem peça, em volta do ponto preferido, fora do disco.
  */
 export function candidateSpots(projection: MarkerProjection, size: BoxSize): Candidate[] {
   const step = size.height + MARKER_GAP;
@@ -246,11 +228,8 @@ export function candidateSpots(projection: MarkerProjection, size: BoxSize): Can
 }
 
 /**
- * Põe os marcadores no quadro, um por vez pela prioridade: cada um fica no
- * primeiro lugar que não cobre a própria peça e, se der, nem outro marcador,
- * nem os controles da cena (`blocked`), nem a borda do canvas, nem as outras
- * peças. A silhueta da própria peça é regra dura; o resto escolhe o lugar
- * que menos cobre.
+ * Põe os marcadores no quadro, um por vez pela prioridade. A silhueta da própria peça é regra dura; outros
+ * marcadores, os controles (`blocked`), a borda e as outras peças pesam na escolha do lugar que menos cobre.
  */
 export function placeMarkers(
   requests: readonly MarkerRequest[],
@@ -329,10 +308,8 @@ function scoreOf(
 export const FOCUS_RING = 6;
 
 /**
- * Quanto a etiqueta aberta (no hover, no foco) anda para caber no canvas,
- * com o anel de foco: ela cresce a partir do lugar calculado em repouso e,
- * perto da borda, a camada a cortaria (ou a interface por cima a cobriria:
- * `insets`). Fora da borda, não anda.
+ * Quanto a etiqueta aberta (hover, foco) anda para caber no canvas com o anel de foco, sem ficar sob a interface
+ * (`insets`); longe da borda, não anda.
  */
 export function openShift(
   spot: MarkerSpot,

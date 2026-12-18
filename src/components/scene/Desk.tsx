@@ -19,10 +19,7 @@ interface DeskProps {
   /** Modelo da mesa no manifesto; `null` usa as caixas. */
   model: ModelEntry | null;
   frameColor: string;
-  /**
-   * Espelhada em X na origem: o gaveteiro da `desk_120_drawers` à direita
-   * (`drawersOnRight`); pernas e travessas são simétricas.
-   */
+  /** Espelhada em X na origem: o gaveteiro da `desk_120_drawers` à direita (`drawersOnRight`). */
   mirrored: boolean;
 }
 
@@ -46,12 +43,7 @@ interface BoxDeskProps {
   frameColor: string;
 }
 
-/**
- * Mesa em caixas, nas medidas do tampo da mesa: sem modelo ou enquanto ele
- * carrega. Na `desk_l`, o braço é o pedaço à frente do tampo principal, com
- * dois pés na frente dele. Na `desk_160_drawers`, os dois gaveteiros no
- * lugar dos pés.
- */
+/** Mesa em caixas, nas medidas do tampo, sem modelo ou enquanto ele carrega. */
 function BoxDesk({ layout, frameColor }: BoxDeskProps) {
   const { width, depth } = layout.top;
   const main: TopRect = { minX: -width / 2, maxX: width / 2, minZ: -depth / 2, maxZ: depth / 2 };

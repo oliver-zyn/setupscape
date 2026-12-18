@@ -71,15 +71,11 @@ export interface ScreenRect {
   bottom: number;
 }
 
-/** Um marcador projetado no quadro atual, em pixels do canvas. */
 export interface MarkerProjection {
-  /** O encaixe (o disco do grupo vazio). */
   base: ScreenPoint;
-  /** Ponto preferido do rótulo (`labelPosition`). */
   label: ScreenPoint;
   /** Silhueta das peças que o marcador aponta (caixa na tela); `null` sem peça. */
   own: ScreenRect | null;
-  /** Caixa na tela de cada peça desenhada do grupo. */
   items: readonly ScreenRect[];
 }
 
@@ -92,15 +88,11 @@ const LABEL_CLEARANCE = 0.04;
 /** Extra a até esta distância do encaixe do marcador é a peça que ele aponta. */
 const EXTRA_OWN_RADIUS = 0.35;
 
-/** O que a cena montada (`assembleScene`) diz aos marcadores. */
 export type MarkerLayout = Pick<AssembledScene, "items" | "slotAnchors" | "extrasFull">;
 
 type SlotGroup = (typeof SLOT_GROUPS)[number];
 
-/**
- * Um marcador por grupo de slots, na ordem do painel, apontando onde a peça
- * está ou entraria na cena montada.
- */
+/** Um marcador por grupo de slots, na ordem do painel, onde a peça está ou entraria. */
 export function buildSlotMarkers(layout: MarkerLayout): SlotMarkerModel[] {
   const drawnSlots = new Set<SlotId>(layout.items.map((item) => item.slot));
   return SLOT_GROUPS.map((group) => {
@@ -130,10 +122,7 @@ function itemsOf(group: SlotGroup, items: readonly AssembledItem[]): AssembledIt
   return items.filter((item) => slots.includes(item.slot));
 }
 
-/**
- * As peças que o marcador do grupo preenchido aponta: todas, menos nos
- * extras, que ficam em superfícies diferentes; ali, a do encaixe do marcador.
- */
+/** As peças que o marcador do grupo aponta: todas, menos nos extras, onde é só a do encaixe dele. */
 function ownItemsOf(
   group: SlotGroup,
   items: readonly AssembledItem[],
@@ -153,18 +142,12 @@ function distance(a: Vec3, b: Vec3): number {
 }
 
 /**
- * Cadeira com modelo, em frações das medidas dela: a caixa fica 10% da
- * profundidade para trás da origem (o eixo do pistão), o assento e os braços
- * vão até 55% da altura e, acima disso, só o encosto, no terço de trás. Duas
- * caixas no lugar de uma: a de cima não cobre o vão vazio sobre o assento.
+ * Cadeira com modelo, em frações das medidas dela: a caixa 10% para trás da origem (o pistão), assento e braços até
+ * 55% da altura e, acima, só o encosto. Duas caixas: a de cima não cobre o vão sobre o assento.
  */
 const CHAIR_SHAPE = { backOffset: 0.1, seatTop: 0.55, backrestDepth: 0.3 } as const;
 
-/**
- * Caixas que envolvem a peça na cena: as medidas já escaladas, a partir da
- * origem (centro da base) e giradas em Y. A cadeira com modelo vira duas
- * (`CHAIR_SHAPE`); as outras peças, uma.
- */
+/** Caixas que envolvem a peça na cena, já escaladas e giradas em Y; a cadeira com modelo vira duas (`CHAIR_SHAPE`). */
 export function itemBoxes(item: AssembledItem): Box3D[] {
   const { body } = item;
   const {
@@ -207,10 +190,7 @@ function placedBox(item: AssembledItem, min: Vec3, max: Vec3): Box3D {
   };
 }
 
-/**
- * Extras: só sem encaixe livre (até lá, o rótulo convida a adicionar).
- * Os outros: com alguma peça do grupo desenhada.
- */
+/** Extras: só sem encaixe livre; os outros, com alguma peça do grupo desenhada. */
 function isGroupFilled(group: SlotGroup, drawnSlots: ReadonlySet<SlotId>, extrasFull: boolean): boolean {
   if (group.id === "extras") {
     return extrasFull;
@@ -219,10 +199,8 @@ function isGroupFilled(group: SlotGroup, drawnSlots: ReadonlySet<SlotId>, extras
 }
 
 /**
- * Nomes das peças do grupo na cena, na ordem da cena, em português ("Teclado
- * 65% preto"); "2× ..." em dois monitores iguais (em qualquer orientação), um
- * nome por monitor nos diferentes, e o que não coube na mesa fica de fora,
- * como na cena.
+ * Nomes das peças do grupo na cena, em português ("Teclado 65% preto"): "2× ..." em dois monitores iguais, e o que
+ * não coube na mesa fica de fora.
  */
 export function groupPieceNames(groupId: SlotGroupId, scene: Scene): string[] {
   const group = SLOT_GROUPS.find((candidate) => candidate.id === groupId);
@@ -251,11 +229,8 @@ function monitorNames(scene: Scene): string[] {
 }
 
 /**
- * Nome acessível completo do marcador, mesmo com a etiqueta recolhida:
- * "Cadeira: Cadeira gamer vermelha" no grupo preenchido, "Adicionar
- * monitor" no vazio e "Adicionar decoração (Decoração: ...)" com parte dos extras
- * na cena.
- * Sempre começa pelo texto visível.
+ * Nome acessível completo do marcador, mesmo com a etiqueta recolhida ("Cadeira: Cadeira gamer vermelha",
+ * "Adicionar monitor"); sempre começa pelo texto visível.
  */
 export function markerAccessibleName(
   marker: Pick<SlotMarkerModel, "label" | "groupLabel" | "filled">,
@@ -312,9 +287,8 @@ export interface MarkerShowing {
 }
 
 /**
- * Os marcadores à mostra: todos com a cena vazia; com peças, só o do grupo
- * da peça sob o ponteiro, e o que está sob o ponteiro ou com foco (o rótulo
- * não some no caminho da peça até ele). O resto do caminho é a doca.
+ * Os marcadores à mostra: todos com a cena vazia; com peças, o do grupo sob o ponteiro e o que está sob o ponteiro
+ * ou com foco (o rótulo não some no caminho da peça até ele).
  */
 export function shownMarkers<Marker extends Pick<SlotMarkerModel, "groupId">>(
   markers: readonly Marker[],

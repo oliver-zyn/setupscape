@@ -71,10 +71,7 @@ export interface SceneCanvasProps {
   scene: Scene;
   /** Vista de partida da câmera; trocar desliza a câmera até a nova. */
   view: CameraViewId;
-  /**
-   * Muda a cada vista pedida (o botão, `V`), mesmo a de agora: a câmera
-   * desliza de volta para ela, desfazendo o giro e o zoom da pessoa.
-   */
+  /** Muda a cada vista pedida (o botão, `V`), mesmo a de agora: a câmera volta para ela, desfazendo giro e zoom. */
   viewRequest?: number;
   /** A pessoa mexeu na câmera: uma vez depois de cada vista pedida (e de entrar no "Por dentro"). */
   onCameraMove?: (spot: CameraMoveSpot) => void;
@@ -90,11 +87,8 @@ export interface SceneCanvasProps {
   manifest: ModelManifest | null;
   /** Peças escolhidas, montadas por `assembleScene` com o mesmo manifesto. */
   items: readonly AssembledItem[];
-  /** Fitas de LED da mesma montagem (`ledStrips`) e os decalques delas. */
   ledStrips: LedStripAssembly;
-  /** Prateleira e painel hexagonal da mesma montagem (`wallShelf`) e o halo do painel. */
   wallShelf: WallShelfAssembly;
-  /** Tapete felpudo, banquinho e painel ripado da mesma montagem (`roomDecor`). */
   roomDecor: RoomDecorAssembly;
   /** A montagem desenhou um projetor de estrelas (`starProjector`): à noite, na Alta, as estrelas acendem. */
   starProjector: boolean;
@@ -104,31 +98,18 @@ export interface SceneCanvasProps {
   onItemSelect?: (item: AssembledItem) => void;
   /** Editor: o slot da peça sob o ponteiro, ou `null` (os marcadores aparecem nela). */
   onItemHover?: (slot: SlotId | null) => void;
-  /**
-   * "Ver por dentro" (editor): a câmera vai para o lado do vidro do PC e gira
-   * pouco em volta dele, e o gabinete fica sem a lateral. Sem PC, nada muda.
-   */
+  /** "Ver por dentro" (editor): a câmera vai para o lado do vidro do PC e o gabinete fica sem a lateral. */
   interiorOpen?: boolean;
-  /**
-   * Chamado uma vez, logo depois do primeiro quadro com a cena inteira (nada
-   * baixando): até lá, o palco mostra o carregamento.
-   */
+  /** Chamado uma vez, depois do primeiro quadro com a cena inteira; até lá, o palco mostra o carregamento. */
   onReady?: () => void;
   /** Camadas extras dentro do canvas, como os marcadores da edição ou a captura do card. */
   children?: ReactNode;
 }
 
 /**
- * A cena 3D somente leitura: quarto, mesa e peças lidos do objeto Scene, com
- * os modelos do manifesto, a luz de dia ou de noite (com a luz colorida do
- * quarto, as fitas de LED, o painel hexagonal, a barra de luz do monitor e
- * a cor do RGB do PC, quando a cena tem) e os
- * efeitos do nível de qualidade (sombras,
- * oclusão ambiente, bloom, decalques de brilho). Os marcadores da edição e a
- * captura do card entram por `children`. Ligar ou desligar o compositor
- * refaz o canvas: o antisserrilhado do contexto WebGL só se escolhe ao criar.
- * Por cima do canvas (e por baixo do que vem depois, como os marcadores), a
- * vinheta do palco: CSS, fora da captura do card.
+ * A cena 3D somente leitura, com os modelos do manifesto, a luz e os efeitos do nível de qualidade; os marcadores da
+ * edição e a captura do card entram por `children`. Ligar ou desligar o compositor refaz o canvas: o
+ * antisserrilhado do contexto WebGL só se escolhe ao criar.
  */
 export function SceneCanvas({
   scene,
@@ -279,10 +260,8 @@ export function SceneCanvas({
 }
 
 /**
- * A câmera do "Ver por dentro" para o PC montado: a vista de entrada, os
- * limites do giro e o preenchimento de luz do interior. Só muda de
- * identidade quando o gabinete muda de lugar ou de tamanho (outra edição da
- * cena não reinicia a câmera); `null` sem PC.
+ * A câmera do "Ver por dentro" para o PC montado; só muda de identidade quando o gabinete muda de lugar ou de tamanho
+ * (outra edição não reinicia a câmera). `null` sem PC.
  */
 function useInteriorCamera(
   pc: AssembledItem | undefined,
@@ -303,10 +282,8 @@ function useInteriorCamera(
 }
 
 /**
- * A cor e os decalques das fitas (ou do painel hexagonal) para a luz da
- * cena; `undefined` sem nada desenhado (`drawn`). Os decalques só mudam de
- * identidade quando mudam de lugar ou de tamanho: outra edição da cena (a
- * cor da parede) não refaz os planos.
+ * A cor e os decalques das fitas (ou do painel) para a luz da cena; os decalques só mudam de identidade quando
+ * mudam de lugar ou de tamanho.
  */
 function useGlowLight(
   color: string | null,
@@ -321,11 +298,7 @@ function useGlowLight(
   );
 }
 
-/**
- * A cor e a luz da barra do monitor para a luz da cena; `undefined` sem
- * barra desenhada. A luz só muda de identidade quando muda de lugar (outro
- * monitor, outra mesa) ou de cor: outra edição da cena não refaz a poça.
- */
+/** A cor e a luz da barra para a luz da cena; só muda de identidade quando a barra muda de lugar ou de cor. */
 function useLightBarLight(color: string | null, glow: LightBarGlow | null): LightBarLight | undefined {
   const glowKey = glow === null ? null : JSON.stringify(glow);
   const aim = useMemo(() => (glowKey === null ? null : (JSON.parse(glowKey) as LightBarGlow)), [glowKey]);

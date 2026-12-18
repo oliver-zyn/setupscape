@@ -33,16 +33,11 @@ import { prefersReducedMotion } from "./motion";
 import { ProceduralEnvironment } from "./ProceduralEnvironment";
 import { RoomGlow, type RoomGlowDecal } from "./room-glow";
 
-/**
- * Sol pela frente, à direita e acima. Menos alto que antes (cerca de 43° em
- * vez de 55°): bate quase igual no chão e na parede de fundo, e o chão perto
- * da câmera não estoura ao lado da parede escura.
- */
+/** Sol pela frente, à direita e acima (cerca de 43°): bate quase igual no chão e na parede, sem estourar o chão. */
 const KEY_POSITION: Vec3 = [1, 2.9, 3];
 /**
- * Preenchimento quase horizontal pela frente e pela direita, sem sombra:
- * clareia as duas paredes e o lado das peças virado para a câmera (o encosto
- * da cadeira) quase sem somar luz no chão.
+ * Preenchimento quase horizontal pela frente, sem sombra: clareia as paredes e o lado das peças virado para a câmera
+ * quase sem somar luz no chão.
  */
 const FILL_POSITION: Vec3 = [1.2, 0.15, 3];
 /**
@@ -54,10 +49,7 @@ const RIM_POSITION: Vec3 = [-3, 0.8, -1.5];
 const SHADOW_EXTENT = 1.8;
 
 const GLOW_LIGHT_KINDS = ["screen", "rgb", "led"] as const satisfies readonly GlowLightKind[];
-/**
- * De onde sai a luz de brilho, a partir do centro das malhas que acendem: na
- * frente da tela, na frente do gabinete e logo abaixo da lâmpada.
- */
+/** De onde sai a luz de brilho, a partir do centro das malhas que acendem. */
 const GLOW_OFFSETS: Readonly<Record<GlowLightKind, Vec3>> = {
   screen: [0, 0, 0.22],
   rgb: [0, 0.05, 0.2],
@@ -72,10 +64,8 @@ const GLOW_DISTANCE = 2.5;
  */
 const BAR_LIGHT = { distance: 1.2, angle: 0.6, penumbra: 1 } as const;
 /**
- * O mesmo spot como preenchimento do "Ver por dentro": abertura que cobre o
- * gabinete inteiro de perto, borda em degradê e alcance até um pouco depois
- * dele (`reach` vezes a distância até o centro), para a parede atrás quase
- * não acender.
+ * O mesmo spot como preenchimento do "Ver por dentro": cobre o gabinete de perto e vai até um pouco depois dele
+ * (`reach` × a distância), para a parede atrás quase não acender.
  */
 const INTERIOR_FILL_LIGHT = { reach: 2.2, angle: 0.65, penumbra: 0.9 } as const;
 /** Antes dos outros quadros, junto da câmera: a luz já está certa no desenho. */
@@ -105,59 +95,28 @@ interface SceneLightingProps {
   shadowMapSize: number;
   /** Decalques de brilho da luz do quarto e das fitas (a Baixa fica só com a tinta das luzes). */
   glowDecals: boolean;
-  /**
-   * Fitas de LED acesas: a cor delas e os decalques que acendem. Ausente, a
-   * luz de sempre (a lente da fita não existe na cena).
-   */
+  /** Fitas de LED acesas: a cor e os decalques. Ausente, a lente da fita não existe na cena. */
   ledStrips?: { color: string; decals: readonly RoomGlowDecal[] };
-  /**
-   * RGB do gabinete na cor escolhida (`config.rgb`) e se a qualidade desenha o
-   * brilho dele. Ausente, o azul padrão de sempre.
-   */
+  /** RGB do gabinete na cor escolhida (`rgb` do PC) e se a qualidade desenha o brilho; ausente, o azul padrão. */
   pcRgb?: PcRgbLight;
-  /**
-   * Painel hexagonal desenhado: a cor dele e o halo na parede. Ausente, a
-   * luz de sempre (as faces dele não existem na cena).
-   */
+  /** Painel hexagonal desenhado: a cor e o halo na parede. */
   hexPanel?: { color: string; decals: readonly RoomGlowDecal[] };
-  /**
-   * Barra de luz no topo do monitor 1: a face acende na cor dela, o spot
-   * ilumina o tampo (em toda qualidade) e a poça de luz reforça (só com os
-   * decalques). Ausente, o spot fica apagado.
-   */
+  /** Barra de luz no topo do monitor 1: a face, o spot (em toda qualidade) e a poça (só com os decalques). */
   lightBar?: LightBarLight;
   /**
-   * "Ver por dentro" aberto: de onde vem e para onde vai o preenchimento do
-   * interior do gabinete. Enquanto ele acende (e até apagar, ao sair), o spot
-   * da barra vira esse preenchimento. Ausente, o modo está fechado.
+   * "Ver por dentro" aberto: de onde vem e para onde vai o preenchimento do interior. Enquanto ele acende (e até
+   * apagar), o spot da barra vira esse preenchimento.
    */
   interiorFill?: InteriorFillAim;
-  /**
-   * Recebe o estado de luz posto em cada quadro (o bloom do compositor segue
-   * a mesma mistura).
-   */
+  /** Recebe o estado de luz posto em cada quadro (o bloom do compositor segue a mesma mistura). */
   onApply?: (preset: LightingPreset) => void;
 }
 
 /**
- * Luz da cena: ambiente (céu e chão), principal com sombra, preenchimento,
- * reflexos procedurais e uma luz de brilho perto da tela, do RGB e da
- * luminária. A luz colorida do quarto tinge a hemisférica, o preenchimento e
- * o recorte e acende os decalques de brilho (sem luz nova); as fitas de LED
- * acendem a lente delas e os decalques próprios (sem luz nova), e o painel
- * hexagonal, as faces dele e o halo (sem luz nova); o RGB do
- * gabinete na cor escolhida pinta os anéis e a luz de brilho dele; a barra
- * de luz do monitor acende a face dela, a poça no tampo e o spot (a 4ª luz
- * do orçamento, sem sombra). No "Ver por dentro", o mesmo spot vira o
- * preenchimento do interior do gabinete pelo lado do vidro (sem luz nova),
- * com mais ambiente e reflexos. Na troca entre
- * dia e noite, de luz do quarto ou ao entrar e sair do "Ver por dentro",
- * mistura os dois estados em uma animação
- * curta, pedindo um quadro por vez; com menos movimento pedido pelo sistema,
- * troca direto. Os materiais `emissive_*` e os decalques seguem a mesma
- * mistura, e quem passa `onApply` recebe cada estado (o bloom). A luz
- * principal é refeita quando o tamanho do mapa de sombra muda: o R3F libera
- * o mapa antigo (o three.js não troca o tamanho de um mapa já criado).
+ * Luz da cena: ambiente, principal com sombra, preenchimento, recorte, reflexos procedurais, luzes de brilho e o
+ * spot; o que acende ajusta os materiais e os decalques (`lighting.ts`). Nas trocas de estado mistura os dois numa
+ * animação curta (direto, com menos movimento pedido). A luz principal é refeita quando o tamanho do mapa de sombra
+ * muda: o three.js não troca o tamanho de um mapa já criado.
  */
 export function SceneLighting({
   mode,
@@ -309,12 +268,7 @@ export function SceneLighting({
   );
 }
 
-/**
- * Os decalques de brilho da luz do quarto, quando a qualidade os desenha:
- * criados uma vez e liberados ao sair (trocar de qualidade não deixa textura
- * nem material para trás na GPU). Começam escondidos; o quadro da luz põe a
- * cor e a força.
- */
+/** Os decalques da luz do quarto, criados uma vez e liberados ao sair, para não deixar textura nem material na GPU. */
 function useRoomGlow(enabled: boolean): RoomGlow | null {
   const invalidate = useThree((state) => state.invalidate);
   const roomGlow = useMemo(() => (enabled ? new RoomGlow() : null), [enabled]);
@@ -327,12 +281,7 @@ function useRoomGlow(enabled: boolean): RoomGlow | null {
 
 const NO_DECALS: readonly RoomGlowDecal[] = [];
 
-/**
- * Os decalques das fitas de LED ou do painel hexagonal (o grupo `name`),
- * quando a qualidade os desenha e há fita acesa ou painel: refeitos quando a
- * montagem muda o lugar deles (outro monitor, outra mesa) e liberados ao
- * sair. Começam escondidos; o quadro da luz põe a cor e a força.
- */
+/** Os decalques das fitas ou do painel (o grupo `name`): refeitos quando a montagem os muda e liberados ao sair. */
 function useDecalGlow(decals: readonly RoomGlowDecal[], name: string): RoomGlow | null {
   const invalidate = useThree((state) => state.invalidate);
   const glow = useMemo(() => (decals.length > 0 ? new RoomGlow(decals, name) : null), [decals, name]);
@@ -351,12 +300,8 @@ function applyLight(light: DirectionalLight | null, setting: LightSetting) {
 }
 
 /**
- * O spot, a 4ª luz do orçamento: existe sempre, como as luzes de brilho
- * (trocar o número de luzes recompila os materiais). Fora do "Ver por
- * dentro", a luz da barra do monitor (sem barra, apagado); nele, o
- * preenchimento pelo vidro; na troca, passa de um para o outro no meio
- * (`spotHandover`). A barra não aparece no "Ver por dentro", e o
- * preenchimento só vale nele.
+ * O spot, a 4ª luz do orçamento, existe sempre (trocar o número de luzes recompila os materiais): fora do "Ver por
+ * dentro", a luz da barra; nele, o preenchimento pelo vidro; na troca, passa de um ao outro (`spotHandover`).
  */
 function applySpot(
   light: SpotLight | null,
@@ -382,10 +327,7 @@ function aimSpot(light: SpotLight, source: Vec3, target: Vec3) {
   light.target.updateMatrixWorld();
 }
 
-/**
- * O spot como luz da barra: da face dela para o tampo, na cor e na força do
- * estado de luz, vezes a parte dela na troca do "Ver por dentro" (`share`).
- */
+/** O spot como luz da barra: da face dela para o tampo, vezes a parte dela na troca (`share`). */
 function applyBarLight(light: SpotLight, setting: LightSetting, bar: LightBarLight | undefined, share: number) {
   if (!bar) {
     light.intensity = 0;
@@ -400,10 +342,8 @@ function applyBarLight(light: SpotLight, setting: LightSetting, bar: LightBarLig
 }
 
 /**
- * O spot como preenchimento do "Ver por dentro": do lado do vidro para o
- * centro do gabinete. O estado de luz dá a irradiância no centro; a força
- * do spot sai dela pela distância (queda com o quadrado, como no three.js,
- * descontado o corte suave no alcance), vezes a parte dele na troca (`share`).
+ * O spot como preenchimento do "Ver por dentro", do vidro para o centro do gabinete: a força sai da irradiância
+ * pedida pela distância (queda com o quadrado, como no three.js), vezes `share`.
  */
 function applyInteriorFill(light: SpotLight, setting: LightSetting, aim: InteriorFillAim, share: number) {
   aimSpot(light, aim.source, aim.target);
@@ -418,11 +358,7 @@ function applyInteriorFill(light: SpotLight, setting: LightSetting, aim: Interio
   light.intensity = (setting.intensity * share * distance ** 2) / cutoff;
 }
 
-/**
- * Ajusta os materiais que acendem e põe cada luz de brilho perto deles. As
- * três luzes existem sempre (trocar o número de luzes recompila os
- * materiais); sem a peça que acende, a luz dela fica apagada.
- */
+/** Ajusta os materiais que acendem e põe as luzes de brilho perto deles; sem a peça, a luz dela fica apagada. */
 function applyGlowLights(
   scene: ThreeScene,
   preset: LightingPreset,

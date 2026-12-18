@@ -1,8 +1,6 @@
 /*
- * Como a mão da pessoa vira movimento da câmera livre (`free-camera.ts`):
- * só números, sem o three. Arrastar gira como quem pega a cena (para a
- * direita, a cena vai para a direita); a roda e a pinça aproximam; as setas
- * giram e `+`/`-` aproximam e afastam.
+ * Como a mão da pessoa vira movimento da câmera livre, só em números: arrastar gira como quem pega a cena, a roda e
+ * a pinça aproximam, as setas giram e `+`/`-` aproximam e afastam.
  */
 
 /** Até onde o ponteiro anda (px) num clique: além disso é arrasto, que gira e não seleciona. */
@@ -17,11 +15,7 @@ export function markGestureMove(canvas: object, moved: boolean): void {
   else movedByGesture.delete(canvas);
 }
 
-/**
- * O clique no fim do gesto não escolhe nada: o gesto mexeu na câmera (mesmo
- * que o ponteiro tenha voltado para perto de onde desceu) ou o ponteiro
- * andou além do limite do clique (`delta`, o do R3F).
- */
+/** O clique no fim do gesto não escolhe nada se o gesto mexeu na câmera ou o ponteiro andou além de `delta` (o R3F). */
 export function clickEndsGesture(canvas: object, delta: number): boolean {
   return delta > DRAG_THRESHOLD_PX || movedByGesture.has(canvas);
 }
@@ -38,10 +32,7 @@ export interface CameraTurn {
   pitch: number;
 }
 
-/**
- * O giro de um arrasto de `dx`, `dy` px: para a direita, a cena vai junto
- * (a câmera anda para a esquerda em volta do pivô); para baixo, a câmera sobe.
- */
+/** O giro de um arrasto: para a direita, a cena vai junto (a câmera para a esquerda); para baixo, a câmera sobe. */
 export function dragTurn(dx: number, dy: number): CameraTurn {
   return { yaw: -dx * DRAG_RADIANS.yaw, pitch: dy * DRAG_RADIANS.pitch };
 }
@@ -49,11 +40,7 @@ export function dragTurn(dx: number, dy: number): CameraTurn {
 /** O que uma tecla faz com a câmera: girar, aproximar (fator < 1) ou afastar; `null` se nada. */
 export type CameraKeyMove = { turn: CameraTurn } | { zoom: number };
 
-/**
- * As setas giram como o arrasto na mesma direção (a esquerda traz a cena
- * para a esquerda), para cima e para baixo sobem e descem a câmera; `+` (ou
- * `=`, a mesma tecla sem Shift) aproxima e `-` afasta.
- */
+/** As setas giram como o arrasto; `+` (ou `=`, a mesma tecla sem Shift) aproxima e `-` afasta. */
 export function cameraKeyMove(key: string): CameraKeyMove | null {
   switch (key) {
     case "ArrowLeft":

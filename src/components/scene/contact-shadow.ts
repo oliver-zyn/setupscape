@@ -43,15 +43,10 @@ const BLUR_STEP = 1 / 256;
 const SMOOTH_BLUR = 0.4;
 
 /**
- * Sombra de contato: desenha a profundidade do que está logo acima de um
- * plano, vista de baixo, borra e mostra no plano. É o `ContactShadows` do
- * drei em forma de classe, com três diferenças: só desenha quando alguém
- * chama `renderContactShadows` (a cena decide quando algo mudou), o plano do
- * desfoque fica no grupo da sombra (como no exemplo do three.js; solto, ele
- * fica atrás da câmera da sombra quando o plano está acima da origem) e
- * `dispose` libera os alvos de desenho, a geometria e os materiais (o do
- * drei não libera ao desmontar, e cada troca de qualidade vazaria memória da
- * GPU).
+ * Sombra de contato: a profundidade do que está logo acima de um plano, vista de baixo e borrada. É o
+ * `ContactShadows` do drei como classe, mas só desenha quando chamado, com o plano do desfoque no grupo da sombra
+ * (solto, ele fica atrás da câmera da sombra com o plano acima da origem) e com `dispose` (o do drei vaza memória
+ * da GPU a cada troca de qualidade).
  */
 export class ContactShadow {
   /** Vai para a cena: o plano com a sombra e a câmera que a desenha. */
@@ -106,10 +101,7 @@ export class ContactShadow {
     this.blurShadow(gl, this.blur * SMOOTH_BLUR);
   }
 
-  /**
-   * Libera tudo o que foi para a GPU. Quem tira o grupo da cena é o React;
-   * se a sombra for desenhada de novo, o three.js envia tudo outra vez.
-   */
+  /** Libera tudo o que foi para a GPU; se a sombra for desenhada de novo, o three.js envia tudo outra vez. */
   dispose(): void {
     this.target.dispose();
     this.blurTarget.dispose();
@@ -138,10 +130,8 @@ export class ContactShadow {
 }
 
 /**
- * Desenha de novo as sombras a partir da cena de agora: esconde todas (uma
- * não marca na outra), tira o fundo, desenha cada uma e devolve o renderer e
- * a cena como estavam. O compositor deixa o renderer sem limpar sozinho; aqui
- * cada alvo é limpo antes.
+ * Redesenha as sombras a partir da cena de agora: esconde todas (uma não marca na outra), tira o fundo, limpa e
+ * desenha cada alvo e devolve o renderer e a cena como estavam.
  */
 export function renderContactShadows(
   gl: ContactShadowRenderer,

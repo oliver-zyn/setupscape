@@ -12,15 +12,12 @@ import { ROOM, type Vec3 } from "@/lib/scene/anchors";
 import type { LightSetting } from "@/lib/scene/lighting";
 
 /**
- * Decalques de brilho da luz do quarto e das fitas de LED: planos baratos,
- * colados no chão e nas paredes, com um degradê radial que só soma luz
- * (aditivo, sem escrever profundidade). Não são luzes: não pesam no
- * orçamento de luzes dinâmicas nem projetam sombra. A Baixa não os desenha.
+ * Decalques de brilho da luz do quarto e das fitas: planos colados no chão e nas paredes, com um degradê radial
+ * aditivo. Não são luzes: não pesam no orçamento de luzes nem projetam sombra.
  */
 export interface RoomGlowDecal {
   /** Para achar o plano na cena e nos testes. */
   name: string;
-  /** Centro do plano. */
   position: Vec3;
   /** Giro em ângulos de Euler (ordem XYZ), em radianos; o plano nasce virado para +Z. */
   rotation: Vec3;
@@ -41,11 +38,7 @@ const WALL_GAP = 0.003;
 const FLOOR_GAP = 0.001;
 const BACK_Z = ROOM.backWallZ + WALL_GAP;
 
-/**
- * Parede de fundo atrás da mesa, o alto dela (a luz que rebate do teto),
- * parede da esquerda e chão perto da mesa. O que passa da quina fica atrás
- * da outra parede, escondido pela profundidade.
- */
+/** Parede de fundo, o alto dela (a luz que rebate do teto), parede da esquerda e chão perto da mesa. */
 export const ROOM_GLOW_DECALS: readonly RoomGlowDecal[] = [
   { name: "brilho_parede_fundo", position: [0, 1.2, BACK_Z], rotation: [0, 0, 0], size: [3.6, 2.6], weight: 1 },
   { name: "brilho_alto_da_parede", position: [0.4, 2.65, BACK_Z], rotation: [0, 0, 0], size: [4.4, 1.5], weight: 0.8 },
@@ -63,9 +56,8 @@ export const ROOM_GLOW_DECALS: readonly RoomGlowDecal[] = [
 export const ROOM_GLOW_TEXTURE_SIZE = 64;
 
 /**
- * O degradê radial, gerado em código: 1 no centro, caindo suave até 0 na
- * borda do plano (elipse inscrita), sem degrau. RGBA, o mesmo valor nos
- * quatro canais (o `alphaMap` lê o verde).
+ * O degradê radial: 1 no centro, caindo suave até 0 na borda da elipse. RGBA com o mesmo valor nos quatro canais (o
+ * `alphaMap` lê o verde).
  */
 export function radialGradientData(size: number = ROOM_GLOW_TEXTURE_SIZE): Uint8Array<ArrayBuffer> {
   const data = new Uint8Array(size * size * 4);
@@ -88,13 +80,10 @@ export function glowFalloff(distance: number): number {
 }
 
 /**
- * Os planos de brilho prontos para a cena: um grupo, uma textura e uma
- * geometria compartilhadas e um material por plano (a força muda com o peso).
- * `apply` põe a cor e a força do estado de luz a cada quadro desenhado; com
- * força 0, o grupo some e a cena fica como sem ele.
+ * Os planos de brilho prontos para a cena, com textura e geometria compartilhadas e um material por plano. `apply`
+ * põe a cor e a força a cada quadro; com força 0, o grupo some.
  */
 export class RoomGlow {
-  /** Vai para a cena. */
   readonly object: Group;
   private readonly texture: DataTexture;
   private readonly geometry: PlaneGeometry;

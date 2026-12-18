@@ -22,10 +22,8 @@ interface ModelErrorBoundaryState {
 }
 
 /**
- * Segura a falha de um modelo só (GLB ausente, corrompido ou sem Draco) e
- * mostra o substituto no lugar dele: o resto da cena continua. Tira a falha
- * do cache e tenta de novo até `MODEL_RETRY_LIMIT` vezes, para uma queda de
- * rede passageira não deixar a caixa no lugar do modelo para sempre.
+ * Segura a falha de um modelo só e mostra o substituto no lugar dele. Tira a falha do cache e tenta de novo até
+ * `MODEL_RETRY_LIMIT` vezes, para uma queda de rede passageira não deixar a caixa para sempre.
  */
 export class ModelErrorBoundary extends Component<
   ModelErrorBoundaryProps,

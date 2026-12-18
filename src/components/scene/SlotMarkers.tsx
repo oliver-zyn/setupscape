@@ -15,10 +15,7 @@ interface SlotMarkersProps {
   onSelect: (groupId: SlotGroupId) => void;
 }
 
-/**
- * Os discos dos encaixes vazios na cena 3D; o grupo preenchido não tem disco,
- * porque a peça fica em cima dele. Os rótulos ficam no HTML por cima.
- */
+/** Os discos dos encaixes vazios na cena 3D; o grupo preenchido não tem disco, e os rótulos ficam no HTML. */
 export function SlotMarkers({
   markers,
   isActive,
