@@ -1,14 +1,17 @@
-import type { Params3d } from "@/lib/catalog/product";
 import type { Vec3 } from "@/lib/scene/anchors";
 import { MODELS_BASE_URL, SCALE_MAX, SCALE_MIN, type ModelAxis } from "./contract";
 import type { ModelEntry, ModelManifest } from "./manifest";
 
 /**
- * Parâmetros que o site aplica num modelo: o `params_3d` do catálogo (cor do
- * `paint_main`, escala sobre o modelo-base e visibilidade das partes `part_*`).
- * Só o tipo: o Zod do catálogo não vai para o navegador.
+ * Parâmetros que o site aplica num modelo: cor do `paint_main`, escala sobre o
+ * modelo-base (razão por eixo) e visibilidade das partes `part_*`. Quem decide
+ * os valores são as opções de cada peça (`src/lib/pieces/resolve.ts`).
  */
-export type ModelParams = Params3d;
+export interface ModelParams {
+  cor?: string;
+  escala?: { x?: number; y?: number; z?: number };
+  partes?: Record<string, boolean>;
+}
 
 /** Entrada do manifesto pelo id; `null` sem manifesto ou sem o modelo. */
 export function findModel(
