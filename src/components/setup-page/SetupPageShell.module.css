@@ -295,8 +295,8 @@
     transition: transform var(--dur-panel) var(--panel-ease);
   }
 
-  /* No celular, a gaveta tem a alça: o botão do cabeçalho não cabe nos 390 px. */
-  .headerToggle {
+  /* No celular, a gaveta tem a alça: o botão do cabeçalho não cabe nos 390 px (vence o `display` do botão). */
+  .header .headerToggle {
     display: none;
   }
 
