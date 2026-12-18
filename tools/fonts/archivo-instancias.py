@@ -21,11 +21,9 @@ FONTS = pathlib.Path(__file__).resolve().parents[2] / "src" / "app" / "fonts"
 SOURCE = FONTS / "archivo-latin-wdth-wght.woff2"
 
 # Arquivo, peso e largura (%), as mesmas palavras-chave do canvas:
-# expanded 125, semi-expanded 112,5, normal 100, semi-condensed 87,5.
+# expanded 125 e normal 100.
 INSTANCES = [
     ("archivo-expanded-900.ttf", 900, 125),
-    ("archivo-semiexpanded-650.ttf", 650, 112.5),
-    ("archivo-semicondensed-600.ttf", 600, 87.5),
     ("archivo-500.ttf", 500, 100),
 ]
 
