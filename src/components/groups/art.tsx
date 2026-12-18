@@ -262,19 +262,18 @@ export function DeskArt({ model }: { model: DeskModelId }) {
     <svg viewBox="0 0 64 40" aria-hidden="true" focusable="false">
       {!twin && <rect x={x0 + width + depth - 3} y={y - rise + thickness} width={1.8} height={legHeight} fill={SIDE} />}
       {shape !== "l" && !twin && <rect x={x0 + depth} y={y - rise + thickness} width={1.8} height={legHeight} fill={SIDE} />}
+      {/* Os gaveteiros ficam sob o tampo: desenhados antes dele, a lateral não passa por cima da borda da frente. */}
+      {shape === "gaveteiro" && drawerUnit(drawerX, 3, false)}
+      {twin && [x0 + 0.5, drawerX].map((x) => drawerUnit(x, 5, true))}
       {top}
       <rect x={x0} y={y} width={width} height={thickness} fill={FACE} stroke={LINE} strokeWidth={0.6} strokeOpacity={0.4} />
       <path d={`M${x0 + width} ${y} l${depth} -${rise} v${thickness} l-${depth} ${rise} Z`} fill={SIDE} />
       {!twin && (
         <rect x={x0 + 1} y={y + thickness} width={2.2} height={legHeight} fill={FACE} stroke={LINE} strokeWidth={0.5} strokeOpacity={0.4} />
       )}
-      {shape === "gaveteiro"
-        ? drawerUnit(drawerX, 3, false)
-        : twin
-          ? [x0 + 0.5, drawerX].map((x) => drawerUnit(x, 5, true))
-          : (
-            <rect x={x0 + width - 3.2} y={y + thickness} width={2.2} height={legHeight} fill={FACE} stroke={LINE} strokeWidth={0.5} strokeOpacity={0.4} />
-          )}
+      {(shape === "reta" || shape === "l") && (
+        <rect x={x0 + width - 3.2} y={y + thickness} width={2.2} height={legHeight} fill={FACE} stroke={LINE} strokeWidth={0.5} strokeOpacity={0.4} />
+      )}
     </svg>
   );
 }
