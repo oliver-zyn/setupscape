@@ -619,18 +619,19 @@ function nextDeskSpot(
 
 /**
  * O 1º extra do chão: no lugar de sempre, à direita da mesa. O que já está
- * no chão ali (`obstacles`: o gabinete ao lado da `desk_160_drawers`) o leva
- * para logo depois, à direita, com a folga dos extras: ele só anda para a
- * direita, e só quando o lugar de sempre está tomado. Nas outras mesas, nada
- * do chão chega ali, e ele fica no lugar de sempre.
+ * no chão ali (das `obstacles`, só as que saem do chão: o gabinete ao lado
+ * da `desk_160_drawers`) o leva para logo depois, à direita, com a folga dos
+ * extras: ele só anda para a direita, e só quando o lugar de sempre está
+ * tomado. Nas outras mesas, nada do chão chega ali, e ele fica no lugar de
+ * sempre; o que está em cima da mesa nunca o move.
  */
-function firstFloorAnchor([width, height, depth]: Vec3, anchors: DeskAnchors, obstacles: readonly SubjectBox[]): SlotAnchor {
+function firstFloorAnchor([width, , depth]: Vec3, anchors: DeskAnchors, obstacles: readonly SubjectBox[]): SlotAnchor {
   const anchor = anchors.extras.floor;
   const [x, y, z] = anchor.position;
   const inTheWay = obstacles
     .filter(
       (box) =>
-        box.min[1] < y + height - EPSILON &&
+        box.min[1] < y + EPSILON &&
         box.min[2] < z + depth / 2 + EXTRA_GAP - EPSILON &&
         box.max[2] > z - depth / 2 - EXTRA_GAP + EPSILON,
     )

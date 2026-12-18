@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { itemBoxes } from "@/components/scene/markers";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
-import { DESK_ANCHORS } from "./anchors";
+import { DESK_ANCHORS, ROOM } from "./anchors";
 import { assembleScene, type AssembledItem, type AssembledScene } from "./assembly";
 import { deskSolids, type SolidBox } from "./desk-solids";
 import { DESK_MODEL_IDS, type DeskModelId } from "./desks";
@@ -100,8 +100,9 @@ describe("mesa com dois gaveteiros: a planta do chão", () => {
       expect(placed.position[0]).toBeGreaterThanOrEqual(usual[0]);
       expect(placed.position[1]).toBe(0);
       expect(placed.position[2]).toBe(usual[2]);
-      // E não cruza a mesa.
+      // E não cruza a mesa, longe da parede da direita.
       expect(deskSolids(DESK).filter((solid) => cross(plantBox, solid))).toEqual([]);
+      expect(plantBox.max[0]).toBeLessThan(ROOM.leftWallX + ROOM.width - 1);
     }
   });
 
@@ -121,6 +122,22 @@ describe("mesa com dois gaveteiros: a planta do chão", () => {
     for (const pc of FLOOR_CASES) {
       const plant = drawn(assemble(desk, pc, FLOOR_PLANTS[1]!), "extra", "planta");
       expect(plant.position, label(pc)).toEqual(DESK_ANCHORS[desk].extras.floor.position);
+    }
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: o que está em cima da mesa não move a planta, antes ou depois dela na cena", (desk) => {
+    // Sem o gabinete: com os dois 32", o da mesa não cabe e desce para o chão.
+    const top: SceneItem[] = [
+      { slot: "monitor", formato: "plano", tamanho: 32, orientacao: "paisagem", suporte: "braco" },
+      { slot: "monitor", formato: "plano", tamanho: 32, orientacao: "paisagem", suporte: "braco" },
+      { slot: "extra", tipo: "caixas_de_som" },
+      LAMP,
+      { slot: "extra", tipo: "luminaria" },
+      { slot: "extra", tipo: "luminaria" },
+    ];
+    for (const itens of [[FLOOR_PLANTS[1]!, ...top], [...top, FLOOR_PLANTS[1]!]]) {
+      const plant = drawn(assemble(desk, ...itens), "extra", "planta");
+      expect(plant.position).toEqual(DESK_ANCHORS[desk].extras.floor.position);
     }
   });
 
