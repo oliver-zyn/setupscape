@@ -90,7 +90,7 @@ describe("trocar de mesa com a cena cheia", () => {
     expect(keysOf(assemble(scene))).toEqual(keysOf(originalAssembly));
   });
 
-  it.each(["desk_140", "desk_160", "desk_l"] as const)(
+  it.each(["desk_140", "desk_160", "desk_160_drawers", "desk_l"] as const)(
     "na %s, as peças vão para os encaixes dela (as posições mudam)",
     (id) => {
       const moved = assemble(fullScene(id));
@@ -104,9 +104,9 @@ describe("trocar de mesa com a cena cheia", () => {
     expect(assemble(fullScene("desk_120_drawers")).items).toEqual(originalAssembly.items);
   });
 
-  it("passar pelas cinco mesas e voltar para a desk_120 devolve exatamente a montagem original", () => {
+  it("passar pelas seis mesas e voltar para a desk_120 devolve exatamente a montagem original", () => {
     const store = createSceneStore(original);
-    const order: DeskModelId[] = ["desk_l", "desk_160", "desk_120_drawers", "desk_140", "desk_120"];
+    const order: DeskModelId[] = ["desk_l", "desk_160", "desk_160_drawers", "desk_120_drawers", "desk_140", "desk_120"];
     for (const id of order) {
       store.getState().setDeskModel(id);
       expect(keysOf(assemble(store.getState().scene)), id).toEqual(keysOf(originalAssembly));
@@ -114,6 +114,17 @@ describe("trocar de mesa com a cena cheia", () => {
     const { scene } = store.getState();
     expect(scene).toEqual(original);
     expect(assemble(scene)).toEqual(originalAssembly);
+  });
+
+  it("o gaveteiro à direita da desk_120_drawers fica guardado na de dois gaveteiros, sem mudar nada nela", () => {
+    const store = createSceneStore(fullScene("desk_120_drawers"));
+    store.getState().setDrawerSide("direita");
+    store.getState().setDeskModel("desk_160_drawers");
+    const { scene } = store.getState();
+    expect(scene.mesa).toEqual({ modelo: "desk_160_drawers", cor: original.mesa.cor, gaveteiro: "direita" });
+    expect(assemble(scene)).toEqual(assemble(fullScene("desk_160_drawers")));
+    store.getState().setDeskModel("desk_120_drawers");
+    expect(store.getState().scene.mesa.gaveteiro).toBe("direita");
   });
 
   it("uma cena com mesa desconhecida que escolhe a desk_120 continua montando igual", () => {

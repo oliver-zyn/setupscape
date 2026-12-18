@@ -1055,6 +1055,16 @@ describe("setDrawerSide", () => {
     expect(other.mesa.gaveteiro).toBe("direita");
     expect(setDrawerSide(other, "esquerda").mesa).toEqual({ modelo: "desk_140", cor: right.mesa.cor });
   });
+
+  it("a de dois gaveteiros não escolhe lado: recusa a direita e guarda a escolha da outra", () => {
+    const twin = frozen(setDeskModel(sceneWith([]), "desk_160_drawers"));
+    expect(twin.mesa.modelo).toBe("desk_160_drawers");
+    expect(() => setDrawerSide(twin, "direita")).toThrow("só a mesa com gaveteiro escolhe o lado dele");
+    const right = frozen(setDrawerSide(drawers(), "direita"));
+    const switched = frozen(setDeskModel(right, "desk_160_drawers"));
+    expect(switched.mesa).toEqual({ ...right.mesa, modelo: "desk_160_drawers" });
+    expect(setDeskModel(switched, "desk_120_drawers").mesa).toEqual(right.mesa);
+  });
 });
 
 describe("prateleira e painel hexagonal", () => {
