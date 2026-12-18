@@ -64,6 +64,8 @@ export const SECOND_MONITOR_KEY = "monitor-1";
 const SIDE_WALL_GAP = 0.05;
 /** O decalque mais longe que isso da parede de fundo não está nela. */
 const ON_BACK_WALL = 0.01;
+/** Diferença que não conta como encostar ou sair do lugar (arredondamento de ponto flutuante). */
+const EPSILON = 1e-9;
 
 /** O ponto do marcador de cada superfície da cena (a prateleira é um tampo). */
 const ANCHOR_SURFACES: Readonly<Record<SceneSurface, AnchorSurface>> = {
@@ -424,7 +426,8 @@ export interface FirstExtras {
  *   começar pelo outro, até três de cada lado, lado a lado na faixa de trás
  *   (à esquerda, também na fileira da frente), sem cruzar nada no tampo. A
  *   webcam vai no monitor depois (`placeMonitorExtras`);
- * - chão: o 1º no lugar de sempre (à direita da mesa), o 2º do outro lado;
+ * - chão: o 1º no lugar de sempre (à direita da mesa; com o gabinete no chão
+ *   ao lado da mesa, logo depois dele: `firstFloorAnchor`), o 2º do outro lado;
  * - parede: o 1º pôster no lugar de sempre (o que pende de um prego vem
  *   depois, em `placeLateExtras`).
  */
@@ -473,7 +476,11 @@ export function placeFirstExtras(
     } else if (entry.superficie === "chao") {
       const index = result.floor.length;
       const anchor =
-        index === 0 ? anchors.extras.floor : index === 1 ? otherFloorAnchor(sizeOf(entry.body)[0], anchors) : "cheia";
+        index === 0
+          ? firstFloorAnchor(sizeOf(entry.body), anchors, obstacles)
+          : index === 1
+            ? otherFloorAnchor(sizeOf(entry.body)[0], anchors)
+            : "cheia";
       if (typeof anchor === "string") {
         outcome(entry, null, anchor);
         continue;
@@ -608,6 +615,34 @@ function nextDeskSpot(
     if (position) return { position, side };
   }
   return { blocker: "sem_espaco" };
+}
+
+/**
+ * O 1º extra do chão: no lugar de sempre, à direita da mesa. O que já está
+ * no chão ali (`obstacles`: o gabinete ao lado da `desk_160_drawers`) o leva
+ * para logo depois, à direita, com a folga dos extras: ele só anda para a
+ * direita, e só quando o lugar de sempre está tomado. Nas outras mesas, nada
+ * do chão chega ali, e ele fica no lugar de sempre.
+ */
+function firstFloorAnchor([width, height, depth]: Vec3, anchors: DeskAnchors, obstacles: readonly SubjectBox[]): SlotAnchor {
+  const anchor = anchors.extras.floor;
+  const [x, y, z] = anchor.position;
+  const inTheWay = obstacles
+    .filter(
+      (box) =>
+        box.min[1] < y + height - EPSILON &&
+        box.min[2] < z + depth / 2 + EXTRA_GAP - EPSILON &&
+        box.max[2] > z - depth / 2 - EXTRA_GAP + EPSILON,
+    )
+    .sort((a, b) => a.min[0] - b.min[0]);
+  let left = x - width / 2;
+  for (const box of inTheWay) {
+    if (box.min[0] < left + width + EXTRA_GAP - EPSILON && box.max[0] + EXTRA_GAP > left + EPSILON) {
+      left = box.max[0] + EXTRA_GAP;
+    }
+  }
+  const moved = left + width / 2;
+  return moved - x > EPSILON ? { ...anchor, position: [toNanometer(moved), y, z] } : anchor;
 }
 
 /**
@@ -900,7 +935,10 @@ function probe(surface: SceneSurface, count: number, state: ExtrasState): SlotAn
       return typeof spot === "string" ? null : { position: spot.position, rotationY: 0, surface: ANCHOR_SURFACES.prateleira };
     }
     case "chao": {
-      if (count === 0) return anchors.extras.floor;
+      if (count === 0) {
+        const standing = state.items.filter((item) => item.slot !== "tapete").map(itemBox);
+        return firstFloorAnchor(NOMINAL_FLOOR, anchors, standing);
+      }
       const anchor = otherFloorAnchor(NOMINAL_FLOOR[0], anchors);
       return typeof anchor === "string" ? null : anchor;
     }
