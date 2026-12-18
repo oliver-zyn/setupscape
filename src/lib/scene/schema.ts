@@ -43,7 +43,7 @@ import {
   type SlotId,
 } from "./slots";
 
-export type { MonitorOrientation, SlotId } from "./slots";
+export type { SlotId } from "./slots";
 
 /**
  * Versão do schema que o site grava e lê. A 4 descreve cada peça pelas
@@ -542,20 +542,12 @@ export type ItemOf<S extends SlotId> = Extract<SceneItem, { slot: S }>;
 export type SceneGpu = NonNullable<ItemOf<"pc">["placa_de_video"]>;
 /** O interior do PC gravado na cena (só o que a pessoa mudou). */
 export type SceneInterior = NonNullable<ItemOf<"pc">["interior"]>;
-/** A luz colorida do quarto, quando a cena tem uma. */
-export type SceneAmbient = NonNullable<Scene["ambiente"]>;
-/** As fitas de LED, quando a cena tem alguma. */
-export type SceneLedStrips = NonNullable<Scene["fitas"]>;
 /** A prateleira flutuante, quando a cena tem uma. */
 export type SceneWallShelf = NonNullable<Scene["prateleira"]>;
-/** O quarto vestido, quando a cena tem o campo. */
-export type SceneRoomDecor = NonNullable<Scene["decoracao"]>;
 /** A barra de luz do monitor, quando a cena tem uma. */
 export type SceneLightBar = NonNullable<Scene["barra_luz"]>;
 /** A cor da barra de luz, quando a cena tem uma: `#rrggbb` ou `ambiente`. */
 export type LightBarColor = NonNullable<SceneLightBar["cor"]>;
-/** O apoio de pulso do teclado, quando a cena tem um. */
-export type SceneWristRest = NonNullable<ItemOf<"teclado">["apoio_pulso"]>;
 /** A cor do RGB do PC, quando a cena tem uma: `#rrggbb` ou `ambiente`. */
 export type PcRgb = NonNullable<ItemOf<"pc">["rgb"]>;
 

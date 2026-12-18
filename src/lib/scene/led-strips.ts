@@ -27,7 +27,6 @@ import {
   toNanometer,
   type DeskModelId,
 } from "./desks";
-import { monitorItems } from "./monitors";
 import type { Scene } from "./schema";
 import { WALL_SHELF_SIZE, WALL_SHELF_SOCKETS, type ShelfPlacement } from "./wall-shelf";
 
@@ -62,22 +61,6 @@ export function ledStripsOn(scene: Scene): boolean {
 export function ledStripColor(scene: Scene): string | null {
   if (!ledStripsOn(scene)) return null;
   return scene.fitas?.cor ?? scene.ambiente?.cor ?? DEFAULT_ROOM_LIGHT_COLOR;
-}
-
-/**
- * A fita atrás do monitor acesa numa cena sem monitor: ela fica guardada,
- * mas não aparece até um monitor voltar.
- */
-export function monitorStripWithoutMonitor(scene: Scene): boolean {
-  return scene.fitas?.monitor === true && monitorItems(scene).length === 0;
-}
-
-/**
- * A fita da prateleira acesa numa cena sem prateleira (vinda de fora): ela
- * fica guardada, mas não aparece.
- */
-export function shelfStripWithoutShelf(scene: Scene): boolean {
-  return scene.fitas?.prateleira === true && scene.prateleira === undefined;
 }
 
 /**

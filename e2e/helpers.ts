@@ -101,18 +101,6 @@ export async function gotoEditor(page: Page, path = "/"): Promise<void> {
   await expect(gallery).toBeHidden();
 }
 
-/**
- * Abre a galeria pelo "Setups prontos" do cabeçalho (no celular, só o
- * ícone, com o mesmo nome) e escolhe um setup pelo nome do cartão.
- */
-export async function applyPreset(page: Page, name: string): Promise<void> {
-  const gallery = presetGallery(page);
-  if (!(await gallery.isVisible())) await page.getByRole("button", { name: "Setups prontos", exact: true }).click();
-  await expect(gallery).toBeVisible();
-  await gallery.getByRole("button", { name: new RegExp(`^${escapeRegExp(name)}\\b`) }).click();
-  await expect(gallery).toBeHidden();
-}
-
 /** Os grupos do editor, na ordem da doca. */
 export type GroupLabel = "Mesa" | "PC" | "Monitor" | "Periféricos" | "Cadeira" | "Quarto" | "Decoração";
 
@@ -405,13 +393,6 @@ export function switchControl(scope: Locator, label: string): Locator {
   return scope.getByRole("switch", { name: label, exact: true });
 }
 
-/** Liga ou desliga um interruptor (`switchControl`) e espera o estado novo. */
-export async function setSwitch(scope: Locator, label: string, on: boolean): Promise<void> {
-  const control = switchControl(scope, label);
-  if ((await control.getAttribute("aria-checked")) !== String(on)) await control.click();
-  await expect(control).toHaveAttribute("aria-checked", String(on));
-}
-
 /** Abre o "Mais opções" de uma peça (se fechado); o nome dito pode ter um complemento. */
 export async function openMoreOptions(scope: Locator): Promise<void> {
   const trigger = scope.getByRole("button", { name: /^Mais opções\b/ }).first();
@@ -481,14 +462,6 @@ export async function addDecoration(page: Page, type: string): Promise<Locator> 
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-/** Nomes dos marcadores de slot cheio ("Monitor: Monitor plano de 27\" preto"), na ordem da cena. */
-export async function filledMarkerNames(page: Page): Promise<string[]> {
-  const names = await sceneRegion(page).getByRole("button").evaluateAll((buttons) =>
-    buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent ?? ""),
-  );
-  return names.filter((name) => /^[^:(]+: /.test(name));
 }
 
 /**

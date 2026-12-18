@@ -121,14 +121,6 @@ export function ChevronRightIcon() {
   );
 }
 
-export function ExitIcon() {
-  return (
-    <Icon>
-      <path d="M9.5 20.5H5.5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h4M16 16.5l4.5-4.5L16 7.5M20.5 12H9.5" />
-    </Icon>
-  );
-}
-
 export function PencilIcon() {
   return (
     <Icon>

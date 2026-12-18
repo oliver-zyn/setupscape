@@ -11,8 +11,6 @@ import { isWallpaperMaterial } from "./screen-wallpaper";
 export {
   DEFAULT_LIGHTING_MODE,
   isLightingMode,
-  LIGHTING_LABELS,
-  LIGHTING_MODES,
   type LightingMode,
 } from "./lighting-mode";
 

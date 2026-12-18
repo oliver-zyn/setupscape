@@ -77,12 +77,6 @@ export type RamCount = (typeof RAM_COUNTS)[number];
 /** Onde ficam as ventoinhas do gabinete, na ordem do painel. */
 export const FAN_PLACES = ["frente", "topo", "traseira", "piso"] as const;
 export type FanPlace = (typeof FAN_PLACES)[number];
-export const FAN_PLACE_LABELS: Readonly<Record<FanPlace, string>> = {
-  frente: "Frente",
-  topo: "Topo",
-  traseira: "Traseira",
-  piso: "Piso",
-};
 /** Até 3 por lugar (a traseira tem 1). */
 export const FAN_COUNTS = [0, 1, 2, 3] as const;
 export type FanCount = (typeof FAN_COUNTS)[number];

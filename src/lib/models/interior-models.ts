@@ -24,10 +24,8 @@ export const GPU_RISER_MODEL_IDS = ["gpu_riser"] as const;
 export const INTERIOR_GPU_MODEL_IDS = ["gpu_2fan", "gpu_3fan", "gpu_1fan", "gpu_blower"] as const;
 
 export type MotherboardModelId = (typeof MOTHERBOARD_MODEL_IDS)[number];
-export type CpuCoolerModelId = (typeof CPU_COOLER_MODEL_IDS)[number];
 export type RadiatorModelId = (typeof RADIATOR_MODEL_IDS)[number];
 export type CaseFanModelId = (typeof CASE_FAN_MODEL_IDS)[number];
-export type CableModelId = (typeof CABLE_MODEL_IDS)[number];
 
 /** Os ids de cada categoria nova do manifesto (as GPUs seguem na categoria gpu). */
 export const INTERIOR_MODELS_BY_CATEGORY = {

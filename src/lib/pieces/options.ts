@@ -19,33 +19,13 @@ const WHITE = "#f1f1f1";
 export const CASE_SIZES = ["compacto", "mini", "medio", "grande"] as const;
 export type CaseSize = (typeof CASE_SIZES)[number];
 
-export const CASE_SIZE_LABELS: Readonly<Record<CaseSize, string>> = {
-  compacto: "Compacto",
-  mini: "Mini torre",
-  medio: "Torre média",
-  grande: "Torre grande",
-};
-
 /** Estilo da torre média (os outros tamanhos têm um modelo só). */
 export const CASE_STYLES = ["classico", "malha", "madeira", "vidro", "panoramico"] as const;
 export type CaseStyle = (typeof CASE_STYLES)[number];
 
-export const CASE_STYLE_LABELS: Readonly<Record<CaseStyle, string>> = {
-  classico: "Clássico",
-  malha: "Frente de malha",
-  madeira: "Frente de madeira",
-  vidro: "Frente de vidro",
-  panoramico: "Panorâmico",
-};
-
 /** A lateral virada para a câmera: de vidro (o padrão) ou fechada. */
 export const CASE_SIDES = ["vidro", "fechada"] as const;
 export type CaseSide = (typeof CASE_SIDES)[number];
-
-export const CASE_SIDE_LABELS: Readonly<Record<CaseSide, string>> = {
-  vidro: "De vidro",
-  fechada: "Fechada",
-};
 
 /** Ventoinhas à mostra nos gabinetes que têm (`part_fan_1` a `part_fan_3`); sem escolha, as 3. */
 export const CASE_FAN_COUNTS = [0, 1, 2, 3] as const;

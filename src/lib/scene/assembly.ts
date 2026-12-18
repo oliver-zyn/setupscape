@@ -68,7 +68,6 @@ export type {
   BoxBody,
   ItemBody,
   ModelBody,
-  ModelPose,
 } from "./assembly-body";
 export { localBoxOf, sizeOf } from "./assembly-body";
 export { DESK_EXTRA_GAP } from "./assembly-extras";
@@ -77,14 +76,13 @@ export {
   MONITOR_ARM_KEY,
   MONITOR_GAP,
   monitorArmOf,
-  monitorStandWidth,
   monitorsFit,
   SECOND_MONITOR_TURN,
   shownMonitors,
 } from "./assembly-monitors";
 export { GPU_ROTATION_Y, GPU_SOCKET, PC_MONITOR_GAP } from "./assembly-pc";
 export type { PcBlocker } from "./assembly-pc";
-export { KEYBOARD_MOUSE_GAP, MOUSEPAD_MAX_WIDTH } from "./assembly-peripherals";
+export { KEYBOARD_MOUSE_GAP } from "./assembly-peripherals";
 
 export interface AssembledScene {
   /**

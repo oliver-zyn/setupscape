@@ -104,7 +104,3 @@ export const EXTRA_CATEGORY_IDS = [
 ] as const satisfies readonly CategoryId[];
 
 export type ExtraCategoryId = (typeof EXTRA_CATEGORY_IDS)[number];
-
-export function isExtraCategory(categoria: CategoryId): categoria is ExtraCategoryId {
-  return (EXTRA_CATEGORY_IDS as readonly CategoryId[]).includes(categoria);
-}

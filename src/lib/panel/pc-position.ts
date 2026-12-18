@@ -6,31 +6,6 @@ export const PC_POSITION_AUTO = "auto";
 
 export type PcPositionChoice = PcPosition | typeof PC_POSITION_AUTO;
 
-export interface PcPositionOption {
-  value: PcPositionChoice;
-  label: string;
-}
-
-/** As opções do grupo "Posição do gabinete", na ordem do painel. */
-export const PC_POSITION_OPTIONS: readonly PcPositionOption[] = [
-  { value: PC_POSITION_AUTO, label: "Automático" },
-  { value: "chao", label: "No chão" },
-  { value: "mesa_direita", label: "Na mesa, à direita" },
-  { value: "mesa_esquerda", label: "Na mesa, à esquerda" },
-];
-
-/** O rádio da posição gravada na cena (sem o campo, "Automático"). */
-export function pcPositionChoice(
-  posicao: PcPosition | undefined,
-): PcPositionChoice {
-  return posicao ?? PC_POSITION_AUTO;
-}
-
-/** A posição a gravar a partir do rádio (`null`: tira o campo, o automático). */
-export function pcPositionOf(choice: PcPositionChoice): PcPosition | null {
-  return choice === PC_POSITION_AUTO ? null : choice;
-}
-
 /** A opção é um lado do tampo (as que podem não caber). */
 export function isDeskPosition(
   value: PcPositionChoice | undefined,
