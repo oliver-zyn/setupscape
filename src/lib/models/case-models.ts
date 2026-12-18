@@ -30,9 +30,6 @@ export interface CaseModelSpec {
   maxGpuLength: number;
 }
 
-/** O gabinete do contrato do site, o das torres médias sem tipo de frente. */
-export const BASE_CASE_MODEL: CaseModelId = "pc_case_mid";
-
 export const CASE_MODELS: Readonly<Record<CaseModelId, CaseModelSpec>> = {
   pc_case_mid: { width: 0.21, height: 0.45, depth: 0.45, maxGpuLength: 0.4 },
   case_mid_mesh: { width: 0.21, height: 0.46, depth: 0.45, maxGpuLength: 0.39 },

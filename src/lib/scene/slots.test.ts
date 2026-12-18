@@ -1,6 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
 import {
-  GROUP_OPTIONAL_SLOTS,
   MAX_SCENE_ITEMS,
   MONITOR_ORIENTATIONS,
   MONITOR_STANDS,
@@ -65,19 +64,9 @@ describe("slots", () => {
     ]);
   });
 
-  it("coloca cada slot em exatamente um grupo, como slot ou opcional", () => {
-    const grouped = SLOT_GROUPS.flatMap((group) => [
-      ...group.slots,
-      ...(GROUP_OPTIONAL_SLOTS[group.id] ?? []),
-    ]);
-    expect([...grouped].sort()).toEqual([...SLOT_IDS].sort());
-  });
-
-  it("mostra o tapete no painel de teclado e mouse, fora do marcador do grupo", () => {
-    expect(GROUP_OPTIONAL_SLOTS).toEqual({ perifericos: ["tapete"] });
-    expect(SLOT_GROUPS.some((group) => (group.slots as readonly string[]).includes("tapete"))).toBe(
-      false,
-    );
+  it("coloca cada slot em exatamente um grupo, menos o tapete, que fica fora do marcador", () => {
+    const grouped = SLOT_GROUPS.flatMap((group) => group.slots);
+    expect([...grouped, "tapete"].sort()).toEqual([...SLOT_IDS].sort());
   });
 
   it("tem ids de grupo únicos e rótulos de slot preenchidos", () => {

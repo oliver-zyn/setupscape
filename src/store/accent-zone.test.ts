@@ -1,18 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { SLOT_GROUPS } from "@/lib/scene/slots";
 import { EDITOR_GROUPS, zoneOfEditorGroup } from "@/lib/editor/groups";
-import { ACCENT_ZONES, zoneOfGroup } from "./accent-zone";
+import { ACCENT_ZONES } from "./accent-zone";
 
 describe("zonas da luz por zona", () => {
   it("são o neutro, um por grupo de peças, na ordem do painel, e o ambiente", () => {
     expect(ACCENT_ZONES).toEqual(["neutro", ...SLOT_GROUPS.map((group) => group.id), "ambiente"]);
-  });
-
-  it("cada grupo acende a zona de mesmo nome", () => {
-    for (const group of SLOT_GROUPS) {
-      expect(zoneOfGroup(group.id)).toBe(group.id);
-      expect(ACCENT_ZONES).toContain(zoneOfGroup(group.id));
-    }
   });
 });
 

@@ -81,10 +81,6 @@ export function stageInsets(sizes: ChromeSizes, layout: ShellLayout): StageInset
   };
 }
 
-export function sameInsets(a: StageInsets, b: StageInsets): boolean {
-  return a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.left === b.left;
-}
-
 /** Menor fração do canvas que o espaço livre ocupa, mesmo numa janela apertada. */
 const MIN_FREE_SHARE = 0.25;
 

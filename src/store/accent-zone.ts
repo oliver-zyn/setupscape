@@ -1,5 +1,3 @@
-import type { SlotGroupId } from "@/lib/scene/slots";
-
 /**
  * Luz por zona (`docs/UI_DIRECTION.md`): a casca do editor põe a zona ativa
  * em `data-accent` e, dali para dentro, o `--accent` vale a cor dela. Cada
@@ -18,8 +16,3 @@ export const ACCENT_ZONES = [
 ] as const;
 
 export type AccentZone = (typeof ACCENT_ZONES)[number];
-
-/** Cada grupo de peças acende a zona de mesmo nome. */
-export function zoneOfGroup(group: SlotGroupId): AccentZone {
-  return group;
-}

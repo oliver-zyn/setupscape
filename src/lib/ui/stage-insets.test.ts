@@ -3,7 +3,6 @@ import {
   chromeFramed,
   freeArea,
   NO_INSETS,
-  sameInsets,
   stageInsets,
   type ChromeSizes,
 } from "./stage-insets";
@@ -109,13 +108,6 @@ describe("freeArea", () => {
     expect(free.centerX).toBe(400 - 50);
     const other = freeArea({ width: 400, height: 400 }, { top: 0, right: 390, bottom: 0, left: 0 });
     expect(other.centerX).toBe(50);
-  });
-});
-
-describe("sameInsets", () => {
-  it("compara os quatro lados", () => {
-    expect(sameInsets(NO_INSETS, { top: 0, right: 0, bottom: 0, left: 0 })).toBe(true);
-    expect(sameInsets(NO_INSETS, { top: 0, right: 0, bottom: 1, left: 0 })).toBe(false);
   });
 });
 

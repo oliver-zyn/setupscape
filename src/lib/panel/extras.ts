@@ -74,11 +74,3 @@ export function extraHiddenNotice(
   const hint = canMove && !NO_PLACE_HINT.has(blocker) ? ' Escolha outro lugar em "Onde fica" ou tire outra decoração.' : "";
   return `"${name}" continua no setup, mas não aparece na cena: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}${hint}`;
 }
-
-const PLACE_LIST = new Intl.ListFormat("pt-BR", { type: "disjunction" });
-
-/** Onde o extra pode ficar, numa frase curta: "Mesa ou prateleira", "Parede". */
-export function placeText(permitidas: readonly SceneSurface[]): string {
-  const text = PLACE_LIST.format(permitidas.map((superficie) => SURFACE_LABELS[superficie].toLowerCase()));
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}

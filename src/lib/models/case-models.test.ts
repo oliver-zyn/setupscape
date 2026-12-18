@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { glowKindOf } from "@/lib/scene/lighting";
-import { BASE_CASE_MODEL, CASE_MODEL_IDS, CASE_MODELS, caseModelOf } from "./case-models";
+import { CASE_MODEL_IDS, CASE_MODELS, caseModelOf } from "./case-models";
 import { parseModelManifest, type ModelManifest } from "./manifest";
 import { findModel } from "./params";
 
@@ -63,7 +63,6 @@ function modelOf(id: string) {
 
 describe("CASE_MODELS: a tabela da família de gabinetes", () => {
   it("tem o pc_case_mid e os seis tipos documentados, todos no manifesto como pc_case com socket_gpu", () => {
-    expect(BASE_CASE_MODEL).toBe("pc_case_mid");
     for (const id of CASE_MODEL_IDS) {
       const model = modelOf(id);
       expect(model.category, id).toBe("pc_case");

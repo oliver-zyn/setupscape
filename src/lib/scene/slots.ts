@@ -137,11 +137,3 @@ export const SLOT_GROUPS = [
 ] as const satisfies readonly SlotGroup[];
 
 export type SlotGroupId = (typeof SLOT_GROUPS)[number]["id"];
-
-/**
- * Itens opcionais que o painel do grupo mostra depois dos slots dele, mas que
- * o marcador do grupo não conta: o tapete fica no grupo "Periféricos".
- */
-export const GROUP_OPTIONAL_SLOTS: Readonly<Partial<Record<SlotGroupId, readonly SlotId[]>>> = {
-  perifericos: ["tapete"],
-};

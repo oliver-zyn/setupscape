@@ -21,10 +21,6 @@ export type EditorGroupId = EditorGroup["id"];
 
 export const EDITOR_GROUP_IDS: readonly EditorGroupId[] = EDITOR_GROUPS.map((group) => group.id);
 
-export function isEditorGroupId(value: unknown): value is EditorGroupId {
-  return EDITOR_GROUP_IDS.includes(value as EditorGroupId);
-}
-
 export function editorGroup(id: EditorGroupId): EditorGroup {
   const group = EDITOR_GROUPS.find((candidate) => candidate.id === id);
   if (!group) throw new Error(`grupo desconhecido: ${id}`);

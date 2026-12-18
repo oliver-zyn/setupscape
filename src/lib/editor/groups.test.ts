@@ -5,7 +5,6 @@ import {
   editorGroup,
   groupOfMarker,
   groupOfSlot,
-  isEditorGroupId,
   markerOfGroup,
   nextGroup,
   zoneOfEditorGroup,
@@ -43,7 +42,7 @@ describe("grupos do editor", () => {
 
   it("toda peça da cena tem um grupo: o tapete nos periféricos, os extras na decoração", () => {
     for (const slot of SLOT_IDS) {
-      expect(isEditorGroupId(groupOfSlot(slot))).toBe(true);
+      expect(EDITOR_GROUP_IDS).toContain(groupOfSlot(slot));
     }
     expect(groupOfSlot("tapete")).toBe("perifericos");
     expect(groupOfSlot("mouse")).toBe("perifericos");
