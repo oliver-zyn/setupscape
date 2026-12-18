@@ -111,22 +111,30 @@ function drawn(assembled: AssembledScene, key: string): AssembledItem {
  * Do STYLE_KIT, por mesa: face interna das pernas da direita (x, relativa à
  * origem), até onde vai o espaço livre do gabinete no chão, e onde começa o
  * vão da cadeira (z relativo; na `desk_120_drawers`, à frente do gaveteiro).
+ * Na `desk_160_drawers`, o espaço do gabinete fica ao lado da mesa, de
+ * `besideX` (1 cm à direita do gaveteiro) até a largura do mais largo.
  */
-const CONTRACT: Readonly<Record<DeskModelId, { legInnerX: number; chairFromZ: number }>> = {
+const CONTRACT: Readonly<Record<DeskModelId, { legInnerX: number; chairFromZ: number; besideX?: number }>> = {
   desk_120: { legInnerX: 0.525, chairFromZ: 0 },
   desk_120_drawers: { legInnerX: 0.525, chairFromZ: 0.23 },
   desk_140: { legInnerX: 0.625, chairFromZ: 0 },
   desk_160: { legInnerX: 0.725, chairFromZ: 0 },
+  desk_160_drawers: { legInnerX: 0.39, chairFromZ: 0, besideX: 0.78 },
   desk_l: { legInnerX: 0.725, chairFromZ: 0 },
 };
+
+/** O gabinete mais largo (o panorâmico). */
+const WIDEST_CASE = 0.28;
 
 /** Espaço livre do gabinete no chão, no sistema do site. */
 function pcFloorSpace(id: DeskModelId): Box3D {
   const desk = DESK_LAYOUTS[id];
   const [x, , z] = desk.pcFloor;
+  const { legInnerX, besideX } = CONTRACT[id];
+  const [minX, maxX] = besideX === undefined ? [x - 0.125, legInnerX] : [besideX, besideX + WIDEST_CASE];
   return {
-    min: onDesk(desk, [x - 0.125, 0, -desk.top.depth / 2]),
-    max: onDesk(desk, [CONTRACT[id].legInnerX, 0.47, z + 0.25]),
+    min: onDesk(desk, [minX, 0, -desk.top.depth / 2]),
+    max: onDesk(desk, [maxX, 0.47, z + 0.25]),
   };
 }
 
