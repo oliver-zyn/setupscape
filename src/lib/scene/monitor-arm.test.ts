@@ -30,9 +30,10 @@ import {
 import { MONITOR_PANEL } from "./assembly-body";
 import { DESK_LAYOUTS, DESK_MODEL_IDS, DESK_TOP_Y, mainTopRect, type DeskModelId } from "./desks";
 import { framingBoxes } from "./framing-subject";
+import { secondMonitorSide } from "./monitors";
 import { createEmptyScene, type ItemOf, type Scene, type SceneItem } from "./schema";
 import { boxSolid, overlapOnTop, panelSolid, solidCorners, solidsCross, type Solid } from "@/test/monitor-solids";
-import type { MonitorOrientation, MonitorStand } from "./slots";
+import { SECOND_MONITOR_SIDES, type MonitorOrientation, type MonitorStand, type SecondMonitorSide } from "./slots";
 
 const ROOT = process.cwd();
 const MODELS_DIR = path.join(ROOT, "public", "models");
@@ -62,6 +63,12 @@ const monitor = (
   orientacao: MonitorOrientation = "paisagem",
   suporte: MonitorStand | null = "braco",
 ): SceneItem => ({ slot: "monitor", ...MONITORS[name], orientacao, ...(suporte ? { suporte } : {}) });
+
+/** O segundo monitor, no braço, do lado: à esquerda, com o campo; à direita, sem ele (o padrão). */
+const second = (name: MonitorName, orientacao: MonitorOrientation, lado: SecondMonitorSide): SceneItem => ({
+  ...monitor(name, orientacao),
+  ...(lado === "esquerda" ? { lado } : {}),
+});
 
 function sceneOn(desk: DeskModelId, ...itens: SceneItem[]): Scene {
   const empty = createEmptyScene();
@@ -266,12 +273,13 @@ function expectArmMounted(scene: Scene, expectedModel: MonitorArmModelId): Assem
   });
   expect(plates).toHaveLength(0);
   if (straightened) {
-    // Reto, como antes do giro: lado a lado, com a folga entre as bordas, na mesma altura (z).
-    const [main, second] = monitors;
-    if (!main || !second) throw new Error("o par reto sem os dois");
-    expect(second.rotationY).toBe(0);
-    expect(second.position[0] - sizeOf(second.body)[0] / 2 - (main.position[0] + sizeOf(main.body)[0] / 2)).toBeCloseTo(MONITOR_GAP, 9);
-    expect(second.position[2]).toBe(main.position[2]);
+    // Reto, como antes do giro: lado a lado, do lado da cena, com a folga entre as bordas, na mesma altura (z).
+    const [main, other] = monitors;
+    if (!main || !other) throw new Error("o par reto sem os dois");
+    expect(other.rotationY).toBe(0);
+    const [left, right] = secondMonitorSide(scene) === "esquerda" ? [other, main] : [main, other];
+    expect(right.position[0] - sizeOf(right.body)[0] / 2 - (left.position[0] + sizeOf(left.body)[0] / 2)).toBeCloseTo(MONITOR_GAP, 9);
+    expect(other.position[2]).toBe(main.position[2]);
   }
 
   // Cotovelos: nem atrás da parede, nem na traseira dos monitores; colares na faixa e separados; arfagem na faixa.
@@ -328,10 +336,11 @@ describe("um monitor no braço simples, nas cinco mesas", () => {
 
 describe("dois monitores no braço duplo", () => {
   for (const desk of DESK_MODEL_IDS) {
-    it(`${desk}: dois 27", o segundo em retrato`, () => {
-      const scene = sceneOn(desk, monitor("m27"), monitor("m27", "retrato"));
+    it.each(SECOND_MONITOR_SIDES)(`${desk}: dois 27", o segundo em retrato, à %s`, (lado) => {
+      const scene = sceneOn(desk, monitor("m27"), second("m27", "retrato", lado));
       const assembled = expectArmMounted(scene, "monitor_arm_double");
-      const [left, right] = monitorsOf(assembled);
+      const [left, right] = monitorsOf(assembled).sort((a, b) => a.position[0] - b.position[0]);
+      expect((lado === "esquerda" ? left : right)?.key).toBe("monitor-1");
       const arm = armOf(assembled) as AssembledItem;
       // Poste no vão entre os dois; cotovelos para fora.
       expect(arm.position[0]).toBeGreaterThan(left?.position[0] ?? Infinity);
@@ -378,6 +387,46 @@ describe("dois monitores no braço duplo", () => {
     }
   });
 
+  it.each(["desk_120", "desk_140", "desk_160"] as const)("%s: o segundo à esquerda no duplo tem o braço espelhado do da direita em volta do principal, quando o principal fica no mesmo lugar", (desk) => {
+    const names = Object.keys(MONITORS) as MonitorName[];
+    /** O braço visto do principal: o poste, os cotovelos e as placas (x relativo a ele), da esquerda para a direita. */
+    const armAround = (scene: Scene) => {
+      const assembled = assembleScene(scene, MANIFEST);
+      const [main] = monitorsOf(assembled);
+      const arm = armOf(assembled);
+      if (!main || !arm || monitorsOf(assembled).length < 2 || arm.body.kind !== "model" || arm.body.model.id !== "monitor_arm_double") return null;
+      const relative = (point: Vector3) => [point.x - main.position[0], point.y, point.z] as const;
+      const { plates, elbows } = posed(arm);
+      const byX = (list: (readonly [number, number, number])[]) => [...list].sort(([a], [b]) => a - b);
+      return {
+        main: main.position,
+        pole: arm.position[0] - main.position[0],
+        points: [...byX(elbows.map(relative)), ...byX(plates.map(({ position }) => relative(position)))],
+      };
+    };
+    let mirrored = 0;
+    for (const a of names) {
+      for (const b of names) {
+        for (const orientacao of ["paisagem", MONITORS[b].formato === "plano" ? "retrato" : "paisagem"] as const) {
+          const [right, left] = SECOND_MONITOR_SIDES.toReversed().map((lado) => armAround(sceneOn(desk, monitor(a), second(b, orientacao, lado))));
+          if (!right || !left || right.main.some((value, axis) => value !== left.main[axis])) continue;
+          const label = `${a} + ${b} ${orientacao}`;
+          expect(left.pole, label).toBeCloseTo(-right.pole, 9);
+          // Cotovelos e placas: o espelho troca a ordem da esquerda para a direita.
+          const flipped = [...right.points.slice(0, 2).toReversed(), ...right.points.slice(2).toReversed()];
+          left.points.forEach(([x, y, z], index) => {
+            const [mx = Number.NaN, my = Number.NaN, mz = Number.NaN] = flipped[index] ?? [];
+            expect(x, label).toBeCloseTo(-mx, 6);
+            expect(y, label).toBeCloseTo(my, 6);
+            expect(z, label).toBeCloseTo(mz, 6);
+          });
+          mirrored += 1;
+        }
+      }
+    }
+    expect(mirrored).toBeGreaterThan(0);
+  });
+
   it("só um dos dois no braço (link feito à mão): o simples, só para ele", () => {
     const scene = sceneOn("desk_160", monitor("m27", "paisagem", null), monitor("m27"));
     const assembled = assembleScene(scene, MANIFEST);
@@ -398,13 +447,15 @@ describe("todo par no braço duplo, em todas as mesas", () => {
   const beyondReach = (a: MonitorName, b: MonitorName) =>
     [a, b].includes("m49s") && [a, b].some((name) => name === "m34f" || name === "m34c" || name === "m38c");
 
-  it.each(DESK_MODEL_IDS)("%s: o duplo segura todo par que cabe (placa no VESA, virada como o monitor, cotovelos atrás), nenhuma tela passa da frente do tampo e nada cruza o teclado nem o mouse", (desk) => {
+  const sidedDesks = DESK_MODEL_IDS.flatMap((desk) => SECOND_MONITOR_SIDES.map((lado) => [desk, lado] as const));
+
+  it.each(sidedDesks)("%s, segundo à %s: o duplo segura todo par que cabe (placa no VESA, virada como o monitor, cotovelos atrás), nenhuma tela passa da frente do tampo e nada cruza o teclado nem o mouse", (desk, lado) => {
     for (const a of names) {
       for (const b of names) {
-        for (const second of ["paisagem", MONITORS[b].formato === "plano" ? "retrato" : "paisagem"] as const) {
-          const scene = sceneOn(desk, monitor(a), monitor(b, second), { slot: "teclado", formato: "full" }, { slot: "mouse" });
+        for (const orientacao of ["paisagem", MONITORS[b].formato === "plano" ? "retrato" : "paisagem"] as const) {
+          const scene = sceneOn(desk, monitor(a), second(b, orientacao, lado), { slot: "teclado", formato: "full" }, { slot: "mouse" });
           if (!monitorsFit(scene) || (a === "m49s" && b === "m49s")) continue;
-          const label = `${a} + ${b} ${second}`;
+          const label = `${a} + ${b} ${orientacao}`;
           if (beyondReach(a, b)) {
             expect(armOf(assembleScene(scene, MANIFEST)), label).toBeUndefined();
             continue;
@@ -513,6 +564,13 @@ const REAL_CASES: { name: string; scene: Scene; shift: number }[] = [
   { name: "27\" + 27\" em retrato na desk_160", scene: sceneOn("desk_160", monitor("m27"), monitor("m27", "retrato")), shift: 0.135 },
   { name: "dois 27\" na desk_120", scene: sceneOn("desk_120", monitor("m27"), monitor("m27")), shift: 0.135 },
   { name: "dois ultrawides curvos na desk_160", scene: sceneOn("desk_160", monitor("m34c"), monitor("m34c")), shift: 0.025 },
+  {
+    name: "27\" + 27\" em retrato à esquerda na desk_160",
+    scene: sceneOn("desk_160", monitor("m27"), second("m27", "retrato", "esquerda")),
+    shift: 0.135,
+  },
+  { name: "dois 27\" na desk_120, o segundo à esquerda", scene: sceneOn("desk_120", monitor("m27"), second("m27", "paisagem", "esquerda")), shift: 0.135 },
+  { name: "dois ultrawides curvos na desk_l, o segundo à esquerda", scene: sceneOn("desk_l", monitor("m34c"), second("m34c", "paisagem", "esquerda")), shift: 0.045 },
 ];
 
 /**

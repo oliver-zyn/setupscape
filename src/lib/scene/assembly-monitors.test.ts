@@ -22,8 +22,8 @@ import {
   setMonitorOrientation,
   setMonitorSize,
 } from "./edit";
-import { portraitBlock } from "./monitors";
-import { createEmptyScene, parseScene, type Scene, type SceneItem } from "./schema";
+import { portraitBlock, secondMonitorSide } from "./monitors";
+import { createEmptyScene, parseScene, type ItemOf, type Scene, type SceneItem } from "./schema";
 import {
   monitorSolids,
   overlapOnTop,
@@ -33,7 +33,7 @@ import {
   standSolid,
   type Solid,
 } from "@/test/monitor-solids";
-import type { MonitorOrientation } from "./slots";
+import { SECOND_MONITOR_SIDES, type MonitorOrientation, type SecondMonitorSide } from "./slots";
 
 const MANIFEST: ModelManifest = (() => {
   const file = path.join(process.cwd(), "public", "models", "manifest.json");
@@ -59,11 +59,18 @@ const MONITORS = {
 type MonitorName = keyof typeof MONITORS;
 const MONITOR_NAMES = Object.keys(MONITORS) as MonitorName[];
 
-const monitor = (name: MonitorName, orientacao: MonitorOrientation = "paisagem"): SceneItem => ({
+const monitor = (name: MonitorName, orientacao: MonitorOrientation = "paisagem"): ItemOf<"monitor"> => ({
   slot: "monitor",
   ...MONITORS[name],
   orientacao,
 });
+
+/** O segundo monitor do lado: à esquerda, com o campo; à direita, sem ele (o padrão). */
+const second = (name: MonitorName, orientacao: MonitorOrientation, lado: SecondMonitorSide): SceneItem =>
+  lado === "esquerda" ? { ...monitor(name, orientacao), lado } : monitor(name, orientacao);
+
+/** Para que lado de x o segundo fica: 1, à direita; -1, à esquerda. */
+const towardOf = (lado: SecondMonitorSide) => (lado === "esquerda" ? -1 : 1);
 
 function sceneOn(desk: DeskModelId, ...itens: SceneItem[]): Scene {
   const empty = createEmptyScene();
@@ -98,18 +105,40 @@ const RIGHT_WALL_X = ROOM.leftWallX + ROOM.width;
 const portraitOrNot = (name: MonitorName): MonitorOrientation =>
   MONITORS[name].formato === "plano" ? "retrato" : "paisagem";
 
-/** A quina da frente de dentro do painel do segundo monitor (a mais à esquerda): em torno dela, ele gira. */
-function innerCorner(second: AssembledItem): [number, number] {
-  const [corner] = cornersOf(panelSolid(second)).sort(([a], [b]) => a - b);
+/**
+ * A quina da frente de dentro do painel do segundo monitor (a mais perto do
+ * principal: à direita dele, a mais à esquerda; à esquerda, a mais à
+ * direita): em torno dela, ele gira.
+ */
+function innerCorner(item: AssembledItem, lado: SecondMonitorSide = "direita"): [number, number] {
+  const toward = towardOf(lado);
+  const [corner] = cornersOf(panelSolid(item)).sort(([a], [b]) => toward * (a - b));
   if (!corner) throw new Error("painel sem cantos");
   return corner;
+}
+
+/** A folga entre o principal e o segundo, da borda do principal até `x`, do lado do segundo. */
+function gapFrom(main: AssembledItem, x: number, lado: SecondMonitorSide): number {
+  return lado === "esquerda" ? edges(main).left - x : x - edges(main).right;
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
 /** O par pelo nome: `m32R+m49s` é um 32" em retrato e um 49" em paisagem, nessa ordem. */
-const pairName = (a: MonitorName, first: MonitorOrientation, b: MonitorName, second: MonitorOrientation) =>
-  `${a}${first === "retrato" ? "R" : ""}+${b}${second === "retrato" ? "R" : ""}`;
+const pairName = (a: MonitorName, first: MonitorOrientation, b: MonitorName, other: MonitorOrientation) =>
+  `${a}${first === "retrato" ? "R" : ""}+${b}${other === "retrato" ? "R" : ""}`;
+
+/** As quatro orientações do par (as que o formato aceita; as repetidas, de novo). */
+const ORIENTATION_PAIRS = (a: MonitorName, b: MonitorName) =>
+  [
+    ["paisagem", "paisagem"],
+    [portraitOrNot(a), "paisagem"],
+    ["paisagem", portraitOrNot(b)],
+    [portraitOrNot(a), portraitOrNot(b)],
+  ] as const;
+
+/** Cada mesa com o segundo de cada lado. */
+const SIDED_DESKS = DESK_MODEL_IDS.flatMap((desk) => SECOND_MONITOR_SIDES.map((lado) => [desk, lado] as const));
 
 /**
  * A frente do tampo que é do teclado e do mouse, pelas medidas do contrato:
@@ -138,34 +167,43 @@ function peripheralSolid(desk: DeskModelId): Solid {
 }
 
 /**
- * O par cabe reto, lado a lado com a folga (como antes do giro): há um x em
- * que os dois pés ficam no tampo e as duas telas entre as paredes. Dois 49"
- * nunca dividem a mesa. As medidas vêm de cada monitor montado sozinho.
+ * O par cabe reto, lado a lado com a folga (como antes do giro), do lado do
+ * segundo na cena: há um x em que os dois pés ficam no tampo e as duas telas
+ * entre as paredes. Dois 49" nunca dividem a mesa. As medidas vêm de cada
+ * monitor montado sozinho.
  */
 function fitsStraight(desk: DeskModelId, scene: Scene): boolean {
   const pair = scene.itens.filter((item) => item.slot === "monitor");
   if (pair.every((item) => item.slot === "monitor" && item.formato === "superwide_curvo")) return false;
-  const [main, second] = pair.map((item) => monitorsOf(sceneOn(desk, item))[0]);
-  if (!main || !second) return false;
+  const [main, other] = pair.map((item) => monitorsOf(sceneOn(desk, { ...item, lado: undefined } as SceneItem))[0]);
+  if (!main || !other) return false;
   const { top } = DESK_ANCHORS[desk];
   const width = (item: AssembledItem) => sizeOf(item.body)[0];
   const halfStand = (item: AssembledItem) => Math.max(...cornersOf(standSolid(item)).map(([x]) => x)) - item.position[0];
-  // Relativo ao centro do principal: o centro do segundo e as pontas dos pés e das telas.
-  const secondX = width(main) / 2 + MONITOR_GAP + width(second) / 2;
-  const low = Math.max(top.minX + halfStand(main), ROOM.leftWallX + width(main) / 2);
-  const high = Math.min(top.maxX - secondX - halfStand(second), RIGHT_WALL_X - secondX - width(second) / 2);
+  // Relativo ao centro do principal: o centro do segundo (do lado dele) e as pontas dos pés e das telas.
+  const secondX = towardOf(secondMonitorSide(scene)) * (width(main) / 2 + MONITOR_GAP + width(other) / 2);
+  const edgesOf = (center: number, item: AssembledItem) => ({
+    stand: [center - halfStand(item), center + halfStand(item)],
+    panel: [center - width(item) / 2, center + width(item) / 2],
+  });
+  const parts = [edgesOf(0, main), edgesOf(secondX, other)];
+  const low = Math.max(...parts.flatMap(({ stand, panel }) => [top.minX - (stand[0] ?? 0), ROOM.leftWallX - (panel[0] ?? 0)]));
+  const high = Math.min(...parts.flatMap(({ stand, panel }) => [top.maxX - (stand[1] ?? 0), RIGHT_WALL_X - (panel[1] ?? 0)]));
   return low <= high + 1e-9;
 }
 
 /**
  * Tudo o que está errado nos monitores da cena montada: os pés (girados com o
  * monitor) fora do tampo, a tela além das paredes ou da borda da frente do
- * tampo; um só, fora do lugar de
- * sempre ou girado; com dois, o principal reto e o segundo girado em torno da
- * quina de dentro, a `MONITOR_GAP` do principal, sem nenhuma parte cruzar a
- * outra, o par fora do encaixe sem precisar e o marcador fora do centro.
+ * tampo; um só, fora do lugar de sempre ou girado; com dois, o principal reto
+ * e o segundo do lado da cena (`lado`; sem ele, à direita), girado para a
+ * cadeira em torno da quina de dentro, a `MONITOR_GAP` do principal, sem
+ * nenhuma parte cruzar a outra, o par fora do encaixe sem precisar e o
+ * marcador fora do centro.
  */
 function placementProblems(desk: DeskModelId, scene: Scene): string[] {
+  const lado = secondMonitorSide(scene);
+  const toward = towardOf(lado);
   const assembled = assembleScene(scene, MANIFEST);
   const drawn = assembled.items.filter((item) => item.slot === "monitor");
   const { top, monitor: socket } = DESK_ANCHORS[desk];
@@ -195,16 +233,18 @@ function placementProblems(desk: DeskModelId, scene: Scene): string[] {
     if (!near(main.position[0], preferred)) problems.push(`sozinho, fora do encaixe: ${main.position[0]}`);
     return problems;
   }
+  if (Math.sign(second.position[0] - main.position[0]) !== toward) problems.push(`o segundo fora do lado (${lado})`);
   if (second.rotationY === 0) {
     // Reto, como antes do giro: lado a lado, com a folga entre as bordas, na mesma altura (z).
-    if (!near(edges(second).left - edges(main).right, MONITOR_GAP) || second.position[2] !== main.position[2]) {
+    const outer = lado === "esquerda" ? edges(second).right : edges(second).left;
+    if (!near(gapFrom(main, outer, lado), MONITOR_GAP) || second.position[2] !== main.position[2]) {
       problems.push("o segundo reto fora do lado do principal");
     }
   } else {
-    if (second.rotationY !== -SECOND_MONITOR_TURN) problems.push(`o segundo com giro ${second.rotationY}`);
-    const [innerX, innerZ] = innerCorner(second);
+    if (second.rotationY !== -toward * SECOND_MONITOR_TURN) problems.push(`o segundo com giro ${second.rotationY}`);
+    const [innerX, innerZ] = innerCorner(second, lado);
     const mainFront = Math.max(...cornersOf(panelSolid(main)).map(([, z]) => z));
-    if (!near(innerX - edges(main).right, MONITOR_GAP) || !near(innerZ, mainFront)) {
+    if (!near(gapFrom(main, innerX, lado), MONITOR_GAP) || !near(innerZ, mainFront)) {
       problems.push(`a quina de dentro do segundo em (${innerX}, ${innerZ})`);
     }
   }
@@ -324,31 +364,26 @@ describe("o segundo monitor, girado para a cadeira", () => {
     expect(Math.max(...cornersOf(standSolid(second)).map(([x]) => x))).toBeCloseTo(DESK_ANCHORS.desk_120.top.maxX, 9);
   });
 
-  it.each(DESK_MODEL_IDS)("%s: todo par que cabia antes do giro continua cabendo (girado ou, se não dá, reto)", (desk) => {
+  it.each(SIDED_DESKS)("%s, segundo à %s: todo par que cabe reto cabe (girado ou, se não dá, reto)", (desk, lado) => {
     for (const a of MONITOR_NAMES) {
       for (const b of MONITOR_NAMES) {
-        for (const [first, second] of [
-          ["paisagem", "paisagem"],
-          [portraitOrNot(a), "paisagem"],
-          ["paisagem", portraitOrNot(b)],
-          [portraitOrNot(a), portraitOrNot(b)],
-        ] as const) {
-          const scene = sceneOn(desk, monitor(a, first), monitor(b, second));
-          // Cabia reto, lado a lado: os pés no tampo e as telas entre as paredes em algum x.
-          expect(monitorsOf(scene).length === 2, pairName(a, first, b, second)).toBe(fitsStraight(desk, scene));
+        for (const [first, other] of ORIENTATION_PAIRS(a, b)) {
+          const scene = sceneOn(desk, monitor(a, first), second(b, other, lado));
+          // Cabe reto, lado a lado, do lado escolhido: os pés no tampo e as telas entre as paredes em algum x.
+          expect(monitorsOf(scene).length === 2, pairName(a, first, b, other)).toBe(fitsStraight(desk, scene));
         }
       }
     }
   });
 
-  it.each(DESK_MODEL_IDS)("%s: todo par de planos (24\", 27\" e 32\", paisagem ou retrato) fica com o segundo girado", (desk) => {
+  it.each(SIDED_DESKS)("%s, segundo à %s: todo par de planos (24\", 27\" e 32\", paisagem ou retrato) fica com o segundo girado", (desk, lado) => {
     const flats = ["m24", "m27", "m32"] as const;
     for (const a of flats) {
       for (const b of flats) {
         for (const first of ["paisagem", "retrato"] as const) {
-          for (const second of ["paisagem", "retrato"] as const) {
-            const [, drawn] = monitorsOf(sceneOn(desk, monitor(a, first), monitor(b, second)));
-            expect(drawn?.rotationY, pairName(a, first, b, second)).toBe(-SECOND_MONITOR_TURN);
+          for (const other of ["paisagem", "retrato"] as const) {
+            const [, drawn] = monitorsOf(sceneOn(desk, monitor(a, first), second(b, other, lado)));
+            expect(drawn?.rotationY, pairName(a, first, b, other)).toBe(-towardOf(lado) * SECOND_MONITOR_TURN);
           }
         }
       }
@@ -371,20 +406,115 @@ describe("o segundo monitor, girado para a cadeira", () => {
     expect(second.rotationY).toBe(0);
   });
 
-  it.each(DESK_MODEL_IDS)("%s: todo par, no pé, nos dois sentidos: principal no encaixe ou o mínimo fora, quina de dentro com a folga, nada cruza", (desk) => {
+  it.each(SIDED_DESKS)("%s, segundo à %s: todo par, no pé, nos dois sentidos: principal no encaixe ou o mínimo fora, quina de dentro com a folga, nada cruza", (desk, lado) => {
     for (const a of MONITOR_NAMES) {
       for (const b of MONITOR_NAMES) {
-        for (const [first, second] of [
-          ["paisagem", "paisagem"],
-          [portraitOrNot(a), "paisagem"],
-          ["paisagem", portraitOrNot(b)],
-          [portraitOrNot(a), portraitOrNot(b)],
-        ] as const) {
-          const scene = sceneOn(desk, monitor(a, first), monitor(b, second));
-          expect(placementProblems(desk, scene), pairName(a, first, b, second)).toEqual([]);
+        for (const [first, other] of ORIENTATION_PAIRS(a, b)) {
+          const scene = sceneOn(desk, monitor(a, first), second(b, other, lado));
+          expect(placementProblems(desk, scene), pairName(a, first, b, other)).toEqual([]);
         }
       }
     }
+  });
+});
+
+describe("o segundo monitor à esquerda", () => {
+  it.each(DESK_MODEL_IDS)("%s: sem o campo ou com \"direita\", a montagem é a mesma (a de antes da escolha)", (desk) => {
+    for (const a of MONITOR_NAMES) {
+      for (const b of MONITOR_NAMES) {
+        const plain = sceneOn(desk, monitor(a), monitor(b));
+        const right = sceneOn(desk, monitor(a), { ...monitor(b), lado: "direita" } as SceneItem);
+        expect(assembleScene(right, MANIFEST), `${a}+${b}`).toEqual(assembleScene(plain, MANIFEST));
+      }
+    }
+  });
+
+  it("um 27\" em paisagem e um 24\" em retrato: o principal no encaixe, o segundo à esquerda, girado +20°, com a folga na quina, e o marcador no centro do conjunto", () => {
+    const scene = sceneOn("desk_140", monitor("m27"), second("m24", "retrato", "esquerda"));
+    const assembled = assembleScene(scene, MANIFEST);
+    const [first, other] = assembled.items.filter((item) => item.slot === "monitor");
+    if (!first || !other) throw new Error("faltou monitor");
+    expect([first.key, other.key]).toEqual(["monitor-0", "monitor-1"]);
+    expect(first.position[0]).toBe(DESK_ANCHORS.desk_140.monitor.position[0]);
+    expect(first.rotationY).toBe(0);
+    expect(other.rotationY).toBe(SECOND_MONITOR_TURN);
+    expect(other.position[0]).toBeLessThan(first.position[0]);
+    const [innerX, innerZ] = innerCorner(other, "esquerda");
+    expect(edges(first).left - innerX).toBeCloseTo(MONITOR_GAP, 9);
+    expect(innerZ).toBeCloseTo(first.position[2] + MONITOR_MODELS.monitor_27_flat.front, 9);
+    const outer = Math.min(...cornersOf(panelSolid(other)).map(([x]) => x));
+    expect(assembled.slotAnchors.monitor.position[0]).toBeCloseTo((outer + edges(first).right) / 2, 9);
+  });
+
+  it("a borda de fora vem para a frente: a frente da tela do segundo sobe 20° da quina de dentro para a de fora", () => {
+    const [, other] = monitorsOf(sceneOn("desk_160", monitor("m27"), second("m27", "paisagem", "esquerda")));
+    if (!other) throw new Error("sem o segundo");
+    const panel = panelSolid(other);
+    if (!panel) throw new Error("sem o painel");
+    // Os dois cantos da frente, da quina de dentro (a da direita) para a de fora.
+    const front = solidCorners(panel)
+      .filter((_, index) => index >= 2)
+      .sort(([a], [b]) => b - a);
+    const [[x0, z0] = [0, 0], [x1, z1] = [0, 0]] = front;
+    expect(Math.atan2(z1 - z0, x0 - x1)).toBeCloseTo(SECOND_MONITOR_TURN, 9);
+    expect(z1).toBeGreaterThan(z0 + 0.2);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: com o principal no mesmo lugar nos dois lados, o segundo à esquerda é o espelho do da direita em volta do principal", (desk) => {
+    let mirrored = 0;
+    for (const a of MONITOR_NAMES) {
+      for (const b of MONITOR_NAMES) {
+        for (const [first, other] of ORIENTATION_PAIRS(a, b)) {
+          const [rightMain, rightSecond] = monitorsOf(sceneOn(desk, monitor(a, first), second(b, other, "direita")));
+          const [leftMain, leftSecond] = monitorsOf(sceneOn(desk, monitor(a, first), second(b, other, "esquerda")));
+          if (!rightMain || !leftMain || !rightSecond || !leftSecond) continue;
+          if (rightMain.position[0] !== leftMain.position[0] || rightSecond.rotationY !== -leftSecond.rotationY) continue;
+          const name = pairName(a, first, b, other);
+          expect(leftMain.position, name).toEqual(rightMain.position);
+          expect(leftSecond.position[0] - leftMain.position[0], name).toBeCloseTo(rightMain.position[0] - rightSecond.position[0], 9);
+          expect(leftSecond.position[2], name).toBeCloseTo(rightSecond.position[2], 9);
+          mirrored += 1;
+        }
+      }
+    }
+    // Nas mesas estreitas, o par grande anda para caber (para lados opostos); ainda assim, toda mesa tem pares comparados.
+    expect(mirrored).toBeGreaterThan(10);
+  });
+
+  it("o mouse fica à direita do teclado: à esquerda, menos pares grandes ficam retos na 120; nas mesas fundas, os mesmos da direita", () => {
+    const straightOn = (desk: DeskModelId, lado: SecondMonitorSide) =>
+      MONITOR_NAMES.flatMap((a) =>
+        MONITOR_NAMES.flatMap((b) => {
+          const [, drawn] = monitorsOf(sceneOn(desk, monitor(a), second(b, "paisagem", lado)));
+          return drawn?.rotationY === 0 ? [pairName(a, "paisagem", b, "paisagem")] : [];
+        }),
+      );
+    for (const desk of DESK_MODEL_IDS) {
+      const [right, left] = [straightOn(desk, "direita"), straightOn(desk, "esquerda")];
+      // Nenhum par que fica girado à direita fica reto à esquerda.
+      expect(left.filter((pair) => !right.includes(pair)), desk).toEqual([]);
+    }
+    expect(straightOn("desk_160", "esquerda")).toEqual(["m49s+m38c"]);
+    expect(straightOn("desk_140", "esquerda")).toEqual(["m34f+m49s", "m34c+m49s"]);
+    // Dois 34" planos na 120: à direita, girado, o segundo entraria na frente do mouse; à esquerda, gira.
+    const pair = (lado: SecondMonitorSide) => monitorsOf(sceneOn("desk_120", monitor("m34f"), second("m34f", "paisagem", lado)))[1];
+    expect(pair("direita")?.rotationY).toBe(0);
+    expect(pair("esquerda")?.rotationY).toBe(SECOND_MONITOR_TURN);
+  });
+
+  it.each(DESK_MODEL_IDS)("%s: o par que não cabe à esquerda deixa só o principal; o segundo nunca vai para a direita sozinho", (desk) => {
+    for (const a of MONITOR_NAMES) {
+      for (const b of MONITOR_NAMES) {
+        const scene = sceneOn(desk, monitor(a), second(b, "paisagem", "esquerda"));
+        const drawn = monitorsOf(scene);
+        expect(drawn.length === 2, `${a}+${b}`).toBe(monitorsFit(scene, MANIFEST));
+        if (drawn.length === 1) expect(shownMonitors(scene).map((entry) => entry.shown)).toEqual([true, false]);
+        const [main, other] = drawn;
+        if (main && other) expect(other.position[0], `${a}+${b}`).toBeLessThan(main.position[0]);
+      }
+    }
+    // Dois 49" não cabem em nenhuma mesa, de nenhum lado.
+    expect(monitorsFit(sceneOn(desk, monitor("m49s"), second("m49s", "paisagem", "esquerda")), MANIFEST)).toBe(false);
   });
 });
 
@@ -448,11 +578,11 @@ describe("dois monitores lado a lado", () => {
     expect(monitorsOf(scene).map((item) => item.key)).toEqual(["monitor-0"]);
   });
 
-  it.each(DESK_MODEL_IDS)("%s: todo par que cabe tem os pés no tampo e as telas entre as paredes", (desk) => {
+  it.each(SIDED_DESKS)("%s, segundo à %s: todo par que cabe tem os pés no tampo e as telas entre as paredes", (desk, lado) => {
     for (const a of MONITOR_NAMES) {
       for (const b of MONITOR_NAMES) {
         for (const orientacao of ["paisagem", portraitOrNot(b)] as const) {
-          const scene = sceneOn(desk, monitor(a, portraitOrNot(a)), monitor(b, orientacao));
+          const scene = sceneOn(desk, monitor(a, portraitOrNot(a)), second(b, orientacao, lado));
           const drawn = monitorsOf(scene);
           expect(drawn).toHaveLength(monitorsFit(scene, MANIFEST) ? 2 : 1);
           expect(placementProblems(desk, scene), pairName(a, portraitOrNot(a), b, orientacao)).toEqual([]);
@@ -461,11 +591,11 @@ describe("dois monitores lado a lado", () => {
     }
   });
 
-  it.each(DESK_MODEL_IDS)("%s: sem o manifesto (servidor), as caixas decidem e põem igual ao modelo, com o mesmo giro", (desk) => {
+  it.each(SIDED_DESKS)("%s, segundo à %s: sem o manifesto (servidor), as caixas decidem e põem igual ao modelo, com o mesmo giro", (desk, lado) => {
     for (const a of MONITOR_NAMES) {
       for (const b of MONITOR_NAMES) {
         for (const orientacao of ["paisagem", portraitOrNot(a)] as const) {
-          const scene = sceneOn(desk, monitor(a, orientacao), monitor(b));
+          const scene = sceneOn(desk, monitor(a, orientacao), second(b, "paisagem", lado));
           expect(monitorsFit(scene, null)).toBe(monitorsFit(scene, MANIFEST));
           const poses = (manifest: ModelManifest | null) =>
             monitorsOf(scene, manifest).map((item) => [item.position, item.rotationY]);

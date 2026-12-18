@@ -34,22 +34,29 @@ import {
   type ArmTarget,
   type MonitorBack,
 } from "./monitor-arm";
-import { inPortraitOnScene, monitorItems, type ShownMonitor } from "./monitors";
+import { inPortraitOnScene, monitorItems, secondMonitorSide, type ShownMonitor } from "./monitors";
 import type { Scene } from "./schema";
-import type { MonitorWallpaper } from "./slots";
+import type { MonitorWallpaper, SecondMonitorSide } from "./slots";
 import { screenAspectOf } from "./wallpaper";
 
 /** Folga entre dois monitores lado a lado: da borda do principal à quina de dentro do segundo. */
 export const MONITOR_GAP = 0.02;
 
 /**
- * Giro do segundo monitor, à direita do principal: ele gira em torno da quina
- * da frente de dentro (a que encosta no principal) e a borda de fora vem para
- * a frente, virada para a cadeira, como em setups reais. Em Y, o segundo fica
- * com `rotationY = -SECOND_MONITOR_TURN`. 20°, escolhido nas prints entre 15°
- * e 25°.
+ * Giro do segundo monitor: ele gira em torno da quina da frente de dentro (a
+ * que encosta no principal) e a borda de fora vem para a frente, virada para
+ * a cadeira, como em setups reais. Em Y, à direita do principal, o segundo
+ * fica com `rotationY = -SECOND_MONITOR_TURN`; à esquerda, o espelho, com
+ * `+SECOND_MONITOR_TURN`. 20°, escolhido nas prints entre 15° e 25°.
  */
 export const SECOND_MONITOR_TURN = (20 * Math.PI) / 180;
+
+/** Para que lado de x o segundo monitor fica: 1, à direita do principal; -1, à esquerda. */
+type Toward = -1 | 1;
+
+function towardOf(side: SecondMonitorSide): Toward {
+  return side === "esquerda" ? -1 : 1;
+}
 
 /**
  * Largura da base do pé sem escala, pelo modelo da família (0,26 m nos 27",
@@ -148,15 +155,17 @@ function pairAllowed(bodies: readonly MonitorBody[]): boolean {
 /**
  * Um monitor no `socket_monitor`, puxado em x para dentro do tampo principal
  * (na `desk_l`, o encaixe fica 0,10 m à direita). Com dois, o principal fica
- * no mesmo lugar, reto, de frente para a cadeira, e o segundo à direita dele,
- * girado para a cadeira em torno da quina de dentro (`setPoses`). Se assim um
- * pé sai do tampo ou uma tela passa das paredes, o conjunto anda junto o
- * mínimo para caber. O par que girado não cabe (um pé fora do tampo, uma
- * tela além da parede, da borda da frente do tampo ou na frente do teclado e
- * do mouse: os grandes na desk_120) ou que o braço pedido só alcança reto
- * (dois 38" no duplo) fica com o segundo reto, lado a lado, como antes do
- * giro; se nem assim cabe (dois 49"), só o principal aparece. Ultrawide ou
- * curvo em retrato (cena vinda de fora) fica em paisagem.
+ * no mesmo lugar, reto, de frente para a cadeira, e o segundo do lado
+ * escolhido (`lado`; sem ele, à direita), girado para a cadeira em torno da
+ * quina de dentro (`setPoses`); à esquerda, tudo é o espelho da direita. Se
+ * assim um pé sai do tampo ou uma tela passa das paredes, o conjunto anda
+ * junto o mínimo para caber. O par que girado não cabe (um pé fora do tampo,
+ * uma tela além da parede, da borda da frente do tampo ou na frente do
+ * teclado e do mouse: os grandes na desk_120) ou que o braço pedido só
+ * alcança reto (dois 38" no duplo) fica com o segundo reto, lado a lado, como
+ * antes do giro; se nem assim cabe (dois 49"), só o principal aparece. O
+ * segundo nunca troca de lado sozinho. Ultrawide ou curvo em retrato (cena
+ * vinda de fora) fica em paisagem.
  */
 export function assembleMonitors(
   scene: Scene,
@@ -190,13 +199,14 @@ export function assembleMonitors(
   if (!first) {
     return { items: [], anchor: anchors.monitor, fits: true, arm: null, armKind: null, onArm: [], armArea: null };
   }
+  const toward = towardOf(secondMonitorSide(scene));
   // Com dois, primeiro o segundo girado; reto, se girado não cabe ou o braço pedido não o alcança.
   const turns = bodies.length > 1 ? [SECOND_MONITOR_TURN, 0] : [0];
   let onStands: AssembledMonitors | null = null;
   for (const turn of pairAllowed(bodies) ? turns : []) {
-    const set = placeSet(bodies, anchors, turn);
+    const set = placeSet(bodies, anchors, turn, toward);
     if (!set) continue;
-    const assembled = withArm({ ...set, fits: true }, bodies, anchors, manifest);
+    const assembled = withArm({ ...set, fits: true }, bodies, anchors, manifest, toward);
     if (assembled.arm || !bodies.some((entry) => entry.armed)) {
       return assembled;
     }
@@ -206,8 +216,9 @@ export function assembleMonitors(
     return onStands;
   }
   const main = [first];
-  const placedMain = placeSet(main, anchors, 0) ?? placeAt(setPoses(main, 0), preferredCenter(first, anchors), anchors);
-  return withArm({ ...placedMain, fits: false }, main, anchors, manifest);
+  const placedMain =
+    placeSet(main, anchors, 0, toward) ?? placeAt(setPoses(main, 0, toward), preferredCenter(first, anchors), anchors);
+  return withArm({ ...placedMain, fits: false }, main, anchors, manifest, toward);
 }
 
 /**
@@ -265,24 +276,30 @@ function turned([x, z]: TopPoint, angle: number): TopPoint {
 }
 
 /**
- * O principal na origem do conjunto, reto; o segundo à direita dele, com a
- * quina da frente de dentro a `MONITOR_GAP` da borda do principal, na altura
- * (z) da frente dele ali, e girado `turn` em torno dessa quina: a borda de
- * fora vem para a frente. Como todo o painel do segundo fica à direita da
- * quina, as telas nunca se cruzam, nem no curvo. Com `turn` 0, o segundo fica
- * reto, lado a lado, na mesma altura (z) do principal, como antes do giro.
+ * O principal na origem do conjunto, reto; o segundo ao lado dele (`toward`:
+ * à direita, 1; à esquerda, -1), com a quina da frente de dentro a
+ * `MONITOR_GAP` da borda do principal, na altura (z) da frente dele ali, e
+ * girado `turn` em torno dessa quina: a borda de fora vem para a frente. Como
+ * todo o painel do segundo fica do lado de fora da quina, as telas nunca se
+ * cruzam, nem no curvo. À esquerda, a pose é o espelho da direita em x (o x
+ * e o giro trocam de sinal; os monitores são simétricos). Com `turn` 0, o
+ * segundo fica reto, lado a lado, na mesma altura (z) do principal, como
+ * antes do giro.
  */
-function setPoses(bodies: readonly MonitorBody[], turn: number): SetPose[] {
+function setPoses(bodies: readonly MonitorBody[], turn: number, toward: Toward): SetPose[] {
   const [main, second] = bodies;
   if (!main) return [];
   const first: SetPose = { entry: main, offset: [0, 0], rotationY: 0 };
   if (!second) return [first];
   if (turn === 0) {
-    return [first, { entry: second, offset: [main.width / 2 + MONITOR_GAP + second.width / 2, 0], rotationY: 0 }];
+    return [first, { entry: second, offset: [toward * (main.width / 2 + MONITOR_GAP + second.width / 2), 0], rotationY: 0 }];
   }
-  const rotationY = -turn;
-  const [x, z] = turned([second.width / 2, -second.front], rotationY);
-  return [first, { entry: second, offset: [main.width / 2 + MONITOR_GAP + x, main.front + z], rotationY }];
+  // A pose da direita (girado -turn); à esquerda, espelhada.
+  const [x, z] = turned([second.width / 2, -second.front], -turn);
+  return [
+    first,
+    { entry: second, offset: [toward * (main.width / 2 + MONITOR_GAP + x), main.front + z], rotationY: -toward * turn },
+  ];
 }
 
 /** Os cantos de um retângulo do monitor (relativo à origem dele), no conjunto. */
@@ -316,10 +333,11 @@ function panelCorners(pose: SetPose): TopPoint[] {
  * teclado completo (o mais largo e o mais fundo) à direita do mouse no
  * encaixe dele, da traseira dos dois até a borda da frente da mesa. Vale com
  * qualquer teclado, ou sem ele, para os monitores não mudarem com o teclado.
- * No lugar do conjunto (`placeSet`), nenhuma parte dos monitores entra aqui
- * (girado, o segundo traz a borda de fora e o pé para a frente). No braço, o
- * avanço dele (`withArm`) pode levar uma tela por cima desta faixa, no ar,
- * sem tocar o teclado nem o mouse.
+ * O mouse fica à direita do teclado: com o segundo à esquerda, a faixa que
+ * ele encontra é só a do teclado. No lugar do conjunto (`placeSet`), nenhuma
+ * parte dos monitores entra aqui (girado, o segundo traz a borda de fora e o
+ * pé para a frente). No braço, o avanço dele (`withArm`) pode levar uma tela
+ * por cima desta faixa, no ar, sem tocar o teclado nem o mouse.
  */
 export function peripheralZone({ keyboard, mouse, top }: MonitorAnchors): TopRect {
   const [keyboardWidth, , keyboardDepth] = boxSizeOf("keyboard");
@@ -361,22 +379,24 @@ function preferredCenter(main: MonitorBody, { monitor, top }: MonitorAnchors): n
 }
 
 /**
- * O principal onde ficaria sozinho, com o segundo ao lado dele, girado
- * `turn`; se assim um pé sai do tampo ou uma tela passa das paredes, o
- * conjunto anda junto em x o mínimo para caber, com o principal o mais perto
- * possível do encaixe. `null` se não há lugar assim, se um pé sai do tampo
- * pela frente ou por trás, se uma tela passa da borda da frente dele, ou se
- * um pé ou uma tela entra na frente do teclado e do mouse (`peripheralZone`).
+ * O principal onde ficaria sozinho, com o segundo ao lado dele (do lado
+ * `toward`), girado `turn`; se assim um pé sai do tampo ou uma tela passa das
+ * paredes, o conjunto anda junto em x o mínimo para caber, com o principal o
+ * mais perto possível do encaixe. `null` se não há lugar assim, se um pé sai
+ * do tampo pela frente ou por trás, se uma tela passa da borda da frente
+ * dele, ou se um pé ou uma tela entra na frente do teclado e do mouse
+ * (`peripheralZone`).
  */
 function placeSet(
   bodies: readonly MonitorBody[],
   anchors: MonitorAnchors,
   turn: number,
+  toward: Toward,
 ): PlacedMonitors | null {
   const { top, monitor: socket } = anchors;
   const [main] = bodies;
   if (!main) return null;
-  const set = setPoses(bodies, turn);
+  const set = setPoses(bodies, turn, toward);
   const z = socket.position[2];
   const stands = set.flatMap(standCorners);
   const panels = set.flatMap(panelCorners);
@@ -471,16 +491,18 @@ interface ArmMount {
  * avançar, uma tela pode passar por cima da frente do teclado e do mouse, no
  * ar, mas não da borda da frente do tampo. Sem pose possível (um par largo
  * demais para o alcance, ou que só caberia com a tela além da frente), ficam
- * no pé.
+ * no pé. `toward` é o lado do segundo: o vão do duplo fica desse lado do
+ * principal.
  */
 function withArm(
   set: Omit<AssembledMonitors, "arm" | "armKind" | "onArm" | "armArea">,
   bodies: readonly MonitorBody[],
   anchors: MonitorAnchors,
   manifest: ModelManifest | null,
+  toward: Toward,
 ): AssembledMonitors {
   const onStand: AssembledMonitors = { ...set, arm: null, armKind: null, onArm: [], armArea: null };
-  const mount = planArmMount(set.items, bodies, anchors);
+  const mount = planArmMount(set.items, bodies, anchors, toward);
   if (!mount) {
     return onStand;
   }
@@ -523,18 +545,19 @@ function armAreaOf({ origin: [x, , z], segments }: ArmMount): TopRect {
 
 /**
  * Onde o poste do duplo pode ficar, na ordem de tentar a cada avanço: no meio
- * do vão entre a borda do principal e a quina de dentro do segundo; se dali
- * o braço não alcança ou não dobra sem avançar mais (o segundo girado fica
- * mais longe), no x em que os dois punhos ficam à mesma distância do poste,
- * com o grampo inteiro no tampo, a 1 cm das bordas.
+ * do vão entre a borda do principal (do lado `toward` do segundo) e a quina
+ * de dentro do segundo; se dali o braço não alcança ou não dobra sem avançar
+ * mais (o segundo girado fica mais longe), no x em que os dois punhos ficam à
+ * mesma distância do poste, com o grampo inteiro no tampo, a 1 cm das bordas.
  */
 function doublePoles(
-  left: { item: AssembledItem; body: MonitorBody },
+  main: { item: AssembledItem; body: MonitorBody },
+  toward: Toward,
   wrists: readonly TopPoint[],
   originZ: number,
   top: TopRect,
 ): number[] {
-  const gap = left.item.position[0] + left.body.width / 2 + MONITOR_GAP / 2;
+  const gap = main.item.position[0] + toward * (main.body.width / 2 + MONITOR_GAP / 2);
   const [[a, za] = [gap, originZ], [b, zb] = [gap, originZ]] = wrists;
   if (Math.abs(b - a) < EPSILON) return [gap];
   const [dza, dzb] = [za - originZ, zb - originZ];
@@ -544,20 +567,32 @@ function doublePoles(
   return Math.abs(pole - gap) < EPSILON ? [gap] : [gap, pole];
 }
 
+/**
+ * Onde o braço se prende e a pose dele, avançando os monitores no braço de
+ * `ARM_SHIFT_STEP` em `ARM_SHIFT_STEP` até caber. O cotovelo de cada monitor
+ * vai para fora do conjunto: o do principal para o lado oposto ao do segundo
+ * (`toward`), o do segundo para o lado dele. Com um monitor só, para a
+ * esquerda, como sempre. O resto (o colar de baixo do duplo com o principal
+ * nas alturas iguais) não depende do lado: o segundo à esquerda tem o braço
+ * espelhado do segundo à direita.
+ */
 function planArmMount(
   items: readonly AssembledItem[],
   bodies: readonly MonitorBody[],
   { top, topY }: MonitorAnchors,
+  toward: Toward,
 ): ArmMount | null {
   const drawn = items.flatMap((item, index) => {
     const body = bodies[index];
     return body ? [{ item, body, index }] : [];
   });
   const armed = drawn.filter((entry) => entry.body.armed);
-  const [left] = drawn;
-  if (armed.length === 0 || !left) {
+  const [main] = drawn;
+  if (armed.length === 0 || !main) {
     return null;
   }
+  const opposite: Toward = toward === 1 ? -1 : 1;
+  const outward = ({ index }: (typeof drawn)[number]): Toward => (drawn.length < 2 ? -1 : index === 0 ? opposite : toward);
   const kind: MonitorArmKind = armed.length > 1 ? "double" : "single";
   const originZ = toNanometer(top.minZ + MONITOR_ARM.edgeOffset);
   for (let step = 0; step <= ARM_MAX_SHIFT_STEPS; step += 1) {
@@ -579,7 +614,9 @@ function planArmMount(
       return [x - MONITOR_ARM.headReach * Math.sin(yaw), z - MONITOR_ARM.headReach * Math.cos(yaw)];
     };
     const poles =
-      kind === "double" ? doublePoles(left, armed.map(wristOf), originZ, top) : [armed[0]?.item.position[0] ?? 0];
+      kind === "double"
+        ? doublePoles(main, toward, armed.map(wristOf), originZ, top)
+        : [armed[0]?.item.position[0] ?? 0];
     for (const poleX of poles) {
       const origin: Vec3 = [poleX, topY, originZ];
       const targets: ArmTarget[] = armed.map((entry) => {
@@ -587,7 +624,7 @@ function planArmMount(
         return {
           vesa: [x - origin[0], y - origin[1], z - origin[2]],
           yaw: entry.item.rotationY,
-          side: entry.index === 0 ? -1 : 1,
+          side: outward(entry),
         };
       });
       // A traseira da carcaça de cada monitor (o plano do ponto VESA, girado com ele), da ponta da esquerda à da direita.
