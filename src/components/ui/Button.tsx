@@ -2,11 +2,7 @@ import Link from "next/link";
 import type { ComponentProps, ComponentPropsWithRef, MouseEvent, ReactNode } from "react";
 import styles from "./Button.module.css";
 
-/**
- * primary: a ação principal da tela, no ciano da marca e com brilho (uma por tela).
- * secondary: as outras ações, na tinta forte do acento. ghost: as discretas,
- * sem fundo (Entrar, Remover, Cancelar, os ícones do cabeçalho).
- */
+/** primary: a ação principal, uma por tela; secondary: as outras; ghost: as discretas, sem fundo. */
 type ButtonVariant = "primary" | "secondary" | "ghost";
 
 /** compact: na altura das pílulas (`--control-height-s`), para ações miúdas. */
@@ -23,10 +19,7 @@ interface ButtonClassOptions extends ButtonLook {
   className?: string;
 }
 
-/**
- * As classes do botão. Quem não pode usar o `Button` (o de tema, cujo nome
- * vem do CSS) põe o mesmo visual no próprio elemento com elas.
- */
+/** As classes do botão, para quem não pode usar o `Button` (o de tema, cujo nome vem do CSS). */
 export function buttonClassName({
   variant = "secondary",
   size = "normal",
@@ -52,10 +45,7 @@ type ButtonContent =
 export type ButtonProps = Omit<ComponentPropsWithRef<"button">, "children"> &
   ButtonLook &
   ButtonContent & {
-    /**
-     * Ocupado (enviando, gerando): o texto troca por `loadingText`, o botão
-     * ganha `aria-busy` e não aceita outro clique, mas continua focável.
-     */
+    /** Ocupado: troca o texto por `loadingText` e ganha `aria-busy`; não aceita clique, mas continua focável. */
     loading?: boolean;
     loadingText?: ReactNode;
   };
@@ -65,11 +55,7 @@ function ignoreClick(event: MouseEvent<HTMLButtonElement>) {
   event.preventDefault();
 }
 
-/**
- * O botão do site. `type` é "button" por padrão (só envia formulário quando
- * pedido). Desabilitado: `disabled`, ou `aria-disabled` quando o foco precisa
- * ficar nele (aí quem usa ignora o clique).
- */
+/** O botão do site (`type` "button" por padrão); `aria-disabled` quando o foco precisa ficar nele. */
 export function Button({
   variant,
   size,

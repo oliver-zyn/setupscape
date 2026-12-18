@@ -1,11 +1,6 @@
 import type { ReactNode } from "react";
 
-/**
- * Por que uma opção não dá: o motivo curto, que fica à mostra embaixo do
- * controle ("Não cabe nesta mesa"), e o detalhe, a frase inteira, que
- * aparece no lugar dele com o foco (ou o mouse) na opção e vai para o leitor
- * de tela.
- */
+/** Por que uma opção não dá: o motivo curto, à mostra, e a frase inteira, com o foco ou o mouse e no leitor de tela. */
 export interface BlockReason {
   reason: string;
   detail?: string;
@@ -19,7 +14,6 @@ export function blockReason(reason: string, detail: string | null): BlockReason 
 /** Uma opção de escolha única (pílulas, cartões). */
 export interface Choice<T extends string | number> {
   value: T;
-  /** O texto visível. */
   label: ReactNode;
   /** Nome para o leitor de tela, quando o texto visível é curto demais ("24″" → "24 polegadas"). */
   spoken?: string;

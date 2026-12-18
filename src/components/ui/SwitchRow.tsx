@@ -14,10 +14,7 @@ interface SwitchRowProps {
   blocked?: string | null;
 }
 
-/**
- * Liga e desliga, numa linha inteira clicável: o rótulo e o texto de apoio
- * à esquerda, o interruptor da Base UI à direita.
- */
+/** Liga e desliga numa linha inteira clicável: rótulo e apoio à esquerda, interruptor à direita. */
 export function SwitchRow({ label, hint, checked, onChange, blocked = null }: SwitchRowProps) {
   const labelId = useId();
   const hintId = useId();

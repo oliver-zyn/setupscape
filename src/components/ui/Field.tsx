@@ -13,10 +13,7 @@ interface FieldHeadProps {
   hideLabel?: boolean;
 }
 
-/**
- * O topo de um campo do cartão: a pergunta à esquerda, em caixa normal, e a
- * escolha da vez à direita. Um nível só: nada de rótulo de seção acima dele.
- */
+/** O topo de um campo: a pergunta à esquerda e a escolha da vez à direita; nada de rótulo de seção acima. */
 export function FieldHead({ labelId, label, spokenSuffix, value, hideLabel = false }: FieldHeadProps) {
   if (hideLabel) {
     return (

@@ -2,11 +2,7 @@ import Link from "next/link";
 import { SITE_NAME } from "@/lib/site";
 import styles from "./Wordmark.module.css";
 
-/**
- * A marca, que é o link para o início: "setupscape" em minúsculas, larga,
- * pesada e inclinada, com o filete de LED na cor da zona logo abaixo (a fita
- * de LED sob a mesa). O nome acessível continua "Setupscape".
- */
+/** A marca, link para o início, com o filete de LED na cor da zona; o nome acessível é "Setupscape". */
 export function Wordmark() {
   return (
     <Link href="/" className={styles.wordmark} aria-label={SITE_NAME}>
@@ -16,10 +12,7 @@ export function Wordmark() {
 }
 
 interface WordmarkNameProps {
-  /**
-   * No palco, enquanto a cena carrega: maior, com o filete pulsando (parado
-   * com menos movimento e na qualidade Baixa).
-   */
+  /** No palco, enquanto a cena carrega: maior, com o filete pulsando (parado com menos movimento). */
   loading?: boolean;
 }
 

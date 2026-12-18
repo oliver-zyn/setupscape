@@ -20,10 +20,8 @@ interface LoginRequestFormProps {
 }
 
 /**
- * Campo de e-mail e "Enviar link". Enviando, o botão fica ocupado
- * (`aria-busy`); enviado, a região de estado diz para qual e-mail (mascarado)
- * o link foi; com erro, a mensagem fica presa ao campo (`aria-describedby`)
- * e é anunciada. Sem JavaScript, o formulário envia do mesmo jeito.
+ * Campo de e-mail e "Enviar link": enviado, a região de estado diz para qual e-mail (mascarado); com erro, a
+ * mensagem fica presa ao campo. Sem JavaScript, o formulário envia do mesmo jeito.
  */
 export function LoginRequestForm({ returnTo }: LoginRequestFormProps) {
   const [state, formAction, pending] = useActionState(
@@ -37,8 +35,7 @@ export function LoginRequestForm({ returnTo }: LoginRequestFormProps) {
   const error = errorOf(state);
   const sent = state.status === "accepted";
 
-  // E-mail recusado: o foco volta ao campo para corrigir. Depende de `state`
-  // (um objeto novo a cada envio) para focar também numa segunda recusa.
+  // E-mail recusado: o foco volta ao campo; `state` é novo a cada envio, então foca também numa segunda recusa.
   useEffect(() => {
     if (state.status === "invalid_email") inputRef.current?.focus();
   }, [state]);

@@ -9,13 +9,7 @@ interface PartsListProps {
   groups: readonly PartsGroup[];
 }
 
-/**
- * As peças do setup por grupo, na ordem do que se vê (Mesa, Monitor,
- * Periféricos, Cadeira, PC, Decoração). Cada grupo mora na zona de cor do
- * grupo de mesmo nome no editor: o ponto do título, a tinta da linha aberta
- * e o anel de foco são da cor dele. No PC, as peças de dentro ficam
- * recolhidas em "Por dentro". Sem peças, quem usa nem mostra a lista.
- */
+/** As peças por grupo, cada um na zona de cor do grupo de mesmo nome no editor; no PC, as de dentro recolhidas. */
 export function PartsList({ groups }: PartsListProps) {
   return (
     <div className={styles.groups}>

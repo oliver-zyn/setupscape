@@ -18,19 +18,13 @@ interface ConfirmLoginFormProps {
   token: string;
   /** Já mascarado no servidor (veja maskEmail): o e-mail inteiro não vem para cá. */
   maskedEmail: string;
-  /**
-   * Este navegador salvou sem conta o setup para onde o login volta: em vez
-   * de "Entrar", a tela pergunta se o setup vai para a conta do link.
-   */
+  /** Este navegador salvou sem conta o setup do retorno: a tela pergunta se ele vai para a conta do link. */
   offerClaim: boolean;
 }
 
 /**
- * O token só é consumido quando a pessoa clica: leitores de e-mail e
- * antivírus abrem links sozinhos (GET) e gastariam o token. O e-mail
- * mascarado mostra em qual conta o link entra, para quem recebeu o link de
- * outra pessoa não entrar na conta dela sem perceber, nem guardar nela o
- * setup salvo neste navegador.
+ * O token só é consumido no clique: leitores de e-mail e antivírus abrem links sozinhos (GET). O e-mail mascarado
+ * mostra em qual conta o link entra, para ninguém entrar na conta de outra pessoa sem perceber.
  */
 export function ConfirmLoginForm({ token, maskedEmail, offerClaim }: ConfirmLoginFormProps) {
   const [state, formAction, pending] = useActionState(
@@ -41,9 +35,7 @@ export function ConfirmLoginForm({ token, maskedEmail, offerClaim }: ConfirmLogi
   const claimTitleId = useId();
   const invalid = state.status === "invalid_token";
 
-  // Tira o token da barra de endereço e do histórico ao abrir a página. O
-  // campo oculto continua levando o token, e a server action é enviada para
-  // a URL atual (/entrar/confirmar, que é a mesma página).
+  // Tira o token da barra e do histórico; o campo oculto continua levando, e a action vai para a mesma página.
   useEffect(() => {
     const url = new URL(window.location.href);
     if (!url.searchParams.has("token")) return;
@@ -102,11 +94,7 @@ interface ClaimChoiceProps {
   pending: boolean;
 }
 
-/**
- * A pergunta e um botão para cada resposta. Só "Entrar e guardar o setup"
- * manda o campo CLAIM_SETUP_FIELD; "Só entrar" abre a sessão e deixa o setup
- * como está (o "Guardar na minha conta" continua na página dele).
- */
+/** A pergunta e um botão por resposta; só "Entrar e guardar o setup" manda CLAIM_SETUP_FIELD. */
 function ClaimChoice({ titleId, maskedEmail, pending }: ClaimChoiceProps) {
   const [claiming, setClaiming] = useState(false);
   return (

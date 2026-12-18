@@ -4,16 +4,11 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import styles from "./AccountNav.module.css";
 import { LoginDialog } from "./LoginDialog";
 
-/**
- * A conta no cabeçalho, lida no servidor: o e-mail e "Sair", ou o "Entrar"
- * que abre o diálogo de login (e volta para a página atual).
- */
+/** A conta no cabeçalho, lida no servidor: o e-mail e "Sair", ou o "Entrar" que abre o diálogo de login. */
 export async function AccountNav() {
   const user = await getCurrentUser();
 
-  // Sem Suspense em volta: o HTML do servidor já sai com o link e o retorno
-  // certos, e sem JavaScript é ele que vale (todas as rotas são dinâmicas,
-  // pelo cookie do tema, então nada é pré-renderizado).
+  // Sem Suspense: o HTML do servidor já sai com o link e o retorno certos, que valem sem JavaScript.
   if (user === null) return <LoginDialog navClassName={styles.account} />;
 
   return (

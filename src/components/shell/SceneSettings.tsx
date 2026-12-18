@@ -64,11 +64,7 @@ export function LightingSetting({ value, onChange, ...look }: LightingSettingPro
   );
 }
 
-/**
- * O texto de apoio da qualidade: o nível que o automático usa neste
- * aparelho, ou a queda para a Baixa depois de uma falha dos efeitos. Com um
- * nível fixo que vale, o que cada nível faz.
- */
+/** Texto de apoio da qualidade: o nível do automático neste aparelho, a queda para Baixa ou o que o nível faz. */
 export function qualityNote({ preference, deviceLevel, effectsFailed }: QualityChoice): string {
   if (effectsFailed) {
     return "Os efeitos falharam neste navegador; a cena está na Baixa.";

@@ -14,11 +14,7 @@ interface HeaderBarProps {
   ref?: Ref<HTMLElement>;
 }
 
-/**
- * Cabeçalho fino de todas as telas: sem fundo próprio, só uma faixa do
- * `--color-stage-fade` para o transparente, com o texto na parte opaca. No
- * editor ele fica por cima do palco; nas outras telas, no fluxo da página.
- */
+/** Cabeçalho fino de todas as telas, sem fundo próprio: só uma faixa de `--color-stage-fade` sob o texto. */
 export function HeaderBar({ lead, children, className, inert, ref }: HeaderBarProps) {
   return (
     <header ref={ref} inert={inert} className={[styles.header, className].filter(Boolean).join(" ")}>

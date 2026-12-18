@@ -11,11 +11,7 @@ const STATUS_MESSAGES: Readonly<Record<CopyStatus, string>> = {
   failed: "Não deu para copiar. Selecione a lista e copie à mão.",
 };
 
-/**
- * "Copiar lista" (vira "Lista copiada"): a lista em texto simples, um grupo
- * por bloco. O sucesso já está no botão e vai só para o leitor de tela; a
- * falha aparece embaixo, com o que fazer.
- */
+/** "Copiar lista": o sucesso fica no botão (e no leitor de tela); a falha aparece embaixo, com o que fazer. */
 export function CopyPartsButton({ text }: { text: string }) {
   const { status, announcement, copy } = useCopyFeedback(STATUS_MESSAGES);
 

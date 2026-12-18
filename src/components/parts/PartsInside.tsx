@@ -6,13 +6,7 @@ import type { PartsLine } from "@/lib/parts/parts-list";
 import { PartsLineRow } from "./PartsLineRow";
 import styles from "./PartsList.module.css";
 
-/**
- * "Por dentro (N)": as peças de dentro do PC (placa-mãe, cooler, memória,
- * ventoinhas, fonte, cabos), recolhidas no grupo PC. Começa fechado a cada
- * visita e abre no próprio painel; é um botão com `aria-expanded`, então
- * funciona pelo teclado e pelo leitor de tela. Fechadas, as linhas saem da
- * ordem de tabulação e do leitor de tela (`hidden`).
- */
+/** "Por dentro (N)": as peças de dentro do PC, recolhidas; fechadas, saem da tabulação e do leitor de tela. */
 export function PartsInside({ lines }: { lines: readonly PartsLine[] }) {
   const [open, setOpen] = useState(false);
   const listId = useId();

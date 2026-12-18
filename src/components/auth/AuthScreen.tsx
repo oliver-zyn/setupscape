@@ -2,17 +2,12 @@ import type { ReactNode } from "react";
 import styles from "./AuthForm.module.css";
 
 interface AuthScreenProps {
-  /** Id do título (h1) que dá nome à região. */
   titleId: string;
-  /** Id da frase que descreve a região, se houver. */
   leadId?: string;
   children: ReactNode;
 }
 
-/**
- * /entrar e /entrar/confirmar: o mesmo diálogo do login, aberto em tela
- * cheia sobre o fundo da janela com a vinheta do palco, e não um cartão.
- */
+/** /entrar e /entrar/confirmar: o diálogo do login aberto em tela cheia, sobre a vinheta do palco. */
 export function AuthScreen({ titleId, leadId, children }: AuthScreenProps) {
   return (
     <main className={styles.screen}>

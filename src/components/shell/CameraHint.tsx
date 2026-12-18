@@ -10,11 +10,7 @@ interface CameraHintProps {
   className?: string;
 }
 
-/**
- * A dica discreta da câmera livre, uma vez por navegador: some na primeira
- * vez que a pessoa gira ou aproxima (quem mostra e esconde é a casca, com
- * `useCameraHintShown`). Não pega o ponteiro: o arrasto passa para a cena.
- */
+/** A dica da câmera livre, uma vez por navegador. Não pega o ponteiro: o arrasto passa para a cena. */
 export function CameraHint({ className }: CameraHintProps) {
   const touch = useMediaQuery(TOUCH_QUERY);
   return (

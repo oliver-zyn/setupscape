@@ -9,11 +9,7 @@ interface CopyState {
   attempt: number;
 }
 
-/**
- * Copia texto para a área de transferência e devolve o estado e o aviso da
- * região `role="status"`. Cada clique, mesmo antes do aviso anterior sumir,
- * reinicia o tempo e muda o texto (veja `copyAnnouncement`).
- */
+/** Copia texto e devolve o estado e o aviso da região `role="status"`; cada clique reinicia o tempo do aviso. */
 export function useCopyFeedback(messages: Readonly<Record<CopyStatus, string>>) {
   const [state, setState] = useState<CopyState>({ status: "idle", attempt: 0 });
 

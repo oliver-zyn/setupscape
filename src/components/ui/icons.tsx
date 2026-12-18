@@ -3,10 +3,7 @@ import type { ReactNode } from "react";
 /** O tamanho de partida, o mesmo do `--icon-size` (20 px): quem usa pode mudar no CSS. */
 const ICON_SIZE = 20;
 
-/**
- * Os ícones da interface, de traço, na cor do texto (`currentColor`) e
- * sempre decorativos: o nome vem do texto ou do `aria-label` de quem usa.
- */
+/** Ícones de traço na cor do texto, sempre decorativos: o nome vem do texto ou do `aria-label` de quem usa. */
 function Icon({ children, weight = 1.7 }: { children: ReactNode; weight?: number }) {
   return (
     <svg

@@ -34,11 +34,7 @@ interface ColorSwatchesProps {
   /** A cor do padrão, que pinta a amostra dele. */
   defaultColor: string;
   onChange: (hex: string) => void;
-  /**
-   * Volta ao padrão (tira o campo). Com ele, a amostra do padrão vem marcada
-   * quando não há escolha e escolhê-la volta ao "sem escolha". Sem ele (a
-   * parede, a mesa), toda amostra grava a cor.
-   */
+  /** Volta ao padrão (tira o campo); sem ele (a parede, a mesa), toda amostra grava a cor. */
   onReset?: () => void;
   /** Nome do padrão quando a cor dele não está na paleta. */
   defaultLabel?: string;
@@ -48,12 +44,7 @@ interface ShownSwatch extends ColorSwatch {
   key: string;
 }
 
-/**
- * Cor de uma peça: as amostras curadas do lugar num grupo de rádios (setas
- * trocam), com o nome da escolhida ao lado do rótulo, e o "+", que mostra o
- * resto da paleta e a cor livre. A escolhida tem anel interno e marca; o
- * foco, o anel de fora.
- */
+/** Cor de uma peça: as amostras do lugar num grupo de rádios e o "+", que mostra o resto da paleta e a cor livre. */
 export function ColorSwatches({
   label,
   spokenSuffix,

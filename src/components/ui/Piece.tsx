@@ -16,15 +16,7 @@ interface PieceProps {
   children: ReactNode;
 }
 
-/**
- * Uma peça dentro do cartão do grupo: o cabeçalho com o nome, o resumo e o
- * "Remover", e os campos dela. Uma região com o nome da peça, para achar os
- * campos de cada uma quando o grupo tem várias (teclado, mouse e tapete).
- */
-/**
- * Se o cartão já mostrava o grupo (e a aba) antes desta peça aparecer: aí ela
- * acabou de entrar, por um botão de pôr. Fora de um cartão, nunca.
- */
+/** O cartão já mostrava o grupo (e a aba) antes desta peça aparecer: ela acabou de entrar por um botão de pôr. */
 export const PieceArrivalContext = createContext<() => boolean>(() => false);
 
 export function Piece({ name, summary, onRemove, removeLabel, children }: PieceProps) {
@@ -32,9 +24,7 @@ export function Piece({ name, summary, onRemove, removeLabel, children }: PieceP
   const removeRef = useRef<HTMLButtonElement>(null);
   const cardWasShowing = use(PieceArrivalContext);
 
-  // A peça que acabou de entrar (o cartão já mostrava o grupo) toma o lugar
-  // do botão de pôr, e o foco sumiu com ele: vai para o "Remover" dela, no
-  // lugar em que estava. Ao abrir o cartão ou trocar de aba, ninguém rouba o foco.
+  // A peça que acabou de entrar toma o lugar do botão de pôr, e o foco sumiu com ele: vai para o "Remover" dela.
   useEffect(() => {
     if (!cardWasShowing()) return;
     const active = document.activeElement;

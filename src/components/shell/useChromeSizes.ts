@@ -23,20 +23,13 @@ export interface ChromeElements {
 export interface ChromeSizesState {
   /** A última medida (antes da primeira, tudo zero). */
   sizes: ChromeSizes;
-  /**
-   * A medida é do modo do estado (gaveta ou painéis): só então a cena monta,
-   * para o primeiro quadro já sair no enquadramento certo.
-   */
+  /** A medida é do modo do estado: só então a cena monta, já no enquadramento certo. */
   framed: boolean;
 }
 
 /**
- * Larguras dos painéis e alturas do resto, lidas do DOM (o CSS manda nelas,
- * pelos tokens) e acompanhadas por `ResizeObserver`. As medidas de layout não
- * mudam com o `transform` dos painéis entrando e saindo: quem diz se cada um
- * está à mostra é o estado da interface. Mede de novo ao trocar de modo (painéis ou gaveta), quando os elementos
- * mudam de caixa. Cada medida guarda o modo que o CSS desenhou
- * (`chromeFramed`).
+ * Larguras dos painéis e alturas do resto, lidas do DOM e acompanhadas por `ResizeObserver`. O `transform` dos
+ * painéis não muda as medidas: quem diz o que está à mostra é o estado. Mede de novo ao trocar de modo.
  */
 export function useChromeSizes(elements: ChromeElements, drawerMode: boolean): ChromeSizesState {
   const [measure, setMeasure] = useState<ChromeMeasure | null>(null);
