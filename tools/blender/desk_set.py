@@ -58,7 +58,8 @@ importlib.reload(sk)  # pega edições do kit ao rodar de novo na mesma sessão 
 SET_ID = "desk_set"
 L_SET_ID = "desk_l_set"
 PILOT = runpy.run_path(os.path.join(HERE, "pilot_set.py"))
-SHAPES = runpy.run_path(os.path.join(HERE, "desk_120.py"))["SHAPES"]
+DESK_MODULE = runpy.run_path(os.path.join(HERE, "desk_120.py"))
+SHAPES = DESK_MODULE["SHAPES"]
 
 DESKS = ("desk_120", "desk_140", "desk_160", "desk_120_drawers", "desk_160_drawers", "desk_l")
 # Do contrato, no sistema do site: origem de cada mesa e gabinete no chão (relativo à mesa).
@@ -91,9 +92,16 @@ LEG_INNER_FACE = {
     "desk_160_drawers": 0.39,
     "desk_l": 0.725,
 }
+# Face de fora do gaveteiro da direita (x relativo, sistema do site), das medidas do desk_120.py.
+PEDESTAL_OUTER_FACE = {
+    desk_id: DESK_MODULE["twin_bounds"](shape.width, shape.depth)[1][1]
+    for desk_id, shape in SHAPES.items()
+    if shape.twin_drawers
+}
 # Mesas com o gabinete no chão ao lado, fora da mesa: x da face esquerda dele (1 cm à direita
 # do gaveteiro da direita, que vai até 0,77) e a largura do mais largo (case_panoramic).
-PC_BESIDE = {"desk_160_drawers": 0.78}
+PC_BESIDE_GAP = 0.01
+PC_BESIDE = {desk_id: round(outer + PC_BESIDE_GAP, 6) for desk_id, outer in PEDESTAL_OUTER_FACE.items()}
 PC_BESIDE_WIDTH = 0.28
 
 # Peças sobre a mesa: (modelo, encaixe). A luminária vai no socket_extra (na desk_l, o braço).

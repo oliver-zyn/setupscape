@@ -207,7 +207,7 @@ def floor_report() -> list[str]:
             _x, _y, z = DESK["PC_FLOOR"][desk_id]
             back = DESK["DESK_ORIGIN"][desk_id][2] + z - depth / 2.0  # absoluto (a parede fica em -0,32)
             if desk_id in DESK["PC_BESIDE"]:
-                leg, where, what = x - width / 2.0 - 0.77, "ao lado da", "do gaveteiro"
+                leg, where, what = x - width / 2.0 - DESK["PEDESTAL_OUTER_FACE"][desk_id], "ao lado da", "do gaveteiro"
             else:
                 leg, where, what = DESK["LEG_INNER_FACE"][desk_id] - (x + width / 2.0), "sob", "da perna"
             lines.append(
