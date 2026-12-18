@@ -392,8 +392,8 @@ function descriptionTexts(
 
 /**
  * O convite e o link logo depois, rente a `bottom`. Se os dois não cabem
- * numa linha, o link desce para a de baixo; link que nem sozinho cabe
- * termina em "…".
+ * numa linha, o link desce para a de baixo; o que nem sozinho na linha
+ * cabe termina em "…".
  */
 function footerTexts(
   content: ShareCardContent,
@@ -415,7 +415,10 @@ function footerTexts(
   return {
     top: bottom - (oneLine ? 1 : 2) * lineHeight,
     texts: [
-      line("body", m.linkSize, oneLine ? prefix : prefix.trimEnd(), x, prefixY, { ...options, color: CARD_COLORS.muted }),
+      line("body", m.linkSize, oneLine ? prefix : fitText(prefix, maxWidth, font, measure), x, prefixY, {
+        ...options,
+        color: CARD_COLORS.muted,
+      }),
       line("body", m.linkSize, fitText(content.link, x + maxWidth - linkX, font, measure), linkX, linkY, {
         ...options,
         color: CARD_COLORS.text,

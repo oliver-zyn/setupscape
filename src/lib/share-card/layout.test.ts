@@ -149,6 +149,15 @@ describe.each(FORMATS)("layoutShareCard ($id)", (format) => {
     expect(link.x + width(link)).toBeLessThanOrEqual(format.width);
   });
 
+  it("convite longo demais para a linha termina em \"…\", sem passar da margem", () => {
+    const linkPrefix = `${"Veja tudo ".repeat(30)}em `;
+    const layout = layoutFor(format, { linkPrefix });
+    const prefix = byRole(layout, "body").find((text) => text.color === CARD_COLORS.muted)!;
+    expect(prefix.text.endsWith(ELLIPSIS)).toBe(true);
+    expect(prefix.x + width(prefix)).toBeLessThanOrEqual(format.width);
+    expect(byRole(layout, "body").find((text) => text.color === CARD_COLORS.text)?.text).toBe(LINK);
+  });
+
   it("sem link, sem rodapé", () => {
     const layout = layoutFor(format, { link: null, title: TITLE });
     expect(byRole(layout, "body")).toEqual([]);
