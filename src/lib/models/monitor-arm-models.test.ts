@@ -8,7 +8,7 @@ import {
   MONITOR_ARM_MODEL_IDS,
   MONITOR_VESA,
 } from "./monitor-arm-models";
-import { MONITOR_MODEL_IDS } from "./monitor-models";
+import { MONITOR_MODEL_IDS, MONITOR_MODELS } from "./monitor-models";
 import { findModel } from "./params";
 
 const MODELS_DIR = path.join(process.cwd(), "public", "models");
@@ -128,6 +128,23 @@ describe("MONITOR_ARM: as medidas do braço conferem com os nós do GLB", () => 
       expect(collar).toBeGreaterThanOrEqual(MONITOR_ARM.collarMin);
       expect(collar).toBeLessThanOrEqual(MONITOR_ARM.collarMax);
     }
+  });
+});
+
+describe("MONITOR_MODELS: as medidas de cada monitor conferem com o GLB e o manifesto", () => {
+  it.each(MONITOR_MODEL_IDS)("%s: largura e frente do painel, base do pé (até 1 mm) e a caixa do manifesto", (id) => {
+    const spec = MONITOR_MODELS[id];
+    const gltf = gltfOf(id);
+    const panel = meshBounds(gltf, `${id}_body`);
+    expect(Math.abs((panel.max[0] ?? 0) - (panel.min[0] ?? 0) - spec.width)).toBeLessThan(MM);
+    expect(Math.abs((panel.max[2] ?? 0) - spec.front)).toBeLessThan(MM);
+    const stand = meshBounds(gltf, "part_stand");
+    expect(Math.abs((stand.max[0] ?? 0) - (stand.min[0] ?? 0) - spec.standWidth)).toBeLessThan(MM);
+    expect(Math.abs((stand.max[2] ?? 0) - (stand.min[2] ?? 0) - spec.baseDepth)).toBeLessThan(MM);
+    // A base fica centrada na origem.
+    expect(Math.abs((stand.max[2] ?? 0) + (stand.min[2] ?? 0))).toBeLessThan(MM);
+    const { x, y, z } = findModel(MANIFEST, id)?.dimensions_m ?? { x: 0, y: 0, z: 0 };
+    expect([x, y, z]).toEqual([spec.width, spec.height, spec.depth]);
   });
 });
 

@@ -1,26 +1,26 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`prateleira: lugar na parede, em todas as mesas > 27" e 27" em retrato (a foto de referência): sem lado livre, a prateleira sobe e o painel fica inteiro acima dos monitores 1`] = `
+exports[`prateleira: lugar na parede, em todas as mesas > 27" e 27" em retrato (a foto de referência): o painel cabe; sem lado livre, a prateleira sobe para ele passar por cima dos monitores 1`] = `
+[
+  1.624,
+  1.624,
+  1.52,
+  1.52,
+  1.52,
+]
+`;
+
+exports[`prateleira: lugar na parede, em todas as mesas > dois 27" no braço: o painel cabe; sem lado livre, a prateleira sobe para ele passar por cima dos monitores 1`] = `
 [
   1.624,
   1.624,
   1.624,
-  1.624,
-  1.624,
+  1.45,
+  1.45,
 ]
 `;
 
-exports[`prateleira: lugar na parede, em todas as mesas > dois 27" no braço: sem lado livre, a prateleira sobe e o painel fica inteiro acima dos monitores 1`] = `
-[
-  1.658,
-  1.658,
-  1.658,
-  1.658,
-  1.624,
-]
-`;
-
-exports[`prateleira: lugar na parede, em todas as mesas > dois 32": sem lado livre, a prateleira sobe e o painel fica inteiro acima dos monitores 1`] = `
+exports[`prateleira: lugar na parede, em todas as mesas > dois 32": o painel cabe; sem lado livre, a prateleira sobe para ele passar por cima dos monitores 1`] = `
 [
   1.71254,
   1.71254,
@@ -30,7 +30,7 @@ exports[`prateleira: lugar na parede, em todas as mesas > dois 32": sem lado liv
 ]
 `;
 
-exports[`prateleira: lugar na parede, em todas as mesas > ultrawide curvo no braço: sem lado livre, a prateleira sobe e o painel fica inteiro acima dos monitores 1`] = `
+exports[`prateleira: lugar na parede, em todas as mesas > ultrawide curvo no braço: o painel cabe; sem lado livre, a prateleira sobe para ele passar por cima dos monitores 1`] = `
 [
   1.621,
   1.621,
@@ -40,7 +40,7 @@ exports[`prateleira: lugar na parede, em todas as mesas > ultrawide curvo no bra
 ]
 `;
 
-exports[`prateleira: lugar na parede, em todas as mesas > ultrawide curvo: sem lado livre, a prateleira sobe e o painel fica inteiro acima dos monitores 1`] = `
+exports[`prateleira: lugar na parede, em todas as mesas > ultrawide curvo: o painel cabe; sem lado livre, a prateleira sobe para ele passar por cima dos monitores 1`] = `
 [
   1.621,
   1.621,

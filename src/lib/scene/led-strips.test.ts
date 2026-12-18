@@ -6,7 +6,7 @@ import { cardParts } from "@/lib/share-card/card-parts";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { MONITOR_VESA } from "@/lib/models/monitor-arm-models";
 import { MONITOR_MODELS } from "@/lib/models/monitor-models";
-import { ROOM } from "./anchors";
+import { ROOM, type Vec3 } from "./anchors";
 import { assembleScene, MONITOR_ARM_KEY, type AssembledItem, type AssembledScene } from "./assembly";
 import { DESK_LAYOUTS, DESK_MODEL_IDS, DESK_TOP_Y, mainTopRect, type DeskModelId } from "./desks";
 import {
@@ -140,10 +140,22 @@ describe("fita sob a mesa", () => {
 });
 
 describe("fita atrás do monitor", () => {
+  /** O centro da fita no sistema do monitor (girado com ele): x ao longo da tela, z para onde ela olha. */
+  function inMonitor(strip: AssembledStrip, item: AssembledItem): Vec3 {
+    const [dx, dy, dz]: Vec3 = [
+      strip.position[0] - item.position[0],
+      strip.position[1] - item.position[1],
+      strip.position[2] - item.position[2],
+    ];
+    const [cos, sin] = [Math.cos(item.rotationY), Math.sin(item.rotationY)];
+    return [dx * cos - dz * sin, dy, dx * sin + dz * cos];
+  }
+
   function expectBehind(strip: AssembledStrip, item: AssembledItem) {
-    // Colada na traseira da carcaça (VESA z = -0,030), deitada com a luz para a parede.
-    expect(strip.position[2]).toBeCloseTo(item.position[2] - 0.0305, 9);
+    // Colada na traseira da carcaça (VESA z = -0,030), deitada com a luz para a parede, girada com o monitor.
+    expect(inMonitor(strip, item)[2]).toBeCloseTo(-0.0305, 9);
     expect(strip.rotation[0]).toBeCloseTo(Math.PI / 2, 9);
+    expect(strip.rotation[1]).toBeCloseTo(item.rotationY, 9);
     expect(strip.position[2] - 0.006).toBeGreaterThan(ROOM.backWallZ);
   }
 
@@ -159,9 +171,10 @@ describe("fita atrás do monitor", () => {
       const width = MONITOR_MODELS.monitor_27_flat.width;
       expect(strip.length).toBeCloseTo(0.8 * 0.78 * width, 9);
       const span = stripSpan(strip);
-      // Dentro da parte plana da carcaça (0,78 da largura menos 1 cm de cada lado).
-      expect(span.minX).toBeGreaterThanOrEqual(item.position[0] - (0.78 * width) / 2 + 0.01);
-      expect(span.maxX).toBeLessThanOrEqual(item.position[0] + (0.78 * width) / 2 - 0.01);
+      // Dentro da parte plana da carcaça (0,78 da largura menos 1 cm de cada lado), ao longo da tela.
+      const [along] = inMonitor(strip, item);
+      expect(along - strip.length / 2).toBeGreaterThanOrEqual(-(0.78 * width) / 2 + 0.01);
+      expect(along + strip.length / 2).toBeLessThanOrEqual((0.78 * width) / 2 - 0.01);
       // Acima do pescoço (0,04 sobre o centro do painel).
       expect(span.minY).toBeGreaterThan(item.position[1] + MONITOR_VESA.monitor_27_flat.y + 0.04);
       expect(glow[index]?.position[2]).toBeGreaterThan(ROOM.backWallZ);

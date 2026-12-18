@@ -191,14 +191,13 @@ export function boxSizeOf(categoria: CategoryId): Vec3 {
 }
 
 /**
- * Caixa do monitor sem escala: a largura e a altura do modelo da família
- * (a escala da peça vale sobre a tela nominal dele), para a caixa decidir
- * igual ao modelo; sem modelo da família, a da categoria.
+ * Caixa do monitor sem escala: as medidas do modelo da família (a escala da
+ * peça vale sobre a tela nominal dele), para a caixa decidir igual ao modelo,
+ * também com o segundo monitor girado; sem modelo da família, a da categoria.
  */
 export function monitorBoxSize(modelId: string | null | undefined): Vec3 {
   const model = monitorModelOf(modelId);
-  const [, , depth] = BOX_SIZES.monitor;
-  return model ? [model.width, model.height, depth] : BOX_SIZES.monitor;
+  return model ? [model.width, model.height, model.depth] : BOX_SIZES.monitor;
 }
 
 /**

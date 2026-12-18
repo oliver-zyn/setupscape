@@ -554,7 +554,7 @@ describe("monitores: formato, tamanho, orientação e segundo monitor, pela mont
     return reconcileEntries(start, assembleScene(after, manifest).items, animate);
   }
 
-  it("virar o segundo para retrato por edição: ele troca (sai e entra), o principal só desliza", () => {
+  it("virar o segundo para retrato por edição: ele troca (sai e entra), o principal fica no encaixe", () => {
     const before = sceneWith(at(27), at(24));
     const after = sceneWith(at(27), at(24, "retrato"));
     const next = reconcileScenes(before, after, true);
@@ -565,8 +565,8 @@ describe("monitores: formato, tamanho, orientação e segundo monitor, pela mont
     ]);
     const first = next.entries[0];
     expect(first?.id).toBe("monitor-0@0");
-    const [x] = assembleScene(before, manifest).items[0]?.position ?? [];
-    expect(first?.item.position[0]).not.toBeCloseTo(x ?? 0, 6);
+    // O principal não sai do lugar: o segundo, à direita dele, é que muda.
+    expect(first?.item.position).toEqual(assembleScene(before, manifest).items[0]?.position);
     const entering = next.entries[1]?.item.body;
     expect(entering?.kind === "model" && entering.portrait).toBe(true);
   });
