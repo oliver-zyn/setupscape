@@ -23,7 +23,7 @@ const SLUG = "Ab3dE5gH9k";
 const START = new Date("2026-12-04T12:00:00.000Z");
 /** Desenvolvimento: os nomes de sempre, sem `__Host-`. */
 const DEV_ENV = { NODE_ENV: "development" };
-/** Produção com APP_URL https: os nomes ganham `__Host-` (T76). */
+/** Produção com APP_URL https: os nomes ganham `__Host-`. */
 const HTTPS_PRODUCTION = { NODE_ENV: "production", APP_URL: "https://setupscape.example" };
 
 /** Pote de cookies em memória com a mesma forma de `cookies()` do Next. */
@@ -47,7 +47,7 @@ describe("editCookieName", () => {
     expect(EDIT_COOKIE_PREFIX).toBe("setupscape_edicao_");
   });
 
-  it("em produção com APP_URL https, ganha __Host- (T76)", () => {
+  it("em produção com APP_URL https, ganha __Host-", () => {
     expect(editCookieName(SLUG, HTTPS_PRODUCTION)).toBe(`__Host-setupscape_edicao_${SLUG}`);
     expect(editCookieName(SLUG, { NODE_ENV: "production", APP_URL: "http://localhost:3000" })).toBe(
       `setupscape_edicao_${SLUG}`,
@@ -90,7 +90,7 @@ describe("readEditSecret", () => {
     expect(readEditSecret(jar, SLUG, DEV_ENV)).toBe(secret);
   });
 
-  it("em produção com APP_URL https, lê só o cookie __Host-: o nome sem prefixo não conta (T76)", () => {
+  it("em produção com APP_URL https, lê só o cookie __Host-: o nome sem prefixo não conta", () => {
     const secret = generateEditSecret();
     const plain = memoryJar({ [`setupscape_edicao_${SLUG}`]: secret }).jar;
     const host = memoryJar({ [`__Host-setupscape_edicao_${SLUG}`]: secret }).jar;
@@ -301,7 +301,7 @@ describe("cabeçalho Set-Cookie do segredo (serializador do Next)", () => {
     ]);
   });
 
-  it("produção com APP_URL https: grava __Host- com Secure e Path=/, e apaga com Secure (T76)", async () => {
+  it("produção com APP_URL https: grava __Host- com Secure e Path=/, e apaga com Secure", async () => {
     const segredo = generateEditSecret();
     const cookie = `__Host-setupscape_edicao_${SLUG}`;
     expect(editCookieName(SLUG, HTTPS_PRODUCTION)).toBe(cookie);
@@ -441,7 +441,7 @@ describe("editCookiesToDrop", () => {
     ]);
   });
 
-  describe("em produção com APP_URL https, com __Host- (T76)", () => {
+  describe("em produção com APP_URL https, com __Host-", () => {
     const hostNames = (count: number) => names(count, "__Host-");
 
     it("o limite de 20 conta os cookies com __Host- e os apaga com Secure e Path=/", () => {

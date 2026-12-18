@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * Orçamento de luz da rodada: além da luz principal (a única com sombra), no
+ * Orçamento de luz da cena: além da luz principal (a única com sombra), no
  * máximo 4 luzes dinâmicas (pontuais, retangulares ou spots) na cena
  * inteira. O resto do brilho vem de `emissive_*`, bloom e decalques. Conta
  * cada luz declarada no código do site (JSX do R3F ou `new` do three.js):

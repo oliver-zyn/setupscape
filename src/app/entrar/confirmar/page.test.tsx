@@ -117,7 +117,7 @@ describe("/entrar/confirmar", () => {
   });
 });
 
-describe("/entrar/confirmar com o setup do retorno salvo neste navegador (T57)", () => {
+describe("/entrar/confirmar com o setup do retorno salvo neste navegador", () => {
   /** Chave do pedido de login deste navegador (o cookie que o pedido grava). */
   const BROWSER_KEY = generateToken();
 

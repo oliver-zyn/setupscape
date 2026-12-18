@@ -55,7 +55,7 @@ describe("readLoginBrowserKey e loginBrowserKeyFor", () => {
   });
 });
 
-describe("nome do cookie da chave do pedido (T76)", () => {
+describe("nome do cookie da chave do pedido", () => {
   it("no desenvolvimento, o de sempre; em produção com APP_URL https, com __Host-", () => {
     expect(loginBrowserCookieName(DEV_ENV)).toBe("setupscape_pedido_login");
     expect(loginBrowserCookieName(HTTPS_PRODUCTION)).toBe("__Host-setupscape_pedido_login");

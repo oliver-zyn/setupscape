@@ -410,7 +410,7 @@ describe("createFileLoginTokenRepository: arquivo em disco", () => {
   });
 });
 
-describe("createFileLoginTokenRepository: hash da chave do navegador (T57)", () => {
+describe("createFileLoginTokenRepository: hash da chave do navegador", () => {
   const BROWSER_HASH = hashToken(generateToken());
 
   it("guarda o hash junto do token e devolve no peek e no consume", async () => {

@@ -199,7 +199,7 @@ const INTERIOR_LAYOUTS: StageLayout[] = [
   ...editorLayouts().filter((_, index) => index % 3 === 0),
 ];
 
-/** As poses no limite: zoom para longe e para perto, giro e inclinação extremos, e combinados (o print da 019). */
+/** As poses no limite: zoom para longe e para perto, giro e inclinação extremos, e combinados. */
 function extremes(stage: OrbitStage): FreeOrbit[] {
   const entry = orbitOfView(stage.view);
   const far = zoomOrbit(entry, 10, null, stage);
@@ -258,7 +258,7 @@ describe("o interior nas mesas, com o PC em cada lugar", () => {
     expect(problems).toEqual([]);
   });
 
-  it("no chão, encostado na parede de fundo, o zoom para longe não corta a parede (o branco do print da 019)", () => {
+  it("no chão, encostado na parede de fundo, o zoom para longe não corta a parede", () => {
     const subject = subjectOf({ desk: "desk_120", posicao: "chao", shelf: false });
     const view = interiorCameraView(subject);
     const stage: OrbitStage = { view, ...plainLayout(16 / 9), limits: interiorLimits(subject, view) };

@@ -61,7 +61,7 @@ export type SetupMutationResult<T = PublicSetup> =
 
 export { MAX_SCENE_BYTES };
 
-/** Id do dono vindo do login (formato definido na T14): até 128 caracteres, sem espaços. */
+/** Id do dono vindo do login: até 128 caracteres, sem espaços. */
 export const OwnerIdSchema = z.string().regex(/^\S{1,128}$/u, "dono_id inválido");
 
 export class SetupValidationError extends Error {

@@ -61,7 +61,7 @@ const { createEmptyScene } = await import("@/lib/scene/schema");
 
 const ADAPTERS_KEY = Symbol.for("setupscape.adapters");
 const EDIT_PREFIX = "setupscape_edicao_";
-/** Em produção com APP_URL https, o cookie de edição ganha `__Host-` (T76). */
+/** Em produção com APP_URL https, o cookie de edição ganha `__Host-`. */
 const HOST_EDIT_PREFIX = `__Host-${EDIT_PREFIX}`;
 const SAME_ORIGIN_POST = {
   host: "localhost:3000",
@@ -223,7 +223,7 @@ describe("saveSetupAction sem sessão", () => {
     expect(editCookies().map(([name]) => name)).toEqual([...old, `${EDIT_PREFIX}${slug}`]);
   });
 
-  it("em produção com APP_URL https: cookie __Host-, e o limite de 20 apaga com Secure e Path=/ (T76)", async () => {
+  it("em produção com APP_URL https: cookie __Host-, e o limite de 20 apaga com Secure e Path=/", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("APP_URL", "https://setupscape.example");
     const old = Array.from(
@@ -454,7 +454,7 @@ describe("claimSetupAction", () => {
       "Sec-Fetch-Site cross-site",
       { host: "localhost:3000", origin: "http://localhost:3000", "sec-fetch-site": "cross-site" },
     ],
-  ])("pedido de fora do site (%s): refused, sem mexer no cookie nem no setup (T57)", async (_, headers) => {
+  ])("pedido de fora do site (%s): refused, sem mexer no cookie nem no setup", async (_, headers) => {
     const { slug, cookie } = await saveAnonymously();
     const secret = jar.get(cookie)?.value;
     const userId = await signIn();
@@ -469,7 +469,7 @@ describe("claimSetupAction", () => {
     expect((await getSetupRepository().listByOwner(userId)).total).toBe(0);
   });
 
-  it("em produção com APP_URL https: lê o cookie __Host- e o apaga com Secure e Path=/ (T76)", async () => {
+  it("em produção com APP_URL https: lê o cookie __Host- e o apaga com Secure e Path=/", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("APP_URL", "https://setupscape.example");
     const slug = await saveAndGetSlug();

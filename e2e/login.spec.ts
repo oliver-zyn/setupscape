@@ -241,7 +241,7 @@ test.describe("login pelo diálogo do cabeçalho", () => {
   });
 });
 
-test.describe("guardar na conta o setup salvo sem conta (T57)", () => {
+test.describe("guardar na conta o setup salvo sem conta", () => {
   test("salva sem conta, entra a partir do setup e guarda com um clique", async ({ page, browser }, testInfo) => {
     test.setTimeout(150_000);
     const slug = await saveWithoutAccount(page, "Vitrine001");

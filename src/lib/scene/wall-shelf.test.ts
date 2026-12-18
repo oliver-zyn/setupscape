@@ -251,7 +251,7 @@ describe("prateleira: lugar na parede, em todas as mesas", () => {
   });
 });
 
-describe("prateleira: encaixes para os objetos (T86)", () => {
+describe("prateleira: encaixes para os objetos", () => {
   it("os encaixes acompanham a escala x da tábua; y e z não escalam", () => {
     const shelf = { position: [0.1, 1.5, ROOM.backWallZ] as const, width: 0.6 };
     const sockets = wallShelfSockets(shelf);

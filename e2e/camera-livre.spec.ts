@@ -387,7 +387,7 @@ test.describe("a câmera livre por dentro do PC", () => {
       for (let press = 0; press < count; press += 1) await page.keyboard.press(key);
       poses.push(await settledPose(page));
     };
-    // Para longe e para trás, para baixo (o print da 019), depois para perto e para o outro lado.
+    // Para longe e para trás, para baixo, depois para perto e para o outro lado.
     await presses("-", 20);
     await presses("ArrowRight", 20);
     await presses("ArrowDown", 20);

@@ -721,7 +721,7 @@ describe("lista de peças", () => {
   });
 });
 
-describe("papel de parede nas telas (T88)", () => {
+describe("papel de parede nas telas", () => {
   const dressed = (name: MonitorName, orientacao: MonitorOrientation, papel_de_parede: "floresta" | "galaxia", suporte?: "braco"): SceneItem => ({
     slot: "monitor",
     ...MONITORS[name],

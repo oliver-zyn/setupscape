@@ -3,7 +3,7 @@ import type { LightingMode } from "./lighting";
 import type { QualitySettings } from "./quality";
 
 /**
- * As estrelas do projetor (T89), geradas em código: algumas centenas de
+ * As estrelas do projetor, geradas em código: algumas centenas de
  * pontos no alto da parede de fundo e da parede da esquerda (o quarto não
  * tem teto visível), sempre os mesmos (semente fixa). Só à noite, só na
  * qualidade Alta e só com um projetor desenhado. Não são luzes: um único

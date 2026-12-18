@@ -703,7 +703,7 @@ describe("chamadas vindas de JS sem tipos", () => {
   });
 });
 
-describe("suporte do monitor (T82)", () => {
+describe("suporte do monitor", () => {
   const twoMonitors = () => sceneWith([plano(27), plano(24, "retrato")]);
 
   it("braço grava o suporte em todos os monitores; pé tira o campo e a cena volta a ser a antiga", () => {
@@ -864,7 +864,7 @@ describe("fitas de LED", () => {
   });
 });
 
-describe("papel de parede do monitor (T88)", () => {
+describe("papel de parede do monitor", () => {
   const twoMonitors = () => sceneWith([plano(27), plano(24, "retrato")]);
 
   it("cada monitor guarda o seu; \"Padrão\" (null) tira o campo e a cena volta a ser a antiga", () => {
