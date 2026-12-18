@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { itemBoxes } from "@/components/scene/markers";
 import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
+import { EXTRA_TYPES } from "@/lib/pieces/options";
 import { axisSolid, monitorSolids, solidsCross, type Solid } from "@/test/monitor-solids";
 import { micPartBoxes } from "./accessory-spots";
 import { assembleScene, MONITOR_ARM_KEY, pcDeskFit, SECOND_MONITOR_TURN, type AssembledItem } from "./assembly";
@@ -174,4 +175,41 @@ describe("o segundo monitor à esquerda: as peças em volta", () => {
       expect(drawnLeft).toBeGreaterThan(0);
     },
   );
+});
+
+describe("o 1º extra da mesa com o segundo monitor à esquerda", () => {
+  // À direita, o lugar da frente fica perto do mouse (o mouse fica à direita do teclado, como sempre).
+  it.each(DESK_MODEL_IDS)("%s: cada tipo de extra, como o 1º da mesa, não cruza o teclado nem o mouse", (desk) => {
+    const problems: string[] = [];
+    let front = 0;
+    // O microfone tem lugar próprio (a borda da mesa), conferido nas partes do braço dele acima.
+    for (const tipo of EXTRA_TYPES.filter((type) => type !== "microfone")) {
+      for (const pair of PAIRS) {
+        for (const suporte of [undefined, "braco"] as const) {
+          const stand = suporte ? { suporte } : {};
+          const scene: Scene = {
+            ...createEmptyScene(),
+            mesa: { modelo: desk, cor: "#f1f1f1" },
+            itens: [
+              { ...pair[0], ...stand },
+              { ...pair[1], ...stand, lado: "esquerda" },
+              { slot: "teclado", formato: "full" },
+              { slot: "mouse" },
+              extra(tipo),
+            ],
+          };
+          const { items } = assembleScene(scene, MANIFEST);
+          const lead = items.find((item) => item.slot === "extra");
+          if (!lead) continue;
+          if (lead.position[2] > 0) front += 1;
+          const peripherals = items.filter((item) => item.slot === "teclado" || item.slot === "mouse");
+          const crossed = crossings([lead, ...peripherals]).filter((problem) => problem.startsWith(lead.key));
+          const label = `${tipo}, ${pair.map((item) => `${item.formato} ${item.tamanho}" ${item.orientacao}`).join(" + ")}, ${suporte ?? "pé"}`;
+          problems.push(...crossed.map((problem) => `${label}: ${problem}`));
+        }
+      }
+    }
+    expect(problems.slice(0, 10)).toEqual([]);
+    if (desk !== "desk_160") expect(front).toBeGreaterThan(0);
+  });
 });
