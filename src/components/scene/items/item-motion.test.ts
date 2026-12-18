@@ -599,6 +599,24 @@ describe("monitores: formato, tamanho, orientação e segundo monitor, pela mont
     expect(next.entries[0]?.id).toBe("monitor-0@0");
   });
 
+  it("trocar o lado do segundo por edição: ele troca (sai de um lado e entra no outro, sem atravessar o principal), o principal fica", () => {
+    const left = { ...at(24), lado: "esquerda" } as SceneItem;
+    for (const [before, after] of [
+      [sceneWith(at(27), at(24)), sceneWith(at(27), left)],
+      [sceneWith(at(27), left), sceneWith(at(27), at(24))],
+    ] as const) {
+      const next = reconcileScenes(before, after, true);
+      expect(motions(next)).toEqual([
+        ["monitor-0", null],
+        ["monitor-1", "swap_in"],
+        ["monitor-1", "exit"],
+      ]);
+      expect(next.entries[0]?.item.position).toEqual(assembleScene(before, manifest).items[0]?.position);
+      const [entering, leaving] = [next.entries[1]?.item, next.entries[2]?.item];
+      expect(Math.sign(entering?.rotationY ?? 0)).toBe(-Math.sign(leaving?.rotationY ?? 0));
+    }
+  });
+
   it("adicionar o segundo por edição: ele entra, e o principal fica com a mesma chave", () => {
     const next = reconcileScenes(sceneWith(at(27)), sceneWith(at(27), at(27)), true);
     expect(motions(next)).toEqual([

@@ -96,12 +96,16 @@ function entryOf(item: AssembledItem, revision: number, motion: ItemMotionKind |
 
 /**
  * O mesmo corpo no mesmo lugar: mesmo modelo, medida e partes (a cor muda
- * sem animação) e mesma altura. Mudar só de X ou Z desliza.
+ * sem animação), mesma altura e girado para o mesmo lado. Mudar só de X ou Z
+ * desliza. Girar para o outro lado (o segundo monitor que troca de lado do
+ * principal, o microfone que vai para a outra borda) é trocar de lugar: sai
+ * de um lado e entra no outro, sem atravessar o que está no meio.
  */
 export function sameBodyInPlace(before: AssembledItem, after: AssembledItem): boolean {
   return (
     bodySignature(before.body) === bodySignature(after.body) &&
     before.mirrorX === after.mirrorX &&
+    Math.sign(before.rotationY) * Math.sign(after.rotationY) >= 0 &&
     Math.abs(before.position[1] - after.position[1]) <= RELOCATION_HEIGHT
   );
 }
