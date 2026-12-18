@@ -38,6 +38,7 @@ import {
   type ExtraBlocker,
   type WallRect,
 } from "./extra-layout";
+import { footprintEnters } from "./assembly-monitors";
 import { footprint } from "./assembly-peripherals";
 import { webcamShiftBesideBar } from "./light-bar";
 import { itemBox, placedBox, type SubjectBox } from "./framing-subject";
@@ -57,6 +58,7 @@ import {
 export const DESK_EXTRA_GAP = EXTRA_GAP;
 /** O monitor 1 (`assembly-monitors.ts`): a webcam e a barra de luz vão no topo dele. */
 export const MAIN_MONITOR_KEY = "monitor-0";
+const SECOND_MONITOR_KEY = "monitor-1";
 /** Folga até a parede da esquerda (a da janela), para a planta e os pôsteres. */
 const SIDE_WALL_GAP = 0.05;
 /** O decalque mais longe que isso da parede de fundo não está nela. */
@@ -244,27 +246,63 @@ function placedBoxes(item: AssembledItem, entry: ExtraEntry): SubjectBox[] {
   return [entry.carried ? placedBox(item, entryLocalBox(entry)) : itemBox(item)];
 }
 
-/** O 1º extra de cima da mesa (`topo`) e onde ele fica. */
+/** O 1º extra de cima da mesa (`topo`), onde ele fica e de que lado do posto. */
 export interface LeadExtra {
   item: AssembledItem;
   entry: ExtraEntry;
+  side: DeskSide;
 }
 
 /**
- * O 1º extra de cima da mesa, no lugar de sempre (`firstDeskAnchor`): a
- * montagem o põe antes do gabinete, que não o cobre. `monitorLeft` é onde
- * acaba o espaço à esquerda: a borda do(s) monitor(es) ou, com as caixas de
- * som, a da caixa da esquerda. `null` sem extra de cima na mesa.
+ * Onde o 1º extra de cima da mesa procura o lugar de sempre: o lado do tampo
+ * (`side`) e onde acaba o espaço desse lado (`edge`): a borda do conjunto de
+ * monitores ou, com as caixas de som, a da caixa desse lado; `null` sem
+ * monitor.
+ */
+export interface LeadRoom {
+  side: DeskSide;
+  edge: number | null;
+}
+
+/**
+ * O lado oposto ao segundo monitor: à esquerda, como sempre; à direita só com
+ * o segundo desenhado à esquerda (`secondLeft`) e o simétrico do lugar de
+ * sempre no tampo principal (na `desk_l`, ele fica no braço da mesa, que só
+ * existe à esquerda). `span`: as bordas do conjunto; `null` sem monitor.
+ */
+export function leadRoom(
+  span: { left: number; right: number } | null,
+  secondLeft: boolean,
+  anchors: DeskAnchors,
+): LeadRoom {
+  const { extras, extraFront, top } = anchors;
+  const mirrors = secondLeft && [extras.desk, extraFront].every((anchor) => onTop(mirrored(anchor, top), top));
+  const side: DeskSide = mirrors ? "direita" : "esquerda";
+  return { side, edge: span === null ? null : side === "esquerda" ? span.left : span.right };
+}
+
+/** O espaço do 1º extra até fora da caixa de som do lado dele (`pair`: as bordas de fora do par). */
+export function beyondSpeaker({ side, edge }: LeadRoom, pair: { left: number; right: number }): LeadRoom {
+  if (side === "esquerda") return { side, edge: Math.min(pair.left, edge ?? pair.left) };
+  return { side, edge: Math.max(pair.right, edge ?? pair.right) };
+}
+
+/**
+ * O 1º extra de cima da mesa, no lugar de sempre (`firstDeskAnchor`) do lado
+ * do `room`: a montagem o põe antes do gabinete, que não o cobre.
+ * `monitors`: os monitores desenhados. `null` sem extra de cima na mesa, ou
+ * sem o lugar de sempre livre: ele entra depois, como os outros.
  */
 export function leadingDeskExtra(
   entries: readonly ExtraEntry[],
-  monitorLeft: number | null,
+  room: LeadRoom,
+  monitors: readonly AssembledItem[],
   anchors: DeskAnchors,
 ): LeadExtra | null {
   const entry = entries.find((candidate) => candidate.superficie === "mesa" && candidate.mount === "topo");
   if (!entry) return null;
-  const anchor = firstDeskAnchor(packSize(entry)[0], monitorLeft, anchors);
-  return { item: placed(keyOf(entry), "extra", anchor, entry.body), entry };
+  const anchor = firstDeskAnchor(packSize(entry), room, monitors, anchors);
+  return anchor ? { item: placed(keyOf(entry), "extra", anchor, entry.body), entry, side: room.side } : null;
 }
 
 /** O contorno do 1º extra no tampo (com o headset pendurado, o do conjunto): o gabinete não o cobre. */
@@ -275,34 +313,66 @@ export function leadArea({ item, entry }: LeadExtra): TopRect {
 }
 
 /**
- * Onde acaba a caixa de som da esquerda, se o 1º par da mesa cabe ao lado dos
+ * As bordas de fora das caixas de som, se o 1º par da mesa cabe ao lado dos
  * monitores (`monitorSet`) sem cruzar o que já está no tampo (`fixed`: o
  * gabinete como a cena o poria). `null` sem par ou sem lugar para ele.
  */
-export function speakerPairLeft(
+export function speakerPairEdges(
   entries: readonly ExtraEntry[],
   monitorSet: readonly AssembledItem[],
   fixed: readonly AssembledItem[],
   desk: DeskModelId,
   anchors: DeskAnchors,
-): number | null {
+): { left: number; right: number } | null {
   const entry = entries.find((candidate) => candidate.superficie === "mesa" && candidate.mount === "par");
   if (!entry) return null;
   const set = monitorSetBoxes(monitorSet, anchors.monitor);
   const obstacles = [...monitorSet, ...fixed].filter((item) => item.slot !== "tapete").map(itemBox);
   const pair = speakerPairSpots(entry.body, set, accessorySpace(desk, anchors), obstacles);
-  return pair ? pair.left[0] - sizeOf(entry.body)[0] / 2 : null;
+  if (!pair) return null;
+  const half = sizeOf(entry.body)[0] / 2;
+  return { left: pair.left[0] - half, right: pair.right[0] + half };
 }
 
 /**
- * No `socket_extra` se o extra (largura já escalada) couber à esquerda do(s)
- * monitor(es), com `DESK_EXTRA_GAP` de folga; senão na frente à esquerda (na
- * `desk_l`, os dois são o mesmo lugar, no braço, à frente dos monitores).
+ * À esquerda, no `socket_extra` se o extra (medidas já escaladas) couber antes
+ * da borda do `room`, com `DESK_EXTRA_GAP` de folga; senão na frente à
+ * esquerda (na `desk_l`, os dois são o mesmo lugar, no braço, à frente dos
+ * monitores), se ali o segundo monitor (entre os `monitors`) não entra no
+ * contorno dele: à esquerda, girado para a cadeira, o segundo traz a borda de
+ * fora para a frente. À direita, o mesmo nos simétricos dos dois em relação
+ * ao meio do tampo principal (como o gabinete). `null` se nenhum dos dois
+ * serve.
  */
-function firstDeskAnchor(width: number, monitorLeft: number | null, { extras, extraFront }: DeskAnchors): SlotAnchor {
-  const right = extras.desk.position[0] + width / 2;
-  const fits = monitorLeft === null || right + DESK_EXTRA_GAP <= monitorLeft;
-  return fits ? extras.desk : extraFront;
+function firstDeskAnchor(
+  size: Vec3,
+  { side, edge }: LeadRoom,
+  monitors: readonly AssembledItem[],
+  { extras, extraFront, top }: DeskAnchors,
+): SlotAnchor | null {
+  const [back, front] =
+    side === "esquerda" ? [extras.desk, extraFront] : [mirrored(extras.desk, top), mirrored(extraFront, top)];
+  const [width, , depth] = size;
+  const backX = back.position[0];
+  const clear =
+    edge === null ||
+    (side === "esquerda" ? backX + width / 2 + DESK_EXTRA_GAP <= edge : edge + DESK_EXTRA_GAP <= backX - width / 2);
+  if (clear) return back;
+  const [x, , z] = front.position;
+  const spot: TopRect = { minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 };
+  const second = monitors.find((item) => item.key === SECOND_MONITOR_KEY);
+  return second && footprintEnters(second, spot) ? null : front;
+}
+
+/** O simétrico do encaixe em relação ao meio do tampo principal. */
+function mirrored(anchor: SlotAnchor, top: TopRect): SlotAnchor {
+  const [x, y, z] = anchor.position;
+  return { ...anchor, position: [toNanometer(top.minX + top.maxX - x), y, z] };
+}
+
+/** A origem do encaixe fica no tampo principal. */
+function onTop({ position: [x, , z] }: SlotAnchor, top: TopRect): boolean {
+  return x >= top.minX && x <= top.maxX && z >= top.minZ && z <= top.maxZ;
 }
 
 /** O que a mesa oferece aos acessórios: os tampos, o centro do posto e a fileira dos monitores. */
@@ -349,9 +419,9 @@ export interface FirstExtras {
  *
  * - mesa: primeiro os lugares próprios (`placeDeskMounts`: as caixas de som
  *   e o microfone, depois do 1º de cima, que já foi posto); depois o 1º de
- *   cima no lugar de sempre (`lead`) e os outros à direita, esquerda,
- *   direita…, até três de cada lado, lado a lado na faixa de trás (à
- *   esquerda, também na fileira da frente), sem cruzar nada no tampo. A
+ *   cima no lugar de sempre (`lead`) e os outros alternando os lados, a
+ *   começar pelo outro, até três de cada lado, lado a lado na faixa de trás
+ *   (à esquerda, também na fileira da frente), sem cruzar nada no tampo. A
  *   webcam vai no monitor depois (`placeMonitorExtras`);
  * - chão: o 1º no lugar de sempre (à direita da mesa), o 2º do outro lado;
  * - parede: o 1º pôster no lugar de sempre (o que pende de um prego vem
@@ -385,8 +455,8 @@ export function placeFirstExtras(
       if (entry.mount !== "topo") continue;
       if (lead?.entry === entry) {
         result.desk.push(lead.item);
-        sides.esquerda += 1;
-        outcome(entry, "mesa_esquerda_1", null);
+        sides[lead.side] += 1;
+        outcome(entry, `mesa_${lead.side}_1`, null);
         continue;
       }
       const spot = nextDeskSpot(packSize(entry), sides, space, obstacles);
@@ -519,8 +589,8 @@ export function placeMonitorExtras(
 }
 
 /**
- * O lado com menos extras (no empate, a esquerda: o 1º já está nela, então
- * a ordem fica direita, esquerda, direita…); cheio ou sem lugar, o outro.
+ * O lado com menos extras (no empate, a esquerda: com o 1º nela, a ordem
+ * fica direita, esquerda, direita…); cheio ou sem lugar, o outro.
  */
 function nextDeskSpot(
   size: Vec3,
@@ -784,7 +854,8 @@ export interface ExtrasState {
   late: LateExtras;
   items: readonly AssembledItem[];
   surroundings: LateSurroundings;
-  monitorLeft: number | null;
+  /** Onde o 1º extra de cima da mesa procura lugar, sem contar as caixas de som. */
+  leadRoom: LeadRoom;
   desk: DeskModelId;
   anchors: DeskAnchors;
   extraCount: number;
@@ -816,7 +887,8 @@ function probe(surface: SceneSurface, count: number, state: ExtrasState): SlotAn
   if (count >= SURFACE_CAPACITY[surface]) return null;
   switch (surface) {
     case "mesa": {
-      if (count === 0) return firstDeskAnchor(NOMINAL_DESK[0], state.monitorLeft, anchors);
+      const lead = count === 0 ? firstDeskAnchor(NOMINAL_DESK, state.leadRoom, state.items, anchors) : null;
+      if (lead) return lead;
       const obstacles = [...state.items.filter((item) => item.slot !== "tapete"), ...first.desk].map(itemBox);
       const spot = nextDeskSpot(NOMINAL_DESK, first.deskSides, deskSpace(state.desk, anchors), obstacles);
       return "position" in spot ? { position: spot.position, rotationY: 0, surface: ANCHOR_SURFACES.mesa } : null;

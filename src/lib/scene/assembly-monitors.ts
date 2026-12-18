@@ -16,6 +16,7 @@ import { DESK_ANCHORS, ROOM, type DeskAnchors, type SlotAnchor, type Vec3 } from
 import {
   boxSizeOf,
   inPortrait,
+  localBoxOf,
   MONITOR_PANEL,
   monitorBoxSize,
   pieceBody,
@@ -371,6 +372,28 @@ function entersArea(points: readonly TopPoint[], area: TopRect): boolean {
     const reach = Math.hypot(...axis) * EPSILON;
     return Math.max(...own) > Math.min(...other) + reach && Math.max(...other) > Math.min(...own) + reach;
   });
+}
+
+/**
+ * A caixa da peça vista de cima, girada com ela, entra no retângulo `area`
+ * (encostar não conta). No segundo monitor girado, é mais justa que a caixa
+ * alinhada aos eixos, que cobre o ar à frente da borda de dentro.
+ */
+export function footprintEnters({ body, position, rotationY, mirrorX }: AssembledItem, area: TopRect): boolean {
+  const { center, size } = localBoxOf(body);
+  const x = mirrorX ? -center[0] : center[0];
+  const [halfX, halfZ] = [size[0] / 2, size[2] / 2];
+  const corners: TopPoint[] = [
+    [x - halfX, center[2] - halfZ],
+    [x + halfX, center[2] - halfZ],
+    [x + halfX, center[2] + halfZ],
+    [x - halfX, center[2] + halfZ],
+  ];
+  const placedCorners = corners.map((corner): TopPoint => {
+    const [cornerX, cornerZ] = turned(corner, rotationY);
+    return [position[0] + cornerX, position[2] + cornerZ];
+  });
+  return entersArea(placedCorners, area);
 }
 
 /** Onde o principal ficaria sozinho: no encaixe, puxado para dentro do tampo. */

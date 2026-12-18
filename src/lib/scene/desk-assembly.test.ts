@@ -81,9 +81,14 @@ const PLANT = option("planta", { slot: "extra", tipo: "planta" });
 const POSTER = option("poster", { slot: "extra", tipo: "poster" });
 
 const pcItem: SceneItem = { slot: "pc", tamanho: "medio", placa_de_video: { ventoinhas: 3 } };
-/** Um monitor em paisagem, ou dois iguais lado a lado. */
-const monitorItem = (size: MonitorSize, quantidade: 1 | 2): SceneItem[] =>
-  Array.from({ length: quantidade }, () => ({ slot: "monitor", ...MONITORS[size], orientacao: "paisagem" }));
+/** Um monitor em paisagem, ou dois iguais lado a lado (o segundo à direita, sem o campo, ou à esquerda). */
+const monitorItem = (size: MonitorSize, quantidade: 1 | 2, lado: "direita" | "esquerda" = "direita"): SceneItem[] =>
+  Array.from({ length: quantidade }, (_, index) => ({
+    slot: "monitor",
+    ...MONITORS[size],
+    orientacao: "paisagem",
+    ...(index === 1 && lado === "esquerda" ? { lado } : {}),
+  }));
 
 function sceneOn(desk: string, itens: SceneItem[]): Scene {
   const empty = createEmptyScene();
@@ -255,16 +260,18 @@ function chairProblems(id: DeskModelId, chair: AssembledItem): string[] {
   return problems;
 }
 
-/** Cada combinação: monitores (nenhum, um ou dois de cada tamanho) × gabinete × teclado × tapete × extras. */
+/**
+ * Cada combinação: monitores (nenhum, um ou dois de cada tamanho, com o
+ * segundo à direita ou à esquerda) × gabinete × teclado × tapete × extras.
+ */
 function combinations(): { label: string; itens: SceneItem[] }[] {
   const monitorSets: { label: string; itens: SceneItem[] }[] = [
     { label: "sem monitor", itens: [] },
-    ...MONITOR_SIZES.flatMap((size) =>
-      ([1, 2] as const).map((quantidade) => ({
-        label: `${quantidade}× ${size}`,
-        itens: monitorItem(size, quantidade),
-      })),
-    ),
+    ...MONITOR_SIZES.flatMap((size) => [
+      { label: `1× ${size}`, itens: monitorItem(size, 1) },
+      { label: `2× ${size}`, itens: monitorItem(size, 2) },
+      { label: `2× ${size}, o segundo à esquerda`, itens: monitorItem(size, 2, "esquerda") },
+    ]),
   ];
   const extraSets = [
     { label: "luminária, planta e pôster", itens: [LAMP, PLANT, POSTER].map((item) => item.item), chair: CHAIRS[0] },
@@ -294,9 +301,16 @@ function combinations(): { label: string; itens: SceneItem[] }[] {
 
 const COMBINATIONS = combinations();
 
+/** O segundo monitor está desenhado à esquerda do principal. */
+function secondDrawnLeft(monitors: readonly AssembledItem[]): boolean {
+  const main = monitors.find((item) => item.key === "monitor-0");
+  const second = monitors.find((item) => item.key === "monitor-1");
+  return main !== undefined && second !== undefined && second.position[0] < main.position[0];
+}
+
 describe("assembleScene em cada mesa: todas as combinações", () => {
-  it("cobre 9 conjuntos de monitores × gabinete × 5 teclados × 5 tapetes × 2 conjuntos de extras", () => {
-    expect(COMBINATIONS).toHaveLength(9 * 2 * 5 * 5 * 2);
+  it("cobre 13 conjuntos de monitores × gabinete × 5 teclados × 5 tapetes × 2 conjuntos de extras", () => {
+    expect(COMBINATIONS).toHaveLength(13 * 2 * 5 * 5 * 2);
   });
 
   it.each(DESK_MODEL_IDS)(
@@ -316,7 +330,11 @@ describe("assembleScene em cada mesa: todas as combinações", () => {
       const monitors = assembled.items.filter((item) => item.slot === "monitor");
       const right = Math.max(...monitors.map((item) => footprint(item).maxX));
       const fits = monitors.length === 0 || right + PC_MONITOR_GAP <= pcX - 0.21 / 2 + EPS;
-      const expected = fits ? DESK_ANCHORS[id].pc : DESK_ANCHORS[id].pcFloor;
+      // Com o segundo à esquerda, o 1º extra de cima da mesa (todo conjunto de
+      // extras tem um) fica à direita, no lugar do gabinete, como fica à
+      // esquerda com o segundo à direita; na L, ele fica no braço da mesa.
+      const leadRight = id !== "desk_l" && secondDrawnLeft(monitors);
+      const expected = fits && !leadRight ? DESK_ANCHORS[id].pc : DESK_ANCHORS[id].pcFloor;
       // Na mesa, um desk mat sob o canto do gabinete o sobe a espessura dele (T33).
       const [x, , z] = drawn(assembled, "pc").position;
       expect([x, z], label).toEqual([expected.position[0], expected.position[2]]);
