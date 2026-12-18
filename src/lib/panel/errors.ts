@@ -6,10 +6,7 @@ function sentence(text: string): string {
   return `${trimmed.charAt(0).toUpperCase()}${trimmed.slice(1)}.`;
 }
 
-/**
- * Mensagem para o painel quando uma edição da cena é recusada. Só trata
- * `SceneEditError`; outro erro é falha do código e segue adiante.
- */
+/** Mensagem do painel para uma edição recusada; só trata `SceneEditError` (outro erro é falha do código). */
 export function editErrorMessage(error: unknown): string {
   if (error instanceof SceneEditError) return sentence(error.message);
   throw error;

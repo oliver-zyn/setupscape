@@ -1,11 +1,7 @@
 import type { SlotGroupId, SlotId } from "@/lib/scene/slots";
 import type { AccentZone } from "@/store/accent-zone";
 
-/**
- * Os grupos do editor, na ordem de montagem (a mesa primeiro, porque decide o
- * que cabe): a doca, o cartão de cada um e o "Próximo" seguem esta ordem.
- * Cada um acende a zona da sua luz (`data-accent`).
- */
+/** Na ordem de montagem (a mesa primeiro, porque decide o que cabe): a doca e o "Próximo" seguem esta ordem. */
 export const EDITOR_GROUPS = [
   { id: "mesa", label: "Mesa", zone: "ambiente" },
   { id: "pc", label: "PC", zone: "pc" },

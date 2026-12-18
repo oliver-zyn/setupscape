@@ -5,12 +5,7 @@ const SWATCH_SIZE = 4;
 
 const HEX = /^#[0-9a-f]{6}$/;
 
-/**
- * A amostra de cores do modelo, tirada da própria cena (nada de imagem): a
- * parede, a luz do quarto, a mesa e o destaque (o RGB do PC, as fitas, o
- * painel, a barra de luz ou a cadeira, o primeiro que tiver cor própria),
- * sem repetir, até `SWATCH_SIZE`.
- */
+/** Amostra de cores tirada da própria cena: parede, luz do quarto, mesa e o primeiro destaque com cor, sem repetir. */
 export function presetSwatch(scene: Scene): string[] {
   const pc = scene.itens.find((item) => item.slot === "pc");
   const chair = scene.itens.find((item) => item.slot === "cadeira");

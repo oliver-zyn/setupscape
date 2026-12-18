@@ -7,7 +7,6 @@ import { monitorItems, secondMonitorSide } from "@/lib/scene/monitors";
 import type { Scene } from "@/lib/scene/schema";
 import type { PcDeskPosition, SecondMonitorSide } from "@/lib/scene/slots";
 
-/** Os rótulos da opção "Lado" do segundo monitor. */
 export const SECOND_SIDE_LABELS: Readonly<Record<SecondMonitorSide, string>> = {
   esquerda: "Esquerda",
   direita: "Direita",
@@ -21,7 +20,6 @@ const SIDE_PHRASES: Readonly<Record<SecondMonitorSide, string>> = {
 /** O motivo curto do lado em que o gabinete escolhido na mesa ficaria sem lugar. */
 export const CASE_WOULD_MOVE = "O gabinete ficaria sem lugar";
 
-/** Por que o segundo monitor não vai para um lado. */
 export type SecondSideBlock =
   /** O par não cabe daquele lado. */
   | { kind: "par" }
@@ -33,10 +31,8 @@ function otherSide(lado: SecondMonitorSide): SecondMonitorSide {
 }
 
 /**
- * Por que o segundo monitor não pode ir para `lado`; `null` se pode (ou se já
- * está lá, ou sem o segundo). O par precisa caber daquele lado, e o gabinete
- * que a pessoa pôs num lado do tampo não perde o lugar por causa da troca: o
- * site não mexe no que ela escolheu sem ela pedir.
+ * Por que o segundo monitor não pode ir para `lado`, ou `null`. O par precisa caber, e o gabinete posto num lado
+ * do tampo não perde o lugar: o site não mexe no que a pessoa escolheu sem ela pedir.
  */
 export function secondSideBlock(
   scene: Scene,
@@ -59,11 +55,8 @@ export function secondSideBlockedReason(lado: SecondMonitorSide, block: SecondSi
 }
 
 /**
- * O outro lado, quando o gabinete pedido num lado do tampo não cabe nesta
- * cena e caberia com o segundo monitor lá (o par cabendo também); senão
- * `null`. É o caso em que trocar o lado resolve o que deixou de caber: o
- * encaixe do par não depende do lado (`assembly-monitors.test.ts`), então o
- * segundo que não cabe de um lado também não cabe do outro.
+ * O outro lado, quando o gabinete pedido num lado do tampo só caberia com o segundo monitor lá; senão `null`. O
+ * encaixe do par não depende do lado, então só o gabinete decide.
  */
 export function sideFreeingCase(scene: Scene, manifest: ModelManifest | null): SecondMonitorSide | null {
   const posicao = findItem(scene, "pc")?.posicao;

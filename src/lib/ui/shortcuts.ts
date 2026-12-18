@@ -1,12 +1,6 @@
-/**
- * Os atalhos de tecla única das cascas: quando a tecla é da página e quando
- * é de outro lugar (um campo de texto, um diálogo aberto).
- */
-
 /** Tecla do atalho `\\` (`KeyboardEvent.key`), a mesma do `aria-keyshortcuts`. */
 export const BACKSLASH_SHORTCUT = "\\";
 
-/** O que o atalho lê do evento de teclado e do elemento com o foco. */
 export interface ShortcutEvent {
   key: string;
   ctrlKey: boolean;
@@ -19,7 +13,6 @@ export interface ShortcutEvent {
 
 export interface ShortcutTarget {
   tagName?: string;
-  /** `type` do `<input>`. */
   type?: string;
   isContentEditable?: boolean;
   /** `Element.closest`: se o alvo está dentro de um diálogo. */
@@ -59,19 +52,10 @@ export function isTextEntry(target: EventTarget | ShortcutTarget | null): boolea
   return tag === "INPUT" && !NON_TEXT_INPUTS.has((element.type ?? "text").toLowerCase());
 }
 
-/**
- * Diálogo do site: o `<dialog>` (login) e o popover com `role="dialog"`
- * (salvar). A folha do celular também tem `role="dialog"`, mas não é modal e
- * é escopo dos atalhos (`data-shortcut-scope`, como o cartão do computador):
- * com o foco nela, os atalhos valem.
- */
+/** Diálogos do site; a folha do celular tem `role="dialog"`, mas não é modal e é escopo dos atalhos. */
 export const DIALOG_SELECTOR = 'dialog:not([data-shortcut-scope]), [role="dialog"]:not([data-shortcut-scope])';
 
-/**
- * Um diálogo está com o teclado: o alvo do evento está dentro de um, ou há um
- * `<dialog>` modal aberto na página (o foco pode ter caído no body). A página
- * por trás não reage a atalhos enquanto isso.
- */
+/** O alvo está num diálogo, ou há um `<dialog>` modal aberto (o foco pode ter caído no body). */
 export function isDialogActive(target: EventTarget | ShortcutTarget | null): boolean {
   if (!target) {
     return false;
@@ -83,20 +67,12 @@ export function isDialogActive(target: EventTarget | ShortcutTarget | null): boo
   return Boolean(element.ownerDocument?.querySelector("dialog:modal"));
 }
 
-/**
- * A tecla não é da página: escreve num campo de texto ou vai para um diálogo
- * aberto. É a regra de todos os atalhos de letra única (`\`, `V`, `L`).
- */
+/** A tecla escreve num campo de texto ou vai para um diálogo: a regra de todos os atalhos de letra única. */
 export function keyBelongsElsewhere(target: EventTarget | ShortcutTarget | null): boolean {
   return isTextEntry(target) || isDialogActive(target);
 }
 
-/**
- * O `\` sozinho: no editor, entra e sai do modo de visualização; na página
- * do setup, mostra e esconde o painel. Não vale com Ctrl, Cmd ou Alt
- * (atalhos do navegador e do sistema), em evento já tratado, com o foco num
- * campo de texto, onde a tecla escreve, nem com um diálogo aberto.
- */
+/** O `\` sozinho (painéis ou modo de visualização); não com Ctrl, Cmd ou Alt, campo de texto ou diálogo aberto. */
 export function isBackslashShortcut(event: ShortcutEvent): boolean {
   return (
     event.key === BACKSLASH_SHORTCUT &&

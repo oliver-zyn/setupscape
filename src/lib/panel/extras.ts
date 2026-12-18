@@ -1,7 +1,6 @@
 import type { ExtraBlocker } from "@/lib/scene/extra-layout";
 import { SLOTS, type SceneSurface } from "@/lib/scene/slots";
 
-/** O rótulo de cada superfície em "Onde fica". */
 export const SURFACE_LABELS: Readonly<Record<SceneSurface, string>> = {
   mesa: "Mesa",
   prateleira: "Prateleira",
@@ -57,12 +56,8 @@ export function extraBlockedReason(superficie: SceneSurface, blocker: ExtraBlock
 const NO_PLACE_HINT: ReadonlySet<ExtraBlocker> = new Set(["sem_monitor", "barra_luz", "repetido"]);
 
 /**
- * O aviso de um extra guardado que não aparece na cena: qual e por quê
- * ("Luminária articulada preta" continua no setup, mas não aparece na
- * cena: sem espaço na mesa.). A dica de "Onde fica" só vem quando o extra
- * tem outra superfície para escolher (`canMove`): o que só vai num lugar (a
- * mesa das caixas de som, do microfone e da webcam; a parede do pôster)
- * fica só com o motivo.
+ * Aviso de um extra guardado que não aparece na cena, com o motivo. A dica de "Onde fica" só vem quando o extra
+ * tem outra superfície para escolher (`canMove`).
  */
 export function extraHiddenNotice(
   name: string,

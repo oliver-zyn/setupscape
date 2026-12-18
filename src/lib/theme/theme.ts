@@ -1,8 +1,6 @@
 /**
- * Tema do site (claro ou escuro), independente do dia/noite da cena 3D.
- * Sem escolha salva, o CSS segue o sistema (`prefers-color-scheme`); com
- * escolha, o layout lê o cookie no servidor e põe `data-theme` no `<html>`,
- * então a primeira pintura já sai no tema certo.
+ * Tema do site, independente do dia/noite da cena. Sem escolha salva, o CSS segue o sistema; com escolha, o
+ * layout lê o cookie no servidor e põe `data-theme` no `<html>`, para a primeira pintura já sair certa.
  */
 const THEMES = ["claro", "escuro"] as const;
 export type Theme = (typeof THEMES)[number];
@@ -37,11 +35,7 @@ export function themeAnnouncement(theme: Theme): string {
   return theme === "claro" ? "Tema claro ativado" : "Tema escuro ativado";
 }
 
-/**
- * Linha para `document.cookie`. Sem HttpOnly de propósito: o botão grava no
- * navegador e o servidor lê no próximo carregamento. Secure quando a página
- * está em HTTPS.
- */
+/** Linha para `document.cookie`; sem HttpOnly de propósito: o botão grava no navegador e o servidor lê depois. */
 export function themeCookie(theme: Theme, options: { secure: boolean }): string {
   const parts = [
     `${THEME_COOKIE_NAME}=${theme}`,

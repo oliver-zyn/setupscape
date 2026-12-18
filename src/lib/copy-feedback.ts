@@ -7,10 +7,8 @@ export const COPY_MESSAGE_MS = 4000;
 const INVISIBLE_SUFFIX = " ";
 
 /**
- * Texto da região `role="status"` depois de cada clique. O leitor de tela só
- * anuncia quando o texto muda: o mesmo aviso em dois cliques seguidos ganha
- * um espaço invisível no fim em cliques alternados, para ser anunciado de
- * novo. Sem mensagem, nada.
+ * Texto do `role="status"` a cada clique. O leitor de tela só anuncia quando o texto muda: o mesmo aviso ganha um
+ * espaço invisível no fim em cliques alternados.
  */
 export function copyAnnouncement(message: string, attempt: number): string {
   if (message === "") return "";

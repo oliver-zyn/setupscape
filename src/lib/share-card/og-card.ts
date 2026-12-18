@@ -25,12 +25,8 @@ export type OgCardContent =
   | { kind: "generic" };
 
 /**
- * O que a imagem Open Graph do setup mostra. Nunca lança: se abrir os
- * repositórios (`getDeps`) ou ler o setup falhar, a prévia sai genérica em vez
- * de quebrar; se a imagem da cena faltar, não passar na conferência ou der
- * erro ao ler, a prévia sai sem ela. O título já vem só com caracteres que a
- * fonte da imagem desenha (veja `toOgText`); título que fica vazio (só
- * emoji, por exemplo) vira null. As peças não entram: a lista fica no link.
+ * O que a imagem Open Graph do setup mostra. Nunca lança: se ler o setup falhar, a prévia sai genérica; se a
+ * imagem da cena faltar ou não passar, sai sem ela. Título que fica vazio em `toOgText` vira null.
  */
 export async function loadOgCardContent(
   slug: string,

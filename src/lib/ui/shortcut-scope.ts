@@ -1,8 +1,6 @@
 /**
- * Onde o foco precisa estar para os atalhos de tecla única (`V`, `L` e `\`)
- * agirem (WCAG 2.1.4): no palco da cena, nos painéis (colunas e gaveta) ou no
- * cabeçalho, que guarda os controles de vista e luz e o botão dos painéis.
- * Fora disso (avisos, título, o `body` sem foco), a tecla não faz nada.
+ * Onde o foco precisa estar para os atalhos de tecla única agirem (WCAG 2.1.4): palco, painéis ou cabeçalho.
+ * Fora disso, a tecla não faz nada.
  */
 const SHORTCUT_SCOPE_ATTRIBUTE = "data-shortcut-scope";
 
@@ -12,7 +10,6 @@ export const SHORTCUT_SCOPE_SELECTOR = [
   `[${SHORTCUT_SCOPE_ATTRIBUTE}]`,
 ].join(", ");
 
-/** O que a regra precisa do alvo: só `closest`, como num elemento do DOM. */
 export interface ScopeTarget {
   closest?: (selector: string) => unknown;
 }

@@ -7,11 +7,7 @@ const PRESET_LIGHTS = SCENE_LIGHTS;
 const MAX_NAME_LENGTH = 40;
 const MAX_DESCRIPTION_LENGTH = 120;
 
-/**
- * Um modelo de um clique ("Começar de um modelo"): nome e descrição curta
- * (genéricos, sem marca), a vista ao aplicar e a cena inteira, na versão
- * atual.
- */
+/** Um modelo de um clique: nome e descrição curta (genéricos, sem marca), a vista ao aplicar e a cena inteira. */
 export const PresetSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]{1,40}$/, "id do modelo inválido: use letras minúsculas, números ou -"),
   nome: z.string().trim().min(1).max(MAX_NAME_LENGTH),

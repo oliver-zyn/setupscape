@@ -35,7 +35,6 @@ function parsePresets(files: readonly unknown[]): Preset[] {
   });
 }
 
-/** Os modelos de um clique, validados. */
 export const PRESETS: readonly Preset[] = parsePresets(PRESET_FILES);
 
 /** Os modelos com a amostra de cores, como a lista "Começar de um modelo" os mostra. */

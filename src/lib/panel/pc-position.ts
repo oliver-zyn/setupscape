@@ -35,10 +35,7 @@ const FALLBACK: Readonly<Record<PcPosition, string>> = {
   mesa_esquerda: "na mesa, à esquerda",
 };
 
-/**
- * O aviso de quando a posição escolhida deixou de caber: onde o gabinete está
- * enquanto isso (`shown`, o automático) e que a escolha volta quando couber.
- */
+/** Aviso da posição que deixou de caber: onde o gabinete está enquanto isso e que a escolha volta quando couber. */
 export function pcRefusedNotice(
   posicao: PcDeskPosition,
   blocker: PcBlocker,
@@ -47,7 +44,6 @@ export function pcRefusedNotice(
   return `O gabinete não cabe na mesa, ${SIDE[posicao]}, nesta cena (${BLOCKER[blocker]}) e está ${FALLBACK[shown]} até voltar a caber.`;
 }
 
-/** As opções do grupo "Lado do gaveteiro". */
 export const DRAWER_SIDE_OPTIONS: readonly {
   value: DrawerSide;
   label: string;

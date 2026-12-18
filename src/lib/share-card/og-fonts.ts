@@ -1,4 +1,3 @@
-// Só servidor: lê as fontes do disco com node:fs.
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -9,7 +8,6 @@ import type { MeasureText } from "./text";
 /** Pasta das fontes, a partir da raiz do projeto (o Next roda com ela como diretório atual). */
 const OG_FONTS_DIR = "src/app/fonts";
 
-/** Uma fonte como o `ImageResponse` recebe. */
 interface OgFont {
   name: string;
   data: ArrayBuffer;
@@ -28,9 +26,8 @@ export interface OgFonts {
 const FONTS_KEY = Symbol.for("setupscape.ogFonts");
 
 /**
- * As instâncias estáticas da Archivo (`CARD_TYPE`), lidas uma vez por
- * processo. Cada uma vira uma família própria no `ImageResponse`
- * (`ogFamily`), porque ele não aplica largura nem peso de fonte variável.
+ * As instâncias estáticas da Archivo, lidas uma vez por processo. Cada uma vira uma família no `ImageResponse`,
+ * que não aplica largura nem peso de fonte variável.
  */
 export function loadOgFonts(): Promise<OgFonts> {
   const holder = globalThis as typeof globalThis & { [FONTS_KEY]?: Promise<OgFonts> };

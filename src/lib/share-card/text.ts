@@ -1,7 +1,4 @@
-/**
- * Largura do texto em pixels na fonte dada (formato do `font` do canvas 2D).
- * No navegador é o `measureText` do canvas; nos testes, uma conta simples.
- */
+/** Largura do texto em pixels na fonte dada (o `font` do canvas 2D); nos testes, uma conta simples. */
 export type MeasureText = (text: string, font: string) => number;
 
 export const ELLIPSIS = "…";
@@ -18,9 +15,8 @@ export function fitText(text: string, maxWidth: number, font: string, measure: M
 }
 
 /**
- * Quebra o texto em linhas de até `maxWidth`, nos espaços. Palavra mais larga
- * que a linha é cortada onde couber. Passando de `maxLines`, a última linha
- * termina em "…" (ou sai, se nem as reticências cabem): nunca há linha vazia.
+ * Quebra o texto nos espaços em linhas de até `maxWidth`; palavra mais larga é cortada. Passando de `maxLines`,
+ * a última termina em "…" (ou sai, se nem elas cabem): nunca há linha vazia.
  */
 export function wrapText(
   text: string,
