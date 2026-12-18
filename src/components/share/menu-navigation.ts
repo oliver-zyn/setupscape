@@ -1,9 +1,6 @@
 /**
- * Teclado do menu preso a um botão (o "Baixar card" da página do setup),
- * no padrão de menu da WAI-ARIA: o botão abre com Enter, Espaço ou as
- * setas; dentro do menu, as setas andam em volta, Home e End vão às pontas,
- * uma letra vai ao próximo item que começa com ela, Esc fecha e devolve o
- * foco ao botão e Tab fecha e segue a ordem da página.
+ * Teclado do menu preso a um botão, no padrão de menu da WAI-ARIA: setas em volta, Home e End nas pontas, uma
+ * letra vai ao item que começa com ela, Esc fecha e devolve o foco e Tab fecha e segue.
  */
 
 /** Qual item recebe o foco quando o menu abre pelo teclado. */
@@ -15,10 +12,7 @@ export type MenuKeyResult =
   | { kind: "close"; returnFocus: boolean }
   | { kind: "none" };
 
-/**
- * Tecla no botão do menu fechado. Enter e Espaço ficam com o clique do
- * próprio botão (que abre no primeiro item); as setas abrem já na ponta.
- */
+/** Tecla no botão fechado: Enter e Espaço ficam com o clique (abre no primeiro); as setas abrem já na ponta. */
 export function openingForKey(key: string): MenuOpening | null {
   if (key === "ArrowDown") return "first";
   if (key === "ArrowUp") return "last";
@@ -30,10 +24,7 @@ export function openingIndex(opening: MenuOpening, count: number): number {
   return opening === "first" ? 0 : Math.max(0, count - 1);
 }
 
-/**
- * Tecla com o menu aberto e o foco no item `current`, num menu com os
- * rótulos `labels` (na ordem da tela).
- */
+/** Tecla com o menu aberto e o foco em `current`, com os rótulos na ordem da tela. */
 export function menuKeyResult(
   key: string,
   current: number,
@@ -57,10 +48,7 @@ export function menuKeyResult(
   return index === null ? { kind: "none" } : { kind: "focus", index };
 }
 
-/**
- * Uma letra ou algarismo: o próximo item, depois do atual e dando a volta,
- * cujo rótulo começa com ele (sem diferenciar maiúsculas nem acentos).
- */
+/** Letra ou algarismo: o próximo item cujo rótulo começa com ele, dando a volta (sem maiúsculas nem acentos). */
 function typeAheadIndex(key: string, current: number, labels: readonly string[]): number | null {
   if (!/^[\p{L}\p{N}]$/u.test(key)) return null;
   const wanted = fold(key);

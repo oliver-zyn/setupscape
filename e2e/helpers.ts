@@ -20,17 +20,12 @@ export function sceneCanvas(page: Page): Locator {
  * Controles HTML da cena por cima do canvas: no editor, só os marcadores; no
  * /s, nenhum (vista, luz e qualidade ficam no cabeçalho e no painel).
  */
-export function sceneControls(page: Page): Locator[] {
+function sceneControls(page: Page): Locator[] {
   const region = sceneRegion(page);
   return [region.getByRole("button"), region.getByRole("group")];
 }
 
-/**
- * Tudo o que fica por cima do canvas, mascarado nas capturas: os controles
- * da cena, a interface do editor (cabeçalho, cartão do grupo, doca, barra da
- * câmera, aviso de desfazer, "Editar"), a do /s (o painel e a alça da
- * gaveta) e o botão do Next em desenvolvimento, preso ao canto da janela.
- */
+/** Tudo o que fica por cima do canvas (a interface do editor e a do /s, o botão do Next), mascarado nas capturas. */
 export function sceneOverlays(page: Page): Locator[] {
   return [
     ...sceneControls(page),
@@ -46,14 +41,13 @@ export function sceneOverlays(page: Page): Locator[] {
   ];
 }
 
-/** O rótulo do botão e da alça que abrem as peças do /s: "Peças do setup" e a contagem. */
-export const SETUP_PARTS_NAME = /^Peças do setup \d+$/;
+const SETUP_PARTS_NAME = /^Peças do setup \d+$/;
 
 /**
  * O que abre as peças do /s na tela atual: no computador, o botão do
  * cabeçalho; no celular, a alça da gaveta (o outro fica fora da página).
  */
-export function drawerHandle(page: Page): Locator {
+function drawerHandle(page: Page): Locator {
   return page.getByRole("button", { name: SETUP_PARTS_NAME });
 }
 
@@ -87,29 +81,14 @@ export function presetGallery(page: Page): Locator {
 }
 
 /**
- * Abre o editor (`/` ou outro caminho dele) num navegador sem setup em
- * edição: a galeria de setups prontos abre sozinha e é fechada no "Fechar",
- * como uma pessoa que quer montar do zero. A cena fica vazia e nenhum grupo
- * aberto. Para voltar a um setup em edição, use `page.goto` ou `page.reload`
- * (a galeria não abre).
+ * Abre o editor (`/` ou outro caminho dele) sem setup em edição e fecha a galeria que abre sozinha: cena vazia e
+ * nenhum grupo aberto. Para voltar a um setup em edição, use `page.goto` ou `page.reload` (a galeria não abre).
  */
 export async function gotoEditor(page: Page, path = "/"): Promise<void> {
   await page.goto(path);
   const gallery = presetGallery(page);
   await expect(gallery).toBeVisible({ timeout: 30_000 });
   await gallery.getByRole("button", { name: "Fechar", exact: true }).click();
-  await expect(gallery).toBeHidden();
-}
-
-/**
- * Abre a galeria pelo "Setups prontos" do cabeçalho (no celular, só o
- * ícone, com o mesmo nome) e escolhe um setup pelo nome do cartão.
- */
-export async function applyPreset(page: Page, name: string): Promise<void> {
-  const gallery = presetGallery(page);
-  if (!(await gallery.isVisible())) await page.getByRole("button", { name: "Setups prontos", exact: true }).click();
-  await expect(gallery).toBeVisible();
-  await gallery.getByRole("button", { name: new RegExp(`^${escapeRegExp(name)}\\b`) }).click();
   await expect(gallery).toBeHidden();
 }
 
@@ -126,11 +105,7 @@ export function dockButton(page: Page, group: GroupLabel): Locator {
   return groupDock(page).getByRole("button", { name: group, exact: true });
 }
 
-/**
- * O cartão do grupo aberto: no computador, flutuando no canto de cima, à
- * esquerda; no celular, a folha que sobe até a metade. O título (nível 2) é
- * o nome do grupo.
- */
+/** O cartão do grupo aberto (flutuando no computador, folha no celular); o título (nível 2) é o nome do grupo. */
 export function groupCard(page: Page): Locator {
   return page.getByTestId("cartao-do-grupo").filter({ visible: true });
 }
@@ -154,10 +129,7 @@ export async function closeGroup(page: Page): Promise<void> {
   await expect(card).toHaveCount(0);
 }
 
-/**
- * Abre um grupo pelo marcador da cena (o detalhe aparece no cartão) e
- * devolve o cartão. `group` é o grupo que o marcador abre.
- */
+/** Abre um grupo pelo marcador da cena e devolve o cartão; `group` é o grupo que o marcador abre. */
 export async function openGroupByMarker(page: Page, marker: string | RegExp, group: GroupLabel): Promise<Locator> {
   const name = typeof marker === "string" ? { name: marker, exact: true } : { name: marker };
   await sceneRegion(page).getByRole("button", name).click();
@@ -187,7 +159,6 @@ export async function chooseCameraView(page: Page, name: CameraViewName): Promis
   await expect(option).toHaveAttribute("aria-pressed", "true");
 }
 
-/** Um botão da luz na barra da câmera ("Dia" ou "Noite"). */
 export function lightingButton(page: Page, name: "Dia" | "Noite"): Locator {
   return cameraBar(page)
     .getByRole("group", { name: "Luz", exact: true })
@@ -207,7 +178,6 @@ export async function enterViewMode(page: Page): Promise<void> {
   await expect(page.getByRole("button", { name: "Editar", exact: true })).toBeVisible();
 }
 
-/** Sai do modo de visualização pelo "Editar". */
 export async function exitViewMode(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Editar", exact: true }).click();
   await expect(groupDock(page)).toBeVisible();
@@ -288,11 +258,9 @@ export function stageVignette(page: Page): Locator {
 }
 
 /**
- * Esconde a interface do editor (cabeçalho, cartão, doca, barra da câmera e
- * o "Editar" do modo de visualização; no /s, os painéis) e a vinheta do palco sem mudar o estado dela: a câmera
- * continua deslocada como se ela estivesse lá, e o canvas aparece inteiro,
- * inclusive sob o vidro, com as cores do quarto como o three.js desenhou.
- * Devolve quem mostra de volta.
+ * Esconde a interface (no /s, os painéis) e a vinheta do palco sem mudar o estado dela: a câmera continua deslocada
+ * como se ela estivesse lá, e o canvas aparece inteiro com as cores que o three.js desenhou. Devolve quem mostra
+ * de volta.
  */
 export async function hideEditorChrome(page: Page): Promise<() => Promise<void>> {
   await page
@@ -369,10 +337,8 @@ export async function waitForSceneDrawn(page: Page): Promise<CanvasStats> {
 }
 
 /**
- * Uma peça no cartão do grupo, pelo título: "Gabinete", "Monitor principal",
- * "Segundo monitor", "Teclado", "Mouse", "Tapete de mesa", "Cadeira",
- * "Prateleira"... As peças de dentro do PC e as decorações são linhas que
- * abrem (`row`), não peças.
+ * Uma peça no cartão do grupo, pelo título ("Gabinete", "Teclado"). As peças de dentro do PC e as decorações são
+ * linhas que abrem (`rowButton`), não peças.
  */
 export function piece(card: Locator, title: string): Locator {
   return card.getByRole("region", { name: title, exact: true });
@@ -405,13 +371,6 @@ export function switchControl(scope: Locator, label: string): Locator {
   return scope.getByRole("switch", { name: label, exact: true });
 }
 
-/** Liga ou desliga um interruptor (`switchControl`) e espera o estado novo. */
-export async function setSwitch(scope: Locator, label: string, on: boolean): Promise<void> {
-  const control = switchControl(scope, label);
-  if ((await control.getAttribute("aria-checked")) !== String(on)) await control.click();
-  await expect(control).toHaveAttribute("aria-checked", String(on));
-}
-
 /** Abre o "Mais opções" de uma peça (se fechado); o nome dito pode ter um complemento. */
 export async function openMoreOptions(scope: Locator): Promise<void> {
   const trigger = scope.getByRole("button", { name: /^Mais opções\b/ }).first();
@@ -420,10 +379,8 @@ export async function openMoreOptions(scope: Locator): Promise<void> {
 }
 
 /**
- * Uma linha que abre (peça de dentro do PC, decoração), pelo começo do
- * nome: o botão dela diz o nome e o resumo ("Placa-mãe ATX preta"). Só os
- * botões das linhas (no cabeçalho de nível 3 delas), não os de pôr com o
- * mesmo nome em "Adicionar decoração".
+ * Uma linha que abre (peça de dentro do PC, decoração) pelo começo do nome ("Placa-mãe ATX preta"): só o botão
+ * da linha, não o de pôr com o mesmo nome em "Adicionar decoração".
  */
 export function rowButton(scope: Locator, name: string): Locator {
   return scope
@@ -438,7 +395,6 @@ export async function openRow(scope: Locator, name: string): Promise<void> {
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
 }
 
-/** O que `addPiece` põe: o grupo, o texto do botão de pôr e a peça que aparece. */
 interface AddPieceOptions {
   group: GroupLabel;
   /** O botão que põe a peça: "Adicionar PC", "Adicionar monitor", "Teclado", "Mouse"... */
@@ -450,9 +406,8 @@ interface AddPieceOptions {
 }
 
 /**
- * Põe uma peça pelo cartão, como uma pessoa faria: a doca abre o grupo, o
- * botão de pôr põe a peça padrão e as opções a ajustam. Devolve o nome da
- * peça mostrado nela.
+ * Põe uma peça pelo cartão, como uma pessoa faria: abre o grupo na doca, toca o botão de pôr e ajusta as opções.
+ * Devolve o nome da peça mostrado nela.
  */
 export async function addPiece(page: Page, { group, add, piece: title, options = {} }: AddPieceOptions): Promise<string> {
   const card = await openGroup(page, group);
@@ -468,11 +423,7 @@ export function decorationAdder(card: Locator): Locator {
   return card.getByRole("region", { name: /^Adicionar decoração/ });
 }
 
-/**
- * Põe uma decoração pelo grupo Decoração: abre o grupo e toca o tipo
- * ("Caneca", "Planta", "Prateleira"...) na lista "Adicionar decoração". A
- * linha dela abre sozinha, com o estilo, o tamanho e o lugar. Devolve o cartão.
- */
+/** Põe uma decoração pelo tipo ("Caneca", "Planta") em "Adicionar decoração"; a linha dela abre sozinha. */
 export async function addDecoration(page: Page, type: string): Promise<Locator> {
   const card = await openGroup(page, "Decoração");
   await decorationAdder(card).getByRole("button", { name: type, exact: true }).click();
@@ -483,18 +434,9 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Nomes dos marcadores de slot cheio ("Monitor: Monitor plano de 27\" preto"), na ordem da cena. */
-export async function filledMarkerNames(page: Page): Promise<string[]> {
-  const names = await sceneRegion(page).getByRole("button").evaluateAll((buttons) =>
-    buttons.map((button) => button.getAttribute("aria-label") ?? button.textContent ?? ""),
-  );
-  return names.filter((name) => /^[^:(]+: /.test(name));
-}
-
 /**
- * Pares termo e descrição da lista "Peças do setup" em /s/[slug], com as
- * peças de dentro do PC. Abre o painel (a gaveta, no celular) e o "Por
- * dentro" antes de ler, como uma pessoa faria.
+ * Pares termo e descrição da lista "Peças do setup" em /s/[slug], com as peças de dentro do PC. Abre antes o
+ * painel (a gaveta, no celular) e o "Por dentro", como uma pessoa faria.
  */
 export async function partsList(page: Page): Promise<string[]> {
   await openSetupParts(page);
@@ -521,7 +463,7 @@ export async function pngSize(file: string): Promise<{ width: number; height: nu
 }
 
 /** Caixa de saída do e-mail de desenvolvimento (src/lib/auth/dev-mail-sender.ts, em DATA_DIR). */
-export function mailOutboxFile(): string {
+function mailOutboxFile(): string {
   return path.resolve(process.env.DATA_DIR ?? ".data", "mail-outbox.jsonl");
 }
 

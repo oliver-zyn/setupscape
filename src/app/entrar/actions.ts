@@ -38,18 +38,9 @@ import { claimWithEditCookie, type EditCookieJar } from "@/lib/setups/edit-cooki
 import { slugFromSetupPath } from "@/lib/setups/share-path";
 
 /**
- * Formulário de /entrar: manda o link de acesso por e-mail. APP_URL ausente
- * em produção é erro de configuração, não falha de envio: lança AppUrlError
- * antes de criar token ou limitar o e-mail, e a mensagem vai para o log do
- * servidor (a pessoa vê a página de erro). O token guarda o hash da chave
- * deste navegador, que vai para um cookie httpOnly (veja login-browser.ts):
- * só aqui a confirmação vai oferecer guardar o setup do retorno.
- *
- * Pedido que não vem de uma página do site (a mesma regra da confirmação, em
- * `isSameOriginRequest`, sem depender da checagem do Next) é recusado antes
- * de criar token, gravar a chave ou contar no limite de pedidos. A resposta é
- * o erro curto que o formulário já mostra ("Não deu para enviar o link
- * agora"), e o motivo vai para o log do servidor.
+ * Formulário de /entrar: manda o link por e-mail. APP_URL ausente em produção lança AppUrlError antes de criar
+ * token. O token guarda o hash da chave deste navegador (cookie httpOnly, veja login-browser.ts). Pedido de fora
+ * do site (`isSameOriginRequest`) é recusado antes de criar token ou contar no limite; o motivo vai para o log.
  */
 export async function requestLoginAction(
   _previous: LoginRequestState,
@@ -84,19 +75,10 @@ export async function requestLoginAction(
 }
 
 /**
- * Botões de /entrar/confirmar: consome o token, abre a sessão, grava o cookie
- * e volta para o caminho guardado no pedido (ou para a página inicial). A
- * sessão anterior deste navegador, se houver, é apagada.
- *
- * O login sozinho nunca dá dono a um setup: quem pede o link escolhe o
- * retorno, então um link pedido por outra pessoa com `retorno=/s/<slug>`
- * levaria o setup salvo aqui para a conta dela. O setup do retorno só passa
- * para a conta com o botão "Entrar e guardar o setup" (campo
- * CLAIM_SETUP_FIELD), que a tela mostra junto do e-mail mascarado da conta,
- * e só se o link foi pedido neste navegador (a chave do cookie confere com o
- * hash do token). A chave sai do navegador assim que o token é gasto.
- * Pedido que não vem de uma página do site é recusado antes de gastar o
- * token, sem abrir sessão nem mexer em setup.
+ * Botões de /entrar/confirmar: consome o token, troca a sessão deste navegador e volta ao retorno do pedido. O
+ * login sozinho nunca dá dono a um setup, porque quem pede o link escolhe o retorno: o setup só passa para a conta
+ * com CLAIM_SETUP_FIELD e se o link foi pedido neste navegador. Pedido de fora do site é recusado antes de gastar
+ * o token.
  */
 export async function confirmLoginAction(
   _previous: ConfirmLoginState,
@@ -134,14 +116,7 @@ export async function confirmLoginAction(
   redirect(result.returnTo ?? "/");
 }
 
-/**
- * "Entrar e guardar o setup" com o retorno em `/s/<slug>`: se este navegador
- * salvou o setup sem conta (tem o cookie do segredo), o setup passa para a
- * conta. Link aberto em outro aparelho não tem o cookie e não assume nada; o
- * botão "Guardar na minha conta" resolve quando a pessoa voltar ao navegador
- * original. Uma falha aqui não desfaz o login: vai para o log e o botão
- * continua na página.
- */
+/** Com o cookie do segredo do setup do retorno, ele passa para a conta; uma falha não desfaz o login. */
 async function claimSetupFromReturnTo(
   store: EditCookieJar,
   returnTo: string | null,

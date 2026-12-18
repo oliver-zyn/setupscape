@@ -25,13 +25,10 @@ export const GPU_ROTATION_Y = -Math.PI / 2;
 export const PC_MONITOR_GAP = 0.01;
 /** Folga mínima entre o gabinete na mesa e o lugar do mouse e do teclado. */
 export const PC_MOUSE_GAP = 0.01;
-/**
- * Folga mínima entre o gabinete no chão e a face interna das pernas do lado
- * dele (ou, ao lado da `desk_160_drawers`, a face de fora do gaveteiro).
- */
+/** Folga do gabinete no chão até as pernas do lado dele (ou o gaveteiro da `desk_160_drawers`). */
 export const PC_LEG_GAP = 0.01;
 /** Folga mínima entre o gabinete na mesa e o extra da mesa. */
-export const PC_EXTRA_GAP = 0.01;
+const PC_EXTRA_GAP = 0.01;
 
 /** Comprimento da GPU-base do contrato (`gpu_2fan`, `gpu_3fan`): a escala vale sobre ele. */
 const GPU_BASE_LENGTH = boxSizeOf("gpu")[0];
@@ -39,11 +36,7 @@ const GPU_BASE_LENGTH = boxSizeOf("gpu")[0];
 /** Diferença que não conta como sair do lugar (arredondamento de ponto flutuante). */
 const EPSILON = 1e-9;
 
-/**
- * Por que o gabinete não cabe num lado do tampo: passa da borda, encosta no
- * monitor ou no braço dele, cobre o lugar do teclado ou do mouse, ou o do
- * extra da mesa.
- */
+/** Por que o gabinete não cabe num lado do tampo. */
 export type PcBlocker = "borda" | "monitor" | "teclado_mouse" | "extra";
 
 export interface AssembledPc {
@@ -53,11 +46,6 @@ export interface AssembledPc {
   anchor: SlotAnchor;
 }
 
-/**
- * O que decide o lugar do gabinete numa mesa: o `socket_pc` no tampo, o lugar
- * no chão e a perna da direita (ou o gaveteiro ao lado do qual ele fica), e o
- * tampo, o teclado e o mouse, que o gabinete na mesa não cobre.
- */
 export type PcAnchors = Pick<
   DeskAnchors,
   "pc" | "pcFloor" | "rightLegInnerX" | "pcBesideX" | "top" | "mouse" | "keyboard"
@@ -67,20 +55,15 @@ export type PcAnchors = Pick<
 export interface PcSurroundings {
   /** Bordas (x) dos monitores desenhados; `null` sem monitor. */
   monitors: { left: number; right: number } | null;
-  /** Contorno do braço posado no tampo; `null` sem braço. */
   arm: TopRect | null;
-  /** Contorno de cada extra desenhado sobre o tampo. */
   deskExtras: readonly TopRect[];
   /** O gaveteiro está à direita: o gabinete no chão vai para a esquerda. */
   drawersRight: boolean;
 }
 
 /**
- * Gabinete espelhado em X, para o vidro (lateral -X) ficar virado para a
- * câmera 3/4. Fica onde a cena pede (`posicao`, `pcAnchor`); sem pedido, no
- * automático. A placa de vídeo entra no `socket_gpu` do modelo, no máximo do
- * comprimento que o modelo aceita; sem o modelo do gabinete, a caixa opaca já
- * a esconderia, então ela não aparece.
+ * Gabinete espelhado em X (vidro para a câmera 3/4), onde a cena pede ou no automático. A GPU entra no `socket_gpu`
+ * até o comprimento que o modelo aceita; sem o modelo do gabinete, ela não aparece.
  */
 export function assemblePc(
   item: ItemOf<"pc"> | undefined,
@@ -119,10 +102,7 @@ export function assemblePc(
   return { items: [placed("pc", "pc", anchor, withGpu, { mirrorX: true })], anchor };
 }
 
-/**
- * O interior do gabinete (`interiorLayout`) com o modelo de cada peça; sem
- * algum modelo no manifesto, nada (a cena fica com o interior simplificado).
- */
+/** O interior do gabinete com o modelo de cada peça; sem algum modelo, nada (fica o interior simplificado). */
 function interiorBody(item: ItemOf<"pc">, manifest: ModelManifest | null, glass: boolean): InteriorBody | undefined {
   const layout = interiorLayout(item);
   const models: Record<string, ModelEntry> = {};
@@ -134,10 +114,7 @@ function interiorBody(item: ItemOf<"pc">, manifest: ModelManifest | null, glass:
   return { layout, models, glass };
 }
 
-/**
- * Por que o gabinete da cena não cabe em cada lado do tampo (`null`: cabe),
- * com a mesma conta de `assemblePc`; `null` sem gabinete na cena.
- */
+/** Por que o gabinete não cabe em cada lado do tampo, pela conta de `assemblePc`; `null` sem gabinete. */
 export function pcDeskBlockers(
   item: ItemOf<"pc"> | undefined,
   manifest: ModelManifest | null,
@@ -154,12 +131,7 @@ export function pcDeskBlockers(
   };
 }
 
-/**
- * No chão (`chao`), no lado da mesa sem o gaveteiro (`floorAnchor`). No lado
- * pedido do tampo (`mesa_direita`, `mesa_esquerda`) se couber lá
- * (`deskBlocker`); senão, ou sem pedido, no automático: no `socket_pc`, à
- * direita, se couber, senão no chão.
- */
+/** No chão, no lado sem o gaveteiro; no lado pedido do tampo, se cabe; senão no `socket_pc` se cabe, senão no chão. */
 function pcAnchor(
   size: Vec3,
   posicao: PcPosition | undefined,
@@ -177,11 +149,7 @@ function pcAnchor(
     : floorAnchor(size, anchors, surroundings.drawersRight);
 }
 
-/**
- * O lugar do gabinete no tampo: à direita, o `socket_pc`; à esquerda, o
- * simétrico dele em relação ao meio do tampo principal (na `desk_l`, no
- * tampo principal, nunca no braço).
- */
+/** O lugar do gabinete no tampo: à direita, o `socket_pc`; à esquerda, o simétrico (na `desk_l`, nunca no braço). */
 function deskAnchor(posicao: PcDeskPosition, { pc, top }: PcAnchors): SlotAnchor {
   if (posicao === "mesa_direita") {
     return pc;
@@ -190,12 +158,7 @@ function deskAnchor(posicao: PcDeskPosition, { pc, top }: PcAnchors): SlotAnchor
   return { ...pc, position: [toNanometer(top.minX + top.maxX - x), y, z] };
 }
 
-/**
- * Centrado no lugar do lado (`deskAnchor`), o gabinete cabe inteiro no tampo
- * principal, a pelo menos `PC_MONITOR_GAP` do(s) monitor(es) (do lado de
- * dentro) e do braço posado, sem cobrir o lugar do teclado e do mouse
- * (`baseArea`) nem um extra da mesa. O primeiro que impede é o motivo.
- */
+/** O primeiro motivo de o gabinete não caber no lado do tampo (monitores, braço, teclado, mouse, extra). */
 function deskBlocker(
   [width, , depth]: Vec3,
   posicao: PcDeskPosition,
@@ -221,13 +184,7 @@ function deskBlocker(
   return deskExtras.some((extra) => overlaps(area, grown(extra, PC_EXTRA_GAP))) ? "extra" : null;
 }
 
-/**
- * O mouse-base no `socket_mouse` (ou o teclado completo no
- * `socket_keyboard`), mais a folga: o mouse nunca vai além dele (com um
- * teclado menor, chega mais perto do centro) e o teclado completo é o mais
- * largo. Fixo, para o gabinete não pular de lugar quando muda o mouse ou o
- * teclado.
- */
+/** O lugar fixo do mouse-base ou do teclado completo, mais a folga: o gabinete não pula quando eles mudam. */
 function baseArea({ position: [x, , z] }: SlotAnchor, categoria: "mouse" | "keyboard"): TopRect {
   const [width, , depth] = boxSizeOf(categoria);
   return grown({ minX: x - width / 2, maxX: x + width / 2, minZ: z - depth / 2, maxZ: z + depth / 2 }, PC_MOUSE_GAP);
@@ -238,13 +195,8 @@ function grown(rect: TopRect, gap: number): TopRect {
 }
 
 /**
- * No chão, no lugar do contrato (`pcFloor`, o do `pc_case_mid`), mas com a
- * face de fora a pelo menos `PC_LEG_GAP` da perna (o gabinete mais largo anda
- * para dentro) e a traseira sem passar da borda de trás do tampo (o mais
- * fundo anda para a frente, longe da parede e do rodapé). Com o gaveteiro à
- * direita (`drawersRight`), no simétrico, embaixo do lado esquerdo. Ao lado
- * da mesa (`pcBesideX`, na `desk_160_drawers`), a face de dentro fica sempre
- * a `PC_LEG_GAP` do gaveteiro: o mais largo cresce para fora da mesa.
+ * No chão, no `pcFloor`, a `PC_LEG_GAP` da perna e sem passar da borda de trás; com o gaveteiro à direita, no
+ * simétrico. Ao lado da `desk_160_drawers`, a `PC_LEG_GAP` do gaveteiro, crescendo para fora.
  */
 function floorAnchor(
   [width, , depth]: Vec3,
@@ -266,10 +218,7 @@ function floorAnchor(
   return { ...pcFloor, position: [movedX ? toNanometer(x) : floorX, y, movedZ ? toNanometer(z) : floorZ] };
 }
 
-/**
- * GPU máxima do gabinete desenhado (a do modelo da família, que cresce com a
- * escala z do gabinete, como o `socket_gpu`); `null` sem limite conhecido.
- */
+/** GPU máxima do gabinete (a do modelo da família, com a escala z dele); `null` sem limite conhecido. */
 function maxGpuLength(body: ItemBody): number | null {
   if (body.kind !== "model") {
     return null;
@@ -288,7 +237,6 @@ function fittedGpu(params: ModelParams, maxLength: number | null): ModelParams {
   return scaleX <= maxScaleX ? params : { ...params, escala: { ...params.escala, x: maxScaleX } };
 }
 
-/** O corpo com o RGB apagado, quando é modelo; aceso, como veio. */
 function withRgbOff(body: ItemBody, off: boolean): ItemBody {
   return off && body.kind === "model" ? { ...body, rgbOff: true } : body;
 }

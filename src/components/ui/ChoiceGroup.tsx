@@ -24,18 +24,14 @@ interface ChoiceGroupProps<T extends string | number> {
 interface ChoiceCardsProps<T extends string | number> extends ChoiceGroupProps<T> {
   /** A miniatura de cada opção, desenhada ou em imagem. */
   art: (value: T) => ReactNode;
-  /** Colunas da grade. */
   columns?: number;
   /** Miniatura maior (cadeira) ou de tela (imagem 16:10). */
   size?: "normal" | "large" | "screen";
 }
 
 /**
- * O que os dois controles de escolha única têm em comum: o grupo de rádios
- * da Base UI (setas trocam a escolha), o rótulo e o motivo de bloqueio. A
- * opção bloqueada continua focável, com `aria-disabled`, e não muda nada; o
- * motivo curto fica à mostra embaixo e, com o foco ou o mouse nela, o
- * detalhe também. Cada uma leva o texto inteiro na descrição.
+ * O comum aos controles de escolha única: o grupo de rádios da Base UI, o rótulo e o bloqueio. A opção bloqueada
+ * continua focável, com `aria-disabled`; o motivo curto fica à mostra e o detalhe aparece com o foco ou o mouse.
  */
 function useChoiceGroup<T extends string | number>(choices: readonly Choice<T>[], value: T) {
   const labelId = useId();

@@ -14,11 +14,7 @@ export interface ColorSwatch {
   hex: string;
 }
 
-/**
- * As cores de material (peças, mesa, parede, interior do PC), da paleta de
- * docs/MODELOS_3D.md: uma paleta só. Cada lugar mostra primeiro as suas
- * (`ColorPalette.shown`) e o "+" abre o resto, com a cor livre.
- */
+/** Cores de material, da paleta de docs/MODELOS_3D.md; cada lugar mostra as suas primeiro e o "+" abre o resto. */
 export const MATERIAL_COLORS: readonly ColorSwatch[] = [
   { label: "Preto", hex: "#1e1f24" },
   { label: "Branco", hex: "#f1f1f1" },
@@ -43,17 +39,10 @@ export const MATERIAL_COLORS: readonly ColorSwatch[] = [
 /** Roxo da luz do quarto: o primeiro da paleta e a cor livre de quem ainda não escolheu. */
 export const DEFAULT_ROOM_LIGHT_COLOR = "#9050ff";
 
-/**
- * Azul padrão do RGB do gabinete (`emissive_rgb` de docs/MODELOS_3D.md): o que acende
- * sem cor escolhida e a cor livre de quem ainda não escolheu.
- */
+/** RGB padrão do gabinete (`emissive_rgb` de docs/MODELOS_3D.md) e a cor livre de quem ainda não escolheu. */
 export const DEFAULT_PC_RGB_COLOR = "#3d5afe";
 
-/**
- * As cores de luz (luz do quarto, LEDs, barra de luz): a outra paleta,
- * saturadas como as fitas e os painéis de luz, e o branco quente. Cores da
- * cena, não da interface.
- */
+/** Cores de luz (luz do quarto, LEDs, barra de luz): saturadas como as fitas, e o branco quente. */
 export const LIGHT_COLORS: readonly ColorSwatch[] = [
   { label: "Roxo", hex: DEFAULT_ROOM_LIGHT_COLOR },
   { label: "Azul", hex: "#3d6bff" },
@@ -81,7 +70,6 @@ function paletteOf(colors: readonly ColorSwatch[], shown: readonly string[]): Co
   return { colors, shown };
 }
 
-/** Peças, extras e decoração. */
 export const ITEM_PALETTE = paletteOf(MATERIAL_COLORS, [
   "#1e1f24",
   "#f1f1f1",
@@ -91,7 +79,6 @@ export const ITEM_PALETTE = paletteOf(MATERIAL_COLORS, [
   "#2f5fd0",
 ]);
 
-/** Peças de dentro do PC: o preto, o branco e o cinza. */
 export const INTERIOR_PALETTE = paletteOf(MATERIAL_COLORS, ["#1e1f24", "#f1f1f1", "#8a8d93"]);
 
 export const DESK_PALETTE = paletteOf(MATERIAL_COLORS, ["#f1f1f1", "#1e1f24", "#c9a47c", "#8a8d93"]);
@@ -113,19 +100,10 @@ export const LIGHT_PALETTE = paletteOf(LIGHT_COLORS, [
   "#ffaa33",
 ]);
 
-/** O nome de uma cor da paleta; fora dela, `null`. */
-export function colorName(palette: ColorPalette, hex: string): string | null {
-  const normalized = normalizeHexColor(hex);
-  return palette.colors.find((swatch) => swatch.hex === normalized)?.label ?? null;
-}
-
 /** Cor do campo de cor quando o valor não é uma cor `#rrggbb`. */
 const FALLBACK_COLOR = "#8a8d93";
 
-/**
- * Cor em `#rrggbb` minúsculo, como a cena guarda; aceita `#rgb`. Fora do
- * formato, `null`.
- */
+/** Cor em `#rrggbb` minúsculo, como a cena guarda (aceita `#rgb`); fora do formato, `null`. */
 export function normalizeHexColor(value: string): string | null {
   const text = value.trim().toLowerCase();
   if (/^#[0-9a-f]{6}$/.test(text)) return text;

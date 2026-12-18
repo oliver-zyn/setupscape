@@ -10,10 +10,7 @@ interface ItemBodyViewProps {
   body: ItemBody;
 }
 
-/**
- * O modelo com cor, escala e partes, ou a caixa genérica da categoria. O
- * gabinete com o interior montado vai pelo `CaseBodyView`.
- */
+/** O modelo com cor, escala e partes, ou a caixa da categoria; o gabinete com interior vai pelo `CaseBodyView`. */
 export function ItemBodyView({ body }: ItemBodyViewProps) {
   if (body.kind === "box") {
     return <GenericBox size={body.size} center={body.center} color={body.color} />;

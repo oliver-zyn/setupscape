@@ -1,8 +1,4 @@
-/*
- * A barra da câmera: vidro flutuante, como a doca. O escolhido tem o
- * fundo elevado e o anel de dentro no acento; o foco, o contorno de fora
- * (o global).
- */
+/* A barra da câmera em vidro, como a doca; o escolhido tem o anel de dentro no acento. */
 .bar {
   display: flex;
   align-items: center;

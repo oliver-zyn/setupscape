@@ -13,12 +13,7 @@ interface HeaderSceneControlsProps {
   ref?: Ref<HTMLDivElement>;
 }
 
-/**
- * Vista e luz no cabeçalho da página do setup, à direita e antes do tema: a
- * cena fica limpa e os dois controles continuam a um clique (e nos atalhos
- * `V` e `L`). No celular não aparecem: lá vão para a gaveta, que o
- * cabeçalho de 390 px não tem lugar.
- */
+/** Vista e luz no cabeçalho da página do setup; no celular vão para a gaveta, que o cabeçalho não tem lugar. */
 export function HeaderSceneControls({
   view,
   onViewChange,

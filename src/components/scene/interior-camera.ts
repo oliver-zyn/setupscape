@@ -16,7 +16,6 @@ export interface InteriorSubject {
   size: Vec3;
 }
 
-/** O gabinete montado como assunto da câmera do interior. */
 export function interiorSubjectOf(item: AssembledItem): InteriorSubject {
   return { position: item.position, rotationY: item.rotationY, mirrorX: item.mirrorX, size: sizeOf(item.body) };
 }
@@ -26,11 +25,7 @@ function pieceSolids(item: AssembledItem): SolidBox[] {
   return item.body.kind === "model" && item.body.model.category === "chair" ? itemBoxes(item) : [itemBox(item)];
 }
 
-/**
- * As peças em que a câmera do interior não entra: a mesa (tampo, pernas e
- * gaveteiro) e as outras peças da cena. O gabinete fica de fora (o lado do
- * vidro e o plano de corte cuidam dele), e também uma caixa que o envolva.
- */
+/** As peças em que a câmera do interior não entra; o gabinete fica de fora (o vidro e o plano de corte cuidam dele). */
 export function interiorObstacles(
   pc: AssembledItem,
   items: readonly AssembledItem[],
@@ -45,12 +40,8 @@ export function interiorObstacles(
 }
 
 /*
- * A câmera do "Ver por dentro": de frente para a lateral do vidro do
- * gabinete (a -X dele, que o espelhamento leva para +X), um pouco vinda da
- * frente e de cima, perto o bastante para o gabinete encher o palco. É a
- * mesma câmera livre da vista principal (`free-camera.ts`), com os limites
- * do quarto e mais os do gabinete (`interiorLimits`): a pessoa gira só um
- * pouco em volta dele, sem sair do lado do vidro nem descer abaixo do piso.
+ * A câmera do "Ver por dentro": de frente para a lateral do vidro (a -X do gabinete, que o espelhamento leva para
+ * +X), um pouco da frente e de cima. É a câmera livre (`free-camera.ts`) com os limites do quarto e os do gabinete.
  */
 
 /** Quanto a vista vem da frente do gabinete e de cima, em radianos. */
@@ -60,11 +51,7 @@ const BASE_PITCH = MathUtils.degToRad(14);
 const FOV = 38;
 const MARGIN = 1.3;
 
-/**
- * Até onde a pessoa gira, a partir da vista de entrada, em radianos: para
- * a frente (+) ou para trás (-) do gabinete e para cima (+) ou para baixo
- * (-), sem passar para trás dele nem para baixo do piso.
- */
+/** Até onde a pessoa gira a partir da entrada, em radianos: para a frente (+) ou para trás e para cima (+) ou baixo. */
 export const INTERIOR_TURN = {
   yaw: [-0.55, 0.6],
   pitch: [-0.35, 0.55],
@@ -114,12 +101,8 @@ function horizontalAt(glass: Vector3, front: Vector3, turn: number): Vector3 {
 }
 
 /**
- * A vista de entrada no interior do gabinete montado (o item do PC). O
- * alvo é o centro do gabinete; a câmera fica do lado do vidro, na distância
- * que mostra o gabinete inteiro com folga. Se ali ela ficaria fora do
- * quarto (o gabinete perto da parede) ou dentro de uma peça (`obstacles`),
- * chega mais perto e o campo de visão abre (`viewInRoom`). A caixa do
- * gabinete vai em `subject`: o plano de corte da frente fica logo antes dela.
+ * A vista de entrada no interior: o alvo no centro do gabinete e a câmera do lado do vidro, na distância que mostra o
+ * gabinete inteiro; fora do quarto ou dentro de uma peça, chega mais perto (`viewInRoom`).
  */
 export function interiorCameraView(item: InteriorSubject, obstacles: readonly SolidBox[] = []): CameraView {
   const [, height, depth] = item.size;
@@ -145,11 +128,8 @@ export function interiorCameraView(item: InteriorSubject, obstacles: readonly So
 }
 
 /**
- * Os limites da câmera no interior, além dos do quarto: o giro de
- * `INTERIOR_TURN` em volta da vista de entrada, a câmera sempre do lado de
- * fora do vidro e fora das peças (`obstacles`), o zoom de 35 cm do ponto
- * apontado até um pouco além da entrada, e o plano de corte da frente logo
- * antes do gabinete.
+ * Os limites da câmera no interior, além dos do quarto: o giro de `INTERIOR_TURN`, sempre do lado de fora do vidro e
+ * fora das peças, com o plano de corte logo antes do gabinete.
  */
 export function interiorLimits(item: InteriorSubject, view: CameraView, obstacles: readonly SolidBox[] = []): CameraLimits {
   const [width] = item.size;

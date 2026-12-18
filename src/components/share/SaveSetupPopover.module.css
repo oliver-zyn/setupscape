@@ -3,10 +3,7 @@
   flex: none;
 }
 
-/*
- * Popover preso à direita do botão, acima de tudo o que é palco e painel.
- * Entra descendo `--shift` em `--dur-base`; com menos movimento, direto.
- */
+/* Popover preso à direita do botão, acima do palco e dos painéis; entra descendo `--shift`. */
 .popover {
   position: absolute;
   top: calc(100% + var(--space-s));

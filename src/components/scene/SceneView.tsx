@@ -3,12 +3,9 @@
 import dynamic from "next/dynamic";
 
 /**
- * As cenas 3D só existem no navegador: o three.js fica fora do HTML do
- * servidor. Enquanto o código chega, nada: quem mostra o carregamento é o
- * `SceneReveal` em volta, até o primeiro quadro completo. No App Router o
- * `loading` nunca recebe `error`: se o chunk não carregar, o React.lazy
- * lança o erro para o `SceneErrorBoundary` em volta, que troca o
- * carregamento pelo aviso de falha.
+ * As cenas 3D só existem no navegador: o three.js fica fora do HTML do servidor. Enquanto o código chega, o
+ * `SceneReveal` mostra o carregamento; se o chunk falhar, o React.lazy lança para o `SceneErrorBoundary` (no App
+ * Router, o `loading` nunca recebe `error`).
  */
 export const EditableSceneView = dynamic(
   () => import("./EditableScene").then((mod) => mod.EditableScene),

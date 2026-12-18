@@ -31,11 +31,7 @@ export interface LayerBox {
 
 const EMPTY_BOX: LayerBox = { width: 0, height: 0, blocked: [], textWidths: new Map() };
 
-/**
- * Acompanha o tamanho do elemento e o dos controles irmãos dele, e mede os
- * textos na fonte dele (para saber o tamanho das etiquetas antes de
- * desenhá-las).
- */
+/** Acompanha o tamanho do elemento e dos controles irmãos e mede os textos na fonte dele (o tamanho das etiquetas). */
 export function useLayerBox(
   ref: RefObject<HTMLElement | null>,
   texts: readonly string[],
@@ -87,10 +83,7 @@ function sameBox(a: LayerBox, b: LayerBox): boolean {
   );
 }
 
-/**
- * Irmãos posicionados por cima da camada e menores que ela (o canvas ocupa
- * tudo e fica de fora), em px relativos à camada.
- */
+/** Irmãos posicionados por cima da camada e menores que ela (o canvas fica de fora), em px relativos à camada. */
 function controlsOver(element: HTMLElement, parent: HTMLElement): ScreenRect[] {
   const origin = element.getBoundingClientRect();
   const area = origin.width * origin.height;

@@ -1,56 +1,8 @@
 """Kit de estilo dos modelos 3D do Setupscape (Blender 5.x, bpy).
 
-Todo script de modelo em tools/blender/<id>.py importa este módulo, para que os
-modelos sejam da mesma família. Regras completas em docs/MODELOS_3D.md.
-
-PALETA FINAL (hex em sRGB; convertida para linear ao entrar no Principled BSDF)
-    body_light    #f1f1f1   corpo claro (cor padrão de paint_main nas peças)
-    body_dark     #1e1f24   corpo escuro (opção das peças; estrutura da mesa, moldura do pôster)
-    neutral_gray  #8a8d93   cinza neutro
-    wood          #c9a47c   madeira da mesa
-    screen_off    #0b0c0f   tela desligada
-    accent        #3d5afe   detalhe (acento)
-    glass_tint    #46546b   vidro fumê translúcido (com alfa GLASS_ALPHA, só em glass())
-    wall          #2b2d42   parede do quarto (cor padrão do paint_main de room_basic)
-    floor         #d6d1c7   chão do quarto (claro e neutro)
-    window_glass  #d3e3ee   vidro opaco claro da janela (sem transparência)
-    leaf_green    #4f9a66   folhagem da planta
-    soil          #3b2f29   terra do vaso
-    paper         #ece7dc   papel do pôster
-    coral         #e8735c   acento quente (arte do pôster)
-    screen_glow   #b8c4ff   emissão da tela (emissive_screen)
-    led_warm      #fff1d6   emissão da lâmpada (emissive_led)
-
-MATERIAIS
-    Principled BSDF sem texturas, rugosidade 0,6 a 0,9, metal 0 a 0,2,
-    face única (backface culling ligado, exporta doubleSided = false).
-    paint_main: corpo principal que o site recolore.
-    Demais materiais: <id do modelo>_<uso>, por exemplo desk_120_wood.
-    Materiais que acendem (emissive()): nomes exatos emissive_screen, emissive_rgb,
-    emissive_led, emissive_strip, emissive_bar, emissive_hex e emissive_accent (tabela EMISSIVE),
-    com cor base escura e Emission Color na cor padrão de docs/MODELOS_3D.md,
-    Emission Strength 1 (o glTF sai com emissiveFactor; o site controla a intensidade).
-    Os outros materiais saem sem emissão; publish() confere isso no GLB.
-    Vidro (glass): o mesmo Principled com alfa constante menor que 1, que o
-    exportador glTF grava como alphaMode BLEND. Sem textura e sem transmissão.
-    O kit só reaproveita dados que ele mesmo criou (marcados com TAG): materiais,
-    a cena de trabalho e o mundo da prévia. Um homônimo que não é do kit nunca é
-    alterado: o modelo para com erro.
-
-SCRIPTS DE MODELO
-    MODEL = ModelSpec(id, categoria, scale_axes, vista da prévia)
-    check(medidas): recusa medidas fora da faixa sem tocar no Blender; build() a chama
-        primeiro, e run() a chama antes de limpar a cena de trabalho.
-    make_parser(): base_parser(MODEL, ...) com --id, --color e --no-preview, mais
-        os parâmetros do modelo, cujos nomes são os argumentos de build(). Cores
-        passam por color_arg, que recusa cor inválida já na leitura dos argumentos.
-    main(argv): run(MODEL, make_parser(), check, build, argv) lê os argumentos,
-        confere, monta, confere de novo e publica. --help só imprime a ajuda e devolve None.
-    Variante: qualquer parâmetro fora do padrão exige --id diferente do id do
-    modelo-base, para que uma variante nunca sobrescreva o GLB do modelo-base.
-    O --id também nunca pode ser de outro script: ids planejados em docs/MODELOS_3D.md
-    (PLANNED_IDS), ids com script próprio (tools/blender/<id>.py) e variantes que
-    outro script registrou em tools/blender/variants.json.
+Todo script de modelo em tools/blender/<id>.py importa este módulo, para que os modelos
+sejam da mesma família. Paleta, materiais, orçamentos e contrato com o site em
+docs/MODELOS_3D.md; como escrever e rodar um script de modelo em tools/blender/README.md.
 
 COORDENADAS
     Blender: Z para cima, frente do objeto virada para -Y.
@@ -58,12 +10,10 @@ COORDENADAS
     site (x, y, z)    -> Blender (x, -z, y)
     Blender (x, y, z) -> site (x, z, -y)
     Origem no centro da base do objeto, no chão (z = 0 no Blender).
-    Hierarquia só em modelos com juntas (braço de monitor): cada filho com a origem no
-    pivô, posição relativa ao pai e sem rotação (apply_transforms).
 
-CENA DE TRABALHO
-    Os modelos são montados só na cena "setupscape_build", que o kit cria, torna
-    ativa na janela e limpa a cada modelo. Nenhum outro objeto do arquivo é tocado.
+Os modelos são montados só na cena "setupscape_build". O kit só reaproveita dados que ele
+mesmo criou (marcados com TAG): um homônimo de fora para o modelo com erro, porque o dado
+novo ganharia o sufixo .001 e o nome que o site procura não bateria.
 """
 
 from __future__ import annotations
@@ -1169,7 +1119,7 @@ def apply_transforms(objects: Iterable[bpy.types.Object]) -> None:
     Hierarquia (só em modelos com juntas que o site posa, como o braço de monitor): o
     filho guarda a posição relativa ao pai, que é o pivô da junta e vira a translação do
     nó no glTF, sem rotação nem escala. O pai precisa estar no modelo, e a raiz de uma
-    hierarquia fica na origem, sem rotação nem escala. Objeto sem pai nem filhos: como antes.
+    hierarquia fica na origem, sem rotação nem escala. Objeto sem pai nem filhos: tudo vai para a malha.
     """
     objects = list(objects)
     exported = set(objects)

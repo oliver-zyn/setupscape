@@ -1,5 +1,4 @@
-// Só servidor: ponto único onde rotas e server actions pegam a persistência.
-// Nunca importe de um componente cliente.
+// Ponto único onde rotas e server actions pegam a persistência.
 import "server-only";
 import { createDevMailSender } from "../auth/dev-mail-sender";
 import { createFileLoginTokenRepository } from "../auth/file-login-token-repository";
@@ -40,20 +39,14 @@ function dataDir(): string {
   return resolveDataDir(process.env.DATA_DIR, projectRoot());
 }
 
-/**
- * Setups em DATA_DIR/setups.json. Quando houver credenciais, devolver aqui o
- * adaptador de Postgres (mesma interface) se a variável do banco existir.
- */
+/** Setups em DATA_DIR/setups.json. */
 export function getSetupRepository(): SetupRepository {
   const cache = adapters();
   cache.setups ??= createFileSetupRepository({ dir: dataDir() });
   return cache.setups;
 }
 
-/**
- * Imagens da cena para a prévia do link, em DATA_DIR/setup-images. Quando
- * houver um armazenamento de arquivos no servidor, o adaptador dele entra aqui.
- */
+/** Imagens da prévia do link em DATA_DIR/setup-images. */
 export function getSetupImageStore(): SetupImageStore {
   const cache = adapters();
   cache.setupImages ??= createFileSetupImageStore({ dir: dataDir() });
@@ -64,13 +57,7 @@ export class MailConfigError extends Error {
   override name = "MailConfigError";
 }
 
-/**
- * E-mail de desenvolvimento (console + DATA_DIR/mail-outbox.jsonl). Em
- * produção ele imprimiria links de login no log, então só vale com
- * DEV_MAIL_IN_PRODUCTION=1 (para testar o build localmente); sem isso, lança.
- * Quando houver um serviço de e-mail, devolver aqui o adaptador real, com a
- * chave lida do ambiente do servidor.
- */
+/** E-mail de desenvolvimento: em produção poria links de login no log, então só com DEV_MAIL_IN_PRODUCTION=1. */
 export function getMailSender(): MailSender {
   const cache = adapters();
   if (cache.mail) return cache.mail;
@@ -84,10 +71,7 @@ export function getMailSender(): MailSender {
   return cache.mail;
 }
 
-/**
- * Contas em DATA_DIR/users.json. Como nos setups, o adaptador de Postgres
- * (mesma interface) entra aqui quando houver credenciais.
- */
+/** Contas em DATA_DIR/users.json. */
 export function getUserRepository(): UserRepository {
   const cache = adapters();
   cache.users ??= createFileUserRepository({ dir: dataDir() });

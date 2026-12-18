@@ -10,11 +10,7 @@ interface LabelProjectorProps {
   onProject: (projections: MarkerProjections) => void;
 }
 
-/**
- * Leva cada marcador (encaixe, ponto preferido do rótulo e a silhueta das
- * peças) para pixels do canvas, onde ficam os rótulos HTML. Roda a cada
- * quadro desenhado e só avisa quando algo mudou.
- */
+/** Leva cada marcador para pixels do canvas, onde ficam os rótulos HTML; a cada quadro, avisa só se algo mudou. */
 export function LabelProjector({ markers, onProject }: LabelProjectorProps) {
   const lastKey = useRef("");
 

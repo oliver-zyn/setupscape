@@ -3,13 +3,9 @@ import { normalizeEmail } from "./email";
 /** Marca do trecho escondido: sempre igual, para não revelar o tamanho. */
 export const HIDDEN_PART = "***";
 
-/**
- * Segundo nível comum sob um código de país (com.br, co.uk, gov.br...): nesses
- * domínios os dois últimos rótulos formam o TLD que fica à mostra.
- */
+/** Segundo nível sob código de país (com.br, co.uk...): os dois últimos rótulos formam o TLD à mostra. */
 const SECOND_LEVEL_LABELS = new Set(["ac", "co", "com", "edu", "gov", "mil", "net", "org"]);
 
-/** Até 2 caracteres do começo, escondendo sempre pelo menos 1: "fulano" vira "fu***". */
 function keepStart(text: string): string {
   const visible = Math.max(0, Math.min(2, text.length - 1));
   return `${text.slice(0, visible)}${HIDDEN_PART}`;
@@ -21,7 +17,6 @@ function suffixSize(labels: string[]): number {
   return labels.length >= 3 && last.length === 2 && SECOND_LEVEL_LABELS.has(secondLast) ? 2 : 1;
 }
 
-/** "mail.empresa.com.br" vira "ma***.com.br": subdomínios somem dentro do ***. */
 function maskDomain(domain: string): string {
   const labels = domain.split(".");
   const suffix = labels.slice(-suffixSize(labels)).join(".");
@@ -29,11 +24,8 @@ function maskDomain(domain: string): string {
 }
 
 /**
- * E-mail para mostrar na tela sem entregá-lo: até 2 letras do usuário, até 2
- * do domínio e o TLD inteiro (`fulano@example.com` vira `fu***@ex***.com`;
- * `joao@mail.empresa.com.br` vira `jo***@ma***.com.br`). Cada parte esconde
- * pelo menos um caractere, então usuário de 1 letra vira só `***`. Texto que
- * não é e-mail vira `***`, sem nada do original.
+ * E-mail para a tela sem entregá-lo: `fulano@example.com` vira `fu***@ex***.com`. Cada parte esconde ao menos um
+ * caractere; texto que não é e-mail vira `***`.
  */
 export function maskEmail(email: string): string {
   const normalized = normalizeEmail(email);
@@ -42,10 +34,8 @@ export function maskEmail(email: string): string {
   return `${keepStart(normalized.slice(0, at))}@${maskDomain(normalized.slice(at + 1))}`;
 }
 
-/** O que o leitor de tela ouve no lugar do `***`. */
 export const SPOKEN_HIDDEN_PART = "parte oculta";
 
-/** Quando nada do e-mail fica à mostra (texto que não era e-mail). */
 export const SPOKEN_HIDDEN_EMAIL = "endereço oculto";
 
 /** Os sinais que um e-mail aceito pode ter, ditos por extenso: o leitor de tela pula pontuação. */
@@ -62,7 +52,6 @@ function spell(text: string): string {
   return [...text].map((char) => SPOKEN_SIGNS[char] ?? char).join(" ");
 }
 
-/** O TLD à mostra (".com.br") lido como palavras: "ponto com ponto br". */
 function speakSuffix(suffix: string): string {
   return suffix
     .split(".")
@@ -71,7 +60,6 @@ function speakSuffix(suffix: string): string {
     .join(" ");
 }
 
-/** Um lado do `@`: o começo soletrado, a parte oculta e o que vem depois dela. */
 function speakSide(side: string): string {
   const hidden = side.indexOf(HIDDEN_PART);
   if (hidden < 0) return spell(side);
@@ -83,11 +71,8 @@ function speakSide(side: string): string {
 }
 
 /**
- * O e-mail mascarado (de `maskEmail`) como o leitor de tela deve ler, já que
- * "fu***@ex***.com" sai como "fu asterisco asterisco…" ou com o pedaço lido
- * como palavra: `fu***@ex***.com.br` vira "f u, parte oculta, arroba e x,
- * parte oculta, ponto com ponto br". Só usa o texto já mascarado: o e-mail
- * inteiro nunca chega aqui. O `***` sozinho vira "endereço oculto".
+ * O e-mail já mascarado como o leitor de tela deve ler: `fu***@ex***.com.br` vira "f u, parte oculta, arroba e x,
+ * parte oculta, ponto com ponto br". O e-mail inteiro nunca chega aqui.
  */
 export function spokenMaskedEmail(masked: string): string {
   const at = masked.lastIndexOf("@");

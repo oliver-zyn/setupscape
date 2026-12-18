@@ -1,8 +1,4 @@
-/*
- * O que é só dos cartões de grupo (os controles ficam em
- * `ui/controls.module.css`): a pilha do grupo, o texto de abertura,
- * "Adicionar decoração" com a contagem e o erro de uma escolha recusada.
- */
+/* O que é só dos cartões de grupo; os controles ficam em `ui/controls.module.css`. */
 .stack {
   display: flex;
   flex-direction: column;

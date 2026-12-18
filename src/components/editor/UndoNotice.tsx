@@ -19,12 +19,7 @@ interface UndoNoticeProps {
   onDismiss: () => void;
 }
 
-/**
- * O aviso curto embaixo, depois de trocar a cena inteira ("Neon aplicado."),
- * com "Desfazer". Some sozinho, mas não enquanto o ponteiro ou o foco
- * estiverem nele (dá tempo de chegar ao botão pelo teclado). A região de
- * status fica sempre na página: o leitor de tela ouve cada aviso novo.
- */
+/** Aviso curto com "Desfazer" depois de trocar a cena; some sozinho, mas não com o ponteiro ou o foco nele. */
 export function UndoNotice({ message, onDismiss }: UndoNoticeProps) {
   const [held, setHeld] = useState(false);
   const box = useRef<HTMLDivElement>(null);

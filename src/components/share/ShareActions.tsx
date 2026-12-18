@@ -23,13 +23,7 @@ interface ShareActionsProps {
   card: ShareCardContent;
 }
 
-/**
- * As ações da página do setup, compactas ao lado do título: "Montar o meu"
- * (abre uma cópia no editor; o original não muda), "Copiar link" (vira
- * "Link copiado") e o menu "Baixar card" ("Gerando…" no botão enquanto o
- * card sai). O andamento vai só para o leitor de tela; um erro aparece logo
- * abaixo dos botões, por cima do palco, sem mudar a altura da faixa.
- */
+/** As ações da página do setup ao lado do título; o erro aparece abaixo dos botões, sem mudar a altura da faixa. */
 export function ShareActions({ slug, href, card }: ShareActionsProps) {
   const link = useCopyFeedback(LINK_MESSAGES);
   const download = useShareCardDownload(slug, card);

@@ -14,11 +14,7 @@ interface RangeProps {
   onChange: (value: number) => void;
 }
 
-/**
- * Porcentagem num controle deslizante nativo: setas e Page Up/Down pelo
- * teclado, o valor falado em porcentagem e escrito ao lado do rótulo (só
- * para quem vê: o leitor de tela já ouve o do controle).
- */
+/** Porcentagem num controle deslizante nativo; o valor escrito ao lado do rótulo é só para quem vê. */
 export function Range({ label, spokenSuffix, value, step = 5, onChange }: RangeProps) {
   const inputId = useId();
   return (

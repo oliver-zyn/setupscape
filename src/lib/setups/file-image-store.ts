@@ -1,5 +1,3 @@
-// Só servidor: grava em disco com node:fs. Adaptador de desenvolvimento, como
-// o dos setups; em produção entra o armazenamento de arquivos do servidor.
 import "server-only";
 import { readdir, readFile, unlink } from "node:fs/promises";
 import path from "node:path";
@@ -17,11 +15,7 @@ export interface FileSetupImageStoreOptions {
   dir: string;
 }
 
-/**
- * Uma imagem por slug, gravada de uma vez (temporário + rename). O nome do
- * arquivo vem só de slug válido (`isValidSlug`): nada de caminho vindo de
- * fora. Slug inválido lança ao guardar e não acha nada ao ler ou apagar.
- */
+/** Uma imagem por slug, gravada de uma vez; o nome do arquivo só vem de slug válido, nunca de caminho de fora. */
 export function createFileSetupImageStore(options: FileSetupImageStoreOptions): SetupImageStore {
   const folder = path.join(options.dir, SETUP_IMAGES_DIR);
   const fileOf = (slug: string) => path.join(folder, `${slug}.jpg`);

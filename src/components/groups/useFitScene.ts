@@ -6,12 +6,7 @@ import type { Scene } from "@/lib/scene/schema";
 import type { SceneStore } from "@/store/scene-store";
 import { useSceneStore } from "@/store/SceneStoreProvider";
 
-/**
- * A cena do store para o encaixe dos extras: o mesmo objeto enquanto só a
- * aparência muda (cores, luz do quarto, RGB, papel de parede), então o
- * componente não renderiza de novo e os `useMemo` que dependem dela não
- * refazem as montagens. Não serve para desenhar (as cores podem estar velhas).
- */
+/** A cena para o encaixe dos extras: o mesmo objeto enquanto só a aparência muda. Não serve para desenhar. */
 export function useFitScene(): Scene {
   const [select] = useState(() => {
     const fit = sameFitScene();

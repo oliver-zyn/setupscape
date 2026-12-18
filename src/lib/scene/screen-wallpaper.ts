@@ -16,15 +16,12 @@ import {
 } from "./wallpaper";
 
 /**
- * O papel de parede na cena: a textura desenhada pelo `wallpaper` (com cache
- * por tema, proporção, orientação e resolução, e descarte quando ninguém
- * mais usa) e a troca do material da tela do monitor por uma cópia própria
- * com o papel no `emissiveMap`. O material `emissive_screen` do GLB é o
- * mesmo em todo monitor; a cópia deixa cada tela com o seu papel.
+ * O papel de parede na cena: a textura do `wallpaper`, com cache e descarte quando ninguém mais usa, e o material da
+ * tela trocado por uma cópia com o papel no `emissiveMap`. O `emissive_screen` do GLB é o mesmo em todo monitor; a
+ * cópia deixa cada tela com o seu papel.
  */
 
-/** Um canvas pronto para o desenho: a imagem que vira textura e o contexto dela. */
-export interface WallpaperCanvas {
+interface WallpaperCanvas {
   image: HTMLCanvasElement | OffscreenCanvas;
   context: Paint2D;
 }
@@ -37,7 +34,6 @@ export interface WallpaperTextureCache {
   acquire(spec: WallpaperSpec, resolution: number): Texture | null;
   /** Um uso a menos; sem nenhum, a textura é descartada. */
   release(spec: WallpaperSpec, resolution: number): void;
-  /** Quantas texturas estão vivas. */
   readonly size: number;
 }
 

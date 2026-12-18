@@ -1,5 +1,4 @@
-// Só servidor: grava em disco com node:fs. Adaptador de desenvolvimento, para
-// um único processo; em produção entra o Postgres.
+// Adaptador em arquivo: vale para um único processo.
 import "server-only";
 import { randomUUID } from "node:crypto";
 import * as z from "zod";

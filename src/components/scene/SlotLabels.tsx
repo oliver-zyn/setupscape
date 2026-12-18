@@ -77,11 +77,8 @@ interface SlotLabelsProps {
 }
 
 /**
- * Marcadores clicáveis sobre o canvas, fora da silhueta das peças e da
- * interface por cima do palco (cabeçalho, painéis, gaveta). O grupo
- * preenchido recolhe num indicador pequeno, que abre o nome no hover, no foco
- * e quando está escolhido; o vazio convida a adicionar, ligado ao encaixe por
- * uma linha. O nome acessível é sempre o completo.
+ * Marcadores clicáveis sobre o canvas, fora da silhueta das peças e da interface. O preenchido recolhe num
+ * indicador que abre o nome no hover, no foco e quando escolhido; o nome acessível é sempre o completo.
  */
 export function SlotLabels({
   markers,

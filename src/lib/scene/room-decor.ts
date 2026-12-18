@@ -8,15 +8,7 @@ import type { AssembledStrip, GlowDecal, LedStripAssembly } from "./led-strips";
 import type { RoomDecorPiece, Scene } from "./schema";
 import type { AssembledWallPiece, WallShelfAssembly } from "./wall-shelf";
 
-/**
- * O quarto vestido (`decoracao` da cena), por funções puras: onde o tapete
- * felpudo, o banquinho e o painel ripado ficam (`placeRoomDecor`), o que
- * desenhar (`assembleRoomDecor`) e o que passa a ficar montado nas ripas
- * (`mountOnSlatPanel`). As medidas seguem docs/MODELOS_3D.md ("Quarto
- * vestido e apoio de pulso"). Nada aqui empurra outra peça: o tapete fica sob
- * o que está no chão (afunda no pelo), o banquinho procura o vão livre e o
- * painel sobe acima do que encosta na parede.
- */
+/** O quarto vestido (docs/MODELOS_3D.md); nada aqui empurra outra peça. */
 
 /** O modelo de cada peça do quarto vestido, uma peça fixa (`pieces/resolve.ts`). */
 export const ROOM_DECOR_MODELS = {
@@ -49,7 +41,7 @@ const DRAWERS_TOP = 0.75;
 /** O `slat_panel` sem escala: largura, altura e espessura (frente das ripas a 3 cm da parede). */
 export const SLAT_PANEL_SIZE = { width: 1.2, height: 1, depth: 0.03 } as const;
 /** Largura que a montagem usa (escala x de 0,75 a 1,5): a do tampo principal, dentro disso. */
-export const SLAT_PANEL_WIDTH = { min: 0.9, max: 1.8 } as const;
+const SLAT_PANEL_WIDTH = { min: 0.9, max: 1.8 } as const;
 /** Borda de baixo: acima do tampo e dos grampos que passam atrás da borda dele. */
 export const SLAT_PANEL_BOTTOM = 0.8;
 /** Folga entre o topo do que encosta na parede e a borda de baixo do painel. */
@@ -87,13 +79,8 @@ export interface RoomDecorLayout {
 }
 
 /**
- * Onde o quarto vestido fica, a partir das peças já montadas (`items`): o
- * tapete sob a cadeira e a frente da mesa; o banquinho sob a mesa, do lado
- * sem o gaveteiro (o direito, salvo com ele à direita), no outro lado se
- * esse está tomado (o gabinete no chão) e, por fim, no vão livre mais perto
- * do meio; o painel ripado atrás da mesa, acima do que encosta na parede.
- * `clamped` são as peças presas na borda do tampo (o braço do monitor, o
- * microfone): o grampo delas passa atrás da borda abaixo do painel.
+ * O tapete sob a cadeira, o banquinho no vão sob a mesa e o painel ripado acima do que encosta na parede.
+ * `clamped`: as peças presas na borda do tampo, cujo grampo passa atrás dela, abaixo do painel.
  */
 export function placeRoomDecor(
   desk: DeskModelId,
@@ -128,10 +115,7 @@ function rugScale(half: number, size: number): number {
   return toNanometer(Math.min(RUG_SCALE.max, Math.max(RUG_SCALE.min, (2 * half) / size)));
 }
 
-/**
- * O banquinho sob a mesa, entre as pernas, sem encostar em nada do chão
- * (`obstacles`) nem no gaveteiro. `null` se o vão está tomado.
- */
+/** O banquinho sob a mesa, entre as pernas, sem encostar em nada do chão nem no gaveteiro; `null` sem lugar. */
 export function placeStool(desk: DeskModelId, drawersRight: boolean, obstacles: readonly SubjectBox[]): Vec3 | null {
   const layout = DESK_LAYOUTS[desk];
   const [chairX, , chairZ] = deskSocket(layout, "chair");
@@ -179,12 +163,7 @@ function drawersBox(desk: DeskModelId, drawersRight: boolean): SubjectBox[] {
   return [{ min: [ox + minX, 0, top.minZ], max: [ox + maxX, DRAWERS_TOP, top.maxZ] }];
 }
 
-/**
- * O painel ripado atrás da mesa, centrado no tampo principal, da largura
- * dele (de 0,9 a 1,8 m), com a borda de baixo a 0,80 m ou acima do topo do
- * que entra nas ripas (`obstacles`, as peças em pé, não as penduradas).
- * `null` se ele passaria do alto da parede.
- */
+/** O painel ripado da largura do tampo, a 0,80 m ou acima do que entra nas ripas; `null` se passa do alto. */
 export function placeSlatPanel(desk: DeskModelId, obstacles: readonly SubjectBox[]): SlatPanelPlacement | null {
   const top = mainTopRect(DESK_LAYOUTS[desk]);
   const width = toNanometer(Math.min(SLAT_PANEL_WIDTH.max, Math.max(SLAT_PANEL_WIDTH.min, top.maxX - top.minX)));
@@ -275,15 +254,7 @@ export interface WallMounts {
   ledStrips: LedStripAssembly;
 }
 
-/**
- * Com o painel ripado na parede, o que está pendurado na parede de fundo
- * sobre ele (pôsteres, apanhador, prateleira com o que vai nela e a fita da
- * borda, painel hexagonal e os brilhos da parede) passa a ficar montado nas
- * ripas, `SLAT_PANEL_SIZE.depth` à frente, sem atravessá-las. A prateleira
- * e o painel hexagonal sob ela andam juntos: basta um estar sobre as ripas
- * para os dois virem à frente, sem degrau entre eles. O resto fica igual;
- * sem o painel ripado, nada muda.
- */
+/** Com o painel ripado, o que pende na parede sobre ele vai para as ripas, com a prateleira e o painel hexagonal. */
 export function mountOnSlatPanel(panel: SlatPanelPlacement | null, mounts: WallMounts): WallMounts {
   if (panel === null) return mounts;
   const covers = (box: SubjectBox) => box.min[2] <= ROOM.backWallZ + ON_WALL && overlapsPanel(panel, box);
@@ -313,12 +284,7 @@ function forward([x, y, z]: Vec3): Vec3 {
   return [x, y, toNanometer(z + SLAT_PANEL_SIZE.depth)];
 }
 
-/**
- * A caixa de uma peça posta sozinha (sem giro) no mundo. Vale a caixa
- * genérica dela, que já tem as medidas do modelo e a origem dele (encostada
- * na parede, na prateleira e nos painéis); a do modelo comum supõe a origem
- * no centro da base.
- */
+/** A caixa de uma peça posta sozinha (sem giro) no mundo, pela caixa genérica, com as medidas e a origem do modelo. */
 export function pieceBox({ position, body }: AssembledWallPiece): SubjectBox {
   return placedBox({ position, rotationY: 0, mirrorX: false }, localBoxOf(body.kind === "box" ? body : body.fallback));
 }

@@ -3,12 +3,7 @@ import type { KeyboardFormat } from "@/lib/models/keyboard-layouts";
 import type { ChairType, MonitorFormat } from "@/lib/pieces/options";
 import type { DeskModelId } from "@/lib/scene/desks";
 
-/**
- * Miniaturas desenhadas dos cartões de escolha: um desenho simples de cada
- * opção, nas cores dos tokens `--color-art-*` (seguem o tema) e com o
- * acento da zona onde a peça acende. Sempre decorativas: o nome vem do
- * rótulo do cartão.
- */
+/** Miniaturas dos cartões de escolha, nos tokens `--color-art-*`; sempre decorativas (o nome vem do rótulo). */
 
 const FACE = "var(--color-art-face)";
 const SIDE = "var(--color-art-side)";

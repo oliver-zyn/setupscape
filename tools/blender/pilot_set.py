@@ -11,7 +11,7 @@ como no site: o vidro fica virado para a câmera 3/4.
 Serve para conferir se os modelos parecem da mesma família.
 
 O quarto room_basic entra na origem da mesa, a planta plant_small no encaixe do chão
-(0,85, 0, -0,10) com a escala 1,4 do catálogo e o pôster poster_frame no encaixe da
+(0,85, 0, -0,10) com a escala 1,4 da planta média e o pôster poster_frame no encaixe da
 parede (-0,50, 1,30, -0,32), afastado metade da profundidade, como o site fará. Sem
 --view, a prévia sai por uma das duas câmeras fixas do site (--camera tres_quartos, o
 padrão, ou frontal; CAMERAS) com o sol pela frente-direita (os lados abertos do

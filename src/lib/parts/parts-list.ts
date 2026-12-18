@@ -41,11 +41,7 @@ import { monitorLines } from "@/lib/scene/monitors";
 import { ROOM_DECOR_PIECES, type ItemOf, type Scene, type SceneItem } from "@/lib/scene/schema";
 import { hexPanelColor } from "@/lib/scene/wall-shelf";
 
-/**
- * Os grupos da lista, na ordem do que se vê: a mesa, o que fica em cima
- * dela, a cadeira, o PC e, no fim, a decoração (os extras e o que a cena põe
- * no quarto). São grupos do editor, com o nome e a zona de cor dele.
- */
+/** Grupos da lista, na ordem do que se vê; são grupos do editor, com o nome e a zona de cor deles. */
 export type PartsGroupId = Exclude<EditorGroupId, "quarto">;
 
 export const PARTS_GROUP_ORDER: readonly PartsGroupId[] = ["mesa", "monitor", "perifericos", "cadeira", "pc", "decoracao"];
@@ -53,7 +49,6 @@ export const PARTS_GROUP_ORDER: readonly PartsGroupId[] = ["mesa", "monitor", "p
 export interface PartsLine {
   /** Chave estável da linha (serve de `key` no React). */
   key: string;
-  /** Rótulo da categoria ("Gabinete", "Placa de vídeo"). */
   categoryLabel: string;
   /** Unidades: monitores iguais lado a lado ou as fitas de LED acesas. */
   quantity: number;
@@ -76,7 +71,6 @@ export interface PartsGroup {
   inside: readonly PartsLine[];
 }
 
-/** Uma peça da cena já descrita, antes de virar linha. */
 interface PartEntry {
   key: string;
   text: PieceText;
@@ -89,13 +83,8 @@ interface PartEntry {
 }
 
 /**
- * A lista das peças da cena, agrupada na ordem do que se vê
- * (`PARTS_GROUP_ORDER`): Mesa, Monitor, Periféricos (teclado, mouse e
- * tapete), Cadeira, PC (gabinete e placa de vídeo, com as peças de dentro à
- * parte) e Decoração. Grupos vazios ficam de fora. A mesa existe em toda
- * cena e entra junto com as outras peças: sem nenhuma outra, a lista fica
- * vazia. Cada peça pelas opções dela, em português: sem marca, preço nem
- * link de loja.
+ * A lista das peças da cena, agrupada na ordem do que se vê (`PARTS_GROUP_ORDER`), sem grupos vazios. Só a mesa:
+ * lista vazia. Cada peça pelas opções dela, em português, sem marca, preço nem link de loja.
  */
 export function buildPartsList(scene: Scene): PartsGroup[] {
   const pc = findItem(scene, "pc");
@@ -129,9 +118,8 @@ export function partsCount(groups: readonly PartsGroup[]): number {
 }
 
 /**
- * A lista em texto simples, um grupo por bloco e uma peça por linha:
- * "- Monitor: 2× Monitor plano de 27\" branco". As peças de dentro do PC
- * vêm logo depois dele, mesmo recolhidas na tela. Lista vazia devolve "".
+ * A lista em texto, um grupo por bloco e uma peça por linha ("- Monitor: 2× Monitor plano de 27\" branco"). As
+ * de dentro do PC vêm logo depois dele, mesmo recolhidas na tela.
  */
 export function partsListAsText(groups: readonly PartsGroup[]): string {
   return groups
@@ -198,11 +186,8 @@ function lightDetail(color: string): string {
 }
 
 /**
- * Os monitores como aparecem na cena: dois iguais desenhados numa linha com
- * "2×"; diferentes (formato, tamanho, cor ou orientação), um por linha. O
- * que não coube na mesa fica numa linha própria, avisando. Depois deles, o
- * braço que a cena monta ("Braço articulado duplo") e a barra de luz no
- * monitor 1, com a cor que ela acende.
+ * Os monitores como a cena desenha: dois iguais numa linha com "2×", o que não coube numa linha própria; depois,
+ * o braço e a barra de luz.
  */
 function monitorEntries(scene: Scene): PartEntry[] {
   const lines = monitorLines(shownMonitors(scene), { byOrientation: true });
@@ -250,13 +235,7 @@ function extraEntries(scene: Scene): PartEntry[] {
   }));
 }
 
-/**
- * No fim dos extras, o que a cena põe sozinha: a prateleira e o painel
- * hexagonal, quando aparecem na parede (com a cor da tábua e a luz do
- * painel), e as fitas de LED acesas numa linha só ("3× Fita de LED"),
- * contando a da mesa, uma atrás de cada monitor desenhado e a da prateleira,
- * com a cor que elas acendem.
- */
+/** No fim dos extras, o que a cena põe sozinha: prateleira, painel hexagonal e as fitas de LED acesas numa linha. */
 function decorEntries(scene: Scene): PartEntry[] {
   const shelf = wallShelfShown(scene);
   const entries: PartEntry[] = [];

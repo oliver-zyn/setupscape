@@ -1,9 +1,4 @@
-/**
- * Contas, tokens de login e sessões. Hoje com adaptadores em arquivo
- * (file-*-repository.ts); um adaptador de Postgres implementa as mesmas
- * interfaces quando houver credenciais. Tokens em texto aberto só entram e
- * saem por aqui: o armazenamento guarda o SHA-256 (veja token.ts).
- */
+/** Contas, tokens de login e sessões. Token em texto aberto só passa por aqui; o disco guarda o SHA-256. */
 
 /** Link de login vale 15 minutos e uma vez só. */
 export const LOGIN_TOKEN_TTL_MS = 15 * 60 * 1000;
@@ -36,33 +31,22 @@ export interface LoginTokenRequest {
   email: string;
   /** Caminho relativo para onde voltar depois do login (veja sanitizeReturnTo). */
   retorno: string | null;
-  /**
-   * SHA-256 da chave do navegador que pediu o link (veja login-browser.ts),
-   * ou null: sem ela, a confirmação só entra, sem oferecer guardar setup.
-   */
+  /** SHA-256 da chave do navegador que pediu o link, ou null: aí a confirmação só entra, sem oferecer guardar. */
   navegador_hash: string | null;
 }
 
 /** O pedido a gravar: sem `navegador_hash`, ele fica null. */
-export type NewLoginTokenRequest = Omit<LoginTokenRequest, "navegador_hash"> & {
+type NewLoginTokenRequest = Omit<LoginTokenRequest, "navegador_hash"> & {
   navegador_hash?: string | null;
 };
 
 export interface LoginTokenRepository {
   /** Lança AuthValidationError se o e-mail, o retorno ou o hash do navegador forem inválidos. */
   create(input: NewLoginTokenRequest): Promise<IssuedToken>;
-  /**
-   * Uso único e atômico: apaga o token e devolve o pedido. null se o token
-   * não existe, já foi usado ou venceu.
-   */
+  /** Uso único e atômico: apaga o token e devolve o pedido; null se não existe, já foi usado ou venceu. */
   consume(token: string): Promise<LoginTokenRequest | null>;
-  /**
-   * O pedido, sem gastar o token nem gravar nada: para a tela de confirmação
-   * mostrar a conta e a escolha de guardar o setup antes do clique. null nos
-   * mesmos casos de `consume`.
-   */
+  /** O pedido sem gastar o token (a tela de confirmação, antes do clique); null como em `consume`. */
   peek(token: string): Promise<LoginTokenRequest | null>;
-  /** Apaga os vencidos e devolve quantos saíram. */
   deleteExpired(agora: Date): Promise<number>;
 }
 
@@ -73,7 +57,6 @@ export interface SessionRepository {
   getUserId(token: string): Promise<string | null>;
   /** Apaga a sessão; não faz nada se ela não existe. */
   delete(token: string): Promise<void>;
-  /** Apaga as vencidas e devolve quantas saíram. */
   deleteExpired(agora: Date): Promise<number>;
 }
 
@@ -81,10 +64,7 @@ export class AuthValidationError extends Error {
   override name = "AuthValidationError";
 }
 
-/**
- * Vencido a partir do instante `expiraEm`, inclusive: um milissegundo antes
- * ainda vale. Data ilegível conta como vencida.
- */
+/** Vencido a partir de `expiraEm`, inclusive; data ilegível conta como vencida. */
 export function isPastExpiry(expiraEm: string, agora: Date): boolean {
   const expiresAt = Date.parse(expiraEm);
   return Number.isNaN(expiresAt) || agora.getTime() >= expiresAt;

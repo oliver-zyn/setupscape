@@ -9,12 +9,7 @@ interface SceneLedStripsProps {
   strips: readonly AssembledStrip[];
 }
 
-/**
- * As fitas de LED acesas, cada uma no lugar e no giro dela: o `led_strip`
- * esticado ou, sem o GLB, a caixa fina da categoria. A lente acende pelo
- * `emissive_strip` (a luz da cena põe a cor); não são peças escolhidas, então
- * não reagem ao ponteiro nem animam ao entrar.
- */
+/** As fitas acesas, cada uma no lugar e no giro dela (sem o GLB, a caixa fina); não reagem ao ponteiro nem animam. */
 export function SceneLedStrips({ strips }: SceneLedStripsProps) {
   return (
     <>

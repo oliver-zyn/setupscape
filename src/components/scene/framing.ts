@@ -37,15 +37,9 @@ interface NdcArea {
 }
 
 /**
- * Enquadra `subject` (os pontos das peças principais, `framingSubject`) numa
- * imagem de `width × height` pixels: a câmera olha na mesma direção da vista
- * da tela, com o mesmo campo de visão da `poseForView`, e só anda (para a
- * frente, para trás e para os lados) até as peças ocuparem a área útil (a
- * imagem sem `insets`, menos a margem `FRAME_MARGIN`) sem passar dela. A
- * dimensão mais justa encosta na margem; na outra, as peças ficam
- * centradas na área útil por um deslocamento da imagem (`shift`). Nunca
- * chega mais perto que `MIN_DISTANCE_RATIO` da distância da vista. Sem
- * pontos, é a pose da vista.
+ * Enquadra `subject` numa imagem de `width × height` px: a câmera olha na direção da vista da tela, com o mesmo
+ * campo, e só anda até as peças ocuparem a área útil (sem `insets`, menos `FRAME_MARGIN`); na outra dimensão, centra
+ * por `shift`. Nunca chega mais perto que `MIN_DISTANCE_RATIO` da distância da vista.
  */
 export function framedPose(
   view: CameraView,

@@ -3,13 +3,13 @@
 Padrão: 0,25 m de altura de projeto; a ponta da folha mais alta fica a 0,241 m do chão
 (altura real do GLB, com qualquer número de folhas). Vaso levemente cônico de ~0,13 m de
 diâmetro na boca e 0,116 m de altura.
-Vaso em paint_main, que o site recolore (o catálogo usa #f1f1f1 e #8a8d93), terra escura
+Vaso em paint_main, que o site recolore (o site usa #f1f1f1 e #8a8d93), terra escura
 (<id>_soil) e folhagem estilizada (<id>_leaf, verde sólido): poucas folhas largas,
 low-poly, que saem do meio da terra em roseta, sobem e se curvam para fora. Cada folha
 tem seção em V (nervura central marcada) e sombreamento facetado.
 
 Alcance horizontal das folhas limitado a MAX_REACH do eixo (conferido em build): o
-catálogo escala a planta por 1,4 e o encaixe do chão fica a 0,22 m da parede de fundo
+site escala a planta média por 1,4 e o encaixe do chão fica a 0,22 m da parede de fundo
 (0,22 / 1,4 = 0,157 m), então as folhas nunca encostam na parede. Nenhuma folha atravessa
 a borda do vaso: build amostra vértices e arestas das folhas e recusa ponto sobre a faixa
 de raio da borda que não fique pelo menos RIM_CLEARANCE acima do topo dela (vale para

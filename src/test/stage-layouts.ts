@@ -11,9 +11,9 @@ import { NO_INSETS, stageInsets, type StageInsets, type StageSize } from "@/lib/
  * 9:16 e feed 4:5, que nunca levam o deslocamento), quadrado, a cena do link
  * público e telas largas até 2560 × 1080.
  */
-export const ASPECTS = [390 / 844, 9 / 16, 4 / 5, 1, 4 / 3, 912 / 480, 16 / 9, 2560 / 1080];
+const ASPECTS = [390 / 844, 9 / 16, 4 / 5, 1, 4 / 3, 912 / 480, 16 / 9, 2560 / 1080];
 /** Tamanho virtual do canvas dos formatos acima. */
-export const CANVAS_HEIGHT = 1000;
+const CANVAS_HEIGHT = 1000;
 
 const GLOBALS = readFileSync(fileURLToPath(new URL("../app/globals.css", import.meta.url)), "utf8");
 
@@ -43,12 +43,7 @@ export interface StageLayout {
 const EDITOR_BOTTOM = 120;
 const PHONE_CAMERA_BAR = 60;
 
-/**
- * O editor com a interface por cima, com os tamanhos do `globals.css`:
- * janelas a partir de 720 px com o cartão do grupo fechado e aberto (e o
- * celular deitado, que já usa o cartão); celular em pé com a folha fechada
- * e aberta; com e sem o aviso de cópia.
- */
+/** O editor com a interface por cima, nos tamanhos do `globals.css`: cartão ou folha, fechados e abertos. */
 export function editorLayouts(): StageLayout[] {
   const card = [
     { width: 720, height: 600 },
@@ -101,13 +96,8 @@ export function editorLayouts(): StageLayout[] {
   return layouts;
 }
 
-/**
- * A página do setup com a interface por cima, com os tamanhos do
- * `globals.css`: janelas da mesa (900 a 2560 px de largura) com os painéis
- * abertos e escondidos; celular, tablet em pé e celular deitado com a gaveta
- * recolhida e aberta; com e sem o aviso de cópia.
- */
-export function setupPageLayouts(): StageLayout[] {
+/** A página do setup com a interface por cima, nos tamanhos do `globals.css`: painéis ou gaveta, abertos e fechados. */
+function setupPageLayouts(): StageLayout[] {
   const desk = [
     { width: 900, height: 600 },
     { width: 1280, height: 800 },

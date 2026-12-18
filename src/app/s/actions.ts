@@ -24,15 +24,9 @@ import { SETUP_IMAGE_FIELD, readSetupImageField } from "@/lib/setups/setup-image
 import { setupPath } from "@/lib/setups/share-path";
 
 /**
- * Botão "Salvar e compartilhar": grava a cena (e o título opcional, fora da
- * cena) como um setup novo e vai para o link público. O título passa pela
- * mesma regra do navegador; o tamanho da cena é conferido antes do
- * JSON.parse. Com sessão, o
- * setup é da conta e não expira; sem sessão, expira em 7 dias e o segredo de
- * edição vai para um cookie httpOnly deste navegador (nunca na URL nem no HTML).
- * O navegador guarda no máximo MAX_EDIT_COOKIES segredos: os mais antigos saem.
- * A imagem da cena para a prévia do link é opcional: ausente, inválida ou
- * sem conseguir gravar, o setup é salvo sem ela (a prévia sai só com texto).
+ * "Salvar e compartilhar": grava a cena e o título como um setup novo e vai para o link. Sem sessão, expira em 7
+ * dias e o segredo de edição vai para um cookie httpOnly (nunca na URL nem no HTML), no máximo MAX_EDIT_COOKIES.
+ * A imagem da prévia é opcional: sem ela, o setup é salvo do mesmo jeito.
  */
 export async function saveSetupAction(
   _previous: SaveSetupState,
@@ -91,10 +85,8 @@ async function saveSetupImage(slug: string, image: Uint8Array): Promise<void> {
 }
 
 /**
- * Botão "Guardar na minha conta" de `/s/[slug]`: assume o setup sem dono com
- * o segredo do cookie deste navegador e apaga o cookie (apagar um cookie numa
- * action já faz o Next renderizar a página de novo, sem o aviso de expiração).
- * Pedido que não vem de uma página do site é recusado sem mexer em nada.
+ * "Guardar na minha conta": assume o setup com o segredo do cookie e apaga o cookie (o Next renderiza a página
+ * de novo, sem o aviso de expiração). Pedido de fora do site é recusado sem mexer em nada.
  */
 export async function claimSetupAction(slug: string): Promise<ClaimSetupState> {
   if (!isSameOriginRequest(await headers(), process.env)) {

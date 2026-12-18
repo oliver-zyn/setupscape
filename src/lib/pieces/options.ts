@@ -3,49 +3,25 @@ import type { MonitorModelId } from "@/lib/models/monitor-models";
 import type { ExtraCategoryId } from "./categories";
 
 /*
- * As opções visuais de cada peça da cena: o que o painel oferece, o que a
- * cena grava (`schema.ts`) e o que move os modelos (`resolve.ts`). Sem marca,
- * nome de modelo nem id de produto: só forma, tamanho, cor e estilo. Sem Zod:
- * entra no navegador.
+ * As opções visuais de cada peça: o que o painel oferece, o que a cena grava (`schema.ts`) e o que move os modelos
+ * (`resolve.ts`). Só forma, tamanho, cor e estilo, sem marca nem produto. Sem Zod: entra no navegador.
  */
 
 /** Cor de uma peça sem cor escolhida na cena, do preto da paleta de docs/MODELOS_3D.md. */
 const BLACK = "#1e1f24";
 const WHITE = "#f1f1f1";
 
-// --- Gabinete --------------------------------------------------------------------------
-
 /** Tamanho do gabinete, do menor para o maior. */
 export const CASE_SIZES = ["compacto", "mini", "medio", "grande"] as const;
 export type CaseSize = (typeof CASE_SIZES)[number];
-
-export const CASE_SIZE_LABELS: Readonly<Record<CaseSize, string>> = {
-  compacto: "Compacto",
-  mini: "Mini torre",
-  medio: "Torre média",
-  grande: "Torre grande",
-};
 
 /** Estilo da torre média (os outros tamanhos têm um modelo só). */
 export const CASE_STYLES = ["classico", "malha", "madeira", "vidro", "panoramico"] as const;
 export type CaseStyle = (typeof CASE_STYLES)[number];
 
-export const CASE_STYLE_LABELS: Readonly<Record<CaseStyle, string>> = {
-  classico: "Clássico",
-  malha: "Frente de malha",
-  madeira: "Frente de madeira",
-  vidro: "Frente de vidro",
-  panoramico: "Panorâmico",
-};
-
 /** A lateral virada para a câmera: de vidro (o padrão) ou fechada. */
 export const CASE_SIDES = ["vidro", "fechada"] as const;
 export type CaseSide = (typeof CASE_SIDES)[number];
-
-export const CASE_SIDE_LABELS: Readonly<Record<CaseSide, string>> = {
-  vidro: "De vidro",
-  fechada: "Fechada",
-};
 
 /** Ventoinhas à mostra nos gabinetes que têm (`part_fan_1` a `part_fan_3`); sem escolha, as 3. */
 export const CASE_FAN_COUNTS = [0, 1, 2, 3] as const;
@@ -92,8 +68,6 @@ export function caseHasSideChoice(shape: CaseShape): boolean {
   return !(shape.tamanho === "medio" && shape.estilo === "panoramico");
 }
 
-// --- Placa de vídeo ---------------------------------------------------------------------
-
 /** Ventoinhas da placa de vídeo: 1 (compacta), 2 ou 3; a de turbina tem 1 (`turbina` na cena). */
 export const GPU_FAN_COUNTS = [1, 2, 3] as const;
 export type GpuFanCount = (typeof GPU_FAN_COUNTS)[number];
@@ -106,8 +80,6 @@ export const GPU_MODELS: Readonly<Record<GpuFanCount, "gpu_1fan" | "gpu_2fan" | 
   2: "gpu_2fan",
   3: "gpu_3fan",
 };
-
-// --- Monitor ------------------------------------------------------------------------------
 
 /** Formato do monitor: um modelo da família para cada um. */
 export const MONITOR_FORMATS = ["plano", "curvo", "ultrawide_plano", "ultrawide_curvo", "superwide_curvo"] as const;
@@ -158,8 +130,6 @@ export function formatAllowsPortrait(formato: MonitorFormat): boolean {
   return formato === "plano";
 }
 
-// --- Teclado, mouse, tapete e cadeira ------------------------------------------------
-
 export const DEFAULT_KEYBOARD_FORMAT = "full";
 export const KEYBOARD_DEFAULT_COLOR = BLACK;
 export const MOUSE_DEFAULT_COLOR = BLACK;
@@ -207,8 +177,6 @@ export const CHAIR_MODELS: Readonly<Record<ChairType, "chair_gaming" | "chair_er
 
 export const DEFAULT_CHAIR_TYPE: ChairType = "gamer";
 export const CHAIR_DEFAULT_COLOR = BLACK;
-
-// --- Extras ---------------------------------------------------------------------------------
 
 /** Uma variante de um tipo de extra: o modelo, a escala sobre ele e a cor sem escolha. */
 export interface ExtraVariant {

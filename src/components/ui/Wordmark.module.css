@@ -40,12 +40,7 @@
   box-shadow: var(--glow-led);
 }
 
-/*
- * No palco, enquanto a cena carrega: maior, e o filete pulsa devagar, entre
- * apagado e aceso (vai e volta). O único movimento sem ação do site. Com
- * menos movimento e na qualidade Baixa, `--dur-pulse` é zero: o filete fica
- * parado, aceso.
- */
+/* No palco, enquanto a cena carrega: maior, com o filete pulsando (parado com menos movimento e na Baixa). */
 .name[data-carregando] {
   font-size: var(--wordmark-size-stage);
 }

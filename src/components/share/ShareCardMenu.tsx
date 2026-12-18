@@ -11,7 +11,7 @@ import { menuKeyResult, openingForKey, openingIndex, type MenuOpening } from "./
 import styles from "./ShareActions.module.css";
 
 /** Nome de cada formato no menu; a medida do PNG vai ao lado, na mono. */
-export const SHARE_CARD_FORMAT_LABELS: Readonly<Record<ShareCardFormatId, string>> = {
+const SHARE_CARD_FORMAT_LABELS: Readonly<Record<ShareCardFormatId, string>> = {
   story: "Story",
   feed: "Feed",
 };
@@ -28,12 +28,7 @@ interface ShareCardMenuProps {
   onChoose: (format: ShareCardFormatId) => void;
 }
 
-/**
- * "Baixar card": um botão que abre o menu com Story e Feed (padrão de menu
- * da WAI-ARIA, teclado em `menu-navigation`). Abrir põe o foco no primeiro
- * item (ou no último, pela seta para cima); escolher, Esc ou clicar fora
- * fecha, e o foco volta ao botão quando estava no menu.
- */
+/** "Baixar card": botão com menu de Story e Feed no padrão de menu da WAI-ARIA (teclado em `menu-navigation`). */
 export function ShareCardMenu({ ready, hint, busy, onChoose }: ShareCardMenuProps) {
   const [open, setOpen] = useState(false);
   const [focusIndex, setFocusIndex] = useState(0);

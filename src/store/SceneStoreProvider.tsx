@@ -13,10 +13,7 @@ interface SceneStoreProviderProps {
   children: ReactNode;
 }
 
-/**
- * Um store por montagem. Para trocar de cena (outro setup na mesma rota),
- * dê outra `key` ao provider: as props só valem na montagem.
- */
+/** Um store por montagem; para trocar de cena, dê outra `key` ao provider. */
 export function SceneStoreProvider({ scene, children }: SceneStoreProviderProps) {
   const [store] = useState(() => createSceneStore(scene));
   return <SceneStoreContext value={store}>{children}</SceneStoreContext>;

@@ -10,31 +10,20 @@ import { isBackslashShortcut, keyBelongsElsewhere } from "@/lib/ui/shortcuts";
 interface ShellShortcutsOptions {
   /** `\`: no editor, entra e sai do modo de visualização; na página do setup, mostra e esconde o painel. */
   onBackslash: () => void;
-  /** A vista da câmera, que mora na casca. */
   view: CameraViewId;
   /** A pessoa girou ou aproximou a câmera: `V` volta para a vista de partida, em vez de trocar. */
   viewMoved?: boolean;
   onViewChange: (view: CameraViewId) => void;
-  /** Dia ou noite, como a casca mostra agora. */
   lighting: LightingMode;
   onLightingChange: (lighting: LightingMode) => void;
   /** Com o interior do PC aberto, `V` só fecha ele e volta à vista de antes (`onExitInterior`). */
   interiorOpen?: boolean;
   onExitInterior?: () => void;
-  /**
-   * Esc fora de diálogo, menu e campo de texto (que têm o Esc deles):
-   * devolve se fez algo, e só então a tecla para ali.
-   */
+  /** Esc fora de diálogo, menu e campo de texto; devolve se fez algo, e só então a tecla para ali. */
   onEscape?: () => boolean;
 }
 
-/**
- * Os atalhos de teclado das cascas (editor e página do setup): `\`, `V`
- * para alternar a vista (com a câmera girada, para voltar à de partida) e
- * `L`, a luz, só com o foco no palco, na interface por cima dele ou no
- * cabeçalho; e Esc. Devolve o que `V` e `L` acabaram de trocar, para a
- * região de status da casca: o leitor de tela ouve a escolha nova.
- */
+/** Atalhos das cascas (`\`, `V`, `L` e Esc); devolve o que `V` e `L` trocaram, para a região de status. */
 export function useShellShortcuts({
   onBackslash,
   view,

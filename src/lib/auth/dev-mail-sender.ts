@@ -1,4 +1,3 @@
-// Só servidor: grava em disco com node:fs. Nada é enviado de verdade.
 import "server-only";
 import path from "node:path";
 import { appendLine, enqueueForFile } from "../server/file-store";
@@ -13,11 +12,7 @@ export interface DevMailSenderOptions {
   logger?: Pick<Console, "info">;
 }
 
-/**
- * E-mail de desenvolvimento: imprime destinatário, assunto e link no console
- * do servidor e acrescenta a mensagem, uma por linha em JSON, à caixa de saída
- * em DATA_DIR, para o dono achar o link de login sem serviço de e-mail.
- */
+/** E-mail de desenvolvimento: imprime no console e acrescenta uma linha JSON à caixa de saída em DATA_DIR. */
 export function createDevMailSender(options: DevMailSenderOptions): MailSender {
   const file = path.join(options.dir, MAIL_OUTBOX_FILE);
   const now = options.now ?? (() => new Date());

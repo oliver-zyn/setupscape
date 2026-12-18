@@ -1,10 +1,8 @@
 import { test as base, expect, type ConsoleMessage } from "@playwright/test";
 
 /**
- * Avisos aceitos no console, com o texto inteiro. O "THREE.Clock" vem do
- * drei/fiber; os outros dois são do próprio Chromium (o SwiftShader avisa da
- * leitura de pixels) e do Next em desenvolvimento (CSS de /_next/static/
- * pré-carregado), não do código do site.
+ * Avisos aceitos no console, com o texto inteiro: o "THREE.Clock" vem do drei/fiber, os outros do Chromium
+ * (o SwiftShader avisa da leitura de pixels) e do Next em desenvolvimento, não do código do site.
  */
 const ACCEPTED_WARNINGS = [
   /^THREE\.Clock: This module has been deprecated\. Please use THREE\.Timer instead\.$/,
@@ -17,22 +15,15 @@ function formatConsoleMessage(message: ConsoleMessage): string {
   return `[${message.type()}] ${message.text()}${where ? ` (${where})` : ""}`;
 }
 
-/**
- * O botão das ferramentas do Next em desenvolvimento fica preso ao canto de
- * baixo, à esquerda, por cima do primeiro grupo da doca no celular. Os
- * testes o escondem (em produção, ele nem existe).
- */
+/** O botão das ferramentas do Next (só em desenvolvimento) fica por cima da doca no celular: os testes o escondem. */
 const HIDE_NEXT_DEV_TOOLS = "nextjs-portal { display: none !important; }";
 
 /** Chave da dica da câmera livre (src/store/view-store.ts): com ela, a dica já foi vista. */
 export const CAMERA_HINT_KEY = "setupscape:dica-da-camera";
 
 /**
- * `test` com uma guarda automática: cada teste falha se a página mostrar um
- * erro no console, uma exceção sem tratamento ou um aviso fora da lista acima.
- * E, também automático, sem o botão das ferramentas do Next por cima da página
- * e com a dica da câmera já vista (as capturas não mudam); os testes da dica
- * usam `test.use({ cameraHintSeen: false })`.
+ * `test` que falha com erro, exceção ou aviso fora da lista no console, sem o botão do Next por cima e com a dica da
+ * câmera já vista (as capturas não mudam); os testes da dica usam `test.use({ cameraHintSeen: false })`.
  */
 export const test = base.extend<{ consoleGuard: void; hideNextDevTools: void; cameraHint: void; cameraHintSeen: boolean }>({
   cameraHintSeen: [true, { option: true }],

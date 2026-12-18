@@ -1,7 +1,4 @@
-/*
- * Lista de peças da página do setup, dentro do painel "Peças do setup" (a
- * coluna de vidro, a rolagem e as margens vêm da casca da página).
- */
+/* Lista de peças do painel "Peças do setup"; coluna, rolagem e margens vêm da casca. */
 .groups {
   display: flex;
   flex-direction: column;
@@ -40,11 +37,7 @@
   gap: var(--space-2xs);
 }
 
-/*
- * Item de lista: transparente, com o hover por cima. Não é um controle: o
- * hover e o foco (a linha é focável) só acendem a dica com o nome completo,
- * as especificações e a cor, logo abaixo da linha.
- */
+/* Item de lista, não controle: hover e foco só acendem a dica logo abaixo da linha. */
 .line {
   position: relative;
   display: flex;
@@ -136,11 +129,7 @@
   white-space: nowrap;
 }
 
-/*
- * Dica da linha (hover ou foco): fica por cima da lista, logo abaixo da
- * linha, na superfície elevada. Sempre no DOM, para o leitor de tela ler
- * como descrição da linha.
- */
+/* Dica da linha, por cima da lista; sempre no DOM, para o leitor de tela ler como descrição. */
 .tip {
   position: absolute;
   top: 100%;
@@ -215,12 +204,7 @@
   box-shadow: inset 0 0 0 1px var(--color-line-strong);
 }
 
-/*
- * "Por dentro (N)" no fim do grupo PC: um botão discreto, na cara do
- * fantasma (texto apagado, `--color-hover` no hover), com a seta que gira ao
- * abrir. As linhas de dentro ficam recuadas, presas a um fio, para ler como
- * parte do PC.
- */
+/* "Por dentro (N)": botão discreto com a seta que gira; as linhas de dentro ficam recuadas, presas a um fio. */
 .inside {
   display: flex;
   flex-direction: column;

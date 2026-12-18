@@ -26,7 +26,6 @@ export interface BoxBody {
   size: Vec3;
   /** Centro da caixa em relação à origem da peça (o ponto de apoio). */
   center: Vec3;
-  /** Sempre a cor da categoria (`CATEGORIES[...].boxColor`). */
   color: string;
 }
 
@@ -38,16 +37,12 @@ export interface ModelBody {
   color: string | undefined;
   /** Escala por eixo, só nos `scale_axes` e dentro da faixa do contrato. */
   scale: Vec3;
-  /** Visibilidade de cada parte `part_*` do modelo. */
   parts: Readonly<Record<string, boolean>>;
   /** Aparece enquanto o GLB carrega e se ele falhar. */
   fallback: BoxBody;
   /** Peças presas a encaixes deste modelo, sem herdar a escala dele. */
   attachments: readonly SocketAttachment[];
-  /**
-   * Monitor em retrato: só o painel (`<id>_body`) gira 90° em volta do eixo
-   * da tela e sobe até a borda de baixo ficar na folga de sempre sobre o pé.
-   */
+  /** Monitor em retrato: só o painel (`<id>_body`) gira 90° em volta do eixo da tela e sobe sobre o pé. */
   portrait: boolean;
   /** Modelo articulado (o braço do monitor): a pose das juntas e a caixa que ela ocupa. */
   pose?: ModelPose;
@@ -61,11 +56,7 @@ export interface ModelBody {
   rgbOff?: boolean;
 }
 
-/**
- * O interior do gabinete montado pelos encaixes (`interior-layout.ts`), com
- * o modelo do manifesto de cada peça. Fica fora da assinatura do corpo:
- * mudar o interior não faz o gabinete sair e voltar.
- */
+/** O interior do gabinete montado; fora da assinatura do corpo, então mudá-lo não faz o gabinete sair e voltar. */
 export interface InteriorBody {
   layout: InteriorLayout;
   models: Readonly<Record<string, ModelEntry>>;
@@ -73,32 +64,25 @@ export interface InteriorBody {
   glass: boolean;
 }
 
-/**
- * O desenho na face de cima do tapete (`deskmatPattern`). Sem `color`, a
- * base é a cor do `paint_main` do GLB.
- */
+/** O desenho na face de cima do tapete; sem `color`, a base é a cor do `paint_main` do GLB. */
 export type DeskmatSurface = Omit<DeskmatPatternSpec, "color"> & { color: string | undefined };
 
-/** O papel de parede de uma tela: o tema e a proporção dela (`screenAspectOf`). */
 export interface ScreenWallpaper {
   theme: MonitorWallpaper;
   aspect: number;
 }
 
 /** Pose de um modelo articulado, aplicada na instância pelos nomes dos nós. */
-export interface ModelPose {
+interface ModelPose {
   joints: readonly JointPose[];
-  /**
-   * Caixa da peça posada, em relação à origem dela: vale no lugar das
-   * medidas do manifesto, que são as da pose de repouso.
-   */
+  /** Caixa da peça posada, relativa à origem: vale no lugar das medidas do manifesto, que são as da pose de repouso. */
   box: { center: Vec3; size: Vec3 };
 }
 
 export type ItemBody = ModelBody | BoxBody;
 
 /** Peça posta num empty `socket_*` do modelo que a segura (a GPU no gabinete). */
-export interface SocketAttachment {
+interface SocketAttachment {
   key: string;
   socket: string;
   rotationY: number;
@@ -109,7 +93,6 @@ export interface SocketAttachment {
 export interface AssembledItem {
   /** Estável entre montagens: serve de `key` no React. */
   key: string;
-  /** Slot da cena de onde a peça veio. */
   slot: SlotId;
   position: Vec3;
   /** Giro em torno de Y, em radianos (0 = frente para +Z). */
@@ -121,10 +104,7 @@ export interface AssembledItem {
 
 export type { ItemOf } from "./schema";
 
-/**
- * Caixa genérica de cada categoria, nas medidas aproximadas do modelo-base
- * (a escala da peça vale sobre elas, como nos modelos).
- */
+/** Caixa genérica de cada categoria, nas medidas aproximadas do modelo-base (a escala da peça vale sobre elas). */
 const BOX_SIZES: Readonly<Record<CategoryId, Vec3>> = {
   pc_case: [0.21, 0.45, 0.45],
   gpu: [0.3, 0.041, 0.12],
@@ -146,7 +126,6 @@ const BOX_SIZES: Readonly<Record<CategoryId, Vec3>> = {
   // A tábua do `wall_shelf` e o conjunto do `hex_panel` (a montagem encosta as duas na parede).
   wall_shelf: [0.8, 0.025, 0.2],
   hex_panel: [0.508, 0.328, 0.012],
-  // Os acessórios, nas medidas dos modelos (`ACCESSORY_BOXES`).
   clock: centerAndSize(ACCESSORY_BOXES.clock_retro).size,
   speaker: centerAndSize(ACCESSORY_BOXES.speaker).size,
   mic_arm: centerAndSize(ACCESSORY_BOXES.mic_arm).size,
@@ -164,11 +143,7 @@ const BOX_SIZES: Readonly<Record<CategoryId, Vec3>> = {
   wrist_rest: [0.44, 0.02, 0.08],
 };
 
-/**
- * Centro da caixa da categoria fora do meio da base, sem escala: o
- * microfone tem a origem no grampo, na borda de trás, e o braço vai para a
- * frente; a webcam, no topo do monitor, e desce atrás dele.
- */
+/** Centro da caixa fora do meio da base, sem escala (o microfone no grampo, a webcam no topo do monitor). */
 const BOX_CENTERS: Partial<Readonly<Record<CategoryId, Vec3>>> = {
   // O eixo da barra de luz, acima e um pouco à frente do ponto de apoio (docs/MODELOS_3D.md).
   monitor_light_bar: [0, 0.021, 0.0105],
@@ -178,11 +153,7 @@ const BOX_CENTERS: Partial<Readonly<Record<CategoryId, Vec3>>> = {
   star_projector: centerAndSize(ACCESSORY_BOXES.star_projector).center,
 };
 
-/**
- * Painel do `monitor_27_flat` sem escala (a malha `monitor_27_flat_body`):
- * altura e folga da borda de baixo sobre a mesa. A largura é a do modelo.
- * Só ele vai para retrato (`allowsPortrait`), então só ele usa estas medidas.
- */
+/** Painel do `monitor_27_flat` sem escala: altura e folga da borda de baixo; só ele vai para retrato. */
 export const MONITOR_PANEL = { height: 0.3607, lift: 0.105 } as const;
 
 /** Medidas da caixa da categoria sem escala, para a peça que ainda não existe. */
@@ -190,31 +161,19 @@ export function boxSizeOf(categoria: CategoryId): Vec3 {
   return BOX_SIZES[categoria];
 }
 
-/**
- * Caixa do monitor sem escala: as medidas do modelo da família (a escala da
- * peça vale sobre a tela nominal dele), para a caixa decidir igual ao modelo,
- * também com o segundo monitor girado; sem modelo da família, a da categoria.
- */
+/** Caixa do monitor sem escala nas medidas do modelo da família, para decidir igual a ele; senão, a da categoria. */
 export function monitorBoxSize(modelId: string | null | undefined): Vec3 {
   const model = monitorModelOf(modelId);
   return model ? [model.width, model.height, model.depth] : BOX_SIZES.monitor;
 }
 
-/**
- * Caixa do gabinete sem escala: as medidas do modelo da família, para a
- * caixa decidir igual ao modelo (mesa ou chão); sem modelo da família, a da
- * categoria (a do `pc_case_mid`).
- */
+/** Caixa do gabinete sem escala, nas medidas do modelo da família; sem ele, a do `pc_case_mid`. */
 function caseBoxSize(modelId: string | null | undefined): Vec3 {
   const model = caseModelOf(modelId);
   return model ? [model.width, model.height, model.depth] : BOX_SIZES.pc_case;
 }
 
-/**
- * Caixa da categoria sem escala; monitor e gabinete nas medidas do modelo da
- * família, e os acessórios nas do modelo deles (`ACCESSORY_BOXES`): a caixa
- * decide igual ao modelo, com ou sem o manifesto.
- */
+/** Caixa sem escala; monitor, gabinete e acessórios nas medidas do modelo, para decidir igual sem o manifesto. */
 function baseBoxSize(categoria: CategoryId, modelId: string | null): Vec3 {
   if (categoria === "monitor") return monitorBoxSize(modelId);
   if (categoria === "pc_case") return caseBoxSize(modelId);
@@ -244,11 +203,7 @@ export function sizeOf(body: ItemBody): Vec3 {
   return [x * scaleX, y * scaleY, z * scaleZ];
 }
 
-/**
- * Centro e medidas da peça em relação à origem dela: a caixa genérica e a
- * pose do modelo articulado dizem o centro; o modelo comum tem a origem no
- * centro da base.
- */
+/** Centro e medidas da peça em relação à origem; o modelo comum tem a origem no centro da base. */
 export function localBoxOf(body: ItemBody): { center: Vec3; size: Vec3 } {
   if (body.kind === "box") return { center: body.center, size: body.size };
   if (body.pose) return body.pose.box;
@@ -263,11 +218,7 @@ export function localBoxOf(body: ItemBody): { center: Vec3; size: Vec3 } {
   return { center: [0, size[1] / 2, 0], size };
 }
 
-/**
- * O monitor em retrato: o modelo gira só o painel; a caixa genérica fica de
- * pé com as mesmas medidas do modelo em retrato (a largura é a altura do
- * painel), para a montagem e a lista de peças decidirem igual sem o GLB.
- */
+/** O monitor em retrato: o modelo gira o painel; a caixa genérica fica de pé com as medidas do modelo em retrato. */
 export function inPortrait(body: ItemBody): ItemBody {
   return body.kind === "box"
     ? standingBox(body)
@@ -292,14 +243,7 @@ export function findItem<S extends SceneItem["slot"]>(
   return scene.itens.find((item): item is ItemOf<S> => item.slot === slot);
 }
 
-/**
- * Modelo do manifesto, se existir e for da mesma categoria da peça; sem ele,
- * o modelo-base que o substitui (um `keyboard_60` vira o `keyboard_full`
- * estreitado); senão a caixa da categoria. A caixa do teclado tem as medidas
- * do `keyboard_full`, então leva a escala do substituto; nas outras
- * categorias o substituto (que é de teclado) não vale. A cor da cena já vem
- * em `params.cor`.
- */
+/** O modelo do manifesto da categoria, senão o substituto (`keyboard_60` → `keyboard_full` estreito), senão a caixa. */
 export function resolveBody(
   categoria: CategoryId,
   modelId: string | null,
@@ -325,11 +269,7 @@ export function resolveBody(
   };
 }
 
-/**
- * Caixa da categoria (nas medidas `base`, com o centro em `offCenter` ou no
- * meio da base), na cor da categoria, com a escala da peça em todos os
- * eixos (sem `scale_axes`, não há eixo proibido).
- */
+/** Caixa da categoria, na cor dela, com a escala da peça em todos os eixos (sem `scale_axes`, não há eixo proibido). */
 function genericBox(
   categoria: CategoryId,
   base: Vec3,
@@ -342,8 +282,7 @@ function genericBox(
     height * clampScale(escala?.y),
     depth * clampScale(escala?.z),
   ];
-  // A GPU tem a origem no suporte traseiro, na face das ventoinhas: a placa
-  // corre para +X e a espessura para +Y.
+  // A GPU tem a origem no suporte traseiro: a placa corre para +X e a espessura para +Y.
   const centerX = categoria === "gpu" ? size[0] / 2 : 0;
   const center: Vec3 = offCenter
     ? [offCenter[0] * (size[0] / width), offCenter[1] * (size[1] / height), offCenter[2] * (size[2] / depth)]

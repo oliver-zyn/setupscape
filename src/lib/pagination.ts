@@ -1,7 +1,4 @@
-/**
- * Inteiro dentro de [min, max]; `undefined` ou valor não finito viram `fallback`.
- * Regra da paginação da lista de setups.
- */
+/** Inteiro dentro de [min, max]; `undefined` ou valor não finito viram `fallback`. */
 export function clampInteger(
   value: number | undefined,
   fallback: number,

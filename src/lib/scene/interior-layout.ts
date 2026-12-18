@@ -39,11 +39,8 @@ import { rotateByEuler } from "./euler";
 import type { ItemOf } from "./schema";
 
 /*
- * O interior do PC montado pelos encaixes (docs/MODELOS_3D.md, "Interior do PC"):
- * cada peça com o modelo, a posição e o giro no sistema do gabinete (dentro
- * do grupo espelhado dele, sem a escala, que é 1), a cor do `paint_main`, as
- * partes, o RGB e a pose dos nós dos cabos. Puro, pela tabela de encaixes
- * (`interior-sockets.ts`): sai igual com ou sem os GLBs, e o teste confere.
+ * O interior do PC montado pelos encaixes (docs/MODELOS_3D.md, "Interior do PC"), no sistema do gabinete (dentro do
+ * grupo espelhado dele, sem escala). Puro, pela tabela de `interior-sockets.ts`: sai igual com ou sem os GLBs.
  */
 
 /** Uma peça do interior, no sistema do gabinete. */
@@ -110,13 +107,11 @@ function fanModel(size: 0.12 | 0.14, rgb: boolean): CaseFanModelId {
   return CASE_FAN_SIZE[model] === size ? model : "fan_120";
 }
 
-/** O interior resolvido do PC, montado pelos encaixes do gabinete. */
 export function interiorLayout(pc: ItemOf<"pc">): InteriorLayout {
   return layoutOf(resolveInterior(pc));
 }
 
-/** A montagem de um interior já resolvido (`resolveInterior`). */
-export function layoutOf(interior: ResolvedInterior): InteriorLayout {
+function layoutOf(interior: ResolvedInterior): InteriorLayout {
   const { rules } = interior;
   const caseId = rules.caseId;
   const parts: InteriorPart[] = [];

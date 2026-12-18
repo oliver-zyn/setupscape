@@ -1,8 +1,6 @@
 /**
- * Medidas de uma fonte TrueType lidas direto das tabelas (`cmap`, `hmtx`,
- * `hhea`, `head`), sem dependência: a imagem do link mede o texto com as
- * mesmas fontes estáticas que desenha, e os testes conferem nomes do
- * catálogo com elas.
+ * Medidas de uma fonte TrueType lidas direto das tabelas (`cmap`, `hmtx`, `hhea`, `head`), sem dependência: a
+ * imagem do link mede o texto com as mesmas fontes estáticas que desenha.
  */
 export interface FontMetrics {
   unitsPerEm: number;
@@ -32,11 +30,7 @@ export function readFontMetrics(data: Uint8Array): FontMetrics {
   };
 }
 
-/**
- * Largura do texto em pixels no tamanho dado: a soma dos avanços, sem
- * kerning (que na Archivo só aperta). Caractere que a fonte não tem conta
- * como o "M", para errar para mais.
- */
+/** Largura em pixels: a soma dos avanços, sem kerning (que na Archivo só aperta); glifo que falta conta como "M". */
 export function textWidth(metrics: FontMetrics, text: string, size: number): number {
   const fallback = metrics.advance(M_CODE_POINT) ?? metrics.unitsPerEm;
   let units = 0;

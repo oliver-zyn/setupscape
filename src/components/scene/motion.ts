@@ -44,11 +44,7 @@ export function easeInOut(progress: number): number {
 }
 
 export interface SceneChangeMotion {
-  /**
-   * A cena mudou desde a última montagem das peças: foi quem edita. Uma
-   * montagem nova com a mesma cena (o manifesto dos modelos mudou) aparece
-   * no lugar.
-   */
+  /** A cena mudou desde a última montagem (foi quem edita); a mesma cena com outro manifesto aparece no lugar. */
   sceneChanged: boolean;
   reducedMotion: boolean;
   /** No baixo, as peças trocam direto: cada quadro a menos conta no aparelho fraco. */

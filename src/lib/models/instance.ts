@@ -39,21 +39,16 @@ export interface CreateModelInstanceOptions {
 }
 
 /**
- * Piso de luminância dos materiais fixos, por categoria (`FIXED_LUMINANCE_FLOOR`).
- * Só a cadeira: o miolo do assento e do encosto, a malha, o estofado e as
- * rodas saem do GLB quase pretos (#0b0c0f e #1e1f24) e, de dia, viravam uma
- * silhueta. Com o piso, ficam num grafite (~#2a2c32), no mesmo tom.
+ * Piso de luminância dos materiais fixos, por categoria. Só a cadeira: o miolo, a malha, o estofado e as rodas saem
+ * do GLB quase pretos e, de dia, virariam uma silhueta; com o piso, ficam num grafite.
  */
 export const FIXED_LUMINANCE_FLOOR: Readonly<Partial<Record<ModelCategory, number>>> = {
   chair: 0.025,
 };
 
 /**
- * Clona a cena do GLB para uma instância. Geometrias e materiais fixos são
- * compartilhados com o original; `paint_main` ganha uma cópia por instância,
- * para duas instâncias não dividirem a cor, e o material fixo mais escuro que
- * `fixedLuminanceFloor` ganha uma cópia clareada. Malha transparente (vidro)
- * não projeta nem recebe sombra; as opacas recebem e projetam, se pedido.
+ * Clona a cena do GLB para uma instância, com geometrias e materiais fixos compartilhados; `paint_main` e o fixo mais
+ * escuro que o piso ganham cópias próprias. Vidro não projeta nem recebe sombra.
  */
 export function createModelInstance(
   source: Object3D,
@@ -121,11 +116,7 @@ function luminanceOf({ r, g, b }: Color): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/**
- * Clareia a cor (linear) até a luminância `floor`, multiplicando os três
- * canais juntos para manter o tom; preto vira cinza. Cor já acima fica igual.
- * Com piso até 0,0722, nenhum canal passa de 1.
- */
+/** Clareia a cor (linear) até `floor` nos três canais juntos (mantém o tom); com piso até 0,0722, nenhum passa de 1. */
 export function liftToLuminance(color: Color, floor: number): void {
   const luminance = luminanceOf(color);
   if (luminance >= floor) {
@@ -167,12 +158,7 @@ export function applyPartVisibility(
   }
 }
 
-/**
- * Marca nos nós pelo nome a visibilidade que a captura da cena usa
- * (`userData.snapshotVisible`, lida por `drawSnapshot`): a lateral do
- * gabinete, que o "Ver por dentro" tira da tela mas o card mostra. Os nós
- * fora do mapa perdem a marca.
- */
+/** Marca nos nós a visibilidade da captura (`userData.snapshotVisible`): a lateral que o "Por dentro" tira da tela. */
 export function applySnapshotVisibility(root: Object3D, visibility: Readonly<Record<string, boolean>>): void {
   root.traverse((node) => {
     const visible = visibility[node.name];
@@ -184,10 +170,7 @@ export function applySnapshotVisibility(root: Object3D, visibility: Readonly<Rec
   });
 }
 
-/**
- * Pose de um nó do GLB pelo nome: as juntas do braço do monitor. Só dados
- * (sem three.js), para a montagem da cena calcular e guardar.
- */
+/** Pose de um nó do GLB pelo nome (as juntas do braço), só dados, para a montagem calcular. */
 export interface JointPose {
   node: string;
   /** Translação no pai; sem ela, a do GLB. */
@@ -197,10 +180,7 @@ export interface JointPose {
   order: "XYZ" | "YXZ";
 }
 
-/**
- * Posa os nós pelo nome (`JointPose`); nome ausente é ignorado. Cada pose
- * substitui a anterior do nó: a translação só muda quando vem na pose.
- */
+/** Posa os nós pelo nome; cada pose substitui a anterior do nó, e a translação só muda quando vem nela. */
 export function applyJointPoses(root: Object3D, joints: readonly JointPose[]): void {
   for (const { node, position, rotation, order } of joints) {
     const object = root.getObjectByName(node);
@@ -224,12 +204,8 @@ interface NodePose {
 const landscapePoses = new WeakMap<Object3D, NodePose>();
 
 /**
- * Monitor em retrato: a malha do painel (`<id>_body`) gira 90° em volta do
- * eixo da tela (Z), no centro dela, e sobe até a borda de baixo ficar na
- * mesma folga de paisagem sobre o pé, que não muda. O grupo escala depois
- * do giro (`scaleX`, `scaleY`): o painel compensa a troca de eixos para sair
- * com a largura da paisagem na vertical. Em paisagem, volta à pose do GLB
- * (no contrato, sem transformação: a malha já está no lugar).
+ * Monitor em retrato: a malha do painel (`<id>_body`) gira 90° em volta do eixo da tela (Z) e sobe até a mesma folga
+ * sobre o pé. O grupo escala depois do giro, então o painel compensa a troca de eixos. Em paisagem, volta à do GLB.
  */
 export function applyPanelPose(
   root: Object3D,
@@ -303,21 +279,17 @@ function localBox(node: Object3D): Box3 {
 }
 
 /** O material que acende com o RGB do PC (`emissive_rgb`, docs/MODELOS_3D.md). */
-export const RGB_MATERIAL_NAME = "emissive_rgb";
+const RGB_MATERIAL_NAME = "emissive_rgb";
 
 /**
  * O RGB apagado de uma peça: plástico escuro fosco, sem brilho. O nome não
  * começa com `emissive_`, então a luz da cena não o acende.
  */
-export const RGB_OFF_MATERIAL = new MeshStandardMaterial({ name: "rgb_off", color: 0x1a1b20, roughness: 0.6 });
+const RGB_OFF_MATERIAL = new MeshStandardMaterial({ name: "rgb_off", color: 0x1a1b20, roughness: 0.6 });
 
 const rgbMaterials = new WeakMap<Mesh, Material>();
 
-/**
- * Apaga (ou volta a acender) o RGB da instância: as malhas do
- * `emissive_rgb` trocam de material pelo `RGB_OFF_MATERIAL`, compartilhado,
- * e voltam ao delas.
- */
+/** Apaga (ou acende de novo) o RGB: as malhas do `emissive_rgb` trocam pelo `RGB_OFF_MATERIAL` e voltam ao delas. */
 export function applyRgbOff(root: Object3D, off: boolean): void {
   root.traverse((object) => {
     if (!isMesh(object) || Array.isArray(object.material)) {
@@ -343,10 +315,7 @@ export interface NodeAdjust {
 
 const restNodes = new WeakMap<Object3D, { y: number; scaleY: number }>();
 
-/**
- * Ajusta os nós pelo nome (`NodeAdjust`); nome ausente é ignorado. O que o
- * ajuste não diz volta ao do GLB, guardado no primeiro ajuste.
- */
+/** Ajusta os nós pelo nome; o que o ajuste não diz volta ao do GLB, guardado no primeiro ajuste. */
 export function applyNodeAdjusts(root: Object3D, adjusts: readonly NodeAdjust[]): void {
   for (const { node, y, scaleY } of adjusts) {
     const object = root.getObjectByName(node);

@@ -23,12 +23,7 @@ interface PresetGalleryProps {
   onStartEmpty: () => void;
 }
 
-/**
- * A galeria de setups prontos: "Montar do zero" e uma miniatura de cada
- * setup pronto, com o nome, as cores e a descrição. Abre sozinha na
- * primeira visita e pelo "Setups prontos" do cabeçalho; Esc, ✕ e o clique
- * fora fecham.
- */
+/** A galeria de setups prontos e "Montar do zero"; abre sozinha na primeira visita e pelo cabeçalho. */
 export function PresetGallery({ open, onOpenChange, sceneEmpty, error, onChoose, onStartEmpty }: PresetGalleryProps) {
   const presets = usePresets();
   return (

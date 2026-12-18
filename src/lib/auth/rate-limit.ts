@@ -1,8 +1,4 @@
-/**
- * Limite simples em memória: uma vez por chave a cada `intervalMs`. Vale só
- * dentro de um processo (como os adaptadores em arquivo); com várias
- * instâncias, trocar por um limite no banco ou no proxy.
- */
+/** Uma vez por chave a cada `intervalMs`, em memória: vale só dentro de um processo. */
 export interface RateLimiter {
   /** true e marca o horário se a chave está livre; false se ainda não passou o intervalo. */
   tryAcquire(key: string): boolean;

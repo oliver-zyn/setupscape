@@ -36,9 +36,7 @@ export interface ModelInstanceProps {
   model: ModelEntry | null;
   /** Cor do `paint_main`; sem ela, a do GLB. Ignorada se o modelo não aceita cor. */
   color?: string;
-  /** Escala por eixo já resolvida (`resolveScale`). */
   scale?: Vec3;
-  /** Visibilidade das partes `part_*` já resolvida (`resolvePartVisibility`). */
   parts?: Readonly<Record<string, boolean>>;
   /** Monitor em retrato: o painel fica de pé sobre o mesmo pé (`applyPanelPose`). */
   portrait?: boolean;
@@ -58,18 +56,13 @@ export interface ModelInstanceProps {
   fallback: ReactNode;
   /** Falso para peças que só recebem sombra, como o quarto. */
   castShadow?: boolean;
-  /**
-   * Peças presas a encaixes do modelo (`SocketMount`): aparecem só com o GLB
-   * carregado, fora da escala dele, e a falha do GLB fica com este boundary.
-   */
+  /** Peças presas a encaixes do modelo (`SocketMount`): só com o GLB carregado, fora da escala dele. */
   children?: ReactNode;
 }
 
 /**
- * Um modelo do manifesto na origem do grupo pai: a origem do GLB (ponto de
- * apoio) fica em (0, 0, 0), sem recentralizar pela caixa. Quem posiciona,
- * gira ou espelha é o grupo em volta. Cada instância tem Suspense e error
- * boundary próprios, para um GLB lento ou quebrado não derrubar a cena.
+ * Um modelo do manifesto com a origem do GLB (o ponto de apoio) na origem do grupo pai, sem recentralizar. Cada
+ * instância tem Suspense e error boundary próprios: um GLB lento ou quebrado não derruba a cena.
  */
 export function ModelInstance({
   model,

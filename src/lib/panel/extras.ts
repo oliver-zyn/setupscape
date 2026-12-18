@@ -1,7 +1,6 @@
 import type { ExtraBlocker } from "@/lib/scene/extra-layout";
 import { SLOTS, type SceneSurface } from "@/lib/scene/slots";
 
-/** O rótulo de cada superfície em "Onde fica". */
 export const SURFACE_LABELS: Readonly<Record<SceneSurface, string>> = {
   mesa: "Mesa",
   prateleira: "Prateleira",
@@ -57,12 +56,8 @@ export function extraBlockedReason(superficie: SceneSurface, blocker: ExtraBlock
 const NO_PLACE_HINT: ReadonlySet<ExtraBlocker> = new Set(["sem_monitor", "barra_luz", "repetido"]);
 
 /**
- * O aviso de um extra guardado que não aparece na cena: qual e por quê
- * ("Luminária articulada preta" continua no setup, mas não aparece na
- * cena: sem espaço na mesa.). A dica de "Onde fica" só vem quando o extra
- * tem outra superfície para escolher (`canMove`): o que só vai num lugar (a
- * mesa das caixas de som, do microfone e da webcam; a parede do pôster)
- * fica só com o motivo.
+ * Aviso de um extra guardado que não aparece na cena, com o motivo. A dica de "Onde fica" só vem quando o extra
+ * tem outra superfície para escolher (`canMove`).
  */
 export function extraHiddenNotice(
   name: string,
@@ -73,12 +68,4 @@ export function extraHiddenNotice(
   const reason = extraBlockedReason(superficie, blocker);
   const hint = canMove && !NO_PLACE_HINT.has(blocker) ? ' Escolha outro lugar em "Onde fica" ou tire outra decoração.' : "";
   return `"${name}" continua no setup, mas não aparece na cena: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}${hint}`;
-}
-
-const PLACE_LIST = new Intl.ListFormat("pt-BR", { type: "disjunction" });
-
-/** Onde o extra pode ficar, numa frase curta: "Mesa ou prateleira", "Parede". */
-export function placeText(permitidas: readonly SceneSurface[]): string {
-  const text = PLACE_LIST.format(permitidas.map((superficie) => SURFACE_LABELS[superficie].toLowerCase()));
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 }

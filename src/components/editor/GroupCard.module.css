@@ -1,8 +1,4 @@
-/*
- * O cartão do grupo: cabeçalho fixo (nome com o filete do acento, ✕ e as
- * abas do PC) e o corpo rolando por baixo, com o "Próximo" no fim. Quem
- * põe o cartão na tela (o cartão flutuante ou a folha) dá a altura.
- */
+/* O cartão do grupo: cabeçalho fixo e corpo rolando; quem põe o cartão na tela dá a altura. */
 .card {
   display: flex;
   flex-direction: column;

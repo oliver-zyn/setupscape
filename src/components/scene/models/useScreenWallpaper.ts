@@ -11,11 +11,7 @@ export const WallpaperResolutionContext = createContext<number>(
   QUALITY_SETTINGS.high.wallpaperResolution,
 );
 
-/**
- * Põe o papel na tela do modelo enquanto ele estiver escolhido: a textura
- * vem do cache (dividida entre telas iguais) e volta para ele ao trocar o
- * papel, a orientação ou a qualidade, ou ao sair da cena. Sem papel, nada.
- */
+/** Põe o papel na tela enquanto escolhido; a textura vem do cache (dividida entre telas iguais) e volta ao sair. */
 export function useScreenWallpaper(
   root: Object3D,
   wallpaper: ScreenWallpaper | undefined,

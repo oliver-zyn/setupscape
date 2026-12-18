@@ -1,28 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SceneEditError } from "@/lib/scene/edit";
 import type { SceneItem } from "@/lib/scene/schema";
-import { categoryName, SLOT_CATEGORY } from "./categories";
 import { colorInputValue, defaultItemColor, normalizeHexColor } from "./colors";
 import { editErrorMessage } from "./errors";
-import { extraBlockedReason, extraHiddenNotice, placeText } from "./extras";
-
-describe("categoria de cada slot", () => {
-  it("cada slot de item único põe uma categoria; no PC, o gabinete", () => {
-    expect(SLOT_CATEGORY).toEqual({
-      pc: "pc_case",
-      monitor: "monitor",
-      teclado: "keyboard",
-      mouse: "mouse",
-      tapete: "deskmat",
-      cadeira: "chair",
-    });
-  });
-
-  it("o nome da categoria no meio da frase começa em minúscula", () => {
-    expect(categoryName("gpu")).toBe("placa de vídeo");
-    expect(categoryName("deskmat")).toBe("mousepad ou desk mat");
-  });
-});
+import { extraBlockedReason, extraHiddenNotice } from "./extras";
 
 describe("motivos dos extras que não cabem", () => {
   it("diz por que a superfície não aceita mais um extra", () => {
@@ -46,12 +27,6 @@ describe("motivos dos extras que não cabem", () => {
     expect(extraHiddenNotice("Webcam preta", "mesa", "sem_monitor", true)).toBe(
       '"Webcam preta" continua no setup, mas não aparece na cena: escolha um monitor primeiro.',
     );
-  });
-
-  it("onde o extra pode ficar, numa frase curta", () => {
-    expect(placeText(["mesa", "prateleira"])).toBe("Mesa ou prateleira");
-    expect(placeText(["chao", "mesa", "prateleira"])).toBe("Chão, mesa ou prateleira");
-    expect(placeText(["parede"])).toBe("Parede");
   });
 });
 

@@ -1,7 +1,4 @@
-/*
- * Fino e sem fundo próprio: a faixa do palco (opaca até perto da base, depois
- * transparente) garante a leitura sobre a cena, com o texto na parte opaca.
- */
+/* Fino e sem fundo próprio: a faixa do palco garante a leitura sobre a cena. */
 .header {
   display: flex;
   flex: none;
@@ -28,10 +25,7 @@
   min-width: 0;
 }
 
-/*
- * Celular: nome, tema, conta e salvar cabem em 360 px com respiros
- * menores, e os botões de texto do cabeçalho com menos recheio dos lados.
- */
+/* Celular: nome, tema, conta e salvar cabem em 360 px com respiros e recheios menores. */
 @media (width < 900px) {
   .header {
     gap: var(--space-s);

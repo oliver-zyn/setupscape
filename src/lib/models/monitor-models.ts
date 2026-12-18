@@ -1,9 +1,6 @@
 /**
- * Família de monitores de docs/MODELOS_3D.md ("Monitores"): um GLB por
- * proporção e curvatura, todos com o mesmo desenho.
- * O catálogo escolhe o modelo pela classe da peça e calcula a escala sobre a
- * tela nominal de cada um; a cena usa as medidas para a caixa genérica, para
- * o pé no tampo e para decidir o retrato. Sem Zod: entra no navegador.
+ * Família de monitores de docs/MODELOS_3D.md ("Monitores"): um GLB por proporção e curvatura. A peça escala sobre a
+ * tela nominal de cada um; a cena usa as medidas para a caixa genérica, o pé e o retrato. Sem Zod: entra no navegador.
  */
 export const MONITOR_MODEL_IDS = [
   "monitor_27_flat",
@@ -16,7 +13,7 @@ export const MONITOR_MODEL_IDS = [
 export type MonitorModelId = (typeof MONITOR_MODEL_IDS)[number];
 
 export interface MonitorModelSpec {
-  /** Tela nominal: a escala do catálogo é a razão sobre ela. */
+  /** Tela nominal: a escala da peça é a razão sobre ela. */
   diagonalIn: number;
   /** Proporção da tela nominal (largura e altura em partes ou em pixels). */
   aspect: { width: number; height: number };
@@ -40,7 +37,7 @@ export interface MonitorModelSpec {
   depth: number;
 }
 
-/** O monitor do contrato do site, que o catálogo usava para tudo antes da família. */
+/** O monitor-base do contrato do site. */
 export const BASE_MONITOR_MODEL: MonitorModelId = "monitor_27_flat";
 
 const SCREEN_27 = { diagonalIn: 27, aspect: { width: 16, height: 9 } } as const;
@@ -106,10 +103,8 @@ export const MONITOR_MODELS: Readonly<Record<MonitorModelId, MonitorModelSpec>> 
 };
 
 /**
- * Raio da curva dos monitores curvos (docs/MODELOS_3D.md, "Monitores"), sem escala.
- * A fita é reta e encosta no meio da carcaça, o ponto mais de trás: nas
- * pontas a carcaça vem para a frente e a fita se afasta dela. A webcam ao
- * lado da barra de luz acompanha a mesma curva no topo do painel.
+ * Raio da curva dos monitores curvos (docs/MODELOS_3D.md, "Monitores"), sem escala. A fita encosta no meio da
+ * carcaça e se afasta nas pontas; a webcam ao lado da barra acompanha a curva.
  */
 export const MONITOR_CURVE_RADIUS: Readonly<Partial<Record<MonitorModelId, number>>> = {
   monitor_27_curved: 1.5,

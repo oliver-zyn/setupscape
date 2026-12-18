@@ -66,7 +66,6 @@ function positiveNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
-/** Lê do navegador o que o automático usa para escolher o nível. */
 export function readDeviceProfile(env: BrowserEnvironment): DeviceProfile {
   return {
     cores: positiveNumber(env.navigator.hardwareConcurrency),

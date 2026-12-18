@@ -48,11 +48,7 @@ import { SceneStars } from "./SceneStars";
 import { StageVignette } from "./StageVignette";
 import styles from "./SceneCanvas.module.css";
 
-/**
- * Tom neutro: preserva as cores escolhidas na cena. Com o pós-processamento,
- * o mesmo tom vai no fim dele, e o antisserrilhado é o MSAA do compositor (o
- * do canvas não vale ali e dobraria o custo).
- */
+/** Tom neutro; com o compositor, o tom vai no fim e o antisserrilhado é o MSAA dele (o do canvas dobraria o custo). */
 const GL_WITH_COMPOSER = { toneMapping: NeutralToneMapping, antialias: false };
 const GL_DIRECT = { toneMapping: NeutralToneMapping, antialias: true };
 const CANVAS_STYLE = { position: "absolute", inset: 0 } as const;
@@ -71,10 +67,7 @@ export interface SceneCanvasProps {
   scene: Scene;
   /** Vista de partida da câmera; trocar desliza a câmera até a nova. */
   view: CameraViewId;
-  /**
-   * Muda a cada vista pedida (o botão, `V`), mesmo a de agora: a câmera
-   * desliza de volta para ela, desfazendo o giro e o zoom da pessoa.
-   */
+  /** Muda a cada vista pedida (o botão, `V`), mesmo a de agora: a câmera volta para ela, desfazendo giro e zoom. */
   viewRequest?: number;
   /** A pessoa mexeu na câmera: uma vez depois de cada vista pedida (e de entrar no "Por dentro"). */
   onCameraMove?: (spot: CameraMoveSpot) => void;
@@ -90,11 +83,8 @@ export interface SceneCanvasProps {
   manifest: ModelManifest | null;
   /** Peças escolhidas, montadas por `assembleScene` com o mesmo manifesto. */
   items: readonly AssembledItem[];
-  /** Fitas de LED da mesma montagem (`ledStrips`) e os decalques delas. */
   ledStrips: LedStripAssembly;
-  /** Prateleira e painel hexagonal da mesma montagem (`wallShelf`) e o halo do painel. */
   wallShelf: WallShelfAssembly;
-  /** Tapete felpudo, banquinho e painel ripado da mesma montagem (`roomDecor`). */
   roomDecor: RoomDecorAssembly;
   /** A montagem desenhou um projetor de estrelas (`starProjector`): à noite, na Alta, as estrelas acendem. */
   starProjector: boolean;
@@ -104,32 +94,15 @@ export interface SceneCanvasProps {
   onItemSelect?: (item: AssembledItem) => void;
   /** Editor: o slot da peça sob o ponteiro, ou `null` (os marcadores aparecem nela). */
   onItemHover?: (slot: SlotId | null) => void;
-  /**
-   * "Ver por dentro" (editor): a câmera vai para o lado do vidro do PC e gira
-   * pouco em volta dele, e o gabinete fica sem a lateral. Sem PC, nada muda.
-   */
+  /** "Ver por dentro" (editor): a câmera vai para o lado do vidro do PC e o gabinete fica sem a lateral. */
   interiorOpen?: boolean;
-  /**
-   * Chamado uma vez, logo depois do primeiro quadro com a cena inteira (nada
-   * baixando): até lá, o palco mostra o carregamento.
-   */
+  /** Chamado uma vez, depois do primeiro quadro com a cena inteira; até lá, o palco mostra o carregamento. */
   onReady?: () => void;
   /** Camadas extras dentro do canvas, como os marcadores da edição ou a captura do card. */
   children?: ReactNode;
 }
 
-/**
- * A cena 3D somente leitura: quarto, mesa e peças lidos do objeto Scene, com
- * os modelos do manifesto, a luz de dia ou de noite (com a luz colorida do
- * quarto, as fitas de LED, o painel hexagonal, a barra de luz do monitor e
- * a cor do RGB do PC, quando a cena tem) e os
- * efeitos do nível de qualidade (sombras,
- * oclusão ambiente, bloom, decalques de brilho). Os marcadores da edição e a
- * captura do card entram por `children`. Ligar ou desligar o compositor
- * refaz o canvas: o antisserrilhado do contexto WebGL só se escolhe ao criar.
- * Por cima do canvas (e por baixo do que vem depois, como os marcadores), a
- * vinheta do palco: CSS, fora da captura do card.
- */
+/** A cena 3D só leitura; ligar ou desligar o compositor refaz o canvas (o antisserrilhado se escolhe ao criar). */
 export function SceneCanvas({
   scene,
   view,
@@ -278,12 +251,7 @@ export function SceneCanvas({
   );
 }
 
-/**
- * A câmera do "Ver por dentro" para o PC montado: a vista de entrada, os
- * limites do giro e o preenchimento de luz do interior. Só muda de
- * identidade quando o gabinete muda de lugar ou de tamanho (outra edição da
- * cena não reinicia a câmera); `null` sem PC.
- */
+/** A câmera do "Ver por dentro"; só muda quando o gabinete muda de lugar ou de tamanho. `null` sem PC. */
 function useInteriorCamera(
   pc: AssembledItem | undefined,
   items: readonly AssembledItem[],
@@ -302,12 +270,7 @@ function useInteriorCamera(
   }, [key, obstaclesKey]);
 }
 
-/**
- * A cor e os decalques das fitas (ou do painel hexagonal) para a luz da
- * cena; `undefined` sem nada desenhado (`drawn`). Os decalques só mudam de
- * identidade quando mudam de lugar ou de tamanho: outra edição da cena (a
- * cor da parede) não refaz os planos.
- */
+/** Cor e decalques das fitas (ou do painel); os decalques só mudam quando mudam de lugar ou de tamanho. */
 function useGlowLight(
   color: string | null,
   drawn: boolean,
@@ -321,21 +284,14 @@ function useGlowLight(
   );
 }
 
-/**
- * A cor e a luz da barra do monitor para a luz da cena; `undefined` sem
- * barra desenhada. A luz só muda de identidade quando muda de lugar (outro
- * monitor, outra mesa) ou de cor: outra edição da cena não refaz a poça.
- */
+/** A cor e a luz da barra para a luz da cena; só muda de identidade quando a barra muda de lugar ou de cor. */
 function useLightBarLight(color: string | null, glow: LightBarGlow | null): LightBarLight | undefined {
   const glowKey = glow === null ? null : JSON.stringify(glow);
   const aim = useMemo(() => (glowKey === null ? null : (JSON.parse(glowKey) as LightBarGlow)), [glowKey]);
   return useMemo(() => (color !== null && aim !== null ? { color, ...aim } : undefined), [color, aim]);
 }
 
-/**
- * O compositor desenha em alvos de ponto flutuante (meia precisão): sem a
- * extensão que deixa desenhar neles, a tela sairia vazia sem erro nenhum.
- */
+/** O compositor desenha em ponto flutuante: sem a extensão, a tela sairia vazia sem erro. */
 function supportsComposer(gl: WebGLRenderer): boolean {
   return (
     gl.extensions.has("EXT_color_buffer_float") ||

@@ -1,11 +1,8 @@
 /**
- * O visual do card (story, feed e imagem do link): o tema escuro do site,
- * mesmo com o site no tema claro. Cada valor espelha um token do bloco
- * escuro do `globals.css` (o nome está em `CARD_COLOR_TOKENS`); o teste
- * `card-style.test.ts` confere que batem e que o texto passa 4,5:1.
+ * O visual do card, sempre no tema escuro do site: cada valor espelha um token do `globals.css` (veja
+ * `CARD_COLOR_TOKENS`), e o teste confere que batem e que o texto passa 4,5:1.
  */
 export const CARD_COLORS = {
-  /** Fundo do card. */
   background: "#14151f",
   /** Lugar da cena na imagem do link sem a imagem guardada. */
   raised: "#1e1f2d",
@@ -20,7 +17,6 @@ export const CARD_COLORS = {
 
 export type CardColor = keyof typeof CARD_COLORS;
 
-/** O token do `globals.css` (tema escuro) de cada cor do card. */
 export const CARD_COLOR_TOKENS: Readonly<Record<CardColor, string>> = {
   background: "--color-bg",
   raised: "--color-raised",
@@ -41,10 +37,7 @@ export const CARD_WORDMARK = {
   ledWidth: 0.4,
 } as const;
 
-/**
- * A vinheta do palco (`--stage-vignette`): radial a partir de 50% × 45%,
- * transparente até 40% do raio (até o canto mais longe) e `vignette` nos cantos.
- */
+/** A vinheta do palco (`--stage-vignette`): centro em 50% × 45%, transparente até 40% do raio. */
 export const CARD_VIGNETTE = { centerX: 0.5, centerY: 0.45, clearUntil: 0.4 } as const;
 
 /** Papéis do texto no card; cada um tem uma instância da Archivo. */
@@ -57,10 +50,7 @@ export interface CardTypeface {
   /** Largura da Archivo: expandida 125% ou normal 100%. */
   stretch: CardStretch;
   weight: number;
-  /**
-   * A mesma largura e peso como fonte estática em `src/app/fonts/` (a imagem
-   * do link não lê fonte variável): o nome da família lá e o arquivo.
-   */
+  /** A mesma instância como fonte estática em `src/app/fonts/` (a imagem do link não lê fonte variável). */
   ogFamily: string;
   ogFile: string;
 }
@@ -72,10 +62,7 @@ const EXPANDED_900: CardTypeface = {
   ogFile: "archivo-expanded-900.ttf",
 };
 
-/**
- * A largura da letra como hierarquia, como no site: expandida e pesada para
- * a marca e o título; normal para o convite, o link e a descrição.
- */
+/** A largura da letra como hierarquia: expandida e pesada na marca e no título; normal no resto. */
 export const CARD_TYPE: Readonly<Record<CardTypeRole, CardTypeface>> = {
   wordmark: EXPANDED_900,
   title: EXPANDED_900,
@@ -118,10 +105,7 @@ export function cardColorChannels(color: string): { r: number; g: number; b: num
   return { r: Number(rgb[1]), g: Number(rgb[2]), b: Number(rgb[3]), a: rgb[4] === undefined ? 1 : Number(rgb[4]) };
 }
 
-/**
- * A cor em `rgba(r, g, b, a)`, que o canvas e a imagem do link entendem
- * igual; `alpha` multiplica a transparência que a cor já tem.
- */
+/** A cor em `rgba(r, g, b, a)`, que o canvas e a imagem do link entendem igual; `alpha` multiplica a da cor. */
 export function rgba(color: string, alpha = 1): string {
   const { r, g, b, a } = cardColorChannels(color);
   return `rgba(${r}, ${g}, ${b}, ${round(a * alpha)})`;
@@ -131,11 +115,7 @@ function round(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
-/**
- * A elipse da vinheta numa área `width × height`, como o `radial-gradient`
- * do CSS sem tamanho (elipse até o canto mais longe, com a proporção dos
- * lados mais perto): centro e raios em pixels.
- */
+/** A elipse da vinheta, como o `radial-gradient` do CSS sem tamanho: centro e raios em pixels. */
 export function vignetteEllipse(width: number, height: number) {
   const cx = width * CARD_VIGNETTE.centerX;
   const cy = height * CARD_VIGNETTE.centerY;

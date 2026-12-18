@@ -32,12 +32,7 @@ interface GroupDockProps {
   ref?: Ref<HTMLElement>;
 }
 
-/**
- * A doca dos grupos, na ordem de montagem. Um clique abre o cartão do
- * grupo; outro clique no mesmo grupo fecha. No computador, ícone e nome
- * numa pílula de vidro; no celular, os 7 em colunas iguais, com o ícone
- * sobre o nome, todos à vista.
- */
+/** A doca dos grupos, na ordem de montagem; um clique abre o cartão do grupo e outro no mesmo fecha. */
 export function GroupDock({ open, cardId, onToggle, ref }: GroupDockProps) {
   return (
     <nav ref={ref} className={styles.dock} aria-label="Grupos">

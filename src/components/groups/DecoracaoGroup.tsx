@@ -31,23 +31,22 @@ import { OwnLightColor } from "./OwnLightColor";
 import styles from "./groups.module.css";
 
 /** Quantas decorações a cena aceita. */
-export const MAX_DECOR = SLOTS.extra.maxItems;
+const MAX_DECOR = SLOTS.extra.maxItems;
 
-/** O texto do grupo vazio. */
-export const EMPTY_DECOR_TEXT = `Plantas, pôsteres, luminárias e o que mais couber, até ${MAX_DECOR} na mesa, na prateleira e na parede.`;
+const EMPTY_DECOR_TEXT = `Plantas, pôsteres, luminárias e o que mais couber, até ${MAX_DECOR} na mesa, na prateleira e na parede.`;
 
 /** Por que a prateleira não cabe na parede. */
-export const SHELF_BLOCKED_REASONS: Readonly<Record<WallShelfBlocker, string>> = {
+const SHELF_BLOCKED_REASONS: Readonly<Record<WallShelfBlocker, string>> = {
   poster: "Sem espaço na parede: o pôster ocupa o lugar da prateleira acima da mesa.",
   altura: "Os monitores sobem demais: não sobra parede para a prateleira acima deles.",
 };
 
 /** Por que o painel não cabe sob a prateleira (ela cabe). */
-export const PANEL_BLOCKED_REASON =
+const PANEL_BLOCKED_REASON =
   "Sem espaço sob a prateleira: os monitores, o braço e o pôster ocupam a parede dos dois lados.";
 
 /** Por que a peça do quarto não cabe na cena (o tapete sempre cabe). */
-export const DECOR_BLOCKED_REASONS: Readonly<Record<Exclude<RoomDecorPiece, "tapete">, string>> = {
+const DECOR_BLOCKED_REASONS: Readonly<Record<Exclude<RoomDecorPiece, "tapete">, string>> = {
   banquinho: "Sem espaço sob a mesa: o gaveteiro, o gabinete no chão e o que está embaixo dela ocupam o vão.",
   painel_ripado: "Sem espaço na parede atrás da mesa: o que encosta nela sobe demais para o painel ripado.",
 };
@@ -66,16 +65,13 @@ const SURFACE_PHRASES: Readonly<Record<SceneSurface, string>> = {
 };
 
 /** A peça do quarto pedida (ou a pedir) não tem lugar na cena; o motivo, ou `null` se cabe. */
-export function decorBlockedReason(piece: RoomDecorPiece, layout: RoomDecorLayout): string | null {
+function decorBlockedReason(piece: RoomDecorPiece, layout: RoomDecorLayout): string | null {
   if (piece === "banquinho" && layout.stool === null) return DECOR_BLOCKED_REASONS.banquinho;
   if (piece === "painel_ripado" && layout.slatPanel === null) return DECOR_BLOCKED_REASONS.painel_ripado;
   return null;
 }
 
-/**
- * Chave do React: o `id` do extra, que não muda quando outro sai. Sem id
- * (cenas de antes dele), o tipo e quantos dele vêm antes.
- */
+/** Chave do React: o `id` do extra; sem id (cenas antigas), o tipo e quantos dele vêm antes. */
 function extraKey(extras: readonly ItemOf<"extra">[], index: number): string {
   const extra = extras[index];
   if (extra?.id !== undefined) return `id-${extra.id}`;
@@ -83,12 +79,7 @@ function extraKey(extras: readonly ItemOf<"extra">[], index: number): string {
   return `${extra?.tipo ?? "extra"}-${before + 1}`;
 }
 
-/**
- * Grupo Decoração: as decorações da cena (as de mesa, prateleira, chão e
- * parede, a prateleira e as peças do quarto), uma linha cada, que abre a
- * cor, o estilo e "Onde fica"; e "Adicionar decoração", com a contagem. O
- * que não cabe fica com o motivo.
- */
+/** Grupo Decoração: uma linha por decoração da cena, com cor, estilo e "Onde fica", e "Adicionar decoração". */
 export function DecoracaoGroup() {
   const scene = useSceneStore((state) => state.scene);
   const fitScene = useFitScene();
@@ -385,12 +376,7 @@ interface AddDecorProps {
   onAdded: (rowKey: string) => void;
 }
 
-/**
- * "Adicionar decoração": um botão por tipo (o estilo e o tamanho se escolhem
- * depois, na linha dela), e a prateleira e as peças do quarto que ainda não
- * estão na cena. A contagem diz quantas decorações cabem; a regra só aparece
- * quando a cena chega ao limite.
- */
+/** Um botão por tipo e as peças do quarto que faltam; a regra da contagem só aparece quando a cena chega ao limite. */
 function AddDecor({ count, decorLayout, onAdded }: AddDecorProps) {
   const labelId = useId();
   const reasonId = useId();

@@ -15,11 +15,8 @@ interface SocketMountProps {
 }
 
 /**
- * Põe `children` no encaixe do modelo `host`, sem herdar a escala dele. Vai
- * como filho do `ModelInstance` do host: só monta com o GLB já carregado (o
- * mesmo do cache) e, se ele falhar, o boundary do host avisa e tenta de novo,
- * uma vez por URL; a peça presa volta junto com o modelo. Sem o encaixe no
- * GLB, não mostra nada.
+ * Põe `children` no encaixe do modelo `host`, sem herdar a escala dele. Como filho do `ModelInstance` do host, só
+ * monta com o GLB carregado, e a falha fica com o boundary do host.
  */
 export function SocketMount({ host, socket, rotationY, children }: SocketMountProps) {
   const { scene } = useModelGltf(modelUrl(host.model));

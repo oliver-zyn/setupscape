@@ -1,9 +1,4 @@
-/*
- * Pílula segmentada: trilho no fundo do hover, opções na altura das pílulas.
- * Em repouso o texto é o secundário (sobre o trilho); no hover, a opção ganha
- * o pressionado e o texto principal; a escolhida fica na superfície elevada,
- * com o texto no acento e mais pesado.
- */
+/* Pílula segmentada: trilho no fundo do hover; a escolhida na superfície elevada, com o texto no acento. */
 .group {
   min-width: 0;
   margin: 0;
@@ -19,10 +14,7 @@
   background: var(--color-hover);
 }
 
-/*
- * Painel: a largura toda, em partes iguais (a que não couber cresce), para
- * as seções alinharem em coluna.
- */
+/* Painel: a largura toda, em partes iguais, para as seções alinharem em coluna. */
 .group[data-layout="fill"] .track {
   display: grid;
   grid-auto-columns: 1fr;
@@ -75,11 +67,7 @@
   font-weight: 650;
 }
 
-/*
- * O rádio nativo fica transparente sobre a opção inteira: é nele que o
- * clique, o foco e as setas caem. Ele passa da opção para cima e para baixo
- * até `--hit-min`: a área de toque cresce sem a pílula crescer.
- */
+/* O rádio nativo, transparente sobre a opção inteira, recebe clique, foco e setas e cresce até `--hit-min`. */
 .option input {
   position: absolute;
   inset: min(0px, calc((100% - var(--hit-min)) / 2)) 0;

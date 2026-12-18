@@ -1,6 +1,5 @@
 import { shareCardFileName, type ShareCardFormatId } from "./formats";
 
-/** Estado do download do card, nos botões da página pública. */
 export type CardStatus =
   | { kind: "idle" }
   | { kind: "generating"; format: ShareCardFormatId }
@@ -16,11 +15,7 @@ export interface CardSceneState {
 
 export const CARD_ERROR_MESSAGE = "Não deu para gerar o card. Tente de novo.";
 
-/**
- * Texto ao lado dos botões (o `aria-describedby` deles): diz o que o card
- * traz ou, sem a cena, por que os botões estão desativados. Não muda
- * enquanto o card é gerado: esse aviso vai na região de status.
- */
+/** Texto do `aria-describedby` dos botões: o que o card traz ou, sem a cena, por que estão desativados. */
 export function cardHint({ snapshotReady, sceneFailed }: CardSceneState): string {
   if (snapshotReady) return "PNG com a cena na vista e na luz escolhidas, as peças principais e o link.";
   return sceneFailed

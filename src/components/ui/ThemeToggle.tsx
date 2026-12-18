@@ -14,12 +14,7 @@ import styles from "./ThemeToggle.module.css";
 /** Região que anuncia a troca para o leitor de tela; vazia na carga. */
 export const THEME_STATUS_ID = "anuncio-do-tema";
 
-/**
- * Troca o tema na hora (atributo no <html>) e guarda a escolha no cookie,
- * que o servidor lê no próximo carregamento. Parte do tema que está na tela:
- * o escolhido, ou o do sistema quando ainda não há escolha. O anúncio vai
- * direto no texto da região, sem estado do React: nada mais re-renderiza.
- */
+/** Troca o tema na hora e guarda no cookie; o anúncio vai direto no texto da região, sem re-renderizar. */
 function toggleTheme() {
   const root = document.documentElement;
   const current = resolveTheme(
@@ -36,10 +31,8 @@ function toggleTheme() {
 }
 
 /**
- * Botão fantasma de ícone do cabeçalho. O ícone e o nome acessível de cada
- * tema vêm do CSS (o mesmo que escolhe as cores), então o HTML do servidor já
- * sai certo mesmo quando o tema vem do sistema. Por isso o nome está em texto
- * escondido, e não no `aria-label` que o `Button` pede: daí só o visual dele.
+ * Botão de ícone do cabeçalho. O ícone e o nome de cada tema vêm do CSS, para o HTML do servidor sair certo
+ * mesmo com o tema do sistema; por isso o nome fica em texto escondido, e não no `aria-label`.
  */
 export function ThemeToggle() {
   return (

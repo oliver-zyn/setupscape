@@ -1,11 +1,6 @@
 import type { MotionTiming } from "./motion-tokens";
 
-/**
- * O palco é a janela inteira e a interface fica por cima, nas bordas (na
- * página do setup: cabeçalho e aviso em cima, painéis nos lados ou a gaveta
- * embaixo; no editor, veja `editor-insets.ts`). As faixas cobertas, em px
- * do canvas, dizem à câmera onde fica o espaço livre para centrar o setup.
- */
+/** Faixas do canvas cobertas pela interface, em px: a câmera centra o setup no espaço livre. */
 export interface StageInsets {
   top: number;
   right: number;
@@ -24,7 +19,6 @@ export interface ChromeSizes {
   rightPanel: number;
   /** Gaveta recolhida: só a alça e as abas. */
   drawerPeek: number;
-  /** Gaveta aberta. */
   drawerOpen: number;
 }
 
@@ -37,25 +31,20 @@ export const NO_CHROME: ChromeSizes = {
   drawerOpen: 0,
 };
 
-/**
- * Uma medida da interface e o modo em que o CSS a desenhou (gaveta ou
- * painéis, pela media query), que pode ainda não ser o do estado da casca.
- */
+/** Uma medida e o modo em que o CSS a desenhou, que pode ainda não ser o do estado da casca. */
 export interface ChromeMeasure {
   sizes: ChromeSizes;
   drawerMode: boolean;
 }
 
 /**
- * A câmera já pode enquadrar: há medida e ela é do modo do estado. Na
- * hidratação o celular começa como computador (o servidor não sabe a
- * largura): a medida da gaveta só vale quando o estado também for gaveta.
+ * A câmera já pode enquadrar: há medida e ela é do modo do estado. Na hidratação o celular começa como
+ * computador, porque o servidor não sabe a largura.
  */
 export function chromeFramed(measure: ChromeMeasure | null, drawerMode: boolean): boolean {
   return measure !== null && measure.drawerMode === drawerMode;
 }
 
-/** Como a interface está agora. */
 export interface ShellLayout {
   /** Janela estreita: os painéis viram a gaveta inferior. */
   drawerMode: boolean;
@@ -81,10 +70,6 @@ export function stageInsets(sizes: ChromeSizes, layout: ShellLayout): StageInset
   };
 }
 
-export function sameInsets(a: StageInsets, b: StageInsets): boolean {
-  return a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.left === b.left;
-}
-
 /** Menor fração do canvas que o espaço livre ocupa, mesmo numa janela apertada. */
 const MIN_FREE_SHARE = 0.25;
 
@@ -106,11 +91,7 @@ export function freeArea(size: StageSize, insets: StageInsets) {
   };
 }
 
-/**
- * O trecho livre de um lado do canvas, entre as faixas das duas pontas. Se
- * sobrar menos que `MIN_FREE_SHARE` (o cartão numa janela estreita), ele cresce até esse mínimo por baixo da faixa mais larga e fica
- * encostado na mais estreita, sem sair do canvas.
- */
+/** O trecho livre entre as faixas das pontas; abaixo de `MIN_FREE_SHARE`, cresce por baixo da faixa mais larga. */
 function freeSpan(length: number, start: number, end: number): { length: number; center: number } {
   const free = length - start - end;
   const least = length * MIN_FREE_SHARE;
@@ -121,12 +102,7 @@ function freeSpan(length: number, start: number, end: number): { length: number;
   return { length: least, center: Math.min(Math.max(center, least / 2), length - least / 2) };
 }
 
-/**
- * O que a câmera precisa saber da interface: as faixas cobertas e, quando
- * elas mudam porque um painel ou o cartão abriu ou fechou, como andar até o novo
- * enquadramento. Sem `motion`, a câmera vai direto (redimensionar a janela,
- * menos movimento, qualidade Baixa).
- */
+/** As faixas cobertas e, quando um painel abre ou fecha, como andar até o novo enquadramento; sem `motion`, direto. */
 export interface StageFrame {
   insets: StageInsets;
   /** Um objeto novo a cada abrir ou fechar: é a troca que pede a transição. */

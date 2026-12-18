@@ -42,10 +42,7 @@ import {
 import { prefersReducedMotion } from "./motion";
 import { useCameraInput, type CameraInputHandlers, type ClientPoint } from "./useCameraInput";
 
-/**
- * Roda antes dos outros `useFrame`: o `LabelProjector` já projeta com a pose nova.
- * Precisa ser negativa ou zero: no R3F, prioridade positiva desliga o render automático.
- */
+/** Antes dos outros `useFrame`; negativa, porque prioridade positiva desliga o render automático do R3F. */
 const CAMERA_FRAME_PRIORITY = -1;
 
 /** Amortecimento curto da câmera atrás da mão (constante de tempo, ms); nenhum com menos movimento. */
@@ -58,11 +55,7 @@ interface Transition {
   startedAt: number | null;
 }
 
-/**
- * O que a câmera guarda fora do canvas (que se refaz quando a qualidade liga
- * ou desliga os efeitos): a vista de agora com a órbita da pessoa nela e a
- * última vista de fora, para onde sair do "Por dentro" volta.
- */
+/** O que a câmera guarda fora do canvas (refeito com a qualidade): a órbita de agora e a última vista de fora. */
 export class CameraMemory {
   private key: string | null = null;
   private interior = false;
@@ -70,7 +63,6 @@ export class CameraMemory {
   /** A órbita da pessoa na vista; `null` na vista, sem mexer. */
   private kept: FreeOrbit | null = null;
 
-  /** A órbita da pessoa na vista de agora. */
   orbit(): FreeOrbit | null {
     return this.kept;
   }
@@ -84,10 +76,7 @@ export class CameraMemory {
     this.kept = orbit;
   }
 
-  /**
-   * Entra na vista `key`; `false` se já estava nela. A de fora fica guardada
-   * ao entrar no "Por dentro", e voltar a ela (a mesma chave) traz a órbita de volta.
-   */
+  /** Entra na vista `key`; `false` se já estava nela. Voltar à de fora (a mesma chave) traz a órbita guardada. */
   enter(key: string, interior: boolean): boolean {
     if (this.key === key) return false;
     if (this.key !== null && !this.interior) this.outside = { key: this.key, orbit: this.kept };
@@ -101,34 +90,19 @@ export class CameraMemory {
 interface FreeCameraProps {
   /** A vista de partida: a fixa da mesa ou a do "Ver por dentro". */
   view: CameraView;
-  /**
-   * Muda quando a pessoa pede uma vista (o botão, `V`, mesmo a de agora) ou
-   * entra e sai do "Por dentro": a câmera desliza até ela.
-   */
+  /** Muda quando a pessoa pede uma vista (mesmo a de agora) ou entra e sai do "Por dentro": a câmera desliza. */
   viewKey: string;
   /** O "Ver por dentro": a órbita não é guardada para a volta. */
   interior?: boolean;
   limits: CameraLimits;
-  /**
-   * A interface por cima do palco: a vista se centra no espaço livre. Sem
-   * ele, no centro do canvas.
-   */
+  /** A interface por cima do palco: a vista se centra no espaço livre (sem ela, no centro do canvas). */
   frame?: StageFrame;
   memory: CameraMemory;
   /** A pessoa mexeu na câmera (uma vez depois de cada vista pedida). */
   onMove?: () => void;
 }
 
-/**
- * A câmera da cena. Parada, fica na vista dada; trocar de vista desliza
- * até a nova numa animação curta, e abrir ou fechar um painel recentraliza
- * no tempo dele (`frame.motion`). A pessoa gira em volta do pivô
- * (arrastando ou com as setas) e aproxima para onde aponta (roda, pinça,
- * `+`/`-`), sempre dentro dos limites (`free-camera.ts`): a imagem nunca
- * mostra o lado de fora do quarto. Pede um quadro por vez
- * (`frameloop="demand"`); com menos movimento pedido pelo sistema, corta
- * direto e sem amortecimento. A pose vai em `data-camera` no canvas.
- */
+/** A câmera da cena (`free-camera.ts`): vai à vista pedida e segue a pessoa; a pose vai em `data-camera`. */
 export function FreeCamera({ view, viewKey, interior = false, limits, frame = FULL_STAGE, memory, onMove }: FreeCameraProps) {
   const cameraRef = useRef<PerspectiveCameraImpl>(null);
   const get = useThree((state) => state.get);
@@ -191,11 +165,7 @@ export function FreeCamera({ view, viewKey, interior = false, limits, frame = FU
       }
     }
 
-    /**
-     * O ponto da cena sob `at` (ou sob o pivô, no centro da imagem), pela
-     * câmera como está na tela. O zoom mantém o ponto sob o cursor parado:
-     * enquanto o cursor não anda e a câmera não gira, o mesmo ponto vale.
-     */
+    /** O ponto sob `at` (ou o pivô); parado o cursor e a câmera, vale o mesmo, para o zoom o manter parado. */
     function focusPoint(at: ClientPoint | null, orbit: FreeOrbit): Vec3 | null {
       if (focus && focus.epoch === epoch.current && sameSpot(focus.at, at)) return focus.point;
       const point = pickScenePoint(get(), at, orbit.pivot);
@@ -268,8 +238,7 @@ export function FreeCamera({ view, viewKey, interior = false, limits, frame = FU
         transition.current = null;
       }
     }
-    // Uma pose no meio do caminho (troca de vista, amortecimento): o plano de corte não passa da
-    // parede; se mesmo assim ela mostraria o lado de fora, a câmera vai direto ao fim.
+    // Pose de passagem: o corte não passa da parede; se mostraria o lado de fora, a câmera vai direto ao fim.
     if (pose !== target) {
       const inRoom = poseInRoom(pose, size);
       if (inRoom) {
@@ -287,8 +256,7 @@ export function FreeCamera({ view, viewKey, interior = false, limits, frame = FU
 
   useFrame(({ size }) => showPose(size), CAMERA_FRAME_PRIORITY);
 
-  // Sem troca animada, a pose nova já vale quando a interface muda, antes do próximo quadro:
-  // um clique logo depois (o cartão acabou de fechar) escolhe a peça pela câmera da tela.
+  // Sem animação, a pose vale já quando a interface muda: um clique logo depois escolhe pela câmera da tela.
   const showNow = useEffectEvent(() => {
     if (!transition.current) showPose(get().size);
   });
@@ -333,10 +301,7 @@ const raycaster = new Raycaster();
 const pointer = new Vector2();
 const pivotOnScreen = new Vector3();
 
-/**
- * O ponto da primeira peça, parede ou chão visível sob `at` (px da janela)
- * ou, sem ele, sob o pivô (o centro da imagem); `null` se não há cena ali.
- */
+/** O ponto da primeira superfície visível sob `at` (px da janela) ou sob o pivô; `null` se não há cena ali. */
 function pickScenePoint(
   { gl, scene, camera }: { gl: { domElement: HTMLCanvasElement }; scene: Object3D; camera: Object3D },
   at: ClientPoint | null,

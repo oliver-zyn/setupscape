@@ -5,11 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { ChevronRightIcon } from "./icons";
 import styles from "./controls.module.css";
 
-/**
- * Uma lista de linhas que abrem uma de cada vez (Accordion da Base UI): as
- * peças de dentro do PC, as decorações. Fechada, cada linha mostra o nome e
- * o resumo; aberta, os campos dela.
- */
+/** Linhas que abrem uma de cada vez (Accordion da Base UI): fechada, o nome e o resumo; aberta, os campos. */
 export function Rows({
   value,
   onValueChange,

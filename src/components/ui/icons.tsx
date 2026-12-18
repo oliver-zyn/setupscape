@@ -3,10 +3,7 @@ import type { ReactNode } from "react";
 /** O tamanho de partida, o mesmo do `--icon-size` (20 px): quem usa pode mudar no CSS. */
 const ICON_SIZE = 20;
 
-/**
- * Os ícones da interface, de traço, na cor do texto (`currentColor`) e
- * sempre decorativos: o nome vem do texto ou do `aria-label` de quem usa.
- */
+/** Ícones de traço na cor do texto, sempre decorativos: o nome vem do texto ou do `aria-label` de quem usa. */
 function Icon({ children, weight = 1.7 }: { children: ReactNode; weight?: number }) {
   return (
     <svg
@@ -117,14 +114,6 @@ export function ChevronRightIcon() {
   return (
     <Icon weight={1.9}>
       <path d="M9 5.5l6.5 6.5L9 18.5" />
-    </Icon>
-  );
-}
-
-export function ExitIcon() {
-  return (
-    <Icon>
-      <path d="M9.5 20.5H5.5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2h4M16 16.5l4.5-4.5L16 7.5M20.5 12H9.5" />
     </Icon>
   );
 }

@@ -24,7 +24,7 @@ export const PRESET_FILES: readonly unknown[] = [
 ];
 
 /** Valida cada arquivo; o primeiro inválido para tudo, com o motivo (o teste dos modelos pega antes). */
-export function parsePresets(files: readonly unknown[]): Preset[] {
+function parsePresets(files: readonly unknown[]): Preset[] {
   return files.map((file, index) => {
     const result = PresetSchema.safeParse(file);
     if (!result.success) {
@@ -35,7 +35,6 @@ export function parsePresets(files: readonly unknown[]): Preset[] {
   });
 }
 
-/** Os modelos de um clique, validados. */
 export const PRESETS: readonly Preset[] = parsePresets(PRESET_FILES);
 
 /** Os modelos com a amostra de cores, como a lista "Começar de um modelo" os mostra. */

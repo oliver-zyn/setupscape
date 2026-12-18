@@ -69,11 +69,7 @@ function useSlotItem<S extends PeripheralSlot>(slot: S): ItemOf<S> | null {
   });
 }
 
-/**
- * Grupo Periféricos: o teclado (formato, cor e, em "Mais opções", o apoio
- * de pulso), o mouse (cor) e o tapete de mesa (tamanho, cor e, em "Mais
- * opções", o desenho). Peça que não está na cena vira um botão de pôr.
- */
+/** Grupo Periféricos: teclado, mouse e tapete; peça que não está na cena vira um botão de pôr. */
 export function PerifericosGroup() {
   const keyboard = useSlotItem("teclado");
   const mouse = useSlotItem("mouse");
@@ -86,8 +82,7 @@ export function PerifericosGroup() {
   const missingKey = missing.join(" ");
   const previousMissing = useRef(missingKey);
 
-  // Tirada uma peça, o foco vai para o botão de pôr ela de volta (o "Remover"
-  // sumiu). Os botões seguem a ordem de `missing`.
+  // Tirada uma peça, o foco vai para o botão de pôr ela de volta (o "Remover" sumiu).
   useEffect(() => {
     const before = previousMissing.current.split(" ");
     const now = missingKey === "" ? [] : missingKey.split(" ");
@@ -145,11 +140,7 @@ function KeyboardPiece({ item }: { item: ItemOf<"teclado"> }) {
   );
 }
 
-/**
- * "Apoio de pulso": se não cabe na mesa, o interruptor fica parado e diz
- * por quê. Se o apoio ligado deixa de caber (outra mesa, outro teclado), ele
- * continua ligado (dá para tirar) e o aviso diz que não aparece.
- */
+/** "Apoio de pulso": sem lugar, o interruptor fica parado e diz por quê; ligado e sem caber, continua e avisa. */
 function WristRest({ request }: { request: ItemOf<"teclado">["apoio_pulso"] }) {
   const scene = useSceneStore((state) => state.scene);
   const manifest = useModelManifest();

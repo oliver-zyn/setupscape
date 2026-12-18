@@ -67,32 +67,17 @@ const CARD_TEST_ID = "cartao-do-grupo";
 const SHEET_HANDLE_TEST_ID = "alca-da-folha";
 
 interface EditorShellProps {
-  /** Aviso de cópia ("Montar o meu"), no topo do palco. */
   baseStatus: BaseScene["status"];
-  /** Entrar ou a conta, renderizada no servidor. */
   account: ReactNode;
   manifest: ModelManifest | null;
   signedIn: boolean;
-  /** Primeira visita: a galeria de setups prontos abre sozinha. */
   galleryOnArrival: boolean;
 }
 
 /**
- * A casca do editor: a cena ocupa a janela inteira e a interface flutua por
- * cima. No computador, o cartão do grupo no canto de cima, à esquerda, e,
- * embaixo, a doca dos grupos com a barra da câmera (vista e luz); com o
- * cartão aberto, a câmera centra o setup no espaço à direita dele. No
- * celular, a doca fica na base e o grupo abre numa folha não modal até a
- * metade, com a barra da câmera por cima; arrastar a folha para baixo a
- * fecha. O canvas nunca muda de tamanho: a câmera recentra o setup no
- * espaço que sobra, medido do DOM.
- *
- * "Visualizar" (ou `\`) esconde tudo menos a cena e o botão "Editar"; Esc,
- * `\` ou "Editar" voltam. Não é guardado: o editor sempre abre com a
- * interface.
- *
- * A casca acende na zona do grupo aberto (`data-accent`); sem grupo, o
- * neutro. Cabeçalho, menus, cartão, folha e doca ficam dentro dela.
+ * A casca do editor: a cena ocupa a janela e a interface flutua por cima (cartão e doca no computador; folha não
+ * modal e doca no celular). O canvas nunca muda de tamanho: a câmera recentra o setup no espaço que sobra. O
+ * modo de visualização (`\`) não é guardado. A casca acende na zona do grupo aberto (`data-accent`).
  */
 export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOnArrival }: EditorShellProps) {
   const store = useSceneStoreApi();
@@ -176,10 +161,7 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
   );
   const frame = useMemo<StageFrame>(() => ({ insets, motion }), [insets, motion]);
 
-  /**
-   * Para onde o foco vai depois da troca que acabou de pedir uma pintura (o
-   * título do grupo novo, o botão que volta): o efeito roda depois dela.
-   */
+  /** Para onde o foco vai depois da troca que pediu uma pintura: o efeito roda depois dela. */
   const focusNext = useRef<RefObject<HTMLElement | null> | null>(null);
   useEffect(() => {
     const target = focusNext.current;
@@ -222,10 +204,7 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
     setInteriorView(tab === "dentro");
   }
 
-  /**
-   * Frente ou 3/4 levam a câmera de volta à vista (mesmo a de agora, depois
-   * de girar) e saem do interior; "Por dentro" entra nele e abre o PC na aba dele.
-   */
+  /** Frente ou 3/4 voltam a câmera à vista e saem do interior; "Por dentro" entra nele e abre o PC na aba dele. */
   function changeView(next: CameraBarView) {
     if (next === INSIDE_VIEW) {
       setInteriorView(true);
@@ -450,10 +429,8 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
                     data-shortcut-scope=""
                   >
                     {/*
-                     * Só a parte que rola fica no `Drawer.Content`: a Base UI
-                     * ignora o arrasto do mouse que começa dentro dele (para
-                     * selecionar e rolar), e a alça e o cabeçalho, fora dele,
-                     * arrastam a folha com o mouse também.
+                     * Só a parte que rola fica no `Drawer.Content`: a Base UI ignora o arrasto do
+                     * mouse que começa dentro dele, e a alça e o cabeçalho, fora dele, arrastam a folha.
                      */}
                     {shownGroup !== null &&
                       groupCard(
@@ -516,11 +493,7 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
   );
 }
 
-/**
- * Duração e curva da entrada (`--ease-out`) ou da saída (`--ease-in`) do
- * cartão, lidas dos tokens: a câmera recentra no mesmo passo. Um objeto
- * novo a cada abrir ou fechar; com menos movimento, `null` (troca direta).
- */
+/** Duração e curva de entrada ou saída do cartão, dos tokens, para a câmera ir no mesmo passo; null sem movimento. */
 function panelMotion(open: boolean): MotionTiming | null {
   return readMotionTiming(
     getComputedStyle(document.documentElement),

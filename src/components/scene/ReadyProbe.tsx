@@ -11,10 +11,8 @@ interface ReadyProbeProps {
 }
 
 /**
- * Dentro do canvas: avisa quando um quadro saiu com a cena inteira, sem
- * nenhum modelo baixando (o `DefaultLoadingManager` do three.js, que os GLBs
- * e o Draco usam, lido pelo `useProgress`). Confere no próprio laço de desenho: quando o quadro roda, os modelos das
- * peças novas já começaram a baixar.
+ * Avisa quando um quadro saiu com a cena inteira, sem nenhum modelo baixando (o `DefaultLoadingManager`, pelo
+ * `useProgress`). Confere no laço de desenho: aí os modelos das peças novas já começaram a baixar.
  */
 export function ReadyProbe({ onReady }: ReadyProbeProps) {
   const invalidate = useThree((state) => state.invalidate);
@@ -22,10 +20,8 @@ export function ReadyProbe({ onReady }: ReadyProbeProps) {
   const unsubscribe = useRef<(() => void) | null>(null);
 
   /*
-   * Terminou de baixar sem a cena mudar: pede um quadro para
-   * conferir. Sem estado do React: o download começa durante a renderização
-   * do modelo, e atualizar outro componente ali é proibido. Depois do aviso,
-   * a assinatura sai.
+   * Terminou de baixar sem a cena mudar: pede um quadro para conferir. Sem estado do React: o download começa
+   * durante a renderização do modelo, e atualizar outro componente ali é proibido.
    */
   useEffect(() => {
     if (reported.current) {

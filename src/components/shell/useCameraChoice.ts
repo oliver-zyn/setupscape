@@ -22,11 +22,7 @@ export interface CameraChoice {
   markMoved: () => void;
 }
 
-/**
- * A vista da câmera na casca (editor e página do setup), fora da cena e sem
- * o three: Frente e 3/4 são pontos de partida da câmera livre. Nada é
- * guardado: a página sempre abre na 3/4.
- */
+/** A vista da câmera na casca, fora da cena: Frente e 3/4 são pontos de partida. Nada é guardado. */
 export function useCameraChoice(): CameraChoice {
   const [state, setState] = useState<CameraChoiceState>({ view: DEFAULT_CAMERA_VIEW, request: 0, moved: false });
   const choose = useCallback(

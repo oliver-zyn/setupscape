@@ -51,7 +51,7 @@ const ModelEntrySchema = z
     }
   });
 
-export const ModelManifestSchema = z.object({
+const ModelManifestSchema = z.object({
   version: z.literal(1),
   models: z.array(ModelEntrySchema).superRefine((models, ctx) => {
     const seen = new Set<string>();

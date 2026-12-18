@@ -15,13 +15,13 @@ import { useSceneStore } from "@/store/SceneStoreProvider";
 import { OwnLightColor } from "./OwnLightColor";
 
 /** Por que a fita atrás do monitor não liga. */
-export const NO_MONITOR_REASON = "Sem monitor na cena: escolha um monitor para acender a fita atrás dele.";
+const NO_MONITOR_REASON = "Sem monitor na cena: escolha um monitor para acender a fita atrás dele.";
 /** A fita atrás do monitor acesa, mas o monitor saiu: ela fica guardada sem aparecer. */
-export const HIDDEN_STRIP_NOTE = "Sem monitor na cena: a fita atrás do monitor não aparece.";
+const HIDDEN_STRIP_NOTE = "Sem monitor na cena: a fita atrás do monitor não aparece.";
 /** Por que a fita da prateleira não liga. */
-export const NO_SHELF_REASON = "Sem prateleira na cena: ponha a prateleira (em Decoração) para acender a fita dela.";
+const NO_SHELF_REASON = "Sem prateleira na cena: ponha a prateleira (em Decoração) para acender a fita dela.";
 /** A fita da prateleira acesa numa cena sem prateleira: ela fica guardada sem aparecer. */
-export const HIDDEN_SHELF_STRIP_NOTE = "Sem prateleira na cena: a fita da prateleira não aparece.";
+const HIDDEN_SHELF_STRIP_NOTE = "Sem prateleira na cena: a fita da prateleira não aparece.";
 
 const STRIP_LABELS: Readonly<Record<LedStripPlace, string>> = {
   mesa: "Sob a mesa",
@@ -29,10 +29,7 @@ const STRIP_LABELS: Readonly<Record<LedStripPlace, string>> = {
   prateleira: "Na prateleira",
 };
 
-/**
- * Grupo Quarto: a parede, a luz colorida (que tinge o quarto e todo LED que
- * a segue) e a cor dela; em "Mais opções", a intensidade e as fitas de LED.
- */
+/** Grupo Quarto: a parede e a luz colorida, que tinge o quarto e todo LED que a segue. */
 export function QuartoGroup() {
   const wall = useSceneStore((state) => state.scene.quarto.cor_parede);
   const ambient = useSceneStore((state) => state.scene.ambiente);
@@ -93,11 +90,7 @@ function StripsSummary({ percent }: { percent: number | null }) {
   return <>{parts.filter(Boolean).join(", ")}</>;
 }
 
-/**
- * "Fitas de LED": sob a mesa, atrás do monitor e na prateleira. Sem monitor
- * (ou sem prateleira), a fita de lá fica bloqueada com o motivo. Acesa,
- * qualquer fita segue a luz do quarto, ou uma cor própria.
- */
+/** "Fitas de LED": sob a mesa, atrás do monitor e na prateleira; sem o monitor ou a prateleira, a de lá bloqueia. */
 function LedStrips() {
   const strips = useSceneStore((state) => state.scene.fitas);
   const hasMonitor = useSceneStore((state) => monitorItems(state.scene).length > 0);

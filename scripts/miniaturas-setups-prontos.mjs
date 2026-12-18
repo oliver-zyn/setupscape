@@ -1,17 +1,10 @@
 /**
- * Gera as miniaturas da galeria de setups prontos em public/setups-prontos:
- * uma por setup pronto (`<id>.webp`) e a do quarto vazio (`vazio.webp`),
- * 480 × 300, como o editor mostra cada um no modo de visualização (a vista
- * 3/4, a luz do setup e nada da interface por cima).
+ * Gera as miniaturas da galeria de setups prontos em public/setups-prontos: uma por setup (`<id>.webp`) e a do
+ * quarto vazio (`vazio.webp`), 480 × 300, como o modo de visualização do editor mostra (vista 3/4, luz do setup).
  *
- * Precisa do app rodando (npm run dev ou npm start): abre o editor num
- * navegador limpo, em que a galeria abre sozinha, escolhe o setup nela,
- * entra no modo de visualização, espera a cena parar de mudar e fotografa o
- * canvas. O WebP sai do próprio navegador, sem dependência nova.
- *
- * Uso: node scripts/miniaturas-setups-prontos.mjs [endereço do app]
- * (padrão: http://localhost:3000). Rode de novo quando um setup pronto ou o
- * visual da cena mudar, e confira as imagens antes de gravar.
+ * Precisa do app rodando (npm run dev ou npm start); o WebP sai do próprio navegador, sem dependência nova.
+ * Uso: node scripts/miniaturas-setups-prontos.mjs [endereço do app] (padrão: http://localhost:3000). Rode de novo
+ * quando um setup pronto ou o visual da cena mudar, e confira as imagens antes de gravar.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";

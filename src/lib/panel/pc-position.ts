@@ -1,39 +1,9 @@
 import type { PcBlocker } from "@/lib/scene/assembly";
 import type { DrawerSide, PcDeskPosition, PcPosition } from "@/lib/scene/slots";
 
-/** Valor do rádio "Automático": a cena sem `posicao`. */
-export const PC_POSITION_AUTO = "auto";
-
-export type PcPositionChoice = PcPosition | typeof PC_POSITION_AUTO;
-
-export interface PcPositionOption {
-  value: PcPositionChoice;
-  label: string;
-}
-
-/** As opções do grupo "Posição do gabinete", na ordem do painel. */
-export const PC_POSITION_OPTIONS: readonly PcPositionOption[] = [
-  { value: PC_POSITION_AUTO, label: "Automático" },
-  { value: "chao", label: "No chão" },
-  { value: "mesa_direita", label: "Na mesa, à direita" },
-  { value: "mesa_esquerda", label: "Na mesa, à esquerda" },
-];
-
-/** O rádio da posição gravada na cena (sem o campo, "Automático"). */
-export function pcPositionChoice(
-  posicao: PcPosition | undefined,
-): PcPositionChoice {
-  return posicao ?? PC_POSITION_AUTO;
-}
-
-/** A posição a gravar a partir do rádio (`null`: tira o campo, o automático). */
-export function pcPositionOf(choice: PcPositionChoice): PcPosition | null {
-  return choice === PC_POSITION_AUTO ? null : choice;
-}
-
 /** A opção é um lado do tampo (as que podem não caber). */
 export function isDeskPosition(
-  value: PcPositionChoice | undefined,
+  value: PcPosition | undefined,
 ): value is PcDeskPosition {
   return value === "mesa_direita" || value === "mesa_esquerda";
 }
@@ -65,10 +35,7 @@ const FALLBACK: Readonly<Record<PcPosition, string>> = {
   mesa_esquerda: "na mesa, à esquerda",
 };
 
-/**
- * O aviso de quando a posição escolhida deixou de caber: onde o gabinete está
- * enquanto isso (`shown`, o automático) e que a escolha volta quando couber.
- */
+/** Aviso da posição que deixou de caber: onde o gabinete está enquanto isso e que a escolha volta quando couber. */
 export function pcRefusedNotice(
   posicao: PcDeskPosition,
   blocker: PcBlocker,
@@ -77,7 +44,6 @@ export function pcRefusedNotice(
   return `O gabinete não cabe na mesa, ${SIDE[posicao]}, nesta cena (${BLOCKER[blocker]}) e está ${FALLBACK[shown]} até voltar a caber.`;
 }
 
-/** As opções do grupo "Lado do gaveteiro". */
 export const DRAWER_SIDE_OPTIONS: readonly {
   value: DrawerSide;
   label: string;

@@ -1,8 +1,4 @@
-/*
- * O carregamento: o palco inteiro com a mesma vinheta da cena e o wordmark
- * no meio do espaço livre (o recuo é a interface, `--stage-inset-*`, da
- * casca). Quando a cena aparece, ele apaga por baixo dela e sai da tela.
- */
+/* O carregamento: a vinheta e o wordmark no meio do espaço livre; apaga por baixo da cena quando ela aparece. */
 .loading {
   position: absolute;
   inset: 0;
@@ -31,10 +27,7 @@
   position: relative;
 }
 
-/*
- * A cena (canvas, vinheta e o que vai por cima: marcadores, controles) fica
- * escondida, mas desenhando, até o primeiro quadro completo; então acende.
- */
+/* A cena fica escondida, mas desenhando, até o primeiro quadro completo. */
 .scene {
   position: absolute;
   inset: 0;

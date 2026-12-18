@@ -7,11 +7,8 @@ import { applyDeskmatPattern, sharedDeskmatTextures } from "@/lib/scene/deskmat-
 import { WallpaperResolutionContext } from "./useScreenWallpaper";
 
 /**
- * Põe o desenho na face de cima do tapete enquanto ele estiver escolhido: a
- * textura vem do cache (na resolução dos papéis de parede da qualidade) e
- * volta para ele ao trocar o desenho, a cor, o tamanho ou a qualidade, ou ao
- * sair da cena. `baseColor` é a cor do tapete quando a cena não diz uma (a
- * do GLB). Liso, nada.
+ * Põe o desenho na face de cima do tapete enquanto escolhido; a textura vem do cache e volta para ele ao trocar ou
+ * sair. `baseColor` é a cor do tapete quando a cena não diz uma (a do GLB).
  */
 export function useDeskmatPattern(
   root: Object3D,

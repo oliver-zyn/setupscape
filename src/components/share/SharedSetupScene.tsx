@@ -24,7 +24,6 @@ interface SharedSetupSceneProps extends SharedSetupSceneData {
   view: CameraViewId;
   /** Muda a cada vista pedida, mesmo a de agora: a câmera volta para ela. */
   viewRequest: number;
-  /** A pessoa girou ou aproximou a câmera. */
   onCameraMove: () => void;
   /** A interface por cima do palco: a câmera centra o setup no espaço livre. */
   frame: StageFrame;
@@ -34,12 +33,7 @@ interface SharedSetupSceneProps extends SharedSetupSceneData {
   lighting: LightingMode;
 }
 
-/**
- * A cena 3D do link público, só leitura, ocupando o palco inteiro, sem
- * nenhum controle por cima (vista e luz ficam na casca). O store
- * é refeito para cada slug. A captura da cena vai para o menu do card de
- * imagem. Até o primeiro quadro completo, o carregamento.
- */
+/** A cena 3D do link público, só leitura, no palco inteiro; o store é refeito para cada slug. */
 export function SharedSetupScene({
   slug,
   scene,

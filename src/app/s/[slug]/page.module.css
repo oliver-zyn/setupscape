@@ -1,7 +1,4 @@
-/*
- * Setup inexistente ou expirado: sem palco e sem cartão, o texto direto no
- * fundo da janela, alinhado à esquerda, e o convite para montar um setup.
- */
+/* Setup inexistente ou expirado: o texto direto no fundo, sem palco nem cartão. */
 .notFound {
   display: flex;
   flex: 1;

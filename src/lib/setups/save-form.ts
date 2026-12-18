@@ -1,4 +1,3 @@
-/** Estados e textos do botão "Salvar e compartilhar" e do "Guardar na minha conta". */
 import { MAX_SCENE_BYTES } from "./scene-size";
 import { SETUP_TITLE_MAX_LENGTH, normalizeSetupTitle } from "./title";
 
@@ -17,20 +16,15 @@ export interface SaveSetupState {
 
 export const INITIAL_SAVE_SETUP_STATE: SaveSetupState = { status: "idle" };
 
-/** Campo do formulário com a cena em JSON. */
 export const SCENE_FIELD = "cena";
 
-/** Campo do formulário com o título opcional do setup. */
 export const TITLE_FIELD = "titulo";
 
 export type SaveTitleResult =
   | { ok: true; titulo: string | null }
   | { ok: false; status: "title_too_long" | "title_invalid" };
 
-/**
- * O título do formulário pela regra de `normalizeSetupTitle`, com o estado
- * de erro do botão. Vale no navegador (antes de mandar) e na action.
- */
+/** O título pela regra de `normalizeSetupTitle`, com o erro do botão; no navegador e na action. */
 export function readSaveTitle(input: unknown): SaveTitleResult {
   const result = normalizeSetupTitle(input);
   if (result.ok) return result;
@@ -38,10 +32,8 @@ export function readSaveTitle(input: unknown): SaveTitleResult {
 }
 
 /**
- * A cena em JSON cabe no limite de bytes (UTF-8)? Vale no navegador, antes de
- * mandar (uma cena enorme passaria do limite do corpo das actions e cairia no
- * erro da página), e no servidor, antes do JSON.parse. Cada unidade UTF-16
- * vira pelo menos um byte: texto mais comprido que o limite nem é codificado.
+ * A cena em JSON cabe no limite em bytes UTF-8? No navegador evita passar do limite do corpo das actions; no
+ * servidor vem antes do JSON.parse. Texto mais longo que o limite nem é codificado.
  */
 export function fitsInSceneLimit(json: string): boolean {
   if (json.length > MAX_SCENE_BYTES) return false;

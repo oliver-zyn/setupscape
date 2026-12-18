@@ -58,7 +58,7 @@ const CASE_KINDS: readonly { value: CaseArtKind; label: string; full: string }[]
 const CASE_CHOICES: readonly Choice<CaseArtKind>[] = CASE_KINDS.map(({ value, label }) => ({ value, label }));
 
 /** O cartão do gabinete: o tamanho e, na torre média, o estilo da frente. */
-export function caseKindOf(pc: Pick<PcItem, "tamanho" | "estilo">): CaseArtKind {
+function caseKindOf(pc: Pick<PcItem, "tamanho" | "estilo">): CaseArtKind {
   return pc.tamanho === "medio" ? (pc.estilo ?? "classico") : pc.tamanho;
 }
 
@@ -74,7 +74,7 @@ const FAN_PLACE_PHRASES: Readonly<Record<FanPlace, string>> = {
 };
 
 /** O motivo curto de quando não cabem tantas ventoinhas num lugar. */
-export function fanCountReason(
+function fanCountReason(
   place: FanPlace,
   count: number,
   interior: ResolvedInterior,
@@ -109,11 +109,8 @@ const POSITION_SHORT: Readonly<Record<PcPosition, string>> = {
 
 type DeskBlockers = Readonly<Record<PcDeskPosition, PcBlocker | null>> | null;
 
-/**
- * Onde o gabinete está de fato: o lugar pedido, se dá; senão (ou sem pedido)
- * o automático, na mesa à direita se couber, senão no chão.
- */
-export function shownPcPosition(posicao: PcPosition | undefined, blockers: DeskBlockers): PcPosition {
+/** Onde o gabinete está de fato: o lugar pedido, se dá; senão, na mesa à direita se couber, senão no chão. */
+function shownPcPosition(posicao: PcPosition | undefined, blockers: DeskBlockers): PcPosition {
   if (posicao === "chao") return posicao;
   if (posicao !== undefined && !blockers?.[posicao]) return posicao;
   return blockers?.mesa_direita ? "chao" : "mesa_direita";
@@ -149,7 +146,6 @@ function NoPc() {
   );
 }
 
-/** O PC da cena, se houver. */
 export function usePc(): PcItem | null {
   return useSceneStore((state) => {
     const pc = state.scene.itens.find((item) => item.slot === "pc");
@@ -157,11 +153,7 @@ export function usePc(): PcItem | null {
   });
 }
 
-/**
- * "Por fora": o gabinete (tamanho e estilo nos 8 cartões, a cor, a lateral
- * de vidro e a luz) e, em "Mais opções", as ventoinhas da frente, a posição
- * e a cor própria do LED.
- */
+/** "Por fora": o gabinete (tamanho e estilo, cor, vidro e luz) e, em "Mais opções", ventoinhas, posição e LED. */
 export function PcOutside() {
   const pc = usePc();
   return pc ? <CaseFields pc={pc} /> : <NoPc />;
@@ -264,8 +256,7 @@ function CaseFields({ pc }: { pc: PcItem }) {
           spokenSuffix="do gabinete"
           valueLabel={POSITION_LABELS[position]}
           choices={positionChoices(blockers)}
-          // A escolha gravada continua marcada (bloqueada, com o motivo) enquanto
-          // não cabe: o lugar em que o gabinete está agora fica livre para escolher.
+          // A escolha gravada fica marcada e bloqueada enquanto não cabe; o lugar de agora fica livre.
           value={refused && isDeskPosition(pc.posicao) ? pc.posicao : position}
           onChange={setPcPosition}
         />
@@ -283,10 +274,7 @@ function CaseFields({ pc }: { pc: PcItem }) {
   );
 }
 
-/**
- * "Cor de LED própria": desligado, o RGB do PC segue a luz do quarto
- * (`ambiente`); ligado, uma cor só dele (sem o campo, o azul padrão).
- */
+/** "Cor de LED própria": desligado, o RGB segue a luz do quarto; ligado, uma cor só dele (padrão, o azul). */
 export function PcLedColor({ rgb }: { rgb: PcRgb | undefined }) {
   const setPcRgb = useSceneStore((state) => state.setPcRgb);
   const own = rgb !== PC_RGB_FOLLOWS_ROOM;

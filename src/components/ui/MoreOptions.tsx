@@ -13,11 +13,7 @@ interface MoreOptionsProps {
   children: ReactNode;
 }
 
-/**
- * "Mais opções": os detalhes finos de uma peça, numa sanfona que começa
- * fechada (Collapsible da Base UI). O resumo diz o que está escolhido sem
- * precisar abrir.
- */
+/** "Mais opções": os detalhes finos de uma peça, numa sanfona fechada; o resumo diz o que está escolhido. */
 export function MoreOptions({ summary, spokenSuffix, children }: MoreOptionsProps) {
   return (
     <Collapsible.Root className={styles.more}>

@@ -9,7 +9,6 @@ export interface SegmentedOption<T extends string> {
 }
 
 interface SegmentedControlProps<T extends string> {
-  /** Nome do grupo, na legenda. */
   legend: string;
   /** Aparência da legenda: o rótulo de seção do painel, ou escondida (no cabeçalho). */
   legendClassName?: string;
@@ -17,10 +16,7 @@ interface SegmentedControlProps<T extends string> {
   /** A opção escolhida; `null`, nenhuma (escolher qualquer uma avisa `onChange`). */
   value: T | null;
   onChange: (value: T) => void;
-  /**
-   * fill: as opções dividem a largura toda, em partes iguais (painel).
-   * fit: a pílula do tamanho das opções (cabeçalho).
-   */
+  /** fill: partes iguais da largura toda (painel); fit: do tamanho das opções (cabeçalho). */
   layout?: "fill" | "fit";
   /** Tecla que alterna o grupo, dita no `aria-keyshortcuts` e no `title`. */
   shortcut?: string;
@@ -28,12 +24,7 @@ interface SegmentedControlProps<T extends string> {
   describedBy?: string;
 }
 
-/**
- * Pílula segmentada (veja "Componentes" em `docs/UI_DIRECTION.md`): um trilho
- * com as opções dentro, a escolhida na superfície elevada e no acento. Por
- * baixo, rádios nativos com o mesmo nome: Tab entra no escolhido, as setas
- * trocam, e o leitor de tela lê o grupo pela legenda.
- */
+/** Pílula segmentada (`docs/UI_DIRECTION.md`) sobre rádios nativos: Tab entra no escolhido e as setas trocam. */
 export function SegmentedControl<T extends string>({
   legend,
   legendClassName,

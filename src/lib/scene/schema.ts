@@ -43,14 +43,9 @@ import {
   type SlotId,
 } from "./slots";
 
-export type { MonitorOrientation, SlotId } from "./slots";
+export type { SlotId } from "./slots";
 
-/**
- * Versão do schema que o site grava e lê. A 4 descreve cada peça pelas
- * opções visuais (formato, tamanho, cor, estilo), sem id de produto. As
- * versões antigas não são lidas nem migradas: o setup gravado nelas é
- * ignorado, e o link dele cai no "não encontrado".
- */
+/** Versão que o site grava e lê. As antigas não são migradas: o link delas cai no "não encontrado". */
 export const SCENE_VERSION = 4;
 
 const DEFAULT_ROOM_MODEL = "room_basic";
@@ -71,7 +66,6 @@ function tooManyItemsMessage(maxItems: number): string {
   return `a cena aceita no máximo ${maxItems} itens`;
 }
 
-/** As opções de um campo para a mensagem de erro: "a ou b", "a, b ou c". */
 function orList(options: readonly string[]): string {
   const last = options.slice(-1).join("");
   const rest = options.slice(0, -1).join(", ");
@@ -97,15 +91,10 @@ export const PC_RGB_FOLLOWS_ROOM = "ambiente";
 
 const PC_RGB_MESSAGE = `cor do RGB inválida: use "${PC_RGB_FOLLOWS_ROOM}" ou hexadecimal no formato #rrggbb`;
 
-/** Liga e desliga do RGB de uma peça de dentro: sem o campo, aceso; `false` apaga. */
+/** RGB de uma peça de dentro; sem o campo, aceso. */
 const RgbSwitchSchema = z.boolean("RGB da peça inválido: use true ou false").optional();
 
-/**
- * A placa de vídeo dentro do gabinete, vista pelo vidro: 1, 2 ou 3
- * ventoinhas, ou a de turbina (`turbina`, com 1); a cor (sem ela, a padrão
- * da peça); a montagem (sem ela, no slot da placa-mãe; `vertical`, no
- * suporte, onde o gabinete tem) e o RGB (sem ele, aceso).
- */
+/** Sem os campos opcionais: a cor padrão, no slot da placa-mãe e com o RGB aceso. */
 const GpuSchema = z
   .strictObject({
     ventoinhas: z.literal(GPU_FAN_COUNTS, `ventoinhas da placa de vídeo inválidas: use ${orList(GPU_FAN_COUNTS.map(String))}`),
@@ -120,18 +109,9 @@ const GpuSchema = z
     }
   });
 
-/** Campos que só existem no water cooler. */
 const WATER_COOLER_FIELDS = ["radiador", "lugar", "bomba"] as const;
 
-/**
- * O interior do PC, visto pelo vidro e no modo "Ver por
- * dentro". Cada campo é opcional e, sem ele, vale o padrão do gabinete: a
- * maior placa-mãe que cabe, preta; o cooler de torre (o baixo onde a torre
- * não cabe), aceso; 2 pentes de memória acesos; a fonte preta; ventoinhas
- * acesas em todos os lugares livres; sem cabos extensores. O que não cabe no
- * gabinete não é erro: a cena desenha o mais próximo que cabe
- * (`pieces/interior.ts`), e o editor ajusta ao trocar de gabinete.
- */
+/** Interior do PC: sem um campo, o padrão do gabinete; o que não cabe não é erro (a cena desenha o mais próximo). */
 const InteriorSchema = z.strictObject({
   placa_mae: z
     .strictObject({
@@ -177,19 +157,11 @@ const InteriorSchema = z.strictObject({
       cor: ColorSchema.optional(),
     })
     .optional(),
-  /** Cabos extensores trançados: a presença os põe; `cor`, a deles (sem ela, a padrão). */
+  /** A presença põe os cabos extensores trançados. */
   cabos: z.strictObject({ cor: ColorSchema.optional() }).optional(),
 });
 
-/**
- * O PC: o gabinete pelo tamanho e, na torre média, pelo estilo (sem ele, o
- * clássico); a lateral (sem ela, de vidro); as ventoinhas à mostra nos
- * gabinetes que têm (sem o campo, as 3); a cor (sem ela, a padrão); o RGB
- * (uma cor, ou `ambiente` para seguir a luz do quarto; sem ele, o azul
- * padrão de docs/MODELOS_3D.md); a posição (sem ela, o automático: na mesa, à
- * direita, se couber; senão no chão), a placa de vídeo, opcional, e o
- * interior (sem ele, o padrão do gabinete).
- */
+/** Sem os campos: torre média clássica, vidro, 3 ventoinhas, RGB azul, posição automática e o interior padrão. */
 const PcItemSchema = z
   .strictObject({
     slot: z.literal("pc"),
@@ -224,13 +196,7 @@ const PcItemSchema = z
     }
   });
 
-/**
- * Um monitor; o primeiro da lista é o principal e o segundo fica ao lado
- * dele, do `lado` escolhido (sem o campo, à direita; o principal nunca tem o
- * campo, `SceneItemsSchema`). O formato escolhe o modelo e as polegadas, a
- * escala sobre ele (só as do formato). Sem `suporte`, fica no pé; sem
- * `papel_de_parede`, a tela padrão. Só o plano vai para retrato.
- */
+/** O primeiro monitor é o principal e o segundo fica do `lado` dele; sem `suporte`, no pé; só o plano vai a retrato. */
 const MonitorItemSchema = z
   .strictObject({
     slot: z.literal("monitor"),
@@ -267,15 +233,10 @@ const MonitorItemSchema = z
     }
   });
 
-/**
- * Apoio de pulso na frente do teclado (opcional): a presença põe o apoio na
- * cena; `cor` é a dele (sem ela, a padrão da peça).
- */
 const WristRestSchema = z.strictObject({
   cor: ColorSchema.optional(),
 });
 
-/** O teclado pelo formato, a cor e o apoio de pulso (sem ele, sem apoio). */
 const KeyboardItemSchema = z.strictObject({
   slot: z.literal("teclado"),
   formato: z.enum(KEYBOARD_FORMATS, `formato inválido: use ${KEYBOARD_FORMATS.join(", ")}`),
@@ -288,10 +249,6 @@ const MouseItemSchema = z.strictObject({
   cor: ColorSchema.optional(),
 });
 
-/**
- * O tapete (mousepad ou desk mat) pelo tamanho, a cor e o desenho (sem ele,
- * liso, numa cor só).
- */
 const DeskmatItemSchema = z.strictObject({
   slot: z.literal("tapete"),
   tamanho: z.enum(DESKMAT_SIZES, `tamanho do tapete inválido: use ${orList(DESKMAT_SIZES)}`),
@@ -307,16 +264,9 @@ const ChairItemSchema = z.strictObject({
   cor: ColorSchema.optional(),
 });
 
-/** Id de um extra: letras minúsculas e números, gerado ao adicionar. */
 const EXTRA_ID = /^[a-z0-9]{1,16}$/;
 
-/**
- * Um extra pelo tipo e pela variante do tipo (sem ela, a primeira), a cor e
- * onde ele fica: `superficie` (mesa, prateleira, chão ou parede); sem o
- * campo, a padrão do tipo e da variante (`extraRule` de `edit.ts`). O mesmo
- * tipo pode se repetir. O `id` (opcional, único na cena) é a chave estável
- * dele: sem o campo, a chave é o tipo e a posição entre os do mesmo tipo.
- */
+/** Sem `superficie`, a padrão do tipo; o `id`, único na cena, é a chave estável (sem ele, o tipo e a posição). */
 const ExtraItemSchema = z
   .strictObject({
     slot: z.literal("extra"),
@@ -357,10 +307,7 @@ const SceneItemSchema = z.discriminatedUnion(
   },
 );
 
-/**
- * Itens da cena: no máximo `MAX_SCENE_ITEMS`, com o limite de cada slot. O
- * `lado` é só do segundo monitor: o primeiro da lista (o principal) não o tem.
- */
+/** No máximo `MAX_SCENE_ITEMS`, com o limite de cada slot; só o segundo monitor tem `lado`. */
 const SceneItemsSchema = z
   .array(SceneItemSchema)
   .max(MAX_SCENE_ITEMS, tooManyItemsMessage(MAX_SCENE_ITEMS))
@@ -411,11 +358,7 @@ export const DEFAULT_ROOM_LIGHT_INTENSITY = 0.7;
 
 const ROOM_LIGHT_INTENSITY_MESSAGE = `intensidade da luz do quarto inválida: use um número de ${ROOM_LIGHT_INTENSITY_RANGE.min} a ${ROOM_LIGHT_INTENSITY_RANGE.max}`;
 
-/**
- * Luz colorida do quarto (opcional): a cor que banha parede, chão e
- * mesa, mais forte à noite, e a intensidade. Ausente, a cena fica sem luz
- * colorida, como antes dela.
- */
+/** Luz colorida do quarto: banha parede, chão e mesa, mais forte à noite. */
 const AmbienteSchema = z.strictObject({
   cor: ColorSchema,
   intensidade: z
@@ -424,12 +367,7 @@ const AmbienteSchema = z.strictObject({
     .max(ROOM_LIGHT_INTENSITY_RANGE.max, ROOM_LIGHT_INTENSITY_MESSAGE),
 });
 
-/**
- * Fitas de LED (opcional): sob o tampo (`mesa`), atrás de cada
- * monitor desenhado (`monitor`) e a cor delas. Sem `cor`, seguem a luz do
- * quarto. O editor tira o campo quando a última fita apaga; ausente, a cena
- * fica sem fitas, como antes dele.
- */
+/** Sem `cor`, as fitas seguem a luz do quarto. O editor tira o campo quando a última fita apaga. */
 const FitasSchema = z.strictObject({
   mesa: z.boolean().optional(),
   monitor: z.boolean().optional(),
@@ -442,14 +380,7 @@ export const HEX_PANEL_FOLLOWS_ROOM = "ambiente";
 
 const HEX_PANEL_COLOR_MESSAGE = `cor do painel inválida: use "${HEX_PANEL_FOLLOWS_ROOM}" ou hexadecimal no formato #rrggbb`;
 
-/**
- * Prateleira flutuante na parede de fundo, acima da mesa (opcional): a
- * presença do campo põe a prateleira. `cor` é a da tábua (sem
- * ela, o branco padrão), `painel` liga o painel hexagonal de LED sob ela e
- * `cor_painel` é a luz dele (sem ela, ou com `ambiente`, segue a luz do
- * quarto, como as fitas). A fita na borda dela fica em `fitas.prateleira`.
- * Ausente, a parede fica sem prateleira, como antes dela.
- */
+/** Prateleira na parede de fundo; `painel` liga o painel hexagonal (sem `cor_painel`, segue a luz do quarto). */
 const PrateleiraSchema = z.strictObject({
   cor: ColorSchema.optional(),
   painel: z.boolean().optional(),
@@ -469,12 +400,7 @@ export const LIGHT_BAR_FOLLOWS_ROOM = "ambiente";
 
 const LIGHT_BAR_COLOR_MESSAGE = `cor da barra de luz inválida: use "${LIGHT_BAR_FOLLOWS_ROOM}" ou hexadecimal no formato #rrggbb`;
 
-/**
- * Barra de luz no topo do monitor 1 (opcional): a presença do
- * campo põe a barra. `cor` é a luz dela: uma cor, ou `ambiente` para seguir
- * a luz do quarto; sem ela, a branca quente padrão. Sem monitor na cena, a
- * barra não aparece. Ausente, a cena fica sem barra, como antes dela.
- */
+/** Barra de luz no topo do monitor principal; sem `cor`, branca quente. Sem monitor, não aparece. */
 const BarraLuzSchema = z.strictObject({
   cor: z
     .union(
@@ -491,36 +417,22 @@ const BarraLuzSchema = z.strictObject({
 export const ROOM_DECOR_PIECES = ["tapete", "banquinho", "painel_ripado"] as const;
 export type RoomDecorPiece = (typeof ROOM_DECOR_PIECES)[number];
 
-/** Uma peça do quarto vestido: a presença a põe na cena; `cor`, a dela (sem ela, a padrão da peça). */
 const DecorPieceSchema = z.strictObject({
   cor: ColorSchema.optional(),
 });
 
-/**
- * O quarto vestido (opcional): o tapete felpudo no chão, sob a
- * cadeira e a frente da mesa; o banquinho sob a mesa; o painel ripado na
- * parede de fundo, atrás da mesa. Cada um entra pela presença do campo.
- * Ausente (ou vazio), o quarto fica como antes dele.
- */
 const DecoracaoSchema = z.strictObject({
   tapete: DecorPieceSchema.optional(),
   banquinho: DecorPieceSchema.optional(),
   painel_ripado: DecorPieceSchema.optional(),
 });
 
-/** A luz em que o setup abre: de dia ou de noite. */
+/** A luz em que o setup abre (`luz`); sem o campo, vale a preferência de quem olha. */
 export const SCENE_LIGHTS = ["dia", "noite"] as const;
 
 export type SceneLight = (typeof SCENE_LIGHTS)[number];
 
-/**
- * A cena, a que o site grava e lê. Até 16 extras (vários por superfície,
- * `SCENE_SLOT_LIMITS`), mas o editor põe no máximo `SLOTS.extra.maxItems`.
- * A luz do quarto (`ambiente`), as fitas de LED (`fitas`), a prateleira
- * (`prateleira`), o quarto vestido (`decoracao`) e a barra de luz do monitor
- * (`barra_luz`) são opcionais: a cena nova não os escreve. A luz da cena
- * (`luz`, dia ou noite) também: sem ela, vale a preferência de quem olha.
- */
+/** A cena que o site grava e lê; um objeto opcional põe a peça pela presença, e sem `cor` vale a padrão. */
 export const SceneSchema = z.strictObject({
   versao: z.literal(SCENE_VERSION, `versão da cena inválida: este site só abre a versão ${SCENE_VERSION}`),
   quarto: QuartoSchema,
@@ -536,27 +448,13 @@ export const SceneSchema = z.strictObject({
 
 export type Scene = z.output<typeof SceneSchema>;
 export type SceneItem = Scene["itens"][number];
-/** O item de um slot. */
 export type ItemOf<S extends SlotId> = Extract<SceneItem, { slot: S }>;
-/** A placa de vídeo do PC, quando a cena tem uma. */
 export type SceneGpu = NonNullable<ItemOf<"pc">["placa_de_video"]>;
 /** O interior do PC gravado na cena (só o que a pessoa mudou). */
 export type SceneInterior = NonNullable<ItemOf<"pc">["interior"]>;
-/** A luz colorida do quarto, quando a cena tem uma. */
-export type SceneAmbient = NonNullable<Scene["ambiente"]>;
-/** As fitas de LED, quando a cena tem alguma. */
-export type SceneLedStrips = NonNullable<Scene["fitas"]>;
-/** A prateleira flutuante, quando a cena tem uma. */
 export type SceneWallShelf = NonNullable<Scene["prateleira"]>;
-/** O quarto vestido, quando a cena tem o campo. */
-export type SceneRoomDecor = NonNullable<Scene["decoracao"]>;
-/** A barra de luz do monitor, quando a cena tem uma. */
-export type SceneLightBar = NonNullable<Scene["barra_luz"]>;
-/** A cor da barra de luz, quando a cena tem uma: `#rrggbb` ou `ambiente`. */
+type SceneLightBar = NonNullable<Scene["barra_luz"]>;
 export type LightBarColor = NonNullable<SceneLightBar["cor"]>;
-/** O apoio de pulso do teclado, quando a cena tem um. */
-export type SceneWristRest = NonNullable<ItemOf<"teclado">["apoio_pulso"]>;
-/** A cor do RGB do PC, quando a cena tem uma: `#rrggbb` ou `ambiente`. */
 export type PcRgb = NonNullable<ItemOf<"pc">["rgb"]>;
 
 export type ParseSceneResult =
@@ -570,12 +468,7 @@ const sceneErrorMap: z.core.$ZodErrorMap = (issue) =>
     ? describeUnknownKeys(issue.keys)
     : ptBRErrorMap(issue);
 
-/**
- * Porta de entrada de toda cena vinda de fora (link público, arquivo, API):
- * valida, preenche os padrões e normaliza as cores. Só a versão atual é
- * aceita. O erro sai em pt-BR, numa linha de até 1.000 caracteres, pronto
- * para mostrar ou registrar.
- */
+/** Entrada de toda cena de fora: valida, preenche padrões e normaliza cores; erro em pt-BR, até 1.000 caracteres. */
 export function parseScene(input: unknown): ParseSceneResult {
   if (itemCount(input) > MAX_SCENE_ITEMS) {
     return { ok: false, error: `itens: ${tooManyItemsMessage(MAX_SCENE_ITEMS)}` };

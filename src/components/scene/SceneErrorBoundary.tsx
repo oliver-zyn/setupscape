@@ -8,10 +8,7 @@ interface SceneErrorBoundaryProps {
   children: ReactNode;
   /** Avisa quem depende da cena (como os botões do card de imagem) que ela não abriu. */
   onError?: () => void;
-  /**
-   * Depois de uma falha, tenta cair para uma qualidade sem efeitos; diz se
-   * caiu (vale tentar de novo). Por padrão, o nível baixo da cena.
-   */
+  /** Depois de uma falha, tenta cair para uma qualidade sem efeitos e diz se caiu; por padrão, o nível baixo. */
   onFallback?: () => boolean;
 }
 
@@ -22,13 +19,9 @@ interface SceneErrorBoundaryState {
 }
 
 /**
- * Segura falhas da cena 3D ao montar (sem WebGL, compositor que lançou ao
- * ser criado, chunk do three.js que não carregou, modelo com erro). Na
- * primeira falha com efeitos ligados, cai para o nível baixo (sem compositor
- * nem sombras) e monta a cena de novo; se falhar também assim, mostra um
- * aviso no lugar dela, para o painel e o cabeçalho continuarem funcionando. Um
- * erro dentro do laço de desenho (`useFrame`, `composer.render`) não chega
- * aqui: o R3F roda o laço fora do React.
+ * Segura falhas da cena 3D ao montar (sem WebGL, compositor, chunk do three.js, modelo). Na primeira falha com
+ * efeitos, cai para o nível baixo e monta de novo; se falhar assim também, mostra um aviso no lugar. Erros no laço
+ * de desenho não chegam aqui: o R3F roda o laço fora do React.
  */
 export class SceneErrorBoundary extends Component<
   SceneErrorBoundaryProps,

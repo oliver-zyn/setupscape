@@ -1,11 +1,4 @@
-/*
- * Controle deslizante nativo (a intensidade da luz): o trilho fino no
- * contorno forte, a parte cheia e o botão no acento.
- */
-/*
- * O controle inteiro tem a altura das pílulas (a área de toque); o trilho é
- * fino, no meio. `--fill` (posto pelo componente) é a parte cheia.
- */
+/* Controle deslizante nativo na altura das pílulas, com o trilho fino no meio; `--fill` é a parte cheia. */
 .range {
   width: 100%;
   height: var(--control-height-s);

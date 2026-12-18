@@ -20,10 +20,7 @@ interface OwnLightColorProps {
   onReset?: () => void;
 }
 
-/**
- * Toda luz do setup segue a luz do quarto por padrão. Ligado, este
- * interruptor dá à peça uma cor só dela, na paleta das luzes.
- */
+/** Toda luz segue a luz do quarto por padrão; ligado, o interruptor dá à peça uma cor só dela. */
 export function OwnLightColor({
   label,
   of,

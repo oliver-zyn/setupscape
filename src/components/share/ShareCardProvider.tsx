@@ -14,11 +14,7 @@ interface ShareCardContextValue {
 
 const ShareCardContext = createContext<ShareCardContextValue | null>(null);
 
-/**
- * Liga a cena 3D à captura dela: na página do link público, aos botões do
- * card; no editor, ao "Salvar e compartilhar", que manda a imagem da cena
- * para a prévia do link.
- */
+/** Liga a cena 3D à captura dela: os botões do card na página do link e a imagem da prévia no editor. */
 export function ShareCardProvider({ children }: { children: ReactNode }) {
   const [snapshot, setSnapshotState] = useState<SceneSnapshot | null>(null);
   const [sceneFailed, setSceneFailed] = useState(false);

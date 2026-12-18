@@ -4,19 +4,11 @@ import styles from "./AuthForm.module.css";
 interface MaskedEmailProps {
   /** Já mascarado (veja `maskEmail`): "fu***@ex***.com". */
   value: string;
-  /**
-   * Pontuação logo depois do e-mail ("." ou "?"). Vai dentro do texto da
-   * tela e do falado: solta depois deles, o navegador põe um espaço entre o
-   * texto só para leitor de tela e ela ("…ponto com ?").
-   */
+  /** Pontuação logo depois do e-mail: solta, o navegador poria um espaço antes dela no texto falado. */
   suffix?: string;
 }
 
-/**
- * O e-mail mascarado: na tela, "fu***@ex***.com"; para o leitor de tela, que
- * leria os asteriscos ou o pedaço como palavra, "f u, parte oculta, arroba e
- * x, parte oculta, ponto com" (veja `spokenMaskedEmail`).
- */
+/** O e-mail mascarado na tela e, para o leitor de tela, como `spokenMaskedEmail` o soletra. */
 export function MaskedEmail({ value, suffix = "" }: MaskedEmailProps) {
   return (
     <span className={styles.maskedEmail}>

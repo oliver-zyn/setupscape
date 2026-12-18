@@ -39,16 +39,8 @@ interface ItemsState extends ItemEntries {
 }
 
 /**
- * As peças escolhidas, cada uma no seu lugar. Peça posta no painel entra
- * com uma mola, a trocada (outro formato, tamanho ou modelo) sai encolhendo
- * enquanto a nova cresce e a que muda de lugar no tampo desliza. Uma
- * montagem nova sem a cena mudar (o manifesto dos modelos mudou) aparece no
- * lugar. Com menos movimento pedido pelo sistema ou na qualidade baixa, tudo
- * troca direto.
- *
- * No editor (`onSelect`), cada peça é clicável e o ponteiro vira a mãozinha
- * sobre ela; a que está saindo não reage mais. `onHoverSlot` ouve o slot da
- * peça sob o ponteiro.
+ * As peças escolhidas, cada uma no seu lugar, com as animações de `item-motion.ts` (direto com menos movimento ou na
+ * Baixa). No editor (`onSelect`), cada peça é clicável; a que está saindo não reage mais.
  */
 export function SceneItems({ items, onSelect, onHoverSlot }: SceneItemsProps) {
   const scene = useSceneStore((state) => state.scene);

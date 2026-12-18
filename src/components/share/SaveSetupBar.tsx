@@ -28,12 +28,9 @@ interface SaveSetupBarProps {
 const TITLE_ERRORS: readonly SaveSetupStatus[] = ["title_too_long", "title_invalid"];
 
 /**
- * O formulário do "Salvar e compartilhar" (no popover do cabeçalho): manda a
- * cena do store em JSON e o título opcional e, se der certo, a action leva
- * para o link público. Sem peças, o botão fica desativado e o texto acima diz
- * por quê. Cena grande demais ou título fora da regra nem saem do navegador
- * (a action confere de novo). Junto vai a imagem da cena para a prévia do
- * link, quando dá para capturar; sem ela, o setup é salvo do mesmo jeito.
+ * O formulário do "Salvar e compartilhar": manda a cena e o título e, se der certo, a action leva ao link
+ * público. Cena grande demais ou título fora da regra nem saem do navegador. A imagem da prévia vai junto
+ * quando dá.
  */
 export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
   const store = useSceneStoreApi();

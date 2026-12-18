@@ -6,12 +6,11 @@ import { ROOM, type Vec3 } from "./anchors";
  * Só dados, sem React: a cena desenha e os testes conferem as mesmas peças.
  */
 
-export type RoomSurfaceKind = "floor" | "wall";
+type RoomSurfaceKind = "floor" | "wall";
 
 /** Um retângulo plano, como um `<planeGeometry>` com a face para +Z antes do giro. */
 export interface RoomPatch {
   kind: RoomSurfaceKind;
-  /** Centro do retângulo. */
   position: Vec3;
   /** Giro em ângulos de Euler (ordem XYZ), em radianos. */
   rotation: Vec3;
@@ -97,11 +96,8 @@ export const ROOM_PATCHES: readonly RoomPatch[] = [
 ];
 
 /**
- * A continuação do quarto, sem sobrepor nada dele: o chão segue para a
- * direita e para a frente (os lados abertos), a parede de fundo para a
- * direita e para cima, a da esquerda para a frente e para cima. Nos mesmos
- * planos e no mesmo acabamento, parece um quarto maior; sem ela, a câmera
- * via o fundo da cena (uma quina clara) além da borda do chão e das paredes.
+ * A continuação do quarto, sem sobrepor nada dele: o chão para a direita e para a frente (os lados abertos) e as
+ * paredes para os lados e para cima, nos mesmos planos e acabamento, para parecer um quarto maior.
  */
 export const SURROUND_PATCHES: readonly RoomPatch[] = [
   floorPatch(RIGHT_X, RIGHT_X + SURROUND_REACH, BACK_Z, FRONT_Z + SURROUND_REACH),

@@ -9,7 +9,7 @@ import { framedPose, NO_FRAME_INSETS, type FrameInsets } from "./framing";
  */
 export const HIDDEN_IN_SNAPSHOT = { hiddenInSnapshot: true } as const;
 
-/** Objeto com `userData.snapshotVisible` (`applySnapshotVisibility`): na captura, essa visibilidade, não a da tela. */
+/** Objeto com `userData.snapshotVisible`: na captura, essa visibilidade, não a da tela. */
 function snapshotVisibility(object: Object3D): boolean | null {
   const visible: unknown = object.userData.snapshotVisible;
   return typeof visible === "boolean" ? visible : null;
@@ -51,18 +51,10 @@ export interface SnapshotFraming {
 }
 
 /**
- * Desenha a cena na vista dada em `width × height` pixels, já enquadrada para
- * esse formato (com `framing`, as peças principais inteiras na área útil; sem
- * ele, a vista centrada, sem o deslocamento que a tela usa para fugir dos
- * painéis), e entrega o canvas a `read` na mesma tarefa: com
- * `frameloop="demand"` e sem `preserveDrawingBuffer`, o quadro só pode ser
- * lido antes de o navegador mostrá-lo. Depois volta tamanho, densidade e
- * câmera (inclusive o deslocamento) como estavam e redesenha, para a tela não
- * piscar. Objetos marcados com `HIDDEN_IN_SNAPSHOT` (e o que está dentro
- * deles) ficam fora do quadro capturado; os com `snapshotVisible` ficam
- * como ela diz (a lateral do gabinete no "Ver por dentro"). O plano de
- * corte da frente da câmera também volta. Se algo lança, o erro original sobe
- * mesmo que o redesenho de volta também falhe.
+ * Desenha a cena em `width × height` px, enquadrada para esse formato (`framing`), e entrega o canvas a `read` na
+ * mesma tarefa: com `frameloop="demand"` e sem `preserveDrawingBuffer`, o quadro só pode ser lido antes de o
+ * navegador mostrá-lo. Depois volta tamanho, densidade e câmera e redesenha, para a tela não piscar. Os
+ * `HIDDEN_IN_SNAPSHOT` ficam fora do quadro, e os `snapshotVisible` como ela diz.
  */
 export function drawSnapshot<T>(
   { gl, scene, camera, composer = null }: SnapshotTarget,

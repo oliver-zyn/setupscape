@@ -1,19 +1,7 @@
 /*
- * Tokens do visual, tirados da direção em `docs/UI_DIRECTION.md`. Os módulos
- * usam só estas variáveis: nenhuma cor, tamanho, raio, sombra ou duração solta.
- *
- * Tema do site (independente do dia/noite da cena): claro por padrão; escuro
- * quando o sistema pede e não há escolha salva, ou quando o botão do
- * cabeçalho escolheu (`data-theme` no <html>, posto pelo servidor a partir do
- * cookie). Tudo em CSS: nada de JavaScript antes da primeira pintura.
- *
- * Contrastes (WCAG 2.x) conferidos pelo `theme-tokens.test.ts` nos dois
- * temas, na superfície elevada, no fundo e no vidro (sobre branco, sobre preto
- * e sobre o fundo): texto a 4,5:1 em toda camada (lisa, hover, pressionado e
- * as tintas de cada acento); secundário a 4,5:1 só na lisa, no hover e na
- * tinta da seleção; acentos, erro e sucesso a 4,5:1; contorno forte a 3:1;
- * cada acento a 3:1 sobre a própria tinta; texto sobre o palco a 4,5:1 na
- * faixa de `--color-stage-fade`.
+ * Tokens do visual (`docs/UI_DIRECTION.md`): os módulos usam só estas variáveis. Tema claro por padrão; escuro
+ * pelo sistema sem escolha salva ou por `data-theme` no <html>, posto pelo servidor, sem JavaScript antes da
+ * primeira pintura. Os contrastes (WCAG) são conferidos pelo `theme-tokens.test.ts` nos dois temas.
  */
 
 /* O acento é uma cor registrada, para poder transicionar entre as zonas. */
@@ -23,11 +11,7 @@
   initial-value: #191a26;
 }
 
-/*
- * As faixas cobertas do palco, como a vinheta as vê (`StageVignette`):
- * comprimentos registrados, para o holofote deslizar no passo dos painéis,
- * e herdados, para o quadro do gradiente (o `::before` dela) segui-los.
- */
+/* As faixas cobertas do palco, registradas para a vinheta deslizar no passo dos painéis e herdadas pelo `::before`. */
 @property --vignette-left {
   syntax: "<length>";
   inherits: true;
@@ -49,23 +33,14 @@
 :root {
   color-scheme: light;
 
-  /*
-   * O quarto de dia, com a mesma personalidade do escuro: o vidro tem o tom
-   * do fundo e da faixa do cabeçalho (não é uma folha branca por cima), e o
-   * hover, as linhas, as sombras e a vinheta usam a tinta índigo da parede
-   * padrão, nunca o preto puro. Só o que flutua (popover, diálogo) é quase
-   * branco, como no escuro só ele é mais claro.
-   */
+  /* O quarto de dia: vidro, hover, linhas, sombras e vinheta na tinta índigo da parede, nunca o preto puro. */
   --color-bg: #e2e2ec;
   --color-raised: #fbfbfe;
   /* Vidro leitoso dos painéis sobre o palco e, mais denso, do seletor. */
   --color-glass-tint: rgb(238 238 246 / 0.9);
   --color-glass-strong-tint: rgb(238 238 246 / 0.95);
   --color-text: #161727;
-  /*
-   * Secundário: só na superfície lisa, no hover e na tinta da seleção; no
-   * pressionado e no botão secundário (tinta forte), só o `--color-text`.
-   */
+  /* Secundário: só na superfície lisa, no hover e na tinta da seleção. */
   --color-text-muted: #45465e;
   /* Divisória decorativa, rara. */
   --color-line: rgb(28 30 64 / 0.1);
@@ -76,11 +51,7 @@
   /* Atrás do diálogo e nas bordas do palco. */
   --color-scrim: rgb(22 24 48 / 0.42);
   --color-vignette: rgb(22 24 48 / 0.32);
-  /*
-   * Faixa para texto direto sobre o palco (título e aviso do /s): o
-   * texto fica na parte opaca, por exemplo de um gradiente dela até o
-   * transparente. Sem ela, texto sobre o palco só no vidro.
-   */
+  /* Faixa para texto direto sobre o palco: o texto fica na parte opaca; sem ela, só no vidro. */
   --color-stage-fade: rgb(226 226 236 / 0.88);
   --color-error: #ad241c;
   --color-success: #1e6a34;
@@ -106,7 +77,7 @@
   /* Forma do brilho do botão principal; a cor vem do acento. Menor no claro. */
   --glow-primary-shape: 0 2px 12px -4px;
 
-  /* Tokens antigos, sem equivalente na direção: saem quando as telas forem refeitas. */
+  /* Tokens antigos, sem equivalente na direção (marcadores, 404). */
   --color-bg-glow: rgb(72 86 220 / 0.08);
   --shadow-overlay: 0 1px 3px rgb(22 24 64 / 0.12);
 
@@ -130,21 +101,14 @@
 
   /* Daqui para baixo, o mesmo nos dois temas. */
 
-  /*
-   * Vidro dos painéis por cima da cena. Os módulos usam estes dois, nunca os
-   * `-tint`: sem desfoque, eles viram superfície lisa (abaixo).
-   */
+  /* Vidro dos painéis sobre a cena; os módulos usam estes, nunca os `-tint` (sem desfoque, viram superfície lisa). */
   --color-glass: var(--color-glass-tint);
   --color-glass-strong: var(--color-glass-strong-tint);
   --glass-filter: blur(20px) saturate(160%);
   /* Texto do rótulo ativo na cor do marcador (#3d5afe): 5,1:1. */
   --color-on-marker: #ffffff;
 
-  /*
-   * Tipografia: Archivo para tudo e Martian Mono só para números e medidas,
-   * carregadas pelo `layout.tsx` (`next/font/local`). A largura da letra é a
-   * hierarquia: `font-stretch` com os tokens `--stretch-*`.
-   */
+  /* Archivo para tudo e Martian Mono só para números; a hierarquia é a largura (`font-stretch`, `--stretch-*`). */
   --font-sans: var(--font-archivo, system-ui, sans-serif);
   --font-mono: var(--font-martian, ui-monospace, monospace);
   --stretch-expanded: 125%;
@@ -164,10 +128,7 @@
   --leading-body: 1.5;
   /* Espaçamento do rótulo de seção em caixa alta. */
   --label-tracking: 0.14em;
-  /*
-   * Wordmark: 19 px no cabeçalho, 16 px no cabeçalho do celular e 28 px no
-   * palco enquanto a cena carrega; inclinado, com o filete de LED embaixo.
-   */
+  /* Wordmark: 19 px no cabeçalho, 16 px no celular e 28 px no palco enquanto a cena carrega. */
   --wordmark-size: 1.1875rem;
   --wordmark-size-mobile: 1rem;
   --wordmark-size-stage: 1.75rem;
@@ -194,11 +155,7 @@
   /* Diálogo e gaveta (na gaveta, só nos cantos de cima). */
   --radius-dialog: 18px;
 
-  /*
-   * Movimento: hover e foco, conteúdo do painel, painel inteiro e troca do
-   * acento. Curvas: a padrão (cor, opacidade), a de chegada e a de saída.
-   * Com menos movimento, tudo vai a zero (abaixo).
-   */
+  /* Movimento: hover e foco, conteúdo, painel e troca do acento; com menos movimento, tudo zera (abaixo). */
   --dur-fast: 140ms;
   --dur-base: 220ms;
   --dur-panel: 320ms;
@@ -270,35 +227,19 @@
   --dot-ring: 1.5px;
   /* Triângulo âmbar de aviso, no lugar do ponto: maior, para ler como triângulo. */
   --dot-warning: 12px;
-  /*
-   * Onde painéis e faixas do palco começam: sob o fim transparente da faixa
-   * do cabeçalho, para as duas se emendarem.
-   */
+  /* Painéis e faixas do palco começam sob o fim transparente da faixa do cabeçalho, para as duas se emendarem. */
   --panel-top: calc(var(--header-height) - var(--space-s));
 
-  /*
-   * Fundo do palco: a vinheta escurece as bordas, como um holofote na mesa
-   * (por cima do canvas, sob os marcadores e os painéis), e vale também no
-   * carregamento e no /entrar. Sem imagem: só o gradiente.
-   */
+  /* Vinheta do palco, como um holofote na mesa (sobre o canvas, sob marcadores e painéis); também no /entrar. */
   --stage-vignette-stops: transparent 40%, var(--color-vignette);
   --stage-vignette: radial-gradient(farthest-corner at 50% 45%, var(--stage-vignette-stops));
-  /*
-   * Com a interface por cima do palco, o holofote fica no espaço livre (a
-   * janela sem as faixas cobertas): o centro em frações da largura e da
-   * altura dele e a elipse da `--stage-vignette` nele (a do `farthest-corner`,
-   * que passa pelos cantos), em frações dos mesmos lados. Fora dela, a cor
-   * cheia até a borda da janela (`StageVignette`).
-   */
+  /* O holofote no espaço livre: centro e elipse (a do `farthest-corner`) em frações dele; fora, a cor cheia. */
   --stage-vignette-center-x: 0.5;
   --stage-vignette-center-y: 0.45;
   --stage-vignette-radius-x: 0.7896;
   --stage-vignette-radius-y: 0.7106;
 
-  /*
-   * Apelidos dos tokens antigos que as telas ainda não refeitas usam (marcadores, 404). Onde o valor antigo
-   * não tem token igual, ele fica.
-   */
+  /* Apelidos dos tokens antigos que os marcadores e a 404 usam; sem token igual, o valor antigo fica. */
   --color-surface: var(--color-raised);
   --color-border: var(--color-line);
   --color-border-strong: var(--color-line-strong);
@@ -318,10 +259,7 @@
   --motion-ease: var(--ease-standard);
 }
 
-/*
- * Tema escuro: o quarto à noite, com vidro fumê e cores de LED claras. Os
- * contrastes valem também para o outro bloco, que é cópia exata deste.
- */
+/* Tema escuro: o quarto à noite; o bloco do sistema abaixo é cópia exata deste. */
 :root[data-theme="escuro"] {
   color-scheme: dark;
 
@@ -422,27 +360,17 @@
 }
 
 /*
- * Luz por zona. O elemento que define a zona põe `data-accent="<zona>"` e,
- * dali para dentro, `--accent` vale a cor dela; sem zona, o neutro. Os
- * derivados são declarados de novo em cada elemento com zona: uma variável
- * que usa outra é resolvida onde é declarada, e a herdada do <html> ficaria
- * com o acento neutro. A casca do editor troca a zona com transição do
- * `--accent` (em `--dur-accent`), e os derivados acompanham a cada quadro.
+ * Luz por zona: `data-accent="<zona>"` faz `--accent` valer a cor dela dali para dentro. Os derivados são
+ * declarados de novo em cada elemento com zona: uma variável que usa outra se resolve onde é declarada.
  */
 :root,
 [data-accent] {
   --accent: var(--color-zone-neutro);
-  /*
-   * Tinta: fundo do item escolhido. Tinta forte: botão secundário. Brilho:
-   * botão principal e LED do wordmark.
-   */
+  /* Tinta: fundo do escolhido; tinta forte: botão secundário; brilho: botão principal e LED do wordmark. */
   --accent-tint: color-mix(in srgb, var(--accent) var(--tint-amount), transparent);
   --accent-tint-strong: color-mix(in srgb, var(--accent) var(--tint-amount-strong), transparent);
   --accent-glow: color-mix(in srgb, var(--accent) 55%, transparent);
-  /*
-   * Brilho do filete de LED sob o wordmark (o do botão principal mora no
-   * `Button.module.css`, a partir de `--glow-primary-shape`).
-   */
+  /* Brilho do filete de LED do wordmark (o do botão principal fica no `Button.module.css`). */
   --glow-led: 0 0 var(--space-s) var(--accent-glow);
   /* Anel de 2 px no acento, afastado 2 px, onde o contorno não serve. */
   --focus-ring:
@@ -476,12 +404,7 @@
   --accent: var(--color-zone-ambiente);
 }
 
-/*
- * Pontos de quebra (as mesmas media queries de `src/lib/ui/breakpoints.ts`):
- * gaveta abaixo de 900 px, com cabeçalho mais baixo; folha do editor abaixo
- * de 720 px, com alvos de toque maiores; largo a partir de 1600 px, com
- * painéis um pouco mais largos.
- */
+/* Pontos de quebra (os mesmos de `src/lib/ui/breakpoints.ts`): gaveta < 900 px, folha < 720 px, largo ≥ 1600 px. */
 @media (width < 900px) {
   :root {
     --header-height: 2.75rem;
@@ -511,10 +434,7 @@
   }
 }
 
-/*
- * Sem desfoque no navegador, ou com transparência reduzida: fundo liso. Vem
- * depois do bloco do toque, para o `none` valer também no celular.
- */
+/* Sem desfoque ou com transparência reduzida: fundo liso. Depois do bloco do toque, para valer no celular. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root {
     --color-glass: var(--color-raised);
@@ -530,11 +450,7 @@
   }
 }
 
-/*
- * Menos movimento: transições e entradas viram troca direta, sem deslocar, e
- * o pulso do carregamento fica parado. A qualidade Baixa zera os mesmos
- * tokens no <html> (`disableMotion`, em `scene-quality.ts`).
- */
+/* Menos movimento: troca direta e pulso parado; a qualidade Baixa zera os mesmos tokens (`disableMotion`). */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;
@@ -561,10 +477,7 @@ body {
   height: 100%;
 }
 
-/*
- * `html body`, e não só `body`: o 404 padrão do Next injeta
- * `body { background }` próprio.
- */
+/* `html body`, e não só `body`: o 404 padrão do Next injeta `body { background }` próprio. */
 html body {
   display: flex;
   flex-direction: column;
@@ -577,11 +490,7 @@ html body {
   -webkit-font-smoothing: antialiased;
 }
 
-/*
- * Brilho do fundo preso à janela, por baixo dos painéis de vidro. Uma camada
- * fixa própria, e não `background-attachment: fixed`, que repinta o fundo
- * inteiro a cada rolagem em alguns celulares.
- */
+/* Brilho do fundo numa camada fixa, e não `background-attachment: fixed`, que repinta a cada rolagem no celular. */
 html body::before {
   content: "";
   position: fixed;

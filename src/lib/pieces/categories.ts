@@ -1,11 +1,6 @@
 import type { SlotId } from "@/lib/scene/slots";
 
-/**
- * Categorias das peças desenhadas na cena: cada uma tem a caixa genérica
- * (a peça sem modelo no manifesto vira uma caixa na cor da categoria) e o
- * rótulo da lista de peças e do card. As peças de dentro do PC que ainda não
- * são desenhadas (processador, memória, armazenamento, fonte) não entram.
- */
+/** Categorias das peças desenhadas, cada uma com a caixa genérica (na cor dela) e o rótulo da lista e do card. */
 export const CATEGORY_IDS = [
   "pc_case",
   "gpu",
@@ -104,7 +99,3 @@ export const EXTRA_CATEGORY_IDS = [
 ] as const satisfies readonly CategoryId[];
 
 export type ExtraCategoryId = (typeof EXTRA_CATEGORY_IDS)[number];
-
-export function isExtraCategory(categoria: CategoryId): categoria is ExtraCategoryId {
-  return (EXTRA_CATEGORY_IDS as readonly CategoryId[]).includes(categoria);
-}

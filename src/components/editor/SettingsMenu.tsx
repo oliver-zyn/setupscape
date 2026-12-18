@@ -22,11 +22,7 @@ interface SettingsMenuProps {
   signedIn: boolean;
 }
 
-/**
- * "Ajustes" (⚙) no cabeçalho: a qualidade da cena (Auto, Alta, Média ou
- * Baixa, guardada no navegador), com a nota do que o Auto escolheu. No
- * celular, a conta mora aqui também (o cabeçalho não tem espaço para ela).
- */
+/** "Ajustes" no cabeçalho: a qualidade da cena (guardada no navegador) e, no celular, a conta. */
 export function SettingsMenu({ signedIn }: SettingsMenuProps) {
   const noteId = useId();
   const quality = useQualityChoice();

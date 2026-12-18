@@ -1,11 +1,6 @@
 import { keyBelongsElsewhere, type ShortcutEvent } from "./shortcuts";
 
-/**
- * Atalhos da cena no editor: `V` alterna a vista (Frente e 3/4) e `L`, a luz
- * (Dia e Noite). Valem com ou sem os painéis à mostra; com eles escondidos,
- * são o caminho mais curto para os dois controles. As letras são as do
- * `aria-keyshortcuts` e do `title` dos grupos.
- */
+/** Atalhos da cena: `V` alterna a vista e `L`, a luz; as letras são as do `aria-keyshortcuts` dos grupos. */
 export const VIEW_SHORTCUT = "V";
 export const LIGHTING_SHORTCUT = "L";
 
@@ -22,12 +17,7 @@ export interface SceneShortcutEvent extends ShortcutEvent {
   repeat: boolean;
 }
 
-/**
- * Qual atalho da cena a tecla aciona, ou `null`. A letra sozinha (com o Caps
- * Lock ligado também): com Shift, Ctrl, Cmd ou Alt ela é de outro atalho; num
- * campo de texto ela escreve; com um diálogo aberto ela é dele; em evento já
- * tratado ou tecla segurada, nada.
- */
+/** Qual atalho a tecla aciona, ou `null`: só a letra sozinha (Caps Lock vale), fora de campo de texto e diálogo. */
 export function sceneShortcutOf(event: SceneShortcutEvent): SceneShortcut | null {
   if (
     event.ctrlKey ||

@@ -3,12 +3,8 @@ import type { SetupRepository } from "../setups/repository";
 import type { SetupImageStore } from "../setups/setup-image";
 
 /**
- * Repositórios com registros que vencem. A limpeza só depende destas
- * interfaces: serve para os adaptadores em arquivo de hoje e para o de
- * Postgres. Cada repositório aplica a própria regra de vencimento (a partir
- * de `expira_em`, inclusive); setup com dono nunca expira. A imagem da
- * prévia some junto com o setup: depois dos setups, sai toda imagem cujo
- * setup o link não abre mais (apagado, expirado ou que nunca existiu).
+ * Repositórios com registros que vencem; cada um aplica a própria regra. As imagens saem depois dos setups: toda
+ * imagem cujo setup o link não abre mais.
  */
 export interface CleanupTargets {
   setups: Pick<SetupRepository, "deleteExpired" | "getBySlug">;
@@ -17,7 +13,7 @@ export interface CleanupTargets {
   sessions: Pick<SessionRepository, "deleteExpired">;
 }
 
-export type CleanupTarget = keyof CleanupTargets;
+type CleanupTarget = keyof CleanupTargets;
 
 export type CleanupResult =
   | { target: CleanupTarget; ok: true; removed: number }
@@ -83,10 +79,7 @@ async function cleanOne(
   }
 }
 
-/**
- * Apaga o que venceu em `agora` em cada repositório, um de cada vez. O erro
- * de um repositório vira um resultado com `ok: false` e não impede os outros.
- */
+/** Limpa um repositório de cada vez; o erro de um vira `ok: false` e não impede os outros. */
 export async function cleanupExpired(targets: CleanupTargets, agora: Date): Promise<CleanupResult[]> {
   const results: CleanupResult[] = [];
   for (const target of CLEANUP_ORDER) {
@@ -95,10 +88,7 @@ export async function cleanupExpired(targets: CleanupTargets, agora: Date): Prom
   return results;
 }
 
-/**
- * Uma linha por repositório (quantos apagou, ou o erro) e o código de saída:
- * 0 se todos foram limpos, 1 se algum falhou.
- */
+/** Uma linha por repositório e o código de saída: 0 se todos foram limpos, 1 se algum falhou. */
 export function reportCleanup(results: readonly CleanupResult[], logger: CleanupLogger): number {
   for (const result of results) {
     const messages = MESSAGES[result.target];

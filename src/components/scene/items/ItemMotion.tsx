@@ -34,7 +34,6 @@ const MIN_SCALE = 1e-3;
  */
 const ITEM_MOTION_PRIORITY = -0.75;
 
-/** O que a peça faz com o ponteiro, no editor. */
 export interface ItemPointer {
   onSelect: (item: AssembledItem) => void;
   /** O ponteiro entrou ou saiu da peça (pela chave da montagem). */
@@ -51,11 +50,7 @@ interface ItemMotionProps {
   pointer?: ItemPointer;
 }
 
-/**
- * Uma peça e a animação dela: a entrada, a troca ou a saída (`entry.motion`)
- * e o deslize quando muda de lugar. Com `frameloop="demand"`, pede um quadro
- * por vez só enquanto algo anda e para no fim.
- */
+/** Uma peça e a animação dela; com `frameloop="demand"`, pede quadros só enquanto algo anda. */
 export function ItemMotion({ entry, animateMoves, onExited, pointer }: ItemMotionProps) {
   const { id, item, motion } = entry;
   const { slot } = item;
@@ -67,11 +62,7 @@ export function ItemMotion({ entry, animateMoves, onExited, pointer }: ItemMotio
   const tween = useRef<Running<PoseTween> | null>(null);
   const glide = useRef<Running<Vec3> | null>(null);
   const placedAt = useRef<Vec3>([x, y, z]);
-  /**
-   * A última animação já tocada. A entrada fica no `entry` depois de tocar; se
-   * os efeitos rodarem de novo (algo acima suspendeu e voltou, StrictMode), a
-   * peça não repete a entrada.
-   */
+  /** A última animação tocada: se os efeitos rodarem de novo (suspensão, StrictMode), a peça não repete a entrada. */
   const played = useRef<ItemMotionKind | null>(null);
 
   // Antes do primeiro quadro: a peça já aparece na pose de partida.
@@ -145,9 +136,8 @@ interface PlacedItemProps {
 }
 
 /**
- * A peça no lugar e no giro da montagem; o gabinete com a GPU vem espelhado
- * em X. Clicável, o clique e o ponteiro param nela: a parede e o que está
- * atrás não recebem. O arrasto que começa nela gira a câmera e não a escolhe.
+ * A peça no lugar e no giro da montagem (o gabinete com a GPU vem espelhado em X). Clicável, o clique para nela; o
+ * arrasto que começa nela gira a câmera e não a escolhe.
  */
 export function PlacedItem({ item, motionRef, pointer }: PlacedItemProps) {
   const get = useThree((state) => state.get);

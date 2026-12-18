@@ -10,12 +10,7 @@ interface SaveSetupPopoverProps {
   signedIn: boolean;
 }
 
-/**
- * "Salvar e compartilhar" no cabeçalho do editor: abre um popover com o
- * título opcional, o aviso de expiração e o botão que cria o link. Ao abrir,
- * o foco vai para o campo; Esc fecha e devolve o foco ao botão; clicar fora
- * fecha. Fechado, o formulário continua montado: o título digitado fica.
- */
+/** "Salvar e compartilhar" num popover; fechado, o formulário continua montado e o título digitado fica. */
 export function SaveSetupPopover({ signedIn }: SaveSetupPopoverProps) {
   const [open, setOpen] = useState(false);
   const popoverId = useId();

@@ -9,15 +9,11 @@ import {
 } from "./interior";
 
 /*
- * As peças de dentro do PC em português, pelo interior resolvido (o que a
- * cena desenha: as escolhas e os padrões do gabinete): o nome da lista de
- * peças, do card e do painel ("Placa-mãe ATX preta", "Water cooler preto de
- * 360 mm no teto"). Os pentes e as ventoinhas vão no singular, com a
- * quantidade à parte, como os monitores iguais ("2× Pente de memória preto").
+ * As peças de dentro do PC em português, pelo interior resolvido: o nome da lista, do card e do painel ("Placa-mãe
+ * ATX preta"). Pentes e ventoinhas vão no singular, com a quantidade à parte.
  */
 
-/** As peças de dentro que a lista mostra, na ordem do painel. */
-export type InteriorPieceId = "placa_mae" | "cooler" | "memoria" | "ventoinhas" | "fonte" | "cabos";
+type InteriorPieceId = "placa_mae" | "cooler" | "memoria" | "ventoinhas" | "fonte" | "cabos";
 
 export interface InteriorPieceText {
   id: InteriorPieceId;
@@ -89,10 +85,7 @@ export function fanTotal(interior: ResolvedInterior): number {
   return FAN_PLACES.reduce((sum, place) => sum + interior.fans.sockets[place].length, 0);
 }
 
-/**
- * Uma ventoinha do gabinete (a quantidade é `fanTotal`), com a cor e o RGB;
- * quantas em cada lugar nos detalhes. Sem nenhuma, `null`.
- */
+/** Uma ventoinha do gabinete (quantidade em `fanTotal`, por lugar nos detalhes); sem nenhuma, `null`. */
 export function describeFans(interior: ResolvedInterior): PieceText | null {
   if (fanTotal(interior) === 0) return null;
   const { fans } = interior;

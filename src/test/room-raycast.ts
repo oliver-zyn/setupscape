@@ -1,13 +1,11 @@
-// Só para testes: as superfícies do quarto como malhas do three e os raios
-// da câmera contra elas, para conferir o que a câmera mostra sem usar a
-// conta que a própria câmera faz (`free-camera.ts`).
+// Só para testes: raios da câmera contra o quarto, sem a conta que a própria câmera faz (`free-camera.ts`).
 import { Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Vector2, Vector3 } from "three";
 import { applyPose, CAMERA_FAR, CAMERA_NEAR, type CameraPose } from "@/components/scene/camera";
 import { ROOM_PATCHES, SURROUND_PATCHES, type RoomPatch } from "@/lib/scene/room-surfaces";
 import type { StageSize } from "@/lib/ui/stage-insets";
 
 /** Pontos de amostra por lado da grade, das bordas ao centro do quadro. */
-export const GRID = 17;
+const GRID = 17;
 
 export function patchMesh({ position, rotation, size: [width, height] }: RoomPatch): Mesh {
   // Só a face da frente, como na cena: um plano virado ao contrário não cobre nada.

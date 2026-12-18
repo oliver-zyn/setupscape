@@ -1,10 +1,6 @@
 import * as z from "zod";
 
-/**
- * Envio de e-mail (por enquanto só o link mágico de login). Hoje o adaptador
- * de desenvolvimento só imprime e guarda a mensagem (veja dev-mail-sender.ts);
- * o envio real entra depois, com credenciais só no servidor.
- */
+/** Envio de e-mail; o adaptador de desenvolvimento só imprime e guarda (veja dev-mail-sender.ts). */
 export interface MailSender {
   /** Valida com MailMessageSchema e lança MailValidationError se não passar. */
   send(message: MailMessage): Promise<void>;

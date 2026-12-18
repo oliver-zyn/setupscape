@@ -1,8 +1,4 @@
-/**
- * Os tokens de movimento do `globals.css` (`--dur-*`, `--ease-*`) lidos em
- * TS, para o que anda fora do CSS (a câmera da cena) andar junto com os
- * painéis. Com menos movimento, o CSS zera as durações e a leitura dá zero.
- */
+/** Os tokens de movimento do `globals.css` lidos em TS, para a câmera andar junto com os painéis. */
 
 /** Curva de 0 a 1 do tempo para o progresso. */
 export type Easing = (progress: number) => number;
@@ -37,9 +33,8 @@ const NEWTON_STEPS = 8;
 const BISECTION_STEPS = 40;
 
 /**
- * A curva de Bézier cúbica do CSS, de (0, 0) a (1, 1): acha o parâmetro da
- * curva cujo x é o tempo (Newton e, se ele não convergir, bisseção) e devolve
- * o y dele. Começa em 0 e termina em 1 exatos.
+ * A Bézier cúbica do CSS, de (0, 0) a (1, 1): acha o parâmetro cujo x é o tempo (Newton e, se não convergir,
+ * bisseção) e devolve o y. Começa em 0 e termina em 1 exatos.
  */
 export function cubicBezier(x1: number, y1: number, x2: number, y2: number): Easing {
   const coordinate = (a: number, b: number, t: number) =>
@@ -100,10 +95,7 @@ export interface StyleSource {
   getPropertyValue(name: string): string;
 }
 
-/**
- * A duração e a curva de dois tokens; null quando a duração é zero (menos
- * movimento) ou algum token falta ou não se lê: a troca é direta.
- */
+/** Duração e curva de dois tokens; null com duração zero (menos movimento) ou token ilegível: a troca é direta. */
 export function readMotionTiming(
   style: StyleSource,
   durationToken: string,

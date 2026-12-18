@@ -98,16 +98,12 @@ export function createStarPoints(color: string, pixelRatio = 1): StarPoints {
 }
 
 interface SceneStarsProps {
-  /** Cor das estrelas (`starColor`). */
   color: string;
 }
 
 /**
- * As estrelas do projetor no alto das paredes. Cintilam devagar (a cena,
- * que só desenha quando pedem, ganha 12 quadros por segundo enquanto elas
- * estão acesas); com `prefers-reduced-motion`, ficam paradas e sem relógio,
- * acompanhando a preferência se ela mudar com a cena aberta. Geometria e
- * material saem da memória da placa quando elas apagam.
+ * As estrelas do projetor no alto das paredes, cintilando devagar (12 quadros por segundo enquanto acesas); com
+ * `prefers-reduced-motion`, paradas e sem relógio. Geometria e material saem da GPU quando elas apagam.
  */
 export function SceneStars({ color }: SceneStarsProps) {
   const invalidate = useThree((state) => state.invalidate);

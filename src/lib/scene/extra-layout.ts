@@ -10,11 +10,7 @@ import {
   type WallShelfSocket,
 } from "./wall-shelf";
 
-/**
- * Encaixes dos extras por funções puras: onde o próximo cabe em cada lado da
- * mesa (`deskSpot`), na prateleira (`shelfSpot`) e na parede (`wallSpot`),
- * a partir do que já está lá. `assembly-extras.ts` decide a ordem.
- */
+/** Encaixes dos extras na mesa, na prateleira e na parede, por funções puras; `assembly-extras.ts` decide a ordem. */
 
 /** Folga entre extras lado a lado e entre um extra e o que já está no tampo. */
 export const EXTRA_GAP = 0.01;
@@ -32,19 +28,7 @@ export const DESK_SIDE_CAPACITY = 3;
 /** Objeto sobre a prateleira: até 0,18 m de fundo (docs/MODELOS_3D.md) e 0,47 m de altura. */
 export const SHELF_ITEM_MAX = { depth: 0.18, height: 0.47 } as const;
 
-/**
- * Por que um extra não aparece: `limite`, a cena já tem 12; `cheia`, a
- * superfície está com todos os encaixes ocupados; `sem_espaco`, sobram
- * encaixes, mas não o espaço; `grande`, o objeto não cabe na prateleira;
- * `sem_prateleira`, a cena está sem ela; `prateleira_fora`, ela não coube na
- * parede. Dos acessórios: `repetido`, a cena já mostra um desses (caixas de
- * som, microfone, webcam); `lados`, falta lugar de um dos lados dos
- * monitores para as caixas de som; `borda`, falta lugar na borda de trás
- * para o microfone; `sem_monitor`, a webcam não tem monitor; `barra_luz`, a
- * barra de luz ocupa o topo do monitor e não sobra lugar ao lado dela para a
- * webcam; `folhagem`, os ramos da planta pendente cairiam sobre um monitor,
- * o painel ou outra peça.
- */
+/** Por que um extra não aparece; `extraBlockedReason` (painel) diz cada motivo numa frase. */
 export type ExtraBlocker =
   | "limite"
   | "cheia"
@@ -61,7 +45,6 @@ export type ExtraBlocker =
 
 export type DeskSide = "esquerda" | "direita";
 
-/** Onde os extras da mesa podem ficar. */
 export interface DeskSpace {
   /** As partes do tampo (o principal e, na L, o braço). */
   tops: readonly TopRect[];
@@ -79,13 +62,7 @@ interface Interval {
 
 const EPSILON = 1e-9;
 
-/**
- * Onde um extra (largura, altura e fundo) cabe num lado da mesa: na primeira
- * fileira do lado com lugar, o mais perto do centro do posto, sem cruzar o
- * que já está no tampo (com `EXTRA_GAP` de folga) nem passar da borda.
- * `null` se não cabe. Uma peça que flutua (o monitor no braço) só conta se o
- * extra chega à altura dela.
- */
+/** Onde um extra cabe num lado da mesa: na primeira fileira com lugar, perto do centro, sem cruzar nada; ou `null`. */
 export function deskSpot(
   [width, height, depth]: Vec3,
   side: DeskSide,
@@ -115,11 +92,7 @@ export function deskSpot(
   return null;
 }
 
-/**
- * O centro livre mais perto de `from` na direção (`1`, para a direita, com
- * o centro a partir de `from`; `-1`, para a esquerda): dentro de um dos
- * `ranges` e fora de todos os `blocked`. `null` se não há.
- */
+/** O centro livre mais perto de `from` na direção, dentro de um dos `ranges` e fora dos `blocked`; ou `null`. */
 export function nearestFree(
   width: number,
   from: number,
@@ -148,7 +121,6 @@ export function nearestFree(
 
 /** Os encaixes de cima da prateleira, da esquerda para a direita. */
 export const SHELF_TOP_SOCKETS = ["socket_item_1", "socket_item_2", "socket_item_3", "socket_item_4"] as const;
-/** Os de baixo, para o que fica pendurado. */
 const SHELF_HANG_SOCKETS = ["socket_hang_left", "socket_hang_right"] as const;
 
 export type ShelfMount = "topo" | "pendurado";
@@ -160,13 +132,8 @@ export interface ShelfSpot {
 }
 
 /**
- * Onde o objeto cabe na prateleira, com os encaixes `taken` já ocupados. Em
- * cima, no primeiro encaixe livre da esquerda (o mais largo que um encaixe
- * ocupa dois vizinhos, centrado entre eles), com até `SHELF_ITEM_MAX` de fundo
- * e de altura e sem passar do teto; pendurado, no primeiro gancho livre, com
- * o topo na face de baixo da prateleira. `grande` se o objeto não cabe em
- * nenhum lugar dela; `cheia` se os encaixes acabaram; `sem_espaco` se
- * sobram encaixes, mas não vizinhos.
+ * Onde o objeto cabe na prateleira: em cima, no primeiro encaixe livre da esquerda (o largo ocupa dois); pendurado,
+ * no primeiro gancho livre. Senão, o motivo.
  */
 export function shelfSpot(
   [width, height, depth]: Vec3,
@@ -211,12 +178,7 @@ export interface WallRect {
   maxY: number;
 }
 
-/**
- * Onde um pôster (largura e altura, com a borda de baixo em `bottom`) cabe
- * na parede, perto de `from`: primeiro à direita, depois à esquerda, dentro
- * de `range` e longe (`POSTER_GAP`) de cada retângulo que cruza a faixa
- * dele. Devolve o x do centro, ou `null`.
- */
+/** O x do centro de um pôster na parede perto de `from` (à direita, depois à esquerda), longe do que cruza a faixa. */
 export function wallSpot(
   width: number,
   height: number,

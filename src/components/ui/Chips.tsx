@@ -24,11 +24,7 @@ interface ToggleChipsProps<T extends string> {
   notes?: ReactNode;
 }
 
-/**
- * Liga e desliga várias coisas do mesmo tipo, em chips (Toggle da Base
- * UI, com `aria-pressed`): as fitas de LED. O chip bloqueado continua
- * focável, com `aria-disabled` e o motivo ligado a ele.
- */
+/** Liga e desliga várias coisas do mesmo tipo em chips (`aria-pressed`); o bloqueado continua focável, com o motivo. */
 export function ToggleChips<T extends string>({ label, spokenSuffix, chips, onChange, notes }: ToggleChipsProps<T>) {
   const labelId = useId();
   const reasonId = useId();

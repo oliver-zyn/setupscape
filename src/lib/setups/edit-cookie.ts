@@ -9,15 +9,11 @@ import type { SetupRepository } from "./repository";
 import { isValidSlug } from "./slug";
 
 /**
- * Cookie com o segredo de edição de um setup salvo sem conta, um por slug:
- * `setupscape_edicao_<slug>` (em produção com APP_URL https,
- * `__Host-setupscape_edicao_<slug>`; veja `cookieName`). Só este navegador
- * consegue assumir o setup depois (o servidor guarda só o hash). Nunca vai na
- * URL nem no HTML. Este é o começo do nome base, sem o `__Host-`.
+ * Começo do nome base do cookie com o segredo de edição de um setup sem conta, um por slug. Nunca vai na URL nem
+ * no HTML: só este navegador consegue assumir o setup depois.
  */
 export const EDIT_COOKIE_PREFIX = "setupscape_edicao_";
 
-/** O pedaço de `cookies()` que estas funções usam (o mesmo do Next). */
 export interface EditCookieJar {
   get(name: string): { value: string } | undefined;
   set(name: string, value: string, options: EditCookieOptions): void;
@@ -33,22 +29,18 @@ export interface EditCookieOptions {
   expires: Date;
 }
 
-/** Nome base do cookie do slug, ou null se o slug não tem o formato de um slug. */
 function editCookieBase(slug: string): string | null {
   return isValidSlug(slug) ? `${EDIT_COOKIE_PREFIX}${slug}` : null;
 }
 
-/** Nome do cookie do slug neste ambiente, ou null se o slug não tem o formato de um slug. */
 export function editCookieName(slug: string, env: CookieEnv): string | null {
   const base = editCookieBase(slug);
   return base === null ? null : cookieName(base, env);
 }
 
 /**
- * httpOnly (o JavaScript da página não lê), SameSite=Lax, Secure em produção,
- * caminho / (a confirmação do login, em /entrar, também precisa ler; e o
- * prefixo `__Host-` exige Path=/ e nenhum Domain) e validade igual à do
- * setup: 7 dias, a mesma `expira_em`.
+ * httpOnly, SameSite=Lax, Secure em produção, Path=/ (a confirmação do login, em /entrar, também lê; e o
+ * `__Host-` exige) e a validade do setup: 7 dias, a mesma `expira_em`.
  */
 export function editCookieOptions(
   expiraEm: string,
@@ -67,13 +59,8 @@ export function editCookieOptions(
 export const MAX_EDIT_COOKIES = 20;
 
 /**
- * Cookies de edição a apagar antes de gravar mais um, para o navegador ficar
- * com no máximo `limit`, contando o novo, já no formato de `cookies().delete`
- * (com Secure e Path=/, para o navegador aceitar apagar um `__Host-`).
- * Recebe os nomes na ordem do cabeçalho Cookie, que lista os cookies de mesmo
- * caminho do mais antigo para o mais novo (RFC 6265, 5.4); todos estes usam o
- * caminho /, então os primeiros são os mais antigos. Só contam os cookies de
- * edição com o nome deste ambiente; outros cookies são ignorados.
+ * Cookies de edição a apagar antes de gravar mais um, para ficarem no máximo `limit`. Os nomes vêm na ordem do
+ * cabeçalho Cookie, que lista os de mesmo caminho do mais antigo ao mais novo (RFC 6265, 5.4).
  */
 export function editCookiesToDrop(
   cookieNames: readonly string[],
@@ -89,7 +76,6 @@ export function editCookiesToDrop(
     .map((name) => cookieDeletion(`${EDIT_COOKIE_PREFIX}${name.slice(prefix.length)}`, env));
 }
 
-/** Segredo guardado neste navegador para o slug, ou null (ausente ou fora do formato). */
 export function readEditSecret(
   jar: Pick<EditCookieJar, "get">,
   slug: string,
@@ -103,18 +89,12 @@ export function readEditSecret(
 
 export type ClaimWithCookieResult = "claimed" | "no_secret" | "not_found" | "forbidden";
 
-/**
- * Assume o setup com o segredo do cookie deste navegador. Sem cookie (ou com
- * um fora do formato), nada muda: "no_secret". Com cookie, o cookie é apagado
- * em qualquer resposta do repositório: deu certo, o setup expirou ou o
- * segredo não serve mais (o setup já tem dono ou o cookie foi trocado).
- */
+/** Assume o setup com o segredo do cookie. O cookie é apagado com qualquer resposta do repositório. */
 export async function claimWithEditCookie(input: {
   jar: EditCookieJar;
   slug: string;
   donoId: string;
   setups: Pick<SetupRepository, "claim">;
-  /** Ambiente do servidor: decide o nome do cookie (veja `cookieName`). */
   env: CookieEnv;
 }): Promise<ClaimWithCookieResult> {
   const { jar, slug, donoId, setups, env } = input;
@@ -126,10 +106,7 @@ export async function claimWithEditCookie(input: {
   return result.ok ? "claimed" : result.reason;
 }
 
-/**
- * Este navegador já salvou algum setup sem conta: há um cookie de edição com
- * o nome deste ambiente (o valor não importa aqui).
- */
+/** Há algum cookie de edição com o nome deste ambiente (este navegador já salvou um setup sem conta)? */
 export function hasEditCookies(cookieNames: readonly string[], env: CookieEnv): boolean {
   const prefix = cookieName(EDIT_COOKIE_PREFIX, env);
   return cookieNames.some((name) => name.startsWith(prefix) && name.length > prefix.length);

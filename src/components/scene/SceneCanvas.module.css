@@ -1,7 +1,4 @@
-/*
- * O palco recebe foco (clique ou Tab): é de onde V, L e \ valem. O contorno
- * fica por dentro, para a borda da janela não cortá-lo.
- */
+/* O palco recebe foco (é onde V, L e \ valem); o contorno fica por dentro, para a borda não cortá-lo. */
 .canvas:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;

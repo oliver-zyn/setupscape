@@ -1,8 +1,4 @@
-/*
- * Ações da página do setup, compactas numa linha ao lado do título (no
- * celular, embaixo dele). O erro sai num rótulo logo abaixo, por cima do
- * palco: a faixa do título não muda de altura.
- */
+/* Ações ao lado do título (no celular, embaixo); o erro sai por cima do palco, sem mudar a altura da faixa. */
 .actions {
   position: relative;
   display: flex;
@@ -145,11 +141,7 @@
   line-height: var(--leading-ui);
 }
 
-/*
- * Celular: a linha de botões começa à esquerda, sob o título, com menos
- * recheio para caber numa linha só em 390 px; o menu e o erro ficam presos
- * à esquerda da linha.
- */
+/* Celular: os botões à esquerda, sob o título, com menos recheio para caber numa linha em 390 px. */
 @media (width < 900px) {
   .actions {
     --button-padding-compact: var(--space-xs) var(--space-m);

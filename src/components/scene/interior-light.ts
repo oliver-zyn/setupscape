@@ -9,11 +9,8 @@ export interface InteriorFillAim {
 }
 
 /*
- * O preenchimento do "Ver por dentro" vem do lado do vidro do gabinete (a -X
- * dele, que o espelhamento leva para +X), como a câmera (`interior-camera`),
- * mas mais da frente e de cima: as peças ganham volume e o reflexo não volta
- * direto para o olho. Aponta para o centro do gabinete, de perto, para quase
- * nada fora dele receber a luz.
+ * O preenchimento vem do lado do vidro, como a câmera (`interior-camera`), mas mais da frente e de cima: as peças
+ * ganham volume e o reflexo não volta direto para o olho.
  */
 
 /** Quanto a luz vem da frente do gabinete e de cima, em radianos. */
@@ -45,11 +42,8 @@ export function interiorFillAim(item: InteriorSubject): InteriorFillAim {
 }
 
 /**
- * Quanto a parte do gabinete mais perto do preenchimento recebe a mais que o
- * centro (a irradiância do estado de luz): a luz cai com o quadrado da
- * distância, e o canto da caixa do lado da luz fica bem mais perto dela. As
- * peças ficam dentro da caixa, então nada do gabinete recebe mais que isso.
- * Giro e espelhamento não mudam distâncias: a conta é no sistema dele.
+ * Quanto a parte do gabinete mais perto do preenchimento recebe a mais que o centro: a luz cai com o quadrado da
+ * distância, e nada do gabinete fica mais perto que o canto da caixa do lado da luz.
  */
 export function interiorFillPeakGain(item: InteriorSubject): number {
   const [width, height, depth] = item.size;

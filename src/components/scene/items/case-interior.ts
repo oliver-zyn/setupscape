@@ -11,11 +11,7 @@ export function showsInterior(display: InteriorDisplay, interior: Pick<InteriorB
 
 const NO_SNAPSHOT_PARTS: Readonly<Record<string, boolean>> = {};
 
-/**
- * A lateral que a captura da cena (o card, a imagem do link) mostra: no
- * "Ver por dentro" a tela tira o vidro ou a tampa, mas a imagem sai com o
- * gabinete fechado como na cena. Fora dele, nada muda na captura.
- */
+/** A lateral na captura: no "Ver por dentro" a tela tira o vidro ou a tampa, mas a imagem sai com ele fechado. */
 export function snapshotSideParts(
   parts: Readonly<Record<string, boolean>>,
   open: boolean,
@@ -25,10 +21,8 @@ export function snapshotSideParts(
 }
 
 /**
- * As partes do gabinete desenhado: com as peças à mostra (`detailed`), sem o
- * interior simplificado e sem as `part_fan_N` (as ventoinhas de verdade
- * entram nos encaixes); sem elas, as partes da cena, e os nós escondidos
- * voltam. No modo "Ver por dentro" (`open`), sem a lateral, vidro ou tampa.
+ * As partes do gabinete desenhado: com as peças à mostra, sem o interior simplificado e sem as `part_fan_N` (as
+ * ventoinhas de verdade entram nos encaixes); no "Ver por dentro" (`open`), sem a lateral.
  */
 export function caseParts(
   parts: Readonly<Record<string, boolean>>,

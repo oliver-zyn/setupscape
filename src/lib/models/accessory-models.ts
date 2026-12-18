@@ -30,11 +30,8 @@ export const ACCESSORY_MODEL_IDS = [
 export type AccessoryModelId = (typeof ACCESSORY_MODEL_IDS)[number];
 
 /**
- * A caixa de cada acessório em volta da origem dele. A maioria tem a origem
- * no centro da base; o microfone, no meio do grampo na borda de trás do
- * tampo; a webcam, no ponto de apoio do topo do monitor; a planta pendente,
- * no centro da base do vaso, com os ramos caindo até 0,36 m abaixo dela; o
- * apanhador de sonhos, no prego, no plano da parede, com tudo pendendo abaixo.
+ * A caixa de cada acessório em volta da origem dele: a maioria no centro da base; o microfone no grampo, a webcam
+ * no apoio do topo do monitor, a planta pendente na base do vaso (os ramos descem 0,36 m) e o apanhador no prego.
  */
 export const ACCESSORY_BOXES: Readonly<Record<AccessoryModelId, LocalBox>> = {
   clock_retro: { min: [-0.064, 0, -0.027], max: [0.064, 0.139, 0.027] },
@@ -61,7 +58,7 @@ export function centerAndSize({ min, max }: LocalBox): { center: Triple; size: T
   };
 }
 
-export function isAccessoryModelId(value: unknown): value is AccessoryModelId {
+function isAccessoryModelId(value: unknown): value is AccessoryModelId {
   return typeof value === "string" && (ACCESSORY_MODEL_IDS as readonly string[]).includes(value);
 }
 
@@ -71,10 +68,8 @@ export function accessoryBoxOf(modelId: string | null | undefined): LocalBox | u
 }
 
 /**
- * As duas partes do `mic_arm` que contam como obstáculo, na pose fixa dele:
- * embaixo, o grampo e o começo do braço (até 0,17 m acima do tampo, a
- * 0,09 m da borda); em cima, o braço e o microfone. O que é mais baixo que
- * 0,17 m (um relógio, uma caixa de som) cabe sob o braço.
+ * As duas partes do `mic_arm` que contam como obstáculo: o grampo com o começo do braço (até 0,17 m acima do tampo)
+ * e, em cima, o braço e o microfone. O que é mais baixo que 0,17 m cabe sob o braço.
  */
 export const MIC_ARM_PARTS: readonly LocalBox[] = [
   { min: [-0.036, -0.062, -0.008], max: [0.036, 0.17, 0.09] },
@@ -85,10 +80,8 @@ export const MIC_ARM_PARTS: readonly LocalBox[] = [
 export const HEADSET_STAND_SOCKET = { name: "socket_headset", position: [0, 0.0885, 0] as Triple } as const;
 
 /**
- * O volume dos ramos da `plant_hanging` à frente da borda da prateleira,
- * em faixas de altura (y = 0 é a face de cima da prateleira): quanto mais
- * baixo, menos ramos, e eles caem para a direita (+X). Espelhada, a planta
- * cai para a esquerda.
+ * O volume dos ramos da `plant_hanging` à frente da borda da prateleira, em faixas de altura (y = 0 na face de
+ * cima): mais baixo, menos ramos, caindo para +X (espelhada, para -X).
  */
 export const HANGING_FOLIAGE: readonly LocalBox[] = [
   { min: [-0.067, -0.12, 0.1], max: [0.096, 0, 0.135] },

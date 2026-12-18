@@ -1,5 +1,3 @@
-// Só servidor: grava em disco com node:fs. Base genérica dos adaptadores em
-// arquivo (hoje: contas, tokens de login e sessões), para um único processo.
 import "server-only";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -11,7 +9,7 @@ import {
   writeFileAtomic,
 } from "./file-store";
 
-export interface ListState<T> {
+interface ListState<T> {
   items: T[];
   /** Registros que não passam na validação: ignorados, mas regravados como estão. */
   ignored: unknown[];
@@ -20,7 +18,6 @@ export interface ListState<T> {
 export interface JsonListFileOptions<T> {
   /** Pasta já validada (veja resolveDataDir). */
   dir: string;
-  /** Nome do arquivo, por exemplo `users.json`. */
   fileName: string;
   /** Chave da lista no JSON: `{ "<listKey>": [...] }`. */
   listKey: string;
@@ -38,7 +35,7 @@ export interface JsonListFile<T> {
   save(state: ListState<T>): Promise<void>;
 }
 
-export class JsonListFileError extends Error {
+class JsonListFileError extends Error {
   override name = "JsonListFileError";
 }
 
@@ -46,13 +43,9 @@ export class JsonListFileError extends Error {
 const UTF8_BOM = "﻿";
 
 /**
- * Lista num JSON, relida a cada operação. Leituras e gravações passam pela
- * fila por arquivo do processo (enqueueForFile), então ler, mudar e gravar
- * dentro de um `run` é atômico; cada gravação troca o arquivo inteiro
- * (temporário + rename). Mesmo comportamento do repositório de setups:
- * JSON ilegível é renomeado para `<nome>.corrompido-<data>.json` e a lista
- * recomeça vazia; registro inválido ou repetido fica de fora, mas continua
- * no arquivo, com um aviso no log.
+ * Lista num JSON, relida a cada operação; ler, mudar e gravar dentro de um `run` é atômico no processo. Como nos
+ * setups, JSON ilegível vira `<nome>.corrompido-<data>.json` e a lista recomeça; registro inválido ou repetido
+ * fica de fora, mas continua no arquivo.
  */
 export function createJsonListFile<T>(options: JsonListFileOptions<T>): JsonListFile<T> {
   const file = path.join(options.dir, options.fileName);

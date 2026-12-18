@@ -10,12 +10,7 @@ import { hasEditCookies } from "@/lib/setups/edit-cookie";
 import { BASE_PARAM } from "@/lib/setups/share-path";
 import { loadBaseScene } from "@/lib/setups/shared-setup";
 
-/**
- * O editor. Com `?base=<slug>` ("Montar o meu" no link público), abre com uma
- * cópia da cena desse setup; salvar sempre cria um setup novo. Na primeira
- * visita (editor vazio, nada salvo neste navegador nem na conta), a galeria
- * de setups prontos abre sozinha.
- */
+/** O editor; com `?base=<slug>`, abre com uma cópia da cena desse setup (salvar sempre cria um novo). */
 export default async function HomePage({ searchParams }: PageProps<"/">) {
   const base = (await searchParams)[BASE_PARAM];
   const [manifest, user, start, cookieStore] = await Promise.all([
@@ -52,10 +47,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">) {
   );
 }
 
-/**
- * Se a conta já tem algum setup salvo: só decide se a galeria abre sozinha.
- * Uma falha do repositório não derruba o editor; na dúvida, a galeria não abre.
- */
+/** A conta já tem setup salvo? Só decide a galeria; uma falha do repositório não derruba o editor. */
 async function hasSavedSetups(ownerId: string): Promise<boolean> {
   try {
     return (await getSetupRepository().listByOwner(ownerId, { limite: 1 })).total > 0;

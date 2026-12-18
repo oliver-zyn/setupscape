@@ -2,17 +2,12 @@ import type { DeskmatPattern } from "./slots";
 import { relativeLuminance, seededRandom, type Paint2D } from "./wallpaper";
 
 /**
- * Desenhos da face de cima do tapete (desk mat ou mousepad), feitos em
- * código num contexto 2D, sem imagem nem recurso externo. Cada tema tem uma
- * semente fixa: a mesma escolha sai sempre igual, no editor, no link e no
- * card. Os tons saem da cor do tapete (mais claros num tapete escuro, mais
- * escuros num claro), com contraste suave, e as medidas são em metros: a lua
- * fica redonda e as estrelas e os hexágonos têm o mesmo tamanho no desk mat
- * e no mousepad. "Liso" não desenha nada: é o tapete de sempre.
+ * Desenhos da face de cima do tapete (desk mat ou mousepad), feitos em código num contexto 2D com semente fixa por
+ * tema. Os tons saem da cor do tapete, e as medidas são em metros: a lua fica redonda e as estrelas e os hexágonos
+ * têm o mesmo tamanho nos dois tapetes.
  */
 
-/** Os temas que desenham alguma coisa. */
-export type DrawnDeskmatPattern = Exclude<DeskmatPattern, "liso">;
+type DrawnDeskmatPattern = Exclude<DeskmatPattern, "liso">;
 
 export const DESKMAT_PATTERN_LABELS: Readonly<Record<DeskmatPattern, string>> = {
   liso: "Liso",
@@ -30,20 +25,17 @@ export interface DeskmatPatternSpec {
   depth: number;
 }
 
-/** O contexto 2D do desenho: o do papel de parede e o traço das linhas. */
 export type PatternPaint2D = Paint2D &
   Pick<CanvasRenderingContext2D, "strokeStyle" | "lineWidth" | "lineJoin" | "stroke">;
 
 /** Largura de referência: o desk mat de 90 cm ganha a resolução da qualidade. */
 const REFERENCE_WIDTH = 0.9;
-/** A textura nunca passa disso, em fração da resolução (o mousepad, de um lado e o desk mat grande, do outro). */
 const MIN_SIDE = 0.5;
 const MAX_SIDE = 4 / 3;
 
 /**
- * Tamanho da textura na proporção real do tapete: o lado maior tem
- * `resolution` pixels a cada 90 cm (entre metade e 4/3 da resolução) e o
- * outro sai da proporção, para nada esticar.
+ * Tamanho da textura na proporção real do tapete: o lado maior tem `resolution` pixels a cada 90 cm (entre metade
+ * e 4/3 da resolução) e o outro sai da proporção, para nada esticar.
  */
 export function deskmatTextureSize(
   width: number,
@@ -61,7 +53,6 @@ export function deskmatTextureSize(
   };
 }
 
-/** Chave do cache de texturas: tema, cor, medidas (ao milímetro) e resolução. */
 export function deskmatCacheKey(spec: DeskmatPatternSpec, resolution: number): string {
   return `${spec.theme}|${spec.color.toLowerCase()}|${spec.width.toFixed(3)}|${spec.depth.toFixed(3)}|${resolution}`;
 }
@@ -82,7 +73,6 @@ export interface DeskmatTones {
 
 const TONE_STEPS = { faint: 0.12, soft: 0.22, bright: 0.34 } as const;
 
-/** O preto padrão do tapete: a cor de uma cor fora de `#rrggbb`. */
 export const DEFAULT_DESKMAT_COLOR = "#1e1f24";
 
 /** A cor em `#rrggbb` minúsculo; fora do formato, a cor padrão do tapete. */
@@ -146,9 +136,8 @@ interface Frame {
 type Painter = (context: PatternPaint2D, frame: Frame) => void;
 
 /**
- * Desenha o tema na textura `width` × `height` (a face de cima vista de
- * cima, com a borda de trás do tapete no alto da imagem). A borda fica na
- * cor do tapete, para as laterais da malha não mostrarem o desenho.
+ * Desenha o tema na textura `width` × `height`: a face de cima vista de cima, com a borda de trás no alto. A borda
+ * fica na cor do tapete, para as laterais da malha não mostrarem o desenho.
  */
 export function drawDeskmatPattern(
   context: PatternPaint2D,
@@ -181,9 +170,7 @@ function paintEdge(context: PatternPaint2D, { width, height, scale, tones }: Fra
   context.fillRect(width - band, 0, band, height);
 }
 
-// Lua e estrelas: estrelas espalhadas pela semente (as maiores com quatro
-// pontas), uma constelação simples no fundo à esquerda e uma lua crescente no
-// fundo à direita, longe do teclado e do mouse.
+// Lua e estrelas: a constelação e a lua ficam no fundo, longe do teclado e do mouse.
 
 /** Estrelas por metro quadrado. */
 const STAR_DENSITY = 170;
@@ -292,11 +279,8 @@ function sparkle(context: PatternPaint2D, x: number, y: number, radius: number) 
   context.fill();
 }
 
-// Geométrico: uma grade de hexágonos de 3,5 cm de raio com o contorno em tom
-// suave e alguns preenchidos (sorteados pela semente).
-
 /** Raio (centro ao vértice) de cada hexágono. */
-export const HEX_RADIUS = 0.035;
+const HEX_RADIUS = 0.035;
 const HEX_LINE = 0.0014;
 
 const paintGeometric: Painter = (context, { width, height, scale, random, tones }) => {

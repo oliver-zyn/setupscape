@@ -1,14 +1,6 @@
 /*
- * A página do setup no mesmo palco do editor: a cena é a janela inteira e
- * cabeçalho, faixa do título e painel (ou a gaveta) ficam por cima, nas
- * bordas. O canvas nunca muda de tamanho. O estado vem nos atributos:
- * `data-panels` (computador) e `data-drawer` (celular), que começam
- * escondido e recolhida no servidor, então a primeira pintura já sai certa,
- * sem JavaScript.
- *
- * As faixas cobertas ficam em `--stage-inset-*`, para a vinheta e o
- * carregamento da cena ficarem no espaço livre; a de cima soma a faixa do
- * título, medida. Entrada com `--ease-out`, saída com `--ease-in`.
+ * A página do setup no palco do editor, com a interface por cima. `data-panels` e `data-drawer` começam fechados
+ * no servidor: a primeira pintura sai certa sem JavaScript. As faixas cobertas vão em `--stage-inset-*`.
  */
 .shell {
   --panel-ease: var(--ease-out);
@@ -54,12 +46,7 @@
   inset: 0;
 }
 
-/*
- * Faixa do topo do palco: o aviso numa linha discreta e, embaixo, o título
- * com as ações ao lado. Começa sob o fim transparente da faixa do
- * cabeçalho, para as duas se emendarem; é opaca só até o fim do conteúdo e
- * some em `--space-s`, como a do cabeçalho.
- */
+/* Faixa do topo do palco (aviso e título), sob o fim da faixa do cabeçalho; opaca só até o fim do conteúdo. */
 .band {
   position: absolute;
   top: var(--panel-top);
@@ -98,14 +85,7 @@
   gap: var(--space-l);
 }
 
-/*
- * O título do setup, largo e pesado: no computador, o passo `--text-title`
- * (com o peso dele) em `--stretch-wide`, para "Setup compartilhado" e
- * títulos de até ~28 caracteres caberem numa linha ao lado das ações em
- * 1280 px (na `--stretch-expanded`, só ~25). Título longo
- * (`data-tamanho="longo"`, veja `headingSize`) desce um passo, para nunca
- * passar de duas linhas.
- */
+/* O título: `--text-title` em `--stretch-wide`, para ~28 caracteres numa linha em 1280 px; o longo desce um passo. */
 .title {
   flex: 1 1 0;
   min-width: 0;
@@ -173,11 +153,7 @@
   padding: var(--space-s) var(--space-l) var(--space-l);
 }
 
-/*
- * Os ajustes da cena depois da única divisória do painel: a qualidade e, só
- * na gaveta, vista e luz. Seções em coluna, separadas pelo espaço, como no
- * painel da cena do editor.
- */
+/* Os ajustes depois da única divisória do painel: a qualidade e, só na gaveta, vista e luz. */
 .settings {
   display: flex;
   flex: none;
@@ -200,11 +176,7 @@
   padding: 0;
 }
 
-/*
- * Computador: o painel preso à esquerda, do cabeçalho à base, com a faixa
- * do título no espaço livre. Escondido, sai pela borda e, no fim
- * da saída, deixa a ordem de tabulação (`visibility` atrasada).
- */
+/* Computador: o painel preso à esquerda; escondido, sai pela borda e deixa a tabulação (`visibility` atrasada). */
 @media (width >= 900px) {
   .shell[data-panels="abertos"] {
     --stage-inset-left: var(--panel-left-width);
@@ -239,13 +211,7 @@
   }
 }
 
-/*
- * Celular e tablet em pé: o título um passo menor, as ações compactas numa
- * linha embaixo dele, e o painel numa gaveta inferior com a alça "Peças do
- * setup". Recolhida (o começo de toda visita), ela mostra só
- * `--drawer-peek` (a alça, com o rótulo, e o "Copiar lista"); aberta,
- * `--drawer-open`, com a lista e, no fim, vista e luz, tudo numa rolagem só.
- */
+/* Celular e tablet em pé: título menor e o painel numa gaveta inferior, recolhida no começo de toda visita. */
 @media (width < 900px) {
   .shell {
     --panel-ease: var(--ease-in);
@@ -295,12 +261,7 @@
     display: none;
   }
 
-  /*
-   * A faixa de cima inteira é a alça (um alvo largo): o traço no meio e,
-   * embaixo dele, "Peças do setup" com a contagem. O "Copiar lista" fica
-   * por cima dela, à direita, na linha do rótulo; o título do painel, que a
-   * alça já mostra, fica só para o leitor de tela.
-   */
+  /* A faixa de cima inteira é a alça; o título do painel, que a alça já mostra, fica só para o leitor de tela. */
   .panelTop {
     display: grid;
     grid-template-columns: 1fr auto;
@@ -383,10 +344,7 @@
     gap: var(--space-l);
   }
 
-  /*
-   * Sem peças, sem gaveta: vista e luz numa faixa no pé do palco, do tamanho
-   * e no vidro da gaveta recolhida (a faixa de baixo do palco fica a mesma).
-   */
+  /* Sem peças, sem gaveta: vista e luz numa faixa no pé do palco, do tamanho da gaveta recolhida. */
   .sceneBar {
     position: absolute;
     right: 0;

@@ -7,13 +7,7 @@ import { EXTRA_GAP, nearestFree, SHELF_TOP_SOCKETS, type ExtraBlocker } from "./
 import { itemBox, placedBox, type SubjectBox } from "./framing-subject";
 import { wallShelfItemWidth, wallShelfSockets, type ShelfPlacement, type WallShelfSocket } from "./wall-shelf";
 
-/**
- * Os lugares próprios dos acessórios, por funções puras: o par
- * de caixas de som ao lado dos monitores, o microfone na borda de trás, a
- * webcam (e a barra de luz) no topo do monitor 1 e a planta pendente na
- * prateleira.
- * `assembly-extras.ts` decide a ordem.
- */
+/** Lugares próprios dos acessórios (caixas de som, microfone, webcam, barra de luz e planta pendente). */
 
 /** Folga entre cada caixa de som e o conjunto de monitores (ou o braço deles). */
 export const SPEAKER_GAP = 0.02;
@@ -22,11 +16,7 @@ export const MIC_ARM_TURN = (15 * Math.PI) / 180;
 
 const EPSILON = 1e-9;
 
-/**
- * O conjunto de monitores (e o braço deles) no tampo: as caixas das peças
- * desenhadas; sem monitor, a do monitor-base no `socket_monitor`, para as
- * caixas de som e o microfone não mudarem de lugar quando o monitor chega.
- */
+/** O conjunto de monitores no tampo; sem monitor, a caixa do monitor-base, para os acessórios não mudarem de lugar. */
 export function monitorSetBoxes(monitors: readonly AssembledItem[], monitorAnchor: SlotAnchor): SubjectBox[] {
   if (monitors.length > 0) return monitors.map(itemBox);
   const [width, height, depth] = boxSizeOf("monitor");
@@ -34,7 +24,6 @@ export function monitorSetBoxes(monitors: readonly AssembledItem[], monitorAncho
   return [{ min: [x - width / 2, y, z - depth / 2], max: [x + width / 2, y + height, z + depth / 2] }];
 }
 
-/** O que a mesa oferece aos acessórios. */
 export interface AccessorySpace {
   /** As partes do tampo (o principal e, na L, o braço). */
   tops: readonly TopRect[];
@@ -53,12 +42,7 @@ export interface SpeakerPair {
   right: Vec3;
 }
 
-/**
- * Uma caixa de som de cada lado do conjunto de monitores (`set`), na fileira
- * dele, a `SPEAKER_GAP` da borda: cada uma inteira num tampo e sem cruzar
- * nada (`obstacles`, com `EXTRA_GAP` de folga). `null` se um dos lados não
- * tem lugar (o gabinete na mesa, a borda do tampo).
- */
+/** Uma caixa de som de cada lado dos monitores, a `SPEAKER_GAP`, inteira num tampo; `null` se um lado não tem lugar. */
 export function speakerPairSpots(
   body: ItemBody,
   set: readonly SubjectBox[],
@@ -85,13 +69,7 @@ export interface MicSpot {
   rotationY: number;
 }
 
-/**
- * O grampo do microfone na borda de trás do tampo principal, ao lado do
- * conjunto de monitores: primeiro à esquerda (girado para o centro), o mais
- * perto do posto que as duas partes dele (`MIC_ARM_PARTS`) não cruzem nada;
- * sem lugar, à direita. O braço nunca fica atrás do monitor: o monitor é um
- * dos `obstacles`. `null` se nenhum lado tem lugar.
- */
+/** O grampo do microfone na borda de trás, ao lado dos monitores: à esquerda, senão à direita; `null` sem lugar. */
 export function micArmSpot(space: AccessorySpace, obstacles: readonly SubjectBox[]): MicSpot | null {
   for (const side of [-1, 1] as const) {
     const rotationY = side === -1 ? MIC_ARM_TURN : -MIC_ARM_TURN;
@@ -127,11 +105,7 @@ const TOP_SUPPORT_Y: Readonly<Record<MonitorModelId, number>> = {
 /** Profundidade do ponto de apoio, a mesma em todos (no curvo, até 0,7 mm a mais). */
 const TOP_SUPPORT_Z = 0.007;
 
-/**
- * O ponto de apoio no topo do monitor, relativo à origem dele e sem o giro:
- * o centro da borda de cima, no meio da espessura (y × escala y). Em retrato,
- * o centro da borda que fica em cima. Na caixa genérica, o topo dela.
- */
+/** O ponto de apoio no topo do monitor, sem o giro: o centro da borda de cima (em retrato, a lateral). */
 export function monitorTopSupport(body: ItemBody): Vec3 {
   if (body.kind === "box") {
     return [body.center[0], body.center[1] + body.size[1] / 2, body.center[2]];
@@ -142,13 +116,7 @@ export function monitorTopSupport(body: ItemBody): Vec3 {
   return [0, toNanometer(TOP_SUPPORT_Y[id] * body.scale[1]), TOP_SUPPORT_Z];
 }
 
-/**
- * Um ponto no topo do monitor, com o giro dele: o ponto de apoio
- * (`monitorTopSupport`), onde vão a barra de luz e a webcam, ou `shiftX` ao
- * longo da borda de cima (a webcam ao lado da barra). No monitor curvo, a
- * borda vem para a frente longe do centro: o ponto acompanha a curva e gira
- * com ela, para o grampo abraçar o painel ali.
- */
+/** Um ponto no topo do monitor, com o giro dele, `shiftX` ao longo da borda; no curvo, acompanha a curva. */
 export function monitorTopAnchor(monitor: AssembledItem, shiftX = 0): SlotAnchor {
   const [x, y, z] = monitorTopSupport(monitor.body);
   const curve = topEdgeCurve(monitor.body, shiftX);
@@ -170,11 +138,7 @@ export function monitorTopAnchor(monitor: AssembledItem, shiftX = 0): SlotAnchor
 
 const STRAIGHT_EDGE = { forward: 0, turn: 0 } as const;
 
-/**
- * Quanto a borda de cima do monitor curvo vem para a frente a `shiftX` do
- * centro (a flecha do arco; o raio é do modelo sem escala e só o x escala)
- * e o giro da borda ali. Reto (plano, retrato, caixa ou no centro): nada.
- */
+/** Quanto a borda de cima do curvo vem para a frente a `shiftX` do centro e o giro dela ali; reto, nada. */
 function topEdgeCurve(body: ItemBody, shiftX: number): { forward: number; turn: number } {
   if (shiftX === 0 || body.kind !== "model" || body.portrait || !isMonitorModelId(body.model.id)) {
     return STRAIGHT_EDGE;
@@ -204,14 +168,7 @@ const HANGING_ORDER: readonly WallShelfSocket[] = [
   SHELF_TOP_SOCKETS[2],
 ];
 
-/**
- * A planta pendente (vaso de largura `potWidth`) num encaixe de cima livre,
- * com os ramos (`HANGING_FOLIAGE`) caindo à frente da borda sem passar, vistos
- * de frente, sobre nada que não esteja inteiro à frente deles (`obstacles`:
- * monitores, o painel hexagonal, as outras peças). `grande` se o vaso não
- * cabe num encaixe; `cheia` sem encaixe livre; `folhagem` se em todos os
- * livres os ramos cruzariam alguma coisa.
- */
+/** A planta pendente num encaixe livre, com os ramos sem cair sobre nada; senão `grande`, `cheia` ou `folhagem`. */
 export function hangingPlantSpot(
   potWidth: number,
   shelf: ShelfPlacement,
@@ -232,7 +189,6 @@ export function hangingPlantSpot(
   return "folhagem";
 }
 
-/** A caixa do corpo posto em `position`. */
 function itemBoxAt(body: ItemBody, position: Vec3, rotationY: number, mirrorX: boolean): SubjectBox {
   return itemBox({ key: "", slot: "extra", position, rotationY, mirrorX, body });
 }

@@ -3,11 +3,8 @@ import type { PartsLine } from "@/lib/parts/parts-list";
 import styles from "./PartsList.module.css";
 
 /**
- * Uma peça na lista da página do setup: a categoria e, à direita, a medida
- * principal na mono ("27\"", "90 × 40 cm"); embaixo, o nome em largura
- * condensada, com o "2×" na frente quando há mais de uma. A linha não é um
- * controle: ao passar o mouse ou focar com o teclado, uma dica mostra o nome,
- * os detalhes e a cor (e o leitor de tela os lê como descrição da linha).
+ * Uma peça na lista: a categoria, a medida principal na mono e o nome. A linha não é um controle: com o mouse ou
+ * o foco, a dica mostra nome, detalhes e cor (o leitor de tela os lê como descrição).
  */
 export function PartsLineRow({ line }: { line: PartsLine }) {
   const tipId = useId();

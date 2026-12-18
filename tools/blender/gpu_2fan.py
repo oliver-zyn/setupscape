@@ -1,22 +1,8 @@
 """gpu_2fan: placa de vídeo paramétrica do Setupscape (modelo-base de 2 ventoinhas).
 
 O mesmo desenho gera gpu_3fan (tools/blender/gpu_3fan.py muda só os padrões) e as variantes
-de FAMILY: gpu_1fan (compacta, 1 ventoinha, 200 mm) e gpu_blower (estilo antigo, turbina
-radial na ponta e carcaça fechada, 267 mm).
-
-Padrão: 300 mm de comprimento em X (medida nominal de docs/MODELOS_3D.md; a
-escala x é comprimento_mm / 300; na gpu_1fan a base é 200 mm e na gpu_blower 267 mm),
-0,12 m de altura da placa e espessura de 2 slots (2 x 20,32 mm), 2 ventoinhas. Shroud
-(carcaça) em paint_main, que o site recolore; backplate e suporte traseiro em <id>_metal
-(cinza neutro); fundo das ventoinhas, miolo das aletas e conectores em <id>_dark; aletas
-e placa de circuito em <id>_fins; pás em <id>_blades; faixa de luz fina na borda da frente
-em emissive_rgb (acento #3d5afe, que o site acende e pode recolorir).
-
-Detalhes de perto: pás curvas, aletas do dissipador à mostra nas bordas
-(placas finas sobre o miolo escuro), placa de circuito entre as aletas e o backplate,
-conector de energia (2 x 8 pinos; 1 na compacta) na borda da frente, perto da ponta, e os
-encaixes socket_pcie (borda PCIe) e socket_power (face do conector de energia). A caixa
-envolvente, as cores e a posição das ventoinhas e da faixa não mudaram: de longe é a mesma.
+de FAMILY, gpu_1fan e gpu_blower. Contrato, medidas e encaixes em docs/MODELOS_3D.md
+("Torre média clássica (pc_case_mid) e GPU" e "Interior do PC").
 
 Orientação (a de uma GPU instalada num gabinete em pé, só sem o giro em Y):
     comprimento  X do site, do suporte traseiro (x = 0) até a ponta (x = 0,30);
@@ -27,20 +13,9 @@ Origem: na ponta do suporte traseiro, na face de baixo (aro das ventoinhas), no 
 da altura da placa. É o ponto de apoio da placa no gabinete: escalar em x estica a
 placa para a frente sem tirar o suporte da parede de trás.
 
-No gabinete (pc_case_mid, socket_gpu): o site põe a origem da GPU no socket_gpu e
-gira -90 graus em Y (rotation.y = -Math.PI / 2 no three.js). Assim +X da GPU vira +Z
-do site (o comprimento corre da traseira para a frente do gabinete) e +Z da GPU (a
-borda da frente) vira -X, para o vidro. As ventoinhas continuam para baixo.
-
-Encaixes (sistema do site, relativos à origem, escala 1):
-    socket_pcie   (0, placa de circuito, -altura / 2): a borda PCIe, no plano do suporte.
-                  Com a placa-mãe detalhada, a GPU vai para que este ponto (girado) caia no
-                  socket_pcie_x16 da placa-mãe; na vertical, no socket_gpu_vertical do
-                  gabinete (docs/MODELOS_3D.md, "Interior do PC").
-    socket_power  face do conector de energia, na borda da frente: o cable_pcie começa aqui.
-
-Escala no site: scale_axes ["x"]. As ventoinhas ficam ovais quando a escala foge
-muito de 1 (por exemplo 0,6 numa placa de 180 mm); de 0,85 a 1,15 mal se nota.
+Escala no site: scale_axes ["x"] (comprimento_mm / 300; 200 na gpu_1fan e 267 na
+gpu_blower). As ventoinhas ficam ovais quando a escala foge muito de 1 (por exemplo 0,6
+numa placa de 180 mm); de 0,85 a 1,15 mal se nota.
 
 Prévia: girada 180 graus em Y (ventoinhas para cima, como foto de produto), só na
 imagem; o GLB sai na orientação acima.
@@ -259,7 +234,7 @@ def backplate_and_pcb(card_mesh: sk.MeshBuilder, card: Card, mats: Materials) ->
 
 def fin_stack(card_mesh: sk.MeshBuilder, card: Card, mats: Materials, plugs: int) -> None:
     """Aletas: miolo escuro recuado e placas finas quase rentes às bordas (de perto, as
-    aletas aparecem; de longe, continua a faixa escura de antes). Onde fica o conector de
+    aletas aparecem; de longe, fica a faixa escura). Onde fica o conector de
     energia, as aletas começam atrás dele."""
     low, high = card.shroud_top, card.pcb_bottom
     card_mesh.box(

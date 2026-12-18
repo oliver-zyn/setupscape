@@ -8,8 +8,7 @@ import { loadConfirmPageData } from "./confirm-page-data";
 
 export const metadata: Metadata = {
   title: "Confirmar acesso",
-  // O token está na URL: o Referer leva só a origem, nunca o caminho e a
-  // busca. Com "no-referrer", o POST do formulário sem JavaScript sairia com
+  // O token está na URL: o Referer leva só a origem. Com "no-referrer", o POST sem JavaScript sairia com
   // `Origin: null` e seria recusado (veja isSameOriginRequest).
   referrer: "strict-origin",
   robots: { index: false, follow: false },

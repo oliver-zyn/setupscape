@@ -1,4 +1,3 @@
-/** Usada em desenvolvimento quando APP_URL não está definida. */
 export const DEV_APP_URL = "http://localhost:3000";
 
 export class AppUrlError extends Error {
@@ -6,11 +5,8 @@ export class AppUrlError extends Error {
 }
 
 /**
- * Origem pública do site (`https://exemplo.com`, sem barra no fim), lida de
- * APP_URL, para montar links absolutos como o do e-mail de login. Sem
- * APP_URL: em desenvolvimento, http://localhost:3000; em produção, lança,
- * porque um link de login com o endereço errado não funcionaria. Caminho,
- * busca e âncora de APP_URL são ignorados (o site não usa basePath).
+ * Origem pública do site, sem barra no fim, lida de APP_URL. Sem ela: localhost em desenvolvimento; em produção,
+ * lança, porque um link de login com o endereço errado não funcionaria.
  */
 export function resolveAppUrl(env: Readonly<Record<string, string | undefined>>): string {
   const raw = env.APP_URL?.trim();
@@ -34,11 +30,7 @@ export function resolveAppUrl(env: Readonly<Record<string, string | undefined>>)
   return url.origin;
 }
 
-/**
- * APP_URL para a `metadataBase` do site, ou null quando ela falta em produção
- * ou é inválida: a prévia dos links perde o endereço certo, mas as páginas
- * continuam abrindo.
- */
+/** APP_URL para a `metadataBase`, ou null se falta em produção ou é inválida: as páginas abrem mesmo assim. */
 export function appUrlForMetadata(env: Readonly<Record<string, string | undefined>>): string | null {
   try {
     return resolveAppUrl(env);

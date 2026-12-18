@@ -9,13 +9,8 @@ interface SceneFixedPiecesProps {
 }
 
 /**
- * As peças que a cena põe sozinha, sem giro e com a origem no lugar delas:
- * a prateleira na parede e o painel hexagonal sob ela (o `wall_shelf` e o
- * `hex_panel`), e as peças do quarto vestido (o tapete e o banquinho no
- * chão, o painel ripado na parede). Sem o GLB, a caixa da categoria. As
- * faces do painel hexagonal acendem pelo `emissive_hex` (a luz da cena põe
- * a cor). Não são peças escolhidas, então não reagem ao ponteiro nem animam
- * ao entrar.
+ * As peças que a cena põe sozinha, sem giro: a prateleira, o painel hexagonal e as do quarto vestido (sem o GLB, a
+ * caixa da categoria). Não são peças escolhidas: não reagem ao ponteiro nem animam ao entrar.
  */
 export function SceneFixedPieces({ pieces }: SceneFixedPiecesProps) {
   return (

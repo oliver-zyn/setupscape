@@ -15,11 +15,7 @@ export interface CardBox {
 
 /** Onde a cena entra, em pixels inteiros: é o tamanho em que ela é capturada. */
 export interface CardScene extends CardBox {
-  /**
-   * Faixas, em pixels, em que a cena se funde no fundo (gradiente da cor do
-   * fundo, na borda, até o transparente). O enquadramento deve deixar as
-   * peças fora delas.
-   */
+  /** Faixas, em pixels, em que a cena se funde no fundo; o enquadramento deixa as peças fora delas. */
   fade: { top: number; right: number; bottom: number; left: number };
 }
 
@@ -40,7 +36,7 @@ export interface CardText {
 }
 
 /** O filete de LED sob a marca, com brilho de `glow` pixels. */
-export interface CardLed extends CardBox {
+interface CardLed extends CardBox {
   color: string;
   glow: number;
 }
@@ -60,10 +56,7 @@ export interface ShareCardContent {
   link: string | null;
   /** O que vem antes do link no rodapé. */
   linkPrefix?: string;
-  /**
-   * Só na imagem do link sem a imagem da cena: um título grande no lugar
-   * dela (e o título não se repete na coluna).
-   */
+  /** Só na imagem do link sem a imagem da cena: um título grande no lugar dela (e não na coluna). */
   heading?: string | null;
   /** Só na imagem genérica do site: a frase da coluna, embaixo da marca. */
   description?: string | null;
@@ -175,15 +168,9 @@ interface Frame<M extends CommonMetrics = CommonMetrics> {
 }
 
 /**
- * Posições de tudo no card, no visual do site: fundo escuro, a marca com o
- * filete de LED, a cena grande, o título (se houver) e o link. Sem a lista
- * das peças: quem quiser saber o que procurar abre o link. No story e no
- * feed a cena fica com toda a altura que sobra; na imagem do link, com a
- * largura fixa da imagem guardada (`SETUP_IMAGE_SIZE`), e o título vai
- * maior na coluna. Títulos longos quebram; o rodapé vai para duas linhas
- * quando o convite e o link não cabem numa. Só o que nem assim cabe termina
- * em "…". `family` é a família da Archivo na página (no canvas) ou qualquer
- * uma (a imagem do link desenha com as instâncias estáticas).
+ * Posições de tudo no card: a marca com o filete, a cena grande, o título (se houver) e o link, sem a lista das
+ * peças. Títulos longos quebram, o rodapé vai para duas linhas se precisar, e só o que nem assim cabe termina em
+ * "…". `family` é a família da Archivo na página (no canvas) ou qualquer uma (a imagem do link).
  */
 export function layoutShareCard(
   format: CardFormat,
@@ -197,11 +184,7 @@ export function layoutShareCard(
     : layoutSide(format, content, { m, family, measure });
 }
 
-/**
- * As faixas em que a cena se funde no fundo em cada formato (as de
- * `layoutShareCard`): a imagem da cena guardada ao salvar é capturada antes
- * do card e precisa delas para deixar as peças fora.
- */
+/** As faixas de fusão de cada formato: a imagem guardada ao salvar é capturada antes do card e precisa delas. */
 export function sceneFade(format: CardFormatId): CardScene["fade"] {
   const m = METRICS[format];
   return m.kind === "stacked"
@@ -325,10 +308,7 @@ function wordmark(
   return { text, led, bottom: ledTop + m.ledHeight };
 }
 
-/**
- * As linhas do título logo acima do rodapé (que começa em `footerTop`), e
- * onde elas começam; sem título, o começo é o do rodapé.
- */
+/** As linhas do título logo acima do rodapé e onde elas começam; sem título, onde começa o rodapé. */
 function titleAbove(
   title: string | null,
   x: number,
@@ -391,9 +371,8 @@ function descriptionTexts(
 }
 
 /**
- * O convite e o link logo depois, rente a `bottom`. Se os dois não cabem
- * numa linha, o link desce para a de baixo; o que nem sozinho na linha
- * cabe termina em "…".
+ * O convite e o link rente a `bottom`. Se não cabem numa linha, o link desce; o que nem sozinho cabe termina
+ * em "…".
  */
 function footerTexts(
   content: ShareCardContent,

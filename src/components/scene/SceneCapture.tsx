@@ -11,28 +11,21 @@ import { useSceneComposer } from "./SceneEffects";
 import { drawSnapshot } from "./snapshot";
 
 /**
- * Desenha a cena na vista escolhida num canvas novo de `width × height`
- * pixels, enquadrada nas peças principais (mesa, cadeira, monitores e
- * gabinete) com margem e fora das faixas `insets` (as de fusão do card).
- * Lança se não houver como desenhar.
+ * Desenha a cena num canvas novo de `width × height` px, enquadrada nas peças principais e fora das faixas `insets`
+ * (as de fusão do card). Lança se não houver como desenhar.
  */
 export type SceneSnapshot = (width: number, height: number, insets?: FrameInsets) => HTMLCanvasElement;
 
 interface SceneCaptureProps {
   /** A vista da mesa da cena (`cameraViewFor`), a mesma da tela: dá a direção da câmera. */
   view: CameraView;
-  /** As peças montadas da cena, as mesmas desenhadas. */
   items: readonly AssembledItem[];
   desk: DeskModelId;
   /** Recebe a função de captura quando o canvas existe e null quando ele sai. */
   onReady: (snapshot: SceneSnapshot | null) => void;
 }
 
-/**
- * Fica dentro do canvas 3D só para oferecer a captura (o card de imagem e a
- * imagem do link usam). A captura desenha com a luz de agora (dia ou noite)
- * e, se houver, pelo compositor de pós-processamento.
- */
+/** Fica dentro do canvas só para oferecer a captura, que usa a luz de agora e o compositor, se houver. */
 export function SceneCapture({ view, items, desk, onReady }: SceneCaptureProps) {
   const get = useThree((state) => state.get);
   const composerRef = useSceneComposer();

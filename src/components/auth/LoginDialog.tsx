@@ -16,7 +16,6 @@ import {
 import { LoginIntro } from "./LoginIntro";
 import { LoginRequestForm } from "./LoginRequestForm";
 
-/** O campo que recebe o foco ao abrir. */
 const EMAIL_FIELD = 'input[type="email"]';
 
 /** O que recebe foco por Tab dentro do diálogo. */
@@ -24,16 +23,12 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 interface LoginDialogProps {
-  /** Classe da navegação "Conta" (a mesma de quando há sessão). */
   navClassName?: string;
 }
 
 /**
- * "Entrar" do cabeçalho, sem sessão. É um link para `/entrar?voltar=<página
- * atual>` (funciona sem JavaScript, em nova aba e com o botão do meio); o
- * clique comum abre, sem navegar, o diálogo de login por cima da página
- * escurecida, com o mesmo retorno. Foco no campo ao abrir e preso dentro;
- * Esc, o "Fechar" e o clique no véu fecham e devolvem o foco ao "Entrar".
+ * "Entrar" do cabeçalho, sem sessão: um link para `/entrar?voltar=<página atual>`, que funciona sem JavaScript e
+ * em nova aba; o clique comum abre o diálogo de login por cima da página, com o mesmo retorno.
  */
 export function LoginDialog({ navClassName }: LoginDialogProps) {
   const returnTo = useReturnTo();
