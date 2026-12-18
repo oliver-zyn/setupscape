@@ -46,6 +46,7 @@ import type {
   MonitorWallpaper,
   PcPosition,
   SceneSurface,
+  SecondMonitorSide,
 } from "@/lib/scene/slots";
 
 export interface SceneStoreState {
@@ -127,6 +128,8 @@ export interface SceneStoreActions {
   /** O segundo monitor, uma cópia do principal em paisagem. */
   addSecondMonitor(): void;
   removeMonitor(index: MonitorIndex): void;
+  /** De que lado do principal fica o segundo monitor ("direita" tira o campo). */
+  setSecondMonitorSide(lado: SecondMonitorSide): void;
   /** Põe ou tira a barra de luz no topo do monitor 1. */
   setLightBar(on: boolean): void;
   /** Cor da barra de luz: `#rrggbb`, `ambiente` (segue a luz do quarto) ou `null` (a branca quente padrão). */
@@ -264,6 +267,7 @@ export function createSceneStore(initialScene: Scene): SceneStoreApi {
       setMonitorColor: (index, cor) => change((scene) => edit.setMonitorColor(scene, index, cor)),
       addSecondMonitor: () => change(edit.addSecondMonitor),
       removeMonitor: (index) => change((scene) => edit.removeMonitor(scene, index)),
+      setSecondMonitorSide: (lado) => change((scene) => edit.setSecondMonitorSide(scene, lado)),
       setLightBar: (on) => change((scene) => edit.setLightBar(scene, on)),
       setLightBarColor: (cor) => change((scene) => edit.setLightBarColor(scene, cor)),
       setMonitorOrientation: (index, orientacao) =>

@@ -413,6 +413,22 @@ describe("monitores pelo store", () => {
     expect(parseScene(scene)).toEqual({ ok: true, scene });
   });
 
+  it("põe o segundo à esquerda e de volta à direita (sem o campo); tirado o principal, o lado sai", () => {
+    const store = createSceneStore(createEmptyScene());
+    const actions = store.getState();
+    actions.addSlotItem("monitor");
+    actions.addSecondMonitor();
+    actions.setSecondMonitorSide("esquerda");
+    expect(store.getState().scene.itens).toEqual([at(27, "paisagem"), { ...at(27, "paisagem"), lado: "esquerda" }]);
+    actions.setSecondMonitorSide("direita");
+    expect(store.getState().scene.itens).toEqual([at(27, "paisagem"), at(27, "paisagem")]);
+    actions.setSecondMonitorSide("esquerda");
+    actions.removeMonitor(0);
+    const { scene } = store.getState();
+    expect(scene.itens).toEqual([at(27, "paisagem")]);
+    expect(parseScene(scene)).toEqual({ ok: true, scene });
+  });
+
   it.each([
     ["ultrawide plano", "ultrawide_plano", 34],
     ["ultrawide curvo", "ultrawide_curvo", 34],
