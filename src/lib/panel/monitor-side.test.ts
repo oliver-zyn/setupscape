@@ -9,11 +9,9 @@ import { createEmptyScene, type ItemOf, type Scene, type SceneItem } from "@/lib
 import type { MonitorOrientation, PcPosition } from "@/lib/scene/slots";
 import {
   caseFitsWithSide,
-  secondHiddenNotice,
   secondSideBlock,
   secondSideBlockedReason,
   sideFreeingCase,
-  sideShowingSecond,
 } from "./monitor-side";
 
 const MANIFEST: ModelManifest = (() => {
@@ -88,25 +86,7 @@ describe("o lado do segundo monitor no painel", () => {
   });
 });
 
-describe("os avisos do que deixou de caber", () => {
-  it("o segundo fora da cena: sem o outro lado cabendo (o caso de todas as mesas de hoje), o aviso de sempre", () => {
-    const wide = monitor("superwide_curvo", 49);
-    for (const scene of [sceneOn("desk_120", wide, wide), setSecondMonitorSide(sceneOn("desk_120", wide, wide), "esquerda")]) {
-      expect(sideShowingSecond(scene, MANIFEST)).toBeNull();
-    }
-    expect(sideShowingSecond(sceneOn("desk_160", M27, M27), MANIFEST)).toBeNull();
-    expect(secondHiddenNotice(null)).toBe(
-      "O segundo monitor não cabe ao lado do principal nesta mesa e não aparece na cena. Troque o formato, o tamanho ou a mesa, ou remova este.",
-    );
-  });
-
-  it("com o outro lado cabendo, o aviso do segundo fora da cena diz para trocar o lado", () => {
-    expect(secondHiddenNotice("direita")).toBe(
-      "O segundo monitor não cabe à esquerda do principal nesta mesa e não aparece na cena. À direita ele cabe: troque o lado, ou o formato, o tamanho ou a mesa, ou remova este.",
-    );
-    expect(secondHiddenNotice("esquerda")).toMatch(/^O segundo monitor não cabe à direita .* À esquerda ele cabe: troque o lado/);
-  });
-
+describe("o aviso do gabinete que deixou de caber", () => {
   it("o gabinete que perdeu o lugar ao trocar de mesa: o aviso diz que o segundo do outro lado devolve o lugar", () => {
     // Na L, dois 27" em retrato com o segundo à esquerda deixam o gabinete na mesa, à esquerda (no braço da L).
     const portrait = monitor("plano", 27, "retrato");

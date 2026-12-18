@@ -18,12 +18,6 @@ const SIDE_PHRASES: Readonly<Record<SecondMonitorSide, string>> = {
   direita: "à direita",
 };
 
-/** O lado no começo da frase. */
-const SIDE_OPENINGS: Readonly<Record<SecondMonitorSide, string>> = {
-  esquerda: "À esquerda",
-  direita: "À direita",
-};
-
 /** O motivo curto do lado em que o gabinete escolhido na mesa ficaria sem lugar. */
 export const CASE_WOULD_MOVE = "O gabinete ficaria sem lugar";
 
@@ -64,41 +58,19 @@ export function secondSideBlockedReason(lado: SecondMonitorSide, block: SecondSi
   return `Com o segundo monitor ${SIDE_PHRASES[lado]}, o gabinete, na mesa ${SIDE_PHRASES[place]}, ficaria sem lugar. Mude a posição do gabinete antes.`;
 }
 
-/** A cena com o segundo monitor do outro lado, se ele existe; `null` sem o segundo. */
-function swapped(scene: Scene): { other: SecondMonitorSide; next: Scene } | null {
-  if (monitorItems(scene).length < 2) return null;
-  const other = otherSide(secondMonitorSide(scene));
-  return { other, next: setSecondMonitorSide(scene, other) };
-}
-
-/**
- * O outro lado, quando o segundo monitor não cabe (e não aparece) no dele mas
- * cabe lá e a opção dele está livre (sem tirar o gabinete do lugar); senão `null`.
- */
-export function sideShowingSecond(scene: Scene, manifest: ModelManifest | null): SecondMonitorSide | null {
-  const swap = swapped(scene);
-  if (swap === null || monitorsFit(scene, manifest)) return null;
-  return secondSideBlock(scene, swap.other, manifest) === null ? swap.other : null;
-}
-
 /**
  * O outro lado, quando o gabinete pedido num lado do tampo não cabe nesta
- * cena e caberia com o segundo monitor lá (o par cabendo também); senão `null`.
+ * cena e caberia com o segundo monitor lá (o par cabendo também); senão
+ * `null`. É o caso em que trocar o lado resolve o que deixou de caber: o
+ * encaixe do par não depende do lado (`assembly-monitors.test.ts`), então o
+ * segundo que não cabe de um lado também não cabe do outro.
  */
 export function sideFreeingCase(scene: Scene, manifest: ModelManifest | null): SecondMonitorSide | null {
-  const swap = swapped(scene);
   const posicao = findItem(scene, "pc")?.posicao;
-  if (swap === null || !isDeskPosition(posicao) || !pcDeskFit(scene, manifest)?.[posicao]) return null;
-  if (!monitorsFit(swap.next, manifest)) return null;
-  return pcDeskFit(swap.next, manifest)?.[posicao] === null ? swap.other : null;
-}
-
-/** O aviso do segundo monitor que não cabe e não aparece; com o outro lado cabendo, diz para trocar o lado. */
-export function secondHiddenNotice(other: SecondMonitorSide | null): string {
-  if (other === null) {
-    return "O segundo monitor não cabe ao lado do principal nesta mesa e não aparece na cena. Troque o formato, o tamanho ou a mesa, ou remova este.";
-  }
-  return `O segundo monitor não cabe ${SIDE_PHRASES[otherSide(other)]} do principal nesta mesa e não aparece na cena. ${SIDE_OPENINGS[other]} ele cabe: troque o lado, ou o formato, o tamanho ou a mesa, ou remova este.`;
+  if (monitorItems(scene).length < 2 || !isDeskPosition(posicao) || !pcDeskFit(scene, manifest)?.[posicao]) return null;
+  const other = otherSide(secondMonitorSide(scene));
+  const next = setSecondMonitorSide(scene, other);
+  return monitorsFit(next, manifest) && pcDeskFit(next, manifest)?.[posicao] === null ? other : null;
 }
 
 /** O complemento do aviso do gabinete que não cabe, quando trocar o lado do segundo monitor o faz caber. */

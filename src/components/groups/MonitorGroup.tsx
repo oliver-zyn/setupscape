@@ -12,14 +12,7 @@ import { MoreOptions } from "@/components/ui/MoreOptions";
 import { EmptyPiece, Piece, SoftButton } from "@/components/ui/Piece";
 import { SwitchRow } from "@/components/ui/SwitchRow";
 import { defaultItemColor, ITEM_PALETTE } from "@/lib/panel/colors";
-import {
-  CASE_WOULD_MOVE,
-  SECOND_SIDE_LABELS,
-  secondHiddenNotice,
-  secondSideBlock,
-  secondSideBlockedReason,
-  sideShowingSecond,
-} from "@/lib/panel/monitor-side";
+import { CASE_WOULD_MOVE, SECOND_SIDE_LABELS, secondSideBlock, secondSideBlockedReason } from "@/lib/panel/monitor-side";
 import { describeMonitor } from "@/lib/pieces/describe";
 import {
   formatAllowsPortrait,
@@ -55,6 +48,12 @@ const SINGLE_SIZE_REASON = "Maior do que cabe nesta mesa.";
 const PAIR_REASON = "Os dois monitores não cabem lado a lado nesta mesa.";
 /** Por que o segundo monitor não entra. */
 export const SECOND_REASON = "Um segundo monitor igual não cabe ao lado nesta mesa.";
+/**
+ * O segundo que chegou sem caber (a mesa trocada) e não aparece na cena. O
+ * encaixe do par não depende do lado: trocar o lado não o faz caber.
+ */
+export const SECOND_HIDDEN =
+  "O segundo monitor não cabe ao lado do principal nesta mesa e não aparece na cena. Troque o formato, o tamanho ou a mesa, ou remova este.";
 
 const FORMAT_CHOICES: readonly Choice<MonitorFormat>[] = MONITOR_FORMATS.map((value) => ({
   value,
@@ -87,7 +86,6 @@ export function MonitorGroup() {
   const scene = useSceneStore((state) => state.scene);
   const addSlotItem = useSceneStore((state) => state.addSlotItem);
   const addSecondMonitor = useSceneStore((state) => state.addSecondMonitor);
-  const manifest = useModelManifest();
   const fits = useMonitorFit();
   const secondHidden = useSecondMonitorHidden();
   const reasonId = useId();
@@ -98,10 +96,6 @@ export function MonitorGroup() {
   const paired = monitors.length > 1;
   const index: MonitorIndex = paired ? chosen : 0;
   const item = monitors[index];
-  const hiddenNotice = useMemo(
-    () => (secondHidden ? secondHiddenNotice(sideShowingSecond(scene, manifest)) : null),
-    [secondHidden, scene, manifest],
-  );
 
   // Tirado o segundo, o foco volta para "Adicionar segundo monitor".
   useEffect(() => {
@@ -142,7 +136,7 @@ export function MonitorGroup() {
         index={index}
         item={item}
         paired={paired}
-        notice={index === 1 ? hiddenNotice : null}
+        notice={index === 1 && secondHidden ? SECOND_HIDDEN : null}
         onRemoved={() => {
           setChosen(0);
           setFocusAdd((count) => count + 1);

@@ -429,6 +429,36 @@ describe("o segundo monitor à esquerda", () => {
     }
   });
 
+  // O painel conta com isso: o aviso do segundo que não cabe não manda trocar o lado (não adiantaria).
+  it.each(DESK_MODEL_IDS)("%s: o encaixe do par não depende do lado (pé e braço, paisagem e retrato, com teclado e mouse)", (desk) => {
+    const orientations = (name: MonitorName): MonitorOrientation[] =>
+      portraitBlock(MONITORS[name].formato) ? ["paisagem"] : ["paisagem", "retrato"];
+    const differ: string[] = [];
+    for (const a of MONITOR_NAMES) {
+      for (const b of MONITOR_NAMES) {
+        for (const first of orientations(a)) {
+          for (const other of orientations(b)) {
+            for (const suporte of ["pe", "braco"] as const) {
+              const fitOn = (lado: SecondMonitorSide) =>
+                monitorsFit(
+                  sceneOn(
+                    desk,
+                    { ...monitor(a, first), suporte },
+                    { ...second(b, other, lado), suporte } as SceneItem,
+                    { slot: "teclado", formato: "full" },
+                    { slot: "mouse" },
+                  ),
+                  MANIFEST,
+                );
+              if (fitOn("direita") !== fitOn("esquerda")) differ.push(`${a} ${first} + ${b} ${other}, ${suporte}`);
+            }
+          }
+        }
+      }
+    }
+    expect(differ).toEqual([]);
+  });
+
   it("um 27\" em paisagem e um 24\" em retrato: o principal no encaixe, o segundo à esquerda, girado +20°, com a folga na quina, e o marcador no centro do conjunto", () => {
     const scene = sceneOn("desk_140", monitor("m27"), second("m24", "retrato", "esquerda"));
     const assembled = assembleScene(scene, MANIFEST);
