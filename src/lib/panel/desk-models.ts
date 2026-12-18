@@ -14,6 +14,7 @@ export const DESK_OPTIONS: readonly DeskOption[] = [
   { id: "desk_140", label: "Reta 140", full: "Reta, 140 × 70 cm" },
   { id: "desk_160", label: "Reta 160", full: "Reta, 160 × 70 cm" },
   { id: "desk_120_drawers", label: "Gaveteiro", full: "Com gaveteiro, 120 × 60 cm" },
+  { id: "desk_160_drawers", label: "2 gaveteiros", full: "Com dois gaveteiros, 160 × 70 cm" },
   { id: "desk_l", label: "Em L", full: "Em L, 160 cm, braço à esquerda" },
 ];
 
