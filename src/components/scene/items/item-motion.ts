@@ -1,5 +1,6 @@
 import type { Vec3 } from "@/lib/scene/anchors";
 import type { AssembledItem, ItemBody } from "@/lib/scene/assembly";
+import { MAIN_MONITOR_KEY, SECOND_MONITOR_KEY } from "@/lib/scene/assembly-extras";
 import type { SlotId } from "@/lib/scene/slots";
 import { easeInOut, springStep } from "../motion";
 
@@ -61,6 +62,8 @@ export function reconcileEntries(
       .filter((entry) => entry.motion !== "exit")
       .map((entry) => [entry.item.key, entry]),
   );
+  const drawn = new Map([...live].map(([key, entry]) => [key, entry.item]));
+  const next = new Map(items.map((item) => [item.key, item]));
   const leaving: ItemEntry[] = previous.entries.filter((entry) => entry.motion === "exit");
   const entries: ItemEntry[] = [];
 
@@ -69,7 +72,7 @@ export function reconcileEntries(
     live.delete(item.key);
     if (!current) {
       entries.push(entryOf(item, revision, animate ? "enter" : null));
-    } else if (!animate || sameBodyInPlace(current.item, item)) {
+    } else if (!animate || (sameBodyInPlace(current.item, item) && sameSide(current.item, drawn, item, next))) {
       entries.push({ ...current, item });
     } else {
       leaving.push({ ...current, motion: "exit" });
@@ -82,6 +85,30 @@ export function reconcileEntries(
     }
   }
   return { revision, entries: [...entries, ...leaving] };
+}
+
+/**
+ * Peças que ficam ao lado de outra (o segundo monitor, ao lado do
+ * principal): passar para o outro lado dela é trocar de lugar, mesmo sem
+ * girar (o segundo reto), nunca deslizar através dela.
+ */
+const SITS_BESIDE: Readonly<Record<string, string>> = { [SECOND_MONITOR_KEY]: MAIN_MONITOR_KEY };
+
+/** De que lado da vizinha a peça está (-1, à esquerda; 1, à direita); 0 sem vizinha. */
+function sideOf(item: AssembledItem, pieces: ReadonlyMap<string, AssembledItem>): number {
+  const neighbor = SITS_BESIDE[item.key];
+  const other = neighbor === undefined ? undefined : pieces.get(neighbor);
+  return other ? Math.sign(item.position[0] - other.position[0]) : 0;
+}
+
+/** A peça continua do mesmo lado da vizinha (ou não tem vizinha), antes (`drawn`) e depois (`next`). */
+function sameSide(
+  before: AssembledItem,
+  drawn: ReadonlyMap<string, AssembledItem>,
+  after: AssembledItem,
+  next: ReadonlyMap<string, AssembledItem>,
+): boolean {
+  return sideOf(before, drawn) * sideOf(after, next) >= 0;
 }
 
 /** Tira a peça que terminou de sair. */
@@ -99,7 +126,8 @@ function entryOf(item: AssembledItem, revision: number, motion: ItemMotionKind |
  * sem animação), mesma altura e girado para o mesmo lado. Mudar só de X ou Z
  * desliza. Girar para o outro lado (o segundo monitor que troca de lado do
  * principal, o microfone que vai para a outra borda) é trocar de lugar: sai
- * de um lado e entra no outro, sem atravessar o que está no meio.
+ * de um lado e entra no outro, sem atravessar o que está no meio. O segundo
+ * monitor reto que troca de lado também troca (`SITS_BESIDE`, na reconciliação).
  */
 export function sameBodyInPlace(before: AssembledItem, after: AssembledItem): boolean {
   return (

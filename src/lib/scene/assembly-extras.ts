@@ -58,7 +58,8 @@ import {
 export const DESK_EXTRA_GAP = EXTRA_GAP;
 /** O monitor 1 (`assembly-monitors.ts`): a webcam e a barra de luz vão no topo dele. */
 export const MAIN_MONITOR_KEY = "monitor-0";
-const SECOND_MONITOR_KEY = "monitor-1";
+/** A chave do segundo monitor desenhado. */
+export const SECOND_MONITOR_KEY = "monitor-1";
 /** Folga até a parede da esquerda (a da janela), para a planta e os pôsteres. */
 const SIDE_WALL_GAP = 0.05;
 /** O decalque mais longe que isso da parede de fundo não está nela. */

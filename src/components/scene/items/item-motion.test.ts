@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { parseModelManifest } from "@/lib/models/manifest";
 import {
   assembleScene,
+  SECOND_MONITOR_TURN,
   type AssembledItem,
   type BoxBody,
   type ModelBody,
@@ -616,6 +617,38 @@ describe("monitores: formato, tamanho, orientação e segundo monitor, pela mont
       expect(Math.sign(entering?.rotationY ?? 0)).toBe(-Math.sign(leaving?.rotationY ?? 0));
     }
   });
+
+  it.each([
+    // Na 120, dois 34" planos: à direita, reto (girado, entraria na frente do mouse); à esquerda, girado.
+    ["desk_120", "ultrawide_plano", 34, "ultrawide_plano", 34, [0, SECOND_MONITOR_TURN]],
+    // Na 160, o 49" com o 38" curvo: reto dos dois lados.
+    ["desk_160", "superwide_curvo", 49, "ultrawide_curvo", 38, [0, 0]],
+  ] as const)(
+    "%s: o segundo reto (%s %i\" + %s %i\") que troca de lado também troca, sem deslizar pelo principal",
+    (desk, mainFormat, mainSize, secondFormat, secondSize, [rightTurn, leftTurn]) => {
+      const empty = createEmptyScene();
+      const monitorOf = (formato: typeof mainFormat | typeof secondFormat, tamanho: number) =>
+        ({ slot: "monitor", formato, tamanho, orientacao: "paisagem" }) as SceneItem;
+      const sceneOn = (lado?: "esquerda"): Scene => ({
+        ...empty,
+        mesa: { ...empty.mesa, modelo: desk },
+        itens: [monitorOf(mainFormat, mainSize), { ...monitorOf(secondFormat, secondSize), ...(lado ? { lado } : {}) } as SceneItem],
+      });
+      const secondOf = (scene: Scene) => assembleScene(scene, manifest).items.find((drawn) => drawn.key === "monitor-1");
+      expect(secondOf(sceneOn())?.rotationY).toBe(rightTurn);
+      expect(secondOf(sceneOn("esquerda"))?.rotationY).toBe(leftTurn);
+      for (const [before, after] of [
+        [sceneOn(), sceneOn("esquerda")],
+        [sceneOn("esquerda"), sceneOn()],
+      ] as const) {
+        expect(motions(reconcileScenes(before, after, true))).toEqual([
+          ["monitor-0", null],
+          ["monitor-1", "swap_in"],
+          ["monitor-1", "exit"],
+        ]);
+      }
+    },
+  );
 
   it("adicionar o segundo por edição: ele entra, e o principal fica com a mesma chave", () => {
     const next = reconcileScenes(sceneWith(at(27)), sceneWith(at(27), at(27)), true);
