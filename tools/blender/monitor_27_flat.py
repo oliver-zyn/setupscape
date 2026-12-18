@@ -23,7 +23,7 @@ e recusa outros valores, então
 regenera exatamente o monitor_superwide_curved. Cada uma tem orçamento próprio de
 triângulos (BUDGET), abaixo do da categoria.
 
-Escala no site: scale_axes ["x", "y"]. O catálogo estica largura e altura a partir da
+Escala no site: scale_axes ["x", "y"]. O site estica largura e altura a partir da
 medida nominal de cada modelo (24" 16:9 dá x = y = 0,89 no monitor_27_flat; 38" 21:9 dá
 x e y ~1,12 no monitor_ultrawide_curved). Conferido de 0,85 a 1,3 no plano e de 0,8 a
 1,2 nos curvos: moldura, pescoço e base engordam ou afinam um pouco, a flecha da curva

@@ -259,7 +259,7 @@ def backplate_and_pcb(card_mesh: sk.MeshBuilder, card: Card, mats: Materials) ->
 
 def fin_stack(card_mesh: sk.MeshBuilder, card: Card, mats: Materials, plugs: int) -> None:
     """Aletas: miolo escuro recuado e placas finas quase rentes às bordas (de perto, as
-    aletas aparecem; de longe, continua a faixa escura de antes). Onde fica o conector de
+    aletas aparecem; de longe, fica a faixa escura). Onde fica o conector de
     energia, as aletas começam atrás dele."""
     low, high = card.shroud_top, card.pcb_bottom
     card_mesh.box(

@@ -1,7 +1,7 @@
 """poster_frame: pôster emoldurado paramétrico do Setupscape.
 
 Padrão: A3 em retrato, 0,30 m de largura (x do site), 0,42 m de altura (y) e 0,02 m de
-profundidade (z). Moldura em paint_main, que o site recolore (o catálogo usa #1e1f24 e
+profundidade (z). Moldura em paint_main, que o site recolore (o site usa #1e1f24 e
 #f1f1f1), com o miolo rebaixado em papel (<id>_paper): fundo e bordas internas, como um
 passe-partout. A arte é abstrata, cinco formas planas em cores sólidas da paleta
 (<id>_art_<cor>), cada uma 1 mm à frente da anterior, levemente à frente do fundo: nada

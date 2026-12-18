@@ -9,7 +9,7 @@ e do arco em <id>_cushion (escuras); hastes de regulagem em <id>_metal (cinza
 neutro); anel de luz no lado de fora das conchas em <id>_light (acento).
 
 Parte: o microfone (haste e cápsula) é o objeto part_mic, na concha +X, que o site
-pode esconder para headset sem microfone (no catálogo, specs.microfone).
+pode esconder para headset sem microfone.
 
 Orientação: as conchas ficam nos lados -X e +X; quem usa o headset olharia para +Z
 do site (-Y no Blender, para quem senta à mesa), e o microfone (concha esquerda de

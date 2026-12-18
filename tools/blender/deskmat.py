@@ -5,8 +5,8 @@ Padrão: 0,90 m de largura (x do site), 0,40 m de profundidade (z) e 3 mm de esp
 paint_main fosco (o site recolore); padrão body_dark, para o teclado e o mouse claros
 se destacarem sobre ele e ele sobre a madeira do tampo.
 
-Um GLB serve todos os tamanhos: o site estica em x e z (scale_axes ["x", "z"]) pelo
-params_3d.escala, de 0,278 x 0,525 (mousepad de 0,25 x 0,21 m) a 1,333 x 1,5 (tapete
+Um GLB serve todos os tamanhos: o site estica em x e z (scale_axes ["x", "z"]) pela
+escala de cada tamanho, de 0,278 x 0,525 (mousepad de 0,25 x 0,21 m) a 1,333 x 1,5 (tapete
 de 1,20 x 0,60 m); a espessura não muda. Os cantos esticam junto e viram quartos de
 elipse; com 1,5 cm de raio eles ficam entre 4 x 8 mm (mousepad) e 20 x 22 mm
 (120 x 60), sem parecer tortos (conferido em tools/blender/previews/deskmat_set.png).

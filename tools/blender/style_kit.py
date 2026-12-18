@@ -1169,7 +1169,7 @@ def apply_transforms(objects: Iterable[bpy.types.Object]) -> None:
     Hierarquia (só em modelos com juntas que o site posa, como o braço de monitor): o
     filho guarda a posição relativa ao pai, que é o pivô da junta e vira a translação do
     nó no glTF, sem rotação nem escala. O pai precisa estar no modelo, e a raiz de uma
-    hierarquia fica na origem, sem rotação nem escala. Objeto sem pai nem filhos: como antes.
+    hierarquia fica na origem, sem rotação nem escala. Objeto sem pai nem filhos: tudo vai para a malha.
     """
     objects = list(objects)
     exported = set(objects)
