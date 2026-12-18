@@ -113,12 +113,6 @@ export const LIGHT_PALETTE = paletteOf(LIGHT_COLORS, [
   "#ffaa33",
 ]);
 
-/** O nome de uma cor da paleta; fora dela, `null`. */
-export function colorName(palette: ColorPalette, hex: string): string | null {
-  const normalized = normalizeHexColor(hex);
-  return palette.colors.find((swatch) => swatch.hex === normalized)?.label ?? null;
-}
-
 /** Cor do campo de cor quando o valor não é uma cor `#rrggbb`. */
 const FALLBACK_COLOR = "#8a8d93";
 

@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { colorName, WALL_PALETTE } from "@/lib/panel/colors";
+import { WALL_PALETTE } from "@/lib/panel/colors";
 import { CASE_SIZES, CHAIR_TYPES, DESKMAT_SIZES, EXTRA_TYPES, MONITOR_FORMATS, MONITOR_SIZES } from "@/lib/pieces/options";
 import {
   createEmptyScene,
@@ -747,8 +747,9 @@ describe("createEmptyScene", () => {
   it("a parede da cena nova é a Ardósia, a primeira da paleta; o Azul-noite continua nela", () => {
     expect(createEmptyScene().quarto.cor_parede).toBe(NEW_SCENE_WALL_COLOR);
     expect(WALL_PALETTE.shown[0]).toBe(NEW_SCENE_WALL_COLOR);
-    expect(colorName(WALL_PALETTE, NEW_SCENE_WALL_COLOR)).toBe("Ardósia");
-    expect(colorName(WALL_PALETTE, "#2b2d42")).toBe("Azul-noite");
+    const label = (hex: string) => WALL_PALETTE.colors.find((swatch) => swatch.hex === hex)?.label;
+    expect(label(NEW_SCENE_WALL_COLOR)).toBe("Ardósia");
+    expect(label("#2b2d42")).toBe("Azul-noite");
   });
 
   it("devolve um objeto novo a cada chamada", () => {
