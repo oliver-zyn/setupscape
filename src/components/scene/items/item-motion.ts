@@ -4,10 +4,7 @@ import { MAIN_MONITOR_KEY, SECOND_MONITOR_KEY } from "@/lib/scene/assembly-extra
 import type { SlotId } from "@/lib/scene/slots";
 import { easeInOut, springStep } from "../motion";
 
-/**
- * Como a peça aparece ou some: `enter` cai de alguns centímetros com uma mola; `swap_in` cresce no lugar da antiga;
- * `exit` encolhe até sumir.
- */
+/** `enter` cai com uma mola; `swap_in` cresce no lugar da antiga; `exit` encolhe até sumir. */
 export type ItemMotionKind = "enter" | "swap_in" | "exit";
 
 /** Uma peça desenhada: a da montagem atual ou uma que está saindo. */
@@ -25,10 +22,7 @@ export interface ItemEntries {
   entries: readonly ItemEntry[];
 }
 
-/**
- * Subir ou descer mais que isto (o gabinete da mesa para o chão) é trocar de lugar, sem atravessar o tampo; menos
- * (a espessura do tapete) desliza.
- */
+/** Subir ou descer mais que isto é trocar de lugar (sem atravessar o tampo); menos, desliza. */
 const RELOCATION_HEIGHT = 0.05;
 
 /** A montagem inicial, ou de um setup aberto: tudo no lugar, sem animação. */
@@ -36,10 +30,7 @@ export function initialEntries(items: readonly AssembledItem[]): ItemEntries {
   return { revision: 0, entries: items.map((item) => entryOf(item, 0, null)) };
 }
 
-/**
- * As peças a desenhar depois de uma montagem nova. Com `animate`, a nova entra, a trocada sai enquanto a nova cresce
- * e a removida encolhe; sem ele, tudo troca direto.
- */
+/** As peças depois de uma montagem nova; com `animate`, entram, trocam e saem animadas, senão direto. */
 export function reconcileEntries(
   previous: ItemEntries,
   items: readonly AssembledItem[],
@@ -105,10 +96,7 @@ function entryOf(item: AssembledItem, revision: number, motion: ItemMotionKind |
   return { id: `${item.key}@${revision}`, item, motion };
 }
 
-/**
- * O mesmo corpo no mesmo lugar: mesmo modelo, medida, partes e altura, girado para o mesmo lado. Mudar só de X ou Z
- * desliza; girar para o outro lado é trocar de lugar, sem atravessar o que está no meio.
- */
+/** Mesmo modelo, medida, partes, altura e lado: mudar só de X ou Z desliza; o resto é trocar de lugar. */
 export function sameBodyInPlace(before: AssembledItem, after: AssembledItem): boolean {
   return (
     bodySignature(before.body) === bodySignature(after.body) &&
@@ -118,10 +106,7 @@ export function sameBodyInPlace(before: AssembledItem, after: AssembledItem): bo
   );
 }
 
-/**
- * O que identifica o corpo desenhado, sem a cor e sem as peças presas (trocar a GPU não faz o gabinete sair e
- * voltar). Retrato e pose do braço contam: as juntas não deslizam.
- */
+/** O que identifica o corpo, sem cor nem peças presas (trocar a GPU não faz o gabinete sair e voltar). */
 export function bodySignature(body: ItemBody): string {
   if (body.kind === "box") {
     return JSON.stringify(["box", body.size, body.center]);
@@ -155,10 +140,7 @@ const SWAP_IN_SCALE = 0.85;
 /** A queda curta da peça que entra. */
 export const ENTER_DROP = 0.04;
 
-/**
- * O tapete entra sem cair: de cima, ele atravessaria o teclado e o mouse que
- * já estão no lugar dele.
- */
+/** O tapete entra sem cair: de cima, atravessaria o teclado e o mouse. */
 function dropFor(slot: SlotId): number {
   return slot === "tapete" ? 0 : ENTER_DROP;
 }
@@ -192,10 +174,7 @@ export function poseTween(kind: ItemMotionKind, slot: SlotId, current: ItemPose)
   }
 }
 
-/**
- * A pose `elapsedMs` depois do início: a escala entra com mola e a altura pousa sem passar do lugar; sair encolhe
- * suave. No fim, exatamente `to`.
- */
+/** A pose `elapsedMs` depois do início: escala com mola e altura que pousa sem passar; no fim, exatamente `to`. */
 export function samplePose(tween: PoseTween, elapsedMs: number): ItemPose {
   const progress = elapsedMs / tween.durationMs;
   const curve = tween.kind === "exit" ? easeInOut(progress) : springStep(progress);
@@ -211,10 +190,7 @@ export function sampleGlide(from: Vec3, elapsedMs: number): Vec3 {
   return [from[0] * remaining, from[1] * remaining, from[2] * remaining];
 }
 
-/**
- * Quanto um quadro pode andar a animação. Um quadro travado (o modelo novo
- * compilando o shader) conta como este tanto: a peça não pula a animação.
- */
+/** Teto do passo de um quadro: um quadro travado (o shader compilando) não faz a peça pular a animação. */
 export const MAX_FRAME_STEP_MS = 100;
 
 /** Uma animação em curso: o tempo andado e a hora do último quadro (nula antes do primeiro). */

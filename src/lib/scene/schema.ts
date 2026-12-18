@@ -111,10 +111,7 @@ const GpuSchema = z
 
 const WATER_COOLER_FIELDS = ["radiador", "lugar", "bomba"] as const;
 
-/**
- * Interior do PC: sem um campo, vale o padrão do gabinete (`pieces/interior.ts`). O que não cabe não é erro: a
- * cena desenha o mais próximo que cabe, e o editor ajusta ao trocar de gabinete.
- */
+/** Interior do PC: sem um campo, o padrão do gabinete; o que não cabe não é erro (a cena desenha o mais próximo). */
 const InteriorSchema = z.strictObject({
   placa_mae: z
     .strictObject({
@@ -164,10 +161,7 @@ const InteriorSchema = z.strictObject({
   cabos: z.strictObject({ cor: ColorSchema.optional() }).optional(),
 });
 
-/**
- * Sem os campos: torre média clássica, lateral de vidro, as 3 ventoinhas, RGB azul (`ambiente` segue a luz
- * do quarto), posição automática (`PC_POSITIONS`) e o interior padrão do gabinete.
- */
+/** Sem os campos: torre média clássica, vidro, 3 ventoinhas, RGB azul, posição automática e o interior padrão. */
 const PcItemSchema = z
   .strictObject({
     slot: z.literal("pc"),
@@ -202,10 +196,7 @@ const PcItemSchema = z
     }
   });
 
-/**
- * O primeiro monitor da lista é o principal; o segundo fica do `lado` dele. Sem `suporte`, no pé; sem
- * `papel_de_parede`, a tela padrão. Só o plano vai para retrato.
- */
+/** O primeiro monitor é o principal e o segundo fica do `lado` dele; sem `suporte`, no pé; só o plano vai a retrato. */
 const MonitorItemSchema = z
   .strictObject({
     slot: z.literal("monitor"),
@@ -275,10 +266,7 @@ const ChairItemSchema = z.strictObject({
 
 const EXTRA_ID = /^[a-z0-9]{1,16}$/;
 
-/**
- * O mesmo tipo pode se repetir. Sem `superficie`, a padrão do tipo (`extraRule` de `edit.ts`). O `id`, único
- * na cena, é a chave estável do extra; sem ele, a chave é o tipo e a posição entre os do mesmo tipo.
- */
+/** Sem `superficie`, a padrão do tipo; o `id`, único na cena, é a chave estável (sem ele, o tipo e a posição). */
 const ExtraItemSchema = z
   .strictObject({
     slot: z.literal("extra"),
@@ -392,10 +380,7 @@ export const HEX_PANEL_FOLLOWS_ROOM = "ambiente";
 
 const HEX_PANEL_COLOR_MESSAGE = `cor do painel inválida: use "${HEX_PANEL_FOLLOWS_ROOM}" ou hexadecimal no formato #rrggbb`;
 
-/**
- * Prateleira na parede de fundo, acima da mesa. `painel` liga o painel hexagonal sob ela; sem `cor_painel` (ou
- * com `ambiente`), ele segue a luz do quarto. A fita da borda fica em `fitas.prateleira`.
- */
+/** Prateleira na parede de fundo; `painel` liga o painel hexagonal (sem `cor_painel`, segue a luz do quarto). */
 const PrateleiraSchema = z.strictObject({
   cor: ColorSchema.optional(),
   painel: z.boolean().optional(),
@@ -447,10 +432,7 @@ export const SCENE_LIGHTS = ["dia", "noite"] as const;
 
 export type SceneLight = (typeof SCENE_LIGHTS)[number];
 
-/**
- * A cena que o site grava e lê. A cena nova não escreve os campos opcionais; um objeto opcional põe a peça
- * pela presença, e sem `cor` vale a padrão da peça.
- */
+/** A cena que o site grava e lê; um objeto opcional põe a peça pela presença, e sem `cor` vale a padrão. */
 export const SceneSchema = z.strictObject({
   versao: z.literal(SCENE_VERSION, `versão da cena inválida: este site só abre a versão ${SCENE_VERSION}`),
   quarto: QuartoSchema,
@@ -486,10 +468,7 @@ const sceneErrorMap: z.core.$ZodErrorMap = (issue) =>
     ? describeUnknownKeys(issue.keys)
     : ptBRErrorMap(issue);
 
-/**
- * Entrada de toda cena vinda de fora: valida, preenche os padrões e normaliza as cores. O erro sai em pt-BR,
- * numa linha de até 1.000 caracteres.
- */
+/** Entrada de toda cena de fora: valida, preenche padrões e normaliza cores; erro em pt-BR, até 1.000 caracteres. */
 export function parseScene(input: unknown): ParseSceneResult {
   if (itemCount(input) > MAX_SCENE_ITEMS) {
     return { ok: false, error: `itens: ${tooManyItemsMessage(MAX_SCENE_ITEMS)}` };

@@ -7,10 +7,7 @@ import { EXTRA_GAP, nearestFree, SHELF_TOP_SOCKETS, type ExtraBlocker } from "./
 import { itemBox, placedBox, type SubjectBox } from "./framing-subject";
 import { wallShelfItemWidth, wallShelfSockets, type ShelfPlacement, type WallShelfSocket } from "./wall-shelf";
 
-/**
- * Os lugares próprios dos acessórios: caixas de som, microfone, webcam e barra de luz no topo do monitor e planta
- * pendente. A ordem é de `assembly-extras.ts`.
- */
+/** Lugares próprios dos acessórios (caixas de som, microfone, webcam, barra de luz e planta pendente). */
 
 /** Folga entre cada caixa de som e o conjunto de monitores (ou o braço deles). */
 export const SPEAKER_GAP = 0.02;
@@ -19,10 +16,7 @@ export const MIC_ARM_TURN = (15 * Math.PI) / 180;
 
 const EPSILON = 1e-9;
 
-/**
- * O conjunto de monitores (e o braço) no tampo; sem monitor, a caixa do monitor-base no `socket_monitor`, para as
- * caixas de som e o microfone não mudarem de lugar quando o monitor chega.
- */
+/** O conjunto de monitores no tampo; sem monitor, a caixa do monitor-base, para os acessórios não mudarem de lugar. */
 export function monitorSetBoxes(monitors: readonly AssembledItem[], monitorAnchor: SlotAnchor): SubjectBox[] {
   if (monitors.length > 0) return monitors.map(itemBox);
   const [width, height, depth] = boxSizeOf("monitor");
@@ -48,10 +42,7 @@ export interface SpeakerPair {
   right: Vec3;
 }
 
-/**
- * Uma caixa de som de cada lado do conjunto de monitores, a `SPEAKER_GAP` da borda, cada uma inteira num tampo e sem
- * cruzar nada; `null` se um lado não tem lugar.
- */
+/** Uma caixa de som de cada lado dos monitores, a `SPEAKER_GAP`, inteira num tampo; `null` se um lado não tem lugar. */
 export function speakerPairSpots(
   body: ItemBody,
   set: readonly SubjectBox[],
@@ -78,10 +69,7 @@ export interface MicSpot {
   rotationY: number;
 }
 
-/**
- * O grampo do microfone na borda de trás do tampo principal, ao lado dos monitores: primeiro à esquerda, o mais perto
- * do posto sem cruzar nada; senão à direita. `null` sem lugar.
- */
+/** O grampo do microfone na borda de trás, ao lado dos monitores: à esquerda, senão à direita; `null` sem lugar. */
 export function micArmSpot(space: AccessorySpace, obstacles: readonly SubjectBox[]): MicSpot | null {
   for (const side of [-1, 1] as const) {
     const rotationY = side === -1 ? MIC_ARM_TURN : -MIC_ARM_TURN;
@@ -117,10 +105,7 @@ const TOP_SUPPORT_Y: Readonly<Record<MonitorModelId, number>> = {
 /** Profundidade do ponto de apoio, a mesma em todos (no curvo, até 0,7 mm a mais). */
 const TOP_SUPPORT_Z = 0.007;
 
-/**
- * O ponto de apoio no topo do monitor, relativo à origem e sem o giro: o centro da borda de cima, no meio da
- * espessura (em retrato, a borda que fica em cima).
- */
+/** O ponto de apoio no topo do monitor, sem o giro: o centro da borda de cima (em retrato, a lateral). */
 export function monitorTopSupport(body: ItemBody): Vec3 {
   if (body.kind === "box") {
     return [body.center[0], body.center[1] + body.size[1] / 2, body.center[2]];
@@ -131,10 +116,7 @@ export function monitorTopSupport(body: ItemBody): Vec3 {
   return [0, toNanometer(TOP_SUPPORT_Y[id] * body.scale[1]), TOP_SUPPORT_Z];
 }
 
-/**
- * Um ponto no topo do monitor, com o giro dele: o ponto de apoio ou `shiftX` ao longo da borda de cima. No curvo, o
- * ponto acompanha a curva e gira com ela, para o grampo abraçar o painel.
- */
+/** Um ponto no topo do monitor, com o giro dele, `shiftX` ao longo da borda; no curvo, acompanha a curva. */
 export function monitorTopAnchor(monitor: AssembledItem, shiftX = 0): SlotAnchor {
   const [x, y, z] = monitorTopSupport(monitor.body);
   const curve = topEdgeCurve(monitor.body, shiftX);
@@ -186,10 +168,7 @@ const HANGING_ORDER: readonly WallShelfSocket[] = [
   SHELF_TOP_SOCKETS[2],
 ];
 
-/**
- * A planta pendente num encaixe de cima livre, com os ramos caindo à frente da borda sem passar, vistos de frente,
- * sobre o que não está inteiro à frente deles. `grande`, `cheia` ou `folhagem` quando não cabe.
- */
+/** A planta pendente num encaixe livre, com os ramos sem cair sobre nada; senão `grande`, `cheia` ou `folhagem`. */
 export function hangingPlantSpot(
   potWidth: number,
   shelf: ShelfPlacement,

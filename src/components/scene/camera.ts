@@ -22,9 +22,8 @@ export {
 const NARROW_FRONTAL: CameraView = { ...CAMERA_VIEWS.frontal, minHorizontalFov: 36 };
 
 /**
- * Vistas próprias das mesas de 160 cm. Na reta e na com gaveteiros, a 3/4 sobe 60 cm e vai para a direita, para a
- * luminária aparecer por cima do encosto; na L, vem mais pela frente (~17° da frontal), mais alta e mirando à
- * esquerda, para o braço aparecer ao lado da cadeira.
+ * Vistas das mesas de 160 cm: na reta e na com gaveteiros, a 3/4 sobe e vai para a direita (a luminária por cima
+ * do encosto); na L, vem mais pela frente e mira à esquerda (o braço ao lado da cadeira).
  */
 const VIEWS_160: Partial<Record<CameraViewId, CameraView>> = {
   frontal: NARROW_FRONTAL,
@@ -46,10 +45,7 @@ const DESK_VIEWS: Readonly<Partial<Record<DeskModelId, Partial<Record<CameraView
   },
 };
 
-/**
- * Com a prateleira, quanto o alvo sobe (m) e o campo abre (graus; o horizontal mínimo, 80% disso), para ela e os
- * objetos dela aparecerem inteiros na Frente e na 3/4, no computador e no celular.
- */
+/** Com a prateleira, quanto o alvo sobe (m) e o campo abre (graus) para ela aparecer inteira na Frente e na 3/4. */
 const SHELF_VIEW_SHIFT: Readonly<Record<CameraViewId, { up: number; fov: number }>> = {
   frontal: { up: 0.1, fov: 4 },
   tres_quartos: { up: 0.4, fov: 5 },
@@ -79,10 +75,7 @@ export function cameraViewFor(id: CameraViewId, desk: DeskModelId, shelf = false
   return shelf ? withShelf(view) : view;
 }
 
-/**
- * Planos de corte da câmera, em metros. O de trás fica além de tudo o que as
- * vistas alcançam, inclusive a continuação do quarto (`SURROUND_PATCHES`).
- */
+/** Planos de corte, em metros; o de trás alcança a continuação do quarto (`SURROUND_PATCHES`). */
 export const CAMERA_NEAR = 0.1;
 export const CAMERA_FAR = 30;
 
@@ -95,10 +88,7 @@ export function fitVerticalFov(view: CameraView, aspect: number): number {
   return Math.max(view.fov, needed);
 }
 
-/**
- * Quanto o centro da imagem anda (`setViewOffset`), em fração da largura e da
- * altura do canvas: x para a direita, y para baixo.
- */
+/** Quanto o centro da imagem anda (`setViewOffset`), em fração do canvas: x para a direita, y para baixo. */
 interface ViewShift {
   x: number;
   y: number;
@@ -122,10 +112,7 @@ const SUBJECT_CLEARANCE = 0.01;
 /** O plano de corte da frente mais perto que a conta aceita (o depth buffer perde precisão abaixo). */
 export const MIN_NEAR = CAMERA_NEAR / 10;
 
-/**
- * Profundidade (ao longo de `forward`, unitário) do ponto da caixa mais perto da câmera, menos a folga: o corte até
- * ali não corta a caixa.
- */
+/** Profundidade (ao longo de `forward`) do ponto da caixa mais perto da câmera, menos a folga. */
 export function nearBeforeBox(
   position: Vec3,
   forward: Vector3,
@@ -161,10 +148,7 @@ export function poseForView(view: CameraView, aspect: number): CameraPose {
   );
 }
 
-/**
- * A vista centrada no espaço livre do palco, entre o cabeçalho e os painéis: o campo cabe no retângulo livre e a
- * imagem anda até o centro dele, com o resto do quarto por baixo da interface.
- */
+/** A vista centrada no espaço livre do palco: o campo cabe no retângulo livre e a imagem anda até o centro dele. */
 export function poseInStage(
   view: CameraView,
   size: StageSize,
@@ -249,10 +233,7 @@ function lerpVec3(from: Vec3, to: Vec3, progress: number): Vec3 {
   ];
 }
 
-/**
- * Põe a câmera na pose, com o deslocamento da imagem na matriz de projeção: quem projeta pela câmera (os marcadores)
- * já sai no lugar certo.
- */
+/** Põe a câmera na pose, com o deslocamento na projeção: quem projeta pela câmera já sai no lugar certo. */
 export function applyPose(camera: PerspectiveCamera, pose: CameraPose): void {
   camera.position.set(...pose.position);
   camera.lookAt(...pose.target);
@@ -262,8 +243,7 @@ export function applyPose(camera: PerspectiveCamera, pose: CameraPose): void {
   if (shift.x === 0 && shift.y === 0) {
     camera.clearViewOffset();
   } else {
-    // Em fração do canvas: a largura cheia é o próprio formato, que o three
-    // copia para `aspect` (e assim ele não muda).
+    // Em fração do canvas: a largura cheia é o próprio `aspect`, que assim não muda.
     const { aspect } = camera;
     camera.setViewOffset(aspect, 1, -shift.x * aspect, -shift.y, aspect, 1);
   }

@@ -42,10 +42,7 @@ import {
 import { prefersReducedMotion } from "./motion";
 import { useCameraInput, type CameraInputHandlers, type ClientPoint } from "./useCameraInput";
 
-/**
- * Roda antes dos outros `useFrame`: o `LabelProjector` já projeta com a pose nova.
- * Precisa ser negativa ou zero: no R3F, prioridade positiva desliga o render automático.
- */
+/** Antes dos outros `useFrame`; negativa, porque prioridade positiva desliga o render automático do R3F. */
 const CAMERA_FRAME_PRIORITY = -1;
 
 /** Amortecimento curto da câmera atrás da mão (constante de tempo, ms); nenhum com menos movimento. */
@@ -58,10 +55,7 @@ interface Transition {
   startedAt: number | null;
 }
 
-/**
- * O que a câmera guarda fora do canvas, que se refaz quando a qualidade liga ou desliga os efeitos: a órbita da
- * pessoa na vista de agora e a última vista de fora, para onde sair do "Por dentro" volta.
- */
+/** O que a câmera guarda fora do canvas (refeito com a qualidade): a órbita de agora e a última vista de fora. */
 export class CameraMemory {
   private key: string | null = null;
   private interior = false;
@@ -108,11 +102,7 @@ interface FreeCameraProps {
   onMove?: () => void;
 }
 
-/**
- * A câmera da cena: desliza até a vista pedida e recentra quando um painel abre ou fecha; a pessoa gira em volta do
- * pivô e aproxima para onde aponta, dentro dos limites (`free-camera.ts`). Com menos movimento pedido, corta direto
- * e sem amortecimento. A pose vai em `data-camera` no canvas.
- */
+/** A câmera da cena (`free-camera.ts`): vai à vista pedida e segue a pessoa; a pose vai em `data-camera`. */
 export function FreeCamera({ view, viewKey, interior = false, limits, frame = FULL_STAGE, memory, onMove }: FreeCameraProps) {
   const cameraRef = useRef<PerspectiveCameraImpl>(null);
   const get = useThree((state) => state.get);
@@ -175,10 +165,7 @@ export function FreeCamera({ view, viewKey, interior = false, limits, frame = FU
       }
     }
 
-    /**
-     * O ponto da cena sob `at` (ou sob o pivô), pela câmera da tela. Enquanto o cursor não anda e a câmera não gira,
-     * o mesmo ponto vale: o zoom o mantém parado.
-     */
+    /** O ponto sob `at` (ou o pivô); parado o cursor e a câmera, vale o mesmo, para o zoom o manter parado. */
     function focusPoint(at: ClientPoint | null, orbit: FreeOrbit): Vec3 | null {
       if (focus && focus.epoch === epoch.current && sameSpot(focus.at, at)) return focus.point;
       const point = pickScenePoint(get(), at, orbit.pivot);
@@ -251,8 +238,7 @@ export function FreeCamera({ view, viewKey, interior = false, limits, frame = FU
         transition.current = null;
       }
     }
-    // Uma pose no meio do caminho (troca de vista, amortecimento): o plano de corte não passa da
-    // parede; se mesmo assim ela mostraria o lado de fora, a câmera vai direto ao fim.
+    // Pose de passagem: o corte não passa da parede; se mostraria o lado de fora, a câmera vai direto ao fim.
     if (pose !== target) {
       const inRoom = poseInRoom(pose, size);
       if (inRoom) {
@@ -270,8 +256,7 @@ export function FreeCamera({ view, viewKey, interior = false, limits, frame = FU
 
   useFrame(({ size }) => showPose(size), CAMERA_FRAME_PRIORITY);
 
-  // Sem troca animada, a pose nova já vale quando a interface muda, antes do próximo quadro:
-  // um clique logo depois (o cartão acabou de fechar) escolhe a peça pela câmera da tela.
+  // Sem animação, a pose vale já quando a interface muda: um clique logo depois escolhe pela câmera da tela.
   const showNow = useEffectEvent(() => {
     if (!transition.current) showPose(get().size);
   });

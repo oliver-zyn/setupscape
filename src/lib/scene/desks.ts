@@ -45,7 +45,7 @@ export interface DeskLayout {
   sockets: Readonly<Record<DeskSocket, Vec3>>;
   /** Gabinete no chão sob a direita (o lugar do `pc_case_mid`); com dois gaveteiros, ao lado da mesa. */
   pcFloor: Vec3;
-  /** Face interna das pernas da direita (x): o gabinete no chão não passa dela (com dois gaveteiros, a do gaveteiro). */
+  /** Face interna das pernas da direita (x), que o gabinete no chão não passa; com dois gaveteiros, a do gaveteiro. */
   rightLegInnerX: number;
   /** Extra da mesa que não cabe ao lado dos monitores, relativo à origem. */
   extraFront: Vec3;

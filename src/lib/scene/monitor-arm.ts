@@ -2,11 +2,7 @@ import { armNodes, MONITOR_ARM } from "@/lib/models/monitor-arm-models";
 import type { JointPose } from "@/lib/models/instance";
 import type { Vec3 } from "./anchors";
 
-/**
- * Pose do braço articulado (docs/MODELOS_3D.md, "Braço de monitor"): da face da placa VESA de cada braço saem a
- * altura dos colares e os giros das juntas, com o cotovelo para fora. Tudo relativo à origem do braço (eixo do
- * poste, no topo do tampo).
- */
+/** Pose do braço (docs/MODELOS_3D.md, "Braço de monitor"), relativa à origem dele: eixo do poste, no topo do tampo. */
 
 
 export interface ArmTarget {
@@ -48,10 +44,7 @@ export interface ArmSegment {
 /** Diferença que não conta (arredondamento de ponto flutuante). */
 const EPSILON = 1e-9;
 
-/**
- * A pose dos braços para cada alvo (um no simples, dois no duplo), com cada cotovelo atrás da traseira dos monitores;
- * `null` se algum alvo está fora do alcance ou o cotovelo bateria.
- */
+/** A pose de cada braço, com o cotovelo atrás das traseiras; `null` se um alvo está fora do alcance ou bate. */
 export function solveArms(targets: readonly ArmTarget[], backs: readonly MonitorBack[]): ArmSegment[] | null {
   const collars = collarsFor(targets.map((target) => target.vesa[1]));
   if (!collars) return null;
@@ -71,10 +64,7 @@ interface CollarChoice {
   collar: number;
 }
 
-/**
- * Colar de cada braço na altura que deixa o segmento de cima nivelado. No duplo, o braço 1 (colar de baixo) segura a
- * placa mais baixa, e os colares se afastam até `collarGap`; a arfagem compensa.
- */
+/** Colar de cada braço na altura que nivela o segmento de cima; no duplo, afastados até `collarGap`. */
 function collarsFor(heights: readonly number[]): CollarChoice[] | null {
   const { elbowRise, collarMin, collarMax, collarGap } = MONITOR_ARM;
   const [first, second] = heights;
@@ -98,10 +88,7 @@ function collarsFor(heights: readonly number[]): CollarChoice[] | null {
   ];
 }
 
-/**
- * Os dois segmentos no plano do tampo, pela lei dos cossenos, com o punho `headReach` atrás da placa. Fica a solução
- * com o cotovelo para fora, mais para o lado de `side`; `null` se ela bate.
- */
+/** Os dois segmentos no plano do tampo, pela lei dos cossenos, com o cotovelo para fora; `null` se bate. */
 function solvePlanar(
   { vesa, yaw, side }: ArmTarget,
   collar: number,
@@ -147,10 +134,7 @@ function elbowFits(x: number, z: number, backs: readonly MonitorBack[]): boolean
   return z >= -MONITOR_ARM.elbowBehindPole - EPSILON && behindBacks(backs, x, z);
 }
 
-/**
- * O cotovelo fica a pelo menos `elbowRadius` atrás do plano da traseira de cada monitor que a coluna cruza em x (fora
- * de todos, do mais perto), na perpendicular ao plano, que é inclinado no segundo monitor girado.
- */
+/** O cotovelo fica `elbowRadius` atrás do plano da traseira de cada monitor que a coluna cruza em x. */
 function behindBacks(backs: readonly MonitorBack[], x: number, z: number): boolean {
   const { elbowRadius } = MONITOR_ARM;
   const behind = backs.filter(({ left, right }) => left[0] < x + elbowRadius && right[0] > x - elbowRadius);
@@ -165,11 +149,7 @@ function behindBacks(backs: readonly MonitorBack[], x: number, z: number): boole
   });
 }
 
-/**
- * As juntas no three.js, pelos nomes dos nós do GLB: o colar sobe e gira no
- * poste, o segmento de cima gira e arfa (ordem YXZ) e a cabeça desfaz a
- * arfagem e vira a placa para onde o monitor olha (ordem XYZ).
- */
+/** As juntas no three.js pelos nomes dos nós do GLB (colar, segmento de cima em YXZ e cabeça em XYZ). */
 export function armJointPoses(segments: readonly ArmSegment[]): JointPose[] {
   return segments.flatMap(({ index, collar, lowerYaw, upperYaw, pitch, yaw }) => {
     const nodes = armNodes(index);

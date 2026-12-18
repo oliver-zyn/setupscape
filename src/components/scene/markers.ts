@@ -141,10 +141,7 @@ function distance(a: Vec3, b: Vec3): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
 
-/**
- * Cadeira com modelo, em frações das medidas dela: a caixa 10% para trás da origem (o pistão), assento e braços até
- * 55% da altura e, acima, só o encosto. Duas caixas: a de cima não cobre o vão sobre o assento.
- */
+/** Cadeira com modelo, em frações das medidas: a caixa atrás da origem, assento até 55% e, acima, só o encosto. */
 const CHAIR_SHAPE = { backOffset: 0.1, seatTop: 0.55, backrestDepth: 0.3 } as const;
 
 /** Caixas que envolvem a peça na cena, já escaladas e giradas em Y; a cadeira com modelo vira duas (`CHAIR_SHAPE`). */
@@ -198,10 +195,7 @@ function isGroupFilled(group: SlotGroup, drawnSlots: ReadonlySet<SlotId>, extras
   return group.slots.some((slot) => drawnSlots.has(slot));
 }
 
-/**
- * Nomes das peças do grupo na cena, em português ("Teclado 65% preto"): "2× ..." em dois monitores iguais, e o que
- * não coube na mesa fica de fora.
- */
+/** Nomes das peças do grupo na cena ("Teclado 65% preto"), com "2×" nos monitores iguais e sem o que não coube. */
 export function groupPieceNames(groupId: SlotGroupId, scene: Scene): string[] {
   const group = SLOT_GROUPS.find((candidate) => candidate.id === groupId);
   const slots: readonly SlotId[] = group?.slots ?? [];
@@ -228,10 +222,7 @@ function monitorNames(scene: Scene): string[] {
   });
 }
 
-/**
- * Nome acessível completo do marcador, mesmo com a etiqueta recolhida ("Cadeira: Cadeira gamer vermelha",
- * "Adicionar monitor"); sempre começa pelo texto visível.
- */
+/** Nome acessível completo do marcador, mesmo com a etiqueta recolhida; começa pelo texto visível. */
 export function markerAccessibleName(
   marker: Pick<SlotMarkerModel, "label" | "groupLabel" | "filled">,
   pieceNames: readonly string[],
@@ -286,10 +277,7 @@ export interface MarkerShowing {
   focused: SlotGroupId | null;
 }
 
-/**
- * Os marcadores à mostra: todos com a cena vazia; com peças, o do grupo sob o ponteiro e o que está sob o ponteiro
- * ou com foco (o rótulo não some no caminho da peça até ele).
- */
+/** Os marcadores à mostra: todos na cena vazia; senão, o do grupo e o que está sob o ponteiro ou com foco. */
 export function shownMarkers<Marker extends Pick<SlotMarkerModel, "groupId">>(
   markers: readonly Marker[],
   showing: MarkerShowing,

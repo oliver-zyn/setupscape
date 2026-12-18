@@ -186,10 +186,7 @@ interface Candidate {
   side: MarkerSide;
 }
 
-/**
- * Lugares a tentar, do preferido ao último recurso: com peça, acima da silhueta, depois mais acima, ao lado e
- * embaixo, sempre fora dela; sem peça, em volta do ponto preferido, fora do disco.
- */
+/** Lugares a tentar, do preferido ao último recurso, sempre fora da silhueta da peça (ou do disco, sem peça). */
 export function candidateSpots(projection: MarkerProjection, size: BoxSize): Candidate[] {
   const step = size.height + MARKER_GAP;
   const slide = size.width / 2 + MARKER_GAP;
@@ -227,10 +224,7 @@ export function candidateSpots(projection: MarkerProjection, size: BoxSize): Can
   ];
 }
 
-/**
- * Põe os marcadores no quadro, um por vez pela prioridade. A silhueta da própria peça é regra dura; outros
- * marcadores, os controles (`blocked`), a borda e as outras peças pesam na escolha do lugar que menos cobre.
- */
+/** Põe os marcadores pela prioridade: a silhueta da peça é regra dura; o resto pesa na escolha do lugar. */
 export function placeMarkers(
   requests: readonly MarkerRequest[],
   viewport: BoxSize,
@@ -292,8 +286,7 @@ function scoreOf(
     return Number.POSITIVE_INFINITY;
   }
   const hit = hitRect(rect, request.hit);
-  // O canvas corta o que passa da borda: o marcador visível não pode; a área
-  // de toque, de preferência também, mas antes isso que dividi-la com outro.
+  // O marcador visível não pode passar da borda do canvas; a área de toque, de preferência também.
   let score = OUTSIDE_PENALTY * areaOutside(rect, viewport) + EDGE_PENALTY * areaOutside(hit, viewport);
   for (const other of avoid) {
     score += HARD_PENALTY * overlapArea(inflate(hit, MARKER_GAP / 2), other);
@@ -307,10 +300,7 @@ function scoreOf(
 /** Anel de foco em volta da etiqueta (SlotLabels.module.css), em px. */
 export const FOCUS_RING = 6;
 
-/**
- * Quanto a etiqueta aberta (hover, foco) anda para caber no canvas com o anel de foco, sem ficar sob a interface
- * (`insets`); longe da borda, não anda.
- */
+/** Quanto a etiqueta aberta anda para caber no canvas com o anel de foco, fora da interface (`insets`). */
 export function openShift(
   spot: MarkerSpot,
   openSize: BoxSize,

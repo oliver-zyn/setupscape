@@ -320,7 +320,7 @@ function applyBarLight(light: SpotLight, setting: LightSetting, bar: LightBarLig
   light.intensity = setting.intensity * share;
 }
 
-/** O spot como preenchimento do vidro para o centro do gabinete: força pela irradiância e pela distância ao quadrado. */
+/** O spot como preenchimento, do vidro ao centro do gabinete: força pela irradiância e pela distância ao quadrado. */
 function applyInteriorFill(light: SpotLight, setting: LightSetting, aim: InteriorFillAim, share: number) {
   aimSpot(light, aim.source, aim.target);
   const [sx, sy, sz] = aim.source;

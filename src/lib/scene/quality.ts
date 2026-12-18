@@ -1,7 +1,4 @@
-/**
- * Nível de qualidade da cena 3D. É preferência de quem olha (fica no
- * navegador), fora do JSON da cena; o automático escolhe pelo aparelho.
- */
+/** Nível de qualidade da cena: preferência de quem olha (no navegador); o automático escolhe pelo aparelho. */
 export type QualityLevel = "high" | "medium" | "low";
 
 export type QualityPreference = "auto" | QualityLevel;
@@ -58,10 +55,7 @@ export interface QualitySettings {
   stars: boolean;
   /** Largura, em pixels, da textura do papel de parede numa tela 16:9 (`wallpaperTextureSize`). */
   wallpaperResolution: number;
-  /**
-   * De longe, o interior do PC pelo vidro com as peças de verdade (baixadas sob demanda); sem ele, o simplificado
-   * do gabinete. "Ver por dentro" mostra as peças em qualquer nível.
-   */
+  /** O interior pelo vidro com as peças de verdade; sem ele, o simplificado ("Ver por dentro" mostra sempre). */
   interiorDetail: boolean;
 }
 
@@ -113,10 +107,7 @@ export interface DeviceProfile {
   screen: { width: number; height: number; pixelRatio: number };
   /** O navegador deu um contexto WebGL. */
   webgl: boolean;
-  /**
-   * O contexto só sai sem `failIfMajorPerformanceCaveat`: o navegador avisa
-   * que desenha em software ou numa GPU bloqueada.
-   */
+  /** O contexto só sai sem `failIfMajorPerformanceCaveat`: software ou GPU bloqueada. */
   performanceCaveat: boolean;
   /** Nome do renderer (`WEBGL_debug_renderer_info`); vazio se o navegador esconde. */
   renderer: string;
@@ -132,10 +123,7 @@ export function isSoftwareRenderer(renderer: string): boolean {
 /** Pixels físicos acima de uma tela 4K pedem o médio. */
 const MAX_HIGH_QUALITY_PIXELS = 3840 * 2160;
 
-/**
- * Escolhe o nível pelo aparelho. O que o navegador não informa não pesa, e `prefers-reduced-motion` não entra:
- * menos movimento não é menos GPU.
- */
+/** Escolhe o nível pelo aparelho; `prefers-reduced-motion` não entra (menos movimento não é menos GPU). */
 export function chooseQualityLevel(profile: DeviceProfile): QualityLevel {
   const { cores, memoryGb } = profile;
   if (
@@ -160,10 +148,7 @@ export function chooseQualityLevel(profile: DeviceProfile): QualityLevel {
   return "high";
 }
 
-/**
- * O nível que vale: o escolhido ou, no automático, o do aparelho. Depois de
- * uma falha dos efeitos, o baixo, até a pessoa escolher de novo.
- */
+/** O nível que vale: o escolhido ou o do aparelho; depois de uma falha dos efeitos, o baixo. */
 export function resolveQualityLevel(
   preference: QualityPreference,
   deviceLevel: QualityLevel,
