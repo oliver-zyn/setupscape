@@ -9,12 +9,8 @@ import type { GlowDecal } from "./led-strips";
 import { HEX_PANEL_FOLLOWS_ROOM, type Scene } from "./schema";
 
 /**
- * Prateleira flutuante na parede de fundo e painel hexagonal de LED sob ela
- * (`prateleira` da cena), por funções puras: onde cada um cabe na parede
- * (`placeWallShelf`), os encaixes da prateleira (`wallShelfSockets`) e o que
- * desenhar (`assembleWallShelf`). As medidas seguem docs/MODELOS_3D.md
- * ("Prateleira flutuante" e "Painel hexagonal de LED"). Nenhuma luz nova: o
- * painel acende pelo `emissive_hex`, o bloom e o halo na parede.
+ * Prateleira na parede de fundo e o painel hexagonal sob ela, com as medidas de docs/MODELOS_3D.md ("Prateleira
+ * flutuante" e "Painel hexagonal de LED"). O painel acende pelo `emissive_hex`, o bloom e o halo, sem luz nova.
  */
 
 /** O `wall_shelf` sem escala: largura (x), espessura (y) e fundo (z). */
@@ -23,11 +19,7 @@ export const WALL_SHELF_SIZE = { width: 0.8, thickness: 0.025, depth: 0.2 } as c
 const WALL_SHELF_WIDTH = { min: 0.6, max: 0.8 } as const;
 /** Altura da face de baixo da prateleira (docs/MODELOS_3D.md): acima de um 27" com pé (topo a 1,216 m). */
 export const SHELF_BOTTOM = { min: 1.45, max: 1.6 } as const;
-/**
- * Até onde a prateleira sobe por causa do painel: sem lado livre, ele vai
- * inteiro para cima dos monitores e do braço, e ela sobe junto. Sem o
- * painel, ela fica em `SHELF_BOTTOM`.
- */
+/** Até onde a prateleira sobe para o painel, sem lado livre, passar por cima dos monitores e do braço. */
 export const SHELF_BOTTOM_WITH_PANEL = 1.85;
 /** Folga entre o topo dos monitores, do braço e das peças junto da parede e a face de baixo da prateleira. */
 export const SHELF_CLEARANCE = 0.05;
@@ -52,11 +44,7 @@ const HANGING_DROP = 0.36;
 export const HEX_PANEL_SIZE = { width: 0.508, height: 0.328, depth: 0.012 } as const;
 /** Do topo do painel à face de baixo da prateleira: o de sempre e o mínimo de docs/MODELOS_3D.md. */
 export const HEX_PANEL_GAP = { usual: 0.05, min: 0.03 } as const;
-/**
- * Folga do painel até um monitor, o braço, um pôster ou uma peça junto da
- * parede: de lado, em cima, e entre o topo deles e o painel quando ele passa
- * por cima (`over`).
- */
+/** Folga do painel até o que está junto da parede: de lado, em cima e por cima (`over`). */
 export const HEX_PANEL_CLEARANCE = { side: 0.03, above: 0.02, over: 0.05 } as const;
 /** O centro do painel fica à esquerda do centro da prateleira, como na prévia de contexto. */
 const HEX_PANEL_OFFSET_X = -0.12;
@@ -90,7 +78,6 @@ export type WallShelfSocket = keyof typeof WALL_SHELF_SOCKETS;
 /** Largura útil de cada `socket_item_*` na escala 1 (um quarto da tábua). */
 const SHELF_ITEM_WIDTH = 0.2;
 
-/** A prateleira na parede. */
 export interface ShelfPlacement {
   /** Origem do `wall_shelf`: no plano da parede, no centro da borda de trás, na face de baixo. */
   position: Vec3;
@@ -98,59 +85,37 @@ export interface ShelfPlacement {
   width: number;
 }
 
-/** O painel hexagonal na parede. */
 export interface PanelPlacement {
   /** Origem do `hex_panel`: no plano da parede, no centro do conjunto. */
   position: Vec3;
 }
 
 /**
- * Por que a prateleira não cabe: `poster`, um pôster deixa menos de 0,6 m de
- * parede sobre o tampo; `altura`, os monitores (ou o braço, ou uma peça
- * junto da parede) sobem demais e a face de baixo passaria de 1,60 m.
+ * Por que a prateleira não cabe: `poster`, sobra menos de 0,6 m de parede sobre o tampo; `altura`, a face de baixo
+ * passaria de 1,60 m.
  */
 export type WallShelfBlocker = "poster" | "altura";
 
-/**
- * Por que o painel não cabe: `prateleira`, ela mesma não cabe; `espaco`, sob
- * a prateleira não sobra parede fora dos monitores, do braço e do pôster.
- */
+/** Por que o painel não cabe: `prateleira`, ela não cabe; `espaco`, não sobra parede livre sob ela. */
 type HexPanelBlocker = "prateleira" | "espaco";
 
 export interface WallShelfLayout {
   shelf: ShelfPlacement | null;
-  /** `null` quando a prateleira cabe. */
   shelfBlocker: WallShelfBlocker | null;
   /** `null` sem o painel pedido ou quando ele não cabe. */
   panel: PanelPlacement | null;
-  /** `null` quando o painel cabe ou não foi pedido. */
   panelBlocker: HexPanelBlocker | null;
 }
 
-/** Trecho de x livre na parede. */
 interface Span {
   minX: number;
   maxX: number;
 }
 
 /**
- * Onde a prateleira (e, com `panel`, o painel sob ela) fica na parede de
- * fundo, a partir das peças já montadas:
- *
- * - em x, no meio do maior trecho de parede sobre o tampo principal (na L,
- *   sem o braço) livre de pôster, com 0,8 m (ou até 0,6 m, se o pôster deixa
- *   menos), longe da parede da esquerda;
- * - em y, a face de baixo a 1,45 m, ou mais alta até 1,60 m para ficar
- *   `SHELF_CLEARANCE` acima do topo dos monitores e do braço (sempre) e das
- *   peças junto da parede sob ela;
- * - o painel, `HEX_PANEL_GAP.usual` abaixo dela, à esquerda do centro, ou
- *   deslocado para o lado livre, sem ficar atrás de um monitor, do braço, de
- *   um pôster ou de uma peça junto da parede, e com parte dele sob a
- *   prateleira; se não houver lado livre, a prateleira sobe (até 1,60 m e,
- *   se preciso, até 1,85 m, `SHELF_BOTTOM_WITH_PANEL`) para o painel ficar
- *   inteiro acima do topo do que está embaixo, com 5 cm de folga.
- *
- * O que não cabe fica `null`, com o motivo.
+ * Onde a prateleira (e, com `panel`, o painel sob ela) fica na parede de fundo: em x, no meio do maior trecho sobre
+ * o tampo principal livre de pôster; em y, `SHELF_CLEARANCE` acima do que está embaixo, entre `SHELF_BOTTOM.min` e
+ * `.max`. O que não cabe fica `null`, com o motivo.
  */
 export function placeWallShelf(
   desk: DeskModelId,
@@ -212,11 +177,7 @@ function refused(shelfBlocker: WallShelfBlocker): WallShelfLayout {
   return { shelf: null, shelfBlocker, panel: null, panelBlocker: "prateleira" };
 }
 
-/**
- * O trecho da parede sobre o tampo principal, sem os pôsteres (com folga)
- * que cruzam a faixa da prateleira e dos objetos sobre ela: o maior deles,
- * com a prateleira no meio; `null` se nenhum tem 0,6 m.
- */
+/** O maior trecho da parede sobre o tampo principal sem pôsteres na faixa da prateleira; `null` se nenhum tem 0,6 m. */
 function shelfSpan(desk: DeskModelId, onWall: readonly SubjectBox[]): Span | null {
   const top = mainTopRect(DESK_LAYOUTS[desk]);
   const band = {
@@ -255,12 +216,8 @@ function crossesX(box: SubjectBox, span: Span): boolean {
 }
 
 /**
- * O painel sob a prateleira na altura `bottom`; se não há lado livre, a
- * prateleira sobe até o painel ficar inteiro acima das peças que não estão
- * na parede (com `HEX_PANEL_CLEARANCE.over`) e que ele cruza em x, sem
- * passar de `SHELF_BOTTOM_WITH_PANEL`. A subida é a menor possível: até
- * 1,60 m quando dá, além disso só quando precisa. O pôster continua
- * bloqueando de lado.
+ * O painel sob a prateleira na altura `bottom`; sem lado livre, a prateleira sobe o mínimo (até
+ * `SHELF_BOTTOM_WITH_PANEL`) para ele passar por cima. O pôster continua bloqueando de lado.
  */
 function placePanel(
   span: Span,
@@ -295,11 +252,7 @@ function panelReach(span: Span): Span {
   };
 }
 
-/**
- * O painel com o topo `gap` abaixo da prateleira: no lugar preferido ou
- * encostado (com folga) ao lado de algo que o cruza na altura, o mais perto
- * do preferido; `null` se todo lugar cruza alguma coisa.
- */
+/** O painel com o topo `gap` abaixo da prateleira, no lugar preferido ou o mais perto dele; `null` sem lugar. */
 function panelAt(span: Span, shelfBottom: number, gap: number, obstacles: readonly SubjectBox[]): PanelPlacement | null {
   const half = HEX_PANEL_SIZE.width / 2;
   const top = shelfBottom - gap;
@@ -324,11 +277,7 @@ function panelAt(span: Span, shelfBottom: number, gap: number, obstacles: readon
     : { position: [toNanometer(best), toNanometer(top - HEX_PANEL_SIZE.height / 2), ROOM.backWallZ] };
 }
 
-/**
- * Os encaixes da prateleira no mundo: a posição de cada `socket_*` com a
- * escala x da tábua (y e z não escalam). Para os objetos e plantas sobre a
- * prateleira e a fita na borda.
- */
+/** Encaixes da prateleira no mundo, com a escala x da tábua (y e z não escalam). */
 export function wallShelfSockets({ position: [x, y, z], width }: ShelfPlacement): Readonly<Record<WallShelfSocket, Vec3>> {
   const scale = width / WALL_SHELF_SIZE.width;
   const sockets = {} as Record<WallShelfSocket, Vec3>;
@@ -354,7 +303,6 @@ export function hexPanelColor(scene: Scene): string | null {
   return own !== undefined && own !== HEX_PANEL_FOLLOWS_ROOM ? own : (scene.ambiente?.cor ?? DEFAULT_ROOM_LIGHT_COLOR);
 }
 
-/** O que a cena desenha da prateleira: ela, o painel e a fita na borda. */
 export interface WallShelfShown {
   shelf: boolean;
   panel: boolean;
@@ -390,11 +338,7 @@ export interface WallShelfAssembly {
   glow: readonly GlowDecal[];
 }
 
-/**
- * A prateleira e o painel da cena, a partir das peças já montadas: só o que
- * a cena pede e cabe na parede. Com uma planta pendente nela (`hanging`), a
- * prateleira sobe para os ramos.
- */
+/** A prateleira e o painel que a cena pede e cabem na parede; com uma planta pendente (`hanging`), ela sobe. */
 export function assembleWallShelf(
   scene: Scene,
   desk: DeskModelId,
@@ -437,10 +381,8 @@ function hexHalo({ position: [x, y] }: PanelPlacement): GlowDecal {
 }
 
 /**
- * Os dois modelos crescem da parede para a frente (+Z): a caixa genérica, que
- * nasce centrada na origem em z, vem para a frente da parede. A da prateleira
- * fica em pé sobre a origem (`base`, a face de baixo); a do painel, centrada
- * nela em y (`center`).
+ * Os dois modelos crescem da parede para a frente (+Z): a caixa genérica, centrada em z, vem para a frente da
+ * parede, de pé sobre a origem (`base`, a prateleira) ou centrada nela em y (`center`, o painel).
  */
 function againstWall(body: ItemBody, origin: "base" | "center"): ItemBody {
   return body.kind === "box" ? wallBox(body, origin) : { ...body, fallback: wallBox(body.fallback, origin) };

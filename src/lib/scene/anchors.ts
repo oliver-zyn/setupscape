@@ -16,7 +16,6 @@ import { SLOT_GROUPS, type SlotId } from "./slots";
 /** Ponto no sistema do site: Y para cima, frente para +Z, em metros. */
 export type Vec3 = readonly [x: number, y: number, z: number];
 
-/** Onde o item se apoia: orienta o marcador e o encaixe do item. */
 export type AnchorSurface = "desk" | "floor" | "wall";
 
 export interface SlotAnchor {
@@ -49,19 +48,13 @@ export const ROOM = {
   wallHeight: 2.8,
 } as const;
 
-/** Pôster com a borda de baixo a 1,30 m, no plano da parede de fundo, em todas as mesas. */
 const WALL_EXTRA: SlotAnchor = { position: [-0.5, 1.3, ROOM.backWallZ], rotationY: 0, surface: "wall" };
 
-/** Onde fica cada peça numa mesa do contrato, no sistema do site. */
 export interface DeskAnchors {
   /** Tampo principal: o que fica sobre a mesa não passa da borda dele. */
   top: TopRect;
-  /** Altura do tampo. */
   topY: number;
-  /**
-   * `socket_monitor`: um monitor, ou o principal de dois (o segundo fica do
-   * lado escolhido dele, à direita sem escolha, girado para a cadeira).
-   */
+  /** `socket_monitor`: o monitor sozinho ou o principal de dois. */
   monitor: SlotAnchor;
   /** `socket_keyboard`. */
   keyboard: SlotAnchor;
@@ -72,9 +65,8 @@ export interface DeskAnchors {
   /** `socket_pc`, quando o gabinete cabe no tampo, à direita do(s) monitor(es) e do mouse. */
   pc: SlotAnchor;
   /**
-   * Gabinete que não cabe na mesa: no chão, embaixo do lado direito, no
-   * espaço livre do contrato (o lugar do `pc_case_mid`; o mais largo anda
-   * para a esquerda). A GPU vai junto, no mesmo encaixe do gabinete.
+   * Gabinete que não cabe na mesa: no chão, embaixo do lado direito (o mais largo que o `pc_case_mid` anda
+   * para a esquerda). A GPU vai junto, no mesmo encaixe.
    */
   pcFloor: SlotAnchor;
   /** Face interna das pernas da direita (x): o gabinete no chão não passa dela. */
@@ -87,17 +79,12 @@ export interface DeskAnchors {
   pcBesideX: number | null;
   /** `socket_chair`, de frente para a mesa. */
   cadeira: SlotAnchor;
-  /**
-   * O 1º encaixe dos extras de cada superfície (`assembly-extras.ts`): o
-   * `socket_extra`, o chão à direita da mesa (a planta: à esquerda, a
-   * cadeira a esconderia na vista 3/4) e a parede de fundo (o pôster).
-   */
+  /** O 1º encaixe de cada superfície: o `socket_extra`, o chão à direita da mesa e a parede de fundo. */
   extras: Readonly<Record<AnchorSurface, SlotAnchor>>;
   /** Extra da mesa que não cabe à esquerda do(s) monitor(es). */
   extraFront: SlotAnchor;
 }
 
-/** Encaixe sobre o tampo, sem giro. */
 function onTop(position: Vec3): SlotAnchor {
   return { position, rotationY: 0, surface: "desk" };
 }
@@ -136,11 +123,7 @@ export interface MarkerPlacement {
 
 type SlotGroup = (typeof SLOT_GROUPS)[number];
 
-/**
- * Onde fica o marcador de um grupo: na média dos encaixes dos seus slots
- * (teclado e mouse ficam entre os dois). Os encaixes vêm da cena montada,
- * com o lugar onde cada peça está ou entraria.
- */
+/** Marcador de um grupo: a média dos encaixes dos slots dele, na cena montada. */
 export function getSlotGroupMarker(
   group: SlotGroup,
   slotAnchors: Readonly<Record<SlotId, SlotAnchor>>,

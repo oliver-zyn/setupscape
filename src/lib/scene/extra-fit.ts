@@ -22,11 +22,7 @@ export interface ExtraPlaceOption {
   blocker: ExtraBlocker | null;
 }
 
-/**
- * Campos que só mudam a aparência: as cores (de peça, PC, mesa, parede,
- * prateleira, fitas e painel), o RGB do PC, o papel de parede dos monitores
- * e a luz do quarto. Nenhum deles muda onde um extra cabe.
- */
+/** Campos que só mudam a aparência: nenhum deles muda onde um extra cabe. */
 const LOOK_ONLY_FIELDS: ReadonlySet<string> = new Set([
   "cor",
   "cor_parede",
@@ -37,20 +33,16 @@ const LOOK_ONLY_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * A forma da cena: tudo o que pode mudar onde um extra cabe (peças,
- * superfícies, orientação, suporte, posição do PC, gaveteiro, prateleira,
- * painel e fitas), sem o que só muda a aparência. Cenas com a mesma chave dão
- * as mesmas opções de lugar e os mesmos `outcomes` dos extras.
+ * A forma da cena: tudo o que pode mudar onde um extra cabe, sem os campos de aparência. Cenas com a mesma chave
+ * dão as mesmas opções de lugar e os mesmos `outcomes` dos extras.
  */
 export function fitKey(scene: Scene): string {
   return JSON.stringify(scene, (key, value: unknown) => (LOOK_ONLY_FIELDS.has(key) ? undefined : value));
 }
 
 /**
- * Devolve sempre a mesma cena (o mesmo objeto) enquanto a forma dela
- * (`fitKey`) não muda, para memorizar o encaixe dos extras sem refazer as
- * montagens quando só uma cor muda. As cores dela podem estar velhas: serve
- * para o encaixe, não para desenhar.
+ * A mesma cena (o mesmo objeto) enquanto a `fitKey` não muda, para memorizar o encaixe dos extras quando só uma cor
+ * muda. As cores dela podem estar velhas: serve para o encaixe, não para desenhar.
  */
 export function sameFitScene(): (scene: Scene) => Scene {
   let last: { scene: Scene; key: string; fit: Scene } | null = null;
@@ -68,11 +60,9 @@ export function hasPlaceChoice(extra: ExtraChoice): boolean {
 }
 
 /**
- * As superfícies que o extra aceita (a regra do tipo e da variante), na
- * ordem de `permitidas`, e se ele cabe em cada uma, como a montagem
- * decidiria. `extra` é um extra novo (o tipo e a variante: vai para o fim da
- * lista) ou a posição de um que já está na cena (muda de lugar sem sair da
- * posição dele). Passar de 12 extras bloqueia todas as do novo (`limite`).
+ * As superfícies que o extra aceita, na ordem de `permitidas`, e se ele cabe em cada uma, como a montagem decidiria.
+ * `extra` é um extra novo (vai para o fim da lista) ou a posição de um que já está na cena. Passar de 12 extras
+ * bloqueia todas as do novo (`limite`).
  */
 export function extraPlaceOptions(
   scene: Scene,

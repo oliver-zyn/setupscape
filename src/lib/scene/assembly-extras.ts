@@ -56,9 +56,8 @@ import {
 
 /** Folga entre o 1º extra da mesa e a borda esquerda do(s) monitor(es). */
 export const DESK_EXTRA_GAP = EXTRA_GAP;
-/** O monitor 1 (`assembly-monitors.ts`): a webcam e a barra de luz vão no topo dele. */
+/** A chave do monitor principal: a webcam e a barra de luz vão no topo dele. */
 export const MAIN_MONITOR_KEY = "monitor-0";
-/** A chave do segundo monitor desenhado. */
 export const SECOND_MONITOR_KEY = "monitor-1";
 /** Folga até a parede da esquerda (a da janela), para a planta e os pôsteres. */
 const SIDE_WALL_GAP = 0.05;
@@ -67,10 +66,8 @@ const ON_BACK_WALL = 0.01;
 /** Diferença que não conta como encostar ou sair do lugar (arredondamento de ponto flutuante). */
 const EPSILON = 1e-9;
 /**
- * Folga do 1º extra do chão para o que está no chão no lugar dele (o
- * gabinete ao lado da `desk_160_drawers`): a mesma que a planta tem do
- * gabinete sob as outras mesas (18 a 25 cm). Mais perto, ela tapa a lateral
- * de vidro no "Por dentro".
+ * Folga do 1º extra do chão para o que está no lugar dele (o gabinete ao lado da `desk_160_drawers`): a mesma
+ * que a planta tem do gabinete nas outras mesas. Mais perto, ela tapa a lateral de vidro no "Por dentro".
  */
 export const FLOOR_NEIGHBOR_GAP = 0.2;
 
@@ -96,17 +93,14 @@ const NOMINAL_WALL = widestDefaultBox("parede") ?? boxSizeOf("poster");
 /** O que o marcador reserva na prateleira: um encaixe. */
 const NOMINAL_SHELF: Vec3 = [0.1, 0.1, 0.1];
 
-/** Um extra da cena: onde a pessoa pôs e o corpo dele. */
 interface ExtraEntry {
   item: ItemOf<"extra">;
-  /** A posição do extra na lista de extras da cena (`extraItems`). */
   index: number;
   /** Estável entre montagens (`extraItemKey`): serve de `key` no React. */
   key: string;
   categoria: ExtraCategoryId;
   superficie: SceneSurface;
   body: ItemBody;
-  /** O lugar próprio dele na superfície (a regra da categoria ou do modelo). */
   mount: ExtraMount;
   /** O headset pendurado no `socket_headset` deste suporte: ele sai da lista e vai junto. */
   carried?: ExtraEntry;
@@ -119,23 +113,18 @@ export interface ExtraOutcome {
   superficie: SceneSurface;
   /** O encaixe (`mesa_esquerda_1`, `socket_item_2`, `chao_1`, `parede_2`…); `null` se não coube. */
   encaixe: string | null;
-  /** Por que não coube; `null` se ficou. */
   blocker: ExtraBlocker | null;
 }
 
 /**
- * A chave do extra montado: pelo `id` dele (`extra-e3`), que não muda quando
- * outro sai; sem id (cenas de antes), pelo tipo e quantos dele vêm antes
- * (`extra-planta-1`).
+ * Chave do extra montado: o `id` (`extra-e3`), que não muda quando outro sai; sem id, o tipo e quantos dele vêm
+ * antes (`extra-planta-1`).
  */
 function extraItemKey(item: ItemOf<"extra">, nth: number): string {
   return item.id !== undefined ? `extra-${item.id}` : `extra-${item.tipo.replaceAll("_", "-")}-${nth + 1}`;
 }
 
-/**
- * Os extras da cena, na ordem da cena; o headset que vai para um suporte
- * (`hangHeadsets`) fica dentro dele.
- */
+/** Os extras da cena, na ordem dela; o headset que vai para um suporte fica dentro dele (`hangHeadsets`). */
 export function extraEntries(scene: Scene, manifest: ModelManifest | null): ExtraEntry[] {
   const seen = new Map<string, number>();
   const entries = extraItems(scene).map((item, index): ExtraEntry => {
@@ -157,10 +146,8 @@ export function extraEntries(scene: Scene, manifest: ModelManifest | null): Extr
 }
 
 /**
- * O 1º headset de cada superfície vai para o `socket_headset` do 1º suporte
- * dela (sem giro próprio), em vez de ocupar um encaixe: o suporte o leva
- * (`carried`, preso no modelo) e ele sai da lista. Só com o modelo do
- * suporte: a caixa genérica não tem o encaixe, e o headset fica no dele.
+ * O 1º headset de cada superfície vai para o `socket_headset` do 1º suporte dela e sai da lista. Só com o modelo
+ * do suporte: a caixa genérica não tem o encaixe.
  */
 function hangHeadsets(entries: readonly ExtraEntry[]): ExtraEntry[] {
   const hung = new Set<ExtraEntry>();
@@ -180,10 +167,6 @@ function hangHeadsets(entries: readonly ExtraEntry[]): ExtraEntry[] {
 
 const keyOf = (entry: ExtraEntry) => entry.key;
 
-/**
- * Anota onde o extra ficou (ou por que não aparece); o headset que ele leva
- * vai junto, no `socket_headset` dele (ou com o mesmo motivo).
- */
 function recordOutcome(
   outcomes: ExtraOutcome[],
   entry: ExtraEntry,
@@ -201,7 +184,6 @@ function recordOutcome(
   }
 }
 
-/** A planta pendente, num encaixe de cima da prateleira (`pendente`). */
 function isHangingPlant(entry: ExtraEntry): boolean {
   return entry.superficie === "prateleira" && entry.mount === "pendente";
 }
@@ -214,13 +196,11 @@ export function asksHangingPlant(entries: readonly ExtraEntry[]): boolean {
   return entries.some(isHangingPlant);
 }
 
-/** Alguma planta pendente aparece na prateleira (`placeLateExtras`). */
 export function showsHangingPlant(entries: readonly ExtraEntry[], late: LateExtras): boolean {
   const shown = new Set(late.outcomes.filter((outcome) => outcome.blocker === null).map((outcome) => outcome.index));
   return entries.some((entry) => isHangingPlant(entry) && shown.has(entry.index));
 }
 
-/** A caixa do extra em volta da origem, com o headset que ele segura. */
 function entryLocalBox(entry: ExtraEntry): { center: Vec3; size: Vec3 } {
   const own = localBoxOf(entry.body);
   if (!entry.carried) return own;
@@ -239,10 +219,6 @@ function entryLocalBox(entry: ExtraEntry): { center: Vec3; size: Vec3 } {
   };
 }
 
-/**
- * Largura, altura e fundo que o extra ocupa no encaixe, em volta da origem:
- * as medidas dele; com um headset pendurado, as do conjunto.
- */
 function packSize(entry: ExtraEntry): Vec3 {
   if (!entry.carried) return sizeOf(entry.body);
   const { center, size } = entryLocalBox(entry);
@@ -263,22 +239,15 @@ export interface LeadExtra {
   side: DeskSide;
 }
 
-/**
- * Onde o 1º extra de cima da mesa procura o lugar de sempre: o lado do tampo
- * (`side`) e onde acaba o espaço desse lado (`edge`): a borda do conjunto de
- * monitores ou, com as caixas de som, a da caixa desse lado; `null` sem
- * monitor.
- */
+/** Onde o 1º extra de cima da mesa procura lugar; `edge` é onde acaba o espaço desse lado (`null` sem monitor). */
 export interface LeadRoom {
   side: DeskSide;
   edge: number | null;
 }
 
 /**
- * O lado oposto ao segundo monitor: à esquerda, como sempre; à direita só com
- * o segundo desenhado à esquerda (`secondLeft`) e o simétrico do lugar de
- * sempre no tampo principal (na `desk_l`, ele fica no braço da mesa, que só
- * existe à esquerda). `span`: as bordas do conjunto; `null` sem monitor.
+ * O lado oposto ao segundo monitor. À direita só com o segundo à esquerda (`secondLeft`) e se o simétrico do
+ * lugar de sempre fica no tampo principal (na `desk_l`, ele fica no braço, que só existe à esquerda).
  */
 export function leadRoom(
   span: { left: number; right: number } | null,
@@ -298,10 +267,8 @@ export function beyondSpeaker({ side, edge }: LeadRoom, pair: { left: number; ri
 }
 
 /**
- * O 1º extra de cima da mesa, no lugar de sempre (`firstDeskAnchor`) do lado
- * do `room`: a montagem o põe antes do gabinete, que não o cobre.
- * `monitors`: os monitores desenhados. `null` sem extra de cima na mesa, ou
- * sem o lugar de sempre livre: ele entra depois, como os outros.
+ * O 1º extra de cima da mesa no lugar de sempre, posto antes do gabinete para ele não o cobrir. `null` sem extra
+ * de cima ou sem o lugar livre: ele entra depois, como os outros.
  */
 export function leadingDeskExtra(
   entries: readonly ExtraEntry[],
@@ -322,11 +289,7 @@ export function leadArea({ item, entry }: LeadExtra): TopRect {
   return { minX: min[0], maxX: max[0], minZ: min[2], maxZ: max[2] };
 }
 
-/**
- * As bordas de fora das caixas de som, se o 1º par da mesa cabe ao lado dos
- * monitores (`monitorSet`) sem cruzar o que já está no tampo (`fixed`: o
- * gabinete como a cena o poria). `null` sem par ou sem lugar para ele.
- */
+/** As bordas de fora das caixas de som, se o 1º par cabe ao lado dos monitores; `null` sem par ou sem lugar. */
 export function speakerPairEdges(
   entries: readonly ExtraEntry[],
   monitorSet: readonly AssembledItem[],
@@ -345,14 +308,8 @@ export function speakerPairEdges(
 }
 
 /**
- * À esquerda, no `socket_extra` se o extra (medidas já escaladas) couber antes
- * da borda do `room`, com `DESK_EXTRA_GAP` de folga; senão na frente à
- * esquerda (na `desk_l`, os dois são o mesmo lugar, no braço, à frente dos
- * monitores), se ali o segundo monitor (entre os `monitors`) não entra no
- * contorno dele: à esquerda, girado para a cadeira, o segundo traz a borda de
- * fora para a frente. À direita, o mesmo nos simétricos dos dois em relação
- * ao meio do tampo principal (como o gabinete). `null` se nenhum dos dois
- * serve.
+ * À esquerda, no `socket_extra` se o extra couber antes da borda do `room`, senão na frente à esquerda; à direita,
+ * os simétricos em relação ao meio do tampo principal. `null` se nenhum serve.
  */
 function firstDeskAnchor(
   size: Vec3,
@@ -380,18 +337,15 @@ function mirrored(anchor: SlotAnchor, top: TopRect): SlotAnchor {
   return { ...anchor, position: [toNanometer(top.minX + top.maxX - x), y, z] };
 }
 
-/** A origem do encaixe fica no tampo principal. */
 function onTop({ position: [x, , z] }: SlotAnchor, top: TopRect): boolean {
   return x >= top.minX && x <= top.maxX && z >= top.minZ && z <= top.maxZ;
 }
 
-/** O que a mesa oferece aos acessórios: os tampos, o centro do posto e a fileira dos monitores. */
 function accessorySpace(desk: DeskModelId, anchors: DeskAnchors): AccessorySpace {
   const { tops, topY, pivotX } = deskSpace(desk, anchors);
   return { tops, top: anchors.top, topY, pivotX, rowZ: anchors.monitor.position[2] };
 }
 
-/** O que a mesa oferece aos extras: os tampos, o centro do posto e as fileiras. */
 function deskSpace(desk: DeskModelId, anchors: DeskAnchors): DeskSpace {
   const layout = DESK_LAYOUTS[desk];
   const arm: TopRect[] = [];
@@ -419,24 +373,12 @@ export interface FirstExtras {
   /** O 1º pôster; os outros vêm depois da prateleira (`placeLateExtras`). */
   wall: AssembledItem[];
   outcomes: ExtraOutcome[];
-  /** Quantos de cada lado da mesa. */
   deskSides: Readonly<Record<DeskSide, number>>;
 }
 
 /**
- * Mesa, chão e 1º pôster, com as peças fixas já postas (`fixed`: gabinete,
- * monitores, braço, periféricos, cadeira):
- *
- * - mesa: primeiro os lugares próprios (`placeDeskMounts`: as caixas de som
- *   e o microfone, depois do 1º de cima, que já foi posto); depois o 1º de
- *   cima no lugar de sempre (`lead`) e os outros alternando os lados, a
- *   começar pelo outro, até três de cada lado, lado a lado na faixa de trás
- *   (à esquerda, também na fileira da frente), sem cruzar nada no tampo. A
- *   webcam vai no monitor depois (`placeMonitorExtras`);
- * - chão: o 1º no lugar de sempre (à direita da mesa; com o gabinete no chão
- *   ao lado da mesa, depois dele: `firstFloorAnchor`), o 2º do outro lado;
- * - parede: o 1º pôster no lugar de sempre (o que pende de um prego vem
- *   depois, em `placeLateExtras`).
+ * Mesa, chão e 1º pôster, com as peças fixas já postas (`fixed`). Na mesa, os lugares próprios, depois o 1º de cima
+ * no lugar de sempre e os outros alternando os lados; a webcam e o que pende de um prego vêm depois.
  */
 export function placeFirstExtras(
   entries: readonly ExtraEntry[],
@@ -505,12 +447,8 @@ export function placeFirstExtras(
 }
 
 /**
- * Os lugares próprios da mesa, antes dos extras de cima (que se arrumam
- * para fora deles): o 1º par de caixas de som, uma de cada lado do conjunto
- * de monitores (`lados` se um lado não tem lugar), e o 1º microfone, na
- * borda de trás ao lado dele (`borda` sem lugar). Os outros pares e
- * microfones ficam guardados (`repetido`). Cada peça posta entra em
- * `obstacles`.
+ * Os lugares próprios da mesa, antes dos extras de cima: o 1º par de caixas de som e o 1º microfone. Os outros
+ * ficam guardados (`repetido`).
  */
 function placeDeskMounts(
   entries: readonly ExtraEntry[],
@@ -559,19 +497,14 @@ function placeDeskMounts(
   });
 }
 
-/** O que a montagem põe no topo do monitor 1 depois do tapete: a webcam. */
 export interface MonitorExtras {
   items: AssembledItem[];
   outcomes: ExtraOutcome[];
 }
 
 /**
- * A 1ª webcam da mesa no topo do monitor 1 (`monitorTopAnchor`), já com o
- * monitor na altura final (`items`, depois do tapete); as outras ficam
- * guardadas (`repetido`). Sem monitor, `sem_monitor`. Com a barra de luz
- * pedida (`lightBar`), a barra fica com o centro do topo: a webcam vai para
- * o lado dela num monitor largo (`webcamShiftBesideBar`) e, num estreito,
- * fica guardada (`barra_luz`).
+ * A 1ª webcam no topo do monitor principal, já na altura final; as outras ficam guardadas. Com a barra de luz no
+ * centro do topo, ela vai para o lado num monitor largo e fica guardada num estreito (`barra_luz`).
  */
 export function placeMonitorExtras(
   entries: readonly ExtraEntry[],
@@ -603,10 +536,7 @@ export function placeMonitorExtras(
   return result;
 }
 
-/**
- * O lado com menos extras (no empate, a esquerda: com o 1º nela, a ordem
- * fica direita, esquerda, direita…); cheio ou sem lugar, o outro.
- */
+/** O lado com menos extras (no empate, a esquerda); cheio ou sem lugar, o outro. */
 function nextDeskSpot(
   size: Vec3,
   sides: Readonly<Record<DeskSide, number>>,
@@ -625,13 +555,8 @@ function nextDeskSpot(
 }
 
 /**
- * O 1º extra do chão: no lugar de sempre, à direita da mesa. O que já está
- * no chão ali (das `obstacles`, só as que saem do chão: o gabinete ao lado
- * da `desk_160_drawers`, de qualquer tamanho) o leva para depois dele, à
- * direita, a `FLOOR_NEIGHBOR_GAP`: ele só anda para a direita, e só quando
- * o lugar de sempre está tomado. Nas outras mesas, nada do chão chega ali
- * (o gabinete fica sob o tampo), e ele fica no lugar de sempre; o que está
- * em cima da mesa nunca o move.
+ * O 1º extra do chão: à direita da mesa. O que já está no chão ali (o gabinete ao lado da `desk_160_drawers`) o
+ * leva para a direita, a `FLOOR_NEIGHBOR_GAP`; o que está em cima da mesa nunca o move.
  */
 function firstFloorAnchor([width, , depth]: Vec3, anchors: DeskAnchors, obstacles: readonly SubjectBox[]): SlotAnchor {
   const anchor = anchors.extras.floor;
@@ -646,7 +571,7 @@ function firstFloorAnchor([width, , depth]: Vec3, anchors: DeskAnchors, obstacle
     .sort((a, b) => a.min[0] - b.min[0]);
   let left = x - width / 2;
   for (const box of inTheWay) {
-    // Tomado é cruzar com a folga dos extras (como sempre); saindo, ele vai para longe dele.
+    // Tomado é cruzar com a folga dos extras; saindo, ele fica a `FLOOR_NEIGHBOR_GAP` do vizinho.
     if (box.min[0] < left + width + EXTRA_GAP - EPSILON && box.max[0] + EXTRA_GAP > left + EPSILON) {
       left = box.max[0] + FLOOR_NEIGHBOR_GAP;
     }
@@ -655,11 +580,7 @@ function firstFloorAnchor([width, , depth]: Vec3, anchors: DeskAnchors, obstacle
   return moved - x > EPSILON ? { ...anchor, position: [toNanometer(moved), y, z] } : anchor;
 }
 
-/**
- * O 2º extra do chão: do outro lado da mesa (à esquerda), no simétrico do 1º
- * em relação ao meio do tampo, puxado até ficar fora da mesa e longe da
- * parede da esquerda; `sem_espaco` se não cabe entre as duas.
- */
+/** O 2º extra do chão: à esquerda da mesa, no simétrico do 1º, longe da parede; `sem_espaco` se não cabe. */
 function otherFloorAnchor(width: number, anchors: DeskAnchors): SlotAnchor | ExtraBlocker {
   const [x, y, z] = anchors.extras.floor.position;
   const { top } = anchors;
@@ -677,7 +598,6 @@ function onWall([x, y, z]: Vec3, depth: number): SlotAnchor {
 
 /** O que já está na parede e na prateleira quando entram os últimos extras. */
 export interface LateSurroundings {
-  /** A cena pediu a prateleira. */
   shelfAsked: boolean;
   /** Onde ela ficou; `null` se não coube (ou não foi pedida). */
   shelf: ShelfPlacement | null;
@@ -690,18 +610,12 @@ export interface LateExtras {
   wall: AssembledItem[];
   shelf: AssembledItem[];
   outcomes: ExtraOutcome[];
-  /** Encaixes ocupados da prateleira. */
   shelfTaken: ReadonlySet<WallShelfSocket>;
 }
 
 /**
- * Prateleira e os outros pôsteres, depois de a prateleira achar o lugar dela
- * (que evita o 1º pôster): os objetos nos encaixes dela, os pôsteres na
- * mesma altura do 1º, ao lado dele, sem cruzar monitores, a prateleira e o
- * espaço dos objetos sobre ela, o painel, os brilhos na parede e os outros
- * pôsteres. Assim nenhum pôster fica atrás da prateleira. O que pende de um
- * prego (o apanhador de sonhos) entra na mesma conta da parede, na altura
- * própria, e vai para a parede da esquerda se a de fundo não tem lugar.
+ * Prateleira e os outros pôsteres, depois de a prateleira achar o lugar dela: os pôsteres ficam na altura do 1º, ao
+ * lado dele, sem cobrir nada nem ficar atrás da prateleira. O que pende de um prego entra na mesma conta.
  */
 export function placeLateExtras(
   entries: readonly ExtraEntry[],
@@ -774,11 +688,7 @@ function posterAnchor(entry: ExtraEntry, obstacles: readonly WallRect[], anchors
   return position === null ? null : onWall(position, sizeOf(entry.body)[2]);
 }
 
-/**
- * O que pende de um prego: na parede de fundo, perto da direita do tampo,
- * sem cobrir nada; senão na parede da esquerda, longe da janela. `null` sem
- * lugar nas duas.
- */
+/** O que pende de um prego: na parede de fundo, senão na da esquerda (`hook-spots`); `null` sem lugar. */
 function hookAnchor(
   entry: ExtraEntry,
   obstacles: readonly WallRect[],
@@ -790,7 +700,6 @@ function hookAnchor(
   return backWallHook(extent, obstacles, anchors.top) ?? leftWallHook(extent, nearLeftWall);
 }
 
-/** Onde o extra fica na prateleira: a origem, os encaixes e se vai espelhado; ou por que não cabe. */
 type ShelfEntrySpot = { position: Vec3; sockets: readonly WallShelfSocket[]; mirrorX: boolean } | ExtraBlocker;
 
 function shelfEntrySpot(
@@ -829,11 +738,7 @@ function hangingObstacles(items: readonly AssembledItem[], { panel }: LateSurrou
   return boxes;
 }
 
-/**
- * O pôster na altura do 1º (borda de baixo a 1,30 m), o mais perto dele,
- * primeiro à direita, sem passar da borda direita do tampo: o ponto no plano
- * da parede, ou `null`.
- */
+/** O pôster na altura do 1º, o mais perto dele, primeiro à direita, sem passar da borda direita do tampo. */
 function posterSpot([width, height]: Vec3, obstacles: readonly WallRect[], anchors: DeskAnchors): Vec3 | null {
   const [fromX, bottom, z] = anchors.extras.wall.position;
   const range = { min: ROOM.leftWallX + SIDE_WALL_GAP, max: anchors.top.maxX };
@@ -847,11 +752,7 @@ function wallRectOf(item: AssembledItem): WallRect {
   return { minX: min[0], maxX: max[0], minY: min[1], maxY: max[1] };
 }
 
-/**
- * Tudo que um pôster novo não pode cobrir: as peças (o tapete não), a
- * prateleira com o espaço dos objetos sobre ela, o painel e os brilhos na
- * parede de fundo.
- */
+/** Tudo que um pôster novo não pode cobrir (o tapete fica de fora). */
 function wallObstacles(items: readonly AssembledItem[], { shelf, panel, glow }: LateSurroundings): WallRect[] {
   const rects = items.filter((item) => item.slot !== "tapete").map(wallRectOf);
   if (shelf) {
@@ -885,9 +786,8 @@ function wallObstacles(items: readonly AssembledItem[], { shelf, panel, glow }: 
 
 export interface NextExtra {
   /**
-   * Onde entraria o próximo extra: primeiro nas superfícies ainda sem extra,
-   * depois no próximo encaixe livre, na ordem mesa, prateleira, chão e
-   * parede; sem lugar, o 1º pôster (como antes de haver vários por superfície).
+   * Onde entraria o próximo extra: primeiro nas superfícies sem extra, depois no próximo encaixe livre (mesa,
+   * prateleira, chão, parede); sem lugar, o 1º pôster.
    */
   anchor: SlotAnchor;
   /** Não cabe mais nenhum extra (o limite do editor ou nenhum encaixe livre). */

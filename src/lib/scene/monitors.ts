@@ -8,20 +8,15 @@ export type MonitorItem = ItemOf<"monitor">;
 /** Posição do monitor na cena: 0 é o principal, 1 o segundo, ao lado dele (`secondMonitorSide`). */
 export type MonitorIndex = 0 | 1;
 
-/** Os monitores da cena, na ordem: o primeiro é o principal. */
 export function monitorItems(scene: Scene): MonitorItem[] {
   return scene.itens.filter((item): item is MonitorItem => item.slot === "monitor");
 }
 
-/**
- * De que lado do principal o segundo monitor fica: o `lado` dele; sem o
- * campo (ou sem o segundo), à direita, como antes da escolha.
- */
+/** De que lado do principal o segundo monitor fica: o `lado` dele; sem o campo, à direita. */
 export function secondMonitorSide(scene: Scene): SecondMonitorSide {
   return monitorItems(scene)[1]?.lado ?? "direita";
 }
 
-/** Por que o monitor não fica em retrato: girar o ultrawide ou o curvo não dá certo. */
 export type PortraitBlock = "ultrawide" | "curvo";
 
 /** Retrato só para o monitor plano: o ultrawide e o curvo girados deixariam a tela torta. */

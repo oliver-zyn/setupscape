@@ -1,15 +1,9 @@
 import type { MonitorWallpaper } from "./slots";
 
 /**
- * Papéis de parede das telas, desenhados em código num contexto 2D (nada de
- * imagem, nada de recurso externo). Cada tema tem uma semente fixa: a mesma
- * escolha sai sempre igual, no editor, no link e no card. Todo desenho é
- * original e genérico.
- *
- * A malha da tela recebe a UV pela caixa dela (paisagem, v = 1 em cima), e a
- * UV nunca muda (docs/MODELOS_3D.md). Em retrato o painel gira +90° em volta do eixo
- * da tela, então a imagem é desenhada de pé e girada dentro da textura de
- * paisagem, para aparecer em pé na cena.
+ * Papéis de parede das telas, desenhados em código num contexto 2D com semente fixa por tema: a mesma escolha sai
+ * igual no editor, no link e no card. Os desenhos são originais e genéricos. A UV da tela é a da caixa em paisagem
+ * (v = 1 em cima, docs/MODELOS_3D.md); em retrato, o desenho é feito de pé e girado dentro da textura.
  */
 
 export const WALLPAPER_LABELS: Readonly<Record<MonitorWallpaper, string>> = {
@@ -21,11 +15,8 @@ export const WALLPAPER_LABELS: Readonly<Record<MonitorWallpaper, string>> = {
 };
 
 /**
- * Luminância relativa (linear, de 0 a 1) máxima de qualquer cor do desenho.
- * A mistura de cores (degradês, transparência) nunca passa da mais clara, e
- * a emissão da tela com papel multiplica isso por `wallpaperEmissive`: o
- * ponto mais claro mal encosta no limiar do bloom à noite e fica abaixo dele
- * de dia, sem estourar.
+ * Luminância relativa (linear, de 0 a 1) máxima das cores do desenho. Com a emissão de `wallpaperEmissive`, o
+ * ponto mais claro mal encosta no limiar do bloom à noite e fica abaixo dele de dia.
  */
 export const WALLPAPER_MAX_LUMINANCE = 0.6;
 
@@ -50,7 +41,6 @@ export type Paint2D = Pick<
   | "createRadialGradient"
 >;
 
-/** Um papel numa tela: o tema, a proporção da tela em paisagem e a orientação. */
 export interface WallpaperSpec {
   theme: MonitorWallpaper;
   /** Largura sobre altura da tela em paisagem (16:9, 21:9 ou 32:9). */
@@ -60,10 +50,7 @@ export interface WallpaperSpec {
 
 const ASPECT_16_9 = 16 / 9;
 
-/**
- * Proporção da tela de cada família de monitor (docs/MODELOS_3D.md): o superwide é
- * 32:9, os ultrawide 21:9 e os outros (o plano e o curvo de 27") 16:9.
- */
+/** Proporção da tela de cada família de monitor (docs/MODELOS_3D.md). */
 export function screenAspectOf(modelId: string): number {
   if (modelId === "monitor_superwide_curved") return 32 / 9;
   if (modelId.startsWith("monitor_ultrawide_")) return 21 / 9;
@@ -71,9 +58,8 @@ export function screenAspectOf(modelId: string): number {
 }
 
 /**
- * Tamanho da textura (sempre em paisagem, como a UV): `resolution` pixels
- * de largura numa tela 16:9, mais largura nas telas mais largas (até o
- * dobro), para a densidade ficar parecida.
+ * Tamanho da textura, sempre em paisagem como a UV: `resolution` pixels de largura numa tela 16:9 e mais largura
+ * nas telas mais largas (até o dobro), para a densidade ficar parecida.
  */
 export function wallpaperTextureSize(
   aspect: number,
@@ -83,7 +69,6 @@ export function wallpaperTextureSize(
   return { width, height: Math.max(1, Math.round(width / aspect)) };
 }
 
-/** Chave do cache de texturas: tema, proporção, orientação e resolução. */
 export function wallpaperCacheKey(spec: WallpaperSpec, resolution: number): string {
   const orientation = spec.portrait ? "retrato" : "paisagem";
   return `${spec.theme}|${spec.aspect.toFixed(3)}|${orientation}|${resolution}`;
@@ -133,7 +118,6 @@ function srgbToLinear(value: number): number {
   return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
 }
 
-/** Mesma cor de `#rrggbb` com transparência, para o fim dos degradês. */
 function withAlpha(hex: string, alpha: number): string {
   const [r, g, b] = parseColor(hex);
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
@@ -186,11 +170,7 @@ export function starField(random: () => number, frameAspect: number, density: nu
   });
 }
 
-/**
- * Desenha o papel na textura `width` × `height` (paisagem, como a UV). Em
- * retrato, o desenho é feito de pé (`height` × `width`) e girado 90° para a
- * tela girada mostrá-lo em pé.
- */
+/** Desenha o papel na textura `width` × `height` (paisagem); em retrato, desenha de pé e gira 90°. */
 export function drawWallpaper(
   context: Paint2D,
   spec: Pick<WallpaperSpec, "theme" | "portrait">,
@@ -238,7 +218,6 @@ function fillAll(context: Paint2D, { width, height }: Frame, style: string | Can
   context.fillRect(0, 0, width, height);
 }
 
-/** Mancha redonda e suave (degradê radial da cor para transparente). */
 function softSpot(
   context: Paint2D,
   x: number,
@@ -256,8 +235,6 @@ function softSpot(
   context.globalAlpha = 1;
 }
 
-// Floresta: céu em degradê com névoa no horizonte e fileiras de pinheiros, das
-// mais claras (longe, na névoa) às mais escuras (perto).
 const FOREST_SKY = [
   [0, "#16223d"],
   [0.45, "#3b5872"],
@@ -305,7 +282,6 @@ function softBand(context: Paint2D, { width, height }: Frame, top: number, color
   context.globalAlpha = 1;
 }
 
-/** Pinheiro em silhueta: quatro andares de galhos e o tronco, com a base em `baseY`. */
 function drawPine(context: Paint2D, x: number, baseY: number, height: number) {
   const tiers = 4;
   const halfWidth = height * 0.2;
@@ -331,7 +307,6 @@ function drawPine(context: Paint2D, x: number, baseY: number, height: number) {
   context.fill();
 }
 
-// Galáxia: céu quase preto, uma faixa de nebulosa em manchas de cor e estrelas fixas.
 const GALAXY_SKY = [
   [0, "#05060f"],
   [1, "#0c0a22"],
@@ -361,7 +336,6 @@ const paintGalaxy: Painter = (context, frame) => {
   context.globalAlpha = 1;
 };
 
-// Abstrato: ondas em camadas e círculos nas cores do site sobre fundo escuro.
 const ABSTRACT_BACKGROUND = [
   [0, "#141633"],
   [1, "#0b0c1c"],
@@ -403,7 +377,6 @@ const paintAbstract: Painter = (context, frame) => {
   context.globalAlpha = 1;
 };
 
-// Escuro: quase preto, com um degradê leve e uma claridade fraca no meio (bom à noite).
 const DARK_BACKGROUND = [
   [0, "#0b0c12"],
   [1, "#13151f"],
@@ -416,8 +389,7 @@ const paintDark: Painter = (context, frame) => {
   softSpot(context, width * 0.5, height * 0.45, Math.max(width, height) * 0.55, DARK_GLOW, 0.8);
 };
 
-// Jogo: pôr do sol estilizado com montanhas e chão em grade, e a interface por cima
-// (barra de vida, minimapa e a barra de itens), sem copiar jogo nenhum.
+// Jogo: pôr do sol estilizado com uma interface genérica por cima, sem copiar jogo nenhum.
 const GAME_SKY = [
   [0, "#24184a"],
   [0.55, "#7a3b6e"],
@@ -462,7 +434,6 @@ const paintGame: Painter = (context, frame) => {
   drawHud(context, frame);
 };
 
-/** Linhas do chão: horizontais cada vez mais juntas no horizonte e raios até o centro dele. */
 function drawGroundGrid(context: Paint2D, { width, height }: Frame, horizon: number) {
   const line = Math.max(1, height * 0.004);
   context.globalAlpha = 0.6;
@@ -485,7 +456,6 @@ function drawGroundGrid(context: Paint2D, { width, height }: Frame, horizon: num
   context.globalAlpha = 1;
 }
 
-/** Interface simples: barras de vida e energia no alto à esquerda, minimapa à direita e itens embaixo. */
 function drawHud(context: Paint2D, { width, height }: Frame) {
   const unit = Math.min(width, height);
   const margin = unit * 0.05;
@@ -541,14 +511,13 @@ const PAINTERS: Readonly<Record<MonitorWallpaper, Painter>> = {
   jogo: paintGame,
 };
 
-// A tela padrão na miniatura do painel: a área de trabalho azul da noite (`screen-glow`).
 const DEFAULT_SCREEN = [
   [0, "#142052"],
   [1, "#070b20"],
 ] as const;
 const DEFAULT_SCREEN_GLOW = "#bfe6ff";
 
-/** Miniatura da tela sem papel (a opção "Padrão"), no mesmo desenho da noite. */
+/** Miniatura da tela sem papel (a opção "Padrão"): a área de trabalho azul da noite de `screen-glow`. */
 export function drawDefaultScreen(context: Paint2D, width: number, height: number): void {
   const frame: Frame = { width, height, random: () => 0.5 };
   fillAll(context, frame, verticalGradient(context, height, DEFAULT_SCREEN));

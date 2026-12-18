@@ -9,12 +9,7 @@ export interface SubjectBox {
   max: Vec3;
 }
 
-/**
- * Peças que o card e a imagem do link nunca cortam, além da mesa: o
- * gabinete (na mesa ou no chão, com a GPU dentro), os monitores e a cadeira.
- * Extras (planta, luminária, pôster), periféricos e o quarto podem sair do
- * quadro.
- */
+/** Peças que o card e o link nunca cortam, além da mesa; extras, periféricos e o quarto podem sair do quadro. */
 const FRAMED_SLOTS: ReadonlySet<SlotId> = new Set<SlotId>(["pc", "monitor", "cadeira"]);
 
 /**
@@ -25,10 +20,8 @@ const FRAMED_SLOTS: ReadonlySet<SlotId> = new Set<SlotId>(["pc", "monitor", "cad
 export const SUBJECT_PADDING = 0.05;
 
 /**
- * As caixas do que o enquadramento do card mostra inteiro: a mesa (com o
- * braço da L) e as peças principais já montadas, com a posição, o giro, o
- * espelho e a escala de cada uma (o monitor em retrato fica de pé, o braço
- * do monitor na pose dele), mais a folga de `SUBJECT_PADDING`.
+ * As caixas do que o card mostra inteiro: a mesa (com o braço da L) e as peças principais já montadas, com a folga
+ * de `SUBJECT_PADDING`.
  */
 export function framingBoxes(items: readonly AssembledItem[], desk: DeskModelId): SubjectBox[] {
   return [
@@ -72,9 +65,8 @@ export function itemBox(item: AssembledItem): SubjectBox {
 }
 
 /**
- * Uma caixa relativa à origem da peça (centro e medidas), no mundo: espelho
- * em X, giro em Y e a posição da peça. Serve para uma parte dela (o braço do
- * microfone, os ramos da planta pendente).
+ * Uma caixa relativa à origem da peça (centro e medidas), no mundo: espelho em X, giro em Y e a posição da peça.
+ * Serve para uma parte dela (o braço do microfone, os ramos da planta pendente).
  */
 export function placedBox(
   { position, rotationY, mirrorX }: Pick<AssembledItem, "position" | "rotationY" | "mirrorX">,

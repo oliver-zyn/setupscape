@@ -1,8 +1,6 @@
 /*
- * Os modos de luz da cena, só os dados (sem o three.js): a casca do editor, a
- * barra da câmera e o `view-store` importam daqui, para o three não entrar no
- * JavaScript inicial. A luz de cada modo fica em `lighting.ts`, que reexporta
- * tudo isto para o código da cena.
+ * Os modos de luz da cena, só os dados (sem o three.js): a casca do editor, a barra da câmera e o `view-store`
+ * importam daqui, para o three não entrar no JavaScript inicial. A luz de cada modo fica em `lighting.ts`.
  */
 
 /**
@@ -15,7 +13,6 @@ export const LIGHTING_MODES = ["day", "night"] as const satisfies readonly Light
 
 export const DEFAULT_LIGHTING_MODE: LightingMode = "day";
 
-/** Rótulo do botão de cada estado. */
 export const LIGHTING_LABELS: Readonly<Record<LightingMode, string>> = {
   day: "Dia",
   night: "Noite",

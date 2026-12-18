@@ -4,7 +4,6 @@
  */
 export type QualityLevel = "high" | "medium" | "low";
 
-/** O que a pessoa escolhe: um nível fixo ou o automático. */
 export type QualityPreference = "auto" | QualityLevel;
 
 export const QUALITY_PREFERENCES = [
@@ -27,7 +26,6 @@ export function isQualityPreference(value: unknown): value is QualityPreference 
   return (QUALITY_PREFERENCES as readonly unknown[]).includes(value);
 }
 
-/** O pós-processamento: oclusão ambiente, bloom e o tone mapping no fim. */
 export interface ComposerSettings {
   /** Amostras de MSAA do compositor (o canvas fica sem antisserrilhado próprio). */
   multisampling: number;
@@ -43,7 +41,6 @@ export interface ContactShadowResolution {
   desk: number;
 }
 
-/** O que cada nível liga. */
 export interface QualitySettings {
   /** Nulo desenha direto no canvas, com o antisserrilhado e o tone mapping dele. */
   composer: ComposerSettings | null;
@@ -62,19 +59,13 @@ export interface QualitySettings {
   /** Largura, em pixels, da textura do papel de parede numa tela 16:9 (`wallpaperTextureSize`). */
   wallpaperResolution: number;
   /**
-   * De longe, o interior do PC pelo vidro com as peças de verdade (baixadas
-   * sob demanda); sem ele, o interior simplificado do gabinete. O modo "Ver
-   * por dentro" mostra as peças em qualquer nível.
+   * De longe, o interior do PC pelo vidro com as peças de verdade (baixadas sob demanda); sem ele, o simplificado
+   * do gabinete. "Ver por dentro" mostra as peças em qualquer nível.
    */
   interiorDetail: boolean;
 }
 
-/**
- * Alto: tudo. Médio: sem a oclusão ambiente (o passe mais caro), com bloom
- * mais curto, MSAA 2x, sombras pela metade e sem as estrelas do projetor.
- * Baixo: sem compositor (nem bloom), sem sombras, sem decalques de brilho,
- * sem estrelas, densidade até 1,5 e sem o desfoque do vidro.
- */
+/** O médio tira primeiro a oclusão ambiente, o passe mais caro. */
 export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> = {
   high: {
     composer: { multisampling: 4, ambientOcclusion: true, bloomLevels: 7 },
@@ -111,7 +102,6 @@ export const QUALITY_SETTINGS: Readonly<Record<QualityLevel, QualitySettings>> =
   },
 };
 
-/** O que o automático lê do aparelho. */
 export interface DeviceProfile {
   /** `navigator.hardwareConcurrency`; ausente quando o navegador não diz. */
   cores?: number;
@@ -132,7 +122,7 @@ export interface DeviceProfile {
   renderer: string;
 }
 
-/** Renderers que desenham na CPU: SwiftShader, llvmpipe, softpipe, WARP. */
+/** Renderers que desenham na CPU ("basic render driver" é o WARP do Windows). */
 const SOFTWARE_RENDERER = /swiftshader|llvmpipe|softpipe|software|basic render driver/i;
 
 export function isSoftwareRenderer(renderer: string): boolean {
@@ -143,15 +133,8 @@ export function isSoftwareRenderer(renderer: string): boolean {
 const MAX_HIGH_QUALITY_PIXELS = 3840 * 2160;
 
 /**
- * Escolhe o nível pelo aparelho:
- * - baixo: sem WebGL, renderer em software (ou o aviso de desempenho do
- *   navegador), até 2 núcleos ou até 2 GB de memória;
- * - médio: ponteiro grosso (celular, tablet), até 4 núcleos, menos de 8 GB
- *   ou mais pixels físicos que uma tela 4K (com a densidade até 2, como no
- *   alto);
- * - alto: o resto.
- * Informação que o navegador não dá não pesa. `prefers-reduced-motion` não
- * entra: menos movimento não é menos GPU.
+ * Escolhe o nível pelo aparelho. O que o navegador não informa não pesa, e `prefers-reduced-motion` não entra:
+ * menos movimento não é menos GPU.
  */
 export function chooseQualityLevel(profile: DeviceProfile): QualityLevel {
   const { cores, memoryGb } = profile;

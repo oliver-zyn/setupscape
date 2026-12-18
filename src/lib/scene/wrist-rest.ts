@@ -35,11 +35,8 @@ export type WristRestLayout =
 const EPSILON = 1e-9;
 
 /**
- * O apoio na frente do teclado (`keyboardAt`, com as medidas já escaladas
- * em `keyboardSize`): centro em z = z do teclado + fundo / 2 + folga + fundo
- * do apoio / 2, no mesmo x e na altura do tampo; escala x = largura do
- * teclado / 0,44, entre 0,66 e 1. Se a borda da frente passa da do tampo
- * (`top`), não cabe.
+ * O apoio na frente do teclado (`keyboardAt`, com as medidas já escaladas em `keyboardSize`), no mesmo x e na altura
+ * do tampo, com a escala x pela largura do teclado. Não cabe se passa da borda da frente do tampo (`top`).
  */
 export function placeWristRest(
   keyboardAt: SlotAnchor | null,
@@ -77,7 +74,6 @@ export function wristRestBody(
   return pieceBody({ ...piece, params: { ...piece.params, escala: { x: scaleX } } }, manifest);
 }
 
-/** O teclado da cena pede o apoio de pulso. */
 export function asksWristRest(scene: Scene): boolean {
   return scene.itens.some((item) => item.slot === "teclado" && item.apoio_pulso !== undefined);
 }

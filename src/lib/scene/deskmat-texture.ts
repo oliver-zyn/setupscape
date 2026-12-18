@@ -18,12 +18,8 @@ import {
 import { browserCanvas } from "./screen-wallpaper";
 
 /**
- * O desenho do tapete na cena: a textura desenhada pelo `deskmat-pattern`
- * (com cache por tema, cor, medidas e resolução, e descarte quando ninguém
- * mais usa) e a troca do `paint_main` do tapete por uma cópia branca com o
- * desenho no `map`. O GLB não tem UV: a face de cima ganha a UV plana em x e
- * z; as laterais e a face de baixo caem no canto, na borda da cor do tapete.
- * Não é emissivo.
+ * O desenho do tapete na cena: a textura do `deskmat-pattern`, com cache e descarte quando ninguém mais usa, e o
+ * `paint_main` do tapete trocado por uma cópia branca com o desenho no `map`. Não é emissivo.
  */
 
 interface PatternCanvas {
@@ -39,7 +35,6 @@ export interface DeskmatTextureCache {
   acquire(spec: DeskmatPatternSpec, resolution: number): Texture | null;
   /** Um uso a menos; sem nenhum, a textura é descartada. */
   release(spec: DeskmatPatternSpec, resolution: number): void;
-  /** Quantas texturas estão vivas. */
   readonly size: number;
 }
 

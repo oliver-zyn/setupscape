@@ -61,7 +61,6 @@ export type ExtraBlocker =
 
 export type DeskSide = "esquerda" | "direita";
 
-/** Onde os extras da mesa podem ficar. */
 export interface DeskSpace {
   /** As partes do tampo (o principal e, na L, o braço). */
   tops: readonly TopRect[];
@@ -80,11 +79,9 @@ interface Interval {
 const EPSILON = 1e-9;
 
 /**
- * Onde um extra (largura, altura e fundo) cabe num lado da mesa: na primeira
- * fileira do lado com lugar, o mais perto do centro do posto, sem cruzar o
- * que já está no tampo (com `EXTRA_GAP` de folga) nem passar da borda.
- * `null` se não cabe. Uma peça que flutua (o monitor no braço) só conta se o
- * extra chega à altura dela.
+ * Onde um extra (largura, altura e fundo) cabe num lado da mesa: na primeira fileira com lugar, o mais perto do
+ * centro do posto, sem cruzar o que já está no tampo nem passar da borda; `null` se não cabe. Uma peça que flutua
+ * (o monitor no braço) só conta se o extra chega à altura dela.
  */
 export function deskSpot(
   [width, height, depth]: Vec3,
@@ -148,7 +145,6 @@ export function nearestFree(
 
 /** Os encaixes de cima da prateleira, da esquerda para a direita. */
 export const SHELF_TOP_SOCKETS = ["socket_item_1", "socket_item_2", "socket_item_3", "socket_item_4"] as const;
-/** Os de baixo, para o que fica pendurado. */
 const SHELF_HANG_SOCKETS = ["socket_hang_left", "socket_hang_right"] as const;
 
 export type ShelfMount = "topo" | "pendurado";
@@ -160,13 +156,9 @@ export interface ShelfSpot {
 }
 
 /**
- * Onde o objeto cabe na prateleira, com os encaixes `taken` já ocupados. Em
- * cima, no primeiro encaixe livre da esquerda (o mais largo que um encaixe
- * ocupa dois vizinhos, centrado entre eles), com até `SHELF_ITEM_MAX` de fundo
- * e de altura e sem passar do teto; pendurado, no primeiro gancho livre, com
- * o topo na face de baixo da prateleira. `grande` se o objeto não cabe em
- * nenhum lugar dela; `cheia` se os encaixes acabaram; `sem_espaco` se
- * sobram encaixes, mas não vizinhos.
+ * Onde o objeto cabe na prateleira, com os encaixes `taken` ocupados: em cima, no primeiro encaixe livre da
+ * esquerda (o mais largo ocupa dois vizinhos), até `SHELF_ITEM_MAX` e sem passar do teto; pendurado, no primeiro
+ * gancho livre, com o topo na face de baixo da prateleira. Senão, o motivo (`grande`, `cheia` ou `sem_espaco`).
  */
 export function shelfSpot(
   [width, height, depth]: Vec3,

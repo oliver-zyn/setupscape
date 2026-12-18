@@ -20,11 +20,8 @@ import { monitorItems } from "./monitors";
 import { LIGHT_BAR_FOLLOWS_ROOM, type Scene } from "./schema";
 
 /**
- * A barra de luz no topo do monitor 1 (`barra_luz`), por funções puras: a
- * peça no ponto de apoio do monitor (o mesmo da webcam, que vai para o lado
- * ou some), a escala dela na borda de cima, a cor e a luz que ela joga no
- * tampo (o spot e a poça de luz). As medidas seguem docs/MODELOS_3D.md
- * ("Barra de luz do monitor").
+ * A barra de luz no topo do monitor 1 (`barra_luz`): lugar, escala, cor e a luz que ela joga no tampo. Medidas em
+ * docs/MODELOS_3D.md ("Barra de luz do monitor").
  */
 
 /** A chave da barra entre as peças desenhadas: estável, fora das dos monitores (`monitor-<i>`). */
@@ -41,9 +38,7 @@ const LIGHT_BAR_FACE: Readonly<{ y: number; z: number }> = { y: 0.0125, z: 0.016
 /** A face de luz olha para baixo, inclinada 35° da vertical para a frente. */
 export const LIGHT_BAR_FACE_TILT = (35 * Math.PI) / 180;
 
-/** Meia largura da webcam (`ACCESSORY_BOXES.webcam`). */
 const WEBCAM_HALF_WIDTH = centerAndSize(ACCESSORY_BOXES.webcam).size[0] / 2;
-/** Folga entre a ponta da barra e a webcam ao lado dela. */
 const WEBCAM_BAR_GAP = 0.005;
 /**
  * Com a barra, a webcam só cabe ao lado dela em monitores com pelo menos esta
@@ -100,9 +95,8 @@ export function lightBarScaleX(edgeWidth: number): number {
 }
 
 /**
- * Onde a webcam fica, ao longo da borda de cima do monitor 1, com a barra
- * no topo dele: logo à direita da barra, se a borda tem meia largura para
- * isso (`WEBCAM_BESIDE_BAR_MIN_HALF_WIDTH`); senão `null` (ela não aparece).
+ * Onde a webcam fica ao longo da borda de cima do monitor 1 com a barra: logo à direita dela, se a borda é larga
+ * o bastante; senão `null` (ela não aparece).
  */
 export function webcamShiftBesideBar(monitor: AssembledItem): number | null {
   const edge = monitorTopEdgeWidth(monitor.body);
@@ -137,10 +131,8 @@ export interface LightBarGlow {
 }
 
 /**
- * O spot e a poça de luz da barra desenhada (`bar`), na mesa `desk`: o eixo
- * da face chega ao tampo a tan(35°) × a altura dela à frente (docs/MODELOS_3D.md,
- * ~0,34 m num 27" com pé). A poça fica centrada ali, cortada pelas bordas do
- * tampo principal (não passa da borda da frente).
+ * O spot e a poça de luz da barra: o eixo da face chega ao tampo a tan(35°) × a altura dela à frente
+ * (docs/MODELOS_3D.md). A poça fica centrada ali, cortada pelas bordas do tampo principal.
  */
 export function lightBarGlow(bar: AssembledItem, desk: DeskModelId): LightBarGlow {
   const cos = Math.cos(bar.rotationY);

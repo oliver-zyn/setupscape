@@ -13,12 +13,9 @@ import {
 } from "three";
 
 /**
- * A tela do monitor à noite: em vez do branco chapado do `emissive_screen`,
- * uma área de trabalho escura e fria com um brilho suave, desenhada em código
- * numa textura pequena (nada de arquivo). A textura entra como `emissiveMap`,
- * que multiplica a emissão do material: branca, não muda nada (o dia); com o
- * desenho, a emissão vira o degradê (a noite). Só o centro do brilho passa do
- * limiar do bloom; as bordas ficam abaixo dele.
+ * A tela do monitor à noite: uma área de trabalho escura com um brilho suave, desenhada numa textura pequena que
+ * entra como `emissiveMap` do `emissive_screen`. Branca, a emissão fica como no GLB (o dia); com o desenho, vira o
+ * degradê (a noite), e só o centro do brilho passa do limiar do bloom.
  */
 
 /** Tamanho da textura (16:9, como a tela do `monitor_27_flat`). */
@@ -41,11 +38,7 @@ const top = new Color(DESKTOP_TOP);
 const glowColor = new Color(DESKTOP_GLOW);
 const scratch = new Color();
 
-/**
- * Cor (linear) da área de trabalho no ponto (u, v) da tela, de 0 a 1 nos dois
- * eixos, com v = 1 em cima: um degradê de baixo (azul-noite) para cima (azul
- * frio) e um brilho suave, em gaussiana, um pouco acima do meio.
- */
+/** Cor (linear) da área de trabalho no ponto (u, v) da tela, de 0 a 1 nos dois eixos, com v = 1 em cima. */
 export function desktopColorAt(u: number, v: number, target: Color = new Color()): Color {
   target.copy(bottom).lerp(top, MathUtils.smoothstep(v, 0, 1));
   const dx = (u - GLOW_CENTER[0]) / GLOW_SPREAD[0];
@@ -97,7 +90,6 @@ function linearToSrgb(value: number): number {
   return value <= 0.0031308 ? value * 12.92 : 1.055 * Math.pow(value, 1 / 2.4) - 0.055;
 }
 
-/** A textura da tela e o quanto do desenho ela mostra agora. */
 export interface ScreenGlow {
   readonly texture: DataTexture;
   /** Os pixels da textura (RGBA), redesenhados a cada mudança da mistura. */

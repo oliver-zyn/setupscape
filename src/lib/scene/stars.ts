@@ -3,11 +3,8 @@ import type { LightingMode } from "./lighting";
 import type { QualitySettings } from "./quality";
 
 /**
- * As estrelas do projetor, geradas em código: algumas centenas de
- * pontos no alto da parede de fundo e da parede da esquerda (o quarto não
- * tem teto visível), sempre os mesmos (semente fixa). Só à noite, só na
- * qualidade Alta e só com um projetor desenhado. Não são luzes: um único
- * `THREE.Points` aditivo, sem sombra.
+ * As estrelas do projetor: pontos de semente fixa no alto da parede de fundo e da esquerda (o quarto não tem teto
+ * visível). Só à noite, na qualidade Alta e com um projetor; não são luzes, e sim um `THREE.Points` aditivo.
  */
 
 /** Quantos pontos: o bastante para encher o alto das paredes sem pesar. */
@@ -32,7 +29,6 @@ const ROOM_LIGHT_SHARE = 0.3;
 export interface StarField {
   /** x, y, z de cada ponto, no sistema do site. */
   positions: Float32Array;
-  /** Tamanho relativo de cada ponto. */
   sizes: Float32Array;
   /** Fase da cintilação, de 0 a 1: cada estrela pisca no seu tempo. */
   phases: Float32Array;
@@ -64,7 +60,6 @@ export function starField(count: number = STAR_COUNT, seed: number = STAR_SEED):
   return { positions, sizes, phases };
 }
 
-/** A cena acende as estrelas: projetor desenhado, à noite, numa qualidade que as permite. */
 export function showsStars(
   quality: Pick<QualitySettings, "stars">,
   lighting: LightingMode,

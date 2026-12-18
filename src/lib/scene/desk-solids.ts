@@ -8,11 +8,8 @@ export interface SolidBox {
 }
 
 /*
- * As partes sólidas das mesas, com as medidas de `tools/blender/desk_120.py`
- * (que gera todas): o tampo com as travessas embaixo dele, as pernas e o
- * gaveteiro (ou os dois gaveteiros da `desk_160_drawers`, de `pedestals`).
- * Servem para a câmera do "Por dentro" não entrar na mesa: o vão embaixo do
- * tampo, entre as pernas, continua livre.
+ * As partes sólidas das mesas, com as medidas de `tools/blender/desk_120.py`. Servem para a câmera do "Por dentro"
+ * não entrar na mesa; o vão embaixo do tampo, entre as pernas, continua livre.
  */
 const TOP_THICKNESS = 0.03;
 const APRON_HEIGHT = 0.06;
@@ -43,12 +40,7 @@ function leg(x: number, z: number): SolidBox {
   return { min: [x - half, 0, z - half], max: [x + half, UNDER_TOP, z + half] };
 }
 
-/**
- * As partes sólidas da mesa na cena: o tampo (com as travessas), as pernas
- * e, na mesa com gaveteiro, o gaveteiro no lugar das pernas da esquerda. Na
- * `desk_160_drawers`, o tampo sem travessas e os dois gaveteiros.
- * `mirrored`: a mesa espelhada em X (o gaveteiro à direita).
- */
+/** As partes sólidas da mesa na cena; `mirrored`, a mesa espelhada em X (o gaveteiro à direita). */
 export function deskSolids(desk: DeskModelId, mirrored = false): SolidBox[] {
   const layout = DESK_LAYOUTS[desk];
   const top = mainTopRect(layout);

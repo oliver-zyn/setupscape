@@ -16,10 +16,8 @@ import type { DeskmatPattern } from "./slots";
 import { placeWristRest, WRIST_REST_KEY, wristRestBody, type WristRestLayout } from "./wrist-rest";
 
 /**
- * Folga entre a borda direita do teclado e a esquerda do mouse: a do teclado
- * completo (0,44 m) e do mouse-base (0,065 m) nos encaixes do contrato, que
- * ficam 0,36 m um do outro em todas as mesas. Com um teclado menor, o mouse
- * chega mais perto do centro e a folga continua a mesma.
+ * Folga entre o teclado e o mouse: a do teclado completo e do mouse-base nos encaixes do contrato. Com um teclado
+ * menor, o mouse chega mais perto do centro e a folga continua a mesma.
  */
 export const KEYBOARD_MOUSE_GAP = 0.1075;
 
@@ -32,10 +30,6 @@ export const MOUSEPAD_CASE_GAP = 0.01;
 /** Diferença que não conta como sair do lugar (arredondamento de ponto flutuante). */
 const EPSILON = 1e-9;
 
-/**
- * Encaixes dos periféricos numa mesa, no sistema do site, e o tampo
- * principal, de onde o tapete nunca passa: os de `DESK_ANCHORS`.
- */
 export type PeripheralSockets = Pick<DeskAnchors, "keyboard" | "mouse" | "deskmat" | "top">;
 
 export interface AssembledPeripherals {
@@ -48,10 +42,8 @@ export interface AssembledPeripherals {
 }
 
 /**
- * Teclado no encaixe dele, mouse à direita do teclado (`mouseAnchor`) e o
- * tapete embaixo deles (`deskmatAnchor`), longe do gabinete que estiver no
- * tampo (`caseArea`, o contorno dele). Quem fica sobre o tapete sobe depois,
- * em `raiseOverDeskmat`, junto com o resto do tampo.
+ * Teclado no encaixe dele, mouse à direita do teclado e o tapete embaixo deles, longe do gabinete no tampo. Quem fica
+ * sobre o tapete sobe depois, em `raiseOverDeskmat`.
  */
 export function assemblePeripherals(
   scene: Scene,
@@ -90,12 +82,7 @@ export function assemblePeripherals(
   };
 }
 
-/**
- * Sem teclado, o mouse fica no encaixe dele. Com teclado (largura já
- * escalada), fica `KEYBOARD_MOUSE_GAP` à direita dele: no encaixe com o
- * teclado completo, mais perto nos formatos menores, sem nunca cruzar o
- * teclado.
- */
+/** Sem teclado, o mouse fica no encaixe dele; com teclado, `KEYBOARD_MOUSE_GAP` à direita dele, sem nunca cruzá-lo. */
 function mouseAnchor(
   sockets: PeripheralSockets,
   keyboardWidth: number | null,
@@ -119,11 +106,8 @@ interface MousepadContext {
 }
 
 /**
- * O mousepad (até `MOUSEPAD_MAX_WIDTH` de largura) fica centrado sob o mouse,
- * ou desliza em x para longe do gabinete no tampo (`awayFromCase`); o desk
- * mat fica no `socket_deskmat`. Nos dois casos o centro é puxado para dentro
- * do tampo principal até o tapete caber nele inteiro; o que é maior que o
- * tampo fica centrado nele.
+ * O mousepad fica sob o mouse, longe do gabinete (`awayFromCase`); o desk mat, no `socket_deskmat`. Os dois são
+ * puxados para dentro do tampo principal (o maior que ele fica centrado).
  */
 function deskmatAnchor(
   sockets: PeripheralSockets,
@@ -147,12 +131,8 @@ function deskmatAnchor(
 }
 
 /**
- * Sobe pela espessura do tapete (a altura do modelo ou da caixa, já
- * escalada) tudo o que se apoia no tampo, em `topY`, e cujo contorno cruza o
- * do tapete: teclado, mouse, base do monitor, gabinete e extra da mesa. O que
- * não encosta no tapete, ou fica no chão e na parede, não muda; nem o que
- * está em `fixedKeys` (o braço do monitor, preso na borda, e os monitores
- * que ele segura no ar).
+ * Sobe pela espessura do tapete tudo o que se apoia no tampo e cruza o contorno dele, menos `fixedKeys` (o braço,
+ * preso na borda, e os monitores que ele segura no ar).
  */
 export function raiseOverDeskmat(
   items: readonly AssembledItem[],
@@ -176,10 +156,8 @@ export function raiseOverDeskmat(
 }
 
 /**
- * O centro do mousepad em x: sob o mouse se não cruza o gabinete; senão
- * encostado no gabinete, com `MOUSEPAD_CASE_GAP` de folga, do lado do mouse,
- * mas nunca tanto que o mouse saia de cima do mousepad (aí ele fica sob a
- * borda do gabinete, que sobe a espessura dele).
+ * O centro do mousepad em x: sob o mouse se não cruza o gabinete; senão encostado nele, com `MOUSEPAD_CASE_GAP`,
+ * sem o mouse sair de cima do mousepad.
  */
 function awayFromCase(
   x: number,
@@ -199,9 +177,8 @@ function awayFromCase(
 }
 
 /**
- * Contorno no tampo: a caixa da peça em volta da origem, girada em Y. Com
- * giro de ±90° (o monitor em retrato), largura e profundidade trocam de eixo;
- * em outro ângulo, vale a caixa alinhada aos eixos que envolve a girada.
+ * Contorno no tampo: a caixa da peça em volta da origem, girada em Y. Com ±90°, largura e fundo trocam de eixo; em
+ * outro ângulo, vale a caixa alinhada que envolve a girada.
  */
 export function footprint({ position: [x, , z], rotationY, body }: AssembledItem): TopRect {
   const [width, , depth] = sizeOf(body);
@@ -222,10 +199,7 @@ export function overlaps(a: TopRect, b: TopRect): boolean {
   );
 }
 
-/**
- * O centro puxado até a peça caber entre `min` e `max`; quem já cabe não se
- * mexe, e a peça maior que o espaço fica no meio dele.
- */
+/** O centro puxado até a peça caber entre `min` e `max`; a maior que o espaço fica no meio dele. */
 export function clampCenter(center: number, size: number, min: number, max: number): number {
   if (size >= max - min) {
     return (min + max) / 2;
@@ -238,11 +212,7 @@ export function clampCenter(center: number, size: number, min: number, max: numb
   return center > high + EPSILON ? high : center;
 }
 
-/**
- * O desenho escolhido na face de cima do tapete, nas medidas reais dele (já
- * escaladas, para o desenho não esticar). Liso (ou sem o campo) e a caixa
- * genérica ficam como estão.
- */
+/** O desenho escolhido na face de cima do tapete, nas medidas reais dele; liso e a caixa genérica ficam como estão. */
 function withDeskmatPattern(body: ItemBody, desenho: DeskmatPattern | undefined): ItemBody {
   if (body.kind !== "model" || desenho === undefined || desenho === "liso") {
     return body;

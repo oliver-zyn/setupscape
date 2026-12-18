@@ -6,13 +6,9 @@ const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 
 /**
- * Assinatura da parte visível da cena: quais objetos aparecem e a posição,
- * a rotação, a escala e a geometria de cada um. Muda quando uma peça entra,
- * sai, se mexe, troca de geometria ou um GLB termina de carregar; não muda com a câmera (que fica na cena,
- * como a `PerspectiveCamera` do drei), a intensidade da luz ou a cor. As
- * sombras (mapa e de contato) só precisam ser desenhadas de novo quando ela
- * muda. Duas cenas diferentes podem, em tese, dar o mesmo número; na prática
- * isso só atrasaria uma sombra até a próxima mudança.
+ * Assinatura da parte visível da cena: quais objetos aparecem e a posição, o giro, a escala e a geometria de cada
+ * um. Não muda com a câmera, a intensidade da luz ou a cor; as sombras só são redesenhadas quando ela muda. Uma
+ * colisão do hash só atrasaria uma sombra até a próxima mudança.
  */
 export function sceneSignature(root: Object3D): number {
   let hash = FNV_OFFSET;

@@ -44,20 +44,15 @@ import {
 import type { ItemOf, Scene, SceneInterior } from "./schema";
 
 /*
- * As escolhas do interior do PC. Cada uma grava só o que difere
- * do padrão do gabinete (`pieces/interior.ts`): voltar ao padrão tira o
- * campo, e a parte sem campo nenhum sai do `interior`. O que não cabe no
- * gabinete é recusado com o motivo do painel (`SceneEditError`); repetir o
- * estado devolve a mesma cena. Depois de cada escolha, o interior passa por
- * `fitInterior` (trocar a placa pode tirar os 4 pentes; o radiador, as
- * ventoinhas do lugar dele).
+ * As escolhas do interior do PC. Cada uma grava só o que difere do padrão do gabinete (`pieces/interior.ts`):
+ * voltar ao padrão tira o campo, e a parte sem campo nenhum sai do `interior`. O que não cabe é recusado com o
+ * motivo do painel (`SceneEditError`), e o interior passa por `fitInterior` depois de cada escolha.
  */
 
 type PcItem = ItemOf<"pc">;
 type Part = keyof SceneInterior;
 type PartOf<P extends Part> = NonNullable<SceneInterior[P]>;
 
-/** Erro de quem chama com o motivo do painel. */
 function refuse(blocker: string | null): void {
   if (blocker !== null) {
     throw new SceneEditError(blocker);
@@ -115,8 +110,6 @@ function rgbField(on: boolean): false | undefined {
   return on ? undefined : false;
 }
 
-// --- Placa-mãe ---------------------------------------------------------------------------
-
 /** O tamanho da placa-mãe; a maior que cabe (o padrão) tira o campo. */
 export function setBoardSize(scene: Scene, tamanho: BoardSize): Scene {
   checkOneOf(tamanho, BOARD_SIZES, "tamanho da placa-mãe inválido");
@@ -133,8 +126,6 @@ export function setBoardSize(scene: Scene, tamanho: BoardSize): Scene {
 export function setBoardColor(scene: Scene, cor: string | null): Scene {
   return changePart(scene, "placa_mae", (board) => withColor(board, cor));
 }
-
-// --- Cooler ------------------------------------------------------------------------------
 
 /**
  * O cooler: torre, torre dupla, baixo ou water cooler. O padrão do gabinete
@@ -210,8 +201,6 @@ export function setCoolerRgb(scene: Scene, on: boolean): Scene {
   return changePart(scene, "cooler", (cooler) => withField(cooler, "rgb", rgb));
 }
 
-// --- Memória -----------------------------------------------------------------------------
-
 /** Os pentes de memória: 2 (o padrão) tira o campo; 4 só nas placas de 4 slots. */
 export function setRamCount(scene: Scene, pentes: RamCount): Scene {
   checkOneOf(pentes, RAM_COUNTS, "pentes de memória inválidos");
@@ -229,14 +218,10 @@ export function setRamColor(scene: Scene, cor: string | null): Scene {
   return changePart(scene, "memoria", (memory) => withColor(memory, cor));
 }
 
-// --- Fonte -------------------------------------------------------------------------------
-
 /** Cor da fonte (`null` volta à preta). */
 export function setPsuColor(scene: Scene, cor: string | null): Scene {
   return changePart(scene, "fonte", (psu) => withColor(psu, cor));
 }
-
-// --- Ventoinhas do gabinete --------------------------------------------------------------
 
 /**
  * Quantas ventoinhas num lugar. No lugar das que o gabinete já mostra de
@@ -267,8 +252,6 @@ export function setFansColor(scene: Scene, cor: string | null): Scene {
   return changePart(scene, "ventoinhas", (fans) => withColor(fans, cor));
 }
 
-// --- Cabos -------------------------------------------------------------------------------
-
 /** Põe ou tira os cabos extensores (tirar leva a cor deles). */
 export function setCables(scene: Scene, on: boolean): Scene {
   if (typeof on !== "boolean") {
@@ -285,9 +268,6 @@ export function setCablesColor(scene: Scene, cor: string | null): Scene {
   return changePart(scene, "cabos", (cables) => withColor(cables, cor));
 }
 
-// --- Placa de vídeo ----------------------------------------------------------------------
-
-/** O tipo da placa de vídeo: 1, 2 ou 3 ventoinhas, ou a de turbina. */
 export function setGpuKind(scene: Scene, kind: GpuKind): Scene {
   checkOneOf(kind, GPU_KINDS, "tipo de placa de vídeo inválido");
   if (kind !== "turbina") {
@@ -314,13 +294,7 @@ export function setGpuRgb(scene: Scene, on: boolean): Scene {
   return sameJson(next, gpu) ? scene : replaceItem(scene, pc, { ...pc, placa_de_video: next });
 }
 
-// --- Luz do PC ---------------------------------------------------------------------------
-
-/**
- * "Luz colorida" do gabinete: acende (o padrão, sem os campos) ou apaga o RGB
- * de todas as peças de dentro de uma vez: cooler, memória, ventoinhas e a
- * placa de vídeo, se houver.
- */
+/** Acende (o padrão, sem os campos) ou apaga de uma vez o RGB de todas as peças de dentro do gabinete. */
 export function setPcLights(scene: Scene, on: boolean): Scene {
   const lit = setFansRgb(setRamRgb(setCoolerRgb(scene, on), on), on);
   return requirePc(lit).placa_de_video ? setGpuRgb(lit, on) : lit;

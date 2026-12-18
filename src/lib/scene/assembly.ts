@@ -86,68 +86,40 @@ export { KEYBOARD_MOUSE_GAP } from "./assembly-peripherals";
 
 export interface AssembledScene {
   /**
-   * PC, monitor(es) e o braço deles, teclado, mouse, tapete, cadeira e
-   * extras (mesa, chão, parede). O que se apoia no tampo e cruza o tapete já
-   * subiu a espessura dele; o braço, preso na borda, e os monitores que ele
-   * segura não sobem.
+   * As peças escolhidas e os extras. O que se apoia no tampo e cruza o tapete já subiu a espessura dele; o braço,
+   * preso na borda, e os monitores que ele segura não sobem.
    */
   items: readonly AssembledItem[];
-  /**
-   * Onde a peça de cada slot está ou entraria (o PC no chão quando não cabe
-   * na mesa; nos extras, a próxima superfície livre). Os marcadores apontam
-   * para cá.
-   */
+  /** Onde a peça de cada slot está ou entraria (os marcadores apontam para cá). */
   slotAnchors: Readonly<Record<SlotId, SlotAnchor>>;
   /** Superfícies (mesa, chão, parede) com algum extra desenhado; a prateleira não entra. */
   usedExtraSurfaces: ReadonlySet<AnchorSurface>;
   /** Não cabe mais nenhum extra: o marcador "Adicionar extra" fica como preenchido. */
   extrasFull: boolean;
-  /**
-   * Onde cada extra da cena ficou (o encaixe) ou por que não aparece, na
-   * ordem da cena: o que não coube fica guardado na cena, não é desenhado e
-   * o painel avisa.
-   */
+  /** Onde cada extra ficou ou por que não aparece, na ordem da cena (o que não coube fica guardado). */
   extras: readonly ExtraOutcome[];
   /** Altura (y) do topo do monitor desenhado (sem o braço); `null` sem monitor. */
   monitorTop: number | null;
   /** Altura (y) do topo do gabinete desenhado, na mesa ou no chão; `null` sem gabinete. */
   pcTop: number | null;
-  /**
-   * Fitas de LED acesas (`fitas`): sob o tampo e atrás de cada monitor
-   * desenhado, com os decalques de brilho delas. Fora de `items`: não são
-   * peças escolhidas nem têm marcador.
-   */
+  /** Fitas de LED acesas, com os decalques. Fora de `items`: não são peças escolhidas nem têm marcador. */
   ledStrips: LedStripAssembly;
-  /**
-   * A prateleira na parede e o painel hexagonal sob ela (`prateleira`), com
-   * o lugar que cabe (ou o motivo) e o halo do painel. Fora de `items`,
-   * como as fitas.
-   */
+  /** A prateleira e o painel hexagonal, com o lugar (ou o motivo) e o halo. Fora de `items`, como as fitas. */
   wallShelf: WallShelfAssembly;
   /**
-   * O quarto vestido (`decoracao`): o tapete, o banquinho e o painel ripado,
-   * com o lugar de cada um (ou `null` sem lugar). Fora de `items`: não são
-   * peças escolhidas e nada sobe por cima do tapete. Com o painel desenhado,
-   * o que está pendurado na parede sobre ele (em `items`, `wallShelf` e
-   * `ledStrips`) já fica montado nas ripas.
+   * O quarto vestido, com o lugar de cada peça. Fora de `items`, e nada sobe por cima do tapete. Com o painel
+   * ripado, o que está pendurado na parede sobre ele já fica nas ripas.
    */
   roomDecor: RoomDecorAssembly;
   /** Algum projetor de estrelas está desenhado: à noite, na qualidade Alta, a cena acende as estrelas. */
   starProjector: boolean;
-  /**
-   * A barra de luz desenhada no topo do monitor 1 (a peça está em `items`):
-   * de onde sai e para onde aponta o spot dela e a poça de luz no tampo.
-   * `null` sem barra.
-   */
+  /** A barra de luz do monitor principal (a peça está em `items`): o spot e a poça no tampo. `null` sem barra. */
   lightBar: LightBarGlow | null;
 }
 
 /**
- * Monta a lista do que desenhar a partir da cena (cada peça pelas opções
- * dela, `pieces/resolve.ts`) e do manifesto, nos encaixes da mesa da cena
- * (`mesa.modelo`; a `desk_120` se o site não a conhece). Mesa e quarto ficam
- * de fora (são sempre desenhados). Peça sem modelo no manifesto (ou de outra
- * categoria) vira a caixa da categoria.
+ * Monta o que desenhar a partir da cena e do manifesto, nos encaixes da mesa (a `desk_120` se o site não conhece
+ * a da cena). Mesa e quarto ficam de fora. Peça sem modelo no manifesto vira a caixa da categoria.
  */
 export function assembleScene(scene: Scene, manifest: ModelManifest | null): AssembledScene {
   const base = assembleBase(scene, manifest);
@@ -205,11 +177,7 @@ export function assembleScene(scene: Scene, manifest: ModelManifest | null): Ass
   };
 }
 
-/**
- * Tudo menos a prateleira, o que vai nela e os pôsteres depois do 1º: as
- * peças, os extras da mesa e do chão e o 1º pôster, já sobre o tapete. É o
- * que a prateleira e as fitas olham para achar o lugar delas.
- */
+/** Tudo menos a prateleira, o que vai nela e os pôsteres depois do 1º: o que a prateleira e as fitas olham. */
 function assembleBase(scene: Scene, manifest: ModelManifest | null) {
   const desk = resolveDeskModel(scene.mesa.modelo);
   const anchors = DESK_ANCHORS[desk];
@@ -247,11 +215,8 @@ interface WallAssembly {
 }
 
 /**
- * A parede sobre a base. Com uma planta pendente pedida, a prateleira sobe
- * para os ramos caírem livres (`raiseForPlant`), mas só se a planta aparece
- * nela assim e o painel pedido não perde o lugar com a subida: senão fica na
- * altura de sempre, e a planta que não tem lugar lá fica guardada com o
- * motivo (`folhagem`, `cheia`…).
+ * A parede sobre a base. Com uma planta pendente, a prateleira sobe para os ramos caírem livres, mas só se a
+ * planta aparece nela assim e o painel não perde o lugar; senão a planta fica guardada com o motivo.
  */
 function placeWall(scene: Scene, base: AssembledBase, manifest: ModelManifest | null): WallAssembly {
   const at = (raiseForPlant: boolean) => assembleWall(scene, base, manifest, raiseForPlant);
@@ -281,21 +246,15 @@ function assembleWall(
 }
 
 /**
- * Onde a prateleira e o painel caberiam na cena como ela está (ou por que
- * não), pedidos ou não, como a montagem decidiria com os dois ligados: o
- * painel da cena usa para bloquear o interruptor que não cabe e dizer o
- * motivo.
+ * Onde a prateleira e o painel caberiam na cena (ou por que não), com os dois ligados: o painel do editor
+ * bloqueia o interruptor que não cabe e diz o motivo.
  */
 export function wallShelfFit(scene: Scene, manifest: ModelManifest | null = null): WallShelfLayout {
   const asked: Scene = { ...scene, prateleira: { ...scene.prateleira, painel: true } };
   return placeWall(asked, assembleBase(asked, manifest), manifest).wallShelf.layout;
 }
 
-/**
- * O que a cena desenha da prateleira (ela, o painel e a fita na borda), para
- * a lista de peças e o card. Sem o manifesto: as caixas têm as medidas dos
- * modelos, e a decisão é a mesma da cena.
- */
+/** O que a cena desenha da prateleira, para a lista de peças e o card; sem o manifesto, decide igual à cena. */
 export function wallShelfShown(scene: Scene): WallShelfShown {
   if (scene.prateleira === undefined) {
     return { shelf: false, panel: false, strip: false };
@@ -303,20 +262,12 @@ export function wallShelfShown(scene: Scene): WallShelfShown {
   return wallShelfShownOf(scene, assembleScene(scene, null).wallShelf.layout);
 }
 
-/**
- * Onde o tapete, o banquinho e o painel ripado caberiam na cena como ela
- * está (pedidos ou não): o painel da cena usa para bloquear o interruptor
- * que não cabe e dizer o motivo.
- */
+/** Onde o tapete, o banquinho e o painel ripado caberiam (pedidos ou não), para o painel bloquear o interruptor. */
 export function roomDecorFit(scene: Scene, manifest: ModelManifest | null = null): RoomDecorLayout {
   return assembleScene(scene, manifest).roomDecor.layout;
 }
 
-/**
- * O que a cena desenha do quarto vestido, para a lista de peças e o card.
- * Sem o manifesto: as caixas têm as medidas dos modelos, e a decisão é a
- * mesma da cena.
- */
+/** O que a cena desenha do quarto vestido, para a lista de peças e o card; sem o manifesto, decide igual à cena. */
 export function roomDecorShown(scene: Scene): RoomDecorShown {
   if (scene.decoracao === undefined) {
     return { tapete: false, banquinho: false, painel_ripado: false };
@@ -325,9 +276,8 @@ export function roomDecorShown(scene: Scene): RoomDecorShown {
 }
 
 /**
- * Onde o apoio de pulso caberia na cena como ela está (pedido ou não), ou
- * por que não: o painel usa para bloquear o interruptor que não cabe e dizer
- * o motivo. Só olha o teclado e a mesa (o gabinete e os extras não mudam).
+ * Onde o apoio de pulso caberia (pedido ou não), ou por que não, para o painel bloquear o interruptor. Só olha o
+ * teclado e a mesa.
  */
 export function wristRestFit(scene: Scene, manifest: ModelManifest | null = null): WristRestLayout {
   const anchors = DESK_ANCHORS[resolveDeskModel(scene.mesa.modelo)];
@@ -340,14 +290,9 @@ export function wristRestShown(scene: Scene): boolean {
 }
 
 /**
- * O que a montagem põe antes do gabinete (monitores, o braço deles e o 1º
- * extra de cima da mesa), o que disso o gabinete na mesa não pode cobrir e o
- * gabinete. O 1º extra fica do lado oposto ao segundo monitor (`leadRoom`).
- * Com caixas de som, uma decisão só: o 1º extra sai do lugar de sempre para
- * fora da caixa do lado dele só se, com ele lá, o gabinete (onde ele fica
- * então) deixa o par inteiro no tampo; senão o 1º extra fica no lugar de
- * sempre e o par não cabe. Os outros extras da mesa vêm depois e desviam do
- * gabinete.
+ * O que vai antes do gabinete (monitores, braço e o 1º extra de cima da mesa) e o que disso ele não pode
+ * cobrir. Com caixas de som, o 1º extra sai para fora da caixa do lado dele só se o gabinete deixa o par
+ * inteiro no tampo; senão fica no lugar de sempre e o par não cabe.
  */
 function beforeCase(scene: Scene, manifest: ModelManifest | null) {
   const desk = resolveDeskModel(scene.mesa.modelo);
@@ -387,11 +332,7 @@ function samePlace(a: LeadExtra | null, b: LeadExtra | null): boolean {
   return a.item.rotationY === b.item.rotationY && a.item.position.every((value, axis) => value === b.item.position[axis]);
 }
 
-/**
- * Por que o gabinete da cena não cabe em cada lado do tampo (`null`: cabe),
- * como `assembleScene` decide; `null` sem gabinete. O painel usa para
- * bloquear a posição que não cabe e dizer o motivo.
- */
+/** Por que o gabinete não cabe em cada lado do tampo (`null`: cabe), como `assembleScene` decide. */
 export function pcDeskFit(
   scene: Scene,
   manifest: ModelManifest | null = null,
@@ -416,13 +357,11 @@ function assembleChair(
 }
 
 interface MonitorSpan {
-  /** Menor x da borda esquerda. */
   left: number;
-  /** Maior x da borda direita. */
   right: number;
 }
 
-/** Bordas dos monitores desenhados, pela caixa de cada um com o giro (o segundo vira para a cadeira); `null` sem monitor. */
+/** Bordas dos monitores desenhados, pela caixa de cada um com o giro; `null` sem monitor. */
 function spanOf(monitors: readonly AssembledItem[]): MonitorSpan | null {
   if (monitors.length === 0) {
     return null;

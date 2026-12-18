@@ -3,17 +3,12 @@ import type { JointPose } from "@/lib/models/instance";
 import type { Vec3 } from "./anchors";
 
 /**
- * Pose do braço articulado (docs/MODELOS_3D.md, "Braço de monitor"), por
- * funções puras: a montagem diz onde fica a face da placa VESA de cada braço
- * e daqui saem a altura dos colares, a arfagem e a guinada de cada junta,
- * com o cotovelo para fora, nunca atrás da parede nem na traseira dos
- * monitores. Tudo relativo à origem do braço (eixo do poste, no topo do
- * tampo), com a placa virada para onde o monitor dela olha (+Z, ou o segundo
- * monitor girado para a cadeira).
+ * Pose do braço articulado (docs/MODELOS_3D.md, "Braço de monitor"): da face da placa VESA de cada braço saem a
+ * altura dos colares e os giros das juntas, com o cotovelo para fora. Tudo relativo à origem do braço (eixo do
+ * poste, no topo do tampo).
  */
 
 
-/** Um monitor que o braço segura. */
 export interface ArmTarget {
   /** Face da placa VESA (o ponto VESA do monitor), relativa à origem do braço. */
   vesa: Vec3;
@@ -23,17 +18,12 @@ export interface ArmTarget {
   side: -1 | 1;
 }
 
-/**
- * A traseira de um monitor no plano do tampo, relativa à origem do braço: a
- * linha de trás da carcaça, da ponta da esquerda à da direita (girada com o
- * monitor, ela fica inclinada).
- */
+/** A traseira de um monitor no plano do tampo, relativa à origem do braço: a linha de trás da carcaça. */
 export interface MonitorBack {
   left: readonly [x: number, z: number];
   right: readonly [x: number, z: number];
 }
 
-/** A pose de um braço, já resolvida. */
 export interface ArmSegment {
   /** Braço do GLB: o 1 tem o colar de baixo. */
   index: 1 | 2;
@@ -59,10 +49,8 @@ export interface ArmSegment {
 const EPSILON = 1e-9;
 
 /**
- * A pose dos braços para cada alvo (um no simples, dois no duplo), com cada
- * cotovelo atrás da traseira dos monitores (`behindBacks`). `null` se
- * algum alvo está fora do alcance, da faixa do colar, da arfagem, ou se o
- * cotovelo bateria na parede ou no monitor.
+ * A pose dos braços para cada alvo (um no simples, dois no duplo), com cada cotovelo atrás da traseira dos monitores;
+ * `null` se algum alvo está fora do alcance ou o cotovelo bateria.
  */
 export function solveArms(targets: readonly ArmTarget[], backs: readonly MonitorBack[]): ArmSegment[] | null {
   const collars = collarsFor(targets.map((target) => target.vesa[1]));
@@ -84,11 +72,8 @@ interface CollarChoice {
 }
 
 /**
- * Colar de cada braço: na altura que deixa o segmento de cima nivelado
- * (placa no centro do colar + `elbowRise`), dentro da faixa do poste. No
- * duplo, o braço 1 (colar de baixo) segura o monitor de placa mais baixa (o
- * da esquerda, se as alturas são iguais), e os dois colares se afastam por
- * igual até ficarem a `collarGap`; a arfagem compensa.
+ * Colar de cada braço na altura que deixa o segmento de cima nivelado. No duplo, o braço 1 (colar de baixo) segura a
+ * placa mais baixa, e os colares se afastam até `collarGap`; a arfagem compensa.
  */
 function collarsFor(heights: readonly number[]): CollarChoice[] | null {
   const { elbowRise, collarMin, collarMax, collarGap } = MONITOR_ARM;
@@ -114,12 +99,8 @@ function collarsFor(heights: readonly number[]): CollarChoice[] | null {
 }
 
 /**
- * Os dois segmentos no plano do tampo, pela lei dos cossenos, com o segmento
- * de cima encurtado pela arfagem. O punho fica `headReach` atrás da placa, na
- * direção para onde ela olha. Das duas soluções, fica a do cotovelo para
- * fora, mais para o lado de `side` (no empate, a mais para trás); `null` se
- * ela bate na parede ou na traseira dos monitores (quem monta avança os
- * monitores até caber).
+ * Os dois segmentos no plano do tampo, pela lei dos cossenos, com o punho `headReach` atrás da placa. Fica a solução
+ * com o cotovelo para fora, mais para o lado de `side`; `null` se ela bate.
  */
 function solvePlanar(
   { vesa, yaw, side }: ArmTarget,
@@ -167,12 +148,8 @@ function elbowFits(x: number, z: number, backs: readonly MonitorBack[]): boolean
 }
 
 /**
- * O cotovelo em (x, z) fica a pelo menos `elbowRadius` atrás do plano da
- * traseira de cada monitor atrás dele (os que a largura da coluna cruza em
- * x); fora de todos, do mais perto (o cotovelo não fica ao lado da tela). A
- * distância é na perpendicular ao plano: de frente, é a diferença em z; o
- * segundo monitor girado tem o plano inclinado, e a ponta de dentro dele,
- * mais para trás, só conta para o cotovelo atrás dela.
+ * O cotovelo fica a pelo menos `elbowRadius` atrás do plano da traseira de cada monitor que a coluna cruza em x (fora
+ * de todos, do mais perto), na perpendicular ao plano, que é inclinado no segundo monitor girado.
  */
 function behindBacks(backs: readonly MonitorBack[], x: number, z: number): boolean {
   const { elbowRadius } = MONITOR_ARM;
@@ -213,11 +190,7 @@ export interface LocalBox {
 /** Meia espessura dos segmentos e do punho, para a caixa da pose. */
 const SEGMENT_HALF = 0.025;
 
-/**
- * A caixa que o braço posado ocupa: grampo e poste, colares, segmentos,
- * cotovelos e cabeças até a face da placa. Serve ao marcador e ao
- * enquadramento do card (as medidas do manifesto são as da pose de repouso).
- */
+/** A caixa do braço posado, para o marcador e o card (as medidas do manifesto são as da pose de repouso). */
 export function armBox(segments: readonly ArmSegment[]): LocalBox {
   const { clamp: grip, poleTop, plateSize, elbowRadius, headReach } = MONITOR_ARM;
   const min: [number, number, number] = [-grip.halfWidth, grip.bottom, grip.back];

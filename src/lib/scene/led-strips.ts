@@ -31,18 +31,12 @@ import type { Scene } from "./schema";
 import { WALL_SHELF_SIZE, WALL_SHELF_SOCKETS, type ShelfPlacement } from "./wall-shelf";
 
 /**
- * Fitas de LED da cena (`fitas`), por funções puras: onde cada fita fica
- * (sob o tampo, atrás de cada monitor desenhado e sob a borda da frente da
- * prateleira), o modelo `led_strip`
- * esticado no comprimento dela e os decalques de brilho que ela acende no
- * chão e na parede. As medidas seguem docs/MODELOS_3D.md ("Fita de LED").
- * Nenhuma luz nova: o brilho é o `emissive_strip`
- * do modelo, o bloom e os decalques.
+ * Fitas de LED da cena: sob o tampo, atrás de cada monitor desenhado e sob a prateleira, com as medidas de
+ * docs/MODELOS_3D.md ("Fita de LED"). O brilho é o `emissive_strip`, o bloom e os decalques, sem luz nova.
  */
 
 const LED_STRIP_PLACES = ["mesa", "monitor", "prateleira"] as const;
 
-/** Onde vai uma fita: sob o tampo principal, atrás dos monitores ou na borda da prateleira. */
 export type LedStripPlace = (typeof LED_STRIP_PLACES)[number];
 
 export function isLedStripPlace(value: unknown): value is LedStripPlace {
@@ -54,20 +48,13 @@ export function ledStripsOn(scene: Scene): boolean {
   return scene.fitas?.mesa === true || scene.fitas?.monitor === true || scene.fitas?.prateleira === true;
 }
 
-/**
- * A cor das fitas: a própria, senão a da luz do quarto, senão o roxo
- * padrão da luz do quarto. `null` sem fita acesa.
- */
+/** A cor das fitas: a própria, senão a da luz do quarto, senão o roxo padrão dela; `null` sem fita acesa. */
 export function ledStripColor(scene: Scene): string | null {
   if (!ledStripsOn(scene)) return null;
   return scene.fitas?.cor ?? scene.ambiente?.cor ?? DEFAULT_ROOM_LIGHT_COLOR;
 }
 
-/**
- * Quantas fitas a cena desenha: a da mesa, uma atrás de cada monitor que
- * aparece (`shownMonitors`: o que não coube na mesa não ganha fita) e a da
- * prateleira, quando ela aparece (`wallShelfShown(...).strip`).
- */
+/** Quantas fitas a cena desenha: a da mesa, uma atrás de cada monitor que aparece e a da prateleira que aparece. */
 export function ledStripQuantity(scene: Scene, shownMonitorCount: number, shelfStripShown = false): number {
   return (
     (scene.fitas?.mesa === true ? 1 : 0) +
@@ -79,7 +66,6 @@ export function ledStripQuantity(scene: Scene, shownMonitorCount: number, shelfS
 /** Giro das fitas: ordem dos ângulos de Euler de `AssembledStrip.rotation` (Y, depois Z, depois X). */
 export const LED_STRIP_ROTATION_ORDER = "YZX";
 
-/** Uma fita a desenhar. */
 export interface AssembledStrip {
   /** Estável entre montagens: serve de `key` no React. */
   key: string;
@@ -98,10 +84,7 @@ export interface AssembledStrip {
   body: ItemBody;
 }
 
-/**
- * Plano de brilho aditivo, colado no chão ou na parede: o mesmo formato dos
- * decalques da luz do quarto (`RoomGlowDecal`).
- */
+/** Plano de brilho aditivo colado no chão ou na parede, no formato dos decalques da luz do quarto. */
 export interface GlowDecal {
   name: string;
   position: Vec3;
@@ -129,7 +112,6 @@ const DESK_TOP_THICKNESS = 0.03;
 export const DESK_STRIP_BACK_INSET = 0.06;
 /** Da borda do lado ao fim da fita: as pernas vão de 0,03 a 0,075 da borda, mais 1 cm. */
 const DESK_STRIP_SIDE_INSET = 0.085;
-/** Folga da fita até o gaveteiro. */
 const DRAWERS_STRIP_GAP = 0.01;
 /** Lado direito do gaveteiro da `desk_120_drawers` (x, relativo à origem), mais a folga. */
 const DRAWERS_RIGHT_X = -0.155 + DRAWERS_STRIP_GAP;
@@ -158,11 +140,7 @@ const QUARTER_TURN = Math.PI / 2;
 /** O halo passa das bordas do painel: quanto a mais na largura e na altura. */
 const HALO_MARGIN = { x: 0.5, y: 0.45 } as const;
 
-/**
- * As fitas acesas e os decalques delas, a partir das peças já montadas (os
- * monitores no lugar final, no pé ou no braço) e da prateleira desenhada
- * (`shelf`; `null` sem ela).
- */
+/** As fitas acesas e os decalques delas, a partir das peças já montadas e da prateleira desenhada (`shelf`). */
 export function assembleLedStrips(
   scene: Scene,
   desk: DeskModelId,
@@ -208,10 +186,8 @@ function isDrawnMonitor(item: AssembledItem): boolean {
 }
 
 /**
- * Sob o tampo principal, perto da borda de trás, entre as pernas (na
- * `desk_120_drawers`, ao lado do gaveteiro: à direita dele, ou à esquerda
- * com ele à direita, `drawersRight`; na `desk_160_drawers`, no vão entre os
- * dois), com a face de fixação na face de baixo do tampo e a luz para o chão.
+ * Sob o tampo principal, perto da borda de trás, entre as pernas ou ao lado do gaveteiro, com a face de fixação na
+ * face de baixo do tampo e a luz para o chão.
  */
 export function deskStrip(desk: DeskModelId, drawersRight = false): StripPlacement {
   const layout = DESK_LAYOUTS[desk];
@@ -261,7 +237,6 @@ function deskGlow({ position: [x, , z], length }: StripPlacement): GlowDecal[] {
   ];
 }
 
-/** O monitor como desenhado: modelo da família, escala e orientação. */
 interface MonitorFrame {
   modelId: MonitorModelId;
   scaleX: number;
@@ -294,11 +269,8 @@ function monitorFrameOf(body: ItemBody): MonitorFrame {
 }
 
 /**
- * Na traseira da carcaça, acima do pescoço (e da placa do braço), deitada
- * com a luz para a parede. Em retrato gira com o painel: fica de pé, ao lado
- * do centro. O comprimento é 0,8 da carcaça; no curvo, até onde a ponta fica
- * a `CURVE_MAX_GAP` da carcaça. Devolve também o tamanho do painel no mundo
- * (largura e altura), para o halo.
+ * Na traseira da carcaça, acima do pescoço e da placa do braço, deitada com a luz para a parede; em retrato, gira com
+ * o painel. No curvo, vai até a ponta ficar a `CURVE_MAX_GAP` da carcaça. Devolve também o painel no mundo (o halo).
  */
 function monitorStrip(monitor: AssembledItem): { strip: StripPlacement; panel: readonly [number, number] } {
   const { modelId, scaleX, scaleY, portrait } = monitorFrameOf(monitor.body);
@@ -344,11 +316,7 @@ function monitorHalo({ key, position: [x, y] }: StripPlacement, [width, height]:
   };
 }
 
-/**
- * No `socket_strip` da prateleira, sem giro (como sob o tampo): colada na
- * face de baixo, perto da borda da frente, com a luz para o chão. Vai até 2
- * cm antes de cada ponta da tábua.
- */
+/** No `socket_strip` da prateleira, sem giro: colada na face de baixo, com a luz para o chão. */
 function shelfStrip(shelf: ShelfPlacement): StripPlacement {
   const [x, y, z] = shelf.position;
   const [sx, sy, sz] = WALL_SHELF_SOCKETS.socket_strip;

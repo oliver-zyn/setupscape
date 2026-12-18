@@ -17,10 +17,8 @@ export const DESK_MODEL_IDS = [
 
 export type DeskModelId = (typeof DESK_MODEL_IDS)[number];
 
-/** A mesa padrão: a de toda cena sem `mesa.modelo` ou com um modelo desconhecido. */
 export const DEFAULT_DESK_MODEL: DeskModelId = "desk_120";
 
-/** Altura do tampo de todas as mesas do contrato. */
 export const DESK_TOP_Y = 0.75;
 
 /** Retângulo no plano do tampo (x, z), em metros. */
@@ -32,9 +30,8 @@ export interface TopRect {
 }
 
 /**
- * Os dois gaveteiros da `desk_160_drawers`, do chão até o tampo, relativos à
- * origem: as faces de dentro e de fora (x) do da direita, e o da esquerda é
- * o simétrico em volta da origem; a frente e o fundo (z) dos dois.
+ * Os dois gaveteiros da `desk_160_drawers`, do chão ao tampo, relativos à origem: faces de dentro e de fora (x) do
+ * da direita (o da esquerda é o simétrico) e frente e fundo (z) dos dois.
  */
 interface Pedestals {
   innerX: number;
@@ -50,9 +47,8 @@ export interface DeskLayout {
   /** Onde o site põe a origem do GLB. */
   origin: Vec3;
   /**
-   * Largura (X) e profundidade (Z) do tampo principal, centrado na origem.
-   * Na `desk_l`, sem o braço: o que fica sobre o tampo não pode ir para lá
-   * só porque a caixa da mesa inclui o braço.
+   * Largura (X) e profundidade (Z) do tampo principal, centrado na origem. Na `desk_l`, sem o braço: nada sobre o
+   * tampo vai para lá só porque a caixa da mesa o inclui.
    */
   top: { width: number; depth: number };
   /** Encaixes relativos à origem, como no contrato. */
@@ -183,16 +179,14 @@ export const DESK_LAYOUTS: Readonly<Record<DeskModelId, DeskLayout>> = {
 };
 
 /**
- * A única mesa com o gaveteiro de um lado: o lado dele (`mesa.gaveteiro`) só
- * vale nela. A `desk_160_drawers`, com um de cada lado, é simétrica.
+ * A única mesa com o gaveteiro de um lado: `mesa.gaveteiro` só vale nela. A `desk_160_drawers`, com um de cada
+ * lado, é simétrica.
  */
 export const DRAWERS_DESK: DeskModelId = "desk_120_drawers";
 
 /**
- * O gaveteiro fica à direita: a `desk_120_drawers` com `gaveteiro: "direita"`.
- * A mesa toda é desenhada espelhada em X (pernas e travessas são simétricas),
- * e o que dependia do lado dele (fita sob o tampo, gabinete no chão) troca de
- * lado. Em qualquer outra mesa, ou sem o campo, falso.
+ * A `desk_120_drawers` com `gaveteiro: "direita"`: a mesa é desenhada espelhada em X, e o que depende do lado do
+ * gaveteiro (fita sob o tampo, gabinete no chão) troca de lado.
  */
 export function drawersOnRight(desk: DeskModelId, gaveteiro: DrawerSide | undefined): boolean {
   return desk === DRAWERS_DESK && gaveteiro === "direita";
@@ -224,9 +218,8 @@ export function onDesk({ origin }: DeskLayout, [x, y, z]: Vec3): Vec3 {
 }
 
 /**
- * Como `onDesk`, arredondado ao nanômetro: a planta sempre esteve em
- * z = -0,10 exato, e 0,05 + (-0,15) daria -0,09999999999999999. Os outros
- * encaixes continuam com a soma de `onDesk`, sem mudar nenhum bit.
+ * Como `onDesk`, arredondado ao nanômetro: a planta fica em z = -0,10 exato, e 0,05 + (-0,15) daria
+ * -0,09999999999999999.
  */
 export function onDeskRounded(desk: DeskLayout, point: Vec3): Vec3 {
   const [x, y, z] = onDesk(desk, point);
@@ -238,7 +231,6 @@ export function toNanometer(value: number): number {
   return Math.round(value * 1e9) / 1e9;
 }
 
-/** O encaixe no sistema do site: a origem da mesa mais o encaixe do contrato. */
 export function deskSocket(desk: DeskLayout, socket: DeskSocket): Vec3 {
   return onDesk(desk, desk.sockets[socket]);
 }
