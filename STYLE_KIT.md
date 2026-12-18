@@ -47,7 +47,7 @@ Minimalista e estilizado, formas simples, cores sólidas, sem texturas e sem det
 | Gabinete `pc_case_mid`, cadeira gamer | 4.000 |
 | Gabinetes por tipo (rodada 3c) | por modelo, de 3.000 a 5.000: tabela em "Rodada 3c: gabinetes por tipo" |
 | Cadeira ergonômica | 5.500 |
-| Mesa simples (`desk_120`, `desk_140`, `desk_160`) | 3.000 |
+| Mesa simples e com dois gaveteiros (`desk_120`, `desk_140`, `desk_160`, `desk_160_drawers`) | 3.000 |
 | Mesa com gaveteiro e em L (`desk_120_drawers`, `desk_l`) | 4.500 |
 | Desk mat e mousepad (`deskmat`) | 300 |
 | Quarto (paredes, chão, janela) | 3.000 |
@@ -150,7 +150,7 @@ Telas, RGB e LEDs brilham no site (mais à noite) e alimentam o bloom. Para isso
 | `keyboard_tkl` | `keyboard` | ~0,36 m em X | sem teclado numérico |
 | `keyboard_full` | `keyboard` | ~0,44 m em X | o da rodada 1 |
 | `deskmat` | `deskmat` | 0,90 × 0,40 m, 3 mm de espessura | paramétrico: ver abaixo |
-| `desk_140`, `desk_160`, `desk_120_drawers`, `desk_l` | `desk` | ver o contrato das mesas | |
+| `desk_140`, `desk_160`, `desk_120_drawers`, `desk_160_drawers`, `desk_l` | `desk` | ver o contrato das mesas | |
 | `chair_ergonomic` | `chair` | até 0,66 m de largura, assento a ~0,46 m | encosto de malha com apoio de cabeça, braços, base de cinco pontas |
 
 - **Teclados.** Todos os formatos usam o mesmo corpo com `paint_main`, as teclas no mesmo material do `keyboard_full` e a origem no centro da base. O site escolhe o GLB pelo formato (`layout` do catálogo).
@@ -176,11 +176,12 @@ Todas as mesas têm o tampo a 0,75 m do chão e a borda de trás do tampo em z =
 | `desk_120_drawers` | 1,20 × 0,60 m | (0, 0, 0) | gaveteiro sob o lado esquerdo: x de -0,555 a -0,155, z de -0,27 a 0,23 (relativo à origem), do chão até o tampo |
 | `desk_140` | 1,40 × 0,70 m | (0, 0, 0,05) | |
 | `desk_160` | 1,60 × 0,70 m | (0, 0, 0,05) | |
+| `desk_160_drawers` | 1,60 × 0,70 m | (0, 0, 0,05) | dois gaveteiros de 0,38 × 0,58 m, um sob cada ponta, sem pernas nem travessas: x de ±0,39 a ±0,77, z de -0,31 a 0,27 (relativo à origem), do chão até o tampo |
 | `desk_l` | 1,60 × 0,60 m, mais um braço à esquerda | (0, 0, 0) | braço de x -0,80 a -0,30 e z -0,30 a 0,70 (relativo à origem); o posto de trabalho fica 0,10 m à direita para a cadeira não bater no braço |
 
 Encaixes (empties `socket_*` no GLB), relativos à origem da mesa, em metros (x, y, z):
 
-| Socket | `desk_120` e `desk_120_drawers` | `desk_140` | `desk_160` | `desk_l` |
+| Socket | `desk_120` e `desk_120_drawers` | `desk_140` | `desk_160` e `desk_160_drawers` | `desk_l` |
 | --- | --- | --- | --- | --- |
 | `socket_monitor` | (0, 0,75, -0,12) | (0, 0,75, -0,15) | (0, 0,75, -0,15) | (0,10, 0,75, -0,12) |
 | `socket_keyboard` | (-0,08, 0,75, 0,15) | (-0,08, 0,75, 0,18) | (-0,08, 0,75, 0,18) | (0,02, 0,75, 0,15) |
@@ -192,23 +193,24 @@ Encaixes (empties `socket_*` no GLB), relativos à origem da mesa, em metros (x,
 
 Posições que o site calcula (não são empties), também relativas à origem da mesa:
 
-| Posição | `desk_120` e `desk_120_drawers` | `desk_140` | `desk_160` | `desk_l` |
-| --- | --- | --- | --- | --- |
-| Gabinete no chão | (0,40, 0, -0,05) | (0,48, 0, -0,08) | (0,58, 0, -0,08) | (0,58, 0, -0,05) |
-| Face interna das pernas da direita (x) | 0,525 | 0,625 | 0,725 | 0,725 |
-| Extra da mesa na frente, quando não cabe ao lado dos monitores | (-0,48, 0,75, 0,12) | (-0,55, 0,75, 0,18) | (-0,65, 0,75, 0,18) | igual ao `socket_extra` |
+| Posição | `desk_120` e `desk_120_drawers` | `desk_140` | `desk_160` | `desk_160_drawers` | `desk_l` |
+| --- | --- | --- | --- | --- | --- |
+| Gabinete no chão | (0,40, 0, -0,05) | (0,48, 0, -0,08) | (0,58, 0, -0,08) | (0,885, 0, -0,08), ao lado da mesa | (0,58, 0, -0,05) |
+| Face interna das pernas da direita (x) | 0,525 | 0,625 | 0,725 | 0,39 (do gaveteiro) | 0,725 |
+| Extra da mesa na frente, quando não cabe ao lado dos monitores | (-0,48, 0,75, 0,12) | (-0,55, 0,75, 0,18) | (-0,65, 0,75, 0,18) | (-0,65, 0,75, 0,18) | igual ao `socket_extra` |
 
 E no sistema do site (absoluto):
 
-| Posição | `desk_120` e `desk_120_drawers` | `desk_140` | `desk_160` | `desk_l` |
-| --- | --- | --- | --- | --- |
-| Extra no chão (planta) | (0,85, 0, -0,10) | (0,95, 0, -0,10) | (1,05, 0, -0,10) | (1,05, 0, -0,10) |
-| Extra na parede (pôster) | (-0,50, 1,30, -0,32) | igual | igual | igual |
+| Posição | `desk_120` e `desk_120_drawers` | `desk_140` | `desk_160` | `desk_160_drawers` | `desk_l` |
+| --- | --- | --- | --- | --- | --- |
+| Extra no chão (planta) | (0,85, 0, -0,10) | (0,95, 0, -0,10) | (1,05, 0, -0,10) | (1,05, 0, -0,10); com o gabinete no chão, logo à direita dele | (1,05, 0, -0,10) |
+| Extra na parede (pôster) | (-0,50, 1,30, -0,32) | igual | igual | igual | igual |
 
 Regras para o modelador:
 
 - Embaixo do lado direito de cada mesa, o espaço do gabinete no chão fica livre: de x = (gabinete no chão - 0,125) até a face interna das pernas, de z na borda de trás até (gabinete no chão + 0,25), do chão até 0,47 m. Nenhuma travessa ou gaveta ali.
 - O vão das pernas da cadeira (x de -0,35 a 0,35 em volta do `socket_chair`, z a partir de 0) fica livre até 0,65 m de altura. Acima disso pode passar a travessa da frente, que fica entre 0,66 e 0,72 m. Na `desk_120_drawers`, o vão começa em z 0,23, à frente do gaveteiro.
+- Na `desk_160_drawers` não sobra lugar embaixo: o gabinete no chão fica ao lado da mesa, com a face de dentro 1 cm à direita do gaveteiro da direita (x = 0,78) em qualquer largura, e a profundidade pela regra das outras. O espaço dele fica livre: de x 0,78 a 1,06 (o mais largo, 0,28 m), da borda de trás até (gabinete no chão + 0,25), do chão até 0,47 m. O vão da cadeira passa entre os gaveteiros, com 4 cm de folga de cada lado.
 - Pernas e travessas seguem o estilo da `desk_120` (pernas quadradas chanfradas, tampo em madeira da paleta, estrutura em `paint_main`). O `desk_120` ganha o `socket_deskmat` quando for regerado.
 
 ## Rodada 2: escala conferida
@@ -275,7 +277,7 @@ As medidas da tabela são as do `dimensions_m` do manifesto. Ajuste: o `case_ful
 - **Malha e madeira.** A frente de malha é um módulo com moldura `paint_main` e barras cruzadas (passo de 9 mm, furos de ~5,5 mm, furos de verdade até o fundo escuro do módulo), sem textura. `part_front_wood` (só no `case_mid_mesh`): 7 ripas verticais de madeira no rebaixo de 8 mm da moldura, sobre a malha, sem mudar a caixa envolvente; o site mostra na "frente de madeira" e esconde nos outros.
 - **`socket_gpu`.** Mesma convenção do `pc_case_mid`: a ponta do suporte traseiro da GPU-base, encostada por dentro na parede de trás, com a borda PCIe a 22 mm da parede da placa-mãe; a GPU corre ao longo de Z, girada -90° em Y pelo site, com as ventoinhas para baixo. Nos tipos a altura sai de cima para baixo: a zona do processador (cooler, memória e ventoinha de trás, 0,12 m; 0,095 m no compacto) fica sob o teto (no `case_full`, sob uma folga de 5 cm; no panorâmico, sob o radiador e as ventoinhas dele), e a GPU mais grossa aceita (3,5 slots) cabe logo abaixo dela, com pelo menos 2 cm até a cobertura da fonte ou as ventoinhas do piso. Conferido pelo `case_set.py`: a `gpu_2fan`, a `gpu_3fan`, uma de 3,5 slots e a mais comprida que cabe (até 0,40 m) não cruzam nada do gabinete.
 - **GPU máxima.** Da parede de trás à da frente do corpo, por dentro (no `case_mid_glass` e no `case_full`, as ventoinhas da frente ficam no módulo da frente, fora do caminho). No `case_compact` a GPU-base de 300 mm cabe com 1 cm de folga; acima de 0,31 m (escala x 1,03) ela atravessaria a frente, e por isso o site limita o comprimento da GPU ao máximo do modelo (tabela `src/lib/models/case-models.ts`, que acompanha a escala z do gabinete; o `pc_case_mid` aceita 0,40 m).
-- **Embaixo das mesas.** Todos têm até 0,58 m de altura (abaixo de 0,64, sob as travessas) e até 0,28 m de largura. Conferido pelo `case_set.py` nas cinco mesas, com o gabinete espelhado no chão, a `gpu_3fan` dentro, o quarto e as duas cadeiras: nada se cruza. Posição: a do contrato ("Gabinete no chão"), corrigida pela largura: x = face interna da perna da direita - largura/2 - 0,01 quando isso fica à esquerda do contrato. O `case_panoramic` fica em 0,375 na `desk_120` e na `desk_120_drawers`, 0,475 na `desk_140` e 0,575 na `desk_160` e na `desk_l`; o `case_full` em 0,395 na `desk_120` e na `desk_120_drawers` (nas outras, no lugar do contrato). Na mesa, o panorâmico desce para o chão na `desk_120` (cobriria o mouse) e ao lado de um 34" na `desk_140` e na `desk_l`. Folga até a perna, na `desk_120`: de 0,5 cm (`case_full`) a 3,5 cm (`case_compact`); traseira a pelo menos 2 cm da parede de fundo.
+- **Embaixo das mesas.** Todos têm até 0,58 m de altura (abaixo de 0,64, sob as travessas) e até 0,28 m de largura. Conferido pelo `case_set.py` nas seis mesas (na `desk_160_drawers`, ao lado da mesa, com a face de dentro 1 cm à direita do gaveteiro), com o gabinete espelhado no chão, a `gpu_3fan` dentro, o quarto e as duas cadeiras: nada se cruza. Posição: a do contrato ("Gabinete no chão"), corrigida pela largura: x = face interna da perna da direita - largura/2 - 0,01 quando isso fica à esquerda do contrato. O `case_panoramic` fica em 0,375 na `desk_120` e na `desk_120_drawers`, 0,475 na `desk_140` e 0,575 na `desk_160` e na `desk_l`; o `case_full` em 0,395 na `desk_120` e na `desk_120_drawers` (nas outras, no lugar do contrato). Na mesa, o panorâmico desce para o chão na `desk_120` (cobriria o mouse) e ao lado de um 34" na `desk_140` e na `desk_l`. Folga até a perna, na `desk_120`: de 0,5 cm (`case_full`) a 3,5 cm (`case_compact`); traseira a pelo menos 2 cm da parede de fundo.
 
 ## Rodada 3b: braço de monitor
 
@@ -299,7 +301,7 @@ A caixa é a da pose de repouso (braços esticados para a frente), do manípulo 
 | `socket_vesa_<i>` | head | (0, 0, 0,06) | empty no centro da face da frente da placa | a traseira do monitor encosta aqui |
 
 - **Origem e mesa.** Origem no eixo do poste, na superfície de cima do tampo (y = 0 é o topo do tampo, a 0,75 m). A borda de trás do tampo fica `edge_offset` = 0,035 m atrás do eixo do poste: no site, a origem do braço vai em (x, 0,75, borda de trás + 0,035), ou seja, z = -0,265 em todas as mesas (borda de trás em z = -0,30).
-- **Grampo em C (serve nas cinco mesas: tampo de 0,03 m, travessa de trás a 0,03 m da borda, parede 0,02 m atrás da borda).** Largura 0,07 m (x ±0,035). Placa de cima de 10 mm sobre o tampo, de 0,042 m à frente do eixo do poste até a borda. Atrás da borda: placa de 8 mm (até z = -0,043; sobra 1,2 cm até a parede), de 10 mm acima do tampo até 48 mm abaixo da face de cima. Embaixo do tampo: mordente de 12 mm, 6 mm abaixo do lado de baixo do tampo, só nos primeiros 0,024 m a partir da borda (de z = -0,035 a -0,011 no sistema do braço; a travessa de trás começa a 0,03 m da borda, 6 mm de folga). Parafuso a 0,013 m à frente da borda, com sapata de 18 mm encostada no lado de baixo do tampo e manípulo de 22 mm de diâmetro, embaixo do mordente, até 0,068 m abaixo da face de cima. Tudo do grampo embaixo do tampo fica entre a borda e 0,024 m à frente dela.
+- **Grampo em C (serve nas seis mesas: tampo de 0,03 m, travessa de trás a 0,03 m da borda ou, na `desk_160_drawers`, gaveteiros a 0,04 m dela, parede 0,02 m atrás da borda).** Largura 0,07 m (x ±0,035). Placa de cima de 10 mm sobre o tampo, de 0,042 m à frente do eixo do poste até a borda. Atrás da borda: placa de 8 mm (até z = -0,043; sobra 1,2 cm até a parede), de 10 mm acima do tampo até 48 mm abaixo da face de cima. Embaixo do tampo: mordente de 12 mm, 6 mm abaixo do lado de baixo do tampo, só nos primeiros 0,024 m a partir da borda (de z = -0,035 a -0,011 no sistema do braço; a travessa de trás começa a 0,03 m da borda, 6 mm de folga). Parafuso a 0,013 m à frente da borda, com sapata de 18 mm encostada no lado de baixo do tampo e manípulo de 22 mm de diâmetro, embaixo do mordente, até 0,068 m abaixo da face de cima. Tudo do grampo embaixo do tampo fica entre a borda e 0,024 m à frente dela.
 - **Poste.** 35 mm de diâmetro, do pé (flange de 52 mm de diâmetro, de y 0,010 a 0,024) ao topo, com tampa de 38 mm de diâmetro: topo a 0,50 m acima do tampo.
 - **Colar.** 56 mm de diâmetro, 0,05 m de altura; a origem do `arm_<i>_lower` é o centro do colar (o eixo do segmento de baixo). Faixa do centro do colar: y de 0,051 a 0,463 (do pé à tampa, com 2 mm de folga). No duplo, os colares não se sobrepõem: o centro do colar 2 fica pelo menos 0,052 acima do colar 1 (colar 1 de 0,051 a 0,411, colar 2 de 0,103 a 0,463). Essa distância basta com os braços para lados diferentes (conferido no `monitor_arm_double_monitors.png`, colares em 0,20 e 0,252); se os dois braços puderem ficar um sobre o outro em planta, mantenha pelo menos 0,12 (as placas têm 0,11). Pose de repouso do GLB: colar em 0,25 no simples; 0,19 e 0,31 no duplo.
 - **Medidas.** L1 = 0,25 (eixo do poste ao eixo do cotovelo), L2 = 0,25 (cotovelo ao punho), alcance da cabeça 0,06 (pivô do punho à face da placa, com o centro da placa na altura do pivô). O pivô do upper fica 0,036 acima do eixo do lower, para o segmento de cima passar por cima do de baixo ao dobrar (6 mm de folga com a arfagem em 0). Placa VESA 0,11 × 0,11 × 0,008 (padrão 100 × 100), suporte de 0,07 × 0,075 atrás dela.

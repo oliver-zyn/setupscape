@@ -14,6 +14,9 @@ script e GLB, que só chama desk_entry daqui:
                       (desk_120_drawers.py): ele apoia o tampo no lugar das pernas da
                       esquerda; caixa paint_main, frentes na madeira do tampo e
                       puxadores <id>_handle
+    desk_160_drawers  1,60 x 0,70 sobre dois gaveteiros altos de cinco gavetas, um sob
+                      cada ponta do tampo, sem pernas nem travessas (desk_160_drawers.py);
+                      caixa e frentes paint_main, puxador cavado na borda de cima da frente
     desk_l            1,60 x 0,60 com um braço de 0,50 x 1,00 m na borda esquerda,
                       vindo para a frente, num tampo só em L sobre cinco pernas (desk_l.py)
 
@@ -21,7 +24,8 @@ Encaixes (empties socket_*) nas posições da tabela do contrato de cada formato
 sistema do site. Em variantes de outro tamanho, x e z dos encaixes sobre o tampo
 acompanham a largura e a profundidade, y acompanha a altura do tampo e socket_chair
 fica sempre a 0,25 m da borda frontal. O gaveteiro (0,40 x 0,50 m) fica sempre a
-4,5 cm da borda esquerda e a 3 cm da de trás; o braço do L, sempre na borda esquerda.
+4,5 cm da borda esquerda e a 3 cm da de trás; os dois gaveteiros (0,38 x 0,58 m), sempre
+a 3 cm da borda do lado e a 4 cm da de trás; o braço do L, sempre na borda esquerda.
 
 Executar: veja tools/blender/README.md. Exemplo de variante:
     blender --background --factory-startup --python tools/blender/desk_120.py -- \
@@ -90,6 +94,27 @@ TOP_REVEAL = 0.012  # da frente de cima até o tampo
 HANDLE_SIZE = (0.12, 0.012, 0.012)  # largura, profundidade (para a frente) e altura
 HANDLE_DROP = 0.035  # do alto da frente até o centro do puxador
 
+# Gaveteiros da desk_160_drawers, no sistema do site: um sob cada ponta do tampo, de
+# TWIN_WIDTH x TWIN_DEPTH, a TWIN_SIDE da borda do lado e TWIN_BACK da de trás, do chão até o
+# tampo, no lugar das pernas (não há pernas nem travessas). A caixa emoldura as frentes com
+# TWIN_RIM em volta; as frentes entram nela, TWIN_INSET atrás da face, e o puxador é cavado
+# na borda de cima de cada uma (sem alça). Caixa e frentes em paint_main.
+TWIN_WIDTH = 0.38
+TWIN_DEPTH = 0.58
+TWIN_SIDE = 0.03
+TWIN_BACK = 0.04
+TWIN_SHARES = (0.18, 0.19, 0.20, 0.21, 0.22)  # altura de cada gaveta, de cima para baixo
+TWIN_RIM = 0.015  # moldura da caixa em volta das frentes
+TWIN_CAVITY = 0.02  # quanto a abertura entra na caixa
+TWIN_INSET = 0.002  # da face da caixa à face da frente
+TWIN_PLINTH = 0.04  # do chão à borda de baixo da última frente (rodapé recuado)
+TWIN_PLINTH_SETBACK = 0.01
+TWIN_TOP_REVEAL = 0.004  # da moldura de cima à primeira frente
+TWIN_BEVEL = 0.0015
+GRIP_WIDTH = 0.12  # puxador cavado: largura na borda de cima da frente
+GRIP_DEPTH = 0.022  # quanto ele desce no meio
+GRIP_STEPS = 8  # segmentos da curva
+
 # Braço do L (desk_l), no sistema do site: ARM_WIDTH a partir da borda esquerda, da
 # borda de trás até ARM_LENGTH para a frente.
 ARM_WIDTH = 0.50
@@ -125,11 +150,15 @@ class DeskShape:
     sockets: dict[str, tuple[float, float, float]]
     drawers: bool = False  # gaveteiro sob o lado esquerdo, no lugar das pernas da esquerda
     arm: bool = False  # braço do L na borda esquerda
+    twin_drawers: bool = False  # um gaveteiro sob cada ponta, no lugar de todas as pernas
 
 
 # Tabela "Encaixes" do contrato das mesas: monitor, keyboard, mouse, deskmat, pc, extra, chair.
 SOCKETS_120 = contract_sockets(
     (0.0, -0.12), (-0.08, 0.15), (0.28, 0.15), (0.10, 0.10), (0.45, -0.05), (-0.48, -0.12), (0.0, 0.55)
+)
+SOCKETS_160 = contract_sockets(
+    (0.0, -0.15), (-0.08, 0.18), (0.28, 0.18), (0.10, 0.15), (0.65, -0.08), (-0.65, -0.15), (0.0, 0.60)
 )
 SHAPES = {
     "desk_120": DeskShape(DEFAULT_WIDTH, DEFAULT_DEPTH, SOCKETS_120),
@@ -140,14 +169,9 @@ SHAPES = {
             (0.0, -0.15), (-0.08, 0.18), (0.28, 0.18), (0.10, 0.15), (0.55, -0.08), (-0.55, -0.15), (0.0, 0.60)
         ),
     ),
-    "desk_160": DeskShape(
-        1.60,
-        0.70,
-        contract_sockets(
-            (0.0, -0.15), (-0.08, 0.18), (0.28, 0.18), (0.10, 0.15), (0.65, -0.08), (-0.65, -0.15), (0.0, 0.60)
-        ),
-    ),
+    "desk_160": DeskShape(1.60, 0.70, SOCKETS_160),
     "desk_120_drawers": DeskShape(DEFAULT_WIDTH, DEFAULT_DEPTH, SOCKETS_120, drawers=True),
+    "desk_160_drawers": DeskShape(1.60, 0.70, SOCKETS_160, twin_drawers=True),
     "desk_l": DeskShape(
         1.60,
         0.60,
@@ -200,6 +224,8 @@ def socket_positions(
 
 def frame_layout(shape: DeskShape) -> Callable[[float, float, float], tuple[list[tuple[float, float]], list[Box]]]:
     """Pernas e travessas do formato."""
+    if shape.twin_drawers:
+        return no_frame
     return l_frame if shape.arm else drawers_frame if shape.drawers else rect_frame
 
 
@@ -209,11 +235,14 @@ def chair_clear_start(depth: float, shape: DeskShape) -> float:
 
 
 def chair_gaps(width: float, depth: float, shape: DeskShape) -> list[float | None]:
-    """Folga em x (m) entre cada perna e o vão das pernas da cadeira, na ordem das pernas;
-    None para perna atrás do vão. Negativa: a perna entra no vão."""
-    legs, _aprons = frame_layout(shape)(width, depth, DEFAULT_HEIGHT - TOP_THICKNESS)
+    """Folga em x (m) entre cada perna (ou gaveteiro, na desk_160_drawers) e o vão das pernas
+    da cadeira, na ordem das pernas; None para perna atrás do vão. Negativa: entra no vão."""
     chair_x = shape.sockets["socket_chair"][0] * width / shape.width
     left, right = chair_x - CHAIR_CLEAR_HALF, chair_x + CHAIR_CLEAR_HALF
+    if shape.twin_drawers:
+        # Os gaveteiros vão da borda de trás até z 0,27, dentro do vão em z: só x conta.
+        return [max(left - x1, x0 - right) for x0, x1, _y0, _y1 in twin_bounds(width, depth)]
+    legs, _aprons = frame_layout(shape)(width, depth, DEFAULT_HEIGHT - TOP_THICKNESS)
     start = chair_clear_start(depth, shape)
     half = LEG_SIZE / 2.0
     # y do Blender é -z do site: a perna está no vão se a face da frente dela passa de start.
@@ -238,6 +267,8 @@ def check(width: float, depth: float, height: float, shape: DeskShape = SHAPES[M
         raise ValueError("mesa grande demais: máximo 3,0 x 1,5 m com tampo a 1,3 m")
     if shape.drawers and (width < 0.9 or depth < PEDESTAL_BACK + PEDESTAL_DEPTH + 0.04):
         raise ValueError("mesa com gaveteiro: mínimo 0,9 x 0,57 m")
+    if shape.twin_drawers and depth < TWIN_BACK + TWIN_DEPTH + 0.02:
+        raise ValueError("mesa com dois gaveteiros: mínimo de 0,64 m de profundidade")
     if shape.arm and depth > ARM_LENGTH - 0.2:
         limit = f"{ARM_LENGTH - 0.2:.2f}".replace(".", ",")
         raise ValueError(f"mesa em L: no máximo {limit} m de profundidade")
@@ -317,6 +348,76 @@ def drawers_frame(width: float, depth: float, under: float) -> tuple[list[tuple[
         ),
     ]
     return legs, aprons
+
+
+def no_frame(_width: float, _depth: float, _under: float) -> tuple[list[tuple[float, float]], list[Box]]:
+    """Sem pernas nem travessas: os dois gaveteiros apoiam o tampo (desk_160_drawers)."""
+    return [], []
+
+
+def twin_bounds(width: float, depth: float) -> list[tuple[float, float, float, float]]:
+    """Caixas dos dois gaveteiros no Blender, o da esquerda primeiro: x0, x1 (esquerda,
+    direita) e y0, y1 (frente, trás)."""
+    back = depth / 2.0 - TWIN_BACK
+    outer = width / 2.0 - TWIN_SIDE
+    inner = outer - TWIN_WIDTH
+    return [(-outer, -inner, back - TWIN_DEPTH, back), (inner, outer, back - TWIN_DEPTH, back)]
+
+
+def grip_outline(width: float, height: float) -> list[tuple[float, float]]:
+    """Contorno da frente (x, z do Blender, em volta do centro) com o puxador cavado: a borda
+    de cima desce em curva no meio, GRIP_DEPTH no fundo, ao longo de GRIP_WIDTH."""
+    half_w, half_h, half_grip = width / 2.0, height / 2.0, GRIP_WIDTH / 2.0
+    grip = [
+        (half_grip - GRIP_WIDTH * step / GRIP_STEPS, half_h - GRIP_DEPTH * math.sin(math.pi * step / GRIP_STEPS))
+        for step in range(GRIP_STEPS + 1)
+    ]
+    return [(-half_w, -half_h), (half_w, -half_h), (half_w, half_h), *grip, (-half_w, half_h)]
+
+
+def build_twin_drawers(
+    scene: bpy.types.Scene, model_id: str, width: float, depth: float, under: float, paint
+) -> bpy.types.Object:
+    """Os dois gaveteiros: caixa com a frente aberta numa moldura (TWIN_RIM), rodapé recuado
+    e cinco frentes com o puxador cavado, tudo paint_main e dentro de twin_bounds."""
+    unit = sk.MeshBuilder()
+    usable = under - TWIN_RIM - TWIN_TOP_REVEAL - TWIN_PLINTH - DRAWER_GAP * (len(TWIN_SHARES) - 1)
+    front_t = TWIN_CAVITY - TWIN_INSET
+    for x0, x1, y0, y1 in twin_bounds(width, depth):
+        center_x = (x0 + x1) / 2.0
+        unit.open_box(
+            (x1 - x0, y1 - y0, under),
+            (center_x, (y0 + y1) / 2.0, under / 2.0),
+            paint,
+            paint,
+            side="-y",
+            rim=TWIN_RIM,
+            wall=y1 - y0 - TWIN_CAVITY,
+            bevel=LEG_BEVEL,
+        )
+        inner_w = x1 - x0 - 2.0 * TWIN_RIM
+        plinth_h = TWIN_PLINTH - DRAWER_GAP - TWIN_RIM
+        plinth_t = TWIN_CAVITY - TWIN_PLINTH_SETBACK
+        unit.box(
+            (inner_w, plinth_t, plinth_h),
+            (center_x, y0 + TWIN_PLINTH_SETBACK + plinth_t / 2.0, TWIN_RIM + plinth_h / 2.0),
+            paint,
+            drop=("+y", "+x", "-x", "-z"),
+        )
+        top = under - TWIN_RIM - TWIN_TOP_REVEAL
+        for share in TWIN_SHARES:
+            height = usable * share
+            unit.prism(
+                grip_outline(inner_w - 2.0 * DRAWER_GAP, height),
+                front_t,
+                (center_x, y0 + TWIN_INSET + front_t / 2.0, top - height / 2.0),
+                paint,
+                axis="y",
+                bevel=TWIN_BEVEL,
+                drop=("+y",),
+            )
+            top -= height + DRAWER_GAP
+    return unit.to_object(f"{model_id}_drawers", scene)
 
 
 def arm_outline(width: float, depth: float) -> list[tuple[float, float]]:
@@ -427,21 +528,24 @@ def build(
     # Faces encostadas no tampo ou dentro das pernas ficam de fora (não aparecem).
     under = height - TOP_THICKNESS
     legs, aprons = frame_layout(shape)(width, depth, under)
-    frame = sk.MeshBuilder()
-    for x, y in legs:
-        frame.box(
-            (LEG_SIZE, LEG_SIZE, under),
-            (x, y, under / 2.0),
-            paint,
-            bevel=LEG_BEVEL,
-            bevel_edges="vertical",
-            drop=("+z",),
-        )
-    for size, center, drop in aprons:
-        frame.box(size, center, paint, drop=drop)
-    objects.append(frame.to_object(f"{model_id}_frame", scene))
+    if legs or aprons:
+        frame = sk.MeshBuilder()
+        for x, y in legs:
+            frame.box(
+                (LEG_SIZE, LEG_SIZE, under),
+                (x, y, under / 2.0),
+                paint,
+                bevel=LEG_BEVEL,
+                bevel_edges="vertical",
+                drop=("+z",),
+            )
+        for size, center, drop in aprons:
+            frame.box(size, center, paint, drop=drop)
+        objects.append(frame.to_object(f"{model_id}_frame", scene))
     if shape.drawers:
         objects.append(build_drawers(scene, model_id, width, depth, under, paint, wood))
+    if shape.twin_drawers:
+        objects.append(build_twin_drawers(scene, model_id, width, depth, under, paint))
 
     for name, position in socket_positions(width, depth, height, shape).items():
         objects.append(sk.socket(name, position, scene))

@@ -284,6 +284,7 @@ PLANNED_IDS = (
     "desk_120_drawers",
     "desk_140",
     "desk_160",
+    "desk_160_drawers",
     "desk_l",
     "room_basic",
     "pc_case_mid",
