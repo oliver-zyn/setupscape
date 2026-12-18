@@ -17,7 +17,6 @@ import { DESK_MODEL_IDS, type DeskModelId } from "@/lib/scene/desks";
 import { framingSubject } from "@/lib/scene/framing-subject";
 import { ROOM_PATCHES, SURROUND_PATCHES, type RoomPatch } from "@/lib/scene/room-surfaces";
 import { createEmptyScene, type Scene, type SceneItem } from "@/lib/scene/schema";
-import type { CardPart } from "@/lib/share-card/card-parts";
 import { OG_CARD_FORMAT, SHARE_CARD_FORMATS, type CardFormat } from "@/lib/share-card/formats";
 import { layoutShareCard, sceneFade, type CardScene } from "@/lib/share-card/layout";
 import {
@@ -96,32 +95,16 @@ function subjectOf(desk: DeskModelId, itens: readonly SceneItem[]): Vec3[] {
   return framingSubject(assembleScene(sceneOn(desk, itens), MANIFEST).items, desk);
 }
 
-/** Lista de peças com nomes longos: a medida finge 0,55 em da fonte por letra. */
-function cardParts(count: number): CardPart[] {
-  return Array.from({ length: count }, (_, index) => ({
-    label: `Categoria ${index}`,
-    group: "pc" as const,
-    name: `Peça de nome comprido número ${index}`,
-  }));
-}
-
+/** A medida finge 0,55 em da fonte por letra. */
 const measure = (text: string, font: string) => text.length * Number(/(\d+)px/.exec(font)?.[1] ?? 16) * 0.55;
 
-/** O lugar da cena em cada formato, com o card vazio e o cheio (a cena muda de altura). */
+/** O lugar da cena em cada formato, sem e com título (a cena muda de altura). */
 function sceneAreas(): { name: string; scene: CardScene }[] {
   const formats: CardFormat[] = [SHARE_CARD_FORMATS.story, SHARE_CARD_FORMATS.feed, OG_CARD_FORMAT];
   return formats.flatMap((format) =>
-    [0, 5].map((count) => ({
-      name: `${format.id} com ${count} peças`,
-      scene: layoutShareCard(
-        format,
-        {
-          title: count ? "Meu setup com um título de duas linhas no card" : null,
-          parts: cardParts(count),
-          link: "x.y/s/abc",
-        },
-        measure,
-      ).scene,
+    [null, "Meu setup com um título de duas linhas no card"].map((title) => ({
+      name: `${format.id} ${title ? "com" : "sem"} título`,
+      scene: layoutShareCard(format, { title, link: "x.y/s/abc" }, measure).scene,
     })),
   );
 }
@@ -211,7 +194,7 @@ describe("sceneFade", () => {
 });
 
 describe("framedPose: a câmera", () => {
-  const story = AREAS.find((area) => area.name === "story com 5 peças")!.scene;
+  const story = AREAS.find((area) => area.name === "story com título")!.scene;
 
   it.each(CAMERA_VIEW_IDS.flatMap((view) => DESK_MODEL_IDS.map((desk) => [view, desk] as const)))(
     "%s na %s: olha na mesma direção e com o mesmo campo de visão da vista da tela",
@@ -219,7 +202,8 @@ describe("framedPose: a câmera", () => {
       const own = cameraViewFor(view, desk);
       const subject = subjectOf(desk, SETUPS["dois 27 em retrato"]);
       const pose = framedPose(own, subject, story.width, story.height, story.fade);
-      expect(direction(pose).angleTo(direction(own))).toBeLessThan(1e-9);
+      // `angleTo` usa acos: um ulp abaixo de 1 no produto escalar já dá 1,5e-8 rad.
+      expect(direction(pose).angleTo(direction(own))).toBeLessThan(1e-7);
       expect(pose.fov).toBe(poseForView(own, story.width / story.height).fov);
     },
   );

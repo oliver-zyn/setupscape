@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { cardHint, type CardStatus } from "@/lib/share-card/card-messages";
-import type { CardPart } from "@/lib/share-card/card-parts";
 import {
   SHARE_CARD_FORMATS,
   shareCardFileName,
@@ -20,14 +19,12 @@ export interface ShareCardContent {
   title: string | null;
   /** Link curto do rodapé, na origem pública (veja `shortSetupLink`). */
   link: string;
-  /** Até 5 peças principais, de `cardParts`. */
-  parts: readonly CardPart[];
 }
 
 /**
  * Gera e baixa o card (story ou feed): PNG feito no navegador com a cena na
- * vista e na luz escolhidas, o título (se houver), as peças principais e o
- * link curto. Sem a captura da cena (carregando ou com falha), não há card e
+ * vista e na luz escolhidas, o título (se houver) e o link curto (as peças
+ * ficam no link). Sem a captura da cena (carregando ou com falha), não há card e
  * `hint` diz por quê. Um card por vez.
  */
 export function useShareCardDownload(slug: string, content: ShareCardContent) {
@@ -44,7 +41,6 @@ export function useShareCardDownload(slug: string, content: ShareCardContent) {
       const blob = await renderShareCard({
         format: SHARE_CARD_FORMATS[format],
         title: content.title,
-        parts: content.parts,
         link: content.link,
         snapshot,
       });

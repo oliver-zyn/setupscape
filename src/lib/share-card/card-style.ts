@@ -1,5 +1,3 @@
-import type { SlotGroupId } from "@/lib/scene/slots";
-
 /**
  * O visual do card (story, feed e imagem do link): o tema escuro do site,
  * mesmo com o site no tema claro. Cada valor espelha um token do bloco
@@ -12,7 +10,7 @@ export const CARD_COLORS = {
   /** Lugar da cena na imagem do link sem a imagem guardada. */
   raised: "#1e1f2d",
   text: "#f2f1f8",
-  /** Rótulos, "Veja em 3D em" e a descrição. */
+  /** O convite antes do link e a descrição. */
   muted: "#bdbcd0",
   /** Cantos escurecidos (vinheta) do card e da cena. */
   vignette: "rgb(8 8 14 / 0.6)",
@@ -32,23 +30,8 @@ export const CARD_COLOR_TOKENS: Readonly<Record<CardColor, string>> = {
   led: "--color-zone-neutro",
 };
 
-/**
- * Luz por zona: o ponto ao lado do rótulo de cada peça tem a cor do grupo
- * dela, como no painel de peças do site (`--color-zone-<grupo>`, escuro).
- */
-export const CARD_ZONE_COLORS: Readonly<Record<SlotGroupId, string>> = {
-  pc: "#8c9dff",
-  monitor: "#4fd3e6",
-  perifericos: "#ff85dc",
-  cadeira: "#ffb648",
-  extras: "#6fdc9c",
-};
-
 /** Brilho do filete de LED: o `--accent-glow` (55% do acento). */
 export const CARD_LED_GLOW_ALPHA = 0.55;
-
-/** Espaçamento do rótulo em caixa alta (`--label-tracking`), em ems. */
-export const CARD_LABEL_TRACKING_EM = 0.14;
 
 /** A marca como no site (`Wordmark`): minúsculas, inclinada em `--wordmark-skew`. */
 export const CARD_WORDMARK = {
@@ -65,13 +48,13 @@ export const CARD_WORDMARK = {
 export const CARD_VIGNETTE = { centerX: 0.5, centerY: 0.45, clearUntil: 0.4 } as const;
 
 /** Papéis do texto no card; cada um tem uma instância da Archivo. */
-export type CardTypeRole = "wordmark" | "title" | "label" | "name" | "body";
+export type CardTypeRole = "wordmark" | "title" | "body";
 
 /** Larguras que o `font` do canvas aceita (só palavras-chave). */
-type CardStretch = "expanded" | "semi-expanded" | "normal" | "semi-condensed";
+type CardStretch = "expanded" | "normal";
 
 export interface CardTypeface {
-  /** Largura da Archivo: expandida 125%, semi 112,5%, normal 100%, semicondensada 87,5%. */
+  /** Largura da Archivo: expandida 125% ou normal 100%. */
   stretch: CardStretch;
   weight: number;
   /**
@@ -91,31 +74,18 @@ const EXPANDED_900: CardTypeface = {
 
 /**
  * A largura da letra como hierarquia, como no site: expandida e pesada para
- * a marca e o título; um pouco larga para os rótulos em caixa alta;
- * semicondensada para os nomes das peças; normal para o link.
+ * a marca e o título; normal para o convite, o link e a descrição.
  */
 export const CARD_TYPE: Readonly<Record<CardTypeRole, CardTypeface>> = {
   wordmark: EXPANDED_900,
   title: EXPANDED_900,
-  label: {
-    stretch: "semi-expanded",
-    weight: 650,
-    ogFamily: "Archivo SemiExpanded",
-    ogFile: "archivo-semiexpanded-650.ttf",
-  },
-  name: {
-    stretch: "semi-condensed",
-    weight: 600,
-    ogFamily: "Archivo SemiCondensed",
-    ogFile: "archivo-semicondensed-600.ttf",
-  },
   body: { stretch: "normal", weight: 500, ogFamily: "Archivo", ogFile: "archivo-500.ttf" },
 };
 
 /** Família quando a página não diz a do `next/font` (testes, servidor). */
 export const CARD_FALLBACK_FAMILY = "Archivo, sans-serif";
 
-/** O `font` do canvas: largura, peso, tamanho e família ("semi-condensed 600 34px …"). */
+/** O `font` do canvas: largura, peso, tamanho e família ("expanded 900 56px …"). */
 export function cardFont(role: CardTypeRole, size: number, family: string): string {
   const { stretch, weight } = CARD_TYPE[role];
   return `${stretch} ${weight} ${size}px ${family}`;

@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { SETUP_IMAGE_SIZE } from "@/lib/setups/setup-image";
-import { MAX_CARD_PARTS, type CardPart } from "./card-parts";
-import { CARD_COLORS, CARD_WORDMARK, CARD_ZONE_COLORS } from "./card-style";
+import { CARD_COLORS, CARD_WORDMARK } from "./card-style";
 import { OG_CARD_FORMAT, SHARE_CARD_FORMAT_IDS, SHARE_CARD_FORMATS, type CardFormat } from "./formats";
 import {
   CARD_LINK_PREFIX,
-  cardLabel,
   layoutShareCard,
   type CardText,
   type ShareCardContent,
@@ -19,25 +17,19 @@ const measure: MeasureText = (text, font) => {
   return Array.from(text).length * size * 0.55;
 };
 
-const SHORT_PARTS: CardPart[] = [
-  { label: "Gabinete", group: "pc", name: "Mini torre preta" },
-  { label: "Placa de vídeo", group: "pc", name: "3 ventoinhas" },
-  { label: "Monitor", group: "monitor", name: "2× Plano de 27 pol." },
-  { label: "Teclado", group: "perifericos", name: "TKL preto" },
-  { label: "Cadeira", group: "cadeira", name: "Gamer preta" },
-];
-
-const LONG_NAME = "Gabinete torre média preto com frente de vidro e RGB";
-const ABSURD_NAME = `${"Palavra ".repeat(40)}fim`;
+const TITLE = "Meu canto gamer com luz roxa";
+const LONG_TITLE = "Meu canto de jogo com luz roxa no quarto";
+const ABSURD_TITLE = `${"Palavra ".repeat(40)}fim`;
 const LINK = "setupscape.app/s/Ab3dE9xYz1";
 const FORMATS: CardFormat[] = [SHARE_CARD_FORMATS.story, SHARE_CARD_FORMATS.feed, OG_CARD_FORMAT];
+const TITLES = [null, TITLE, LONG_TITLE] as const;
 
 function layoutFor(format: CardFormat, content: Partial<ShareCardContent> = {}): ShareCardLayout {
-  return layoutShareCard(format, { parts: SHORT_PARTS, link: LINK, ...content }, measure);
+  return layoutShareCard(format, { link: LINK, ...content }, measure);
 }
 
 function width(text: CardText): number {
-  return measure(text.text, text.font) + text.tracking * Array.from(text.text).length;
+  return measure(text.text, text.font);
 }
 
 function top(text: CardText): number {
@@ -51,18 +43,41 @@ function bottom(text: CardText): number {
 const byRole = (layout: ShareCardLayout, role: CardText["role"]) =>
   layout.texts.filter((text) => text.role === role);
 
+/** As linhas do rodapé: o convite (cinza) e o link (claro). */
+function footerOf(layout: ShareCardLayout): { prefix: CardText; link: CardText } {
+  const body = byRole(layout, "body");
+  const prefix = body.find((text) => text.color === CARD_COLORS.muted && CARD_LINK_PREFIX.startsWith(text.text));
+  const link = body.find((text) => text.color === CARD_COLORS.text);
+  if (!prefix || !link) throw new Error("sem rodapé");
+  return { prefix, link };
+}
+
 describe.each(FORMATS)("layoutShareCard ($id)", (format) => {
   it("tem o tamanho do formato e a cena em pixels inteiros", () => {
-    const layout = layoutFor(format);
-    expect([layout.width, layout.height]).toEqual([format.width, format.height]);
-    for (const value of [layout.scene.x, layout.scene.y, layout.scene.width, layout.scene.height]) {
-      expect(Number.isInteger(value)).toBe(true);
+    for (const title of TITLES) {
+      const layout = layoutFor(format, { title });
+      expect([layout.width, layout.height]).toEqual([format.width, format.height]);
+      for (const value of [layout.scene.x, layout.scene.y, layout.scene.width, layout.scene.height]) {
+        expect(Number.isInteger(value)).toBe(true);
+      }
+    }
+  });
+
+  it("só a marca, o título (se houver) e o rodapé: nada da lista de peças", () => {
+    for (const title of TITLES) {
+      const layout = layoutFor(format, { title });
+      const roles = new Set(layout.texts.map((text) => text.role));
+      expect([...roles].sort()).toEqual(title ? ["body", "title", "wordmark"] : ["body", "wordmark"]);
+      expect(byRole(layout, "body").every((text) => [CARD_LINK_PREFIX, CARD_LINK_PREFIX.trimEnd(), LINK].includes(text.text))).toBe(
+        true,
+      );
+      expect(byRole(layout, "title").map((text) => text.text).join(" ")).toBe(title ?? "");
     }
   });
 
   it("todo texto fica dentro da imagem e fora da cena", () => {
-    for (const content of [{}, { title: "Meu canto gamer com luz roxa e muita coisa" }]) {
-      const layout = layoutFor(format, content);
+    for (const title of [...TITLES, ABSURD_TITLE]) {
+      const layout = layoutFor(format, { title });
       const { scene } = layout;
       for (const text of layout.texts) {
         expect(text.x, text.text).toBeGreaterThanOrEqual(0);
@@ -78,163 +93,147 @@ describe.each(FORMATS)("layoutShareCard ($id)", (format) => {
   });
 
   it("linhas da mesma coluna não se sobrepõem", () => {
-    const layout = layoutFor(format, { title: "Meu canto", parts: SHORT_PARTS.map((part) => ({ ...part, name: LONG_NAME })) });
-    const texts = layout.texts.filter((text) => text.role !== "wordmark");
-    for (const a of texts) {
-      for (const b of texts) {
-        if (a === b || Math.abs(a.x - b.x) > 40) continue;
-        const overlap = top(a) < bottom(b) - 0.5 && top(b) < bottom(a) - 0.5;
-        expect(overlap, `"${a.text}" e "${b.text}"`).toBe(false);
+    for (const title of [...TITLES, ABSURD_TITLE]) {
+      const texts = layoutFor(format, { title }).texts;
+      for (const a of texts) {
+        for (const b of texts) {
+          if (a === b || a.y === b.y) continue;
+          const overlap = top(a) < bottom(b) - 0.5 && top(b) < bottom(a) - 0.5;
+          expect(overlap, `"${a.text}" e "${b.text}"`).toBe(false);
+        }
       }
     }
   });
 
   it("a marca vem primeiro, com o filete de LED logo abaixo, em 40% da largura", () => {
-    const layout = layoutFor(format);
-    const [mark] = byRole(layout, "wordmark");
-    expect(mark?.text).toBe(CARD_WORDMARK.text);
-    expect(mark?.skew).toBe(CARD_WORDMARK.skewDeg);
-    if (!mark) return;
-    expect(layout.led.y).toBeCloseTo(bottom(mark));
-    expect(layout.led.width).toBeCloseTo(measure(mark.text, mark.font) * CARD_WORDMARK.ledWidth);
-    expect(layout.led.color).toBe(CARD_COLORS.led);
-    for (const text of layout.texts) {
-      if (text !== mark && text.x >= mark.x - 1 && text.x < mark.x + 100) {
-        expect(top(text)).toBeGreaterThanOrEqual(layout.led.y + layout.led.height);
+    for (const title of TITLES) {
+      const layout = layoutFor(format, { title });
+      const [mark] = byRole(layout, "wordmark");
+      expect(mark?.text).toBe(CARD_WORDMARK.text);
+      expect(mark?.skew).toBe(CARD_WORDMARK.skewDeg);
+      if (!mark) return;
+      expect(layout.led.y).toBeCloseTo(bottom(mark));
+      expect(layout.led.width).toBeCloseTo(measure(mark.text, mark.font) * CARD_WORDMARK.ledWidth);
+      expect(layout.led.color).toBe(CARD_COLORS.led);
+      for (const text of layout.texts) {
+        if (text !== mark) expect(top(text)).toBeGreaterThanOrEqual(layout.led.y + layout.led.height);
       }
     }
   });
 
-  it("cada peça tem o rótulo em caixa alta com o ponto da zona e o nome embaixo", () => {
+  it("o convite fala das peças, e o link vem logo depois dele, rente ao pé", () => {
+    expect(CARD_LINK_PREFIX).toBe("Veja em 3D e as peças em ");
     const layout = layoutFor(format);
-    const labels = byRole(layout, "label");
-    const names = byRole(layout, "name");
-    const shown = format.id === "og" ? SHORT_PARTS.slice(0, 5) : SHORT_PARTS;
-    expect(labels.map((label) => label.text)).toEqual(shown.map((part) => cardLabel(part.label)));
-    expect(names.map((name) => name.text)).toEqual(shown.map((part) => part.name));
-    expect(layout.dots.map((dot) => dot.color)).toEqual(shown.map((part) => CARD_ZONE_COLORS[part.group]));
-    labels.forEach((label, index) => {
-      const name = names[index];
-      const dot = layout.dots[index];
-      expect(label.tracking).toBeGreaterThan(0);
-      expect(label.color).toBe(CARD_COLORS.muted);
-      expect(name && top(name)).toBeGreaterThanOrEqual(bottom(label));
-      expect(dot && dot.x + dot.radius).toBeLessThan(label.x);
-      expect(dot?.y).toBeCloseTo(label.y);
-    });
+    const { prefix, link } = footerOf(layout);
+    expect(link.text).toBe(LINK);
+    expect(link.color).toBe(CARD_COLORS.text);
+    expect(prefix.color).toBe(CARD_COLORS.muted);
+    if (link.y === prefix.y) {
+      expect(prefix.text).toBe(CARD_LINK_PREFIX);
+      expect(link.x).toBeCloseTo(prefix.x + measure(CARD_LINK_PREFIX, prefix.font));
+    } else {
+      // Os dois não cabem numa linha: o link desce, alinhado ao convite.
+      expect(prefix.text).toBe(CARD_LINK_PREFIX.trimEnd());
+      expect(link.x).toBe(prefix.x);
+      expect(top(link)).toBeCloseTo(bottom(prefix));
+    }
+    expect(Math.max(...layout.texts.map(bottom))).toBe(bottom(link));
   });
 
-  it("o link fica no rodapé, depois de \"Veja em 3D em\"; sem link, sem rodapé", () => {
-    const layout = layoutFor(format);
-    const prefix = layout.texts.find((text) => text.text === CARD_LINK_PREFIX);
-    const link = layout.texts.find((text) => text.text === LINK);
-    expect(prefix && link).toBeTruthy();
-    if (!prefix || !link) return;
-    expect(link.y).toBe(prefix.y);
-    expect(link.x).toBeCloseTo(prefix.x + measure(CARD_LINK_PREFIX, prefix.font));
-    for (const name of byRole(layout, "name")) expect(bottom(name)).toBeLessThan(top(prefix));
-    const without = layoutFor(format, { link: null });
-    expect(without.texts.some((text) => text.text === CARD_LINK_PREFIX)).toBe(false);
+  it("o rodapé vai para duas linhas só quando convite e link não cabem numa", () => {
+    const short = footerOf(layoutFor(format, { link: "x.y/s/a" }));
+    expect(short.link.y).toBe(short.prefix.y);
+    const long = layoutFor(format, { link: `setupscape.app/s/${"Ab3dE9xYz1".repeat(4)}` });
+    const { prefix, link } = footerOf(long);
+    expect(link.y).toBeGreaterThan(prefix.y);
+    expect(link.x + width(link)).toBeLessThanOrEqual(format.width);
   });
 
-  it("nome longo diminui a lista toda, depois quebra em duas linhas, sem reticências", () => {
-    const plain = byRole(layoutFor(format), "name");
-    const long = byRole(layoutFor(format, { parts: [{ ...SHORT_PARTS[0]!, name: LONG_NAME }, ...SHORT_PARTS.slice(1)] }), "name");
-    expect(long[0]?.size ?? 0).toBeLessThanOrEqual(plain[0]?.size ?? 0);
-    expect(long.every((text) => !text.text.endsWith(ELLIPSIS))).toBe(true);
-    expect(long.map((text) => text.text).join(" ")).toContain(LONG_NAME);
+  it("sem link, sem rodapé", () => {
+    const layout = layoutFor(format, { link: null, title: TITLE });
+    expect(byRole(layout, "body")).toEqual([]);
+    expect(byRole(layout, "title").length).toBeGreaterThan(0);
   });
 
-  it("só o nome que nem em duas linhas cabe termina em \"…\"", () => {
-    const layout = layoutFor(format, { parts: [{ ...SHORT_PARTS[0]!, name: ABSURD_NAME }] });
-    const names = byRole(layout, "name");
-    expect(names).toHaveLength(2);
-    expect(names[1]?.text.endsWith(ELLIPSIS)).toBe(true);
+  it("o título fica logo acima do rodapé; vazio ou só espaços não ocupa linha", () => {
+    const layout = layoutFor(format, { title: TITLE });
+    const titles = byRole(layout, "title");
+    const { prefix } = footerOf(layout);
+    expect(titles.length).toBeGreaterThan(0);
+    for (const title of titles) {
+      expect(bottom(title)).toBeLessThan(top(prefix));
+      expect(title.color).toBe(CARD_COLORS.text);
+    }
+    for (const title of [null, "", "   "]) {
+      expect(byRole(layoutFor(format, { title }), "title")).toEqual([]);
+    }
   });
 
-  it(`mostra no máximo ${MAX_CARD_PARTS} peças`, () => {
-    const many = [...SHORT_PARTS, ...SHORT_PARTS];
-    expect(byRole(layoutFor(format, { parts: many }), "label").length).toBeLessThanOrEqual(MAX_CARD_PARTS);
+  it("título longo quebra; só o que nem assim cabe termina em \"…\"", () => {
+    const long = byRole(layoutFor(format, { title: LONG_TITLE }), "title");
+    expect(long.length).toBeGreaterThan(1);
+    expect(long.map((text) => text.text).join(" ")).toBe(LONG_TITLE);
+    const absurd = byRole(layoutFor(format, { title: ABSURD_TITLE }), "title");
+    expect(absurd.at(-1)?.text.endsWith(ELLIPSIS)).toBe(true);
   });
 });
 
 describe.each(SHARE_CARD_FORMAT_IDS)("story e feed (%s)", (id) => {
   const format = SHARE_CARD_FORMATS[id];
 
-  it("a cena vai de lado a lado, entre a marca e o texto, e se funde no fundo em cima e embaixo", () => {
-    const layout = layoutFor(format);
-    expect(layout.scene).toMatchObject({ x: 0, width: format.width });
-    expect(layout.scene.y).toBeGreaterThan(layout.led.y + layout.led.height);
-    expect(layout.scene.fade.top).toBeGreaterThan(0);
-    expect(layout.scene.fade.bottom).toBeGreaterThan(0);
-    expect(layout.scene.height).toBeGreaterThan(format.height * 0.45);
+  it("a cena vai de lado a lado, da marca ao título (ou ao rodapé), e se funde no fundo em cima e embaixo", () => {
+    for (const title of TITLES) {
+      const layout = layoutFor(format, { title });
+      expect(layout.scene).toMatchObject({ x: 0, width: format.width });
+      expect(layout.scene.y).toBeGreaterThan(layout.led.y + layout.led.height);
+      expect(layout.scene.fade.top).toBeGreaterThan(0);
+      expect(layout.scene.fade.bottom).toBeGreaterThan(0);
+      const below = layout.texts.filter((text) => text.role !== "wordmark");
+      expect(Math.min(...below.map(top))).toBeGreaterThan(layout.scene.y + layout.scene.height);
+    }
   });
 
-  it("com título, ele vem entre a cena e as peças, e a cena encolhe para caber", () => {
+  it("sem a lista, a cena fica com quase toda a altura: mais de 3/4 sem título, mais de 2/3 com um de duas linhas", () => {
+    expect(layoutFor(format).scene.height).toBeGreaterThan(format.height * 0.75);
+    const titled = layoutFor(format, { title: LONG_TITLE });
+    expect(byRole(titled, "title")).toHaveLength(2);
+    expect(titled.scene.height).toBeGreaterThan(format.height * (2 / 3));
+  });
+
+  it("com título, a cena encolhe por baixo para caber; o alto dela não muda", () => {
     const plain = layoutFor(format);
-    const titled = layoutFor(format, { title: "Meu canto gamer" });
+    const titled = layoutFor(format, { title: TITLE });
     const [title] = byRole(titled, "title");
-    expect(title?.text).toBe("Meu canto gamer");
     expect(top(title!)).toBeGreaterThan(titled.scene.y + titled.scene.height);
-    for (const label of byRole(titled, "label")) expect(top(label)).toBeGreaterThan(bottom(title!));
     expect(titled.scene.height).toBeLessThan(plain.scene.height);
     expect(titled.scene.y).toBe(plain.scene.y);
   });
 
-  it("título vazio ou só espaços não ocupa linha", () => {
-    for (const title of [null, "", "   "]) {
-      expect(byRole(layoutFor(format, { title }), "title")).toEqual([]);
-    }
-  });
-
-  it("sem peças, a cena desce até o rodapé", () => {
-    const empty = layoutFor(format, { parts: [] });
-    expect(empty.dots).toEqual([]);
-    expect(empty.scene.height).toBeGreaterThan(layoutFor(format).scene.height);
-  });
-});
-
-describe("feed: duas colunas", () => {
-  it("as três primeiras peças na esquerda e as outras na direita, cada uma com a metade da largura", () => {
-    const layout = layoutFor(SHARE_CARD_FORMATS.feed);
-    const labels = byRole(layout, "label");
-    const [first, second, third, fourth, fifth] = labels;
-    expect(first?.x).toBe(second?.x);
-    expect(second?.x).toBe(third?.x);
-    expect(fourth?.x).toBeGreaterThan((first?.x ?? 0) + 300);
-    expect(fourth?.y).toBe(first?.y);
-    expect(fifth?.x).toBe(fourth?.x);
+  it("o título quebra em até duas linhas", () => {
+    expect(byRole(layoutFor(format, { title: ABSURD_TITLE }), "title")).toHaveLength(2);
   });
 });
 
 describe("imagem do link (og)", () => {
   it("a cena ocupa a esquerda inteira no tamanho da imagem guardada, fundindo à direita", () => {
-    const layout = layoutFor(OG_CARD_FORMAT);
-    expect(layout.scene).toMatchObject({ x: 0, y: 0, ...SETUP_IMAGE_SIZE });
-    expect(layout.scene.fade).toMatchObject({ top: 0, bottom: 0, left: 0 });
-    expect(layout.scene.fade.right).toBeGreaterThan(0);
-    for (const text of layout.texts) expect(text.x).toBeGreaterThan(SETUP_IMAGE_SIZE.width);
-  });
-
-  it("título e quatro nomes em duas linhas ainda cabem acima do rodapé", () => {
-    const parts = SHORT_PARTS.slice(0, 4).map((part) => ({ ...part, name: LONG_NAME }));
-    const layout = layoutFor(OG_CARD_FORMAT, { title: "Meu canto de jogo com luz roxa no quarto", parts });
-    const prefix = layout.texts.find((text) => text.text === CARD_LINK_PREFIX);
-    const names = byRole(layout, "name");
-    expect(byRole(layout, "label")).toHaveLength(4);
-    expect(names.length).toBeGreaterThan(4);
-    for (const name of names) expect(bottom(name)).toBeLessThan(top(prefix!));
-  });
-
-  it("sem espaço, o título fica numa linha e depois saem peças do fim, nunca sobrepondo o rodapé", () => {
-    const parts = SHORT_PARTS.map((part) => ({ ...part, name: ABSURD_NAME }));
-    const title = "Palavra ".repeat(30);
-    const layout = layoutFor(OG_CARD_FORMAT, { title, parts });
-    const prefix = layout.texts.find((text) => text.text === CARD_LINK_PREFIX);
-    expect(byRole(layout, "title")).toHaveLength(1);
-    for (const text of layout.texts) {
-      if (text !== prefix && text.role !== "body") expect(bottom(text)).toBeLessThan(top(prefix!));
+    for (const title of TITLES) {
+      const layout = layoutFor(OG_CARD_FORMAT, { title });
+      expect(layout.scene).toMatchObject({ x: 0, y: 0, ...SETUP_IMAGE_SIZE });
+      expect(layout.scene.fade).toMatchObject({ top: 0, bottom: 0, left: 0 });
+      expect(layout.scene.fade.right).toBeGreaterThan(0);
+      for (const text of layout.texts) expect(text.x).toBeGreaterThan(SETUP_IMAGE_SIZE.width);
     }
+  });
+
+  it("o título vai grande (o lugar que era da lista), em até quatro linhas, entre a marca e o rodapé", () => {
+    const layout = layoutFor(OG_CARD_FORMAT, { title: LONG_TITLE });
+    const titles = byRole(layout, "title");
+    expect(titles[0]?.size).toBeGreaterThanOrEqual(40);
+    expect(titles[0]!.size).toBeGreaterThan(2 * footerOf(layout).link.size);
+    expect(titles.length).toBeGreaterThan(1);
+    const absurd = byRole(layoutFor(OG_CARD_FORMAT, { title: ABSURD_TITLE }), "title");
+    expect(absurd).toHaveLength(4);
+    expect(absurd.at(-1)?.text.endsWith(ELLIPSIS)).toBe(true);
   });
 
   it("sem a imagem da cena, o título grande vai no lugar dela e não se repete na coluna", () => {
@@ -246,15 +245,15 @@ describe("imagem do link (og)", () => {
     expect(heading?.size).toBeGreaterThan(40);
   });
 
-  it("sem peças, a descrição ocupa o lugar da lista", () => {
-    const layout = layoutFor(OG_CARD_FORMAT, { parts: [], description: "Monte o setup dos sonhos em um quarto 3D." });
-    const body = byRole(layout, "body").filter((text) => text.color === CARD_COLORS.muted && text.text !== CARD_LINK_PREFIX);
-    expect(body.map((text) => text.text).join(" ")).toBe("Monte o setup dos sonhos em um quarto 3D.");
-    expect(layout.dots).toEqual([]);
-  });
-
-  it("o rodapé aceita outro começo (imagem genérica)", () => {
-    const layout = layoutFor(OG_CARD_FORMAT, { link: "setupscape.app", linkPrefix: "Monte o seu em " });
+  it("a imagem genérica: a frase embaixo da marca e outro começo no rodapé", () => {
+    const layout = layoutFor(OG_CARD_FORMAT, {
+      link: "setupscape.app",
+      linkPrefix: "Monte o seu em ",
+      description: "Monte o setup dos sonhos em um quarto 3D.",
+    });
+    const description = byRole(layout, "body").filter((text) => text.color === CARD_COLORS.muted && text.text !== "Monte o seu em ");
+    expect(description.map((text) => text.text).join(" ")).toBe("Monte o setup dos sonhos em um quarto 3D.");
+    expect(top(description[0]!)).toBeGreaterThan(layout.led.y);
     expect(layout.texts.some((text) => text.text === "Monte o seu em ")).toBe(true);
   });
 });
