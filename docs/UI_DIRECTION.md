@@ -281,7 +281,10 @@ Variáveis CSS não funcionam em media queries, então os valores ficam aqui e e
 
 ### Página do setup (`/s/[slug]`)
 
-Palco inteiro. Título grande no canto superior esquerdo, em `--text-display` e largura expandida ("Setup compartilhado" quando não há título); painel esquerdo "Peças do setup" recolhível (nome curto, medida em mono, nome completo no `title` e no detalhe); à direita, ações compactas: "Montar o meu" (principal), "Copiar link" e o menu "Baixar card" (story e feed). O aviso de expiração é uma linha discreta no topo do palco, sem cartão. Título e aviso ficam sobre uma faixa de `--color-stage-fade`.
+Palco inteiro: o link abre com a cena na tela toda. Título grande no canto superior esquerdo, em `--text-display` e largura expandida ("Setup compartilhado" quando não há título); à direita, ações compactas: "Montar o meu" (principal), "Copiar link" e o menu "Baixar card" (story e feed). O aviso de expiração é uma linha discreta no topo do palco, sem cartão. Título e aviso ficam sobre uma faixa de `--color-stage-fade`.
+
+- **Peças do setup**: painel esquerdo, fechado a cada visita. Abre pelo botão fantasma "Peças do setup" com a contagem em mono (`--text-meta`, apagada), logo depois do wordmark no cabeçalho, ou pelo `\`; aberto, o botão fica aceso. No celular, o botão sai do cabeçalho e o mesmo rótulo com a contagem vai na alça da gaveta, recolhida, com o "Copiar lista" na mesma linha. Sem peças, não há botão, painel nem gaveta.
+- **Lista**: grupos na ordem do que se vê (Mesa, Monitor, Periféricos, Cadeira, PC, Decoração), cada um na zona de cor do grupo do editor. Linha com o nome em largura condensada, a medida em mono e a dica (nome, detalhes e cor) no hover e no foco. A mesa entra com o tipo, a medida e a cor da estrutura; o tampo é sempre de madeira. No PC, gabinete e placa de vídeo à mostra; as peças de dentro em "Por dentro (N)", um botão fantasma com seta que começa fechado e abre no próprio painel, com as linhas recuadas por um filete.
 
 ### Login
 
