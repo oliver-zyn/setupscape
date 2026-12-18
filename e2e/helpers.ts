@@ -28,7 +28,7 @@ export function sceneControls(page: Page): Locator[] {
 /**
  * Tudo o que fica por cima do canvas, mascarado nas capturas: os controles
  * da cena, a interface do editor (cabeçalho, cartão do grupo, doca, barra da
- * câmera, aviso de desfazer, "Editar"), a do /s (painéis, alça e abas da
+ * câmera, aviso de desfazer, "Editar"), a do /s (o painel e a alça da
  * gaveta) e o botão do Next em desenvolvimento, preso ao canto da janela.
  */
 export function sceneOverlays(page: Page): Locator[] {
@@ -46,27 +46,38 @@ export function sceneOverlays(page: Page): Locator[] {
   ];
 }
 
-/** Alça "Peças" da gaveta do /s (no celular; no computador, escondida). */
+/** O rótulo do botão e da alça que abrem as peças do /s: "Peças do setup" e a contagem. */
+export const SETUP_PARTS_NAME = /^Peças do setup \d+$/;
+
+/**
+ * O que abre as peças do /s na tela atual: no computador, o botão do
+ * cabeçalho; no celular, a alça da gaveta (o outro fica fora da página).
+ */
 export function drawerHandle(page: Page): Locator {
-  return page.getByRole("button", { name: "Peças", exact: true });
+  return page.getByRole("button", { name: SETUP_PARTS_NAME });
 }
 
-/** Alça "Peças" da gaveta do /s (só no celular; no computador, escondida). */
+/** A alça "Peças do setup N" da gaveta do /s (só no celular; no computador, escondida). */
 export function setupDrawerHandle(page: Page): Locator {
-  return drawerHandle(page);
+  return page.getByRole("complementary", { name: "Peças do setup" }).getByRole("button", { name: SETUP_PARTS_NAME });
+}
+
+/** O botão "Peças do setup N" do cabeçalho do /s (só no computador; no celular, escondido). */
+export function setupPartsToggle(page: Page): Locator {
+  return page.getByRole("banner").getByRole("button", { name: SETUP_PARTS_NAME });
 }
 
 /**
- * No celular, abre a gaveta do /s, que começa recolhida a cada visita; no
- * computador (sem a alça), nada. Tenta de novo se o toque chegar antes da
- * hidratação, sem nunca fechar a gaveta já aberta.
+ * Abre as peças do /s, que começam fechadas a cada visita: o painel no
+ * computador, a gaveta no celular. Tenta de novo se o clique chegar antes da
+ * hidratação, sem nunca fechar o que já está aberto.
  */
-export async function openSetupDrawer(page: Page): Promise<void> {
-  const handle = setupDrawerHandle(page);
-  if (!(await handle.isVisible())) return;
+export async function openSetupParts(page: Page): Promise<void> {
+  const opener = drawerHandle(page);
+  await expect(opener).toBeVisible();
   await expect(async () => {
-    if ((await handle.getAttribute("aria-expanded")) === "false") await handle.click();
-    await expect(handle).toHaveAttribute("aria-expanded", "true", { timeout: 2_000 });
+    if ((await opener.getAttribute("aria-expanded")) === "false") await opener.click();
+    await expect(opener).toHaveAttribute("aria-expanded", "true", { timeout: 2_000 });
   }).toPass();
 }
 
@@ -481,17 +492,22 @@ export async function filledMarkerNames(page: Page): Promise<string[]> {
 }
 
 /**
- * Pares termo e descrição da lista "Peças do setup" em /s/[slug]. No celular,
- * abre a gaveta antes de ler, como uma pessoa faria.
+ * Pares termo e descrição da lista "Peças do setup" em /s/[slug], com as
+ * peças de dentro do PC. Abre o painel (a gaveta, no celular) e o "Por
+ * dentro" antes de ler, como uma pessoa faria.
  */
 export async function partsList(page: Page): Promise<string[]> {
-  await expect(page.getByRole("heading", { name: "Peças do setup", level: 2 })).toBeVisible();
-  await openSetupDrawer(page);
-  await expect(page.getByRole("main").getByRole("term").first()).toBeVisible();
-  const main = page.getByRole("main");
-  return main
+  await openSetupParts(page);
+  const panel = page.getByRole("complementary", { name: "Peças do setup" });
+  await expect(panel.getByRole("term").first()).toBeVisible();
+  const inside = panel.getByRole("button", { name: /^Por dentro \(\d+\)$/ });
+  if ((await inside.count()) > 0 && (await inside.getAttribute("aria-expanded")) === "false") {
+    await inside.click();
+    await expect(inside).toHaveAttribute("aria-expanded", "true");
+  }
+  return panel
     .getByRole("term")
-    .or(main.getByRole("definition"))
+    .or(panel.getByRole("definition"))
     .evaluateAll((items) => items.map((item) => `${item.tagName}:${item.textContent?.trim()}`));
 }
 

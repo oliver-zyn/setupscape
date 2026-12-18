@@ -2,7 +2,7 @@ import { execSync } from "node:child_process";
 import type { FullConfig } from "@playwright/test";
 
 /** Setups que os testes abrem direto pelo link; vêm de e2e/vitrines.json. */
-const VITRINES = ["Vitrine001", "Vitrine002"];
+const VITRINES = ["Vitrine001", "Vitrine002", "Vitrine003"];
 
 /** Setup gravado por uma versão antiga do site (e2e/vitrines.json): o link não abre. */
 const ANTIGAS = ["Antiga0001"];

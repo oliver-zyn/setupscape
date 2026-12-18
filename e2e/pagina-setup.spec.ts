@@ -3,10 +3,11 @@ import { expect, test } from "./fixtures";
 import {
   LIGHTING_KEY,
   gotoEditor,
-  openSetupDrawer,
+  openSetupParts,
   sceneCanvas,
   sceneRegion,
   setupDrawerHandle,
+  setupPartsToggle,
   waitForSceneDrawn,
 } from "./helpers";
 
@@ -33,7 +34,7 @@ async function expectNothingOverScene(page: Page) {
 test.describe("lista de peças da /s", () => {
   test("a linha é focável, sem botão nem seta, e mostra o nome completo no hover e no foco", async ({ page, isMobile }) => {
     await page.goto("/s/Vitrine002");
-    await openSetupDrawer(page);
+    await openSetupParts(page);
     const panel = setupPartsPanel(page);
     await expect(panel.getByRole("button", { name: /Monitor plano/ })).toHaveCount(0);
 
@@ -76,7 +77,7 @@ test.describe("controles da cena na /s", () => {
     await expectNothingOverScene(page);
   });
 
-  test("no computador, vista e luz ficam no cabeçalho com o painel à mostra ou escondido, e a qualidade não aparece", async ({
+  test("no computador, vista e luz ficam no cabeçalho com o painel fechado ou aberto, e a qualidade não aparece", async ({
     page,
     isMobile,
   }) => {
@@ -93,27 +94,32 @@ test.describe("controles da cena na /s", () => {
     await expect(sceneGroup(panel, "Luz")).toBeHidden();
     await expect(sceneGroup(banner, "Vista")).toHaveAttribute("aria-keyshortcuts", "V");
     await expect(sceneGroup(banner, "Luz")).toHaveAttribute("aria-keyshortcuts", "L");
-
-    await page.getByRole("button", { name: "Esconder painéis" }).click();
     await expect(panel).toBeHidden();
+    await expectNothingOverScene(page);
+
+    await openSetupParts(page);
+    await expect(panel).toBeVisible();
     await expect(sceneGroup(banner, "Vista")).toBeVisible();
     await expect(sceneGroup(banner, "Luz")).toBeVisible();
+    await expect(sceneGroup(panel, "Vista")).toBeHidden();
+    await expect(sceneGroup(panel, "Luz")).toBeHidden();
     await expectNothingOverScene(page);
   });
 
-  test("V, L e \ com o foco fora do palco e dos painéis não fazem nada", async ({ page, isMobile }) => {
+  test("V, L e \ com o foco fora do palco e do painel não fazem nada", async ({ page, isMobile }) => {
     test.skip(isMobile, "no celular, vista e luz ficam na gaveta");
     await page.goto("/s/Vitrine002");
     const banner = page.getByRole("banner");
     const night = sceneGroup(banner, "Luz").getByRole("radio", { name: "Noite", exact: true });
     const day = sceneGroup(banner, "Luz").getByRole("radio", { name: "Dia", exact: true });
     const before = (await night.isChecked()) ? night : day;
-    // Foco no body, fora do palco, dos painéis e do cabeçalho.
+    // Foco no body, fora do palco, do painel e do cabeçalho.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.keyboard.press("l");
     await page.keyboard.press("\\");
     await expect(before).toBeChecked();
-    await expect(page.getByRole("button", { name: "Esconder painéis" })).toBeVisible();
+    await expect(setupPartsToggle(page)).toHaveAttribute("aria-expanded", "false");
+    await expect(setupPartsPanel(page)).toBeHidden();
 
     // O clique no palco só vale com a cena desenhada: antes, enquanto um modelo
     // ainda carrega, o foco do clique pode se perder e o L não chega ao palco.
@@ -164,24 +170,23 @@ test.describe("controles da cena na /s", () => {
 test.describe("gaveta da /s no celular", () => {
   test.skip(({ isMobile }) => !isMobile, "a gaveta só existe na tela estreita");
 
-  test("começa recolhida com a alça \"Peças\", que abre e recolhe; vista e luz ficam no fim dela", async ({
+  test("começa recolhida com a alça \"Peças do setup 15\", que abre e recolhe; vista e luz ficam no fim dela", async ({
     page,
   }) => {
     await page.goto("/s/Vitrine002");
     const panel = setupPartsPanel(page);
     const handle = setupDrawerHandle(page);
     const row = panel.getByRole("definition").filter({ hasText: /^2× Monitor plano de 27" branco/ });
+    await expect(handle).toHaveAccessibleName("Peças do setup 15");
     await expect(handle).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByRole("button", { name: "Mostrar painéis" })).toHaveAttribute("aria-expanded", "false");
     await expect(row).toBeHidden();
-    await expect(panel.getByRole("heading", { name: "Peças do setup", level: 2 })).toBeVisible();
-    // No cabeçalho de 390 px não há lugar: vista e luz moram na gaveta.
+    // No cabeçalho de 390 px não há lugar: o botão das peças, a vista e a luz moram na gaveta.
+    await expect(setupPartsToggle(page)).toBeHidden();
     await expect(sceneGroup(page.getByRole("banner"), "Vista")).toBeHidden();
     await expect(sceneGroup(page.getByRole("banner"), "Luz")).toBeHidden();
 
-    await openSetupDrawer(page);
+    await openSetupParts(page);
     await expect(row).toBeVisible();
-    await expect(page.getByRole("button", { name: "Esconder painéis" })).toHaveAttribute("aria-expanded", "true");
     for (const name of ["Vista", "Luz"] as const) {
       await expect(sceneGroup(panel, name)).toBeVisible();
     }
@@ -199,18 +204,40 @@ test.describe("gaveta da /s no celular", () => {
     await expectNothingOverScene(page);
   });
 
-  test("o botão de menu recolhe a gaveta, e aberta ela vale só nesta visita", async ({ page }) => {
+  test("um toque na alça recolhe a gaveta, e aberta ela vale só nesta visita", async ({ page }) => {
     await page.goto("/s/Vitrine002");
     const handle = setupDrawerHandle(page);
     await expect(handle).toHaveAttribute("aria-expanded", "false");
 
-    await openSetupDrawer(page);
-    await page.getByRole("button", { name: "Esconder painéis" }).tap();
+    await openSetupParts(page);
+    await handle.tap();
     await expect(handle).toHaveAttribute("aria-expanded", "false");
 
     // Aberta, a gaveta vale só nesta visita: recarregada, a página volta com ela recolhida.
-    await openSetupDrawer(page);
+    await openSetupParts(page);
     await page.reload();
     await expect(setupDrawerHandle(page)).toHaveAttribute("aria-expanded", "false");
+  });
+
+  test("sem peças, nem alça nem gaveta: o palco vai até o pé da tela", async ({ page }) => {
+    /** A faixa de baixo que a interface tira do palco, em pixels (`--stage-inset-bottom`, medida numa sonda). */
+    const insetBottom = () =>
+      page.locator("[data-drawer]").evaluate((shell) => {
+        const probe = document.createElement("div");
+        probe.style.height = "var(--stage-inset-bottom)";
+        shell.append(probe);
+        const height = probe.getBoundingClientRect().height;
+        probe.remove();
+        return height;
+      });
+    await page.goto("/s/Vitrine002");
+    await expect(setupDrawerHandle(page)).toBeVisible();
+    expect(await insetBottom()).toBeGreaterThan(0);
+
+    await page.goto("/s/Vitrine003");
+    await waitForSceneDrawn(page);
+    await expect(setupPartsPanel(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Peças do setup/ })).toHaveCount(0);
+    expect(await insetBottom()).toBe(0);
   });
 });
