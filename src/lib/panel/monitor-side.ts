@@ -71,11 +71,14 @@ function swapped(scene: Scene): { other: SecondMonitorSide; next: Scene } | null
   return { other, next: setSecondMonitorSide(scene, other) };
 }
 
-/** O outro lado, quando o segundo monitor não cabe (e não aparece) no dele mas cabe lá; senão `null`. */
+/**
+ * O outro lado, quando o segundo monitor não cabe (e não aparece) no dele mas
+ * cabe lá e a opção dele está livre (sem tirar o gabinete do lugar); senão `null`.
+ */
 export function sideShowingSecond(scene: Scene, manifest: ModelManifest | null): SecondMonitorSide | null {
   const swap = swapped(scene);
   if (swap === null || monitorsFit(scene, manifest)) return null;
-  return monitorsFit(swap.next, manifest) ? swap.other : null;
+  return secondSideBlock(scene, swap.other, manifest) === null ? swap.other : null;
 }
 
 /**

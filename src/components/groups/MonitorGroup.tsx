@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useModelManifest } from "@/components/groups/manifest-context";
 import { useMonitorFit, useSecondMonitorHidden } from "@/components/groups/monitor-fit";
 import { ChoiceCards, ChoicePills } from "@/components/ui/ChoiceGroup";
@@ -98,6 +98,10 @@ export function MonitorGroup() {
   const paired = monitors.length > 1;
   const index: MonitorIndex = paired ? chosen : 0;
   const item = monitors[index];
+  const hiddenNotice = useMemo(
+    () => (secondHidden ? secondHiddenNotice(sideShowingSecond(scene, manifest)) : null),
+    [secondHidden, scene, manifest],
+  );
 
   // Tirado o segundo, o foco volta para "Adicionar segundo monitor".
   useEffect(() => {
@@ -138,7 +142,7 @@ export function MonitorGroup() {
         index={index}
         item={item}
         paired={paired}
-        notice={index === 1 && secondHidden ? secondHiddenNotice(sideShowingSecond(scene, manifest)) : null}
+        notice={index === 1 ? hiddenNotice : null}
         onRemoved={() => {
           setChosen(0);
           setFocusAdd((count) => count + 1);
@@ -204,12 +208,22 @@ function MonitorPiece({ index, item, paired, notice, onRemoved }: MonitorPiecePr
     return blockReason(DOES_NOT_FIT_DESK, fits(edit.setMonitorOrientation(scene, index, orientacao)) ? null : PAIR_REASON);
   }
 
-  /** O motivo do lado do segundo que não dá: o par não cabe ou o gabinete na mesa ficaria sem lugar. */
-  function sideBlock(lado: SecondMonitorSide) {
-    const block = secondSideBlock(scene, lado, manifest);
-    if (block === null) return null;
-    return blockReason(block.kind === "par" ? DOES_NOT_FIT_DESK : CASE_WOULD_MOVE, secondSideBlockedReason(lado, block));
-  }
+  // O lado do segundo que não dá: o par não cabe ou o gabinete na mesa ficaria sem lugar.
+  const sideChoices = useMemo(
+    () =>
+      index === 1
+        ? SECOND_MONITOR_SIDES.map((lado) => {
+            const block = secondSideBlock(scene, lado, manifest);
+            const reason = block?.kind === "par" ? DOES_NOT_FIT_DESK : CASE_WOULD_MOVE;
+            return {
+              value: lado,
+              label: SECOND_SIDE_LABELS[lado],
+              blocked: block ? blockReason(reason, secondSideBlockedReason(lado, block)) : null,
+            };
+          })
+        : [],
+    [index, scene, manifest],
+  );
 
   const portrait = formatAllowsPortrait(item.formato);
   const stand = item.suporte ?? "pe";
@@ -239,11 +253,7 @@ function MonitorPiece({ index, item, paired, notice, onRemoved }: MonitorPiecePr
         <ChoicePills<SecondMonitorSide>
           label="Lado"
           spokenSuffix={spoken}
-          choices={SECOND_MONITOR_SIDES.map((lado) => ({
-            value: lado,
-            label: SECOND_SIDE_LABELS[lado],
-            blocked: sideBlock(lado),
-          }))}
+          choices={sideChoices}
           value={secondMonitorSide(scene)}
           onChange={setSide}
         />
