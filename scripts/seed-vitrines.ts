@@ -1,25 +1,13 @@
 /**
- * Grava em DATA_DIR/setups.json os setups que os testes de ponta a ponta
- * abrem pelo link, copiados de e2e/vitrines.json:
+ * Grava em DATA_DIR/setups.json os setups que os testes de ponta a ponta abrem pelo link, copiados de
+ * e2e/vitrines.json: `setups` (as vitrines, cenas válidas que o repositório precisa abrir) e `antigas` (setups de
+ * versões antigas do site, que ele trata como link que não existe mais, sem quebrar).
  *
- * - `setups`: as vitrines (/s/Vitrine001, /s/Vitrine002 e a /s/Vitrine003, sem
- *   peças), cenas válidas da versão atual que o repositório precisa abrir;
- * - `antigas`: setups gravados por versões antigas do site (a Antiga0001 é a
- *   Vitrine001 da primeira versão, com ids de produto), que o site trata como link
- *   que não existe mais, sem quebrar.
+ * Acrescenta os que faltam e troca a cópia de um que mudou no JSON (pelo id); rodar de novo não muda nada. Grava
+ * pelo mesmo arquivo e fila do repositório em arquivo, que no fim precisa abrir cada vitrine e nenhuma antiga.
+ * Todos têm um dono fixo e neutro (`setupscape-vitrines`), sem conta de verdade, para não expirarem.
  *
- * Acrescenta os que faltam e troca a cópia gravada de um que mudou no JSON
- * (só se for o mesmo setup, pelo id); rodar de novo não muda nada. Os
- * registros vão como estão no JSON, pelo mesmo arquivo e pela mesma fila do
- * repositório em arquivo, e no fim o próprio repositório precisa abrir cada
- * vitrine e não abrir nenhuma antiga.
- *
- * Todos têm um dono fixo e neutro (`setupscape-vitrines`), sem conta de
- * verdade, para não expirarem.
- *
- * DATA_DIR: a do ambiente ou, se ela não estiver definida, a do .env.local.
- * Roda com scripts/tsconfig.server.json, que resolve o import "server-only".
- *
+ * DATA_DIR: a do ambiente ou, sem ela, a do .env.local. Roda com scripts/tsconfig.server.json ("server-only").
  * Uso: npm run seed:vitrines
  */
 import { isDeepStrictEqual } from "node:util";

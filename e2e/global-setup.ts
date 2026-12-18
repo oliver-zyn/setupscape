@@ -11,11 +11,9 @@ const ANTIGAS = ["Antiga0001"];
 const WARM_UP_PATHS = ["/", "/entrar"];
 
 /**
- * Roda antes dos testes, com o servidor já de pé (o `webServer` sobe antes):
- * grava as vitrines e o setup antigo no DATA_DIR, confere que o servidor abre
- * as vitrines e não abre o antigo, e aquece as rotas. O repositório em arquivo
- * relê o setups.json a cada consulta, então um servidor reaproveitado vê as
- * vitrines na hora; se não vir, ele usa outro DATA_DIR.
+ * Com o servidor já de pé, grava as vitrines e o setup antigo no DATA_DIR, confere que ele abre só as vitrines e
+ * aquece as rotas. O repositório relê o setups.json a cada consulta, então um servidor reaproveitado vê as vitrines
+ * na hora; se não vir, ele usa outro DATA_DIR.
  */
 export default async function globalSetup(config: FullConfig): Promise<void> {
   execSync("npm run --silent seed:vitrines", { stdio: "inherit" });

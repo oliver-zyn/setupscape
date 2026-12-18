@@ -1,23 +1,12 @@
 /**
- * Apaga de fato o que venceu: setups sem dono depois dos 7 dias (e a imagem
- * da prévia deles), tokens de login e sessões vencidos. O site só deixa de mostrá-los; quem apaga é este
- * script, que deve ser agendado no servidor, por exemplo com cron uma vez
- * por dia:
+ * Apaga de fato o que venceu: setups sem dono depois dos 7 dias (e a imagem da prévia deles), tokens de login e
+ * sessões vencidos. O site só deixa de mostrá-los; este script deve ser agendado no servidor, por exemplo com cron:
  *
  *   0 4 * * * cd /caminho/do/setupscape && npm run limpar:expirados
  *
- * Sai com código 1 se algum repositório falhar (os outros são limpos mesmo
- * assim), para o agendador acusar o erro.
- *
- * Usa as fábricas do site (src/lib/server/repositories.ts) com a mesma
- * DATA_DIR: a do ambiente ou, se ela não estiver definida, a do .env.local.
- * A limpeza em si (cleanupExpired) só depende das interfaces dos
- * repositórios: quando o adaptador de Postgres entrar nas fábricas, ele usa a
- * mesma função e este script não muda.
- *
+ * Sai com código 1 se algum repositório falhar (os outros são limpos mesmo assim), para o agendador acusar o erro.
+ * Usa as fábricas do site (src/lib/server/repositories.ts) com a DATA_DIR do ambiente ou, sem ela, a do .env.local.
  * Roda com scripts/tsconfig.server.json, que resolve o import "server-only".
- *
- * Uso: npm run limpar:expirados
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
