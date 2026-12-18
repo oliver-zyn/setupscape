@@ -100,12 +100,7 @@ function PartLight({ off, on, onChange }: { off: string; on: boolean; onChange: 
   );
 }
 
-/**
- * "Por dentro": as peças do interior numa lista que abre uma de cada vez
- * (placa-mãe, cooler, memória, placa de vídeo, fonte, ventoinhas e cabos),
- * e a cor do LED em "Mais opções". O que não cabe no gabinete fica
- * bloqueado com o motivo curto; trocar de gabinete ajusta o resto.
- */
+/** "Por dentro": as peças do interior, uma aberta por vez; o que não cabe no gabinete fica bloqueado com o motivo. */
 export function PcInside() {
   const pc = usePc();
   if (!pc) return null;

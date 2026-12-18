@@ -26,20 +26,11 @@ interface ChromeMeasure {
 
 export interface EditorChromeState {
   chrome: EditorChrome;
-  /**
-   * A medida é do modo do estado (folha ou cartão): só então a cena monta,
-   * para o primeiro quadro já sair no enquadramento certo.
-   */
+  /** A medida é do modo do estado: só então a cena monta, já no enquadramento certo. */
   framed: boolean;
 }
 
-/**
- * As medidas da interface do editor, lidas do DOM (o CSS manda nelas, pelos
- * tokens) e acompanhadas por `ResizeObserver`. As medidas de layout não
- * mudam com o `transform` do cartão e da barra da câmera entrando e saindo:
- * quem diz o que está à mostra é o estado da casca. Mede de novo ao trocar de
- * modo (cartão ou folha), quando os elementos mudam de caixa.
- */
+/** Medidas da interface do editor, lidas do DOM e acompanhadas por `ResizeObserver` (veja `useChromeSizes`). */
 export function useEditorChrome(elements: EditorChromeElements, sheetMode: boolean): EditorChromeState {
   const [measure, setMeasure] = useState<ChromeMeasure | null>(null);
 

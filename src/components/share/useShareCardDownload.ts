@@ -15,18 +15,12 @@ const DOWNLOAD_URL_TTL_MS = 10_000;
 
 /** O que entra no card de imagem, além da cena. */
 export interface ShareCardContent {
-  /** Título dado ao setup, ou null. */
   title: string | null;
   /** Link curto do rodapé, na origem pública (veja `shortSetupLink`). */
   link: string;
 }
 
-/**
- * Gera e baixa o card (story ou feed): PNG feito no navegador com a cena na
- * vista e na luz escolhidas, o título (se houver) e o link curto (as peças
- * ficam no link). Sem a captura da cena (carregando ou com falha), não há card e
- * `hint` diz por quê. Um card por vez.
- */
+/** Gera e baixa o card no navegador, um por vez; sem a captura da cena, não há card e `hint` diz por quê. */
 export function useShareCardDownload(slug: string, content: ShareCardContent) {
   const { snapshot, sceneFailed } = useShareCard();
   const [status, setStatus] = useState<CardStatus>({ kind: "idle" });

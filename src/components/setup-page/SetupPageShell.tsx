@@ -32,7 +32,6 @@ import { PartsLabel, PartsToggle, SETUP_PANEL_TITLE } from "./PartsToggle";
 import styles from "./SetupPageShell.module.css";
 
 interface SetupPageShellProps {
-  /** Entrar ou a conta, renderizada no servidor. */
   account: ReactNode;
   /** Título do setup, ou "Setup compartilhado". */
   heading: string;
@@ -42,7 +41,6 @@ interface SetupPageShellProps {
   actions: ReactNode;
   /** Ao lado do título do painel ("Copiar lista"). */
   panelTools: ReactNode;
-  /** A lista de peças. */
   panel: ReactNode;
   /** Quantas peças a lista tem (`partsCount`); 0: sem botão, painel nem gaveta. */
   partsCount: number;
@@ -50,24 +48,9 @@ interface SetupPageShellProps {
 }
 
 /**
- * A casca da página do setup, com o mesmo palco do editor: a cena ocupa a
- * janela inteira e a interface fica por cima, nas bordas. Em cima, o aviso
- * e o título grande, com as ações ao lado. Nada fica por cima da cena.
- *
- * O link abre com a cena na tela toda. No computador, vista e luz ficam no
- * cabeçalho, sempre à mostra, e o botão "Peças do setup" com a contagem,
- * logo depois do nome do site (ou `\`), mostra e esconde o painel à
- * esquerda, que começa fechado. No celular, o painel é uma gaveta inferior,
- * sempre recolhida no começo, com o mesmo rótulo na alça; vista e luz ficam
- * no fim dela, porque o cabeçalho de 390 px não tem lugar. Sem peças, não há
- * botão, painel nem gaveta: no celular, vista e luz ficam numa faixa no pé
- * do palco, do tamanho da gaveta recolhida. Painel e gaveta valem só nesta
- * visita.
- * A luz abre na do setup (`luz`), ou na preferência de quem olha se o setup
- * não diz. `V` e `L` alternam vista e luz em qualquer estado. A câmera
- * recentra o setup no espaço livre, medido do DOM, no mesmo passo do painel.
- * Arrastar na cena gira e a roda ou a pinça aproximam (a página não rola):
- * depois disso nenhuma vista fica marcada, e escolher uma volta para ela.
+ * A casca da página do setup, com o mesmo palco do editor. No computador, vista e luz ficam no cabeçalho e o
+ * painel de peças à esquerda começa fechado; no celular, ele é uma gaveta inferior recolhida, com vista e luz
+ * no fim (o cabeçalho de 390 px não tem lugar). A luz abre na do setup, ou na preferência de quem olha.
  */
 export function SetupPageShell({
   account,
@@ -131,7 +114,6 @@ export function SetupPageShell({
   );
   const frame = useMemo<StageFrame>(() => ({ insets, motion }), [insets, motion]);
 
-  /** O painel do computador. */
   function setPanels(open: boolean) {
     if (!open) {
       returnFocus(panelRef, toggleRef);
@@ -268,11 +250,7 @@ export function SetupPageShell({
   );
 }
 
-/**
- * Duração e curva da entrada (`--ease-out`) ou da saída (`--ease-in`) do
- * painel, lidas dos tokens: a câmera recentra no mesmo passo. Com menos
- * movimento, `null` (troca direta).
- */
+/** Duração e curva de entrada ou saída do painel, dos tokens, para a câmera ir no mesmo passo; null sem movimento. */
 function panelMotion(open: boolean): MotionTiming | null {
   return readMotionTiming(
     getComputedStyle(document.documentElement),

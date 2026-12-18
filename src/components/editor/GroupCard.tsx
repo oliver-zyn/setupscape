@@ -38,30 +38,20 @@ interface GroupCardProps {
   onNext: (group: EditorGroupId) => void;
   /** Antes do cabeçalho: a alça da folha, no celular. */
   top?: ReactNode;
-  /**
-   * A parte que rola, embaixo do cabeçalho. Na folha do celular é o
-   * `Drawer.Content`: o mouse arrasta a folha pela alça e pelo cabeçalho, e
-   * dentro do conteúdo seleciona e rola, sem arrastar.
-   */
+  /** A parte que rola; na folha do celular, o `Drawer.Content`, onde o mouse seleciona e rola sem arrastar. */
   scrollArea?: ScrollArea;
 }
 
-/** O elemento da parte que rola do cartão. */
 export type ScrollArea = ComponentType<{ className?: string; children: ReactNode }>;
 
 function PlainScrollArea({ className, children }: { className?: string; children: ReactNode }) {
   return <div className={className}>{children}</div>;
 }
 
-/**
- * O cartão de um grupo: o cabeçalho fixo (nome, abas do PC e ✕) e, rolando
- * por baixo, as peças do grupo e o "Próximo: <grupo>" (no último, nada).
- * Mora no cartão flutuante do computador e na folha do celular.
- */
+/** O cartão de um grupo: o cabeçalho fixo e, rolando por baixo, as peças e o "Próximo: <grupo>". */
 export function GroupCard(props: GroupCardProps) {
-  // O que o cartão já mostrava no último quadro (o grupo e, no PC, a aba): a
-  // peça que monta com ele igual acabou de entrar. Os efeitos dos filhos rodam
-  // antes deste, então, ao abrir ou trocar de grupo, a resposta é "não".
+  // O que o cartão já mostrava no último quadro: a peça que monta com ele igual acabou de entrar. Os efeitos dos
+  // filhos rodam antes deste, então, ao abrir ou trocar de grupo, a resposta é "não".
   const view = props.group === "pc" ? `pc:${props.pcTab}` : props.group;
   const showing = useRef<string | null>(null);
   useEffect(() => {

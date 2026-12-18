@@ -12,10 +12,7 @@ export function useMonitorFit(): (scene: Scene) => boolean {
   return (scene) => monitorsFit(scene, manifest);
 }
 
-/**
- * O segundo monitor da cena não cabe ao lado do principal na mesa dela e
- * não aparece (mesa trocada, monitor maior no outro lado).
- */
+/** O segundo monitor não cabe ao lado do principal na mesa dela e não aparece. */
 export function useSecondMonitorHidden(): boolean {
   const scene = useSceneStore((state) => state.scene);
   const fits = useMonitorFit();

@@ -11,11 +11,7 @@ function partsToggleTitle(open: boolean): string {
   return `${open ? "Esconder" : "Mostrar"} as peças do setup (${BACKSLASH_SHORTCUT})`;
 }
 
-/**
- * "Peças do setup" e, depois, quantas são, na mono e apagada: o rótulo do
- * botão do cabeçalho e o da alça da gaveta. O leitor de tela lê os dois
- * juntos ("Peças do setup 12").
- */
+/** "Peças do setup" e a contagem, na mono e apagada; o leitor de tela lê junto ("Peças do setup 12"). */
 export function PartsLabel({ count }: { count: number }) {
   return (
     <>
@@ -25,24 +21,15 @@ export function PartsLabel({ count }: { count: number }) {
 }
 
 interface PartsToggleProps {
-  /** Quantas peças a lista tem (`partsCount`). */
   count: number;
-  /** O painel à mostra. */
   expanded: boolean;
-  /** Id do painel que o botão mostra e esconde. */
   controls: string;
   onToggle: () => void;
   className?: string;
   ref?: Ref<HTMLButtonElement>;
 }
 
-/**
- * O botão do cabeçalho da página do setup, logo depois do nome do site, que
- * mostra e esconde o painel "Peças do setup" no computador: fantasma, com o
- * ícone do painel lateral, o rótulo e a contagem, para dizer o que abre sem
- * disputar com a cena. Aberto, fica aceso. O atalho `\` vai na dica e no
- * `aria-keyshortcuts`.
- */
+/** O botão do cabeçalho que mostra e esconde o painel "Peças do setup" no computador; aceso quando aberto. */
 export function PartsToggle({ count, expanded, controls, onToggle, className, ref }: PartsToggleProps) {
   return (
     <Button

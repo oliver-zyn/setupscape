@@ -14,10 +14,7 @@ export const INSIDE_VIEW = "dentro";
 export type CameraBarView = CameraViewId | typeof INSIDE_VIEW;
 
 interface CameraBarProps {
-  /**
-   * A vista de agora: Frente, 3/4 ou, no interior do PC, Por dentro;
-   * `null` depois que a pessoa gira ou aproxima a câmera (nenhuma marcada).
-   */
+  /** Frente, 3/4 ou, no interior do PC, Por dentro; `null` depois que a pessoa mexe na câmera. */
   view: CameraBarView | null;
   onViewChange: (view: CameraBarView) => void;
   /** Sem PC na cena, não há "Por dentro". */
@@ -31,14 +28,7 @@ const LIGHTING_ICONS: Readonly<Record<LightingMode, ComponentType>> = {
   night: MoonIcon,
 };
 
-/**
- * A barra da câmera, sob a doca (no celular, acima da folha): a vista
- * (Frente, 3/4, Por dentro) e a luz (Dia, Noite). Cada grupo é um botão de
- * alternância só: as setas andam dentro dele, Tab passa ao outro. `V` e `L`
- * alternam de qualquer lugar da interface. Frente e 3/4 são pontos de
- * partida: depois que a pessoa mexe na câmera, nenhum fica marcado, e
- * clicar num deles volta para aquela vista.
- */
+/** A barra da câmera: vista e luz, cada uma um grupo de alternância (setas dentro, Tab para o outro). */
 export function CameraBar({ view, onViewChange, canGoInside, lighting, onLightingChange }: CameraBarProps) {
   const views: CameraBarView[] = canGoInside ? [...CAMERA_VIEW_IDS, INSIDE_VIEW] : [...CAMERA_VIEW_IDS];
   return (
@@ -91,10 +81,7 @@ export function CameraBar({ view, onViewChange, canGoInside, lighting, onLightin
   );
 }
 
-/**
- * O nome falado de cada vista, sempre começando pelo texto visível: "3/4
- * (três quartos)", "Por dentro do PC" (no celular, só "Dentro" à mostra).
- */
+/** O nome falado de cada vista, começando pelo texto visível ("3/4 (três quartos)"). */
 function viewSpoken(view: CameraBarView): string | undefined {
   if (view === INSIDE_VIEW) return "Por dentro do PC";
   const { label, spokenHint } = CAMERA_VIEWS[view];

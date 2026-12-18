@@ -1,9 +1,6 @@
 /**
- * Passo do título da página do setup. Até `LONG_HEADING_CHARS` caracteres,
- * o passo grande da tela (no computador, "Setup compartilhado" e títulos de
- * até ~28 caracteres numa linha ao lado das ações; mais longos quebram em
- * duas). Acima disso, um passo menor, para nenhum título passar de duas
- * linhas nem precisar de reticências (o título vai até 60 caracteres).
+ * Passo do título da página do setup: o grande até `LONG_HEADING_CHARS` caracteres; acima, um menor, para
+ * nenhum título passar de duas linhas (ele vai até 60 caracteres).
  */
 export type HeadingSize = "grande" | "longo";
 

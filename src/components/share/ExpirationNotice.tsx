@@ -10,17 +10,11 @@ import {
 } from "@/lib/setups/save-form";
 import styles from "./share.module.css";
 
-/**
- * none: este navegador não salvou o setup (ou ele já tem dono).
- * login: salvou, mas está sem sessão. button: salvou e tem sessão.
- */
+/** none: este navegador não salvou o setup (ou ele tem dono); login: salvou, sem sessão; button: com sessão. */
 export type ClaimMode = "none" | "login" | "button";
 
 interface ExpirationNoticeProps {
-  /**
-   * O que vem depois de "Este link expira em", feito no servidor (veja
-   * `expirationLabel`); null se o setup tem dono.
-   */
+  /** O que vem depois de "Este link expira em" (`expirationLabel`); null se o setup tem dono. */
   expiresLabel: string | null;
   claimMode: ClaimMode;
   /** /entrar com volta para este setup. */
@@ -29,12 +23,7 @@ interface ExpirationNoticeProps {
   claimAction: () => Promise<ClaimSetupState>;
 }
 
-/**
- * Uma linha discreta no topo do palco: "Este link expira em …" e o caminho
- * para guardar o setup numa conta ("Entre para guardar", que volta para cá,
- * ou o botão "Guardar na minha conta"). Fica montada depois do guardar: a
- * página volta sem a data de expiração e a mensagem de sucesso continua aqui.
- */
+/** "Este link expira em …" e o caminho para guardar o setup numa conta; fica montada depois de guardar. */
 export function ExpirationNotice({
   expiresLabel,
   claimMode,

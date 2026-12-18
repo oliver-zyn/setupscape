@@ -11,11 +11,8 @@ import {
 const DATA_URL_PREFIX = `data:${SETUP_IMAGE_TYPE};base64,`;
 
 /**
- * A cena para a prévia do link: a mesma captura do card (`snapshot`), no
- * tamanho do lugar da cena na imagem do link e com as peças fora da faixa em
- * que ela se funde no fundo, em JPEG na maior qualidade de
- * `SETUP_IMAGE_QUALITIES` que cabe no teto. Síncrona, para o formulário
- * mandar na mesma ação; qualquer falha dá null, e o setup é salvo sem ela.
+ * A cena para a prévia do link: a captura do card, no tamanho do lugar da cena e em JPEG na maior qualidade que
+ * cabe no teto. Síncrona, para o formulário mandar na mesma ação; falha dá null e o setup é salvo sem ela.
  */
 export function captureSceneImage(snapshot: SceneSnapshot): Blob | null {
   try {

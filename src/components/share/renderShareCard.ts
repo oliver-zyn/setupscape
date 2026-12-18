@@ -29,11 +29,7 @@ interface RenderShareCardInput {
 /** Variável que o `next/font` põe no `<html>` com a família da Archivo. */
 const ARCHIVO_VARIABLE = "--font-archivo";
 
-/**
- * Compõe o card num canvas 2D, no visual do site (fundo escuro com
- * vinheta, marca com o filete de LED, cena, título e link), na mesma Archivo
- * da página, e devolve o PNG.
- */
+/** Compõe o card num canvas 2D, na mesma Archivo da página, e devolve o PNG. */
 export async function renderShareCard({
   format,
   title,
@@ -61,10 +57,7 @@ export async function renderShareCard({
   return toPngBlob(canvas);
 }
 
-/**
- * A família da Archivo na página, já carregada em cada largura e peso do
- * card: o canvas não espera a fonte sozinho e desenharia na de reserva.
- */
+/** A família da Archivo, já carregada em cada largura e peso: o canvas não espera a fonte e usaria a de reserva. */
 async function loadCardFonts(): Promise<string> {
   const family =
     getComputedStyle(document.documentElement).getPropertyValue(ARCHIVO_VARIABLE).trim() ||

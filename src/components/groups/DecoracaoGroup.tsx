@@ -33,7 +33,6 @@ import styles from "./groups.module.css";
 /** Quantas decorações a cena aceita. */
 const MAX_DECOR = SLOTS.extra.maxItems;
 
-/** O texto do grupo vazio. */
 const EMPTY_DECOR_TEXT = `Plantas, pôsteres, luminárias e o que mais couber, até ${MAX_DECOR} na mesa, na prateleira e na parede.`;
 
 /** Por que a prateleira não cabe na parede. */
@@ -72,10 +71,7 @@ function decorBlockedReason(piece: RoomDecorPiece, layout: RoomDecorLayout): str
   return null;
 }
 
-/**
- * Chave do React: o `id` do extra, que não muda quando outro sai. Sem id
- * (cenas de antes dele), o tipo e quantos dele vêm antes.
- */
+/** Chave do React: o `id` do extra; sem id (cenas antigas), o tipo e quantos dele vêm antes. */
 function extraKey(extras: readonly ItemOf<"extra">[], index: number): string {
   const extra = extras[index];
   if (extra?.id !== undefined) return `id-${extra.id}`;
@@ -83,12 +79,7 @@ function extraKey(extras: readonly ItemOf<"extra">[], index: number): string {
   return `${extra?.tipo ?? "extra"}-${before + 1}`;
 }
 
-/**
- * Grupo Decoração: as decorações da cena (as de mesa, prateleira, chão e
- * parede, a prateleira e as peças do quarto), uma linha cada, que abre a
- * cor, o estilo e "Onde fica"; e "Adicionar decoração", com a contagem. O
- * que não cabe fica com o motivo.
- */
+/** Grupo Decoração: uma linha por decoração da cena, com cor, estilo e "Onde fica", e "Adicionar decoração". */
 export function DecoracaoGroup() {
   const scene = useSceneStore((state) => state.scene);
   const fitScene = useFitScene();
@@ -385,12 +376,7 @@ interface AddDecorProps {
   onAdded: (rowKey: string) => void;
 }
 
-/**
- * "Adicionar decoração": um botão por tipo (o estilo e o tamanho se escolhem
- * depois, na linha dela), e a prateleira e as peças do quarto que ainda não
- * estão na cena. A contagem diz quantas decorações cabem; a regra só aparece
- * quando a cena chega ao limite.
- */
+/** Um botão por tipo e as peças do quarto que faltam; a regra da contagem só aparece quando a cena chega ao limite. */
 function AddDecor({ count, decorLayout, onAdded }: AddDecorProps) {
   const labelId = useId();
   const reasonId = useId();

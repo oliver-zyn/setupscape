@@ -20,12 +20,7 @@ const SECOND_MONITOR_HIDDEN = "O segundo monitor não cabe nesta mesa e saiu da 
 
 const DESK_CHOICES = DESK_OPTIONS.map((option) => ({ value: option.id, label: option.label }));
 
-/**
- * Grupo Mesa: o tipo (cartões), a cor e, na mesa com gaveteiro, o lado dele
- * em "Mais opções". Trocar de mesa leva as peças para os encaixes da nova e
- * nunca é bloqueado: se o par de monitores não cabe, o segundo sai da cena,
- * e o aviso (uma região de status) diz isso.
- */
+/** Grupo Mesa. Trocar de mesa nunca é bloqueado: se o par de monitores não cabe, o segundo sai e o aviso diz. */
 export function MesaGroup() {
   const manifest = useModelManifest();
   const model = useSceneStore((state) => resolveDeskModel(state.scene.mesa.modelo));
