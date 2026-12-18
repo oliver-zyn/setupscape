@@ -5,19 +5,10 @@ const RETURN_TO_MAX_LENGTH = 512;
 const PROBE_ORIGIN = "http://setupscape.invalid";
 
 /**
- * Aceita só caminho relativo do próprio site (`/s/abc?x=1`), para o redirect
- * depois do login não virar um redirecionamento aberto, e devolve a forma
- * já resolvida (caminho + busca + âncora), nunca o texto cru: segmentos de
- * ponto como `/.//evil.com` ou `/%2e%2e//evil.com` resolvem para `//evil.com`,
- * e o roteador do Next redireciona pelo caminho resolvido.
- *
- * Recusa (null): vazio, sem `/` no começo, `//` (vira outro domínio) antes
- * ou depois de resolver, barra invertida (os navegadores tratam `/\` como
- * `//`), espaços e caracteres de controle (o navegador remove tab e quebra
- * de linha antes de resolver a URL), o que sair da origem, o que passar de
- * 512 caracteres (antes ou depois de resolver) e as próprias páginas de
- * /entrar (quem já entrou e abre /entrar é mandado para o retorno: seria um
- * laço). Aplicar de novo sobre o resultado devolve o mesmo resultado.
+ * Caminho relativo do próprio site, contra redirecionamento aberto, devolvido já resolvido (caminho + busca +
+ * âncora): `/.//evil.com` resolve para `//evil.com`, e o Next redireciona pelo resolvido. Recusa (null) `//` antes
+ * ou depois de resolver, barra invertida, espaços e controles, o que sai da origem, mais de 512 caracteres e as
+ * páginas de /entrar (seria um laço). Aplicar de novo devolve o mesmo resultado.
  */
 export function sanitizeReturnTo(value: unknown): string | null {
   if (typeof value !== "string") return null;

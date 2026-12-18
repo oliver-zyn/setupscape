@@ -1,14 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 
 /**
- * Tokens de login e de sessão: 32 bytes aleatórios em base64url. Em texto
- * aberto eles só existem no link do e-mail e no cookie; o disco guarda o
- * SHA-256.
- *
- * Os repositórios procuram o registro pelo hash, sem comparação em tempo
- * constante: o hash de um token de 256 bits não dá para adivinhar, e saber
- * que um hash existe (ou quanto tempo a busca leva) não ajuda a montar um
- * token que produza esse hash.
+ * Tokens de login e de sessão; o disco guarda só o SHA-256. A busca pelo hash não precisa de tempo constante: o
+ * hash de um token de 256 bits não dá para adivinhar nem ajuda a montar um token.
  */
 const TOKEN_BYTES = 32;
 

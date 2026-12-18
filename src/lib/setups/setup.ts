@@ -6,12 +6,8 @@ import { SLUG_PATTERN } from "./slug";
 import { isNormalizedSetupTitle, normalizeSetupTitle } from "./title";
 
 /**
- * Registro interno de um setup salvo: nunca sai do repositório (veja
- * PublicSetup). Guarda só a cena (referências a peças, nunca cópias). Datas
- * em ISO 8601 UTC. Sem dono, `expira_em` é a criação + 7 dias e
- * `segredo_hash` guarda o SHA-256 do segredo de edição (null depois de
- * assumido); com dono, os dois são null e o setup não expira. O título fica
- * no registro, fora da cena (setups antigos não têm: null).
+ * Registro interno de um setup salvo (nunca sai do repositório). Datas em ISO 8601 UTC. Sem dono: `expira_em` na
+ * criação + 7 dias e `segredo_hash` (null depois de assumido); com dono, os dois são null.
  */
 export interface SetupRecord {
   id: string;
@@ -52,10 +48,7 @@ export type SetupMutationResult<T = PublicSetup> =
   | { ok: true; setup: T }
   | {
       ok: false;
-      /**
-       * not_found: não existe ou expirou. forbidden: o setup é de outro dono
-       * ou o segredo de edição não confere.
-       */
+      /** not_found: não existe ou expirou; forbidden: outro dono ou segredo que não confere. */
       reason: "not_found" | "forbidden";
     };
 
@@ -68,10 +61,7 @@ export class SetupValidationError extends Error {
   override name = "SetupValidationError";
 }
 
-/**
- * Porta de entrada de toda cena que vai ser gravada: recusa JSON acima de
- * MAX_SCENE_BYTES antes de validar e depois passa por parseScene.
- */
+/** Porta de entrada de toda cena gravada: recusa JSON acima de MAX_SCENE_BYTES antes de passar por parseScene. */
 export function validateSceneForStorage(input: unknown): ParseSceneResult {
   let json: string | undefined;
   try {

@@ -10,10 +10,7 @@ export function computeExpiration(donoId: string | null, criadoEm: Date): string
   return new Date(criadoEm.getTime() + ANONYMOUS_SETUP_TTL_MS).toISOString();
 }
 
-/**
- * Expirado a partir do instante `expira_em`, inclusive: um milissegundo antes
- * ainda vale. Data ilegível conta como expirada, para não guardar para sempre.
- */
+/** Expirado a partir de `expira_em`, inclusive; data ilegível conta como expirada, para não guardar para sempre. */
 export function isExpired(setup: Pick<SetupRecord, "expira_em">, agora: Date): boolean {
   if (setup.expira_em === null) return false;
   const expiresAt = Date.parse(setup.expira_em);
@@ -27,10 +24,8 @@ export interface ClaimRequest {
 }
 
 /**
- * Dá dono a um setup sem dono: grava o dono, limpa a expiração e o hash do
- * segredo (o segredo vale uma vez) e atualiza `atualizado_em`. Expirado vira
- * not_found; de outro dono ou com segredo que não confere, forbidden; do
- * mesmo dono, volta sem mudança.
+ * Dá dono a um setup sem dono: limpa a expiração e o hash do segredo (vale uma vez). Expirado: not_found; de
+ * outro dono ou segredo errado: forbidden; do mesmo dono: sem mudança.
  */
 export function claimSetup(
   setup: SetupRecord,

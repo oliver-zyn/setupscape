@@ -15,7 +15,6 @@ import { isTokenFormat } from "./token";
 /** Página que recebe o link do e-mail. Ela não consome o token no GET. */
 export const LOGIN_CONFIRM_PATH = "/entrar/confirmar";
 
-/** `<appUrl>/entrar/confirmar?token=...` */
 export function buildMagicLink(appUrl: string, token: string): string {
   const url = new URL(LOGIN_CONFIRM_PATH, appUrl);
   url.searchParams.set("token", token);
@@ -46,26 +45,16 @@ export interface RequestMagicLinkDeps {
   tokens: Pick<LoginTokenRepository, "create">;
   sendMail: (message: MailMessage) => Promise<void>;
   limiter: RateLimiter;
-  /** Origem pública do site (veja resolveAppUrl). */
   appUrl: string;
   logger?: Pick<Console, "error">;
 }
 
-/**
- * - `accepted`: resposta genérica. Vale tanto para link enviado quanto para
- *   pedido repetido dentro do limite, para a tela não revelar nada sobre o
- *   e-mail. Contas só são criadas na confirmação, então o pedido é igual
- *   para qualquer endereço.
- * - `invalid_email`: o texto não é um e-mail (não revela conta).
- * - `send_failed`: o envio falhou; o limite é liberado para tentar de novo.
- */
+/** `accepted` também para pedido repetido dentro do limite: a tela não revela nada sobre o e-mail. */
 export type RequestMagicLinkResult = { status: "accepted" | "invalid_email" | "send_failed" };
 
 /**
- * Cria um token de login de 15 minutos e manda o link por e-mail. Um
- * `returnTo` inválido é descartado em silêncio (o login volta para a página
- * inicial). O token nunca vai para o log daqui: no erro de envio, ele é
- * apagado da mensagem antes de registrar.
+ * Cria um token de 15 minutos e manda o link. `returnTo` inválido é descartado em silêncio. No erro de envio, o
+ * token sai da mensagem antes do log.
  */
 export async function requestMagicLink(
   input: RequestMagicLinkInput,
@@ -102,16 +91,11 @@ export type ConfirmMagicLinkResult =
       user: User;
       session: IssuedToken;
       returnTo: string | null;
-      /** Hash da chave do navegador que pediu o link, ou null (veja login-browser.ts). */
       browserKeyHash: string | null;
     }
   | { ok: false; reason: "invalid_token" };
 
-/**
- * Consome o token (uso único), acha ou cria a conta do e-mail e abre uma
- * sessão. Token fora do formato, desconhecido, usado ou vencido:
- * `invalid_token`, sem distinguir os casos.
- */
+/** Consome o token (uso único), acha ou cria a conta e abre a sessão; qualquer token ruim dá `invalid_token`. */
 export async function confirmMagicLink(
   token: unknown,
   deps: ConfirmMagicLinkDeps,
@@ -119,9 +103,7 @@ export async function confirmMagicLink(
   if (!isTokenFormat(token)) return { ok: false, reason: "invalid_token" };
   const request = await deps.tokens.consume(token);
   if (request === null) return { ok: false, reason: "invalid_token" };
-  // O token já foi gasto antes de criar a conta e a sessão: se um desses
-  // passos falhar, o link se perde de propósito (o uso único vem primeiro) e
-  // a pessoa pede outro.
+  // O uso único vem primeiro: se criar a conta ou a sessão falhar, o link se perde e a pessoa pede outro.
   const user = await deps.users.findOrCreateByEmail(request.email);
   const session = await deps.sessions.create(user.id);
   return {
@@ -138,7 +120,6 @@ export interface SessionLookupDeps {
   users: Pick<UserRepository, "getById">;
 }
 
-/** Conta dona do token de sessão do cookie, ou null (sem cookie, sessão vencida ou conta sumida). */
 export async function resolveSessionUser(
   token: string | undefined,
   deps: SessionLookupDeps,

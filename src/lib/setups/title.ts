@@ -1,19 +1,12 @@
 /** Maior título de setup, em caracteres (pontos de código, um emoji simples conta 1). */
 export const SETUP_TITLE_MAX_LENGTH = 60;
 
-/**
- * Caracteres que não podem ficar no título: de controle (C0, C1, DEL),
- * metades soltas de pares UTF-16 e os controles de direção do texto, que
- * invertem a leitura do resto da linha. Tab e quebra de linha nem chegam
- * aqui: viram espaço antes.
- */
+/** Controles (C0, C1, DEL), metades soltas de UTF-16 e os controles de direção, que invertem o resto da linha. */
 const FORBIDDEN_CHAR = /[\p{Cc}\p{Cs}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
 
 /**
- * Caracteres que não aparecem sozinhos: espaço de largura zero, junções
- * (o ZWJ liga as partes de um emoji), hífen opcional e seletores de
- * variação. Valem dentro do título, mas um título só com eles fica vazio
- * na tela.
+ * Caracteres que não aparecem sozinhos (largura zero, junções, hífen opcional, seletores de variação): valem no
+ * título, mas um título só com eles fica vazio na tela.
  */
 const INVISIBLE_CHARS = /[\u00AD\u200B-\u200D\u2060\uFE0E\uFE0F]/gu;
 
@@ -23,12 +16,8 @@ export type SetupTitleResult =
   | { ok: false; reason: "too_long" | "invalid_chars" };
 
 /**
- * Título opcional do setup, do formulário ou do armazenamento: espaços nas
- * pontas saem e espaços repetidos (inclusive tab e quebra de linha) viram um
- * só. Vazio é "sem título". Recusa o que não é texto, o que passa de
- * SETUP_TITLE_MAX_LENGTH, caracteres de controle e título que fica vazio na
- * tela (só caracteres invisíveis, como o espaço de largura zero). Vale no
- * navegador e no servidor, com a mesma regra.
+ * Título opcional, do formulário ou do armazenamento: apara e junta espaços; vazio é "sem título". Recusa o que
+ * não é texto, passa de SETUP_TITLE_MAX_LENGTH, tem caracteres de controle ou fica vazio na tela.
  */
 export function normalizeSetupTitle(input: unknown): SetupTitleResult {
   if (input === null || input === undefined) return { ok: true, titulo: null };

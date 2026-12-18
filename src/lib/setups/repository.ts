@@ -6,19 +6,13 @@ interface CreateSetupInput {
   cena: Scene;
   /** null para quem não tem conta: o setup expira em 7 dias. */
   dono_id: string | null;
-  /**
-   * Título opcional, normalizado na gravação (`normalizeSetupTitle`); ausente,
-   * vazio ou só espaços: sem título. Inválido lança SetupValidationError.
-   */
+  /** Opcional, normalizado na gravação (`normalizeSetupTitle`); inválido lança SetupValidationError. */
   titulo?: string | null;
 }
 
 interface CreateSetupResult {
   setup: PublicSetup;
-  /**
-   * Segredo de edição em texto aberto, só para setup sem dono (com dono é
-   * null). Só existe nesta resposta: o repositório guarda apenas o hash.
-   */
+  /** Segredo de edição em texto aberto (só setup sem dono); só existe nesta resposta. */
   segredo: string | null;
 }
 
@@ -31,14 +25,13 @@ interface UpdateSetupInput {
 
 interface ClaimSetupInput {
   slug: string;
-  /** Dono da sessão que vai assumir o setup. */
   dono_id: string;
   /** Segredo devolvido pelo `create`. Ausente, errado ou malformado: forbidden. */
   segredo?: string | null;
 }
 
 export interface ListByOwnerOptions {
-  /** Padrão 20, máximo 50 (mesma regra da busca do catálogo). */
+  /** Padrão 20, máximo 50. */
   limite?: number;
   /** Quantos setups pular. Padrão 0; negativo vira 0. */
   offset?: number;
@@ -66,27 +59,10 @@ export function normalizeListOptions(options: ListByOwnerOptions = {}) {
 
 
 /**
- * Persistência dos setups. Hoje o adaptador grava um JSON em DATA_DIR (veja
- * `file-repository.ts`); depois um adaptador de Postgres implementa a mesma
- * interface, com as mesmas regras:
- *
- * - O registro interno (id, dono_id, segredo_hash) nunca sai daqui: toda
- *   resposta traz só `PublicSetup` (veja `toPublicSetup`).
- * - Toda cena gravada passa por `validateSceneForStorage` (parseScene e limite
- *   de 16 KB) e o título por `normalizeSetupTitle`; cena, título ou dono_id
- *   inválidos lançam SetupValidationError. `update` troca só a cena: o título
- *   fica como foi criado.
- * - Setup expirado se comporta como inexistente em leituras e alterações, até
- *   `deleteExpired` apagá-lo de fato.
- * - A checagem de dono fica aqui, junto da gravação: `update` e `claim`
- *   recebem o dono da sessão e devolvem `forbidden` quando não podem alterar.
- *   Setup sem dono não aceita `update`: é uma foto fixa até alguém assumi-lo.
- * - Setup sem dono nasce com um segredo de edição: `create` devolve o segredo
- *   uma única vez e grava só o SHA-256 dele. `claim` exige o segredo e confere
- *   com `verifyEditSecret` (formato validado antes, comparação em tempo
- *   constante); o claim que dá certo zera o hash. No Postgres a regra é a
- *   mesma: buscar o hash pelo slug e comparar com `verifyEditSecret`, nunca
- *   filtrar por `segredo_hash = $1` na consulta.
+ * Persistência dos setups; todo adaptador segue as mesmas regras. O registro interno (id, dono_id, segredo_hash)
+ * nunca sai daqui. Cena e título passam por `validateSceneForStorage` e `normalizeSetupTitle`. Setup expirado se
+ * comporta como inexistente. A checagem de dono fica junto da gravação; setup sem dono não aceita `update`. O
+ * segredo de edição se confere com `verifyEditSecret`, nunca filtrando por `segredo_hash` na consulta.
  */
 export interface SetupRepository {
   create(input: CreateSetupInput): Promise<CreateSetupResult>;

@@ -11,11 +11,7 @@ export interface SharedSetupDeps {
   setups: Pick<SetupRepository, "getBySlug">;
 }
 
-/**
- * Dados da página pública `/s/[slug]`: o setup, lido no servidor. Slug
- * inválido, setup inexistente, expirado ou gravado numa versão antiga da
- * cena (o repositório não o lê): null.
- */
+/** O setup da página `/s/[slug]`, ou null (slug inválido, inexistente, expirado ou de versão de cena antiga). */
 export async function loadSharedSetup(
   slug: string,
   deps: SharedSetupDeps,
@@ -32,12 +28,7 @@ export type BaseScene =
   /** `?base` com slug inválido, inexistente ou expirado: editor vazio com aviso. */
   | { status: "missing"; scene: Scene };
 
-/**
- * Cena inicial do editor para "Montar o meu" (`/?base=<slug>`). Só abre os
- * setups (`getSetups`) quando o parâmetro tem o formato de um slug: a página
- * inicial sem `?base` não depende de DATA_DIR. Com o parâmetro repetido,
- * vale o primeiro.
- */
+/** Cena inicial de `/?base=<slug>`; sem slug válido, nem abre os setups. Parâmetro repetido: vale o primeiro. */
 export async function loadBaseScene(
   value: string | string[] | undefined,
   getSetups: () => Pick<SetupRepository, "getBySlug">,

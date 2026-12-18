@@ -1,5 +1,4 @@
-// Só servidor: grava em disco com node:fs. Adaptador de desenvolvimento, para
-// um único processo; em produção entra o Postgres.
+// Adaptador em arquivo: vale para um único processo.
 import "server-only";
 import * as z from "zod";
 import { normalizeEmail } from "./email";
@@ -42,10 +41,7 @@ function toRequest(record: LoginTokenRecord): LoginTokenRequest {
   return { email: record.email, retorno: record.retorno, navegador_hash: record.navegador_hash };
 }
 
-/**
- * Tokens de login em `{ "login_tokens": [...] }`, só com o hash. Toda
- * gravação aproveita para tirar os vencidos.
- */
+/** Tokens de login em `{ "login_tokens": [...] }`, só com o hash; toda gravação tira os vencidos. */
 export function createFileLoginTokenRepository(
   options: FileLoginTokenRepositoryOptions,
 ): LoginTokenRepository {

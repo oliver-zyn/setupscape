@@ -1,5 +1,4 @@
-// Só servidor: grava em disco com node:fs. Adaptador de desenvolvimento, para
-// um único processo (next dev ou next start); em produção entra o Postgres.
+// Adaptador em arquivo: vale para um único processo (next dev ou next start).
 import "server-only";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -53,21 +52,9 @@ const StoreFileSchema = z.object({ setups: z.array(z.unknown()) });
 const UTF8_BOM = "\uFEFF";
 
 /**
- * Setups num JSON (`{ "setups": [...] }`), relido a cada operação. Leituras e
- * gravações passam por uma fila por arquivo dentro do processo, e cada
- * gravação troca o arquivo inteiro de uma vez (temporário + rename).
- *
- * O arquivo pode ter BOM no começo (editado à mão no Windows). Arquivo
- * corrompido não derruba o site:
- * - JSON ilegível ou sem a lista `setups`: o arquivo é renomeado para
- *   `setups.corrompido-<data>.json` (nada se perde), um aviso vai para o log e
- *   o repositório recomeça vazio.
- * - Registro inválido (campos, cena que não passa em parseScene, dono e
- *   expiração incoerentes, slug ou id repetido): fica de fora das consultas,
- *   mas é regravado como está, para o dono corrigir à mão. Um aviso vai para
- *   o log quando a contagem muda.
- * - Setup de uma versão de cena anterior (não há migração) também fica de
- *   fora, e o sem dono sai na limpeza quando expira, como os válidos.
+ * Setups num JSON (`{ "setups": [...] }`), relido a cada operação e gravado inteiro de uma vez. Arquivo
+ * corrompido não derruba o site: JSON ilegível vira `setups.corrompido-<data>.json` e a lista recomeça vazia;
+ * registro inválido ou de uma versão de cena anterior fica de fora das consultas, mas é regravado como está.
  */
 export function createFileSetupRepository(options: FileSetupRepositoryOptions): SetupRepository {
   const file = path.join(options.dir, SETUPS_FILE);
@@ -247,11 +234,7 @@ export function createFileSetupRepository(options: FileSetupRepositoryOptions): 
   };
 }
 
-/**
- * Registro de uma versão de cena anterior à atual com `expira_em` legível e
- * já vencido. Sem migração ele nunca mais abre, então expira como um setup
- * válido; os outros registros inválidos ficam para correção manual.
- */
+/** Registro de versão de cena anterior já vencido: sem migração ele nunca mais abre, então expira como os outros. */
 function isExpiredOldVersion(raw: unknown, agora: Date): boolean {
   if (typeof raw !== "object" || raw === null) return false;
   const { expira_em: expiraEm, cena } = raw as { expira_em?: unknown; cena?: unknown };

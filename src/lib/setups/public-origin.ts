@@ -2,26 +2,16 @@ import { AppUrlError, DEV_APP_URL, resolveAppUrl } from "@/lib/auth/app-url";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-/**
- * Só nestes ambientes a falta de APP_URL cai na origem da requisição. Em
- * qualquer outro (production, staging, NODE_ENV ausente), falha fechado.
- */
+/** Só nestes a falta de APP_URL cai na origem da requisição; em qualquer outro, falha fechado. */
 const REQUEST_ORIGIN_ENVS: ReadonlySet<string | undefined> = new Set(["development", "test"]);
 
-/** O que a origem da requisição precisa: os cabeçalhos do pedido. */
 export interface RequestHeaders {
   get(name: string): string | null;
 }
 
 /**
- * Origem pública dos links do setup (`https://exemplo.com`): o link do card,
- * o "Copiar link" e a base da prévia (og:url, og:image). Vem de APP_URL, com
- * a mesma regra do link de login (`resolveAppUrl`): em produção, sem APP_URL
- * ou com ela inválida, lança AppUrlError, porque um link com o endereço
- * errado (localhost) iria parar nas redes. Sem APP_URL, só em
- * desenvolvimento e nos testes usa a origem da requisição, que tem a porta
- * certa (sem ela, DEV_APP_URL); qualquer outro NODE_ENV (staging, por
- * exemplo) lança AppUrlError, como produção.
+ * Origem dos links do setup (card, "Copiar link", og:url, og:image), pela regra de `resolveAppUrl`: um link com
+ * localhost iria parar nas redes. Sem APP_URL, só desenvolvimento e testes usam a origem da requisição.
  */
 export function resolvePublicOrigin(env: Env, headers: RequestHeaders | null): string {
   if (env.APP_URL?.trim()) return resolveAppUrl(env);
@@ -33,11 +23,7 @@ export function resolvePublicOrigin(env: Env, headers: RequestHeaders | null): s
   return (headers && requestOrigin(headers)) ?? DEV_APP_URL;
 }
 
-/**
- * Origem de quem pediu a página, pelos cabeçalhos `host` e
- * `x-forwarded-proto`/`x-forwarded-host`. Só serve no desenvolvimento: são
- * cabeçalhos que o cliente escolhe. Valor estranho dá null.
- */
+/** Origem pelos cabeçalhos `host` e `x-forwarded-*`; só no desenvolvimento, porque o cliente os escolhe. */
 function requestOrigin(headers: RequestHeaders): string | null {
   const host = firstValue(headers.get("x-forwarded-host")) ?? firstValue(headers.get("host"));
   if (host === null) return null;

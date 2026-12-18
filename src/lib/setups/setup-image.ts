@@ -1,12 +1,8 @@
 /**
- * A imagem da cena para a prévia do link (`opengraph-image.tsx`): o servidor
- * não tem WebGL, então o navegador captura a cena ao salvar e manda junto,
- * em JPEG, no tamanho exato do lugar da cena na imagem do link. O servidor
- * nunca confia no que chega: confere os bytes (`validateSetupImage`) antes
- * de guardar e de novo antes de usar. Sem imagem, a prévia sai só com texto.
+ * Imagem da cena para a prévia do link: o servidor não tem WebGL, então o navegador captura ao salvar, em JPEG.
+ * O servidor confere os bytes antes de guardar e antes de usar.
  */
 
-/** Campo do formulário de salvar com o JPEG. */
 export const SETUP_IMAGE_FIELD = "imagem";
 
 export const SETUP_IMAGE_TYPE = "image/jpeg";
@@ -24,12 +20,7 @@ export type SetupImageProblem = "empty" | "too_large" | "not_jpeg" | "wrong_size
 
 export type SetupImageCheck = { ok: true } | { ok: false; problem: SetupImageProblem };
 
-/**
- * Confere a imagem pelos bytes, sem decodificar: tamanho até o teto, começo
- * (SOI) e fim (EOI) de JPEG e, no primeiro quadro (SOF baseline, estendido ou
- * progressivo), exatamente `SETUP_IMAGE_SIZE`. Quadro sem perdas ou
- * aritmético, marcador truncado ou sem quadro antes da imagem: `not_jpeg`.
- */
+/** Confere pelos bytes, sem decodificar: tamanho, SOI e EOI de JPEG e o primeiro quadro com `SETUP_IMAGE_SIZE`. */
 export function validateSetupImage(bytes: Uint8Array): SetupImageCheck {
   if (bytes.length === 0) return { ok: false, problem: "empty" };
   if (bytes.length > SETUP_IMAGE_MAX_BYTES) return { ok: false, problem: "too_large" };
@@ -49,10 +40,7 @@ const SOI = 0xd8;
 const EOI = 0xd9;
 const SOS = 0xda;
 
-/**
- * Largura e altura do primeiro quadro de um JPEG, andando pelos segmentos
- * desde o SOI; null se os bytes não são um JPEG que dê para ler assim.
- */
+/** Largura e altura do primeiro quadro, andando pelos segmentos; null se não der para ler. */
 export function readJpegSize(bytes: Uint8Array): { width: number; height: number } | null {
   const length = bytes.length;
   if (length < 4 || bytes[0] !== 0xff || bytes[1] !== SOI) return null;
@@ -83,13 +71,8 @@ export function readJpegSize(bytes: Uint8Array): { width: number; height: number
   return null;
 }
 
-/**
- * Onde as imagens ficam: hoje um arquivo por slug em DATA_DIR (veja
- * `file-image-store.ts`); depois, o armazenamento de arquivos do servidor,
- * com a mesma interface. Quem chama já validou os bytes e o slug.
- */
+/** Onde as imagens ficam; quem chama já validou os bytes e o slug. */
 export interface SetupImageStore {
-  /** Guarda (ou troca) a imagem do setup. */
   save(slug: string, image: Uint8Array): Promise<void>;
   /** A imagem guardada, ou null se não há. */
   get(slug: string): Promise<Uint8Array | null>;
@@ -99,11 +82,7 @@ export interface SetupImageStore {
   listSlugs(): Promise<string[]>;
 }
 
-/**
- * A imagem do campo do formulário, já conferida por `validateSetupImage`;
- * null se não veio, se não é arquivo ou se não passa (o motivo vai para
- * `onReject`). Arquivo maior que o teto nem é lido.
- */
+/** A imagem do campo já validada, ou null (o motivo vai para `onReject`); acima do teto, nem é lida. */
 export async function readSetupImageField(
   value: unknown,
   onReject: (problem: SetupImageProblem | "not_file") => void = () => {},

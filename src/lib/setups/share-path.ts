@@ -6,21 +6,15 @@ export const BASE_PARAM = "base";
 const PROBE_ORIGIN = "http://setupscape.invalid";
 const SETUP_PATH_PATTERN = /^\/s\/([^/]+)\/?$/;
 
-/** Caminho do link público do setup. */
 export function setupPath(slug: string): string {
   return `/s/${slug}`;
 }
 
-/** Página inicial com a cópia do setup aberta no editor. */
 export function copySetupPath(slug: string): string {
   return `/?${new URLSearchParams({ [BASE_PARAM]: slug }).toString()}`;
 }
 
-/**
- * O slug de um caminho `/s/<slug>` (com busca ou âncora, se houver), ou null
- * se o caminho é de outra página ou o slug não tem o formato certo. Espera um
- * caminho já limpo por `sanitizeReturnTo`.
- */
+/** O slug de um caminho `/s/<slug>` já limpo por `sanitizeReturnTo`, ou null. */
 export function slugFromSetupPath(value: string | null | undefined): string | null {
   if (!value?.startsWith("/") || value.startsWith("//")) return null;
   let pathname: string;

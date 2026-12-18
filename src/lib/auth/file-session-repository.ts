@@ -1,5 +1,4 @@
-// Só servidor: grava em disco com node:fs. Adaptador de desenvolvimento, para
-// um único processo; em produção entra o Postgres.
+// Adaptador em arquivo: vale para um único processo.
 import "server-only";
 import * as z from "zod";
 import { createJsonListFile } from "../server/json-list-file";
@@ -29,10 +28,7 @@ const SessionSchema = z.object({
 
 type SessionRecord = z.infer<typeof SessionSchema>;
 
-/**
- * Sessões em `{ "sessions": [...] }`, só com o hash do token. Toda gravação
- * aproveita para tirar as vencidas.
- */
+/** Sessões em `{ "sessions": [...] }`, só com o hash do token; toda gravação tira as vencidas. */
 export function createFileSessionRepository(
   options: FileSessionRepositoryOptions,
 ): SessionRepository {
