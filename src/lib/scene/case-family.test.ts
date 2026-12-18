@@ -108,11 +108,11 @@ function boxInside(inner: Box3D, outer: Box3D): boolean {
   );
 }
 
-/** Embaixo das travessas da frente (0,66 a 0,72 m), com folga: o STYLE_KIT confere até 0,64 m. */
+/** Embaixo das travessas da frente (0,66 a 0,72 m), com folga: docs/MODELOS_3D.md confere até 0,64 m. */
 const UNDER_CROSSBAR = 0.64;
-/** O rodapé da parede de fundo vai até z = -0,308; o STYLE_KIT pede a traseira a 2 cm da parede. */
+/** O rodapé da parede de fundo vai até z = -0,308; docs/MODELOS_3D.md pede a traseira a 2 cm da parede. */
 const WALL_CLEARANCE = 0.02;
-/** Gaveteiro da `desk_120_drawers`, do chão até o tampo (STYLE_KIT). */
+/** Gaveteiro da `desk_120_drawers`, do chão até o tampo (docs/MODELOS_3D.md). */
 const DRAWERS: Box3D = { min: [-0.555, 0, -0.27], max: [-0.155, DESK_TOP_Y, 0.23] };
 
 /** Tudo o que está errado com o gabinete (e a GPU dele) numa cena montada sobre a mesa `desk`. */

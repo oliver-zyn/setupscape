@@ -7,12 +7,12 @@ import type { SubjectBox } from "./framing-subject";
  * Onde fica o que pende de um prego (`prego`, o apanhador de sonhos), por
  * funções puras: na parede de fundo, pelo mesmo empacotamento dos pôsteres,
  * mas na altura própria; sem lugar lá, na parede da esquerda, longe da
- * janela (STYLE_KIT, "Rodada 3b: quarto vestido").
+ * janela (docs/MODELOS_3D.md, "Quarto vestido e apoio de pulso").
  */
 
 /** Altura do prego (a origem do modelo): tudo pende abaixo dela. */
 export const HOOK_HEIGHT = 1.8;
-/** Na parede de fundo, a procura começa à direita do tampo (x = 0,95 na `desk_120`, como no contexto do STYLE_KIT). */
+/** Na parede de fundo, a procura começa à direita do tampo (x = 0,95 na `desk_120`, como na prévia de contexto). */
 const HOOK_FROM_TOP_EDGE = 0.35;
 /** Até onde, à direita do tampo, o prego ainda vai na parede de fundo. */
 const HOOK_REACH = 0.6;

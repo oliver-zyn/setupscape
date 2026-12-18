@@ -1,4 +1,4 @@
-"""ram_stick: pente de memória do Setupscape (peça interna, tarefa 012).
+"""ram_stick: pente de memória do Setupscape (peça interna).
 
 Modelo-base ram_stick: pente de 133 mm com dissipador de cantos chanfrados (35 mm acima do
 slot); variante ram_stick_rgb com a barra acesa (difusor) no topo (44 mm). Dissipador em

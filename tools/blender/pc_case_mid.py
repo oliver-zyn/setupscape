@@ -1,4 +1,4 @@
-"""pc_case_mid: família de gabinetes do Setupscape (torre média clássica e os tipos da rodada 3c).
+"""pc_case_mid: família de gabinetes do Setupscape (torre média clássica e os tipos).
 
 Modelo-base (--kind classic, o padrão): 0,21 x 0,45 x 0,45 m (largura x altura x
 profundidade), sobre 4 pés baixos. Corpo e painel frontal usam paint_main, que o site
@@ -40,7 +40,7 @@ O socket_gpu acompanha a escala do gabinete; a GPU não deve herdar essa escala.
 Origem no centro da base, apoiada na mesa (fica no socket_pc da mesa).
 Frente para -Y no Blender.
 
-Tipos (--kind, rodada 3c; tabela KINDS): mesmo contrato (origem, frente, paint_main, par
+Tipos (--kind; tabela KINDS): mesmo contrato (origem, frente, paint_main, par
 part_glass_panel / part_side_panel na lateral -X, socket_gpu com a mesma convenção,
 espelhável com scale.x = -1), mais um interior simplificado onde o vidro mostra: placa-mãe
 escura na parede +X, cooler do processador, dois pentes de memória com o topo aceso,
@@ -67,11 +67,11 @@ para lateral e frente; anéis das ventoinhas em emissive_rgb, pás e miolo escur
 Variantes publicadas (FAMILY): o --id de uma delas completa sozinho os parâmetros dela e
 recusa outros valores, e cada uma tem orçamento próprio de triângulos (BUDGET).
 
-Interior detalhado (tarefa 012; tabela DETAIL, contrato em STYLE_KIT.md, "Interior do PC"):
+Interior detalhado (tabela DETAIL, contrato em docs/MODELOS_3D.md, "Interior do PC"):
 o interior simplificado (placa, cooler, memórias, ventoinha de trás do clássico) fica num
 nó próprio, <id>_lod_interior, que o site esconde quando monta as peças de verdade; a
 cobertura da fonte e o resto do corpo não mudam, e por fora o gabinete fica igual. As
-peças entram pelos encaixes (só posição; giros no STYLE_KIT): socket_mb_<atx|matx|itx>
+peças entram pelos encaixes (só posição; giros em docs/MODELOS_3D.md): socket_mb_<atx|matx|itx>
 (um por tamanho que cabe, no mesmo ponto), socket_psu, socket_fan_front_N (no módulo da
 frente, no lugar das part_fan_N, ou por dentro da parede da frente), socket_fan_top_N,
 socket_fan_rear, socket_fan_bottom_N (panorâmico), socket_rad_top, socket_rad_front,
@@ -169,7 +169,7 @@ FAN_HUB = 0.36  # raio do miolo em relação ao anel
 BLADE_THICKNESS = 0.0012
 BLADE_ROOT, BLADE_TIP, BLADE_SWEEP = 24.0, 30.0, 26.0  # graus: largura na raiz e na ponta, giro da ponta
 
-# Tipos da rodada 3c, em metros.
+# Tipos, em metros.
 FAN_BODY = 0.02  # profundidade das ventoinhas dos tipos: a parede de fora do anel aparece de lado
 FAN120 = 0.057  # raio externo do anel: ventoinha de 120 mm
 FAN140 = 0.066  # 140 mm
@@ -207,7 +207,7 @@ BACK_T = 0.015
 PANO_BEVEL = 0.004
 RAD = (0.124, 0.027, 0.006, 0.008)  # radiador: largura, espessura, folga até o vidro e até frente e trás
 
-# Interior detalhado (tarefa 012): encaixes das peças internas (motherboard.py, psu.py,
+# Interior detalhado: encaixes das peças internas (motherboard.py, psu.py,
 # case_fan.py, aio_radiator.py, gpu_riser.py). As medidas abaixo são as dessas peças.
 PSU_HEIGHT = {"atx": 0.0875, "sfx": 0.065}  # altura da fonte com a grade da ventoinha
 DETAIL_FAN_DEPTH = 0.025  # ventoinha de gabinete (fan_120 e fan_140)
@@ -624,7 +624,7 @@ def detail_sockets(width: float, height: float, depth: float, kind_name: str) ->
     da face de trás. Ventoinhas e radiadores: no centro da face de montagem. GPU vertical:
     socket_gpu_vertical, onde fica o socket_pcie da GPU girada. socket_floor e
     socket_floor_vertical: no meio do piso onde termina o cabo da GPU no slot e o da GPU na
-    vertical (só a altura importa). Giros em STYLE_KIT, "Interior do PC".
+    vertical (só a altura importa). Giros em docs/MODELOS_3D.md, "Interior do PC".
 
     Nas medidas publicadas cabe tudo o que a linha de DETAIL pede; em outras medidas (uma
     variante mais baixa ou mais rasa), as ventoinhas da parede da frente e do teto e os
@@ -1228,7 +1228,7 @@ def make_parser() -> sk.ArgumentParser:
         "--kind",
         default=DEFAULT_KIND,
         choices=(CLASSIC, *KINDS),
-        help="tipo: classic (o modelo-base) ou um dos tipos da rodada 3c",
+        help="tipo: classic (o modelo-base) ou um dos tipos da família",
     )
     return parser
 

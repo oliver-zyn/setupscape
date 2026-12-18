@@ -57,7 +57,7 @@ const EMPTY = layoutOf([]);
 /**
  * A cena montada como se não sobrasse encaixe de extra (12 extras, ou tudo
  * cheio): a montagem põe o marcador no 1º pôster e marca os extras como
- * preenchidos. Com só 3 extras ainda sobra lugar na mesa (T86).
+ * preenchidos. Com só 3 extras ainda sobra lugar na mesa.
  */
 function withoutFreeExtra(layout: AssembledScene): AssembledScene {
   return { ...layout, extrasFull: true, slotAnchors: { ...layout.slotAnchors, extra: DESK_ANCHORS.desk_120.extras.wall } };
@@ -543,7 +543,7 @@ describe("itemBoxes", () => {
     // A cadeira olha a mesa (-Z): o encosto fica do lado da câmera (+Z), mais raso que o assento.
     expect(backrest.max[2]).toBeCloseTo(seat.max[2], 6);
     expect(backrest.max[2] - backrest.min[2]).toBeLessThan((seat.max[2] - seat.min[2]) / 2);
-    // A caixa fica 7 cm para trás da origem (o eixo do pistão), como diz o STYLE_KIT.
+    // A caixa fica 7 cm para trás da origem (o eixo do pistão), como diz docs/MODELOS_3D.md.
     expect((seat.min[2] + seat.max[2]) / 2).toBeCloseTo(z + 0.07, 2);
     expect(backrest.min[0]).toBeCloseTo(seat.min[0], 6);
   });

@@ -17,7 +17,7 @@ export {
 } from "./lighting-mode";
 
 /**
- * Materiais que acendem, pelo contrato do STYLE_KIT: `emissive_screen`,
+ * Materiais que acendem, pelo contrato de docs/MODELOS_3D.md: `emissive_screen`,
  * `emissive_rgb`, `emissive_led`, `emissive_strip` (a lente da fita de LED,
  * com a cor da cena), `emissive_hex` (as faces do painel hexagonal, com a
  * cor dele), `emissive_bar` (a face de luz da barra do monitor, com a cor
@@ -169,7 +169,7 @@ const NO_ROOM_GLOW: LightSetting = { color: "#000000", intensity: 0 };
 /** A oclusão na escala do quarto, igual de dia e à noite. */
 const ROOM_OCCLUSION: OcclusionSetting = { radius: 0.6, intensity: 5 };
 
-/** Cores padrão de emissão do STYLE_KIT. */
+/** Cores padrão de emissão de docs/MODELOS_3D.md. */
 const SCREEN_COLOR = "#b8c4ff";
 const RGB_COLOR = "#3d5afe";
 const LED_COLOR = "#fff1d6";

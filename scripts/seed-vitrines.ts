@@ -5,7 +5,7 @@
  * - `setups`: as vitrines (/s/Vitrine001, /s/Vitrine002 e a /s/Vitrine003, sem
  *   peças), cenas válidas da versão atual que o repositório precisa abrir;
  * - `antigas`: setups gravados por versões antigas do site (a Antiga0001 é a
- *   Vitrine001 da rodada 1, com ids de produto), que o site trata como link
+ *   Vitrine001 da primeira versão, com ids de produto), que o site trata como link
  *   que não existe mais, sem quebrar.
  *
  * Acrescenta os que faltam e troca a cópia gravada de um que mudou no JSON

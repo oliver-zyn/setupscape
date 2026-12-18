@@ -1,4 +1,4 @@
-"""gpu_riser: suporte da placa de vídeo na vertical do Setupscape (peça interna, tarefa 012).
+"""gpu_riser: suporte da placa de vídeo na vertical do Setupscape (peça interna).
 
 Modelo-base gpu_riser: trilho com dois pés apoiados na cobertura da fonte, o slot PCIe do
 riser (onde a borda da GPU entra) e a fita do riser, que sai do slot para a bandeja e entra
@@ -10,7 +10,7 @@ onde fica o socket_pcie da GPU girada na vertical; o slot corre em Z (o comprime
 da parede de trás para a frente), os pés descem 20 mm até a cobertura da fonte e a fita
 sai para +X (a bandeja). Entra sem giro. A GPU vai na vertical com o giro
 Euler(0, -Math.PI / 2, -Math.PI / 2, "ZYX") (ventoinhas para o vidro, conectores para
-cima) e o socket_pcie dela neste ponto (STYLE_KIT, "Interior do PC").
+cima) e o socket_pcie dela neste ponto (docs/MODELOS_3D.md, "Interior do PC").
 
 Executar: veja tools/blender/README.md. Exemplo:
     blender --background --factory-startup --python tools/blender/gpu_riser.py

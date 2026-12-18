@@ -123,7 +123,7 @@ describe("public/models/manifest.json", () => {
   );
   const result = parseModelManifest(raw);
 
-  it("segue o contrato do STYLE_KIT", () => {
+  it("segue o contrato de docs/MODELOS_3D.md", () => {
     expect(result.ok ? null : result.error).toBeNull();
   });
 

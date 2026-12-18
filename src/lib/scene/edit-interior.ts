@@ -44,7 +44,7 @@ import {
 import type { ItemOf, Scene, SceneInterior } from "./schema";
 
 /*
- * As escolhas do interior do PC (tarefa 013). Cada uma grava só o que difere
+ * As escolhas do interior do PC. Cada uma grava só o que difere
  * do padrão do gabinete (`pieces/interior.ts`): voltar ao padrão tira o
  * campo, e a parte sem campo nenhum sai do `interior`. O que não cabe no
  * gabinete é recusado com o motivo do painel (`SceneEditError`); repetir o

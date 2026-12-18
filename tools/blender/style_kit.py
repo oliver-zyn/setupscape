@@ -1,7 +1,7 @@
 """Kit de estilo dos modelos 3D do Setupscape (Blender 5.x, bpy).
 
 Todo script de modelo em tools/blender/<id>.py importa este módulo, para que os
-modelos sejam da mesma família. Regras completas em STYLE_KIT.md, na raiz.
+modelos sejam da mesma família. Regras completas em docs/MODELOS_3D.md.
 
 PALETA FINAL (hex em sRGB; convertida para linear ao entrar no Principled BSDF)
     body_light    #f1f1f1   corpo claro (cor padrão de paint_main nas peças)
@@ -27,7 +27,8 @@ MATERIAIS
     paint_main: corpo principal que o site recolore.
     Demais materiais: <id do modelo>_<uso>, por exemplo desk_120_wood.
     Materiais que acendem (emissive()): nomes exatos emissive_screen, emissive_rgb,
-    emissive_led, emissive_strip, emissive_bar e emissive_hex, com cor base escura e Emission Color na cor padrão do STYLE_KIT,
+    emissive_led, emissive_strip, emissive_bar, emissive_hex e emissive_accent (tabela EMISSIVE),
+    com cor base escura e Emission Color na cor padrão de docs/MODELOS_3D.md,
     Emission Strength 1 (o glTF sai com emissiveFactor; o site controla a intensidade).
     Os outros materiais saem sem emissão; publish() confere isso no GLB.
     Vidro (glass): o mesmo Principled com alfa constante menor que 1, que o
@@ -47,7 +48,7 @@ SCRIPTS DE MODELO
         confere, monta, confere de novo e publica. --help só imprime a ajuda e devolve None.
     Variante: qualquer parâmetro fora do padrão exige --id diferente do id do
     modelo-base, para que uma variante nunca sobrescreva o GLB do modelo-base.
-    O --id também nunca pode ser de outro script: ids planejados no STYLE_KIT
+    O --id também nunca pode ser de outro script: ids planejados em docs/MODELOS_3D.md
     (PLANNED_IDS), ids com script próprio (tools/blender/<id>.py) e variantes que
     outro script registrou em tools/blender/variants.json.
 
@@ -125,17 +126,17 @@ PALETTE = {
 }
 GLASS_ALPHA = 0.3  # opacidade do vidro: o interior aparece escurecido pela cor glass_tint
 
-# Materiais que acendem no site (STYLE_KIT, "Rodada 2: materiais emissivos"): nome exato ->
+# Materiais que acendem no site (docs/MODELOS_3D.md, "Materiais emissivos"): nome exato ->
 # (cor base, cor de emissão). O site acha cada um pelo nome e controla a intensidade.
 EMISSIVE_PREFIX = "emissive_"
 EMISSIVE = {
     "emissive_screen": ("screen_off", "screen_glow"),
     "emissive_rgb": ("screen_off", "accent"),
     "emissive_led": ("screen_off", "led_warm"),
-    "emissive_strip": ("screen_off", "led_warm"),  # lente da fita de LED (rodada 3b)
-    "emissive_bar": ("screen_off", "led_warm"),  # face de luz da barra do monitor (rodada 3b)
-    "emissive_hex": ("screen_off", "accent"),  # face da frente dos hexágonos do painel de LED (rodada 3b)
-    # Brilho decorativo dos acessórios (rodada 3b): cúpula da lamp_small e olhos da figure. Base
+    "emissive_strip": ("screen_off", "led_warm"),  # lente da fita de LED
+    "emissive_bar": ("screen_off", "led_warm"),  # face de luz da barra do monitor
+    "emissive_hex": ("screen_off", "accent"),  # face da frente dos hexágonos do painel de LED
+    # Brilho decorativo dos acessórios: cúpula da lamp_small e olhos da figure. Base
     # clara (a cúpula parece vidro fosco) e cor do site; NÃO move luz nenhuma (sem NIGHT_GLOW).
     "emissive_accent": ("paper", "coral"),
 }
@@ -189,20 +190,20 @@ CATEGORIES = (
     "monitor_light_bar",
     "wall_shelf",
     "hex_panel",
-    "clock",  # acessórios da rodada 3b (accessories.py); lamp_small e as plantas usam lamp e plant
+    "clock",  # acessórios (accessories.py); lamp_small e as plantas usam lamp e plant
     "speaker",
     "mic_arm",
     "webcam",
     "headset_stand",
     "gamepad",
     "figure",
-    "rug",  # quarto vestido e apoio de pulso da rodada 3b (room_decor.py), uma por tipo
+    "rug",  # quarto vestido e apoio de pulso (room_decor.py), uma por tipo
     "stool",
     "slat_panel",
     "dreamcatcher",
     "star_projector",
     "wrist_rest",
-    "motherboard",  # peças internas do PC (tarefa 012): montadas como instaladas no gabinete
+    "motherboard",  # peças internas do PC: montadas como instaladas no gabinete
     "cpu_cooler",
     "radiator",
     "ram",
@@ -212,7 +213,7 @@ CATEGORIES = (
     "gpu_riser",
 )
 
-# Orçamento de triângulos do STYLE_KIT. publish() recusa categoria sem limite aqui.
+# Orçamento de triângulos de docs/MODELOS_3D.md. publish() recusa categoria sem limite aqui.
 TRIANGLE_BUDGET = {
     "keyboard": 2000,  # todos os formatos
     "mouse": 1500,
@@ -227,25 +228,25 @@ TRIANGLE_BUDGET = {
     "plant": 1500,
     "poster": 500,
     "deskmat": 300,
-    "monitor_arm": 1500,  # braço simples (rodada 3b); o duplo tem limite próprio
-    "led_strip": 300,  # fita de LED (rodada 3b)
-    "monitor_light_bar": 500,  # barra de luz do monitor (rodada 3b)
-    "wall_shelf": 800,  # prateleira flutuante (rodada 3b)
-    "hex_panel": 600,  # painel hexagonal de LED (rodada 3b)
-    "clock": 1200,  # acessórios (rodada 3b, accessories.py)
+    "monitor_arm": 1500,  # braço simples; o duplo tem limite próprio
+    "led_strip": 300,  # fita de LED
+    "monitor_light_bar": 500,  # barra de luz do monitor
+    "wall_shelf": 800,  # prateleira flutuante
+    "hex_panel": 600,  # painel hexagonal de LED
+    "clock": 1200,  # acessórios (accessories.py)
     "speaker": 1200,  # cada caixa; o site põe um par espelhado
     "mic_arm": 1800,
     "webcam": 600,
     "headset_stand": 700,
     "gamepad": 1500,
     "figure": 1200,
-    "rug": 400,  # quarto vestido (rodada 3b, room_decor.py)
+    "rug": 400,  # quarto vestido (room_decor.py)
     "stool": 900,
     "slat_panel": 600,
     "dreamcatcher": 800,
     "star_projector": 600,
-    "wrist_rest": 300,  # apoio de pulso (T90)
-    # Peças internas (tarefa 012, STYLE_KIT "Interior do PC"): só aparecem com a câmera de dentro.
+    "wrist_rest": 300,  # apoio de pulso
+    # Peças internas (docs/MODELOS_3D.md, "Interior do PC"): só aparecem com a câmera de dentro.
     "motherboard": 3000,
     "cpu_cooler": 2500,
     "radiator": 3000,  # com as ventoinhas
@@ -255,19 +256,19 @@ TRIANGLE_BUDGET = {
     "cable": 1500,
     "gpu_riser": 800,
 }
-# Modelos com limite próprio, diferente do da categoria (STYLE_KIT). O de um modelo-base vale
+# Modelos com limite próprio, diferente do da categoria (docs/MODELOS_3D.md). O de um modelo-base vale
 # também para as variantes dele; uma variante com limite próprio aqui usa o dela.
 MODEL_BUDGET = {
     "desk_120_drawers": 4500,
     "desk_l": 4500,
     "chair_ergonomic": 5500,
-    "case_panoramic": 4500,  # variantes de pc_case_mid (STYLE_KIT, "Rodada 3c: gabinetes por tipo")
+    "case_panoramic": 4500,  # variantes de pc_case_mid (docs/MODELOS_3D.md, "Gabinetes por tipo")
     "case_full": 5000,
-    "monitor_arm_double": 2500,  # variante de monitor_arm.py (STYLE_KIT, "Rodada 3b: braço de monitor")
-    "lamp_small": 1000,  # acessórios de accessories.py (STYLE_KIT, "Rodada 3b: acessórios")
+    "monitor_arm_double": 2500,  # variante de monitor_arm.py (docs/MODELOS_3D.md, "Braço de monitor")
+    "lamp_small": 1000,  # acessórios de accessories.py (docs/MODELOS_3D.md, "Acessórios")
     "plant_hanging": 2000,
     "plant_shelf": 1200,
-    "cooler_tower_dual": 3500,  # variantes das peças internas (STYLE_KIT, "Interior do PC")
+    "cooler_tower_dual": 3500,  # variantes das peças internas (docs/MODELOS_3D.md, "Interior do PC")
     "cooler_low": 1500,
     "aio_pump": 1500,
     "aio_rad_120": 1500,
@@ -277,8 +278,8 @@ MODEL_BUDGET = {
     "cable_pcie_vertical": 1200,
 }
 
-# Ids planejados no STYLE_KIT ("Contrato com o site" e "Rodada 2: modelos novos"): cada um
-# é o modelo-base de um script.
+# Ids planejados em docs/MODELOS_3D.md ("Contrato com o site" e a seção de cada família): cada
+# um é o modelo-base de um script.
 PLANNED_IDS = (
     "desk_120",
     "desk_120_drawers",
@@ -304,12 +305,12 @@ PLANNED_IDS = (
     "plant_small",
     "poster_frame",
     "deskmat",
-    "monitor_arm_single",  # modelo-base de monitor_arm.py (rodada 3b)
-    "led_strip",  # modelos-base de light_fixtures.py (rodada 3b), um por --kind
+    "monitor_arm_single",  # modelo-base de monitor_arm.py
+    "led_strip",  # modelos-base de light_fixtures.py, um por --kind
     "monitor_light_bar",
-    "wall_shelf",  # modelos-base de wall_decor.py (rodada 3b), um por --kind
+    "wall_shelf",  # modelos-base de wall_decor.py, um por --kind
     "hex_panel",
-    "clock_retro",  # modelos-base de accessories.py (rodada 3b), um por --kind
+    "clock_retro",  # modelos-base de accessories.py, um por --kind
     "lamp_small",
     "speaker",
     "mic_arm",
@@ -319,13 +320,13 @@ PLANNED_IDS = (
     "figure",
     "plant_hanging",
     "plant_shelf",
-    "rug_fluffy",  # modelos-base de room_decor.py (rodada 3b), um por --kind
+    "rug_fluffy",  # modelos-base de room_decor.py, um por --kind
     "stool",
     "slat_panel",
     "dreamcatcher",
     "star_projector",
     "wrist_rest",
-    "mb_atx",  # modelos-base das peças internas (tarefa 012), um por script
+    "mb_atx",  # modelos-base das peças internas, um por script
     "cooler_tower",
     "aio_rad_240",
     "ram_stick",
@@ -1406,7 +1407,7 @@ def register_variant(model_id: str, base_id: str, path: str = VARIANTS_PATH) -> 
 def id_owner(model_id: str) -> str | None:
     """Modelo-base (script) dono do id, ou None se o id está livre.
 
-    Id planejado no STYLE_KIT ou com script próprio (tools/blender/<id>.py) é do próprio
+    Id planejado em docs/MODELOS_3D.md ou com script próprio (tools/blender/<id>.py) é do próprio
     script; variante é do script registrado em variants.json. Id que está no manifesto
     sem registro tem dono desconhecido: ValueError, para não sobrescrever às cegas.
     """

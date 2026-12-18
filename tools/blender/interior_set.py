@@ -1,9 +1,9 @@
-"""interior_set: conferência e prévias do interior detalhado dos gabinetes (tarefa 012).
+"""interior_set: conferência e prévias do interior detalhado dos gabinetes.
 
 Não exporta nem mexe no manifesto: importa os GLBs publicados em public/models, como o site.
 
 1. Montagem. Para o pc_case_mid e cada variante de FAMILY do pc_case_mid.py, põe as peças
-   internas nos encaixes, com os giros do contrato (STYLE_KIT, "Interior do PC"), em até
+   internas nos encaixes, com os giros do contrato (docs/MODELOS_3D.md, "Interior do PC"), em até
    cinco tipos de configuração: "ar" (cooler torre, ou o baixo onde a torre não cabe), "torre
    dupla", "aio topo" e "aio frente" (bomba e cada radiador até o maior do lugar, centrado no
    encaixe, com as mangueiras pela receita do site) e "gpu vertical" (riser no
@@ -28,7 +28,7 @@ Não exporta nem mexe no manifesto: importa os GLBs publicados em public/models,
    AIO de 360 no teto e a gpu_3fan na vertical), sem a lateral, o interior simplificado
    (<id>_lod_interior) e as part_fan_N.
 
---out <pasta> copia as imagens para a pasta (a da tarefa).
+--out <pasta> copia as imagens para a pasta.
 
 Executar: veja tools/blender/README.md.
     blender --background --factory-startup --python tools/blender/interior_set.py
@@ -72,13 +72,13 @@ GPU_ID = "gpu_3fan"
 RAM_ID = "ram_stick_rgb"
 FAN_IDS = {120: "fan_120_rgb", 140: "fan_140_rgb"}
 RADIATORS = {1: "aio_rad_120", 2: "aio_rad_240", 3: "aio_rad_360"}
-# Encaixes que ficam vazios com o radiador da frente (STYLE_KIT, "Interior do PC"): no mini, o
-# tanque das saídas fica logo abaixo da ventoinha da frente do topo.
+# Encaixes que ficam vazios com o radiador da frente (docs/MODELOS_3D.md, "Interior do PC"): no
+# mini, o tanque das saídas fica logo abaixo da ventoinha da frente do topo.
 RAD_FRONT_BLOCKS = {"case_mini": ("socket_fan_top_2",)}
 # Gabinetes estreitos: a curva do cable_pcie passaria do vidro; vai o cabo com plugue em L.
 ANGLED_CABLE_CASES = ("case_compact", "case_mini")
 
-# Giros do contrato (STYLE_KIT, "Interior do PC"), já no Blender: o X do site é o X do
+# Giros do contrato (docs/MODELOS_3D.md, "Interior do PC"), já no Blender: o X do site é o X do
 # Blender, o Y do site é o Z do Blender e o Z do site é o -Y do Blender.
 SITE_X_90 = Matrix.Rotation(math.pi / 2.0, 4, "X")  # rotation.x = +PI/2 (ventoinha e radiador na frente)
 FAN_TURN = {
@@ -94,7 +94,7 @@ GPU_VERTICAL_TURN = Matrix.Rotation(math.pi / 2.0, 4, "Y") @ Matrix.Rotation(-ma
 FRONT_RAD_TURN = SITE_X_90 @ Matrix.Rotation(math.pi, 4, "Z")
 AWAY = Vector((-1.0, 0.0, 0.0))  # da placa para o vidro (-X do gabinete; +X se espelhado)
 
-# Mangueiras (receita do site, STYLE_KIT, "Interior do PC"): para cada par de saídas,
+# Mangueiras (receita do site, docs/MODELOS_3D.md, "Interior do PC"): para cada par de saídas,
 # CatmullRomCurve3 centrípeta pelos pontos [A, A + a * STUB[0], M, B + b * STUB[1], B], com A
 # e B as saídas da bomba e do radiador, a e b as direções delas e M o meio dos dois do meio
 # afastado da placa por LIFT; tubo de HOSE_RADIUS. Pares: a saída da bomba mais perto do
@@ -355,7 +355,7 @@ def fan_places(sockets: dict[str, Vector]) -> list[tuple[str, str, Vector]]:
 
 
 def lay_cable(piece: Piece, cable_id: str, floor: float) -> None:
-    """Descida do cabo PCIe até o piso, como o site faz (STYLE_KIT, "Interior do PC"): o nó
+    """Descida do cabo PCIe até o piso, como o site faz (docs/MODELOS_3D.md, "Interior do PC"): o nó
     <id>_foot vai para a altura floor (relativa ao plugue) e o <id>_drop estica em y do
     topo dele até lá. No Blender, o y do site é o Z local dos nós."""
     nodes = {base_name(obj): obj for obj in piece.objects}

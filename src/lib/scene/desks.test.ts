@@ -30,7 +30,7 @@ function loadManifest(): ModelManifest {
 
 const MANIFEST = loadManifest();
 
-/** Tabela "Rodada 2: contrato das mesas" do STYLE_KIT: tampo principal e origem. */
+/** Tabela "Tampos e origem" de docs/MODELOS_3D.md: tampo principal e origem. */
 const CONTRACT = {
   desk_120: { width: 1.2, depth: 0.6, origin: [0, 0, 0] },
   desk_120_drawers: { width: 1.2, depth: 0.6, origin: [0, 0, 0] },
@@ -41,7 +41,7 @@ const CONTRACT = {
 } as const;
 
 describe("mesas do contrato", () => {
-  it("tem as seis mesas do STYLE_KIT, com tampo e origem da tabela", () => {
+  it("tem as seis mesas de docs/MODELOS_3D.md, com tampo e origem da tabela", () => {
     expect(Object.keys(DESK_LAYOUTS).sort()).toEqual([...DESK_MODEL_IDS].sort());
     for (const id of DESK_MODEL_IDS) {
       const { width, depth, origin } = CONTRACT[id];
@@ -91,7 +91,7 @@ describe("mesas do contrato", () => {
     expect(deskSocket(DESK_LAYOUTS.desk_l, "mouse")).toEqual([0.38, 0.75, 0.15]);
   });
 
-  it("a desk_120 é a mesa das cenas da rodada 1", () => {
+  it("a desk_120 é a mesa padrão das cenas", () => {
     const desk = DESK_LAYOUTS.desk_120;
     expect(desk.top).toEqual({ width: 1.2, depth: 0.6 });
     expect(deskSocket(desk, "keyboard")).toEqual(DESK_ANCHORS.desk_120.keyboard.position);

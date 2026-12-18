@@ -15,7 +15,7 @@ import type { Scene } from "@/lib/scene/schema";
 import { SLOT_GROUPS, type SlotGroupId, type SlotId } from "@/lib/scene/slots";
 import type { ScreenPoint } from "./camera";
 
-/** Acento da paleta do STYLE_KIT: disco ativo e rótulos HTML usam esta cor. */
+/** Acento da paleta de docs/MODELOS_3D.md: disco ativo e rótulos HTML usam esta cor. */
 export const MARKER_ACCENT = "#3d5afe";
 
 interface MarkerStyle {

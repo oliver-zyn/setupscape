@@ -106,7 +106,7 @@
   /* Forma do brilho do botão principal; a cor vem do acento. Menor no claro. */
   --glow-primary-shape: 0 2px 12px -4px;
 
-  /* Da rodada 2, sem equivalente na direção: saem quando as telas forem refeitas. */
+  /* Tokens antigos, sem equivalente na direção: saem quando as telas forem refeitas. */
   --color-bg-glow: rgb(72 86 220 / 0.08);
   --shadow-overlay: 0 1px 3px rgb(22 24 64 / 0.12);
 
@@ -296,8 +296,8 @@
   --stage-vignette-radius-y: 0.7106;
 
   /*
-   * Apelidos da rodada 2 que as telas ainda não refeitas usam (marcadores, 404). Onde o valor antigo não tem
-   * token igual, ele fica.
+   * Apelidos dos tokens antigos que as telas ainda não refeitas usam (marcadores, 404). Onde o valor antigo
+   * não tem token igual, ele fica.
    */
   --color-surface: var(--color-raised);
   --color-border: var(--color-line);
@@ -448,7 +448,7 @@
   --focus-ring:
     0 0 0 2px var(--color-raised),
     0 0 0 4px var(--accent);
-  /* Apelido da rodada 2 (vista, luz e qualidade da cena do /s). */
+  /* Apelido de token antigo (vista, luz e qualidade da cena do /s). */
   --color-accent: var(--accent);
 }
 

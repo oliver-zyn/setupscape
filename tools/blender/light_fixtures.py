@@ -1,8 +1,8 @@
-"""light_fixtures: fita de LED e barra de luz do monitor do Setupscape (rodada 3b).
+"""light_fixtures: fita de LED e barra de luz do monitor do Setupscape.
 
 Um script para os dois modelos, cada um com categoria própria: --kind led_strip (padrão)
-gera o led_strip e --kind monitor_light_bar gera o monitor_light_bar. Contrato completo no
-STYLE_KIT, seção "Rodada 3b: fita de LED e barra de luz do monitor".
+gera o led_strip e --kind monitor_light_bar gera o monitor_light_bar. Contrato completo em
+docs/MODELOS_3D.md, seção "Luzes".
 
 led_strip: perfil de alumínio em U com difusor, 1,00 m ao longo de X (o site estica só em
 X para a medida do lugar). Origem no centro da face de fixação (a face de cima, que cola
@@ -527,7 +527,7 @@ def make_parser(kind: str = DEFAULT_KIND) -> sk.ArgumentParser:
     o próprio kind como padrão: escolher o modelo nunca conta como variante."""
     parser = sk.base_parser(
         SPECS[kind],
-        "Luzes da rodada 3b do Setupscape: --kind led_strip (fita de LED, padrão) ou "
+        "Luzes do Setupscape: --kind led_strip (fita de LED, padrão) ou "
         "monitor_light_bar (barra de luz sobre o monitor). Cada tipo é um modelo-base.",
         color=DEFAULT_COLOR,
     )

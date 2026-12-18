@@ -1,7 +1,7 @@
-"""room_decor: quarto vestido e apoio de pulso da rodada 3b do Setupscape (T89 e T90).
+"""room_decor: quarto vestido e apoio de pulso do Setupscape.
 
 Um script para seis modelos genéricos (sem marca e sem copiar produto real), um por --kind,
-cada um com categoria própria. Contrato completo no STYLE_KIT, seção "Rodada 3b: quarto
+cada um com categoria própria. Contrato completo em docs/MODELOS_3D.md, seção "Quarto
 vestido e apoio de pulso":
 
     rug_fluffy      tapete felpudo de cantos arredondados e borda irregular macia (rug)
@@ -554,7 +554,7 @@ def make_parser(kind: str = DEFAULT_KIND) -> sk.ArgumentParser:
     próprio kind como padrão: escolher o modelo nunca conta como variante."""
     parser = sk.base_parser(
         SPECS[kind],
-        "Quarto vestido e apoio de pulso da rodada 3b do Setupscape: --kind " + ", ".join(KINDS) + ". Cada tipo é um modelo-base.",
+        "Quarto vestido e apoio de pulso do Setupscape: --kind " + ", ".join(KINDS) + ". Cada tipo é um modelo-base.",
         color=DEFAULT_COLORS[kind],
     )
     parser.prog = "room_decor.py"

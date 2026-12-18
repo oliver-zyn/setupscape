@@ -109,7 +109,7 @@ function crossedByPc(assembled: AssembledScene): string[] {
     .map((item) => item.key);
 }
 
-/** O gaveteiro (STYLE_KIT) e as pernas do lado oposto, no lado em que o gaveteiro está. */
+/** O gaveteiro (docs/MODELOS_3D.md) e as pernas do lado oposto, no lado em que o gaveteiro está. */
 function drawersBox(right: boolean): Box3D {
   const [minX, maxX] = right ? [0.155, 0.555] : [-0.555, -0.155];
   return { min: [minX, 0, -0.27], max: [maxX, 0.75, 0.23] };

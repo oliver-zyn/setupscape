@@ -1082,7 +1082,7 @@ describe("assembleScene: casos de borda", () => {
   });
 });
 
-describe("assembleScene: vários extras por superfície (T86)", () => {
+describe("assembleScene: vários extras por superfície", () => {
   const on = (desk: DeskModelId, ...itens: SceneItem[]): Scene => {
     const empty = createEmptyScene();
     return { ...empty, mesa: { ...empty.mesa, modelo: desk }, itens };

@@ -787,7 +787,7 @@ describe("vista por mesa (cameraViewFor)", () => {
   });
 });
 
-describe("vista com a prateleira (T86)", () => {
+describe("vista com a prateleira", () => {
   /** A prateleira na altura mais alta (1,85 m), com objetos de até 0,47 m, sobre todo o tampo. */
   function shelfPoints(desk: DeskModelId): Vec3[] {
     const top = mainTopRect(DESK_LAYOUTS[desk]);

@@ -1,4 +1,4 @@
-"""cable_ext: cabos extensores trançados do Setupscape (peça interna, tarefa 012).
+"""cable_ext: cabos extensores trançados do Setupscape (peça interna).
 
 Modelo-base cable_24pin: o plugue no conector de 24 pinos da placa-mãe e a fita de fios
 trançados (12 x 2, com o relevo de cada fio) que sai para o vidro, faz a curva em U para a
@@ -29,7 +29,7 @@ Sistema do site, origem no plugue:
     <id>_drop (origem no topo da fita reta); o passa-cabo, no nó <id>_foot (origem no piso).
     Os dois são filhos do <id>_body, só com translação. O site põe o <id>_foot na altura do
     piso do gabinete (socket_floor ou socket_floor_vertical) e estica o <id>_drop em y até
-    ele: plugues, curva e passa-cabo não deformam (STYLE_KIT, "Interior do PC").
+    ele: plugues, curva e passa-cabo não deformam (docs/MODELOS_3D.md, "Interior do PC").
     Os dois plugues dos cabos PCIe servem as GPUs de dois conectores (gpu_2fan e gpu_3fan);
     nas de um (gpu_1fan e gpu_blower), o site desloca o cabo meio passo de plugue (11,5 mm)
     para a ponta da GPU e o segundo plugue fica de fora.

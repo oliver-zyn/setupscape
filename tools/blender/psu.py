@@ -1,4 +1,4 @@
-"""psu: fonte de alimentação do Setupscape (peça interna, tarefa 012).
+"""psu: fonte de alimentação do Setupscape (peça interna).
 
 Modelo-base psu_atx (150 x 86 x 140 mm, ventoinha de 120 mm); variante psu_sfx
 (125 x 63,5 x 100 mm, ventoinha de 92 mm). Carcaça em paint_main (o site recolore; padrão

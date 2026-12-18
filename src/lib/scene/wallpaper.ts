@@ -7,7 +7,7 @@ import type { MonitorWallpaper } from "./slots";
  * original e genérico.
  *
  * A malha da tela recebe a UV pela caixa dela (paisagem, v = 1 em cima), e a
- * UV nunca muda (STYLE_KIT). Em retrato o painel gira +90° em volta do eixo
+ * UV nunca muda (docs/MODELOS_3D.md). Em retrato o painel gira +90° em volta do eixo
  * da tela, então a imagem é desenhada de pé e girada dentro da textura de
  * paisagem, para aparecer em pé na cena.
  */
@@ -61,7 +61,7 @@ export interface WallpaperSpec {
 const ASPECT_16_9 = 16 / 9;
 
 /**
- * Proporção da tela de cada família de monitor (STYLE_KIT): o superwide é
+ * Proporção da tela de cada família de monitor (docs/MODELOS_3D.md): o superwide é
  * 32:9, os ultrawide 21:9 e os outros (o plano e o curvo de 27") 16:9.
  */
 export function screenAspectOf(modelId: string): number {

@@ -549,7 +549,7 @@ describe("tokens do tema", () => {
     expect(reducedMotionProblems(GLOBALS, lightTokens)).toEqual([]);
   });
 
-  it("os apelidos da rodada 2 que nenhuma tela usa mais saíram do globals.css", () => {
+  it("os apelidos antigos que nenhuma tela usa mais saíram do globals.css", () => {
     const removed = [
       "--font-size-xs",
       "--font-size-small",

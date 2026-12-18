@@ -61,7 +61,7 @@ MODEL = sk.ModelSpec(MODEL_ID, "monitor", scale_axes=("x", "y"))
 
 INCH = 0.0254
 
-# Padrões do modelo-base (STYLE_KIT: tela de 27" 16:9, ~0,60 m de largura de tela).
+# Padrões do modelo-base (docs/MODELOS_3D.md: tela de 27" 16:9, ~0,60 m de largura de tela).
 DEFAULT_DIAGONAL = 27.0  # polegadas
 DEFAULT_ASPECT = "16:9"
 DEFAULT_COLOR = "body_light"

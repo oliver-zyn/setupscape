@@ -1,6 +1,6 @@
-# Direção visual da interface (rodada 2.5)
+# Direção visual da interface
 
-Este documento manda em toda tela do site. As tarefas de interface (T60 a T67) usam só os tokens daqui, que vivem em `src/app/globals.css`. Nenhuma cor, tamanho, raio, sombra ou duração solta nos módulos: se faltar um token, ele entra aqui e no `globals.css` antes.
+Este documento manda em toda tela do site. As telas usam só os tokens daqui, que vivem em `src/app/globals.css`. Nenhuma cor, tamanho, raio, sombra ou duração solta nos módulos: se faltar um token, ele entra aqui e no `globals.css` antes.
 
 ## A ideia
 
@@ -318,7 +318,7 @@ O texto secundário (`--color-text-muted`) só vai sobre superfície lisa (vidro
 - A mesma ação tem o mesmo nome do começo ao fim: o botão "Copiar link" vira "Link copiado".
 - Erro diz o que houve e o que fazer, sem pedir desculpa.
 - Vazio convida a agir: "Nenhuma peça ainda. Escolha um grupo para começar."
-- Nada de seta no fim do botão, nada de texto unido por ponto do meio, nada de travessão em rótulo. A única exceção é a linha de características de uma peça (`27" · Full HD · 165 Hz · IPS`, rodada 3c): ali o ponto do meio separa medidas, é só visual (`aria-hidden`) e o leitor de tela lê os itens separados.
+- Nada de seta no fim do botão, nada de texto unido por ponto do meio, nada de travessão em rótulo. A única exceção é a linha de características de uma peça (`27" · Full HD · 165 Hz · IPS`): ali o ponto do meio separa medidas, é só visual (`aria-hidden`) e o leitor de tela lê os itens separados.
 
 ## O que não fazer
 
@@ -331,7 +331,7 @@ O texto secundário (`--color-text-muted`) só vai sobre superfície lisa (vidro
 
 ## Do token antigo para o novo
 
-Os tokens da rodada 2 continuam no `globals.css` como apelidos dos novos só onde uma tela ainda não refeita usa (marcadores, 404; a vista e a luz ficam no cabeçalho da /s e a qualidade no painel que se esconde). A T67 apagou os que ninguém usava mais: `--font-size-*`, `--color-hover-tint`, `--color-swatch-outline`, `--control-height-compact`, `--motion-shift`, `--motion-ease-out` e `--color-accent-hover` (os usos foram trocados pelos tokens novos).
+Os tokens antigos continuam no `globals.css` como apelidos dos novos só onde uma tela ainda os usa (marcadores, 404; a vista e a luz ficam no cabeçalho da /s e a qualidade no painel que se esconde). Os que ninguém usava mais saíram: `--font-size-*`, `--color-hover-tint`, `--color-swatch-outline`, `--control-height-compact`, `--motion-shift`, `--motion-ease-out` e `--color-accent-hover` (os usos foram trocados pelos tokens novos).
 
 | Antigo | Novo |
 | --- | --- |

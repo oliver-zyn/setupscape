@@ -29,7 +29,7 @@ export const SURFACE_CAPACITY: Readonly<Record<SceneSurface, number>> = {
 };
 /** Extras de cada lado dos monitores. */
 export const DESK_SIDE_CAPACITY = 3;
-/** Objeto sobre a prateleira: até 0,18 m de fundo (STYLE_KIT) e 0,47 m de altura. */
+/** Objeto sobre a prateleira: até 0,18 m de fundo (docs/MODELOS_3D.md) e 0,47 m de altura. */
 export const SHELF_ITEM_MAX = { depth: 0.18, height: 0.47 } as const;
 
 /**

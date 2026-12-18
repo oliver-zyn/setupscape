@@ -2,7 +2,7 @@ import type { CaseModelId } from "./case-models";
 import type { ModelCategory } from "./contract";
 
 /**
- * Peças internas do PC do STYLE_KIT.md ("Interior do PC", tarefa 012): os ids
+ * Peças internas do PC (docs/MODELOS_3D.md, "Interior do PC"): os ids
  * por categoria, o que cada gabinete aceita e as regras para pôr as peças nos
  * encaixes (giros, cabos e mangueiras). Tudo no sistema do site (Y para cima,
  * frente para +Z, vidro em -X), na escala 1: os encaixes acompanham a escala e

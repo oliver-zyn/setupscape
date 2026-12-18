@@ -7,8 +7,8 @@ encaixes da desk_160. Cada gaveteiro tem 0,38 x 0,58 m, fica a 3 cm da borda do 
 origem, no site), com cinco gavetas de alturas parecidas, rodapé recuado e o puxador
 cavado na borda de cima de cada frente; caixa e frentes em paint_main (a cor da mesa).
 Origem no centro da base do tampo e scale_axes ["x", "z"]. O contrato (posição no site,
-encaixes, espaços livres) está no STYLE_KIT.md, "Rodada 2: contrato das mesas". Este
-script só fixa o id.
+encaixes, espaços livres) está em docs/MODELOS_3D.md, "Mesas". Este script só fixa o
+id.
 
 Executar: veja tools/blender/README.md.
     blender --background --factory-startup --python tools/blender/desk_160_drawers.py

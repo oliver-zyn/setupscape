@@ -1,9 +1,9 @@
 import type { MonitorModelId } from "./monitor-models";
 
 /**
- * Braço articulado de monitor do STYLE_KIT.md ("Rodada 3b: braço de
- * monitor"): um poste preso por grampo na borda de trás do tampo, com um ou
- * dois braços de dois segmentos. O site posa as juntas pelos nomes dos nós
+ * Braço articulado de monitor (docs/MODELOS_3D.md, "Braço de monitor"): um
+ * poste preso por grampo na borda de trás do tampo, com um ou dois braços
+ * de dois segmentos. O site posa as juntas pelos nomes dos nós
  * do GLB (`armNodes`) para a placa VESA encostar na traseira do monitor. Sem
  * Zod: entra no navegador. As medidas são conferidas contra os GLBs em
  * `monitor-arm-models.test.ts`.
@@ -93,8 +93,8 @@ export interface MonitorVesa {
 }
 
 /**
- * Ponto VESA de cada monitor da família, medido nos GLBs (tabela do
- * STYLE_KIT): o centro da traseira da carcaça atrás do centro do painel, em
+ * Ponto VESA de cada monitor da família, medido nos GLBs (tabela em
+ * docs/MODELOS_3D.md): o centro da traseira da carcaça atrás do centro do painel, em
  * paisagem. A frente da tela fica 0,047 à frente dele em todos.
  */
 export const MONITOR_VESA: Readonly<Record<MonitorModelId, MonitorVesa>> = {

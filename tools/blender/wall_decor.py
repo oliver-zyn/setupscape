@@ -1,8 +1,8 @@
-"""wall_decor: prateleira flutuante e painel hexagonal de LED do Setupscape (rodada 3b).
+"""wall_decor: prateleira flutuante e painel hexagonal de LED do Setupscape.
 
 Um script para os dois modelos de parede, cada um com categoria própria: --kind wall_shelf
-(padrão) gera o wall_shelf e --kind hex_panel gera o hex_panel. Contrato completo no
-STYLE_KIT, seção "Rodada 3b: prateleira flutuante e painel hexagonal de LED".
+(padrão) gera o wall_shelf e --kind hex_panel gera o hex_panel. Contrato completo em
+docs/MODELOS_3D.md, seções "Prateleira flutuante" e "Painel hexagonal de LED".
 
 wall_shelf: tábua flutuante de 0,80 x 0,20 x 0,025 m (paint_main), quinas da frente
 chanfradas em planta e arestas com chanfro leve, sem suporte aparente (fixação embutida).
@@ -435,7 +435,7 @@ def make_parser(kind: str = DEFAULT_KIND) -> sk.ArgumentParser:
     o próprio kind como padrão: escolher o modelo nunca conta como variante."""
     parser = sk.base_parser(
         SPECS[kind],
-        "Decoração de parede da rodada 3b do Setupscape: --kind wall_shelf (prateleira "
+        "Decoração de parede do Setupscape: --kind wall_shelf (prateleira "
         "flutuante, padrão) ou hex_panel (painel hexagonal de LED). Cada tipo é um modelo-base.",
         color=DEFAULT_COLOR,
     )

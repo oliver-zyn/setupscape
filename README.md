@@ -25,7 +25,7 @@ O que esta versão faz:
 - Login por link mágico: o "Entrar" do cabeçalho abre um diálogo sobre a cena (sem JavaScript, leva a `/entrar`), e no desenvolvimento o link aparece no console. A tela de confirmação mostra o e-mail mascarado (`fulano@example.com` aparece como `fu***@ex***.com`).
 - Card de imagem para redes sociais (story e feed) e imagem de prévia (Open Graph) dos links, no visual escuro do site, com a cena grande enquadrada pelas peças principais (mesa, cadeira, monitores e gabinete), a marca, o título e o link ("Veja em 3D e as peças em"); a lista das peças fica no link. A prévia do link usa a cena capturada ao salvar; um setup salvo antes disso mostra o card só com o texto.
 
-Fora desta versão: preços, links de loja, afiliados, LLM dentro do site, arrastar e soltar livre, galeria pública, comentários, vídeo/GIF e verificação completa de compatibilidade. Ficam para a próxima rodada:
+Fora desta versão: preços, links de loja, afiliados, LLM dentro do site, arrastar e soltar livre, galeria pública, comentários, vídeo/GIF e verificação completa de compatibilidade. Ficam para uma próxima versão:
 
 - decoração e ambiente (prateleira, painel ripado, pisos, mais plantas, quadros, suporte de controle, figuras);
 - barra de luz do monitor, microfone, caixas de som e braço de monitor;
@@ -111,7 +111,6 @@ npx tsx scripts/keyboard-layouts.ts
 npx tsx scripts/chair-types.ts
 npx tsx scripts/monitor-classes.ts
 npx tsx scripts/case-types.ts
-npx tsx scripts/catalog-audit.ts   # regera docs/CATALOGO_AUDITORIA.md (precisa da base em .data/opendb)
 ```
 
 Depois de editar, rode `npm run seed:catalog` e `npm test`.
@@ -128,11 +127,11 @@ Os modelos são gerados por scripts Python no Blender, nunca baixados de bancos 
 blender --background --factory-startup --python tools/blender/desk_120.py
 ```
 
-Cada execução grava `public/models/<id>.glb` (glTF com compressão Draco), atualiza a linha do modelo em `public/models/manifest.json` e salva uma prévia em `tools/blender/previews/`. As regras de estilo, as medidas e o contrato com o site (encaixes, partes, cor aplicável) estão em `STYLE_KIT.md`; parâmetros, variantes e o uso dentro de um Blender aberto estão em `tools/blender/README.md`. O site só lê os GLBs e o manifesto: nunca depende do Blender em tempo de execução. O decodificador Draco fica em `public/draco/`, sem CDN.
+Cada execução grava `public/models/<id>.glb` (glTF com compressão Draco), atualiza a linha do modelo em `public/models/manifest.json` e salva uma prévia em `tools/blender/previews/`. As regras de estilo, as medidas e o contrato com o site (encaixes, partes, cor aplicável) estão em `docs/MODELOS_3D.md`; parâmetros, variantes e o uso dentro de um Blender aberto estão em `tools/blender/README.md`. O site só lê os GLBs e o manifesto: nunca depende do Blender em tempo de execução. O decodificador Draco fica em `public/draco/`, sem CDN.
 
-Nesta rodada entraram os teclados `keyboard_60`, `keyboard_65`, `keyboard_75` e `keyboard_tkl`, o `deskmat` (um GLB só: o mousepad e os desk mats saem dele pela escala), as mesas `desk_140`, `desk_160`, `desk_120_drawers` e `desk_l` e a cadeira `chair_ergonomic`. Todas as mesas seguem o contrato da seção "Rodada 2: contrato das mesas" do `STYLE_KIT.md`: tampo a 0,75 m, os mesmos encaixes `socket_*` com a posição de cada um por mesa, e o espaço do gabinete no chão e o vão das pernas da cadeira livres. O `tools/blender/desk_set.py` monta as cinco mesas e confere que nada se cruza.
+Entre os modelos estão os teclados `keyboard_60`, `keyboard_65`, `keyboard_75` e `keyboard_tkl`, o `deskmat` (um GLB só: o mousepad e os desk mats saem dele pela escala), as mesas `desk_140`, `desk_160`, `desk_120_drawers`, `desk_160_drawers` e `desk_l` e a cadeira `chair_ergonomic`. Todas as mesas seguem o contrato da seção "Mesas" de `docs/MODELOS_3D.md`: tampo a 0,75 m, os mesmos encaixes `socket_*` com a posição de cada um por mesa, e o espaço do gabinete no chão e o vão das pernas da cadeira livres. O `tools/blender/desk_set.py` monta as seis mesas e confere que nada se cruza.
 
-Na rodada 3c entraram as famílias de monitor (`monitor_27_curved`, `monitor_ultrawide_flat`, `monitor_ultrawide_curved` e `monitor_superwide_curved`, do mesmo script parametrizado `tools/blender/monitor_27_flat.py`, conferidos juntos pelo `monitor_set.py`) e os gabinetes por tipo (`case_mid_mesh`, `case_mid_glass`, `case_panoramic`, `case_compact`, `case_mini` e `case_full`, do script `tools/blender/pc_case_mid.py` com `--kind`, conferidos nas cinco mesas pelo `case_set.py`). São genéricos, sem marca, e seguem as seções "Rodada 3c" do `STYLE_KIT.md`.
+Há também as famílias de monitor (`monitor_27_curved`, `monitor_ultrawide_flat`, `monitor_ultrawide_curved` e `monitor_superwide_curved`, do mesmo script parametrizado `tools/blender/monitor_27_flat.py`, conferidos juntos pelo `monitor_set.py`) e os gabinetes por tipo (`case_mid_mesh`, `case_mid_glass`, `case_panoramic`, `case_compact`, `case_mini` e `case_full`, do script `tools/blender/pc_case_mid.py` com `--kind`, conferidos nas seis mesas pelo `case_set.py`). São genéricos, sem marca, e seguem as seções "Monitores" e "Gabinetes por tipo" de `docs/MODELOS_3D.md`.
 
 ## Modelos de um clique
 
@@ -220,7 +219,7 @@ O que o navegador não informa não pesa na escolha. `prefers-reduced-motion` n�
 
 **Queda para a Baixa.** Se o navegador não desenha em alvos de ponto flutuante, a cena cai para a Baixa ao criar o canvas. Se a cena lança um erro ao montar com efeitos ligados (WebGL ou criação do compositor), o `SceneErrorBoundary` cai para a Baixa e monta a cena de novo. Só se a cena falhar também na Baixa aparece o aviso. Um erro dentro do laço de desenho (`useFrame`, `composer.render`) não chega ao boundary, porque o R3F roda o laço fora do React. A queda vale até a pessoa escolher outro nível no seletor.
 
-**Números medidos.** Medidos na rodada 3b com o modelo "Roxo sonhador" (dois monitores, prateleira com painel, fitas, barra de luz, quarto vestido e seis extras; cerca de 13 mil triângulos, perto do Streamer, o mais pesado dos seis com 13,6 mil) no editor, com 1280 × 800 px de canvas e densidade 1, durante a troca de vista. O navegador era o Chrome headless com SwiftShader, que desenha na CPU. Os números só servem para comparar os níveis entre si e não representam uma GPU real. O script fica em `RELATORIO_RODADA3B/perf.mjs` (local): ele conta as draw calls e os triângulos de cada quadro e espera a GPU lendo 1 pixel (`finish()` não espera no Chrome).
+**Números medidos.** Medidos com o modelo "Roxo sonhador" (dois monitores, prateleira com painel, fitas, barra de luz, quarto vestido e seis extras; cerca de 13 mil triângulos, perto do Streamer, o mais pesado dos seis com 13,6 mil) no editor, com 1280 × 800 px de canvas e densidade 1, durante a troca de vista. O navegador era o Chrome headless com SwiftShader, que desenha na CPU. Os números só servem para comparar os níveis entre si e não representam uma GPU real. A medição usou um script local, fora do repositório, que conta as draw calls e os triângulos de cada quadro e espera a GPU lendo 1 pixel (`finish()` não espera no Chrome).
 
 | Nível | Luz | Draw calls por quadro | Triângulos por quadro | Tempo de quadro (mediana, esperando a GPU) | Quadros por segundo com a cena parada |
 | --- | --- | --- | --- | --- | --- |

@@ -36,7 +36,7 @@ function background(locator: Locator): Promise<string> {
 
 /**
  * A zona chega à casca (`data-accent`); o botão principal fica sempre no ciano
- * da marca (a cor da zona Monitor), em qualquer zona (T71: um só primário).
+ * da marca (a cor da zona Monitor), em qualquer zona (um só primário).
  */
 async function expectZone(page: Page, zone: string): Promise<void> {
   await expect(shell(page)).toHaveAttribute("data-accent", zone);

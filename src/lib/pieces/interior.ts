@@ -5,7 +5,7 @@ import type { ItemOf } from "@/lib/scene/schema";
 import { caseModelOfShape, DEFAULT_CASE_FANS, GPU_DEFAULT_COLOR, GPU_MODELS, type GpuFanCount } from "./options";
 
 /*
- * O interior do PC pelas opções (tarefa 013): o que cada peça de dentro
+ * O interior do PC pelas opções: o que cada peça de dentro
  * oferece, o que cabe em cada gabinete (`CASE_INTERIOR` e os encaixes dos
  * GLBs), o padrão de cada escolha e o motivo do que não cabe. A cena grava só
  * o que a pessoa mudou (`interior` e `placa_de_video` do PC); o resto é o

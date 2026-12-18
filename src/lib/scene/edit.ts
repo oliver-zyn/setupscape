@@ -97,8 +97,8 @@ export type ColorableSlotId = Exclude<MainSlotId, "monitor">;
 /**
  * Como o extra se apoia: `topo`, em cima da mesa ou da prateleira (e de pé
  * no chão, se o chão é permitido); `pendurado`, sob a prateleira; `parede`,
- * na parede de fundo; `chao`, só no chão. Os acessórios da rodada 3b têm
- * lugares próprios: `par`, uma caixa de som de cada lado dos monitores;
+ * na parede de fundo; `chao`, só no chão. Alguns acessórios têm lugares
+ * próprios: `par`, uma caixa de som de cada lado dos monitores;
  * `borda`, preso na borda de trás do tampo, ao lado dos monitores; `monitor`,
  * no topo do monitor 1; `pendente`, num encaixe de cima da prateleira, com
  * os ramos caindo à frente da borda; `prego`, pendurado num prego na parede

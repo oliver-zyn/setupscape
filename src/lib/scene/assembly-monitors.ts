@@ -146,7 +146,7 @@ interface MonitorBody {
 
 /**
  * Dois superwide passam de 2,3 m de tela: mesmo com os pés no tampo da mesa
- * de 1,60 m, ficam sobrando para os lados. Como antes da família (T38), o
+ * de 1,60 m, ficam sobrando para os lados. Como antes da família, o
  * par não cabe em nenhuma mesa e só o principal aparece.
  */
 function pairAllowed(bodies: readonly MonitorBody[]): boolean {
@@ -461,7 +461,7 @@ function placeAt(set: readonly SetPose[], x: number, { monitor: socket }: Monito
 }
 
 /**
- * Ponto VESA do monitor (tabela do STYLE_KIT), relativo à origem dele: a
+ * Ponto VESA do monitor (tabela em docs/MODELOS_3D.md), relativo à origem dele: a
  * altura escala com o y da peça e a profundidade não escala. Em retrato,
  * o centro do painel girado, como `applyPanelPose` o põe: a borda de baixo
  * na folga de sempre e a largura do painel na vertical. Sem modelo da

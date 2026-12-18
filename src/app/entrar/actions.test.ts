@@ -171,7 +171,7 @@ describe("requestLoginAction", () => {
   });
 });
 
-describe("requestLoginAction: pedido que não vem de uma página do site (T76)", () => {
+describe("requestLoginAction: pedido que não vem de uma página do site", () => {
   it.each([
     ["Origin de outro site", { host: "setupscape.example", origin: "https://evil.example" }],
     ["sem Origin", { host: "setupscape.example" }],
@@ -329,7 +329,7 @@ describe("confirmLoginAction", () => {
   });
 });
 
-describe("confirmLoginAction com \"Entrar e guardar o setup\" assume o setup salvo sem conta (T13, T57)", () => {
+describe("confirmLoginAction com \"Entrar e guardar o setup\" assume o setup salvo sem conta", () => {
   const SCENE = {
     ...createEmptyScene(),
     itens: [{ slot: "monitor" as const, formato: "plano" as const, tamanho: 27, orientacao: "paisagem" as const }],
@@ -438,7 +438,7 @@ describe("signOutAction", () => {
   });
 });
 
-describe("confirmLoginAction: retorno que não é o link de um setup salvo aqui (T13)", () => {
+describe("confirmLoginAction: retorno que não é o link de um setup salvo aqui", () => {
   const SCENE = {
     ...createEmptyScene(),
     itens: [{ slot: "mouse" as const }],
@@ -537,7 +537,7 @@ describe("confirmLoginAction: retorno que não é o link de um setup salvo aqui 
   });
 });
 
-describe("confirmLoginAction: o login sozinho nunca move o setup (T57)", () => {
+describe("confirmLoginAction: o login sozinho nunca move o setup", () => {
   const SCENE = {
     ...createEmptyScene(),
     itens: [{ slot: "cadeira" as const, tipo: "gamer" as const }],
@@ -690,7 +690,7 @@ describe("confirmLoginAction: o login sozinho nunca move o setup (T57)", () => {
   });
 });
 
-describe("requestLoginAction grava a chave do pedido neste navegador (T57)", () => {
+describe("requestLoginAction grava a chave do pedido neste navegador", () => {
   async function storedHashes(): Promise<(string | null)[]> {
     const text = await readFile(path.join(dir, "login-tokens.json"), "utf8");
     return (JSON.parse(text) as { login_tokens: { navegador_hash: string | null }[] }).login_tokens.map(
@@ -745,7 +745,7 @@ describe("requestLoginAction grava a chave do pedido neste navegador (T57)", () 
   });
 });
 
-describe("confirmLoginAction: pedido que não vem de uma página do site (T57)", () => {
+describe("confirmLoginAction: pedido que não vem de uma página do site", () => {
   const SCENE = {
     ...createEmptyScene(),
     itens: [{ slot: "mouse" as const }],
@@ -804,7 +804,7 @@ describe("confirmLoginAction: pedido que não vem de uma página do site (T57)",
   });
 });
 
-describe("em produção com APP_URL https, os cookies do login levam __Host- (T76)", () => {
+describe("em produção com APP_URL https, os cookies do login levam __Host-", () => {
   const LOGIN_COOKIE = `__Host-${LOGIN_BROWSER_COOKIE}`;
   const SESSION_COOKIE = `__Host-${SESSION_COOKIE_NAME}`;
 

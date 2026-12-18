@@ -12,7 +12,7 @@ import type { AssembledWallPiece, WallShelfAssembly } from "./wall-shelf";
  * O quarto vestido (`decoracao` da cena), por funções puras: onde o tapete
  * felpudo, o banquinho e o painel ripado ficam (`placeRoomDecor`), o que
  * desenhar (`assembleRoomDecor`) e o que passa a ficar montado nas ripas
- * (`mountOnSlatPanel`). As medidas seguem o STYLE_KIT ("Rodada 3b: quarto
+ * (`mountOnSlatPanel`). As medidas seguem docs/MODELOS_3D.md ("Quarto
  * vestido e apoio de pulso"). Nada aqui empurra outra peça: o tapete fica sob
  * o que está no chão (afunda no pelo), o banquinho procura o vão livre e o
  * painel sobe acima do que encosta na parede.
@@ -36,7 +36,7 @@ const RUG_WALL_GAP = 0.02;
 
 /** O `stool` (pufe): diâmetro na barriga e altura. */
 export const STOOL_SIZE = { diameter: 0.386, height: 0.42 } as const;
-/** Do centro do vão sob a mesa ao centro do banquinho (x), de cada lado, como no contexto do STYLE_KIT. */
+/** Do centro do vão sob a mesa ao centro do banquinho (x), de cada lado, como na prévia de contexto. */
 const STOOL_SIDE_OFFSET = 0.26;
 /** Do encaixe da cadeira ao centro do banquinho (z): z = -0,03 na `desk_120`, longe da cadeira. */
 const STOOL_FROM_CHAIR = -0.58;

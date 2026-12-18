@@ -9,7 +9,7 @@ import { LIGHTING_LABELS, LIGHTING_MODES, type LightingMode } from "@/lib/scene/
 import { LIGHTING_SHORTCUT, VIEW_SHORTCUT } from "@/lib/ui/scene-shortcuts";
 import styles from "./CameraBar.module.css";
 
-/** "Por dentro": o modo interior do PC (013), ao lado das vistas de fora. */
+/** "Por dentro": o modo interior do PC, ao lado das vistas de fora. */
 export const INSIDE_VIEW = "dentro";
 export type CameraBarView = CameraViewId | typeof INSIDE_VIEW;
 

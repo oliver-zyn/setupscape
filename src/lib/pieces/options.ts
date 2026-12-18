@@ -9,7 +9,7 @@ import type { ExtraCategoryId } from "./categories";
  * entra no navegador.
  */
 
-/** Cor de uma peça sem cor escolhida na cena, do preto da paleta do STYLE_KIT. */
+/** Cor de uma peça sem cor escolhida na cena, do preto da paleta de docs/MODELOS_3D.md. */
 const BLACK = "#1e1f24";
 const WHITE = "#f1f1f1";
 
@@ -69,7 +69,7 @@ const CASE_STYLE_MODELS: Readonly<Record<CaseStyle, CaseModelId>> = {
   panoramico: "case_panoramic",
 };
 
-/** Modelos com ventoinhas que o site pode esconder (STYLE_KIT, "Ventoinhas"). */
+/** Modelos com ventoinhas que o site pode esconder (docs/MODELOS_3D.md, "Gabinetes por tipo"). */
 const FAN_CASE_MODELS: ReadonlySet<CaseModelId> = new Set(["case_mid_glass", "case_panoramic", "case_full"]);
 
 /** O que escolhe o modelo do gabinete: o tamanho e, na torre média, o estilo. */

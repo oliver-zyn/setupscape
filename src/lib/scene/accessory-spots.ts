@@ -8,7 +8,7 @@ import { itemBox, placedBox, type SubjectBox } from "./framing-subject";
 import { wallShelfItemWidth, wallShelfSockets, type ShelfPlacement, type WallShelfSocket } from "./wall-shelf";
 
 /**
- * Os lugares próprios dos acessórios da rodada 3b, por funções puras: o par
+ * Os lugares próprios dos acessórios, por funções puras: o par
  * de caixas de som ao lado dos monitores, o microfone na borda de trás, a
  * webcam (e a barra de luz) no topo do monitor 1 e a planta pendente na
  * prateleira.
@@ -116,7 +116,7 @@ export function micPartBoxes(placement: Pick<AssembledItem, "position" | "rotati
   return MIC_ARM_PARTS.map((part) => placedBox(placement, centerAndSize(part)));
 }
 
-/** Ponto de apoio no topo de cada monitor da família, sem escala, em paisagem (STYLE_KIT, barra de luz). */
+/** Ponto de apoio no topo de cada monitor da família, sem escala, em paisagem (docs/MODELOS_3D.md, barra de luz). */
 const TOP_SUPPORT_Y: Readonly<Record<MonitorModelId, number>> = {
   monitor_27_flat: 0.4657,
   monitor_27_curved: 0.4657,

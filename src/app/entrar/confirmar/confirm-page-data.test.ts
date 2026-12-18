@@ -139,7 +139,7 @@ describe("loadConfirmPageData", () => {
   });
 });
 
-describe("loadConfirmPageData: guardar o setup do retorno (T57)", () => {
+describe("loadConfirmPageData: guardar o setup do retorno", () => {
   const SCENE = {
     ...createEmptyScene(),
     itens: [{ slot: "monitor" as const, formato: "plano" as const, tamanho: 27, orientacao: "paisagem" as const }],
@@ -259,7 +259,7 @@ describe("loadConfirmPageData: guardar o setup do retorno (T57)", () => {
     expect(getBySlug).not.toHaveBeenCalled();
   });
 
-  it("em produção com APP_URL https, a chave do pedido e o segredo vêm dos cookies __Host- (T76)", async () => {
+  it("em produção com APP_URL https, a chave do pedido e o segredo vêm dos cookies __Host-", async () => {
     const { slug, secret, cookie } = await savedHere();
     const env = { NODE_ENV: "production", APP_URL: "https://setupscape.example" };
     const { token } = await tokens().create({

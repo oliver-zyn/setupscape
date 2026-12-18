@@ -8,8 +8,8 @@ import type { Scene } from "./schema";
 /**
  * O apoio de pulso (`apoio_pulso` do teclado), por funções puras: na frente
  * do teclado, no mesmo x, da largura dele, no tampo ou sobre o desk mat (a
- * regra dos +3 mm, em `raiseOverDeskmat`). As medidas seguem o STYLE_KIT
- * ("Rodada 3b: quarto vestido e apoio de pulso", `wrist_rest`).
+ * regra dos +3 mm, em `raiseOverDeskmat`). As medidas seguem docs/MODELOS_3D.md
+ * ("Quarto vestido e apoio de pulso", `wrist_rest`).
  */
 
 /** Chave do apoio na montagem (fica no slot do teclado: o clique abre o grupo dele). */

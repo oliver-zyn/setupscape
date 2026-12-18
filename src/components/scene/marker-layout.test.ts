@@ -297,9 +297,9 @@ const VIEWPORTS: Record<string, BoxSize> = {
 };
 
 /**
- * As cenas cheias daqui têm um extra na mesa, no chão e na parede. Desde a
- * T86 ainda sobraria lugar na mesa: elas montam como se não sobrasse
- * encaixe (12 extras), com o marcador no 1º pôster e os extras preenchidos.
+ * As cenas cheias daqui têm um extra na mesa, no chão e na parede. Com vários
+ * extras por superfície ainda sobraria lugar na mesa: elas montam como se não
+ * sobrasse encaixe (12 extras), com o marcador no 1º pôster e os extras preenchidos.
  */
 function withoutFreeExtra(assembled: AssembledScene): AssembledScene {
   if (assembled.usedExtraSurfaces.size < 3) return assembled;

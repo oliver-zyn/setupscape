@@ -36,8 +36,8 @@ import { WALL_SHELF_SIZE, WALL_SHELF_SOCKETS, type ShelfPlacement } from "./wall
  * (sob o tampo, atrás de cada monitor desenhado e sob a borda da frente da
  * prateleira), o modelo `led_strip`
  * esticado no comprimento dela e os decalques de brilho que ela acende no
- * chão e na parede. As medidas seguem o STYLE_KIT ("Rodada 3b: fita de LED
- * e barra de luz do monitor"). Nenhuma luz nova: o brilho é o `emissive_strip`
+ * chão e na parede. As medidas seguem docs/MODELOS_3D.md ("Fita de LED").
+ * Nenhuma luz nova: o brilho é o `emissive_strip`
  * do modelo, o bloom e os decalques.
  */
 
@@ -161,7 +161,7 @@ const MONITOR_STRIP_SHARE = 0.8;
 /** Quanto a ponta da fita pode ficar afastada da carcaça curva. */
 const CURVE_MAX_GAP = 0.02;
 
-/** Fita da prateleira: até 2 cm antes de cada ponta da tábua (STYLE_KIT). */
+/** Fita da prateleira: até 2 cm antes de cada ponta da tábua (docs/MODELOS_3D.md). */
 const SHELF_STRIP_END_INSET = 0.02;
 /** O degradê sob a prateleira: centro abaixo da face de baixo, largura além da fita e altura. */
 const SHELF_GLOW = { below: 0.12, extraWidth: 0.3, height: 0.4, weight: 0.6 } as const;

@@ -1,6 +1,6 @@
 """chair_ergonomic: cadeira de escritório ergonômica paramétrica do Setupscape.
 
-Padrão: assento a 0,46 m (STYLE_KIT: ~0,46 m), 0,655 m de largura nos braços (limite de
+Padrão: assento a 0,46 m (docs/MODELOS_3D.md: ~0,46 m), 0,655 m de largura nos braços (limite de
 0,66 m) e ~1,24 m de altura com o apoio de cabeça. Base de cinco pontas com rodízios
 duplos, pistão a gás com capa telescópica, mecanismo sob o assento, assento estofado
 sobre uma concha, braços em T, encosto de malha numa armação curva (as bordas avançam
@@ -18,7 +18,7 @@ Origem no eixo do pistão, no chão, como na chair_gaming; a caixa envolvente fi
 6 cm para trás por causa do encosto reclinado. Frente para -Y no Blender (+Z no site); o
 site gira a cadeira 180 graus no socket_chair para ela encarar a mesa.
 
-Encaixe na mesa (STYLE_KIT, contrato das mesas): com o socket_chair 0,25 m à frente da
+Encaixe na mesa (docs/MODELOS_3D.md, "Mesas"): com o socket_chair 0,25 m à frente da
 borda do tampo, só o assento (0,255 m à frente do pistão, a 0,46 m) e os rodízios da
 frente passam sob a borda, abaixo de 0,65 m e dentro do vão das pernas da cadeira. Os
 braços ficam com o topo a 0,645 m e terminam 0,16 m à frente do pistão, longe da

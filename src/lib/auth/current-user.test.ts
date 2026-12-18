@@ -46,7 +46,7 @@ describe("getCurrentUser", () => {
     expect(await getCurrentUser()).toBeNull();
   });
 
-  it("em produção com APP_URL https, lê só o cookie __Host-: o nome sem prefixo não abre sessão (T76)", async () => {
+  it("em produção com APP_URL https, lê só o cookie __Host-: o nome sem prefixo não abre sessão", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("APP_URL", "https://setupscape.example");
     const user = await getUserRepository().findOrCreateByEmail("dono@example.com");

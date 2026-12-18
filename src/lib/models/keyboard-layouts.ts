@@ -1,5 +1,5 @@
 /**
- * Formatos de teclado do STYLE_KIT.md ("Rodada 2: modelos novos"): cada um
+ * Formatos de teclado de docs/MODELOS_3D.md ("Teclados"): cada um
  * tem o próprio GLB `keyboard_<layout>`. Sem Zod: entra no navegador.
  */
 export const KEYBOARD_LAYOUTS = ["60", "65", "75", "tkl", "full"] as const;

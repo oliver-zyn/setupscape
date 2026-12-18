@@ -114,7 +114,7 @@ describe("MONITOR_ARM: as medidas do braço conferem com os nós do GLB", () => 
     });
   });
 
-  it("a caixa do manifesto é a do STYLE_KIT: do manípulo ao topo do poste e da placa de trás à face da placa", () => {
+  it("a caixa do manifesto é a documentada: do manípulo ao topo do poste e da placa de trás à face da placa", () => {
     const { x, y, z } = findModel(MANIFEST, "monitor_arm_single")?.dimensions_m ?? { x: 0, y: 0, z: 0 };
     expect(y).toBeCloseTo(MONITOR_ARM.poleTop - MONITOR_ARM.clamp.bottom, 3);
     expect(z).toBeCloseTo(MONITOR_ARM.lowerLength + MONITOR_ARM.upperLength + MONITOR_ARM.headReach - MONITOR_ARM.clamp.back, 3);

@@ -1,8 +1,8 @@
-"""monitor_arm: braço articulado de monitor (simples e duplo) do Setupscape (rodada 3b).
+"""monitor_arm: braço articulado de monitor (simples e duplo) do Setupscape.
 
 Um script para os dois modelos: --kind single (padrão, o monitor_arm_single) e --kind
-double (o monitor_arm_double, dois braços no mesmo poste). Contrato completo no STYLE_KIT,
-seção "Rodada 3b: braço de monitor".
+double (o monitor_arm_double, dois braços no mesmo poste). Contrato completo em
+docs/MODELOS_3D.md, seção "Braço de monitor".
 
 Não é um modelo rígido: o site posa as juntas. Origem no eixo do poste, na superfície de
 cima do tampo (z = 0 no Blender). Frente para -Y no Blender (+Z no site). Nós, cada um com
@@ -69,10 +69,10 @@ DEFAULT_POLE_HEIGHT = 0.50  # topo do poste acima do tampo
 
 # Variantes publicadas: id -> parâmetros fora do padrão (nomes de build).
 FAMILY = {"monitor_arm_double": {"kind": "double"}}
-# Orçamento de triângulos (STYLE_KIT): simples 1.500 (o da categoria), duplo 2.500.
+# Orçamento de triângulos (docs/MODELOS_3D.md): simples 1.500 (o da categoria), duplo 2.500.
 BUDGET = {"monitor_arm_single": 1500, "monitor_arm_double": 2500}
 
-# Mesas (STYLE_KIT, contrato das mesas): todas com tampo de 0,03 m, parede de fundo 0,02 m
+# Mesas (docs/MODELOS_3D.md, "Mesas"): todas com tampo de 0,03 m, parede de fundo 0,02 m
 # atrás da borda de trás e a travessa de trás com a face de fora a 0,03 m da borda.
 DESK_TOP = 0.03
 WALL_GAP = 0.02

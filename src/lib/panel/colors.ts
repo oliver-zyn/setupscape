@@ -15,8 +15,8 @@ export interface ColorSwatch {
 }
 
 /**
- * As cores de material (peças, mesa, parede, interior do PC), da paleta do
- * STYLE_KIT.md: uma paleta só. Cada lugar mostra primeiro as suas
+ * As cores de material (peças, mesa, parede, interior do PC), da paleta de
+ * docs/MODELOS_3D.md: uma paleta só. Cada lugar mostra primeiro as suas
  * (`ColorPalette.shown`) e o "+" abre o resto, com a cor livre.
  */
 export const MATERIAL_COLORS: readonly ColorSwatch[] = [
@@ -44,7 +44,7 @@ export const MATERIAL_COLORS: readonly ColorSwatch[] = [
 export const DEFAULT_ROOM_LIGHT_COLOR = "#9050ff";
 
 /**
- * Azul padrão do RGB do gabinete (`emissive_rgb` do STYLE_KIT): o que acende
+ * Azul padrão do RGB do gabinete (`emissive_rgb` de docs/MODELOS_3D.md): o que acende
  * sem cor escolhida e a cor livre de quem ainda não escolheu.
  */
 export const DEFAULT_PC_RGB_COLOR = "#3d5afe";

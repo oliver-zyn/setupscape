@@ -38,7 +38,7 @@ describe("substituteFor", () => {
     expect(substituteFor("")).toBeNull();
   });
 
-  it("as larguras nominais vêm do STYLE_KIT", () => {
+  it("as larguras nominais vêm de docs/MODELOS_3D.md", () => {
     expect(KEYBOARD_WIDTH_M).toEqual({ "60": 0.29, "65": 0.31, "75": 0.32, tkl: 0.36, full: 0.44 });
   });
 });
@@ -123,7 +123,7 @@ describe("resolveModel com o manifesto real de public/models", () => {
   const manifest = parsed.ok ? parsed.manifest : null;
 
   // Vale com o GLB próprio do formato ou com o keyboard_full estreitado: a
-  // largura desenhada fica a menos de 1 cm da nominal do STYLE_KIT.
+  // largura desenhada fica a menos de 1 cm da nominal de docs/MODELOS_3D.md.
   it.each(KEYBOARD_LAYOUTS)("keyboard_%s vira um teclado na largura nominal", (layout) => {
     expect(manifest).not.toBeNull();
     const resolved = resolveModel(manifest, `keyboard_${layout}`, undefined);

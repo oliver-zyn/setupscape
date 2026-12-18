@@ -146,7 +146,7 @@ const BOX_SIZES: Readonly<Record<CategoryId, Vec3>> = {
   // A tábua do `wall_shelf` e o conjunto do `hex_panel` (a montagem encosta as duas na parede).
   wall_shelf: [0.8, 0.025, 0.2],
   hex_panel: [0.508, 0.328, 0.012],
-  // Os acessórios da rodada 3b, nas medidas dos modelos (`ACCESSORY_BOXES`).
+  // Os acessórios, nas medidas dos modelos (`ACCESSORY_BOXES`).
   clock: centerAndSize(ACCESSORY_BOXES.clock_retro).size,
   speaker: centerAndSize(ACCESSORY_BOXES.speaker).size,
   mic_arm: centerAndSize(ACCESSORY_BOXES.mic_arm).size,
@@ -170,7 +170,7 @@ const BOX_SIZES: Readonly<Record<CategoryId, Vec3>> = {
  * frente; a webcam, no topo do monitor, e desce atrás dele.
  */
 const BOX_CENTERS: Partial<Readonly<Record<CategoryId, Vec3>>> = {
-  // O eixo da barra de luz, acima e um pouco à frente do ponto de apoio (STYLE_KIT).
+  // O eixo da barra de luz, acima e um pouco à frente do ponto de apoio (docs/MODELOS_3D.md).
   monitor_light_bar: [0, 0.021, 0.0105],
   mic_arm: centerAndSize(ACCESSORY_BOXES.mic_arm).center,
   webcam: centerAndSize(ACCESSORY_BOXES.webcam).center,

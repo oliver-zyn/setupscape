@@ -62,7 +62,7 @@ function modelOf(id: string) {
 }
 
 describe("CASE_MODELS: a tabela da família de gabinetes", () => {
-  it("tem o pc_case_mid e os seis tipos do STYLE_KIT, todos no manifesto como pc_case com socket_gpu", () => {
+  it("tem o pc_case_mid e os seis tipos documentados, todos no manifesto como pc_case com socket_gpu", () => {
     expect(BASE_CASE_MODEL).toBe("pc_case_mid");
     for (const id of CASE_MODEL_IDS) {
       const model = modelOf(id);
@@ -78,7 +78,7 @@ describe("CASE_MODELS: a tabela da família de gabinetes", () => {
     expect([width, height, depth]).toEqual([x, y, z]);
   });
 
-  it("GPU máxima do STYLE_KIT, por modelo", () => {
+  it("GPU máxima de docs/MODELOS_3D.md, por modelo", () => {
     expect(Object.fromEntries(CASE_MODEL_IDS.map((id) => [id, CASE_MODELS[id].maxGpuLength]))).toEqual({
       pc_case_mid: 0.4,
       case_mid_mesh: 0.39,
