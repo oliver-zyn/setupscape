@@ -1,9 +1,6 @@
 /**
- * Luz por zona (`docs/UI_DIRECTION.md`): a casca do editor põe a zona ativa
- * em `data-accent` e, dali para dentro, o `--accent` vale a cor dela. Cada
- * grupo de peças é uma zona de mesmo nome; a mesa e o quarto são o
- * `ambiente`; sem grupo aberto, `neutro` (veja `zoneOfEditorGroup`). O `globals.css` tem uma cor
- * por zona nos dois temas (conferido pelo `theme-tokens.test.ts`).
+ * Luz por zona (`docs/UI_DIRECTION.md`): a casca põe a zona ativa em `data-accent`, e dali para dentro o
+ * `--accent` vale a cor dela. O `globals.css` tem uma cor por zona nos dois temas.
  */
 export const ACCENT_ZONES = [
   "neutro",

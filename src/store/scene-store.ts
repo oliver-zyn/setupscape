@@ -65,21 +65,12 @@ interface SceneStoreActions {
   /** Põe a peça padrão do slot ("Adicionar"); com o slot ocupado, não muda nada. */
   addSlotItem(slot: edit.MainSlotId): void;
   removeSlotItem(slot: edit.MainSlotId): void;
-  /**
-   * Acrescenta um extra do tipo (e da variante) na `superficie` (sem ela, na
-   * primeira que cabe, a padrão primeiro). Não cabendo, recusa com o motivo
-   * (`SceneEditError`). Com o `manifest`, decide com as medidas dos modelos,
-   * como a cena.
-   */
+  /** Acrescenta um extra na `superficie` (sem ela, na primeira que cabe); não cabendo, recusa com o motivo. */
   addExtra(extra: edit.ExtraChoice, superficie?: SceneSurface, manifest?: ModelManifest | null): void;
   /** Leva o extra `index` para outra superfície ("Onde fica"), se ele cabe lá; senão recusa com o motivo. */
   setExtraSurface(index: number, superficie: SceneSurface, manifest?: ModelManifest | null): void;
   removeExtra(index: number): void;
-  /**
-   * A variante do extra `index` ("Estilo", "Tamanho"): fica onde está se cabe,
-   * senão na primeira superfície da regra em que cabe; não cabendo, recusa com
-   * o motivo.
-   */
+  /** A variante do extra `index`: fica onde está se cabe, senão na primeira superfície que cabe, senão recusa. */
   setExtraVariant(index: number, variante: string, manifest?: ModelManifest | null): void;
   setSlotColor(slot: edit.ColorableSlotId, cor: string | null): void;
   setExtraColor(index: number, cor: string | null): void;
@@ -104,7 +95,6 @@ interface SceneStoreActions {
   setWallShelfColor(cor: string): void;
   /** A prateleira volta ao branco padrão. */
   resetWallShelfColor(): void;
-  /** Liga ou apaga o painel hexagonal sob a prateleira. */
   setHexPanel(on: boolean): void;
   /** Cor própria do painel hexagonal (só com ele ligado). */
   setHexPanelColor(cor: string): void;
@@ -114,7 +104,6 @@ interface SceneStoreActions {
   setRoomDecor(piece: RoomDecorPiece, on: boolean): void;
   /** Cor da peça do quarto vestido (só com ela na cena). */
   setRoomDecorColor(piece: RoomDecorPiece, cor: string): void;
-  /** A peça do quarto vestido volta à cor padrão. */
   resetRoomDecorColor(piece: RoomDecorPiece): void;
   setDeskColor(cor: string): void;
   /** Outra mesa: as peças seguem para os encaixes dela. */
@@ -130,7 +119,6 @@ interface SceneStoreActions {
   removeMonitor(index: MonitorIndex): void;
   /** De que lado do principal fica o segundo monitor ("direita" tira o campo). */
   setSecondMonitorSide(lado: SecondMonitorSide): void;
-  /** Põe ou tira a barra de luz no topo do monitor 1. */
   setLightBar(on: boolean): void;
   /** Cor da barra de luz: `#rrggbb`, `ambiente` (segue a luz do quarto) ou `null` (a branca quente padrão). */
   setLightBarColor(cor: LightBarColor | null): void;
@@ -142,11 +130,9 @@ interface SceneStoreActions {
   /** Outro tamanho do tapete, com a cor e o desenho mantidos. */
   setDeskmatSize(tamanho: DeskmatSize): void;
   setKeyboardFormat(formato: KeyboardFormat): void;
-  /** Liga ou tira o apoio de pulso do teclado. */
   setWristRest(on: boolean): void;
   /** Cor do apoio de pulso (só com ele ligado). */
   setWristRestColor(cor: string): void;
-  /** O apoio de pulso volta à cor padrão. */
   resetWristRestColor(): void;
   /** Desenho na face de cima do tapete; "liso" volta ao tapete numa cor só. */
   setDeskmatPattern(desenho: DeskmatPattern): void;
@@ -155,7 +141,6 @@ interface SceneStoreActions {
   setCaseStyle(estilo: CaseStyle): void;
   setCaseSide(lateral: CaseSide): void;
   setCaseFans(ventoinhas: CaseFanCount): void;
-  /** Põe ou tira a placa de vídeo do PC. */
   setGpu(on: boolean): void;
   setGpuFans(ventoinhas: GpuFanCount): void;
   setGpuColor(cor: string | null): void;
@@ -189,10 +174,7 @@ interface SceneStoreActions {
   setPcPosition(posicao: PcPosition | null): void;
   /** Cor do RGB do PC: `#rrggbb`, `ambiente` (segue a luz do quarto) ou `null` (o azul padrão). */
   setPcRgb(rgb: PcRgb | null): void;
-  /**
-   * Troca a cena inteira (um modelo de "Começar de um modelo"), validada; o
-   * grupo aberto fecha. Cena inválida lança `SceneEditError` sem mudar nada.
-   */
+  /** Troca a cena inteira, validada, e fecha o grupo aberto; cena inválida lança `SceneEditError` sem mudar nada. */
   replaceScene(scene: Scene): void;
 }
 
@@ -200,10 +182,8 @@ export type SceneStore = SceneStoreState & SceneStoreActions;
 export type SceneStoreApi = StoreApi<SceneStore>;
 
 /**
- * Um store por tela de edição, criado com a cena recebida por props (nunca um
- * store global: no servidor ele seria dividido entre pedidos). As ações só
- * chamam as funções puras de `edit.ts`; argumento inválido lança
- * `SceneEditError` sem mudar o estado, e ação sem efeito não avisa ninguém.
+ * Um store por tela de edição (global, no servidor, seria dividido entre pedidos). As ações chamam as funções puras
+ * de `edit.ts`: argumento inválido lança `SceneEditError` sem mudar o estado.
  */
 export function createSceneStore(initialScene: Scene): SceneStoreApi {
   return createStore<SceneStore>()((set) => {

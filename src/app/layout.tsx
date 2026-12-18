@@ -7,10 +7,8 @@ import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 import { THEME_COOKIE_NAME, parseTheme } from "@/lib/theme/theme";
 
 /*
- * Fontes locais (OFL 1.1, licenças ao lado dos arquivos), variáveis em peso e
- * largura. O `font-stretch` em faixa liga o eixo de largura, que os tokens
- * `--stretch-*` do `globals.css` usam. Só a Archivo vai no preload: a mono
- * aparece em pouco texto (números e medidas) e pode chegar depois.
+ * Fontes locais (OFL 1.1), variáveis em peso e largura; o `font-stretch` em faixa liga o eixo de largura dos
+ * tokens `--stretch-*`. Só a Archivo vai no preload: a mono aparece em pouco texto.
  */
 const archivo = localFont({
   src: "./fonts/archivo-latin-wdth-wght.woff2",

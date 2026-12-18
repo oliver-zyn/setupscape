@@ -41,13 +41,8 @@ export const dynamic = "force-dynamic";
 const CACHE_CONTROL = "public, max-age=3600";
 
 /**
- * Prévia do link `/s/[slug]` em redes e mensagens, no visual do card: fundo
- * escuro com vinheta, a cena à esquerda (a imagem guardada ao salvar) e a
- * marca, o título e o link à direita, nas instâncias estáticas da Archivo
- * (nada baixado). As peças ficam no link. Sem a imagem da cena (setups antigos, vitrines,
- * falha na captura ou imagem que não abre), o lugar dela traz o título
- * grande. Setup inexistente ou expirado sai com a imagem genérica do site,
- * no mesmo visual, nunca com erro.
+ * Prévia do link `/s/[slug]` no visual do card, nas instâncias estáticas da Archivo (nada baixado). Sem a imagem
+ * da cena, o lugar dela traz o título grande; setup inexistente ou expirado sai com a imagem genérica, nunca erro.
  */
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -188,11 +183,7 @@ function box({ x, y, width, height }: CardBox) {
   return { position: "absolute", left: x, top: y, width, height } as const;
 }
 
-/**
- * A vinheta do palco na área, com a mesma elipse do canvas. Vai como SVG
- * numa imagem: o `radial-gradient` do `ImageResponse` ignora a transparência
- * das paradas e escureceria a área toda.
- */
+/** A vinheta como SVG numa imagem: o `radial-gradient` do `ImageResponse` ignora a transparência das paradas. */
 function Vignette({ area }: { area: CardBox }) {
   const { cx, cy, rx, ry } = vignetteEllipse(area.width, area.height);
   const { r, g, b, a } = cardColorChannels(CARD_COLORS.vignette);

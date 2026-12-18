@@ -11,11 +11,7 @@ export const metadata: Metadata = { title: "Entrar" };
 const TITLE_ID = "login-title";
 const LEAD_ID = "login-lead";
 
-/**
- * O diálogo do login em página própria: o "Entrar" sem JavaScript, em nova
- * aba, ou o link "Entre para guardar…" do setup. O `?voltar=` vira o retorno
- * guardado no pedido do link.
- */
+/** O login em página própria (sem JavaScript, nova aba ou "Entre para guardar…"); `?voltar=` vira o retorno. */
 export default async function LoginPage({ searchParams }: PageProps<"/entrar">) {
   const value = (await searchParams)[RETURN_TO_PARAM];
   const returnTo = sanitizeReturnTo(Array.isArray(value) ? value[0] : value);

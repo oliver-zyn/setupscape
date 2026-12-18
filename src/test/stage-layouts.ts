@@ -43,12 +43,7 @@ export interface StageLayout {
 const EDITOR_BOTTOM = 120;
 const PHONE_CAMERA_BAR = 60;
 
-/**
- * O editor com a interface por cima, com os tamanhos do `globals.css`:
- * janelas a partir de 720 px com o cartão do grupo fechado e aberto (e o
- * celular deitado, que já usa o cartão); celular em pé com a folha fechada
- * e aberta; com e sem o aviso de cópia.
- */
+/** O editor com a interface por cima, nos tamanhos do `globals.css`: cartão ou folha, fechados e abertos. */
 export function editorLayouts(): StageLayout[] {
   const card = [
     { width: 720, height: 600 },
@@ -101,12 +96,7 @@ export function editorLayouts(): StageLayout[] {
   return layouts;
 }
 
-/**
- * A página do setup com a interface por cima, com os tamanhos do
- * `globals.css`: janelas da mesa (900 a 2560 px de largura) com os painéis
- * abertos e escondidos; celular, tablet em pé e celular deitado com a gaveta
- * recolhida e aberta; com e sem o aviso de cópia.
- */
+/** A página do setup com a interface por cima, nos tamanhos do `globals.css`: painéis ou gaveta, abertos e fechados. */
 function setupPageLayouts(): StageLayout[] {
   const desk = [
     { width: 900, height: 600 },

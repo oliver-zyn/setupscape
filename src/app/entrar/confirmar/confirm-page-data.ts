@@ -7,13 +7,7 @@ import { readEditSecret, type EditCookieJar } from "@/lib/setups/edit-cookie";
 import type { SetupRepository } from "@/lib/setups/repository";
 import { slugFromSetupPath } from "@/lib/setups/share-path";
 
-/**
- * - `ready`: o token vale; a tela mostra o botão e o e-mail já mascarado. O
- *   e-mail inteiro fica no servidor e nunca chega ao navegador. Com
- *   `offerClaim`, a tela pergunta se o setup do retorno vai para a conta.
- * - `invalid`: token fora do formato, desconhecido, usado ou vencido, sem
- *   distinguir os casos.
- */
+/** `ready`: o token vale (o e-mail inteiro fica no servidor); `invalid`: qualquer token ruim, sem distinguir. */
 export type ConfirmPageData =
   | { status: "ready"; token: string; maskedEmail: string; offerClaim: boolean }
   | { status: "invalid" };
@@ -27,10 +21,7 @@ export interface ConfirmPageDeps {
   env: CookieEnv;
 }
 
-/**
- * Dados de /entrar/confirmar a partir do `?token=` da URL (o primeiro, se
- * vier repetido). Só lê: quem gasta o token e guarda o setup é o clique.
- */
+/** Dados de /entrar/confirmar a partir do `?token=` (o primeiro). Só lê: quem gasta o token é o clique. */
 export async function loadConfirmPageData(
   tokenParam: string | string[] | undefined,
   deps: ConfirmPageDeps,
@@ -48,12 +39,8 @@ export async function loadConfirmPageData(
 }
 
 /**
- * O link foi pedido neste navegador (a chave do cookie confere com o hash do
- * token), o retorno é `/s/<slug>`, este navegador tem o segredo de edição
- * desse setup e ele ainda existe sem dono (a mesma regra do "Guardar na minha
- * conta" de `/s/[slug]`). Quem pede o link escolhe o retorno: um link pedido
- * em outro navegador nunca pergunta, e mesmo aqui é uma pergunta, nunca uma
- * ação automática.
+ * Só pergunta se o link foi pedido neste navegador, o retorno é `/s/<slug>` e este navegador tem o segredo de
+ * edição desse setup, ainda sem dono. Mesmo assim é uma pergunta, nunca uma ação automática.
  */
 async function canOfferClaim(
   request: LoginTokenRequest,

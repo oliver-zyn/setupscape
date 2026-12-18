@@ -20,11 +20,7 @@ import { shortSetupLink } from "@/lib/share-card/short-link";
 import { claimSetupAction } from "../actions";
 import { getPublicOrigin, getSharedSetup } from "./shared-setup-request";
 
-/**
- * Sem galeria pública (os links circulam só por quem os recebe), mas com a
- * prévia grande quando o link é colado numa rede ou conversa. O título do
- * setup, se houver, vira o título da página e da prévia.
- */
+/** Sem galeria pública, mas com a prévia grande nas redes; o título do setup vira o da página e o da prévia. */
 export async function generateMetadata({ params }: PageProps<"/s/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const [data, origin] = await Promise.all([getSharedSetup(slug), getPublicOrigin()]);
@@ -32,12 +28,8 @@ export async function generateMetadata({ params }: PageProps<"/s/[slug]">): Prom
 }
 
 /**
- * Link público do setup, só leitura e sem login, no palco inteiro como o
- * editor. Só o `PublicSetup` vai para o navegador; o segredo
- * de edição fica no cookie httpOnly e aqui só se confere se ele existe. O
- * link do card e do "Copiar link" vem da origem pública (APP_URL), nunca da
- * barra do navegador. A cena abre na tela toda, na luz do setup: o painel
- * das peças começa fechado no computador e a gaveta, recolhida no celular.
+ * Link público do setup, só leitura e sem login. Só o `PublicSetup` vai para o navegador; o segredo de edição
+ * fica no cookie httpOnly. Os links vêm da origem pública (APP_URL), nunca da barra do navegador.
  */
 export default async function SharedSetupPage({ params }: PageProps<"/s/[slug]">) {
   const { slug } = await params;

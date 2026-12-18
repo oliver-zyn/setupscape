@@ -3,13 +3,7 @@ import { isMonitorModelId, MONITOR_MODELS } from "@/lib/models/monitor-models";
 import type { Vec3 } from "@/lib/scene/anchors";
 import { localBoxOf, MONITOR_PANEL, type AssembledItem } from "@/lib/scene/assembly-body";
 
-/**
- * Peças como caixas orientadas (giradas em Y, como a cena as desenha), para
- * os testes conferirem cruzamentos com o segundo monitor girado: a caixa
- * alinhada aos eixos de uma peça girada cobre ar vazio (na quina de dentro
- * dos monitores, ela encosta na caixa do principal sem que painel ou pé se
- * cruzem).
- */
+/** Peças como caixas orientadas (giradas em Y): a caixa alinhada de uma peça girada cobre ar vazio. */
 
 /** Caixa orientada: o centro no mundo, as meias medidas no sistema da peça e o giro dela em Y. */
 export interface Solid {
@@ -115,11 +109,7 @@ export function axisSolid(name: string, min: Vec3, max: Vec3): Solid {
   };
 }
 
-/**
- * As partes de cada peça para conferir cruzamentos: o monitor girado (o
- * segundo, virado para a cadeira) em painel, base e pescoço; o resto, a caixa
- * inteira, como as caixas alinhadas de antes (sem giro, é a mesma).
- */
+/** As partes de cada peça para conferir cruzamentos: o monitor girado em painel, base e pescoço; o resto, inteiro. */
 function pieceSolids(item: AssembledItem): Solid[] {
   return item.slot === "monitor" && item.rotationY !== 0 && item.key.startsWith("monitor-")
     ? monitorSolids(item)
