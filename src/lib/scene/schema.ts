@@ -124,7 +124,7 @@ const GpuSchema = z
 const WATER_COOLER_FIELDS = ["radiador", "lugar", "bomba"] as const;
 
 /**
- * O interior do PC (tarefa 013), visto pelo vidro e no modo "Ver por
+ * O interior do PC, visto pelo vidro e no modo "Ver por
  * dentro". Cada campo é opcional e, sem ele, vale o padrão do gabinete: a
  * maior placa-mãe que cabe, preta; o cooler de torre (o baixo onde a torre
  * não cabe), aceso; 2 pentes de memória acesos; a fonte preta; ventoinhas
@@ -186,7 +186,7 @@ const InteriorSchema = z.strictObject({
  * clássico); a lateral (sem ela, de vidro); as ventoinhas à mostra nos
  * gabinetes que têm (sem o campo, as 3); a cor (sem ela, a padrão); o RGB
  * (uma cor, ou `ambiente` para seguir a luz do quarto; sem ele, o azul
- * padrão do STYLE_KIT); a posição (sem ela, o automático: na mesa, à
+ * padrão de docs/MODELOS_3D.md); a posição (sem ela, o automático: na mesa, à
  * direita, se couber; senão no chão), a placa de vídeo, opcional, e o
  * interior (sem ele, o padrão do gabinete).
  */

@@ -125,7 +125,7 @@ describe("presets", () => {
     expect(day.glow.rgb.intensity).toBe(0);
   });
 
-  it("usa as cores de emissão padrão do STYLE_KIT", () => {
+  it("usa as cores de emissão padrão de docs/MODELOS_3D.md", () => {
     for (const preset of [day, night]) {
       expect(preset.emissive.screen.color).toBe("#b8c4ff");
       expect(preset.emissive.rgb.color).toBe("#3d5afe");

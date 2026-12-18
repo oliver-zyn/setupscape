@@ -2,7 +2,7 @@ import type { Vec3 } from "./anchors";
 import type { DrawerSide } from "./slots";
 
 /**
- * Mesas do "Rodada 2: contrato das mesas" do STYLE_KIT. Todas têm o tampo a
+ * Mesas de docs/MODELOS_3D.md ("Mesas"). Todas têm o tampo a
  * 0,75 m e a borda de trás do tampo em z = -0,30; a origem do GLB é o centro
  * da base do tampo principal (na `desk_l`, o trecho encostado na parede).
  */
@@ -17,7 +17,7 @@ export const DESK_MODEL_IDS = [
 
 export type DeskModelId = (typeof DESK_MODEL_IDS)[number];
 
-/** A mesa da rodada 1: a de toda cena sem `mesa.modelo` ou com um modelo desconhecido. */
+/** A mesa padrão: a de toda cena sem `mesa.modelo` ou com um modelo desconhecido. */
 export const DEFAULT_DESK_MODEL: DeskModelId = "desk_120";
 
 /** Altura do tampo de todas as mesas do contrato. */

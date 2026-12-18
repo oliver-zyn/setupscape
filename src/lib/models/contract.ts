@@ -1,5 +1,5 @@
 /**
- * Constantes do "Contrato com o site" do STYLE_KIT.md, sem Zod: este módulo
+ * Constantes do "Contrato com o site" de docs/MODELOS_3D.md, sem Zod: este módulo
  * entra no navegador junto com os componentes da cena.
  */
 
@@ -36,8 +36,8 @@ export const MODEL_CATEGORIES = [
   "dreamcatcher",
   "star_projector",
   "wrist_rest",
-  // Peças internas do PC (tarefa 012), montadas como instaladas no gabinete:
-  // contrato em STYLE_KIT.md, "Interior do PC", e ids em interior-models.ts.
+  // Peças internas do PC, montadas como instaladas no gabinete: contrato em
+  // docs/MODELOS_3D.md, "Interior do PC", e ids em interior-models.ts.
   "motherboard",
   "cpu_cooler",
   "radiator",

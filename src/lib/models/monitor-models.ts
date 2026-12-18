@@ -1,6 +1,6 @@
 /**
- * Família de monitores do STYLE_KIT.md ("Rodada 3c: monitores curvos e
- * ultrawide"): um GLB por proporção e curvatura, todos com o mesmo desenho.
+ * Família de monitores de docs/MODELOS_3D.md ("Monitores"): um GLB por
+ * proporção e curvatura, todos com o mesmo desenho.
  * O catálogo escolhe o modelo pela classe da peça e calcula a escala sobre a
  * tela nominal de cada um; a cena usa as medidas para a caixa genérica, para
  * o pé no tampo e para decidir o retrato. Sem Zod: entra no navegador.
@@ -106,7 +106,7 @@ export const MONITOR_MODELS: Readonly<Record<MonitorModelId, MonitorModelSpec>> 
 };
 
 /**
- * Raio da curva dos monitores curvos (STYLE_KIT, "Rodada 3c"), sem escala.
+ * Raio da curva dos monitores curvos (docs/MODELOS_3D.md, "Monitores"), sem escala.
  * A fita é reta e encosta no meio da carcaça, o ponto mais de trás: nas
  * pontas a carcaça vem para a frente e a fita se afasta dela. A webcam ao
  * lado da barra de luz acompanha a mesma curva no topo do painel.

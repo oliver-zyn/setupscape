@@ -113,7 +113,7 @@ function monitorSpan(items: readonly AssembledItem[]) {
 }
 
 describe("acessórios: modelos e opções", () => {
-  it("as caixas do STYLE_KIT batem com as medidas do manifesto", () => {
+  it("as caixas de docs/MODELOS_3D.md batem com as medidas do manifesto", () => {
     for (const id of ACCESSORY_MODEL_IDS) {
       const model = MANIFEST.models.find((entry) => entry.id === id);
       expect(model, id).toBeDefined();

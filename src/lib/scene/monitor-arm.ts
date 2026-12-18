@@ -3,7 +3,7 @@ import type { JointPose } from "@/lib/models/instance";
 import type { Vec3 } from "./anchors";
 
 /**
- * Pose do braço articulado (STYLE_KIT, "Rodada 3b: braço de monitor"), por
+ * Pose do braço articulado (docs/MODELOS_3D.md, "Braço de monitor"), por
  * funções puras: a montagem diz onde fica a face da placa VESA de cada braço
  * e daqui saem a altura dos colares, a arfagem e a guinada de cada junta,
  * com o cotovelo para fora, nunca atrás da parede nem na traseira dos
@@ -145,7 +145,7 @@ function solvePlanar(
   const spread = Math.acos(
     clamp((lowerLength ** 2 + distance ** 2 - flatUpper ** 2) / (2 * lowerLength * distance), -1, 1),
   );
-  // De propósito, só a solução com o cotovelo para fora (contrato do STYLE_KIT):
+  // De propósito, só a solução com o cotovelo para fora (contrato de docs/MODELOS_3D.md):
   // a outra, para dentro, não é tentada; sem lugar, quem monta avança os monitores.
   const [elbow] = [heading + spread, heading - spread]
     .map((yaw) => ({ yaw, x: lowerLength * Math.sin(yaw), z: lowerLength * Math.cos(yaw) }))

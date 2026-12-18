@@ -214,7 +214,7 @@ function elbowProblems(elbow: Vector3, monitors: readonly AssembledItem[], backO
   return problems;
 }
 
-/** Tudo o que a T82 pede de uma cena com braço. */
+/** Tudo o que uma cena com braço tem de cumprir. */
 function expectArmMounted(scene: Scene, expectedModel: MonitorArmModelId): AssembledScene {
   const desk = DESK_LAYOUTS[scene.mesa.modelo as DeskModelId];
   const top = mainTopRect(desk);
@@ -487,7 +487,7 @@ describe("o que não muda", () => {
     expect(monitorArmOf(plain)).toBeNull();
   });
 
-  it("as regras da T38 continuam: cabe igual com ou sem braço, e dois 49\" ficam só com o principal", () => {
+  it("as regras do par continuam: cabe igual com ou sem braço, e dois 49\" ficam só com o principal", () => {
     for (const desk of DESK_MODEL_IDS) {
       for (const pair of [["m27", "m34c"], ["m34c", "m34c"], ["m49s", "m27"], ["m38c", "m38c"]] as const) {
         const scene = sceneOn(desk, monitor(pair[0]), monitor(pair[1]));
@@ -568,8 +568,8 @@ const REAL_CASES: { name: string; scene: Scene; shift: number }[] = [
 ];
 
 /**
- * Refaz a cadeia lower → upper → head → socket_vesa só com as medidas do
- * STYLE_KIT (sem o GLB nem `applyJointPoses`) e as juntas de `armJointPoses`,
+ * Refaz a cadeia lower → upper → head → socket_vesa só com as medidas de
+ * docs/MODELOS_3D.md (sem o GLB nem `applyJointPoses`) e as juntas de `armJointPoses`,
  * conferindo as ordens de rotação: lower só em Y, upper "YXZ", head "XYZ".
  */
 function chainFromStyleKit(arm: AssembledItem): { position: Vector3; facing: Vector3 }[] {
@@ -633,7 +633,7 @@ function zRange(item: AssembledItem): [number, number] {
 }
 
 describe("combinações reais: ida e volta da cinemática e o teclado", () => {
-  it.each(REAL_CASES)("$name: as juntas, refeitas pelas medidas do STYLE_KIT, põem cada placa no ponto VESA, virada como o monitor", ({ scene }) => {
+  it.each(REAL_CASES)("$name: as juntas, refeitas pelas medidas documentadas, põem cada placa no ponto VESA, virada como o monitor", ({ scene }) => {
     const assembled = assembleScene(scene, MANIFEST);
     const arm = armOf(assembled);
     if (!arm || arm.body.kind !== "model" || !arm.body.pose) throw new Error("sem braço");

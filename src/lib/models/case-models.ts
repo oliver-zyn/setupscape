@@ -1,5 +1,5 @@
 /**
- * Família de gabinetes do STYLE_KIT.md ("Rodada 3c: gabinetes por tipo"): um
+ * Família de gabinetes de docs/MODELOS_3D.md ("Gabinetes por tipo"): um
  * GLB por tipo, todos com o mesmo contrato do `pc_case_mid` (origem no centro
  * da base, lateral de vidro em -X, `socket_gpu` na parede de trás). O
  * catálogo escolhe o modelo pelo tipo da peça; a cena usa as medidas para a

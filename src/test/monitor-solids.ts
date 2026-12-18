@@ -20,7 +20,7 @@ export interface Solid {
   rotationY: number;
 }
 
-/** Espessura da base do pé do monitor (STYLE_KIT, `BASE_SIZE` do `monitor_27_flat.py`): escala com o y. */
+/** Espessura da base do pé do monitor (docs/MODELOS_3D.md, `BASE_SIZE` do `monitor_27_flat.py`): escala com o y. */
 const BASE_THICKNESS = 0.012;
 /**
  * O pescoço do pé, atrás do centro do painel: da carcaça (que ele entra

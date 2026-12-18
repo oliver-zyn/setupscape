@@ -32,8 +32,8 @@ export interface SurfaceFinish {
 }
 
 /**
- * Chão do `room_basic` (material `room_basic_floor`, cor `floor` do
- * STYLE_KIT). A continuação e o quarto em planos usam o mesmo, para não
+ * Chão do `room_basic` (material `room_basic_floor`, cor `floor` da paleta
+ * de docs/MODELOS_3D.md). A continuação e o quarto em planos usam o mesmo, para não
  * aparecer emenda; um teste confere com o GLB.
  */
 export const ROOM_FLOOR_FINISH: SurfaceFinish = { color: "#d6d1c7", roughness: 0.8 };

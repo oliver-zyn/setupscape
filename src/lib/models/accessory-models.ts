@@ -1,8 +1,7 @@
 /**
- * Medidas dos acessórios da rodada 3b ("Rodada 3b: acessórios" do
- * STYLE_KIT), no sistema do site (Y para cima, frente para +Z), relativas à
- * origem de cada modelo e na escala 1. Sem Zod: entra no navegador junto com a
- * montagem da cena.
+ * Medidas dos acessórios ("Acessórios" em docs/MODELOS_3D.md), no sistema do
+ * site (Y para cima, frente para +Z), relativas à origem de cada modelo e na
+ * escala 1. Sem Zod: entra no navegador junto com a montagem da cena.
  */
 
 type Triple = readonly [number, number, number];
@@ -48,7 +47,8 @@ export const ACCESSORY_BOXES: Readonly<Record<AccessoryModelId, LocalBox>> = {
   figure: { min: [-0.0445, 0, -0.036], max: [0.0445, 0.15, 0.036] },
   plant_hanging: { min: [-0.067, -0.36, -0.054], max: [0.096, 0.112, 0.135] },
   plant_shelf: { min: [-0.039, 0, -0.039], max: [0.046, 0.13, 0.039] },
-  // O quarto vestido (STYLE_KIT, "Rodada 3b: quarto vestido"): o apanhador pende do prego, no plano da parede.
+  // O quarto vestido (docs/MODELOS_3D.md, "Quarto vestido e apoio de pulso"): o apanhador pende do prego,
+  // no plano da parede.
   dreamcatcher: { min: [-0.125, -0.549, 0], max: [0.125, 0.0035, 0.013] },
   star_projector: { min: [-0.055, 0, -0.055], max: [0.055, 0.113, 0.0565] },
 };

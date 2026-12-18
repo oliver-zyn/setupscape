@@ -39,7 +39,7 @@ import { rotateByEuler } from "./euler";
 import type { ItemOf } from "./schema";
 
 /*
- * O interior do PC montado pelos encaixes (STYLE_KIT.md, "Interior do PC"):
+ * O interior do PC montado pelos encaixes (docs/MODELOS_3D.md, "Interior do PC"):
  * cada peça com o modelo, a posição e o giro no sistema do gabinete (dentro
  * do grupo espelhado dele, sem a escala, que é 1), a cor do `paint_main`, as
  * partes, o RGB e a pose dos nós dos cabos. Puro, pela tabela de encaixes

@@ -22,7 +22,7 @@ export interface InteriorDisplay {
 
 export const InteriorDisplayContext = createContext<InteriorDisplay>({ detail: false, open: false });
 
-/** As mangueiras do water cooler: escuras e foscas (`body_dark`, STYLE_KIT). */
+/** As mangueiras do water cooler: escuras e foscas (`body_dark`, docs/MODELOS_3D.md). */
 const HOSE_MATERIAL = new MeshStandardMaterial({ name: "hose", color: 0x1e1f24, roughness: 0.7 });
 
 interface InteriorViewProps {

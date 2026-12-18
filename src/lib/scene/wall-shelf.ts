@@ -12,8 +12,8 @@ import { HEX_PANEL_FOLLOWS_ROOM, type Scene } from "./schema";
  * Prateleira flutuante na parede de fundo e painel hexagonal de LED sob ela
  * (`prateleira` da cena), por funções puras: onde cada um cabe na parede
  * (`placeWallShelf`), os encaixes da prateleira (`wallShelfSockets`) e o que
- * desenhar (`assembleWallShelf`). As medidas seguem o STYLE_KIT ("Rodada 3b:
- * prateleira flutuante e painel hexagonal de LED"). Nenhuma luz nova: o
+ * desenhar (`assembleWallShelf`). As medidas seguem docs/MODELOS_3D.md
+ * ("Prateleira flutuante" e "Painel hexagonal de LED"). Nenhuma luz nova: o
  * painel acende pelo `emissive_hex`, o bloom e o halo na parede.
  */
 
@@ -21,7 +21,7 @@ import { HEX_PANEL_FOLLOWS_ROOM, type Scene } from "./schema";
 export const WALL_SHELF_SIZE = { width: 0.8, thickness: 0.025, depth: 0.2 } as const;
 /** A largura que a montagem usa: a do modelo, ou até 0,6 m (escala 0,75) quando um pôster toma a parede. */
 export const WALL_SHELF_WIDTH = { min: 0.6, max: 0.8 } as const;
-/** Altura da face de baixo da prateleira (STYLE_KIT): acima de um 27" com pé (topo a 1,216 m). */
+/** Altura da face de baixo da prateleira (docs/MODELOS_3D.md): acima de um 27" com pé (topo a 1,216 m). */
 export const SHELF_BOTTOM = { min: 1.45, max: 1.6 } as const;
 /**
  * Até onde a prateleira sobe por causa do painel: sem lado livre, ele vai
@@ -31,7 +31,7 @@ export const SHELF_BOTTOM = { min: 1.45, max: 1.6 } as const;
 export const SHELF_BOTTOM_WITH_PANEL = 1.85;
 /** Folga entre o topo dos monitores, do braço e das peças junto da parede e a face de baixo da prateleira. */
 export const SHELF_CLEARANCE = 0.05;
-/** Altura reservada para os objetos sobre a prateleira (até ~0,25 m, STYLE_KIT). */
+/** Altura reservada para os objetos sobre a prateleira (até ~0,25 m, docs/MODELOS_3D.md). */
 const SHELF_ITEMS_HEIGHT = 0.25;
 /** Folga entre a prateleira e um pôster, de lado. */
 const WALL_ITEM_GAP = 0.05;
@@ -43,14 +43,14 @@ const ON_WALL = 0.005;
 const SHELF_COLUMN = WALL_SHELF_SIZE.depth + 0.05;
 /**
  * Quanto os ramos da planta pendente descem abaixo da face de cima da
- * prateleira (STYLE_KIT, `plant_hanging`): com ela, a prateleira sobe (até
+ * prateleira (docs/MODELOS_3D.md, `plant_hanging`): com ela, a prateleira sobe (até
  * `SHELF_BOTTOM.max`) para as pontas pararem no topo do que está embaixo.
  */
 const HANGING_DROP = 0.36;
 
 /** O `hex_panel`: largura, altura e espessura do conjunto, sem escala (`scale_axes` vazio). */
 export const HEX_PANEL_SIZE = { width: 0.508, height: 0.328, depth: 0.012 } as const;
-/** Do topo do painel à face de baixo da prateleira: o de sempre e o mínimo do STYLE_KIT. */
+/** Do topo do painel à face de baixo da prateleira: o de sempre e o mínimo de docs/MODELOS_3D.md. */
 export const HEX_PANEL_GAP = { usual: 0.05, min: 0.03 } as const;
 /**
  * Folga do painel até um monitor, o braço, um pôster ou uma peça junto da
@@ -58,7 +58,7 @@ export const HEX_PANEL_GAP = { usual: 0.05, min: 0.03 } as const;
  * por cima (`over`).
  */
 export const HEX_PANEL_CLEARANCE = { side: 0.03, above: 0.02, over: 0.05 } as const;
-/** O centro do painel fica à esquerda do centro da prateleira, como na prévia do STYLE_KIT. */
+/** O centro do painel fica à esquerda do centro da prateleira, como na prévia de contexto. */
 const HEX_PANEL_OFFSET_X = -0.12;
 /** Quanto do painel, no mínimo, fica sob a prateleira (em x): longe dela, ele parece solto. */
 const HEX_PANEL_MIN_OVERLAP = 0.05;
@@ -71,7 +71,7 @@ const DECAL_WALL_GAP = 0.003;
 const EPSILON = 1e-9;
 
 /**
- * Encaixes do `wall_shelf` (STYLE_KIT), relativos à origem, na escala 1: os
+ * Encaixes do `wall_shelf` (docs/MODELOS_3D.md), relativos à origem, na escala 1: os
  * quatro objetos sobre a tábua, as duas plantas pendentes nas quinas da
  * frente e a fita sob a borda da frente.
  */
@@ -327,7 +327,7 @@ function panelAt(span: Span, shelfBottom: number, gap: number, obstacles: readon
 /**
  * Os encaixes da prateleira no mundo: a posição de cada `socket_*` com a
  * escala x da tábua (y e z não escalam). Para os objetos e plantas sobre a
- * prateleira (T86 e T87) e a fita na borda.
+ * prateleira e a fita na borda.
  */
 export function wallShelfSockets({ position: [x, y, z], width }: ShelfPlacement): Readonly<Record<WallShelfSocket, Vec3>> {
   const scale = width / WALL_SHELF_SIZE.width;

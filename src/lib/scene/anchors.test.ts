@@ -22,7 +22,7 @@ const ANCHORS_120: Readonly<Record<SlotId, readonly [SlotAnchor, ...SlotAnchor[]
   extra: [D120.extras.desk, D120.extras.floor, D120.extras.wall],
 };
 
-/** Tabela "Contrato com o site" do STYLE_KIT. */
+/** Tabela de encaixes da `desk_120` em docs/MODELOS_3D.md ("Mesas"). */
 const STYLE_KIT_SOCKETS = {
   pc: [0.45, 0.75, -0.05],
   monitor: [0, 0.75, -0.12],
@@ -63,7 +63,7 @@ function group(id: SlotGroupId) {
 }
 
 describe("âncoras dos slots", () => {
-  it("segue a tabela de encaixes do STYLE_KIT", () => {
+  it("segue a tabela de encaixes de docs/MODELOS_3D.md", () => {
     for (const [slot, position] of Object.entries(STYLE_KIT_SOCKETS)) {
       expectPosition(firstAnchor(slot as keyof typeof STYLE_KIT_SOCKETS).position, position);
     }
@@ -125,7 +125,7 @@ describe("âncoras dos slots", () => {
     expect(y).toBeLessThan(ROOM.wallHeight);
   });
 
-  it("apoia a borda de baixo do pôster a 1,30 m, como no STYLE_KIT", () => {
+  it("apoia a borda de baixo do pôster a 1,30 m, como em docs/MODELOS_3D.md", () => {
     expect(extraAnchor(2).position[1]).toBeCloseTo(1.3, 6);
   });
 
@@ -152,7 +152,7 @@ describe("quarto", () => {
     expect(ROOM.leftWallX).toBeLessThan(-DESK_LAYOUTS.desk_120.top.width / 2);
   });
 
-  it("segue as medidas do room_basic no STYLE_KIT", () => {
+  it("segue as medidas do room_basic em docs/MODELOS_3D.md", () => {
     expect(ROOM.backWallZ).toBeCloseTo(-0.32, 6);
     expect(ROOM.leftWallX).toBeCloseTo(-1.2, 6);
     expect(ROOM.leftWallX + ROOM.width).toBeCloseTo(2.8, 6);

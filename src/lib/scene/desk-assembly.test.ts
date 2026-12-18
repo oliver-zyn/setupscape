@@ -108,7 +108,7 @@ function drawn(assembled: AssembledScene, key: string): AssembledItem {
 }
 
 /**
- * Do STYLE_KIT, por mesa: face interna das pernas da direita (x, relativa à
+ * De docs/MODELOS_3D.md, por mesa: face interna das pernas da direita (x, relativa à
  * origem), até onde vai o espaço livre do gabinete no chão, e onde começa o
  * vão da cadeira (z relativo; na `desk_120_drawers`, à frente do gaveteiro).
  * Na `desk_160_drawers`, o espaço do gabinete fica ao lado da mesa, de
@@ -343,7 +343,7 @@ describe("assembleScene em cada mesa: todas as combinações", () => {
       // esquerda com o segundo à direita; na L, ele fica no braço da mesa.
       const leadRight = id !== "desk_l" && secondDrawnLeft(monitors);
       const expected = fits && !leadRight ? DESK_ANCHORS[id].pc : DESK_ANCHORS[id].pcFloor;
-      // Na mesa, um desk mat sob o canto do gabinete o sobe a espessura dele (T33).
+      // Na mesa, um desk mat sob o canto do gabinete o sobe a espessura dele.
       const [x, , z] = drawn(assembled, "pc").position;
       expect([x, z], label).toEqual([expected.position[0], expected.position[2]]);
       expect(assembled.slotAnchors.pc, label).toBe(expected);

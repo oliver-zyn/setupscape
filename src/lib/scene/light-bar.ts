@@ -23,13 +23,13 @@ import { LIGHT_BAR_FOLLOWS_ROOM, type Scene } from "./schema";
  * A barra de luz no topo do monitor 1 (`barra_luz`), por funções puras: a
  * peça no ponto de apoio do monitor (o mesmo da webcam, que vai para o lado
  * ou some), a escala dela na borda de cima, a cor e a luz que ela joga no
- * tampo (o spot e a poça de luz). As medidas seguem o STYLE_KIT ("Barra de
- * luz do monitor").
+ * tampo (o spot e a poça de luz). As medidas seguem docs/MODELOS_3D.md
+ * ("Barra de luz do monitor").
  */
 
 /** A chave da barra entre as peças desenhadas: estável, fora das dos monitores (`monitor-<i>`). */
 export const LIGHT_BAR_KEY = "monitor:barra_luz";
-/** A luz da barra sem cor escolhida: a branca quente da emissão do GLB (STYLE_KIT). */
+/** A luz da barra sem cor escolhida: a branca quente da emissão do GLB (docs/MODELOS_3D.md). */
 export const DEFAULT_LIGHT_BAR_COLOR = "#fff1d6";
 
 /** Comprimento da barra sem escala (o `monitor_light_bar`). */
@@ -47,7 +47,7 @@ const WEBCAM_HALF_WIDTH = centerAndSize(ACCESSORY_BOXES.webcam).size[0] / 2;
 const WEBCAM_BAR_GAP = 0.005;
 /**
  * Com a barra, a webcam só cabe ao lado dela em monitores com pelo menos esta
- * meia largura na borda de cima (os ultrawide e o superwide, STYLE_KIT).
+ * meia largura na borda de cima (os ultrawide e o superwide, docs/MODELOS_3D.md).
  */
 const WEBCAM_BESIDE_BAR_MIN_HALF_WIDTH = 0.32;
 
@@ -138,7 +138,7 @@ export interface LightBarGlow {
 
 /**
  * O spot e a poça de luz da barra desenhada (`bar`), na mesa `desk`: o eixo
- * da face chega ao tampo a tan(35°) × a altura dela à frente (STYLE_KIT,
+ * da face chega ao tampo a tan(35°) × a altura dela à frente (docs/MODELOS_3D.md,
  * ~0,34 m num 27" com pé). A poça fica centrada ali, cortada pelas bordas do
  * tampo principal (não passa da borda da frente).
  */

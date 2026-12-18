@@ -302,7 +302,7 @@ function localBox(node: Object3D): Box3 {
   return box;
 }
 
-/** O material que acende com o RGB do PC (`emissive_rgb`, STYLE_KIT). */
+/** O material que acende com o RGB do PC (`emissive_rgb`, docs/MODELOS_3D.md). */
 export const RGB_MATERIAL_NAME = "emissive_rgb";
 
 /**

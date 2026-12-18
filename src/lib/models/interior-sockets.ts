@@ -2,7 +2,7 @@ import type { CaseModelId } from "./case-models";
 
 /**
  * Posição de cada empty `socket_*` dos gabinetes e das peças internas, no
- * sistema do site e na escala 1 (os encaixes não giram: STYLE_KIT.md,
+ * sistema do site e na escala 1 (os encaixes não giram: docs/MODELOS_3D.md,
  * "Interior do PC"). A montagem do interior usa esta tabela para ser pura e
  * igual com ou sem o GLB carregado; `interior-sockets.test.ts` confere cada
  * número contra os GLBs de `public/models/`. Mudou um modelo do interior ou
