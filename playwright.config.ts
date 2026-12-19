@@ -63,6 +63,7 @@ export default defineConfig({
     url: BASE_URL,
     reuseExistingServer: true,
     timeout: 180_000,
-    env: { TRUST_PROXY: "1" },
+    // Vazia, o .env.local não a preenche: o servidor grava em arquivo, onde o seed:vitrines põe as vitrines.
+    env: { DATABASE_URL: "", TRUST_PROXY: "1" },
   },
 });

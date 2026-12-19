@@ -25,7 +25,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     if (response.status !== 200) {
       throw new Error(
         `O servidor em ${baseURL} respondeu ${response.status} para /s/${slug}. ` +
-          "Rode npm run seed:vitrines e reinicie o servidor (ele precisa usar o mesmo DATA_DIR).",
+          "Rode npm run seed:vitrines e reinicie o servidor (ele precisa usar o mesmo DATA_DIR, sem DATABASE_URL).",
       );
     }
   }
