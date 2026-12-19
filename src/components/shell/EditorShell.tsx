@@ -25,13 +25,19 @@ import { useMediaQuery } from "@/components/scene/marker-hooks";
 import { SceneErrorBoundary } from "@/components/scene/SceneErrorBoundary";
 import { SceneReveal } from "@/components/scene/SceneReveal";
 import { EditableSceneView } from "@/components/scene/SceneView";
-import { useCameraHintShown, useLightingPreference, useQualityMotion } from "@/components/scene/useViewPreferences";
+import {
+  useCameraHintShown,
+  useLightingPreference,
+  useQualityMotion,
+  useSetupSavedHere,
+} from "@/components/scene/useViewPreferences";
 import { BaseSceneNotice } from "@/components/share/BaseSceneNotice";
 import { SaveSetupPopover } from "@/components/share/SaveSetupPopover";
 import { Button } from "@/components/ui/Button";
 import { HeaderBar } from "@/components/ui/HeaderBar";
 import { EyeIcon, GridIcon, PencilIcon } from "@/components/ui/icons";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
+import { opensGalleryOnArrival } from "@/lib/editor/first-visit";
 import {
   groupOfMarker,
   groupOfSlot,
@@ -68,10 +74,7 @@ const SHEET_HANDLE_TEST_ID = "alca-da-folha";
 
 interface EditorShellProps {
   baseStatus: BaseScene["status"];
-  account: ReactNode;
   manifest: ModelManifest | null;
-  signedIn: boolean;
-  galleryOnArrival: boolean;
 }
 
 /**
@@ -79,7 +82,7 @@ interface EditorShellProps {
  * modal e doca no celular). O canvas nunca muda de tamanho: a câmera recentra o setup no espaço que sobra. O
  * modo de visualização (`\`) não é guardado. A casca acende na zona do grupo aberto (`data-accent`).
  */
-export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOnArrival }: EditorShellProps) {
+export function EditorShell({ baseStatus, manifest }: EditorShellProps) {
   const store = useSceneStoreApi();
   const scene = useSceneStore((state) => state.scene);
   const openGroup = useSceneStore((state) => state.selectedGroup);
@@ -111,7 +114,12 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
   const [motion, setMotion] = useState<MotionTiming | null>(null);
   // Na Baixa, nada anima (a troca de zona, o cartão, a câmera). Na hidratação vale falso.
   const directMotion = useQualityMotion();
-  const [galleryOpen, setGalleryOpen] = useState(galleryOnArrival);
+  // Sem escolha da pessoa (null), a galeria abre sozinha na chegada; a conta usa a cena com que o editor abriu.
+  const [arrivedWithItems] = useState(() => store.getState().scene.itens.length > 0);
+  const savedHere = useSetupSavedHere();
+  const [galleryChoice, setGalleryOpen] = useState<boolean | null>(null);
+  const galleryOpen =
+    galleryChoice ?? opensGalleryOnArrival({ baseStatus, sceneHasItems: arrivedWithItems, savedHere });
   const [galleryError, setGalleryError] = useState<string | null>(null);
   const [undo, setUndo] = useState<UndoMessage | null>(null);
   const dismissUndo = useCallback(() => setUndo(null), []);
@@ -358,10 +366,9 @@ export function EditorShell({ baseStatus, account, manifest, signedIn, galleryOn
           <span className={styles.label}>Visualizar</span>
         </Button>
         <span className={styles.separator} aria-hidden="true" />
-        <SettingsMenu signedIn={signedIn} />
+        <SettingsMenu />
         <ThemeToggle />
-        <div className={styles.account}>{account}</div>
-        <SaveSetupPopover signedIn={signedIn} />
+        <SaveSetupPopover />
       </HeaderBar>
       <main ref={main} className={styles.main}>
         <h1 className="visually-hidden">{SITE_NAME}</h1>

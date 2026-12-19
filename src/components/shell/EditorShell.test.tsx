@@ -9,13 +9,7 @@ import { EditorShell } from "./EditorShell";
 function render(scene: Scene = createEmptyScene()): string {
   return renderToStaticMarkup(
     <SceneStoreProvider scene={scene}>
-      <EditorShell
-        baseStatus="none"
-        account={<a href="/entrar">Entrar</a>}
-        manifest={null}
-        signedIn={false}
-        galleryOnArrival={false}
-      />
+      <EditorShell baseStatus="none" manifest={null} />
     </SceneStoreProvider>,
   );
 }
@@ -61,18 +55,18 @@ describe("EditorShell: a primeira pintura", () => {
     expect(root).not.toContain("data-movimento");
   });
 
-  it("o cabeçalho tem Setups prontos, Visualizar (com o atalho), Ajustes, tema, conta e salvar, nessa ordem", () => {
+  it("o cabeçalho tem Setups prontos, Visualizar (com o atalho), Ajustes, tema e salvar, nessa ordem", () => {
     const header = element(html, "header", /class="[^"]*header/);
     const order = [
       "Setups prontos",
       "Visualizar",
       'aria-label="Ajustes"',
       "Ativar tema escuro",
-      ">Entrar<",
       "Salvar",
     ].map((part) => header.indexOf(part));
     expect(order.every((at) => at >= 0), String(order)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(header).not.toMatch(/Entrar|Sair|conta/i);
     expect(openingTag(header, /aria-keyshortcuts="\\"/)).toMatch(/^<button\b/);
   });
 

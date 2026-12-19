@@ -7,6 +7,8 @@ import {
   readCameraHintSeen,
   readLightingPreference,
   readQualityPreference,
+  readSetupSaved,
+  SETUP_SAVED_STORAGE_KEY,
   writeLightingPreference,
   writeQualityPreference,
 } from "./view-store";
@@ -346,5 +348,44 @@ describe("dica da câmera livre", () => {
     const store = createViewStore(() => blocked as unknown as Storage);
     expect(() => store.getState().markCameraHintSeen()).not.toThrow();
     expect(store.getState().cameraHintSeen).toBe(true);
+  });
+});
+
+describe("setup salvo neste navegador", () => {
+  it("começa sem, fica marcado ao salvar e vale para a próxima visita", () => {
+    const storage = memoryStorage();
+    const store = createViewStore(() => storage as unknown as Storage);
+    expect(store.getState().setupSaved).toBe(false);
+    store.getState().markSetupSaved();
+    expect(store.getState().setupSaved).toBe(true);
+    expect(storage.data.has("setupscape:setup-salvo")).toBe(true);
+    expect(createViewStore(() => storage as unknown as Storage).getState().setupSaved).toBe(true);
+  });
+
+  it("grava uma vez só, na chave própria", () => {
+    const storage = memoryStorage({ [LIGHTING_STORAGE_KEY]: "night" });
+    const setItem = vi.spyOn(storage, "setItem");
+    const store = createViewStore(() => storage as unknown as Storage);
+    store.getState().markSetupSaved();
+    store.getState().markSetupSaved();
+    expect(setItem).toHaveBeenCalledTimes(1);
+    expect(setItem).toHaveBeenCalledWith(SETUP_SAVED_STORAGE_KEY, expect.any(String));
+    expect(storage.data.get(LIGHTING_STORAGE_KEY)).toBe("night");
+  });
+
+  it("com o armazenamento bloqueado, conta como não salvo e marcar não lança", () => {
+    const blocked = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    expect(readSetupSaved(undefined)).toBe(false);
+    expect(readSetupSaved(blocked)).toBe(false);
+    const store = createViewStore(() => blocked as unknown as Storage);
+    expect(() => store.getState().markSetupSaved()).not.toThrow();
+    expect(store.getState().setupSaved).toBe(true);
   });
 });

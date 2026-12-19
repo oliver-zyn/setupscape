@@ -6,7 +6,7 @@ export class AppUrlError extends Error {
 
 /**
  * Origem pública do site, sem barra no fim, lida de APP_URL. Sem ela: localhost em desenvolvimento; em produção,
- * lança, porque um link de login com o endereço errado não funcionaria.
+ * lança, porque um link compartilhado com o endereço errado não abriria.
  */
 export function resolveAppUrl(env: Readonly<Record<string, string | undefined>>): string {
   const raw = env.APP_URL?.trim();

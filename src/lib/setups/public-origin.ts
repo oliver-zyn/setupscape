@@ -1,4 +1,4 @@
-import { AppUrlError, DEV_APP_URL, resolveAppUrl } from "@/lib/auth/app-url";
+import { AppUrlError, DEV_APP_URL, resolveAppUrl } from "@/lib/app-url";
 
 type Env = Readonly<Record<string, string | undefined>>;
 

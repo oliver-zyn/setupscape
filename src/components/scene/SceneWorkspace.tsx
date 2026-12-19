@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { PresetsContext } from "@/components/groups/presets-context";
 import { ShareCardProvider } from "@/components/share/ShareCardProvider";
 import { EditorShell } from "@/components/shell/EditorShell";
@@ -15,16 +14,10 @@ interface SceneWorkspaceProps {
   scene: Scene;
   /** Manifesto dos modelos lido no servidor; `null` deixa tudo em caixas. */
   manifest: ModelManifest | null;
-  /** Há sessão: o setup salvo fica na conta. */
-  signedIn: boolean;
-  /** Aviso de cópia ("Montar o meu"). */
+  /** Aviso de cópia ("Montar o meu"); só no editor vazio a galeria de setups prontos abre sozinha. */
   baseStatus: BaseScene["status"];
-  /** Entrar ou a conta, renderizada no servidor. */
-  account: ReactNode;
   /** Os setups prontos da galeria (data/presets). */
   presets: readonly EditorPreset[];
-  /** Primeira visita: a galeria de setups prontos abre sozinha. */
-  galleryOnArrival: boolean;
 }
 
 /**

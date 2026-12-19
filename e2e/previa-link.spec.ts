@@ -68,7 +68,8 @@ test.describe("prévia do link (Open Graph)", () => {
   test("setup sem imagem guardada (vitrine) e link que não existe saem no visual escuro, só com texto", async ({
     page,
   }) => {
-    await page.goto("/entrar");
+    // Uma página leve da mesma origem, só para decodificar as imagens no navegador.
+    await page.goto("/s/Vitrine002/opengraph-image");
     for (const slug of ["Vitrine002", "Zz9zZ9zZ9z"]) {
       const stats = await ogRegion(page, slug, SCENE_TOP);
       expect({ width: stats.width, height: stats.height }, slug).toEqual({ width: 1200, height: 630 });

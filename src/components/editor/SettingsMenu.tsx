@@ -1,14 +1,11 @@
 "use client";
 
 import { Menu } from "@base-ui/react/menu";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useId, useTransition } from "react";
-import { signOutAction } from "@/app/entrar/actions";
+import { useId } from "react";
 import { useQualityChoice } from "@/components/scene/useViewPreferences";
 import { qualityNote } from "@/components/shell/SceneSettings";
 import { buttonClassName } from "@/components/ui/Button";
-import { CheckIcon, GearIcon, UserIcon } from "@/components/ui/icons";
-import { loginHref } from "@/lib/auth/return-to";
+import { CheckIcon, GearIcon } from "@/components/ui/icons";
 import {
   QUALITY_PREFERENCE_LABELS,
   QUALITY_PREFERENCES,
@@ -17,13 +14,8 @@ import {
 import { useViewStore } from "@/store/view-store";
 import styles from "./SettingsMenu.module.css";
 
-interface SettingsMenuProps {
-  /** Há sessão: no celular, o menu traz "Sair"; sem ela, "Entrar". */
-  signedIn: boolean;
-}
-
-/** "Ajustes" no cabeçalho: a qualidade da cena (guardada no navegador) e, no celular, a conta. */
-export function SettingsMenu({ signedIn }: SettingsMenuProps) {
+/** "Ajustes" no cabeçalho: a qualidade da cena, guardada no navegador. */
+export function SettingsMenu() {
   const noteId = useId();
   const quality = useQualityChoice();
   const setQuality = useViewStore((state) => state.setQuality);
@@ -64,39 +56,9 @@ export function SettingsMenu({ signedIn }: SettingsMenuProps) {
                 {note}
               </p>
             )}
-            <div className={styles.account}>
-              <Menu.Separator className={styles.separator} />
-              {signedIn ? <SignOutItem /> : <SignInItem />}
-            </div>
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
-  );
-}
-
-/** "Entrar", que volta para cá depois do login. */
-function SignInItem() {
-  const pathname = usePathname();
-  const search = useSearchParams().toString();
-  return (
-    <Menu.LinkItem className={styles.item} href={loginHref(search ? `${pathname}?${search}` : pathname)}>
-      <UserIcon />
-      <span>Entrar</span>
-    </Menu.LinkItem>
-  );
-}
-
-function SignOutItem() {
-  const [pending, startTransition] = useTransition();
-  return (
-    <Menu.Item
-      className={styles.item}
-      disabled={pending}
-      onClick={() => startTransition(() => signOutAction())}
-    >
-      <UserIcon />
-      <span>Sair da conta</span>
-    </Menu.Item>
   );
 }

@@ -4,7 +4,7 @@ import path from "node:path";
 /** Pasta padrão dos dados de desenvolvimento (já está no .gitignore). */
 const DEFAULT_DATA_DIR = ".data";
 
-/** Onde DATA_DIR não pode ficar: `public` serviria os arquivos (links de login) a qualquer um; o resto é código. */
+/** Onde DATA_DIR não pode ficar: `public` serviria os setups a qualquer um; o resto é código. */
 const FORBIDDEN_DATA_DIR_ROOTS = ["public", ".next", "src", "node_modules", ".git"];
 
 export class DataDirError extends Error {

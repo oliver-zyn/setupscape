@@ -17,6 +17,9 @@ export const QUALITY_STORAGE_KEY = "setupscape:qualidade-da-cena";
 /** Chave da dica da câmera livre no `localStorage`: com qualquer valor, a pessoa já mexeu na câmera. */
 export const CAMERA_HINT_STORAGE_KEY = "setupscape:dica-da-camera";
 const CAMERA_HINT_SEEN = "vista";
+/** Chave do "este navegador já salvou um setup": com ela, a galeria de setups prontos não abre sozinha. */
+export const SETUP_SAVED_STORAGE_KEY = "setupscape:setup-salvo";
+const SETUP_SAVED = "sim";
 
 type ReadableStorage = Pick<Storage, "getItem">;
 type WritableStorage = Pick<Storage, "setItem">;
@@ -72,13 +75,23 @@ export function writeQualityPreference(
   writePreference(storage, QUALITY_STORAGE_KEY, preference);
 }
 
-/** A pessoa já mexeu na câmera neste navegador; armazenamento bloqueado conta como não. */
-export function readCameraHintSeen(storage: ReadableStorage | undefined): boolean {
+/** A chave existe neste navegador; armazenamento bloqueado conta como não. */
+function hasKey(storage: ReadableStorage | undefined, key: string): boolean {
   try {
-    return (storage?.getItem(CAMERA_HINT_STORAGE_KEY) ?? null) !== null;
+    return (storage?.getItem(key) ?? null) !== null;
   } catch {
     return false;
   }
+}
+
+/** A pessoa já mexeu na câmera neste navegador. */
+export function readCameraHintSeen(storage: ReadableStorage | undefined): boolean {
+  return hasKey(storage, CAMERA_HINT_STORAGE_KEY);
+}
+
+/** Este navegador já salvou um setup. */
+export function readSetupSaved(storage: ReadableStorage | undefined): boolean {
+  return hasKey(storage, SETUP_SAVED_STORAGE_KEY);
 }
 
 function browserStorage(): Storage | undefined {
@@ -101,9 +114,12 @@ export interface ViewState {
   /** A pessoa já mexeu na câmera: a dica "Arraste para girar" não aparece mais (guardado). */
   cameraHintSeen: boolean;
   markCameraHintSeen: () => void;
+  /** Este navegador já salvou um setup: a galeria de setups prontos não abre sozinha (guardado). */
+  setupSaved: boolean;
+  markSetupSaved: () => void;
 }
 
-/** Preferências de visualização fora do JSON da cena: luz, qualidade e a dica da câmera. */
+/** Preferências de visualização fora do JSON da cena: luz, qualidade, a dica da câmera e o "já salvou". */
 export function createViewStore(storage: () => Storage | undefined = browserStorage) {
   return create<ViewState>()((set, get) => ({
     lighting: readLightingPreference(storage()),
@@ -123,6 +139,12 @@ export function createViewStore(storage: () => Storage | undefined = browserStor
       if (get().cameraHintSeen) return;
       set({ cameraHintSeen: true });
       writePreference(storage(), CAMERA_HINT_STORAGE_KEY, CAMERA_HINT_SEEN);
+    },
+    setupSaved: readSetupSaved(storage()),
+    markSetupSaved: () => {
+      if (get().setupSaved) return;
+      set({ setupSaved: true });
+      writePreference(storage(), SETUP_SAVED_STORAGE_KEY, SETUP_SAVED);
     },
   }));
 }
