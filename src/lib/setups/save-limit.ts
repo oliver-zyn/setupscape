@@ -18,13 +18,13 @@ export const SAVE_LIMITS_TOTAL: readonly RateWindow[] = [
   { max: 1500, windowMs: DAY_MS },
 ];
 
-/** Sem proxy confiável não há IP: todos dividem esta chave, e o limite por IP vale para o site todo. */
-export const UNKNOWN_CLIENT_KEY = "sem-ip";
-
 type Env = Readonly<Record<string, string | undefined>>;
 
 export interface SaveLimiter {
-  /** Usa uma vez do IP de quem pede e do site; o IP só fica na memória, nunca no banco. */
+  /**
+   * Usa uma vez do IP de quem pede e do site; o IP só fica na memória, nunca no banco. Sem IP (sem proxy confiável),
+   * só o do site: dividir o de um IP entre todos deixaria qualquer um travar o "Salvar" do site com 10 pedidos.
+   */
   tryAcquire(headers: RequestHeaders, env: Env): RateLimitResult;
 }
 
@@ -34,17 +34,17 @@ export function createSaveLimiter(now?: () => number): SaveLimiter {
   return {
     tryAcquire(headers, env) {
       const ip = clientIp(headers, trustedProxyHops(env.TRUST_PROXY));
-      const mine = perClient.tryAcquire(ip === null ? UNKNOWN_CLIENT_KEY : ipLimitKey(ip));
-      if (!mine.ok) return mine;
+      const mine = ip === null ? null : perClient.tryAcquire(ipLimitKey(ip));
+      if (mine && !mine.ok) return mine;
       const everyone = total.tryAcquire("site");
       if (!everyone.ok) {
-        mine.release();
+        mine?.release();
         return everyone;
       }
       return {
         ok: true,
         release: () => {
-          mine.release();
+          mine?.release();
           everyone.release();
         },
       };

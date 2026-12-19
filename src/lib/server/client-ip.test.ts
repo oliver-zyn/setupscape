@@ -1,7 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { clientIp, ipLimitKey, trustedProxyHops } from "./client-ip";
+import { clientIp, ipLimitKey, parseTrustProxy, trustedProxyHops } from "./client-ip";
 
 const forwarded = (value: string) => new Headers({ "x-forwarded-for": value });
+
+describe("parseTrustProxy", () => {
+  it.each([
+    [undefined, null],
+    ["", null],
+    [" ", null],
+    ["0", 0],
+    ["1", 1],
+    [" 2 ", 2],
+    ["-1", null],
+    ["1.5", null],
+    ["0x1", null],
+    ["true", null],
+  ])("%j: %j", (value, hops) => {
+    expect(parseTrustProxy(value)).toBe(hops);
+  });
+});
 
 describe("trustedProxyHops", () => {
   it.each([

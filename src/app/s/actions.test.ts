@@ -261,15 +261,9 @@ describe("saveSetupAction: limite de links por IP", () => {
     });
   });
 
-  it("sem TRUST_PROXY, o X-Forwarded-For não é lido: todos dividem o mesmo limite", async () => {
-    for (let i = 0; i < PER_IP; i += 1) {
-      request.headers = { "x-forwarded-for": `203.0.113.${i}` };
-      await saveAndGetSlug();
-    }
-    request.headers = { "x-forwarded-for": "198.51.100.2" };
-    expect(await settle(saveSetupAction(INITIAL_SAVE_SETUP_STATE, sceneForm(JSON.stringify(SCENE))))).toMatchObject({
-      state: { status: "rate_limited" },
-    });
+  it("sem TRUST_PROXY, o X-Forwarded-For não é lido: sem IP, ninguém para no limite de um IP", async () => {
+    request.headers = { "x-forwarded-for": "203.0.113.7" };
+    await saveMany(PER_IP + 1);
   });
 
   it("pedido recusado pela validação não gasta o limite", async () => {

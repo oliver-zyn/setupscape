@@ -51,7 +51,7 @@ Ficam em `.env.local`, que o git ignora. O `.env.example` explica cada uma.
 | --- | --- |
 | `APP_URL` | URL pública do site (só a origem conta), usada nos links compartilháveis e nas imagens de prévia. Sem ela, no desenvolvimento, a página do setup usa o endereço aberto no navegador e o resto usa `http://localhost:3000`. Em produção é obrigatória: sem ela, a página do setup dá erro em vez de mostrar um link com localhost. |
 | `DATABASE_URL` | Banco PostgreSQL dos setups e das imagens de prévia (`postgres://usuario:senha@servidor:5432/banco`). Com ela, o site grava no Postgres e aplica as migrações de `db/migrations` ao subir. Em produção é obrigatória: sem ela, o servidor não sobe. |
-| `TRUST_PROXY` | Quantos proxies ficam na frente do site (`1` atrás de um proxy reverso). Com ela, o limite de links lê o IP de quem salva no `X-Forwarded-For`; sem ela, o cabeçalho é ignorado e o limite vale para todos juntos. |
+| `TRUST_PROXY` | Quantos proxies ficam na frente do site: `1` atrás de um proxy reverso, `0` sem proxy. Obrigatória em produção. Acima de 0, o limite de links por IP lê o IP de quem salva no `X-Forwarded-For`; com `0` (ou sem ela, no desenvolvimento), o cabeçalho é ignorado e vale só o limite do site todo. |
 | `PORT` | Porta do servidor na imagem Docker (padrão 3000). |
 | `DATA_DIR` | Só sem `DATABASE_URL` (desenvolvimento e testes): pasta dos setups e, em `setup-images/`, das imagens de prévia. Padrão `.data`, já ignorada pelo git. Precisa ficar dentro do projeto. |
 | `FILE_STORE_IN_PRODUCTION` | Só para testar o build localmente sem banco (o `test:e2e:prod` usa): com `1`, o build de produção grava em arquivo. Nunca defina num servidor de verdade. |
@@ -171,7 +171,7 @@ docker compose -f docker-compose.example.yml up --build
 
 No servidor:
 
-1. Defina `APP_URL` (a URL pública, com https), `DATABASE_URL` e, atrás de um proxy reverso, `TRUST_PROXY=1`. A porta é a `PORT` (padrão 3000).
+1. Defina `APP_URL` (a URL pública, com https), `DATABASE_URL` e `TRUST_PROXY` (`1` atrás de um proxy reverso, `0` sem proxy). A porta é a `PORT` (padrão 3000).
 2. Ao subir, o servidor aplica as migrações de `db/migrations` que faltam (a tabela `schema_migrations` guarda as aplicadas, e uma trava faz duas instâncias esperarem uma à outra). Sem `DATABASE_URL`, ou com o banco fora do ar, o servidor não sobe e diz o motivo no log.
 3. Setups e imagens de prévia ficam no mesmo banco: o backup dele cobre tudo.
 4. Atrás de um proxy que muda o cabeçalho Host, configure `experimental.serverActions.allowedOrigins` no `next.config.ts`, ou o Next recusa o salvar.
@@ -277,7 +277,7 @@ npx playwright test --project=desktop   # um projeto só
 - A checagem visual da cena (`e2e/regressao-visual.spec.ts`) compara o canvas da Vitrine002 com uma imagem de referência gerada no Windows, então só roda no `win32`. Depois de uma mudança visual intencional, ou numa plataforma nova: `npx playwright test e2e/regressao-visual.spec.ts --update-snapshots`.
 - Em caso de falha, o trace e o print ficam em `test-results/` (abra o trace com `npx playwright show-trace <arquivo>`); com `CI`, o relatório HTML vai para `playwright-report/`. O trace traz as ações, o console, a rede e a tira de prints, mas não os snapshots do DOM, que custavam ~6% da suíte e não mostram o canvas da cena; o `error-context.md` da falha traz a árvore acessível da página.
 - Ao contrário dos testes de unidade, o e2e grava os setups que salva na `.data` do `DATA_DIR`.
-- Os dois servidores sobem com `TRUST_PROXY=1`, e cada teste manda um IP próprio no `X-Forwarded-For` (`e2e/fixtures.ts`): a suíte salva dezenas de vezes e passaria do limite de links de um IP. Um servidor reaproveitado sem `TRUST_PROXY=1` junta todos os testes num IP só.
+- Os dois servidores sobem com `TRUST_PROXY=1`, e cada teste manda um IP próprio no `X-Forwarded-For` (`e2e/fixtures.ts`): a suíte salva dezenas de vezes e passaria do limite de links de um IP. Um servidor reaproveitado sem `TRUST_PROXY=1` não lê esse IP, e todos os testes contam só no limite do site.
 
 ## Estrutura de pastas
 

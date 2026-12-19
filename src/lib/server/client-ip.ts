@@ -4,13 +4,15 @@ export interface RequestHeaders {
   get(name: string): string | null;
 }
 
-/**
- * `TRUST_PROXY`: quantos proxies ficam na frente do app (1 atrás de um proxy reverso). Ausente, 0 ou inválido: 0,
- * e o `X-Forwarded-For` não é lido.
- */
+/** `TRUST_PROXY`: quantos proxies ficam na frente do app (1 atrás de um proxy reverso, 0 sem proxy); null se falta. */
+export function parseTrustProxy(value: string | undefined): number | null {
+  const text = value?.trim() ?? "";
+  return /^\d+$/.test(text) ? Number(text) : null;
+}
+
+/** Os proxies em que o `X-Forwarded-For` confia; ausente ou inválido conta como 0, e o cabeçalho não é lido. */
 export function trustedProxyHops(value: string | undefined): number {
-  const hops = Number(value?.trim() || 0);
-  return Number.isInteger(hops) && hops > 0 ? hops : 0;
+  return parseTrustProxy(value) ?? 0;
 }
 
 /**

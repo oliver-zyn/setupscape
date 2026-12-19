@@ -10,6 +10,8 @@ services:
     environment:
       APP_URL: http://localhost:3000
       DATABASE_URL: postgres://setupscape:troque-esta-senha@db:5432/setupscape
+      # Aqui o site atende direto, sem proxy na frente.
+      TRUST_PROXY: "0"
       PORT: "3000"
     depends_on:
       db:

@@ -85,13 +85,14 @@ describe("createSaveLimiter", () => {
     fromManyIps(limiter, HOURLY_TOTAL?.max ?? 0);
   });
 
-  it("sem TRUST_PROXY, todos dividem o limite de um IP, seja qual for o X-Forwarded-For", () => {
+  it("sem TRUST_PROXY, o X-Forwarded-For não é lido e vale só o limite do site", () => {
     const limiter = createSaveLimiter(clock().now);
-    for (let i = 0; i < (SHORT_PER_IP?.max ?? 0); i += 1) {
-      expect(limiter.tryAcquire(from(`203.0.113.${i}`), {}).ok).toBe(true);
+    for (let i = 0; i < (HOURLY_TOTAL?.max ?? 0); i += 1) {
+      expect(limiter.tryAcquire(from("203.0.113.7"), i % 2 === 0 ? {} : { TRUST_PROXY: "0" }).ok, `volta ${i}`).toBe(
+        true,
+      );
     }
-    expect(limiter.tryAcquire(from("198.51.100.2"), {}).ok).toBe(false);
-    expect(limiter.tryAcquire(new Headers(), { TRUST_PROXY: "0" }).ok).toBe(false);
+    expect(limiter.tryAcquire(new Headers(), {})).toEqual({ ok: false, retryAfterMs: 60 * MINUTE_MS });
   });
 
   it("IPv6 da mesma rede /64 conta junto", () => {

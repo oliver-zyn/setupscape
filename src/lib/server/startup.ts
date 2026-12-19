@@ -1,7 +1,7 @@
 import "server-only";
 import path from "node:path";
 import postgres from "postgres";
-import { trustedProxyHops } from "./client-ip";
+import { parseTrustProxy } from "./client-ip";
 import { resolveDataDir } from "./data-dir";
 import { MIGRATIONS_DIR, migrate, readMigrations } from "./migrate";
 import { storageConfig } from "./storage";
@@ -13,18 +13,39 @@ export interface StartupLogger {
   warn(message: string): void;
 }
 
+export class ProxyConfigError extends Error {
+  override name = "ProxyConfigError";
+}
+
 /**
- * O que o servidor confere antes de atender: onde os setups ficam e, no Postgres, as migrações que faltam. Lança
- * se a configuração não serve ou se o banco não responde; quem chama encerra o processo.
+ * O que o servidor confere antes de atender: em produção, se há proxy na frente; depois, `prepareStorage`. Lança se
+ * a configuração não serve ou se o banco não responde; quem chama encerra o processo.
  */
 export async function prepareServer(env: Env, root: string, logger: StartupLogger): Promise<void> {
-  const config = storageConfig(env);
-  if (env.NODE_ENV === "production" && trustedProxyHops(env.TRUST_PROXY) === 0) {
-    logger.warn(
-      "[setupscape] TRUST_PROXY não definida: sem o IP de quem salva, o limite de links vale para todos juntos. " +
-        "Atrás de um proxy reverso, use TRUST_PROXY=1.",
+  if (env.NODE_ENV === "production") checkTrustProxy(env.TRUST_PROXY, logger);
+  await prepareStorage(env, root, logger);
+}
+
+/**
+ * Sem dizer se há proxy na frente, o limite de links não sabe de quem é cada pedido: atrás de um proxy esquecido,
+ * todos sairiam do IP dele.
+ */
+function checkTrustProxy(value: string | undefined, logger: StartupLogger): void {
+  const hops = parseTrustProxy(value);
+  if (hops === null) {
+    throw new ProxyConfigError(
+      "TRUST_PROXY não definida ou inválida: use 1 atrás de um proxy reverso (o número de proxies na frente) " +
+        "ou 0 sem proxy",
     );
   }
+  if (hops === 0) {
+    logger.warn("[setupscape] TRUST_PROXY=0: sem o IP de quem salva, vale só o limite de links do site todo");
+  }
+}
+
+/** Onde os setups ficam e, no Postgres, as migrações que faltam (também o `npm run db:migrate`). */
+export async function prepareStorage(env: Env, root: string, logger: StartupLogger): Promise<void> {
+  const config = storageConfig(env);
   if (config.kind === "file") {
     const dir = resolveDataDir(env.DATA_DIR, root);
     if (env.NODE_ENV === "production") {

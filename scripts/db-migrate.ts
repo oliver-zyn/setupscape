@@ -5,7 +5,7 @@
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { prepareServer } from "../src/lib/server/startup";
+import { prepareStorage } from "../src/lib/server/startup";
 import { PROJECT_ROOT } from "./paths";
 
 async function main(): Promise<void> {
@@ -14,7 +14,7 @@ async function main(): Promise<void> {
   if (!process.env.DATABASE_URL?.trim()) {
     throw new Error("defina DATABASE_URL (postgres://usuario:senha@servidor:5432/banco)");
   }
-  await prepareServer(process.env, PROJECT_ROOT, console);
+  await prepareStorage(process.env, PROJECT_ROOT, console);
 }
 
 main().catch((error: unknown) => {
