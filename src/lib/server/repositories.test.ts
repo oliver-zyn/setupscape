@@ -1,13 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DataDirError } from "./data-dir";
-import {
-  MailConfigError,
-  getLoginTokenRepository,
-  getMailSender,
-  getSessionRepository,
-  getSetupRepository,
-  getUserRepository,
-} from "./repositories";
+import { getSql } from "./db";
+import { getSetupImageStore, getSetupRepository } from "./repositories";
+import { StorageConfigError } from "./storage";
+
+vi.mock("./db", () => ({ getSql: vi.fn(() => ({})) }));
 
 const ADAPTERS_KEY = Symbol.for("setupscape.adapters");
 
@@ -15,7 +12,11 @@ function clearAdapters() {
   delete (globalThis as Record<symbol, unknown>)[ADAPTERS_KEY];
 }
 
-beforeEach(clearAdapters);
+beforeEach(() => {
+  clearAdapters();
+  vi.mocked(getSql).mockClear();
+  vi.stubEnv("DATABASE_URL", "");
+});
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -25,37 +26,37 @@ afterEach(() => {
 describe("fábrica de adaptadores", () => {
   it("devolve sempre a mesma instância de cada adaptador", () => {
     expect(getSetupRepository()).toBe(getSetupRepository());
-    expect(getMailSender()).toBe(getMailSender());
-    expect(getUserRepository()).toBe(getUserRepository());
-    expect(getLoginTokenRepository()).toBe(getLoginTokenRepository());
-    expect(getSessionRepository()).toBe(getSessionRepository());
+    expect(getSetupImageStore()).toBe(getSetupImageStore());
   });
 
-  it("em produção, sem serviço de e-mail, getMailSender lança um erro claro", () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("DEV_MAIL_IN_PRODUCTION", "");
-    expect(() => getMailSender()).toThrow(MailConfigError);
-    expect(() => getMailSender()).toThrow(/envio de e-mail não configurado/);
-    vi.stubEnv("DEV_MAIL_IN_PRODUCTION", "true");
-    expect(() => getMailSender()).toThrow(MailConfigError);
+  it("sem DATABASE_URL, fica nos arquivos e não abre o banco", () => {
+    getSetupRepository();
+    getSetupImageStore();
+    expect(getSql).not.toHaveBeenCalled();
   });
 
-  it("em produção, DEV_MAIL_IN_PRODUCTION=1 libera o e-mail de desenvolvimento", () => {
+  it("com DATABASE_URL, setups e imagens vão para o Postgres", () => {
+    vi.stubEnv("DATABASE_URL", "postgres://app:senha@db:5432/setupscape");
+    getSetupRepository();
+    getSetupImageStore();
+    expect(vi.mocked(getSql).mock.calls).toEqual([
+      ["postgres://app:senha@db:5432/setupscape"],
+      ["postgres://app:senha@db:5432/setupscape"],
+    ]);
+  });
+
+  it("em produção, sem DATABASE_URL, lança um erro claro", () => {
     vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("DEV_MAIL_IN_PRODUCTION", "1");
-    expect(getMailSender()).toBe(getMailSender());
+    expect(() => getSetupRepository()).toThrow(StorageConfigError);
+    expect(() => getSetupImageStore()).toThrow(/DATABASE_URL não definida/);
   });
 
   it("recusa DATA_DIR fora do projeto ou em public", () => {
     vi.stubEnv("DATA_DIR", "public/dados");
     expect(() => getSetupRepository()).toThrow(DataDirError);
-    expect(() => getMailSender()).toThrow(DataDirError);
-    expect(() => getUserRepository()).toThrow(DataDirError);
-    expect(() => getLoginTokenRepository()).toThrow(DataDirError);
-    expect(() => getSessionRepository()).toThrow(DataDirError);
+    expect(() => getSetupImageStore()).toThrow(DataDirError);
     vi.stubEnv("DATA_DIR", "../fora-do-projeto");
     expect(() => getSetupRepository()).toThrow(DataDirError);
-    expect(() => getMailSender()).toThrow(DataDirError);
   });
 
   it("um DATA_DIR recusado não fica guardado: corrigido, volta a funcionar", () => {
@@ -63,6 +64,5 @@ describe("fábrica de adaptadores", () => {
     expect(() => getSetupRepository()).toThrow(DataDirError);
     vi.stubEnv("DATA_DIR", ".data");
     expect(getSetupRepository()).toBe(getSetupRepository());
-    expect(getMailSender()).toBe(getMailSender());
   });
 });

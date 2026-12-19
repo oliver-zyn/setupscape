@@ -6,6 +6,10 @@ const MANIFEST_FILE = "./public/models/manifest.json";
 const OG_FONT_FILES = "./src/app/fonts/*.ttf";
 
 const nextConfig: NextConfig = {
+  // Para a imagem Docker: `.next/standalone` leva só o servidor e as dependências que ele usa.
+  output: "standalone",
+  // O driver do Postgres fica fora do bundle e vai como pacote para o standalone.
+  serverExternalPackages: ["postgres"],
   // O build só rastreia os imports; estes arquivos são lidos com node:fs.
   outputFileTracingIncludes: {
     "/": [MANIFEST_FILE],
