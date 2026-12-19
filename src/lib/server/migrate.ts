@@ -46,21 +46,21 @@ export interface MigrateResult {
 
 /**
  * Aplica, numa transação só, as migrações que faltam. Pode rodar a cada subida: as já aplicadas ficam em
- * `schema_migrations`, e a trava faz uma segunda instância esperar a primeira. Uma migração aplicada que mudou no
+ * `setupscape_migracoes` (com o nome do projeto: o banco pode ser de outros também), e a trava faz uma segunda instância esperar a primeira. Uma migração aplicada que mudou no
  * disco é erro: o banco não bate mais com o repositório.
  */
 export async function migrate(sql: Sql, migrations: readonly Migration[]): Promise<MigrateResult> {
   return sql.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(hashtextextended('setupscape:migracoes', 0))`;
     await tx`
-      create table if not exists schema_migrations (
+      create table if not exists setupscape_migracoes (
         nome        text        primary key,
         checksum    text        not null,
         aplicada_em timestamptz not null default now()
       )
     `;
     const applied = new Map<string, string>();
-    for (const row of await tx<{ nome: string; checksum: string }[]>`select nome, checksum from schema_migrations`) {
+    for (const row of await tx<{ nome: string; checksum: string }[]>`select nome, checksum from setupscape_migracoes`) {
       applied.set(row.nome, row.checksum);
     }
     const known = new Set(migrations.map((migration) => migration.name));
@@ -77,7 +77,7 @@ export async function migrate(sql: Sql, migrations: readonly Migration[]): Promi
         continue;
       }
       await tx.unsafe(migration.sql);
-      await tx`insert into schema_migrations (nome, checksum) values (${migration.name}, ${migration.checksum})`;
+      await tx`insert into setupscape_migracoes (nome, checksum) values (${migration.name}, ${migration.checksum})`;
       done.push(migration.name);
     }
     return { applied: done, unknown };

@@ -172,7 +172,7 @@ docker compose -f docker-compose.example.yml up --build
 No servidor:
 
 1. Defina `APP_URL` (a URL pública, com https), `DATABASE_URL` e `TRUST_PROXY` (`1` atrás de um proxy reverso, `0` sem proxy). A porta é a `PORT` (padrão 3000).
-2. Ao subir, o servidor aplica as migrações de `db/migrations` que faltam (a tabela `schema_migrations` guarda as aplicadas, e uma trava faz duas instâncias esperarem uma à outra). Sem `DATABASE_URL`, ou com o banco fora do ar, o servidor não sobe e diz o motivo no log.
+2. Ao subir, o servidor aplica as migrações de `db/migrations` que faltam (a tabela `setupscape_migracoes` guarda as aplicadas, e uma trava faz duas instâncias esperarem uma à outra). Sem `DATABASE_URL`, ou com o banco fora do ar, o servidor não sobe e diz o motivo no log.
 3. Setups e imagens de prévia ficam no mesmo banco: o backup dele cobre tudo.
 4. Atrás de um proxy que muda o cabeçalho Host, configure `experimental.serverActions.allowedOrigins` no `next.config.ts`, ou o Next recusa o salvar.
 
