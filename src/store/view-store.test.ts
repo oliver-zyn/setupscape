@@ -21,6 +21,9 @@ function memoryStorage(initial: Record<string, string> = {}) {
     setItem: (key: string, value: string) => {
       data.set(key, value);
     },
+    removeItem: (key: string) => {
+      data.delete(key);
+    },
   };
 }
 
@@ -373,6 +376,17 @@ describe("setup salvo neste navegador", () => {
     expect(storage.data.get(LIGHTING_STORAGE_KEY)).toBe("night");
   });
 
+  it("um envio recusado tira a marca, só dela, e a próxima visita conta como não salvo", () => {
+    const storage = memoryStorage({ [LIGHTING_STORAGE_KEY]: "night" });
+    const store = createViewStore(() => storage as unknown as Storage);
+    store.getState().markSetupSaved();
+    store.getState().unmarkSetupSaved();
+    expect(store.getState().setupSaved).toBe(false);
+    expect(storage.data.has(SETUP_SAVED_STORAGE_KEY)).toBe(false);
+    expect(storage.data.get(LIGHTING_STORAGE_KEY)).toBe("night");
+    expect(createViewStore(() => storage as unknown as Storage).getState().setupSaved).toBe(false);
+  });
+
   it("com o armazenamento bloqueado, conta como não salvo e marcar não lança", () => {
     const blocked = {
       getItem: () => {
@@ -381,11 +395,16 @@ describe("setup salvo neste navegador", () => {
       setItem: () => {
         throw new Error("QuotaExceededError");
       },
+      removeItem: () => {
+        throw new Error("SecurityError");
+      },
     };
     expect(readSetupSaved(undefined)).toBe(false);
     expect(readSetupSaved(blocked)).toBe(false);
     const store = createViewStore(() => blocked as unknown as Storage);
     expect(() => store.getState().markSetupSaved()).not.toThrow();
     expect(store.getState().setupSaved).toBe(true);
+    expect(() => store.getState().unmarkSetupSaved()).not.toThrow();
+    expect(store.getState().setupSaved).toBe(false);
   });
 });

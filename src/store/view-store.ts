@@ -23,6 +23,7 @@ const SETUP_SAVED = "sim";
 
 type ReadableStorage = Pick<Storage, "getItem">;
 type WritableStorage = Pick<Storage, "setItem">;
+type RemovableStorage = Pick<Storage, "removeItem">;
 
 /** Lê uma preferência guardada; valor estranho ou armazenamento bloqueado dá o padrão. */
 function readPreference<T extends string>(
@@ -45,6 +46,14 @@ function writePreference(storage: WritableStorage | undefined, key: string, valu
     storage?.setItem(key, value);
   } catch {
     // Sem armazenamento a troca continua valendo até recarregar.
+  }
+}
+
+function removePreference(storage: RemovableStorage | undefined, key: string): void {
+  try {
+    storage?.removeItem(key);
+  } catch {
+    // Sem armazenamento, a marca valia só nesta visita.
   }
 }
 
@@ -117,6 +126,8 @@ export interface ViewState {
   /** Este navegador já salvou um setup: a galeria de setups prontos não abre sozinha (guardado). */
   setupSaved: boolean;
   markSetupSaved: () => void;
+  /** Tira a marca de um envio que o servidor recusou. */
+  unmarkSetupSaved: () => void;
 }
 
 /** Preferências de visualização fora do JSON da cena: luz, qualidade, a dica da câmera e o "já salvou". */
@@ -145,6 +156,11 @@ export function createViewStore(storage: () => Storage | undefined = browserStor
       if (get().setupSaved) return;
       set({ setupSaved: true });
       writePreference(storage(), SETUP_SAVED_STORAGE_KEY, SETUP_SAVED);
+    },
+    unmarkSetupSaved: () => {
+      if (!get().setupSaved) return;
+      set({ setupSaved: false });
+      removePreference(storage(), SETUP_SAVED_STORAGE_KEY);
     },
   }));
 }
