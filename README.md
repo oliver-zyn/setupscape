@@ -6,7 +6,7 @@ O que esta versão faz:
 
 - Cena 3D com quarto, mesa e 5 grupos de lugares (PC, monitor, teclado e mouse, cadeira, extras), com duas câmeras fixas (frente e 3/4).
 - A cena ocupa a janela inteira, como um palco. À esquerda, o painel PEÇAS lista os grupos (com o nome curto da peça escolhida) e abre o detalhe do grupo: cores, configuração do PC (processador, placa de vídeo, memória, até 4 unidades de armazenamento e fonte), formato do teclado, orientação dos monitores, tapete e extras. O seletor de peça abre numa coluna ao lado, com busca e navegação por teclado, e a câmera recentra a mesa no espaço que sobra. Clicar num marcador da cena abre o grupo e o seletor da primeira peça dele; clicar numa peça 3D abre o seletor dela. À direita, o painel CENA tem vista, luz, qualidade, mesa e cores do quarto.
-- Os dois painéis se escondem pelo botão de menu ou pela tecla `\` (a escolha fica num cookie); escondidos, vista e luz vão para o cabeçalho. Atalhos `V` (Frente ou 3/4) e `L` (Dia ou Noite). Os três atalhos só valem com o foco no palco (a cena é focável), nos painéis ou no cabeçalho, e são ignorados em campos de texto, com modificadores e com um diálogo aberto. No celular (abaixo de 900 px), os painéis viram uma gaveta com as abas Peças e Cena.
+- Os dois painéis se escondem pelo botão de menu ou pela tecla `\`; escondidos, vista e luz vão para o cabeçalho. Atalhos `V` (Frente ou 3/4) e `L` (Dia ou Noite). Os três atalhos só valem com o foco no palco (a cena é focável), nos painéis ou no cabeçalho, e são ignorados em campos de texto, com modificadores e com um diálogo aberto. No celular (abaixo de 900 px), os painéis viram uma gaveta com as abas Peças e Cena.
 - A interface acende na cor do grupo que está sendo mexido (PC, monitor, periféricos, cadeira, extras, ambiente). Fontes Archivo e Martian Mono, servidas do próprio site.
 - Cinco mesas, com a cor da estrutura: `desk_120` (120 × 60 cm), `desk_140` (140 × 70 cm), `desk_160` (160 × 70 cm), `desk_120_drawers` (120 × 60 cm com gaveteiro) e `desk_l` (em L, 160 cm, com braço à esquerda). As peças vão para os encaixes da mesa escolhida.
 - Teclado no formato da peça: 60%, 65%, 75%, TKL, 96% e completo.
@@ -21,8 +21,7 @@ O que esta versão faz:
 - Animações na entrada e na troca das peças, nos marcadores e nos painéis. Enquanto a cena carrega, o wordmark pulsa no palco, e a cena só aparece quando o primeiro quadro está pronto. Com `prefers-reduced-motion` ou na qualidade Baixa, nada anima e as peças trocam direto.
 - Catálogo agrupado: as variações de uma mesma peça (OC, cor, tamanho) aparecem como um item só, com opções.
 - Filtros no seletor de monitores (Ultrawide, Curvo, 4K, QHD, 240 Hz ou mais, 27" ou mais) e de gabinetes (Panorâmico, Malha, Compacto, Mini torre, Torre média, Torre completa, Branco, Preto), cada um com a contagem, combinados entre si e com a busca. A busca entende características: "27 4k", "curvo 34", "165hz", "oled", "panoramico", "itx" viram filtros e continuam achando a palavra no nome; códigos de modelo ("27GN950") continuam busca por nome. Ordem por relevância ou, nos monitores, por tamanho. Filtros e ordem vão para a API (`filtros` e `ordem`, validados) e a contagem é feita no servidor.
-- Salvar e compartilhar: link público `/s/<slug>` só de leitura, com a lista das peças e o botão "Montar o meu", que abre uma cópia no editor. A página pública abre com a cena na tela toda: a lista fica num painel fechado, que o botão "Peças do setup" (com a contagem) ou a tecla `\` abrem; no celular, numa gaveta recolhida com o mesmo rótulo na alça. Os grupos vêm na ordem do que se vê (mesa, monitor, periféricos, cadeira, PC e decoração), a mesa entra com o tipo, a medida e a cor da estrutura, e as peças de dentro do PC ficam recolhidas em "Por dentro". Vista e luz ficam no cabeçalho. Sem conta, o link expira em 7 dias; com conta, fica salvo. O setup pode ter um título opcional (até 60 caracteres), mostrado no card, na página pública e na prévia do link.
-- Login por link mágico: o "Entrar" do cabeçalho abre um diálogo sobre a cena (sem JavaScript, leva a `/entrar`), e no desenvolvimento o link aparece no console. A tela de confirmação mostra o e-mail mascarado (`fulano@example.com` aparece como `fu***@ex***.com`).
+- Salvar e compartilhar: link público `/s/<slug>` só de leitura, com a lista das peças e o botão "Montar o meu", que abre uma cópia no editor. A página pública abre com a cena na tela toda: a lista fica num painel fechado, que o botão "Peças do setup" (com a contagem) ou a tecla `\` abrem; no celular, numa gaveta recolhida com o mesmo rótulo na alça. Os grupos vêm na ordem do que se vê (mesa, monitor, periféricos, cadeira, PC e decoração), a mesa entra com o tipo, a medida e a cor da estrutura, e as peças de dentro do PC ficam recolhidas em "Por dentro". Vista e luz ficam no cabeçalho. Não há conta: o link não expira e o setup salvo não muda (salvar de novo cria outro link). Cada IP cria até 10 links em 10 minutos e 50 por dia, e o site todo até 300 por hora e 1500 por dia; passou disso, o salvar diz em quanto tempo tentar de novo. O setup pode ter um título opcional (até 60 caracteres), mostrado no card, na página pública e na prévia do link.
 - Card de imagem para redes sociais (story e feed) e imagem de prévia (Open Graph) dos links, no visual escuro do site, com a cena grande enquadrada pelas peças principais (mesa, cadeira, monitores e gabinete), a marca, o título e o link ("Veja em 3D e as peças em"); a lista das peças fica no link. A prévia do link usa a cena capturada ao salvar; um setup salvo antes disso mostra o card só com o texto.
 
 Fora desta versão: preços, links de loja, afiliados, LLM dentro do site, arrastar e soltar livre, galeria pública, comentários, vídeo/GIF e verificação completa de compatibilidade. Ficam para uma próxima versão:
@@ -42,7 +41,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-O site abre em http://localhost:3000. O catálogo de peças e os modelos 3D já estão no repositório; não é preciso importar nada para começar.
+O site abre em http://localhost:3000. O catálogo de peças e os modelos 3D já estão no repositório; não é preciso importar nada para começar. Sem `DATABASE_URL`, os setups salvos ficam em arquivos na pasta `.data`: não é preciso banco para desenvolver.
 
 ### Variáveis de ambiente
 
@@ -50,15 +49,14 @@ Ficam em `.env.local`, que o git ignora. O `.env.example` explica cada uma.
 
 | Variável | Para quê |
 | --- | --- |
-| `APP_URL` | URL pública do site (só a origem conta), usada nos links compartilháveis, nos links de login e nas imagens de prévia. Sem ela, no desenvolvimento, a página do setup usa o endereço aberto no navegador e o resto usa `http://localhost:3000`. Em produção é obrigatória: sem ela, o site recusa mandar links de login e a página do setup dá erro em vez de mostrar um link com localhost. |
-| `DATA_DIR` | Pasta dos dados gravados pelos adaptadores em arquivo (setups, contas, tokens, sessões, a caixa de saída de e-mail e, em `setup-images/`, as imagens da cena para a prévia dos links). Padrão `.data`, já ignorada pelo git. Precisa ficar dentro do projeto. |
-| `DEV_MAIL_IN_PRODUCTION` | Só para testar o build localmente: com `1`, o e-mail de desenvolvimento funciona em produção. Nunca defina num servidor de verdade. |
+| `APP_URL` | URL pública do site (só a origem conta), usada nos links compartilháveis e nas imagens de prévia. Sem ela, no desenvolvimento, a página do setup usa o endereço aberto no navegador e o resto usa `http://localhost:3000`. Em produção é obrigatória: sem ela, a página do setup dá erro em vez de mostrar um link com localhost. |
+| `DATABASE_URL` | Banco PostgreSQL dos setups e das imagens de prévia (`postgres://usuario:senha@servidor:5432/banco`). Com ela, o site grava no Postgres e aplica as migrações de `db/migrations` ao subir. Em produção é obrigatória: sem ela, o servidor não sobe. |
+| `TRUST_PROXY` | Quantos proxies ficam na frente do site (`1` atrás de um proxy reverso). Com ela, o limite de links lê o IP de quem salva no `X-Forwarded-For`; sem ela, o cabeçalho é ignorado e o limite vale para todos juntos. |
+| `PORT` | Porta do servidor na imagem Docker (padrão 3000). |
+| `DATA_DIR` | Só sem `DATABASE_URL` (desenvolvimento e testes): pasta dos setups e, em `setup-images/`, das imagens de prévia. Padrão `.data`, já ignorada pelo git. Precisa ficar dentro do projeto. |
+| `FILE_STORE_IN_PRODUCTION` | Só para testar o build localmente sem banco (o `test:e2e:prod` usa): com `1`, o build de produção grava em arquivo. Nunca defina num servidor de verdade. |
 
 Os testes de ponta a ponta leem também `E2E_PORT` (a porta do servidor dos testes, padrão 3210), passada na linha de comando, e não no `.env.local` (veja "Testes de ponta a ponta").
-
-### Entrar no desenvolvimento
-
-Não há envio de e-mail nesta versão. Ao pedir o link em `/entrar`, ele aparece no console do `npm run dev` e numa linha nova de `.data/mail-outbox.jsonl`. Abra o link e clique em "Entrar".
 
 ## Scripts
 
@@ -70,12 +68,13 @@ Não há envio de e-mail nesta versão. Ao pedir o link em `/entrar`, ele aparec
 | `npm run lint` | ESLint em todo o projeto, sem tolerar avisos |
 | `npm run typecheck` | Gera os tipos de rota do Next.js e roda `tsc --noEmit` |
 | `npm test` | Testes de unidade com Vitest |
+| `npm run test:db` | Os testes do PostgreSQL (os mesmos testes de contrato dos setups e das imagens, mais as migrações), num Postgres descartável que sobe no Docker; com `TEST_DATABASE_URL`, usa esse banco |
 | `npm run test:e2e` | Testes de ponta a ponta com Playwright, contra o `next dev` (veja "Testes de ponta a ponta") |
 | `npm run test:e2e:prod` | Os mesmos testes contra o build de produção: faz o `next build` e sobe o `next start` |
 | `npm run seed:vitrines` | Grava no `DATA_DIR` as vitrines que o e2e abre (`/s/Vitrine001` e `/s/Vitrine002`), se faltarem |
 | `npm run fetch:opendb` | Baixa a buildcores-open-db, no commit fixado, para `.data/opendb/` |
 | `npm run seed:catalog` | Gera `data/catalog/` a partir da base baixada |
-| `npm run limpar:expirados` | Apaga setups sem dono expirados (com a imagem de prévia), imagens de prévia órfãs, tokens de login e sessões vencidos (para agendar no servidor) |
+| `npm run db:migrate` | Aplica as migrações de `db/migrations` no banco da `DATABASE_URL` (o servidor também aplica ao subir) |
 
 ## Como cadastrar peças
 
@@ -164,17 +163,18 @@ Para criar uma versão 4:
 
 ## Como publicar
 
-1. Defina no servidor `APP_URL` (a URL pública, com https) e `DATA_DIR` (uma pasta persistente dentro do projeto). A `APP_URL` precisa existir também na hora do `npm run build`, porque a base das imagens de prévia é lida quando o site é montado.
-2. `npm ci && npm run build && npm start`. O build e o `limpar:expirados` usam dependências de desenvolvimento (`typescript`, `tsx`): não defina `NODE_ENV=production` antes do `npm ci`, ou use `npm ci --include=dev`. O build inclui o manifesto dos modelos e o catálogo (`outputFileTracingIncludes` em `next.config.ts`).
-3. Agende `npm run limpar:expirados` uma vez por dia, por exemplo com cron: `0 4 * * * cd /caminho/do/setupscape && npm run limpar:expirados`.
-4. Atrás de um proxy que muda o cabeçalho Host, configure `experimental.serverActions.allowedOrigins` no `next.config.ts`, ou o Next recusa os formulários (salvar, entrar, sair).
-5. Pedir o link de login, entrar (o botão da confirmação do link) e "Guardar na minha conta" têm uma checagem a mais, em `src/lib/auth/request-origin.ts`. O `Origin` do pedido precisa ser igual ao host encaminhado (`x-forwarded-host`, ou `host` sem ele) ou à origem do `APP_URL`, e um pedido sem `Origin` é recusado, mesmo com um `Referer` do site. Por isso, um segundo domínio que só está no `allowedOrigins` passa pelo Next, mas essas ações o recusam: sirva o site pelo domínio do `APP_URL` ou faça o proxy encaminhar o host público em `x-forwarded-host`.
-6. Com `NODE_ENV=production` e o `APP_URL` em https, os cookies de sessão, do pedido de login e de edição dos setups salvos sem conta ganham o prefixo `__Host-` (`__Host-setupscape_sessao`, `__Host-setupscape_pedido_login` e `__Host-setupscape_edicao_<slug>`). O navegador só aceita esses cookies com `Secure`, `Path=/` e sem `Domain`, gravados por uma página https, então um subdomínio ou uma página http não consegue plantar nem trocar a sessão ou o segredo de edição. Isso exige servir o site por https no host exato do `APP_URL` (o cookie não vale em subdomínios). Com o `APP_URL` em http (o build testado localmente) e no desenvolvimento, os nomes ficam sem o prefixo. O nome muda na primeira vez que esta versão sobe em produção com https (ou quando o `APP_URL` passa de http para https): todas as sessões abertas caem uma vez e cada pessoa entra de novo, e os setups salvos sem conta antes disso continuam abrindo até expirar, mas aquele navegador não consegue mais guardá-los na conta.
+O site roda na imagem do `Dockerfile` (o build standalone do Next, sem root), com os setups num PostgreSQL. Para conferir na máquina, o `docker-compose.example.yml` sobe o site e um Postgres:
 
-Limites desta versão, que dependem de credenciais que ainda não existem:
+```bash
+docker compose -f docker-compose.example.yml up --build
+```
 
-- **Dados em arquivo.** Os adaptadores gravam JSON em `DATA_DIR` e servem a uma instância só. Para mais de uma instância ou para serverless, falta o adaptador de Postgres. As interfaces `SetupRepository`, `CatalogRepository`, `UserRepository`, `LoginTokenRepository` e `SessionRepository` já estão prontas para ele; a troca é feita nas fábricas de `src/lib/server/repositories.ts`.
-- **E-mail.** Não há envio real: o `MailSender` de desenvolvimento se recusa a rodar em produção. O adaptador de e-mail de verdade entra no mesmo lugar.
+No servidor:
+
+1. Defina `APP_URL` (a URL pública, com https), `DATABASE_URL` e, atrás de um proxy reverso, `TRUST_PROXY=1`. A porta é a `PORT` (padrão 3000).
+2. Ao subir, o servidor aplica as migrações de `db/migrations` que faltam (a tabela `schema_migrations` guarda as aplicadas, e uma trava faz duas instâncias esperarem uma à outra). Sem `DATABASE_URL`, ou com o banco fora do ar, o servidor não sobe e diz o motivo no log.
+3. Setups e imagens de prévia ficam no mesmo banco: o backup dele cobre tudo.
+4. Atrás de um proxy que muda o cabeçalho Host, configure `experimental.serverActions.allowedOrigins` no `next.config.ts`, ou o Next recusa o salvar.
 
 ## Desempenho
 
@@ -245,12 +245,11 @@ Na Alta à noite, as estrelas pedem um quadro a cada 1/12 s, então a cena parad
 
 - o schema da cena e a migração da versão 1 (com as montagens guardadas em `src/lib/scene/fixtures/`);
 - a montagem da cena a partir das peças e dos modelos, nas cinco mesas;
-- a expiração dos links;
+- os setups e as imagens de prévia em arquivo e no Postgres (os mesmos testes de contrato para os dois; os do Postgres no `npm run test:db`), as migrações e o limite de links por IP;
 - a importação do catálogo, o formato dos teclados, o tipo das cadeiras, a classe dos monitores, o tipo dos gabinetes, o nome legível, os filtros e a busca por características e os grupos do catálogo;
-- o login;
 - salvar e compartilhar;
 - o painel e a lista de peças;
-- a interface: painéis e atalhos, abas da gaveta, linhas e seletor de peças, menu do card, diálogo de login e e-mail mascarado para leitor de tela;
+- a interface: painéis e atalhos, abas da gaveta, linhas e seletor de peças e menu do card;
 - o card de imagem;
 - a luz da cena, os níveis de qualidade e o tema do site.
 
@@ -265,46 +264,46 @@ npx playwright install chromium   # uma vez, baixa o navegador
 npm run seed:vitrines             # grava /s/Vitrine001 e /s/Vitrine002 no DATA_DIR, se faltarem
 npm run test:e2e:prod             # a suíte inteira, contra o build de produção (a mais rápida)
 npm run test:e2e                  # a suíte inteira, contra o next dev
-npx playwright test e2e/login.spec.ts -g "no link do setup"   # um teste, contra o next dev
+npx playwright test e2e/compartilhar.spec.ts -g "Antiga0001"   # um teste, contra o next dev
 npx playwright test --project=desktop   # um projeto só
 ```
 
 - Há duas formas de subir o servidor, com os mesmos testes:
-  - `npm run test:e2e:prod` (`playwright.prod.config.ts`): roda o `next build` (uns 15 s, gravado em `.next` como o do `npm run build`) e sobe o `next start`, com `APP_URL` na porta dos testes e `DEV_MAIL_IN_PRODUCTION=1` para o login. É a mais rápida para a suíte inteira, porque o React e o Next de produção gastam menos CPU que os de desenvolvimento, e ainda confere o build. Use para fechar o trabalho.
+  - `npm run test:e2e:prod` (`playwright.prod.config.ts`): roda o `next build` (uns 15 s, gravado em `.next` como o do `npm run build`) e sobe o `next start`, com `APP_URL` na porta dos testes e `FILE_STORE_IN_PRODUCTION=1` (os setups em arquivo, sem banco). É a mais rápida para a suíte inteira, porque o React e o Next de produção gastam menos CPU que os de desenvolvimento, e ainda confere o build. Use para fechar o trabalho.
   - `npm run test:e2e`: o `next dev`, que compila cada rota na primeira visita. Use para rodar um spec ou um teste enquanto mexe no código: não tem build, e um `npm run dev` já de pé na porta é aproveitado.
 - A porta padrão é a 3210. Para outra: `E2E_PORT=3230 npm run test:e2e:prod`. Se a porta já tiver um servidor, ele é reaproveitado como está (e não é encerrado no fim); senão, o Playwright sobe um. Cuidado: um `next start` reaproveitado serve o build antigo, e um `next dev` reaproveitado faz o `test:e2e:prod` rodar contra o modo de desenvolvimento.
 - Os testes rodam num worker para cada quatro núcleos lógicos (`workers: "25%"`). O WebGL é desenhado na CPU (SwiftShader), então a CPU é o limite: numa máquina de 8 núcleos (16 lógicos), 4 navegadores ao mesmo tempo é o ponto bom, e 6 já fica mais lento. Se outra suíte estiver rodando na mesma máquina, use `--workers=2`.
 - Antes dos testes, o `e2e/global-setup.ts` roda o `seed:vitrines` (as cenas ficam em `e2e/vitrines.json`) e confere que o servidor abre as duas vitrines. Se não abrir, o servidor usa outro `DATA_DIR`: rode `npm run seed:vitrines` e reinicie o servidor.
 - A checagem visual da cena (`e2e/regressao-visual.spec.ts`) compara o canvas da Vitrine002 com uma imagem de referência gerada no Windows, então só roda no `win32`. Depois de uma mudança visual intencional, ou numa plataforma nova: `npx playwright test e2e/regressao-visual.spec.ts --update-snapshots`.
 - Em caso de falha, o trace e o print ficam em `test-results/` (abra o trace com `npx playwright show-trace <arquivo>`); com `CI`, o relatório HTML vai para `playwright-report/`. O trace traz as ações, o console, a rede e a tira de prints, mas não os snapshots do DOM, que custavam ~6% da suíte e não mostram o canvas da cena; o `error-context.md` da falha traz a árvore acessível da página.
-- Ao contrário dos testes de unidade, o e2e grava na `.data` do `DATA_DIR`: setups sem conta (expiram em 7 dias, como qualquer outro), contas e sessões de teste com e-mails `e2e-…@example.test` e as linhas desses logins na `mail-outbox.jsonl`. Nenhum e-mail é enviado.
+- Ao contrário dos testes de unidade, o e2e grava os setups que salva na `.data` do `DATA_DIR`.
+- Os dois servidores sobem com `TRUST_PROXY=1`, e cada teste manda um IP próprio no `X-Forwarded-For` (`e2e/fixtures.ts`): a suíte salva dezenas de vezes e passaria do limite de links de um IP. Um servidor reaproveitado sem `TRUST_PROXY=1` junta todos os testes num IP só.
 
 ## Estrutura de pastas
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `src/app` | Rotas do Next.js (App Router): editor (`/`), link público (`/s/[slug]`, com a imagem de prévia), login (`/entrar` e `/entrar/confirmar`) e API do catálogo |
+| `src/app` | Rotas do Next.js (App Router): editor (`/`), link público (`/s/[slug]`, com a imagem de prévia) e API do catálogo |
 | `src/components/scene` | Cena 3D (React Three Fiber): quarto, mesa, peças e animações, marcadores, câmera, luzes e efeitos, e os botões de vista, Dia/Noite e qualidade da página pública |
 | `src/components/panel` | Painéis do editor: lista de peças por grupo, seletor de peça em coluna, monitores, tapete, configuração do PC e o painel da cena (vista, luz, qualidade, mesa e quarto) |
 | `src/components/shell` | Casca do editor: palco, painéis recolhíveis, gaveta do celular e controles do cabeçalho |
 | `src/components/setup-page` | Casca da página pública `/s/[slug]` |
 | `src/components/share` | Salvar, página pública, botões de copiar e o card de imagem |
 | `src/components/parts` | Lista das peças escolhidas |
-| `src/components/auth` | Conta no cabeçalho, diálogo de login, formulários de entrar e sair, e-mail mascarado |
 | `src/components/ui` | Cabeçalho, wordmark, botões, pílulas segmentadas, rodapé com a atribuição, botão do tema e utilidades de interface |
 | `src/lib/scene` | Schema Zod da cena e migração v1→v2→v3, mesas e encaixes, montagem da cena a partir das peças, luz e níveis de qualidade |
 | `src/lib/presets` | Modelos de um clique: `PresetSchema`, leitura dos arquivos e peça equivalente |
 | `src/lib/scene/fixtures` | Montagens de 165 cenas da versão 1, guardadas antes do schema 2 para o teste de compatibilidade |
 | `src/lib/catalog` | Tipos, importação, formato do teclado, tipo da cadeira, classe do monitor, tipo do gabinete, auditoria e `CatalogRepository`; em `display/`, nome curto, nome legível sem código de fabricante e grupos do catálogo |
-| `src/lib/setups` | `SetupRepository`, slugs, título, expiração, origem pública dos links e cookie de edição |
-| `src/lib/auth` | Login por link mágico, sessões, e-mail mascarado e `MailSender` |
+| `src/lib/setups` | `SetupRepository` e as imagens de prévia (em arquivo e no Postgres), slugs, título, limite de links e origem pública dos links |
 | `src/lib/models` | Leitura do manifesto e parâmetros 3D |
 | `src/lib/panel`, `src/lib/parts`, `src/lib/share-card` | Regras puras do painel, da lista de peças e do card |
 | `src/lib/theme` | Tema claro e escuro do site |
 | `src/lib/ui` | Regras da interface: painéis e atalhos, insets do palco, tempos de movimento, medidas |
-| `src/lib/server` | Fábricas dos adaptadores e limpeza dos expirados |
+| `src/lib/server` | Fábricas dos adaptadores, conexão e migrações do Postgres e o que o servidor confere ao subir |
 | `src/store` | Estado no navegador (Zustand): a cena e as preferências de luz e qualidade |
-| `scripts` | Scripts de linha de comando (importação do catálogo, auditoria do catálogo, varreduras de teclados, cadeiras, monitores e gabinetes, limpeza, vitrines do e2e) |
+| `scripts` | Scripts de linha de comando (importação do catálogo, auditoria do catálogo, varreduras de teclados, cadeiras, monitores e gabinetes, migrações do banco, vitrines do e2e) |
+| `db/migrations` | Migrações SQL do PostgreSQL, aplicadas em ordem pelo número |
 | `e2e` | Testes de ponta a ponta (Playwright) e as vitrines que eles abrem |
 | `data/presets` | Seis modelos de um clique em JSON, um arquivo por modelo |
 | `data/catalog` | Catálogo de peças em JSON e, em `licenca/`, a cópia da licença da base |
@@ -323,9 +322,10 @@ As bibliotecas do site, da cena e dos testes de ponta a ponta, com a licença de
 | `@react-three/postprocessing` | Efeitos (bloom, oclusão ambiente) | MIT |
 | `postprocessing` | Base dos efeitos, exigida pelo pacote acima | Zlib |
 | `n8ao` | Oclusão ambiente, dependência do pacote acima | ISC |
+| `postgres` | Driver do PostgreSQL | Unlicense |
 | `@playwright/test` | Testes de ponta a ponta | Apache-2.0 |
 
-Zlib e ISC são licenças permissivas, como a MIT: permitem uso comercial e só pedem que o aviso de licença não seja removido do código.
+Zlib e ISC são licenças permissivas, como a MIT: permitem uso comercial e só pedem que o aviso de licença não seja removido do código. A Unlicense põe o código em domínio público.
 
 As fontes Archivo e Martian Mono (licença SIL Open Font License 1.1) ficam em `src/app/fonts/`, com a licença de cada uma ao lado do arquivo. Os `.woff2` vieram dos pacotes `@fontsource-variable/archivo` e `@fontsource-variable/martian-mono` 5.3.0, sem dependência instalada; o site as carrega com `next/font/local`, sem CDN. A imagem de prévia dos links (`next/og`) não lê fontes variáveis: usa quatro instâncias estáticas `.ttf` da mesma Archivo, na mesma pasta, geradas pelo `tools/fonts/archivo-instancias.py` (origem e somas em `src/app/fonts/ORIGEM.md`).
 

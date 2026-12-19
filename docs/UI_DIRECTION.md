@@ -40,15 +40,14 @@ O que faz os dois serem o mesmo cômodo:
 | `--color-press` | `rgb(255 255 255 / 0.09)` | `rgb(28 30 64 / 0.1)` | fundo pressionado |
 | `--color-scrim` | `rgb(8 8 14 / 0.62)` | `rgb(22 24 48 / 0.42)` | atrás do diálogo (cena escurecida) |
 | `--color-vignette` | `rgb(8 8 14 / 0.6)` | `rgb(22 24 48 / 0.32)` | bordas do palco (pela `--stage-vignette`) |
-| `--color-stage-fade` | `rgb(20 21 31 / 0.88)` | `rgb(226 226 236 / 0.88)` | faixa sob o texto direto sobre o palco (rodapé, título e aviso do /s) |
+| `--color-stage-fade` | `rgb(20 21 31 / 0.88)` | `rgb(226 226 236 / 0.88)` | faixa sob o texto direto sobre o palco (rodapé e título do /s, aviso da cópia no editor) |
 | `--color-error` | `#ff9a8f` | `#ad241c` | erro (texto, 4,5:1) |
-| `--color-success` | `#7fd69b` | `#1e6a34` | confirmação |
 | `--color-warning` | `#e0a64a` | `#8a5a00` | faixa e ícone de aviso |
 | `--color-warning-bg` | `#2a2418` | `#f7efdc` | fundo de aviso |
 
 - Os módulos usam o vidro por `--color-glass` e `--color-glass-strong`. Os `-tint` são internos: sem `backdrop-filter`, com transparência reduzida ou na qualidade Baixa, o vidro vira a superfície lisa (`--color-raised`) trocando só esses dois.
 - O texto secundário só vai sobre superfície lisa (vidro, superfície elevada, fundo), hover e a tinta da seleção. Sobre o pressionado e sobre o botão secundário (tinta forte), só `--color-text`.
-- **Fundo do palco**: a `--stage-vignette` (gradiente radial, transparente até 40% e `--color-vignette` nos cantos) escurece as bordas, como um holofote na mesa. No palco com a interface por cima (editor e /s), a vinheta cobre a janela inteira, sob o vidro também, para nunca deixar divisa; o holofote fica no espaço livre (centro e elipse em frações dele, `--stage-vignette-center-*` e `--stage-vignette-radius-*`) e, fora da elipse, a cor cheia vai até a borda da janela. Fica por cima do canvas e por baixo dos marcadores e dos controles da cena e acompanha os painéis no passo deles. A mesma vinheta fica atrás do carregamento e do /entrar. Só CSS: fica fora da captura do card. No alto contraste do sistema, some.
+- **Fundo do palco**: a `--stage-vignette` (gradiente radial, transparente até 40% e `--color-vignette` nos cantos) escurece as bordas, como um holofote na mesa. No palco com a interface por cima (editor e /s), a vinheta cobre a janela inteira, sob o vidro também, para nunca deixar divisa; o holofote fica no espaço livre (centro e elipse em frações dele, `--stage-vignette-center-*` e `--stage-vignette-radius-*`) e, fora da elipse, a cor cheia vai até a borda da janela. Fica por cima do canvas e por baixo dos marcadores e dos controles da cena e acompanha os painéis no passo deles. A mesma vinheta fica atrás do carregamento. Só CSS: fica fora da captura do card. No alto contraste do sistema, some.
 - Texto direto sobre o palco (rodapé da atribuição, título e aviso do /s) só sobre vidro ou sobre uma faixa de `--color-stage-fade`, por exemplo um gradiente dele para o transparente, com o texto na parte opaca. Ela passa 4,5:1 sobre o branco, o preto, a parede padrão e o chão do quarto.
 
 ### Miniaturas e amostras
@@ -90,7 +89,7 @@ As miniaturas dos cartões de escolha (gabinete, mesa, monitor, teclado, cadeira
 #### Quem acende e quando apaga
 
 - A casca do editor (o elemento que envolve cabeçalho, menus, cartão do grupo, folha e doca) põe a zona ativa em `data-accent`: a do grupo aberto (`zoneOfEditorGroup`, em `src/lib/editor/groups.ts`). A mesa e o quarto acendem o `ambiente`; a decoração, os `extras`; o resto, a zona de mesmo nome. A lista de zonas mora em `src/store/accent-zone.ts`, e é a mesma que o teste dos tokens confere.
-- O grupo abre pela doca, pelo "Próximo" do cartão, por um marcador ou por uma peça da cena. Sem grupo aberto (o ✕, de novo o grupo na doca, arrastar a folha para baixo), `neutro`. A zona nunca muda sozinha, por tempo; o cabeçalho (setups prontos, ajustes, tema, conta, salvar) não muda a zona.
+- O grupo abre pela doca, pelo "Próximo" do cartão, por um marcador ou por uma peça da cena. Sem grupo aberto (o ✕, de novo o grupo na doca, arrastar a folha para baixo), `neutro`. A zona nunca muda sozinha, por tempo; o cabeçalho (setups prontos, ajustes, tema, salvar) não muda a zona.
 - A troca anima o `--accent` na casca em `--dur-accent` com `--ease-standard`, e tudo o que usa o acento (botão principal, LED do wordmark, tintas, foco) vai junto. Com menos movimento, `--dur-accent` é zero; na qualidade Baixa, a casca ganha `data-movimento="direto"` e os tokens de movimento vão a zero no `<html>` (veja "Movimento"): a troca também é direta.
 - Cada botão da doca mora na zona do próprio grupo (`data-accent` no botão): a tinta do aberto, o filete sob ele e o anel de foco são da cor dele, seja qual for a zona da casca.
 
@@ -205,7 +204,6 @@ Com `prefers-reduced-motion: reduce` e na qualidade Baixa, todas as durações v
 | `--drawer-peek` | 88 px (gaveta recolhida: alça e abas) |
 | `--drawer-open` | 55dvh (gaveta aberta) |
 | `--handle-width`, `--handle-height` | 36 px × 4 px (alça da gaveta) |
-| `--dialog-width` | 400 px (largura máxima do diálogo) |
 | `--popover-width` | 320 px (largura do popover e do menu presos a um botão; no celular, a janela menos `--space-s` de cada lado) |
 | `--wordmark-size` | 19 px (`--wordmark-size-mobile`, 16 px, no celular) |
 | `--wordmark-size-stage` | 28 px (wordmark do carregamento) |
@@ -232,7 +230,7 @@ Variáveis CSS não funcionam em media queries, então os valores ficam aqui e e
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────┐
-│ setupscape   ⊞ Setups prontos  👁 Visualizar │ ⚙  ◐  Entrar  [Salvar e compartilhar] │ cabeçalho de vidro
+│ setupscape   ⊞ Setups prontos  👁 Visualizar │ ⚙  ◐  [Salvar e compartilhar] │ cabeçalho de vidro
 ├───────────────────────────────────────────────────────────────────────────┤
 │ ┌──────────────┐                                                          │
 │ │ PC         ✕ │                                                          │
@@ -250,7 +248,7 @@ Variáveis CSS não funcionam em media queries, então os valores ficam aqui e e
 ```
 
 - O palco ocupa a janela inteira (o canvas nunca muda de tamanho). Com o cartão aberto, a câmera ganha um deslocamento de visão para o setup ficar centrado no espaço à direita dele, acima da doca; ao fechar, volta ao centro em `--dur-panel`.
-- **Cabeçalho**: 52 px, de vidro. O wordmark; "Setups prontos" (abre a galeria); "Visualizar" (o modo de visualização, atalho `\`); "Ajustes" (⚙, um menu com a qualidade da cena, Auto por padrão); tema; Entrar ou a conta; e o botão principal "Salvar e compartilhar", que abre um popover com o título opcional e a confirmação.
+- **Cabeçalho**: 52 px, de vidro. O wordmark; "Setups prontos" (abre a galeria); "Visualizar" (o modo de visualização, atalho `\`); "Ajustes" (⚙, um menu com a qualidade da cena, Auto por padrão); tema; e o botão principal "Salvar e compartilhar", que abre um popover com o título opcional e a confirmação.
 - **Cartão do grupo**: vidro forte, `--card-width`, no canto de cima à esquerda, fecha no ✕. Cabeçalho fixo (nome com o filete do acento, as abas do PC) e o corpo rolando por dentro: uma peça por bloco, com "Remover" no cabeçalho dela; cartões com miniatura (até 4 opções, pílulas; acima disso, cartões); amostras de cor com o nome da escolhida e "+"; detalhes finos em "Mais opções", fechado. No fim, "Próximo: <grupo>" (no último, nada).
 - **Doca**: os grupos na ordem de montagem (Mesa, PC, Monitor, Periféricos, Cadeira, Quarto, Decoração), numa pílula de vidro no centro da base. Um clique abre o cartão do grupo; outro clique, ou o ✕, fecha.
 - **Barra da câmera**: logo abaixo da doca. Frente, 3/4 e Por dentro (o interior do PC, só com PC); Dia e Noite, gravados no setup. `V` e `L` alternam.
@@ -276,19 +274,15 @@ Variáveis CSS não funcionam em media queries, então os valores ficam aqui e e
 ```
 
 - A folha não é modal: a cena fica à mostra e responde acima dela. Abre até a metade (`--sheet-height`), logo acima da doca; arrastar para baixo, o ✕ ou de novo o grupo na doca a fecham. O 3D nunca desliga.
-- No cabeçalho, só os ícones, e "Salvar" curto; a conta (Entrar ou Sair) mora no menu de Ajustes.
+- No cabeçalho, só os ícones, e "Salvar" curto.
 - Áreas de toque de no mínimo `--hit-min`.
 
 ### Página do setup (`/s/[slug]`)
 
-Palco inteiro: o link abre com a cena na tela toda. Título grande no canto superior esquerdo, em `--text-display` e largura expandida ("Setup compartilhado" quando não há título); à direita, ações compactas: "Montar o meu" (principal), "Copiar link" e o menu "Baixar card" (story e feed). O aviso de expiração é uma linha discreta no topo do palco, sem cartão. Título e aviso ficam sobre uma faixa de `--color-stage-fade`.
+Palco inteiro: o link abre com a cena na tela toda. Título grande no canto superior esquerdo, em `--text-display` e largura expandida ("Setup compartilhado" quando não há título); à direita, ações compactas: "Montar o meu" (principal), "Copiar link" e o menu "Baixar card" (story e feed). O título fica sobre uma faixa de `--color-stage-fade`.
 
 - **Peças do setup**: painel esquerdo, fechado a cada visita. Abre pelo botão fantasma "Peças do setup" com a contagem em mono (`--text-meta`, apagada), logo depois do wordmark no cabeçalho, ou pelo `\`; aberto, o botão fica aceso. No celular, o botão sai do cabeçalho e o mesmo rótulo com a contagem vai na alça da gaveta, recolhida, com o "Copiar lista" na mesma linha. Sem peças, não há botão, painel nem gaveta.
 - **Lista**: grupos na ordem do que se vê (Mesa, Monitor, Periféricos, Cadeira, PC, Decoração), cada um na zona de cor do grupo do editor. Linha com o nome em largura condensada, a medida em mono e a dica (nome, detalhes e cor) no hover e no foco. A mesa entra com o tipo, a medida e a cor da estrutura; o tampo é sempre de madeira. No PC, gabinete e placa de vídeo à mostra; as peças de dentro em "Por dentro (N)", um botão fantasma com seta que começa fechado e abre no próprio painel, com as linhas recuadas por um filete.
-
-### Login
-
-Diálogo sobre a cena escurecida (`--color-scrim`), em `--color-raised`, raio `--radius-dialog`, largura até `--dialog-width` (400 px), alinhado à esquerda. Título curto, uma frase, campo e botão principal. A rota `/entrar` mostra o mesmo diálogo sobre o fundo da janela com a vinheta, nunca um cartão centrado de borda fina.
 
 ## Componentes
 
@@ -314,7 +308,7 @@ O texto secundário (`--color-text-muted`) só vai sobre superfície lisa (vidro
 
 ## Texto
 
-- Frases curtas, em "você", verbos no imperativo nos botões: "Salvar e compartilhar", "Copiar link", "Montar o meu", "Entrar", "Trocar peça", "Remover".
+- Frases curtas, em "você", verbos no imperativo nos botões: "Salvar e compartilhar", "Copiar link", "Montar o meu", "Trocar peça", "Remover".
 - A mesma ação tem o mesmo nome do começo ao fim: o botão "Copiar link" vira "Link copiado".
 - Erro diz o que houve e o que fazer, sem pedir desculpa.
 - Vazio convida a agir: "Nenhuma peça ainda. Escolha um grupo para começar."
