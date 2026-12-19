@@ -8,6 +8,9 @@ describe("storageConfig", () => {
     expect(storageConfig({ DATABASE_URL: URL })).toEqual({ kind: "postgres", url: URL });
     expect(storageConfig({ DATABASE_URL: ` ${URL} `, NODE_ENV: "production" })).toEqual({ kind: "postgres", url: URL });
     expect(storageConfig({ DATABASE_URL: "postgresql://db/setupscape" }).kind).toBe("postgres");
+    expect(storageConfig({ DATABASE_URL: "postgres://app:segredo@/setupscape?host=/var/run/postgresql" }).kind).toBe(
+      "postgres",
+    );
   });
 
   it("sem DATABASE_URL, no desenvolvimento e nos testes: arquivo", () => {
@@ -33,6 +36,8 @@ describe("storageConfig", () => {
   it.each([
     "mysql://app:segredo@db/setupscape",
     "postgres://",
+    "postgres://app:segredo@/setupscape",
+    "postgres://app:segredo@/setupscape?host=",
     "db:5432/setupscape",
     "https://app:segredo@db/setupscape",
   ])("DATABASE_URL inválida (%s): erro que não repete o valor", (value) => {

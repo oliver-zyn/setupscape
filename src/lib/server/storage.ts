@@ -29,11 +29,13 @@ export function storageConfig(env: Env): StorageConfig {
   return { kind: "file" };
 }
 
+/** `postgres://usuario:senha@servidor/banco`; num soquete Unix, o servidor vem no `?host=` (como o driver lê). */
+const POSTGRES_URL = /^postgres(?:ql)?:\/\/([^/?#]*)[^?#]*(?:\?([^#]*))?/;
+
 function isPostgresUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return (url.protocol === "postgres:" || url.protocol === "postgresql:") && url.hostname !== "";
-  } catch {
-    return false;
-  }
+  const match = POSTGRES_URL.exec(value);
+  if (!match) return false;
+  const authority = match[1] ?? "";
+  if (authority.slice(authority.lastIndexOf("@") + 1) !== "") return true;
+  return Boolean(new URLSearchParams(match[2] ?? "").get("host"));
 }
