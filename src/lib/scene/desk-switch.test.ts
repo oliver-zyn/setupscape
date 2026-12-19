@@ -151,11 +151,7 @@ describe("salvar com a desk_l e reabrir", () => {
   async function saveAndReopen(scene: Scene) {
     const parsed = validateSceneForStorage(JSON.parse(JSON.stringify(scene)) as unknown);
     if (!parsed.ok) throw new Error(parsed.error);
-    const { setup } = await createFileSetupRepository({ dir }).create({
-      cena: parsed.scene,
-      dono_id: null,
-      titulo: null,
-    });
+    const setup = await createFileSetupRepository({ dir }).create({ cena: parsed.scene, titulo: null });
     // Outro repositório: relê o arquivo, como outro pedido ao servidor.
     return { slug: setup.slug, setups: createFileSetupRepository({ dir }) };
   }

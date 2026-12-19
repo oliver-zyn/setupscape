@@ -1,4 +1,4 @@
-// Adaptador em arquivo: vale para um único processo (next dev ou next start).
+// Adaptador em arquivo, para o desenvolvimento e o e2e: vale para um único processo (next dev ou next start).
 import "server-only";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -9,39 +9,27 @@ import {
   renameWithRetry,
   writeFileAtomic,
 } from "../server/file-store";
-import { generateEditSecret, hashEditSecret } from "./edit-secret";
-import { claimSetup, computeExpiration, isExpired } from "./expiration";
-import { normalizeListOptions, type SetupRepository } from "./repository";
+import { SLUG_ATTEMPTS, SetupStoreError, type SetupRepository } from "./repository";
 import {
-  ownerIdOrThrow,
   parseStoredSetup,
   sceneForStorageOrThrow,
   titleForStorageOrThrow,
-  toPublicSetup,
-  type SetupMutationResult,
-  type SetupRecord,
+  type SavedSetup,
 } from "./setup";
-import { SCENE_VERSION } from "../scene/schema";
-import { generateSlug, isValidSlug } from "./slug";
+import { generateSlug as randomSlug, isValidSlug } from "./slug";
 
 export const SETUPS_FILE = "setups.json";
-
-const SLUG_ATTEMPTS = 5;
-const notFound = (): SetupMutationResult => ({ ok: false, reason: "not_found" });
-
-export class SetupStoreError extends Error {
-  override name = "SetupStoreError";
-}
 
 export interface FileSetupRepositoryOptions {
   /** Pasta já validada (veja resolveDataDir). O arquivo é `<dir>/setups.json`. */
   dir: string;
   now?: () => Date;
   logger?: Pick<Console, "warn">;
+  generateSlug?: () => string;
 }
 
 interface StoreState {
-  setups: SetupRecord[];
+  setups: SavedSetup[];
   /** Registros que não passam na validação: ignorados, mas regravados como estão. */
   ignored: unknown[];
 }
@@ -54,12 +42,13 @@ const UTF8_BOM = "\uFEFF";
 /**
  * Setups num JSON (`{ "setups": [...] }`), relido a cada operação e gravado inteiro de uma vez. Arquivo
  * corrompido não derruba o site: JSON ilegível vira `setups.corrompido-<data>.json` e a lista recomeça vazia;
- * registro inválido ou de uma versão de cena anterior fica de fora das consultas, mas é regravado como está.
+ * registro inválido ou de outra versão de cena fica de fora das consultas, mas é regravado como está.
  */
 export function createFileSetupRepository(options: FileSetupRepositoryOptions): SetupRepository {
   const file = path.join(options.dir, SETUPS_FILE);
   const now = options.now ?? (() => new Date());
   const logger = options.logger ?? console;
+  const generateSlug = options.generateSlug ?? randomSlug;
   let warnedIgnored = 0;
 
   const run = <T>(task: (state: StoreState) => Promise<T>) =>
@@ -79,13 +68,11 @@ export function createFileSetupRepository(options: FileSetupRepositoryOptions): 
     let firstError = "";
     for (const raw of parsed.data.setups) {
       const result = parseStoredSetup(raw);
-      const duplicate =
-        result.ok && (seen.has(`slug:${result.setup.slug}`) || seen.has(`id:${result.setup.id}`));
-      if (result.ok && !duplicate) {
-        seen.add(`slug:${result.setup.slug}`).add(`id:${result.setup.id}`);
+      if (result.ok && !seen.has(result.setup.slug)) {
+        seen.add(result.setup.slug);
         state.setups.push(result.setup);
       } else {
-        firstError ||= result.ok ? "slug ou id repetido" : result.error;
+        firstError ||= result.ok ? "slug repetido" : result.error;
         state.ignored.push(raw);
       }
     }
@@ -135,114 +122,23 @@ export function createFileSetupRepository(options: FileSetupRepositoryOptions): 
     throw new SetupStoreError("não deu para sortear um slug livre");
   }
 
-  function findIndex(state: StoreState, slug: string): number {
-    return state.setups.findIndex((setup) => setup.slug === slug);
-  }
-
   return {
     async create(input) {
       const cena = sceneForStorageOrThrow(input.cena);
       const titulo = titleForStorageOrThrow(input.titulo);
-      const donoId = input.dono_id === null ? null : ownerIdOrThrow(input.dono_id);
-      const segredo = donoId === null ? generateEditSecret() : null;
       return run(async (state) => {
-        const created = now();
-        const record: SetupRecord = {
-          id: randomUUID(),
-          slug: uniqueSlug(state),
-          dono_id: donoId,
-          segredo_hash: segredo === null ? null : hashEditSecret(segredo),
-          titulo,
-          cena,
-          expira_em: computeExpiration(donoId, created),
-          criado_em: created.toISOString(),
-          atualizado_em: created.toISOString(),
-        };
-        state.setups.push(record);
+        const setup: SavedSetup = { slug: uniqueSlug(state), titulo, cena, criado_em: now().toISOString() };
+        state.setups.push(setup);
         await save(state);
-        return { setup: toPublicSetup(record), segredo };
+        return setup;
       });
     },
 
     async getBySlug(slug) {
       if (!isValidSlug(slug)) return null;
-      return run(async (state) => {
-        const record = state.setups[findIndex(state, slug)];
-        return record && !isExpired(record, now()) ? toPublicSetup(record) : null;
-      });
-    },
-
-    async update(input) {
-      const cena = sceneForStorageOrThrow(input.cena);
-      const donoId = ownerIdOrThrow(input.dono_id);
-      if (!isValidSlug(input.slug)) return notFound();
-      return run<SetupMutationResult>(async (state) => {
-        const index = findIndex(state, input.slug);
-        const current = state.setups[index];
-        const at = now();
-        if (!current || isExpired(current, at)) return notFound();
-        if (current.dono_id !== donoId) return { ok: false, reason: "forbidden" };
-        const updated: SetupRecord = { ...current, cena, atualizado_em: at.toISOString() };
-        state.setups[index] = updated;
-        await save(state);
-        return { ok: true, setup: toPublicSetup(updated) };
-      });
-    },
-
-    async claim(input) {
-      const donoId = ownerIdOrThrow(input.dono_id);
-      if (!isValidSlug(input.slug)) return notFound();
-      return run<SetupMutationResult>(async (state) => {
-        const index = findIndex(state, input.slug);
-        const current = state.setups[index];
-        if (!current) return notFound();
-        const result = claimSetup(current, { dono_id: donoId, segredo: input.segredo }, now());
-        if (!result.ok) return result;
-        if (result.setup !== current) {
-          state.setups[index] = result.setup;
-          await save(state);
-        }
-        return { ok: true, setup: toPublicSetup(result.setup) };
-      });
-    },
-
-    async listByOwner(donoId, options) {
-      const owner = ownerIdOrThrow(donoId);
-      const { limite, offset } = normalizeListOptions(options);
-      return run(async (state) => {
-        // Setup com dono nunca expira (parseStoredSetup garante expira_em null).
-        const owned = state.setups.filter((record) => record.dono_id === owner).sort(newestFirst);
-        return {
-          setups: owned.slice(offset, offset + limite).map(toPublicSetup),
-          total: owned.length,
-          limite,
-          offset,
-        };
-      });
-    },
-
-    async deleteExpired(agora) {
-      return run(async (state) => {
-        const kept = state.setups.filter((record) => !isExpired(record, agora));
-        const keptIgnored = state.ignored.filter((raw) => !isExpiredOldVersion(raw, agora));
-        const removed =
-          state.setups.length - kept.length + (state.ignored.length - keptIgnored.length);
-        if (removed > 0) await save({ setups: kept, ignored: keptIgnored });
-        return removed;
-      });
+      return run(async (state) => state.setups.find((setup) => setup.slug === slug) ?? null);
     },
   };
-}
-
-/** Registro de versão de cena anterior já vencido: sem migração ele nunca mais abre, então expira como os outros. */
-function isExpiredOldVersion(raw: unknown, agora: Date): boolean {
-  if (typeof raw !== "object" || raw === null) return false;
-  const { expira_em: expiraEm, cena } = raw as { expira_em?: unknown; cena?: unknown };
-  if (typeof expiraEm !== "string" || typeof cena !== "object" || cena === null) return false;
-  const { versao } = cena as { versao?: unknown };
-  if (typeof versao !== "number" || versao >= SCENE_VERSION) return false;
-  const expiresAt = Date.parse(expiraEm);
-  return !Number.isNaN(expiresAt) && agora.getTime() >= expiresAt;
 }
 
 function parseJson(text: string): unknown {
@@ -251,12 +147,4 @@ function parseJson(text: string): unknown {
   } catch {
     return undefined;
   }
-}
-
-function newestFirst(a: SetupRecord, b: SetupRecord): number {
-  return (
-    Date.parse(b.atualizado_em) - Date.parse(a.atualizado_em) ||
-    Date.parse(b.criado_em) - Date.parse(a.criado_em) ||
-    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
-  );
 }

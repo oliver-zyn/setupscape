@@ -1,12 +1,11 @@
 import { readFile } from "node:fs/promises";
-import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 import { expect } from "./fixtures";
 
-/** Chaves do navegador e cookie usados pelos controles de vista (src/store/view-store.ts, src/lib/theme). */
+/** Chaves do navegador usadas pelos controles de vista (src/store/view-store.ts, src/lib/theme). */
 export const LIGHTING_KEY = "setupscape:luz-da-cena";
 export const QUALITY_KEY = "setupscape:qualidade-da-cena";
-export const THEME_COOKIE = "setupscape_tema";
+export const THEME_KEY = "setupscape:tema";
 
 export function sceneRegion(page: Page): Locator {
   return page.getByRole("region", { name: "Cena 3D do setup" });
@@ -460,35 +459,4 @@ export async function pngSize(file: string): Promise<{ width: number; height: nu
   const firstChunk = bytes.subarray(12, 16).toString("ascii");
   if (signature !== "89504e470d0a1a0a" || firstChunk !== "IHDR") throw new Error(`não é PNG: ${file}`);
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
-}
-
-/** Caixa de saída do e-mail de desenvolvimento (src/lib/auth/dev-mail-sender.ts, em DATA_DIR). */
-function mailOutboxFile(): string {
-  return path.resolve(process.env.DATA_DIR ?? ".data", "mail-outbox.jsonl");
-}
-
-/** Linha da caixa de saída; uma linha gravada pela metade vira `null` e é lida na próxima tentativa. */
-function parseOutboxLine(line: string): { para?: string; link?: string } | null {
-  try {
-    return JSON.parse(line) as { para?: string; link?: string };
-  } catch {
-    return null;
-  }
-}
-
-/** Último link mandado para `email` pela caixa de saída, ou `null`. */
-export async function readMagicLink(email: string): Promise<string | null> {
-  let content: string;
-  try {
-    content = await readFile(mailOutboxFile(), "utf8");
-  } catch {
-    return null;
-  }
-  const links = content
-    .split("\n")
-    .filter((line) => line.trim() !== "")
-    .map(parseOutboxLine)
-    .filter((entry) => entry?.para === email && typeof entry.link === "string")
-    .map((entry) => entry!.link!);
-  return links.at(-1) ?? null;
 }

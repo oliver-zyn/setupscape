@@ -1,17 +1,17 @@
 import { createEmptyScene, type Scene } from "@/lib/scene/schema";
 import type { SetupRepository } from "./repository";
-import type { PublicSetup } from "./setup";
+import type { SavedSetup } from "./setup";
 import { isValidSlug } from "./slug";
 
 export interface SharedSetupData {
-  setup: PublicSetup;
+  setup: SavedSetup;
 }
 
 export interface SharedSetupDeps {
   setups: Pick<SetupRepository, "getBySlug">;
 }
 
-/** O setup da página `/s/[slug]`, ou null (slug inválido, inexistente, expirado ou de versão de cena antiga). */
+/** O setup da página `/s/[slug]`, ou null (slug inválido, inexistente ou de versão de cena antiga). */
 export async function loadSharedSetup(
   slug: string,
   deps: SharedSetupDeps,
@@ -25,7 +25,7 @@ export type BaseScene =
   | { status: "none"; scene: Scene }
   /** Cópia da cena do setup: salvar cria um setup novo. */
   | { status: "copied"; slug: string; scene: Scene }
-  /** `?base` com slug inválido, inexistente ou expirado: editor vazio com aviso. */
+  /** `?base` com slug inválido ou inexistente: editor vazio com aviso. */
   | { status: "missing"; scene: Scene };
 
 /** Cena inicial de `/?base=<slug>`; sem slug válido, nem abre os setups. Parâmetro repetido: vale o primeiro. */

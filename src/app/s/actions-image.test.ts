@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,12 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
-  cookies: async () => ({
-    get: () => undefined,
-    getAll: () => [],
-    set: () => {},
-    delete: () => {},
-  }),
 }));
 
 class RedirectSignal extends Error {
@@ -35,8 +29,10 @@ const { INITIAL_SAVE_SETUP_STATE, SCENE_FIELD } = await import("@/lib/setups/sav
 const { SETUP_IMAGE_FIELD, SETUP_IMAGE_MAX_BYTES } = await import("@/lib/setups/setup-image");
 const { createEmptyScene } = await import("@/lib/scene/schema");
 const { fakeJpeg } = await import("@/test/jpeg");
+const { SETUP_IMAGES_DIR } = await import("@/lib/setups/file-image-store");
 
 const ADAPTERS_KEY = Symbol.for("setupscape.adapters");
+const LIMITER_KEY = Symbol.for("setupscape.saveLimiter");
 const SCENE = {
   ...createEmptyScene(),
   itens: [{ slot: "cadeira", tipo: "gamer" }],
@@ -66,6 +62,11 @@ async function save(data: FormData): Promise<string> {
 
 function resetAdapters() {
   delete (globalThis as Record<symbol, unknown>)[ADAPTERS_KEY];
+  delete (globalThis as Record<symbol, unknown>)[LIMITER_KEY];
+}
+
+async function storedImages(): Promise<string[]> {
+  return readdir(path.join(dir, SETUP_IMAGES_DIR)).catch(() => []);
 }
 
 beforeEach(async () => {
@@ -93,7 +94,7 @@ describe("saveSetupAction: imagem da prévia", () => {
   it("sem imagem, salva igual e não guarda nada", async () => {
     const slug = await save(form());
     expect(await getSetupRepository().getBySlug(slug)).not.toBeNull();
-    expect(await getSetupImageStore().listSlugs()).toEqual([]);
+    expect(await storedImages()).toEqual([]);
   });
 
   it.each([
@@ -105,7 +106,7 @@ describe("saveSetupAction: imagem da prévia", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const slug = await save(form(image));
     expect(await getSetupRepository().getBySlug(slug)).not.toBeNull();
-    expect(await getSetupImageStore().listSlugs()).toEqual([]);
+    expect(await storedImages()).toEqual([]);
     expect(warn).toHaveBeenCalledOnce();
   });
 
@@ -122,6 +123,6 @@ describe("saveSetupAction: imagem da prévia", () => {
     const data = form(new File([fakeJpeg()], "cena.jpg"));
     data.set(SCENE_FIELD, "{");
     expect(await saveSetupAction(INITIAL_SAVE_SETUP_STATE, data)).toEqual({ status: "invalid" });
-    expect(await getSetupImageStore().listSlugs()).toEqual([]);
+    expect(await storedImages()).toEqual([]);
   });
 });

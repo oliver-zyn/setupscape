@@ -2,36 +2,11 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-interface CookieRecord {
-  value: string;
-  options?: Record<string, unknown>;
-}
-
-const jar = vi.hoisted(() => new Map<string, CookieRecord>());
-/** O que cada `cookies().delete` recebeu: só o nome ou o objeto com Secure e Path. */
-const deletions = vi.hoisted(() => [] as Record<string, unknown>[]);
-
-/** Cabeçalhos do POST da action: por padrão, um clique na própria página do site. */
+/** Cabeçalhos do POST da action; o limite por IP lê o X-Forwarded-For. */
 const request = vi.hoisted(() => ({ headers: {} as Record<string, string> }));
 
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(request.headers),
-  cookies: async () => ({
-    get: (name: string) => {
-      const cookie = jar.get(name);
-      return cookie ? { name, value: cookie.value } : undefined;
-    },
-    // Na ordem em que entraram, como o cabeçalho Cookie (do mais antigo ao mais novo).
-    getAll: () => [...jar].map(([name, cookie]) => ({ name, value: cookie.value })),
-    set: (name: string, value: string, options?: Record<string, unknown>) => {
-      jar.set(name, { value, options });
-    },
-    delete: (cookie: string | { name: string }) => {
-      const deletion = typeof cookie === "string" ? { name: cookie } : cookie;
-      deletions.push(deletion);
-      jar.delete(deletion.name);
-    },
-  }),
 }));
 
 class RedirectSignal extends Error {
@@ -46,40 +21,29 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const { claimSetupAction, saveSetupAction } = await import("./actions");
-const { getSessionRepository, getSetupRepository, getUserRepository } = await import(
-  "@/lib/server/repositories"
-);
-const { INITIAL_SAVE_SETUP_STATE, SCENE_FIELD, TITLE_FIELD } = await import(
-  "@/lib/setups/save-form"
-);
-const { SESSION_COOKIE_NAME } = await import("@/lib/auth/session-cookie");
-const { EDIT_SECRET_PATTERN } = await import("@/lib/setups/edit-secret");
-const { ANONYMOUS_SETUP_TTL_MS } = await import("@/lib/setups/expiration");
+const { saveSetupAction } = await import("./actions");
+const { getSetupRepository } = await import("@/lib/server/repositories");
+const { INITIAL_SAVE_SETUP_STATE, SCENE_FIELD, TITLE_FIELD } = await import("@/lib/setups/save-form");
+const { SAVE_LIMITS_PER_IP } = await import("@/lib/setups/save-limit");
 const { MAX_SCENE_BYTES } = await import("@/lib/setups/setup");
 const { createEmptyScene } = await import("@/lib/scene/schema");
 
 const ADAPTERS_KEY = Symbol.for("setupscape.adapters");
-const EDIT_PREFIX = "setupscape_edicao_";
-/** Em produção com APP_URL https, o cookie de edição ganha `__Host-`. */
-const HOST_EDIT_PREFIX = `__Host-${EDIT_PREFIX}`;
-const SAME_ORIGIN_POST = {
-  host: "localhost:3000",
-  origin: "http://localhost:3000",
-  "sec-fetch-site": "same-origin",
-};
+const LIMITER_KEY = Symbol.for("setupscape.saveLimiter");
+const START = new Date("2026-12-04T12:00:00.000Z");
+/** Quantos links um IP cria em 10 minutos. */
+const PER_IP = SAVE_LIMITS_PER_IP[0]?.max ?? 0;
 let dir: string;
 
+const MONITOR = { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" };
 const SCENE = {
   ...createEmptyScene(),
-  itens: [
-    { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" }, { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
-    { slot: "cadeira", tipo: "gamer", cor: "#FF0000" },
-  ],
+  itens: [MONITOR, MONITOR, { slot: "cadeira", tipo: "gamer", cor: "#FF0000" }],
 };
 
 function resetAdapters() {
   delete (globalThis as Record<symbol, unknown>)[ADAPTERS_KEY];
+  delete (globalThis as Record<symbol, unknown>)[LIMITER_KEY];
 }
 
 function sceneForm(raw: string): FormData {
@@ -107,144 +71,38 @@ async function saveAndGetSlug(raw = JSON.stringify(SCENE)): Promise<string> {
   return slug;
 }
 
-async function signIn(email = "dono@example.com"): Promise<string> {
-  const user = await getUserRepository().findOrCreateByEmail(email);
-  const session = await getSessionRepository().create(user.id);
-  jar.set(SESSION_COOKIE_NAME, { value: session.token });
-  return user.id;
-}
-
-function editCookies(): [string, CookieRecord][] {
-  return [...jar].filter(([name]) => name.startsWith(EDIT_PREFIX));
-}
-
 beforeEach(async () => {
   // DATA_DIR precisa ficar dentro do projeto (veja resolveDataDir).
   await mkdir(path.join(process.cwd(), ".data"), { recursive: true });
   dir = await mkdtemp(path.join(process.cwd(), ".data", "test-setup-actions-"));
   vi.stubEnv("DATA_DIR", path.relative(process.cwd(), dir));
+  vi.stubEnv("TRUST_PROXY", "");
   resetAdapters();
-  jar.clear();
-  deletions.length = 0;
-  request.headers = { ...SAME_ORIGIN_POST };
+  request.headers = {};
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
   resetAdapters();
-  jar.clear();
   await rm(dir, { recursive: true, force: true });
 });
 
-describe("saveSetupAction sem sessão", () => {
-  it("salva, expira em 7 dias e vai para o link público", async () => {
-    const before = Date.now();
+describe("saveSetupAction", () => {
+  it("salva sem conta e vai para o link público", async () => {
     const slug = await saveAndGetSlug();
     const setup = await getSetupRepository().getBySlug(slug);
-    expect(setup?.cena.itens).toEqual([
-      { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" }, { slot: "monitor", formato: "plano", tamanho: 27, orientacao: "paisagem" },
-      { slot: "cadeira", tipo: "gamer", cor: "#ff0000" },
-    ]);
-    const expires = Date.parse(setup?.expira_em ?? "");
-    expect(expires - before).toBeGreaterThanOrEqual(ANONYMOUS_SETUP_TTL_MS - 5_000);
-    expect(expires - before).toBeLessThanOrEqual(ANONYMOUS_SETUP_TTL_MS + 5_000);
+    expect(setup?.cena.itens).toEqual([MONITOR, MONITOR, { slot: "cadeira", tipo: "gamer", cor: "#ff0000" }]);
+    expect(setup?.titulo).toBeNull();
   });
 
-  it("guarda o segredo num cookie httpOnly do slug, que serve para assumir o setup", async () => {
-    const slug = await saveAndGetSlug();
-    const setup = await getSetupRepository().getBySlug(slug);
-    const cookie = jar.get(`${EDIT_PREFIX}${slug}`);
-    expect(cookie?.value).toMatch(EDIT_SECRET_PATTERN);
-    expect(cookie?.options).toEqual({
-      httpOnly: true,
-      sameSite: "lax",
-      secure: false,
-      path: "/",
-      expires: new Date(setup?.expira_em ?? ""),
-    });
-    expect(editCookies()).toHaveLength(1);
-
-    const claimed = await getSetupRepository().claim({
-      slug,
-      dono_id: "usuario-1",
-      segredo: cookie?.value,
-    });
-    expect(claimed.ok).toBe(true);
-  });
-
-  it("o segredo não vai no endereço do redirecionamento", async () => {
-    const result = await settle(
-      saveSetupAction(INITIAL_SAVE_SETUP_STATE, sceneForm(JSON.stringify(SCENE))),
-    );
-    const [[, cookie] = []] = editCookies();
-    expect(result).toEqual({ redirect: expect.stringMatching(/^\/s\/[0-9A-Za-z]{10}$/) });
-    expect(JSON.stringify(result)).not.toContain(cookie?.value ?? "-");
-  });
-
-  it("em produção, o cookie sai com Secure", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    const slug = await saveAndGetSlug();
-    expect(jar.get(`${EDIT_PREFIX}${slug}`)?.options).toMatchObject({
-      secure: true,
-      httpOnly: true,
-      sameSite: "lax",
-    });
-  });
-
-  it("cada salvamento cria um setup novo, com o próprio cookie", async () => {
+  it("cada salvamento cria um setup novo, e o anterior continua igual", async () => {
     const first = await saveAndGetSlug();
-    const second = await saveAndGetSlug();
+    const before = await getSetupRepository().getBySlug(first);
+    const second = await saveAndGetSlug(JSON.stringify({ ...SCENE, itens: [MONITOR] }));
     expect(second).not.toBe(first);
-    expect(editCookies().map(([name]) => name).sort()).toEqual(
-      [`${EDIT_PREFIX}${first}`, `${EDIT_PREFIX}${second}`].sort(),
-    );
-  });
-
-  it("com 20 segredos guardados, o mais antigo sai para o novo entrar", async () => {
-    const old = Array.from({ length: 20 }, (_, index) => `${EDIT_PREFIX}Old${String(index).padStart(7, "0")}`);
-    jar.set(SESSION_COOKIE_NAME, { value: "c".repeat(43) });
-    for (const name of old) jar.set(name, { value: "s".repeat(43) });
-    jar.set("outro_cookie", { value: "fica" });
-
-    const slug = await saveAndGetSlug();
-    const names = editCookies().map(([name]) => name);
-    expect(names).toHaveLength(20);
-    expect(names).not.toContain(old[0]);
-    expect(names).toEqual([...old.slice(1), `${EDIT_PREFIX}${slug}`]);
-    expect(jar.get("outro_cookie")?.value).toBe("fica");
-    expect(jar.has(SESSION_COOKIE_NAME)).toBe(true);
-  });
-
-  it("com menos de 20, nenhum segredo antigo sai", async () => {
-    const old = Array.from({ length: 18 }, (_, index) => `${EDIT_PREFIX}Old${String(index).padStart(7, "0")}`);
-    for (const name of old) jar.set(name, { value: "s".repeat(43) });
-    const slug = await saveAndGetSlug();
-    expect(editCookies().map(([name]) => name)).toEqual([...old, `${EDIT_PREFIX}${slug}`]);
-  });
-
-  it("em produção com APP_URL https: cookie __Host-, e o limite de 20 apaga com Secure e Path=/", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("APP_URL", "https://setupscape.example");
-    const old = Array.from(
-      { length: 20 },
-      (_, index) => `${HOST_EDIT_PREFIX}Old${String(index).padStart(7, "0")}`,
-    );
-    for (const name of old) jar.set(name, { value: "s".repeat(43) });
-    // Sem o prefixo, não é deste ambiente: não conta no limite nem sai.
-    jar.set(`${EDIT_PREFIX}Legado0000`, { value: "s".repeat(43) });
-
-    const slug = await saveAndGetSlug();
-    const names = [...jar.keys()].filter((name) => name.startsWith(HOST_EDIT_PREFIX));
-    expect(names).toEqual([...old.slice(1), `${HOST_EDIT_PREFIX}${slug}`]);
-    expect(deletions).toEqual([{ name: old[0], path: "/", secure: true }]);
-    expect(jar.get(`${HOST_EDIT_PREFIX}${slug}`)?.options).toMatchObject({
-      secure: true,
-      httpOnly: true,
-      path: "/",
-    });
-    expect(jar.has(`${EDIT_PREFIX}Legado0000`)).toBe(true);
-    expect(jar.has(`${EDIT_PREFIX}${slug}`)).toBe(false);
+    expect(await getSetupRepository().getBySlug(first)).toEqual(before);
   });
 });
 
@@ -272,7 +130,7 @@ describe("saveSetupAction: título opcional", () => {
     expect((await getSetupRepository().getBySlug(blank.redirect.slice(3)))?.titulo).toBeNull();
   });
 
-  it("título longo ou com caractere de controle não salva nada nem deixa cookie", async () => {
+  it("título longo ou com caractere de controle não salva nada", async () => {
     const create = vi.spyOn(getSetupRepository(), "create");
     expect(await saveSetupAction(INITIAL_SAVE_SETUP_STATE, titledForm("a".repeat(61)))).toEqual({
       status: "title_too_long",
@@ -286,35 +144,16 @@ describe("saveSetupAction: título opcional", () => {
       status: "title_invalid",
     });
     expect(create).not.toHaveBeenCalled();
-    expect(editCookies()).toEqual([]);
-  });
-});
-
-describe("saveSetupAction com sessão", () => {
-  it("o setup é da conta, não expira e não deixa cookie de edição", async () => {
-    const userId = await signIn();
-    const slug = await saveAndGetSlug();
-    const setup = await getSetupRepository().getBySlug(slug);
-    expect(setup?.expira_em).toBeNull();
-    const owned = await getSetupRepository().listByOwner(userId);
-    expect(owned.setups.map((item) => item.slug)).toEqual([slug]);
-    expect(editCookies()).toEqual([]);
-  });
-
-  it("sessão que não vale mais conta como sem conta", async () => {
-    jar.set(SESSION_COOKIE_NAME, { value: "c".repeat(43) });
-    const slug = await saveAndGetSlug();
-    expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
-    expect(jar.has(`${EDIT_PREFIX}${slug}`)).toBe(true);
   });
 });
 
 describe("saveSetupAction recusa", () => {
   async function expectRefused(data: FormData, status: string) {
+    const create = vi.spyOn(getSetupRepository(), "create");
     expect(await settle(saveSetupAction(INITIAL_SAVE_SETUP_STATE, data))).toEqual({
       state: { status },
     });
-    expect(editCookies()).toEqual([]);
+    expect(create).not.toHaveBeenCalled();
   }
 
   it.each([
@@ -345,7 +184,6 @@ describe("saveSetupAction recusa", () => {
     expect(parse).not.toHaveBeenCalled();
     parse.mockRestore();
     expect(result).toEqual({ state: { status: "too_large" } });
-    expect(editCookies()).toEqual([]);
   });
 
   it("conta bytes, não caracteres: poucos caracteres de 3 bytes passam do limite", async () => {
@@ -363,126 +201,90 @@ describe("saveSetupAction recusa", () => {
     await expectRefused(sceneForm("a".repeat(MAX_SCENE_BYTES + 1)), "too_large");
   });
 
-  it("falha ao gravar: failed, com o motivo no log e sem cookie", async () => {
+  it("falha ao gravar: failed, com o motivo no log", async () => {
     vi.stubEnv("DATA_DIR", "../fora-do-projeto");
     resetAdapters();
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    await expectRefused(sceneForm(JSON.stringify(SCENE)), "failed");
+    expect(await settle(saveSetupAction(INITIAL_SAVE_SETUP_STATE, sceneForm(JSON.stringify(SCENE))))).toEqual({
+      state: { status: "failed" },
+    });
     expect(error).toHaveBeenCalledOnce();
   });
 });
 
-describe("claimSetupAction", () => {
-  async function saveAnonymously(): Promise<{ slug: string; cookie: string }> {
-    const slug = await saveAndGetSlug();
-    return { slug, cookie: `${EDIT_PREFIX}${slug}` };
+describe("saveSetupAction: limite de links por IP", () => {
+  /** Atrás de um proxy (TRUST_PROXY=1), vindo de `ip`. */
+  function from(ip: string) {
+    vi.stubEnv("TRUST_PROXY", "1");
+    request.headers = { "x-forwarded-for": ip };
   }
 
-  it("com sessão e o cookie certo: guarda na conta, para de expirar e apaga o cookie", async () => {
-    const { slug, cookie } = await saveAnonymously();
-    const userId = await signIn();
-    expect(await claimSetupAction(slug)).toEqual({ status: "claimed" });
-    expect(jar.has(cookie)).toBe(false);
-    expect((await getSetupRepository().getBySlug(slug))?.expira_em).toBeNull();
-    const owned = await getSetupRepository().listByOwner(userId);
-    expect(owned.setups.map((item) => item.slug)).toEqual([slug]);
+  async function saveMany(count: number) {
+    for (let i = 0; i < count; i += 1) await saveAndGetSlug();
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(START);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
   });
 
-  it("sem sessão: signed_out, sem mexer no cookie nem no setup", async () => {
-    const { slug, cookie } = await saveAnonymously();
-    expect(await claimSetupAction(slug)).toEqual({ status: "signed_out" });
-    expect(jar.has(cookie)).toBe(true);
-    expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
+  it(`o ${PER_IP + 1}º link em 10 minutos do mesmo IP: rate_limited com a espera, sem gravar`, async () => {
+    from("203.0.113.7");
+    await saveMany(PER_IP);
+    const create = vi.spyOn(getSetupRepository(), "create");
+    expect(await settle(saveSetupAction(INITIAL_SAVE_SETUP_STATE, sceneForm(JSON.stringify(SCENE))))).toEqual({
+      state: { status: "rate_limited", retryAfterSeconds: 600 },
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 
-  it("sem o cookie deste setup: no_secret", async () => {
-    const { slug, cookie } = await saveAnonymously();
-    jar.delete(cookie);
-    await signIn();
-    expect(await claimSetupAction(slug)).toEqual({ status: "no_secret" });
-    expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
+  it("outro IP continua salvando, e o primeiro volta depois de 10 minutos", async () => {
+    from("203.0.113.7");
+    await saveMany(PER_IP);
+    from("198.51.100.2");
+    await expect(saveAndGetSlug()).resolves.toMatch(/^[0-9A-Za-z]{10}$/);
+    from("203.0.113.7");
+    vi.setSystemTime(START.getTime() + 10 * 60_000);
+    await expect(saveAndGetSlug()).resolves.toMatch(/^[0-9A-Za-z]{10}$/);
   });
 
-  it("cookie de outro setup não serve: no_secret", async () => {
-    const first = await saveAnonymously();
-    const second = await saveAnonymously();
-    jar.set(first.cookie, { value: jar.get(second.cookie)?.value ?? "" });
-    jar.delete(second.cookie);
-    await signIn();
-    expect(await claimSetupAction(second.slug)).toEqual({ status: "no_secret" });
+  it("o IP é o que o proxy viu: o que o cliente põe antes no X-Forwarded-For não conta", async () => {
+    vi.stubEnv("TRUST_PROXY", "1");
+    for (let i = 0; i < PER_IP; i += 1) {
+      request.headers = { "x-forwarded-for": `10.0.0.${i}, 203.0.113.7` };
+      await saveAndGetSlug();
+    }
+    request.headers = { "x-forwarded-for": "10.9.9.9, 203.0.113.7" };
+    expect(await settle(saveSetupAction(INITIAL_SAVE_SETUP_STATE, sceneForm(JSON.stringify(SCENE))))).toMatchObject({
+      state: { status: "rate_limited" },
+    });
   });
 
-  it("cookie com o segredo errado: forbidden, o setup segue sem dono e o cookie some", async () => {
-    const first = await saveAnonymously();
-    const second = await saveAnonymously();
-    jar.set(first.cookie, { value: jar.get(second.cookie)?.value ?? "" });
-    await signIn();
-    expect(await claimSetupAction(first.slug)).toEqual({ status: "forbidden" });
-    expect(jar.has(first.cookie)).toBe(false);
-    expect((await getSetupRepository().getBySlug(first.slug))?.expira_em).not.toBeNull();
+  it("sem TRUST_PROXY, o X-Forwarded-For não é lido: sem IP, ninguém para no limite de um IP", async () => {
+    request.headers = { "x-forwarded-for": "203.0.113.7" };
+    await saveMany(PER_IP + 1);
   });
 
-  it("setup que já tem dono: forbidden, sem trocar o dono", async () => {
-    const { slug, cookie } = await saveAnonymously();
-    const secret = jar.get(cookie)?.value ?? "";
-    await getSetupRepository().claim({ slug, dono_id: "usuario-antigo", segredo: secret });
-    await signIn();
-    expect(await claimSetupAction(slug)).toEqual({ status: "forbidden" });
-    expect((await getSetupRepository().listByOwner("usuario-antigo")).total).toBe(1);
+  it("pedido recusado pela validação não gasta o limite", async () => {
+    from("203.0.113.7");
+    for (let i = 0; i < PER_IP; i += 1) {
+      expect(await saveSetupAction(INITIAL_SAVE_SETUP_STATE, sceneForm("{"))).toEqual({ status: "invalid" });
+    }
+    await saveMany(PER_IP);
   });
 
-  it("slug inválido: no_secret", async () => {
-    await signIn();
-    expect(await claimSetupAction("../../x")).toEqual({ status: "no_secret" });
-  });
-
-  it("falha do repositório: failed, com o motivo no log e o cookie mantido", async () => {
-    const { slug, cookie } = await saveAnonymously();
-    await signIn();
-    vi.spyOn(getSetupRepository(), "claim").mockRejectedValue(new Error("disco cheio"));
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await claimSetupAction(slug)).toEqual({ status: "failed" });
-    expect(error).toHaveBeenCalledOnce();
-    expect(jar.has(cookie)).toBe(true);
-  });
-
-  it.each([
-    ["Origin de outro site", { host: "localhost:3000", origin: "https://evil.example" }],
-    ["sem Origin", { host: "localhost:3000" }],
-    ["Origin null", { host: "localhost:3000", origin: "null" }],
-    [
-      "Sec-Fetch-Site cross-site",
-      { host: "localhost:3000", origin: "http://localhost:3000", "sec-fetch-site": "cross-site" },
-    ],
-  ])("pedido de fora do site (%s): refused, sem mexer no cookie nem no setup", async (_, headers) => {
-    const { slug, cookie } = await saveAnonymously();
-    const secret = jar.get(cookie)?.value;
-    const userId = await signIn();
-    const claim = vi.spyOn(getSetupRepository(), "claim");
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    request.headers = headers;
-    expect(await claimSetupAction(slug)).toEqual({ status: "refused" });
-    expect(warn).toHaveBeenCalledOnce();
-    expect(claim).not.toHaveBeenCalled();
-    expect(jar.get(cookie)?.value).toBe(secret);
-    expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
-    expect((await getSetupRepository().listByOwner(userId)).total).toBe(0);
-  });
-
-  it("em produção com APP_URL https: lê o cookie __Host- e o apaga com Secure e Path=/", async () => {
-    vi.stubEnv("NODE_ENV", "production");
-    vi.stubEnv("APP_URL", "https://setupscape.example");
-    const slug = await saveAndGetSlug();
-    const cookie = `${HOST_EDIT_PREFIX}${slug}`;
-    expect(jar.has(cookie)).toBe(true);
-    const user = await getUserRepository().findOrCreateByEmail("dono@example.com");
-    const session = await getSessionRepository().create(user.id);
-    jar.set(`__Host-${SESSION_COOKIE_NAME}`, { value: session.token });
-
-    expect(await claimSetupAction(slug)).toEqual({ status: "claimed" });
-    expect(jar.has(cookie)).toBe(false);
-    expect(deletions).toEqual([{ name: cookie, path: "/", secure: true }]);
-    expect((await getSetupRepository().listByOwner(user.id)).total).toBe(1);
+  it("falha ao gravar devolve a vez", async () => {
+    from("203.0.113.7");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const create = vi.spyOn(getSetupRepository(), "create").mockRejectedValue(new Error("banco fora"));
+    for (let i = 0; i < PER_IP; i += 1) {
+      expect(await saveSetupAction(INITIAL_SAVE_SETUP_STATE, sceneForm(JSON.stringify(SCENE)))).toEqual({
+        status: "failed",
+      });
+    }
+    create.mockRestore();
+    await saveMany(PER_IP);
   });
 });
 
@@ -520,7 +322,6 @@ describe("saveSetupAction: limite de 16 KB em bytes UTF-8", () => {
     expect(parse).not.toHaveBeenCalled();
     parse.mockRestore();
     expect(result).toEqual({ state: { status: "too_large" } });
-    expect(editCookies()).toEqual([]);
   });
 
   it("texto multibyte com exatamente 16 KB passa da checagem de tamanho (e cai no schema)", async () => {
@@ -557,9 +358,7 @@ describe("saveSetupAction: limite de 16 KB em bytes UTF-8", () => {
 
 describe("saveSetupAction: entrada inválida nunca derruba a action", () => {
   async function statusOf(raw: string) {
-    const result = await settle(saveSetupAction(INITIAL_SAVE_SETUP_STATE, sceneForm(raw)));
-    expect(editCookies()).toEqual([]);
-    return result;
+    return settle(saveSetupAction(INITIAL_SAVE_SETUP_STATE, sceneForm(raw)));
   }
 
   it.each([
@@ -614,123 +413,6 @@ describe("saveSetupAction: entrada inválida nunca derruba a action", () => {
     });
   });
 });
-
-describe("claimSetupAction: bordas", () => {
-  async function saveAnonymously(): Promise<{ slug: string; cookie: string; secret: string }> {
-    const slug = await saveAndGetSlug();
-    const cookie = `${EDIT_PREFIX}${slug}`;
-    return { slug, cookie, secret: jar.get(cookie)?.value ?? "" };
-  }
-
-  /** Troca um caractere do segredo mantendo o formato (43 caracteres base64url). */
-  function tamper(secret: string): string {
-    const last = secret.at(-1) === "A" ? "B" : "A";
-    return `${secret.slice(0, -1)}${last}`;
-  }
-
-  it("segredo adulterado (mesmo formato, um caractere trocado): forbidden e o cookie some", async () => {
-    const { slug, cookie, secret } = await saveAnonymously();
-    jar.set(cookie, { value: tamper(secret) });
-    expect(jar.get(cookie)?.value).toMatch(EDIT_SECRET_PATTERN);
-    await signIn();
-    expect(await claimSetupAction(slug)).toEqual({ status: "forbidden" });
-    expect(jar.has(cookie)).toBe(false);
-    expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
-  });
-
-  it.each([
-    ["vazio", ""],
-    ["curto", "abc"],
-    ["um caractere a mais", "A".repeat(44)],
-    ["com caractere fora do base64url", `${"A".repeat(42)}=`],
-    ["com espaço", `${"A".repeat(42)} `],
-  ])("cookie fora do formato (%s): no_secret, sem chamar o repositório", async (_, value) => {
-    const { slug, cookie } = await saveAnonymously();
-    jar.set(cookie, { value });
-    await signIn();
-    const claim = vi.spyOn(getSetupRepository(), "claim");
-    expect(await claimSetupAction(slug)).toEqual({ status: "no_secret" });
-    expect(claim).not.toHaveBeenCalled();
-    expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
-  });
-
-  it("setup que já é do próprio usuário (clique duplo): claimed, dono mantido e cookie apagado", async () => {
-    const { slug, cookie, secret } = await saveAnonymously();
-    const userId = await signIn();
-    await getSetupRepository().claim({ slug, dono_id: userId, segredo: secret });
-    jar.set(cookie, { value: secret });
-    expect(await claimSetupAction(slug)).toEqual({ status: "claimed" });
-    expect(jar.has(cookie)).toBe(false);
-    expect((await getSetupRepository().listByOwner(userId)).setups.map((s) => s.slug)).toEqual([
-      slug,
-    ]);
-  });
-
-  it("setup de outra conta, mesmo com o segredo certo no cookie: forbidden", async () => {
-    const { slug, cookie, secret } = await saveAnonymously();
-    const otherId = (await getUserRepository().findOrCreateByEmail("outra@example.com")).id;
-    await getSetupRepository().claim({ slug, dono_id: otherId, segredo: secret });
-    jar.set(cookie, { value: secret });
-    const userId = await signIn();
-    expect(await claimSetupAction(slug)).toEqual({ status: "forbidden" });
-    expect(jar.has(cookie)).toBe(false);
-    expect((await getSetupRepository().listByOwner(otherId)).total).toBe(1);
-    expect((await getSetupRepository().listByOwner(userId)).total).toBe(0);
-  });
-
-  it("o segredo vale uma vez: depois do claim, o mesmo segredo não serve para outra conta", async () => {
-    const { slug, cookie, secret } = await saveAnonymously();
-    const firstId = await signIn("primeira@example.com");
-    expect(await claimSetupAction(slug)).toEqual({ status: "claimed" });
-    jar.set(cookie, { value: secret });
-    await signIn("segunda@example.com");
-    expect(await claimSetupAction(slug)).toEqual({ status: "forbidden" });
-    expect((await getSetupRepository().listByOwner(firstId)).total).toBe(1);
-  });
-
-  it.each([
-    ["caminho com ..", "../x"],
-    ["com busca", "abc?x"],
-    ["curto em maiúsculas", "ABC"],
-    ["slug com quebra de linha no fim", "Ab3dE5gH9k\n"],
-    ["slug com ponto e vírgula", "Ab3dE5gH9;"],
-  ])("slug fora do formato (%s): no_secret, sem ler cookie nem repositório", async (_, slug) => {
-    await signIn();
-    const claim = vi.spyOn(getSetupRepository(), "claim");
-    expect(await claimSetupAction(slug)).toEqual({ status: "no_secret" });
-    expect(claim).not.toHaveBeenCalled();
-  });
-
-  it("o mesmo slug com outra caixa é outro setup: no_secret e o cookie original fica", async () => {
-    const { slug, cookie } = await saveAnonymously();
-    const swapped = [...slug]
-      .map((char) => (char === char.toUpperCase() ? char.toLowerCase() : char.toUpperCase()))
-      .join("");
-    if (swapped === slug) throw new Error("slug só com dígitos: rode de novo");
-    await signIn();
-    expect(await claimSetupAction(swapped)).toEqual({ status: "no_secret" });
-    expect(jar.has(cookie)).toBe(true);
-    expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
-  });
-
-  it.each([
-    ["número", 1234567890],
-    ["null", null],
-    ["lista com o slug", ["SLUG"]],
-    ["objeto", { slug: "SLUG" }],
-  ])(
-    "argumento que não é texto (%s, a action é chamável de fora): no_secret, sem mexer no cookie",
-    async (_, raw) => {
-      const { slug, cookie, secret } = await saveAnonymously();
-      const arg = JSON.parse(JSON.stringify(raw).replace("SLUG", slug)) as unknown;
-      await signIn();
-      expect(await claimSetupAction(arg as string)).toEqual({ status: "no_secret" });
-      expect(jar.get(cookie)?.value).toBe(secret);
-      expect((await getSetupRepository().getBySlug(slug))?.expira_em).not.toBeNull();
-    },
-  );
-});
-
 describe("saveSetupAction: título vindo do formulário, bordas", () => {
   function titledForm(titulo: string): FormData {
     const data = sceneForm(JSON.stringify(SCENE));
@@ -757,7 +439,6 @@ describe("saveSetupAction: título vindo do formulário, bordas", () => {
       status: "title_too_long",
     });
     expect(create).not.toHaveBeenCalled();
-    expect(editCookies()).toEqual([]);
   });
 
   it("título enorme (forjado fora do formulário) é recusado sem gravar, não cortado", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AppUrlError, DEV_APP_URL } from "@/lib/auth/app-url";
+import { AppUrlError, DEV_APP_URL } from "@/lib/app-url";
 import { resolvePublicOrigin } from "./public-origin";
 
 function headers(values: Record<string, string>) {

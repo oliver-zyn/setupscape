@@ -2,11 +2,11 @@
 
 import {
   SYSTEM_DARK_QUERY,
+  THEME_STORAGE_KEY,
   oppositeTheme,
   parseTheme,
   resolveTheme,
   themeAnnouncement,
-  themeCookie,
 } from "@/lib/theme/theme";
 import { buttonClassName } from "./Button";
 import styles from "./ThemeToggle.module.css";
@@ -14,7 +14,7 @@ import styles from "./ThemeToggle.module.css";
 /** Região que anuncia a troca para o leitor de tela; vazia na carga. */
 export const THEME_STATUS_ID = "anuncio-do-tema";
 
-/** Troca o tema na hora e guarda no cookie; o anúncio vai direto no texto da região, sem re-renderizar. */
+/** Troca o tema na hora e guarda no navegador; o anúncio vai direto no texto da região, sem re-renderizar. */
 function toggleTheme() {
   const root = document.documentElement;
   const current = resolveTheme(
@@ -23,7 +23,11 @@ function toggleTheme() {
   );
   const next = oppositeTheme(current);
   root.dataset.theme = next;
-  document.cookie = themeCookie(next, { secure: window.location.protocol === "https:" });
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, next);
+  } catch {
+    // Sem armazenamento (navegação privada, cota cheia): o tema vale até sair da página.
+  }
   const status = document.getElementById(THEME_STATUS_ID);
   if (status) {
     status.textContent = themeAnnouncement(next);

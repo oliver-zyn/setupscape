@@ -1,10 +1,7 @@
 {
   "setups": [
     {
-      "id": "104f8709-6a27-4d54-b92f-c962d25723ae",
       "slug": "Vitrine001",
-      "dono_id": "setupscape-vitrines",
-      "segredo_hash": null,
       "titulo": null,
       "cena": {
         "versao": 4,
@@ -66,15 +63,10 @@
           }
         ]
       },
-      "expira_em": null,
-      "criado_em": "2026-12-04T13:00:00.000Z",
-      "atualizado_em": "2026-12-04T13:00:00.000Z"
+      "criado_em": "2026-12-04T13:00:00.000Z"
     },
     {
-      "id": "93d79af4-bcef-469a-94dc-a10db6c8110b",
       "slug": "Vitrine002",
-      "dono_id": "setupscape-vitrines",
-      "segredo_hash": null,
       "titulo": null,
       "cena": {
         "versao": 4,
@@ -143,15 +135,10 @@
           }
         ]
       },
-      "expira_em": null,
-      "criado_em": "2026-12-04T13:00:00.000Z",
-      "atualizado_em": "2026-12-04T13:00:00.000Z"
+      "criado_em": "2026-12-04T13:00:00.000Z"
     },
     {
-      "id": "45a307cf-3ad5-467a-9358-b85b3b849592",
       "slug": "Vitrine003",
-      "dono_id": "setupscape-vitrines",
-      "segredo_hash": null,
       "titulo": null,
       "cena": {
         "versao": 4,
@@ -165,17 +152,12 @@
         },
         "itens": []
       },
-      "expira_em": null,
-      "criado_em": "2026-12-04T13:00:00.000Z",
-      "atualizado_em": "2026-12-04T13:00:00.000Z"
+      "criado_em": "2026-12-04T13:00:00.000Z"
     }
   ],
   "antigas": [
     {
-      "id": "5b0f3c1e-2d8a-4f7b-9c61-0a4e8d2b7f13",
       "slug": "Antiga0001",
-      "dono_id": "setupscape-vitrines",
-      "segredo_hash": null,
       "titulo": null,
       "cena": {
         "versao": 1,
@@ -228,9 +210,7 @@
           }
         ]
       },
-      "expira_em": null,
-      "criado_em": "2026-12-04T13:00:00.000Z",
-      "atualizado_em": "2026-12-04T13:00:00.000Z"
+      "criado_em": "2026-12-04T13:00:00.000Z"
     }
   ]
 }

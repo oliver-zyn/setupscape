@@ -1,6 +1,6 @@
-/* Salvar (popover do editor), aviso de cópia, aviso de expiração e a cena do link público. */
+/* Salvar (popover do editor), aviso de cópia e a cena do link público. */
 
-/* Formulário do popover de salvar: título, aviso de expiração, botão e erro. */
+/* Formulário do popover de salvar: título, aviso do link, botão e erro. */
 .saveBar {
   display: flex;
   flex-direction: column;
@@ -25,7 +25,6 @@
   font-weight: 600;
 }
 
-/* O mesmo campo do login e da busca de peças. */
 .titleInput {
   min-height: var(--control-height);
   padding: var(--space-2) 0.75rem;
@@ -48,43 +47,6 @@
 .error {
   color: var(--color-error);
   font-size: var(--text-ui);
-}
-
-.success {
-  color: var(--color-success);
-  font-size: var(--text-ui);
-  font-weight: 500;
-}
-
-/* Aviso de expiração: linha discreta no topo do palco, no espaço livre; as mensagens vazias não abrem espaço. */
-.expiration {
-  font-size: var(--text-meta);
-  line-height: var(--leading-ui);
-  text-align: center;
-  text-wrap: balance;
-}
-
-.expiration > * + *:not(:empty) {
-  margin-top: var(--space-2xs);
-}
-
-.expiration .success,
-.expiration .error {
-  font-size: var(--text-meta);
-}
-
-.expirationLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2xs) var(--space-s);
-  color: var(--color-text-muted);
-}
-
-.expirationLink {
-  color: var(--color-text);
-  font-weight: 550;
 }
 
 /* Aviso de cópia no editor: linha discreta no topo do palco, sem cartão. */

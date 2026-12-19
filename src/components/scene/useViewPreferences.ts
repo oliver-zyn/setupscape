@@ -37,6 +37,11 @@ export function useCameraHintShown(): boolean {
   return !useBrowserValue((state) => state.cameraHintSeen, true);
 }
 
+/** Este navegador já salvou um setup (no servidor, sim: a galeria só abre sozinha depois de conferir). */
+export function useSetupSavedHere(): boolean {
+  return useBrowserValue((state) => state.setupSaved, true);
+}
+
 export interface QualityChoice {
   preference: QualityPreference;
   /** O nível que o automático escolhe neste aparelho. */

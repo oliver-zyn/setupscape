@@ -93,7 +93,7 @@ export function Button({
 type ButtonLinkProps = Omit<ComponentProps<typeof Link>, "children"> &
   ButtonLook & { children: ReactNode; icon?: ReactNode };
 
-/** Um link (`Link` do Next) com a cara do botão: "Montar o meu", "Entrar". */
+/** Um link (`Link` do Next) com a cara do botão, como o "Montar o meu". */
 export function ButtonLink({ variant, size, icon, className, children, ...rest }: ButtonLinkProps) {
   return (
     <Link className={buttonClassName({ variant, size, className })} {...rest}>

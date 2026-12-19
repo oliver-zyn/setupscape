@@ -47,10 +47,6 @@
   background: var(--color-line);
 }
 
-.account {
-  display: contents;
-}
-
 /* Aviso de cópia: no alto, à direita, longe do cartão. */
 .notice {
   position: absolute;
@@ -218,8 +214,7 @@
     white-space: nowrap;
   }
 
-  .separator,
-  .account {
+  .separator {
     display: none;
   }
 

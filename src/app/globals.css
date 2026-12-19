@@ -54,7 +54,6 @@
   /* Faixa para texto direto sobre o palco: o texto fica na parte opaca; sem ela, só no vidro. */
   --color-stage-fade: rgb(226 226 236 / 0.88);
   --color-error: #ad241c;
-  --color-success: #1e6a34;
   --color-warning: #8a5a00;
   --color-warning-bg: #f7efdc;
 
@@ -191,7 +190,6 @@
   --drawer-open: 55dvh;
   --handle-width: 36px;
   --handle-height: 4px;
-  --dialog-width: 400px;
   /* Popover e menu presos a um botão (o de salvar, no cabeçalho). */
   --popover-width: 320px;
   /* Editor: o cartão do grupo, sobre o palco, e a folha do celular. */
@@ -230,7 +228,7 @@
   /* Painéis e faixas do palco começam sob o fim transparente da faixa do cabeçalho, para as duas se emendarem. */
   --panel-top: calc(var(--header-height) - var(--space-s));
 
-  /* Vinheta do palco, como um holofote na mesa (sobre o canvas, sob marcadores e painéis); também no /entrar. */
+  /* Vinheta do palco, como um holofote na mesa (sobre o canvas, sob marcadores e painéis). */
   --stage-vignette-stops: transparent 40%, var(--color-vignette);
   --stage-vignette: radial-gradient(farthest-corner at 50% 45%, var(--stage-vignette-stops));
   /* O holofote no espaço livre: centro e elipse (a do `farthest-corner`) em frações dele; fora, a cor cheia. */
@@ -277,7 +275,6 @@
   --color-vignette: rgb(8 8 14 / 0.6);
   --color-stage-fade: rgb(20 21 31 / 0.88);
   --color-error: #ff9a8f;
-  --color-success: #7fd69b;
   --color-warning: #e0a64a;
   --color-warning-bg: #2a2418;
   --color-zone-neutro: #f1f0f7;
@@ -327,7 +324,6 @@
     --color-vignette: rgb(8 8 14 / 0.6);
     --color-stage-fade: rgb(20 21 31 / 0.88);
     --color-error: #ff9a8f;
-    --color-success: #7fd69b;
     --color-warning: #e0a64a;
     --color-warning-bg: #2a2418;
     --color-zone-neutro: #f1f0f7;

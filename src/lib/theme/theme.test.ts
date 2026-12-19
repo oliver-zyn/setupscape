@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  THEME_COOKIE_MAX_AGE_SECONDS,
-  THEME_COOKIE_NAME,
+  THEME_SCRIPT,
+  THEME_STORAGE_KEY,
   oppositeTheme,
   parseTheme,
   resolveTheme,
   themeAnnouncement,
-  themeCookie,
 } from "@/lib/theme/theme";
 
 describe("parseTheme", () => {
@@ -15,7 +14,7 @@ describe("parseTheme", () => {
     expect(parseTheme("escuro")).toBe("escuro");
   });
 
-  it("sem cookie, não escolhe tema (segue o sistema)", () => {
+  it("sem escolha guardada, não escolhe tema (segue o sistema)", () => {
     expect(parseTheme(undefined)).toBeNull();
     expect(parseTheme(null)).toBeNull();
     expect(parseTheme("")).toBeNull();
@@ -56,22 +55,38 @@ describe("themeAnnouncement", () => {
   });
 });
 
-describe("themeCookie", () => {
-  it("grava o tema por um ano no site inteiro", () => {
-    expect(THEME_COOKIE_MAX_AGE_SECONDS).toBe(31_536_000);
-    expect(themeCookie("escuro", { secure: false })).toBe(
-      `${THEME_COOKIE_NAME}=escuro; Path=/; Max-Age=31536000; SameSite=Lax`,
-    );
+/** Roda o script do <head> com o `localStorage` e o `document` dados; devolve o `data-theme` que ficou. */
+function runThemeScript(storage: { getItem(key: string): string | null }): string | undefined {
+  const dataset: Record<string, string> = {};
+  const run = new Function("localStorage", "document", THEME_SCRIPT) as (storage: unknown, document: unknown) => void;
+  run(storage, { documentElement: { dataset } });
+  return dataset.theme;
+}
+
+describe("THEME_SCRIPT", () => {
+  it.each(["claro", "escuro"])("tema %s guardado: vai para o <html>", (theme) => {
+    expect(runThemeScript({ getItem: (key) => (key === THEME_STORAGE_KEY ? theme : null) })).toBe(theme);
   });
 
-  it("marca Secure em HTTPS", () => {
-    expect(themeCookie("claro", { secure: true })).toBe(
-      "setupscape_tema=claro; Path=/; Max-Age=31536000; SameSite=Lax; Secure",
-    );
+  it.each([null, "", "dark", "ESCURO", " claro", "claro,escuro", "toString", "<script>"])(
+    "valor %j: nada no <html>, o CSS segue o sistema",
+    (value) => {
+      expect(runThemeScript({ getItem: () => value })).toBeUndefined();
+    },
+  );
+
+  it("localStorage bloqueado (navegação privada, cookies de terceiros): não lança", () => {
+    const blocked = {
+      getItem(): string | null {
+        throw new DOMException("bloqueado", "SecurityError");
+      },
+    };
+    expect(() => runThemeScript(blocked)).not.toThrow();
+    expect(runThemeScript(blocked)).toBeUndefined();
   });
 
-  it("o valor gravado é lido de volta", () => {
-    const value = themeCookie("escuro", { secure: false }).split(";")[0]?.split("=")[1];
-    expect(parseTheme(value)).toBe("escuro");
+  it("é um script curto, sem nada que feche a tag antes da hora", () => {
+    expect(THEME_SCRIPT.length).toBeLessThan(300);
+    expect(THEME_SCRIPT).not.toMatch(/<\/script/i);
   });
 });

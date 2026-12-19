@@ -82,22 +82,7 @@
   font-size: var(--text-meta);
 }
 
-.separator {
-  height: 1px;
-  margin: var(--space-xs) 0;
-  background: var(--color-line);
-}
-
-/* A conta só vem no menu no celular; no computador, ela fica no cabeçalho. */
-.account {
-  display: none;
-}
-
 @media (width < 720px) {
-  .account {
-    display: block;
-  }
-
   .item {
     min-height: var(--hit-min);
   }

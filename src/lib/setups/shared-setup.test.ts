@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmptyScene, type Scene } from "../scene/schema";
-import { ANONYMOUS_SETUP_TTL_MS } from "./expiration";
 import { SETUPS_FILE, createFileSetupRepository } from "./file-repository";
 import type { SetupRepository } from "./repository";
 import { loadBaseScene, loadSharedSetup } from "./shared-setup";
@@ -37,27 +36,15 @@ afterEach(async () => {
 
 describe("loadSharedSetup", () => {
   it("traz o setup só com os campos públicos", async () => {
-    const { setup } = await setups.create({ cena: FULL_SCENE, dono_id: null });
+    const setup = await setups.create({ cena: FULL_SCENE });
     const data = await loadSharedSetup(setup.slug, { setups });
     expect(data).toEqual({ setup });
     expect(data?.setup.cena).toEqual(FULL_SCENE);
   });
 
-  it("setup sem dono expirado: null", async () => {
-    const { setup } = await setups.create({ cena: FULL_SCENE, dono_id: null });
-    clock = new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS);
-    expect(await loadSharedSetup(setup.slug, { setups })).toBeNull();
-  });
-
-  it("um instante antes de expirar ainda abre", async () => {
-    const { setup } = await setups.create({ cena: FULL_SCENE, dono_id: null });
-    clock = new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS - 1);
-    expect(await loadSharedSetup(setup.slug, { setups })).not.toBeNull();
-  });
-
-  it("setup com dono não expira", async () => {
-    const { setup } = await setups.create({ cena: FULL_SCENE, dono_id: "usuario-1" });
-    clock = new Date(START.getTime() + 500 * ANONYMOUS_SETUP_TTL_MS);
+  it("o link não expira: abre anos depois", async () => {
+    const setup = await setups.create({ cena: FULL_SCENE });
+    clock = new Date(START.getTime() + 10 * 365 * 24 * 60 * 60 * 1000);
     expect((await loadSharedSetup(setup.slug, { setups }))?.setup.cena).toEqual(FULL_SCENE);
   });
 
@@ -79,7 +66,7 @@ describe("loadBaseScene", () => {
   });
 
   it("com o slug de um setup que existe: a cena dele, para editar como cópia", async () => {
-    const { setup } = await setups.create({ cena: FULL_SCENE, dono_id: "usuario-1" });
+    const setup = await setups.create({ cena: FULL_SCENE });
     expect(await loadBaseScene(setup.slug, () => setups)).toEqual({
       status: "copied",
       slug: setup.slug,
@@ -88,19 +75,16 @@ describe("loadBaseScene", () => {
   });
 
   it("parâmetro repetido: vale o primeiro", async () => {
-    const { setup } = await setups.create({ cena: FULL_SCENE, dono_id: null });
+    const setup = await setups.create({ cena: FULL_SCENE });
     const result = await loadBaseScene([setup.slug, "Zz9zZ9zZ9z"], () => setups);
     expect(result).toMatchObject({ status: "copied", slug: setup.slug });
   });
 
-  it("slug expirado ou inexistente: cena vazia com aviso", async () => {
-    const { setup } = await setups.create({ cena: FULL_SCENE, dono_id: null });
-    clock = new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS);
-    expect(await loadBaseScene(setup.slug, () => setups)).toEqual({
+  it("slug inexistente: cena vazia com aviso", async () => {
+    expect(await loadBaseScene("Zz9zZ9zZ9z", () => setups)).toEqual({
       status: "missing",
       scene: createEmptyScene(),
     });
-    expect(await loadBaseScene("Zz9zZ9zZ9z", () => setups)).toMatchObject({ status: "missing" });
   });
 
   it("slug fora do formato: aviso, sem abrir os setups", async () => {
@@ -127,32 +111,15 @@ describe("loadBaseScene: bordas do ?base", () => {
   });
 
   it("parâmetro repetido com o primeiro inválido: aviso, mesmo com um válido depois", async () => {
-    const { setup } = await setups.create({ cena: FULL_SCENE, dono_id: null });
+    const setup = await setups.create({ cena: FULL_SCENE });
     expect(await loadBaseScene(["nao-e-slug", setup.slug], () => setups)).toMatchObject({
       status: "missing",
     });
     expect(await loadBaseScene([], () => setups)).toMatchObject({ status: "none" });
   });
 
-  it("setup sem dono: copia até 1 ms antes de expirar; no instante de expira_em, aviso", async () => {
-    const { setup } = await setups.create({ cena: FULL_SCENE, dono_id: null });
-    clock = new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS - 1);
-    expect(await loadBaseScene(setup.slug, () => setups)).toMatchObject({ status: "copied" });
-    clock = new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS);
-    expect(await loadBaseScene(setup.slug, () => setups)).toMatchObject({ status: "missing" });
-  });
-
-  it("setup com dono: copia mesmo anos depois", async () => {
-    const { setup } = await setups.create({ cena: FULL_SCENE, dono_id: "usuario-1" });
-    clock = new Date(START.getTime() + 500 * ANONYMOUS_SETUP_TTL_MS);
-    expect(await loadBaseScene(setup.slug, () => setups)).toMatchObject({
-      status: "copied",
-      slug: setup.slug,
-    });
-  });
-
   it("a cena é cópia: mexer nela não muda o setup guardado nem a próxima cópia", async () => {
-    const { setup } = await setups.create({ cena: FULL_SCENE, dono_id: null });
+    const setup = await setups.create({ cena: FULL_SCENE });
     const first = await loadBaseScene(setup.slug, () => setups);
     if (first.status !== "copied") throw new Error(`esperava a cópia: ${first.status}`);
     first.scene.itens.length = 0;
@@ -223,15 +190,10 @@ describe.each(OLD_SCENES)("setup gravado na versão %s", (_label, OLD_SCENE) => 
 
   function oldRecord(overrides: Record<string, unknown> = {}) {
     return {
-      id: "8f1d2c3b-4a59-4e68-9d7c-8b6a5f4e3d2c",
       slug: OLD_SLUG,
-      dono_id: "usuario-1",
-      segredo_hash: null,
       titulo: "Vitrine antiga",
       cena: OLD_SCENE,
-      expira_em: null,
       criado_em: "2026-01-10T12:00:00.000Z",
-      atualizado_em: "2026-01-10T12:00:00.000Z",
       ...overrides,
     };
   }
@@ -269,7 +231,7 @@ describe.each(OLD_SCENES)("setup gravado na versão %s", (_label, OLD_SCENE) => 
 
   it("outra gravação no arquivo mantém o registro antigo como estava, e ele continua sem abrir", async () => {
     await writeOldStore();
-    const { setup } = await setups.create({ cena: FULL_SCENE, dono_id: null });
+    const setup = await setups.create({ cena: FULL_SCENE });
     const stored = (JSON.parse(await storeText()) as { setups: { slug: string; cena: unknown }[] }).setups;
     expect(stored.find((record) => record.slug === OLD_SLUG)?.cena).toEqual(OLD_SCENE);
     expect(await loadSharedSetup(OLD_SLUG, { setups })).toBeNull();
@@ -277,6 +239,6 @@ describe.each(OLD_SCENES)("setup gravado na versão %s", (_label, OLD_SCENE) => 
   });
 
   it("uma cena antiga entregue ao repositório é recusada", async () => {
-    await expect(setups.create({ cena: OLD_SCENE as unknown as Scene, dono_id: null })).rejects.toThrow();
+    await expect(setups.create({ cena: OLD_SCENE as unknown as Scene })).rejects.toThrow();
   });
 });

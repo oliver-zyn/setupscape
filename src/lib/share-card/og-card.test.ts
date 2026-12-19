@@ -3,10 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { createEmptyScene, type Scene } from "@/lib/scene/schema";
-import { ANONYMOUS_SETUP_TTL_MS } from "@/lib/setups/expiration";
 import { createFileSetupRepository } from "@/lib/setups/file-repository";
 import type { SetupRepository } from "@/lib/setups/repository";
-import type { PublicSetup } from "@/lib/setups/setup";
+import type { SavedSetup } from "@/lib/setups/setup";
 import { SITE_DESCRIPTION } from "@/lib/site";
 import { fakeJpeg } from "@/test/jpeg";
 import { CARD_WORDMARK } from "./card-style";
@@ -25,14 +24,12 @@ const SCENE: Scene = {
   ],
 };
 
-function setup(cena: Scene): PublicSetup {
+function setup(cena: Scene): SavedSetup {
   return {
     slug: "Ab3dE9xYz1",
     titulo: null,
     cena,
-    expira_em: null,
     criado_em: "2026-12-04T12:00:00.000Z",
-    atualizado_em: "2026-12-04T12:00:00.000Z",
   };
 }
 
@@ -68,7 +65,7 @@ describe("loadOgCardContent", () => {
   it("erro ao ler os dados também dá a imagem genérica, sem lançar", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const setups = {
-      getBySlug: vi.fn(async (): Promise<PublicSetup | null> => {
+      getBySlug: vi.fn(async (): Promise<SavedSetup | null> => {
         throw new Error("disco cheio");
       }),
     };
@@ -94,19 +91,10 @@ describe("loadOgCardContent com o repositório de arquivo", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
-  it("setup sem conta: mostra o setup até expirar e a imagem genérica depois dos 7 dias", async () => {
-    const { setup: saved } = await setups.create({ cena: SCENE, dono_id: null });
-    clock = new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS - 1);
+  it("o link não expira: a prévia continua sendo a do setup anos depois", async () => {
+    const saved = await setups.create({ cena: SCENE });
+    clock = new Date(START.getTime() + 10 * 365 * 24 * 60 * 60 * 1000);
     expect((await loadOgCardContent(saved.slug, () => ({ setups }))).kind).toBe("setup");
-    clock = new Date(START.getTime() + ANONYMOUS_SETUP_TTL_MS);
-    expect(await loadOgCardContent(saved.slug, () => ({ setups }))).toEqual({ kind: "generic" });
-  });
-
-  it("setup com conta não expira: a prévia continua sendo a do setup", async () => {
-    const { setup: saved } = await setups.create({ cena: SCENE, dono_id: "usuario-1" });
-    clock = new Date(START.getTime() + 365 * 24 * 60 * 60 * 1000);
-    const content = await loadOgCardContent(saved.slug, () => ({ setups }));
-    expect(content.kind).toBe("setup");
   });
 
   it.each(["Zz9zZ9zZ9z", "../../etc", "<script>", "", "a".repeat(5000)])(
@@ -128,11 +116,11 @@ describe("loadOgCardContent nunca lança", () => {
 
   it("repositório que lança sem ser async, ou rejeita com algo que não é Error, dá a genérica", async () => {
     const sync = {
-      getBySlug: (): Promise<PublicSetup | null> => {
+      getBySlug: (): Promise<SavedSetup | null> => {
         throw new Error("falha síncrona");
       },
     };
-    const rejectsString = { getBySlug: (): Promise<PublicSetup | null> => Promise.reject("texto") };
+    const rejectsString = { getBySlug: (): Promise<SavedSetup | null> => Promise.reject("texto") };
     await expect(loadOgCardContent("Ab3dE9xYz1", () => ({ setups: sync }))).resolves.toEqual({
       kind: "generic",
     });

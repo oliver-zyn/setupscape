@@ -5,13 +5,8 @@ import { Button } from "@/components/ui/Button";
 import { SaveSetupBar } from "./SaveSetupBar";
 import styles from "./SaveSetupPopover.module.css";
 
-interface SaveSetupPopoverProps {
-  /** Com sessão o setup fica na conta; sem sessão, o link expira em 7 dias. */
-  signedIn: boolean;
-}
-
 /** "Salvar e compartilhar" num popover; fechado, o formulário continua montado e o título digitado fica. */
-export function SaveSetupPopover({ signedIn }: SaveSetupPopoverProps) {
+export function SaveSetupPopover() {
   const [open, setOpen] = useState(false);
   const popoverId = useId();
   const titleId = useId();
@@ -71,7 +66,7 @@ export function SaveSetupPopover({ signedIn }: SaveSetupPopoverProps) {
         <h2 id={titleId} className={styles.title}>
           Salvar e compartilhar
         </h2>
-        <SaveSetupBar signedIn={signedIn} />
+        <SaveSetupBar />
       </div>
     </div>
   );

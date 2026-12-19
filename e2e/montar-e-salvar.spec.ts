@@ -109,7 +109,7 @@ test.describe("montar um setup do zero", () => {
 });
 
 test.describe("salvar e abrir o link", () => {
-  test("salva com título, abre o /s e o \"Montar o meu\" traz as mesmas peças", async ({ page }) => {
+  test("salva sem conta, com título, abre o /s e o \"Montar o meu\" traz as mesmas peças", async ({ page, context }) => {
     test.setTimeout(150_000);
     await gotoEditor(page);
     await waitForSceneDrawn(page);
@@ -119,16 +119,22 @@ test.describe("salvar e abrir o link", () => {
     const before: string[][] = [];
     for (const group of groups) before.push(await groupPieceNames(page, group));
 
+    // Sem conta: o cabeçalho não tem "Entrar", e o diálogo avisa que o link é permanente.
+    await expect(page.getByRole("banner").getByText(/Entrar|Meus setups/)).toHaveCount(0);
     const title = `Teste e2e ${Date.now().toString(36)}`;
-    await saveSetup(page, { title });
-    await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
+    await page.getByRole("button", { name: "Salvar e compartilhar" }).click();
+    const dialog = page.getByRole("dialog", { name: "Salvar e compartilhar" });
+    await expect(dialog.getByText("O link não expira. Guarde-o: quem tiver o link vê o setup.")).toBeVisible();
+    await dialog.getByLabel("Título (opcional)").fill(title);
+    await dialog.getByRole("button", { name: "Criar link" }).click();
+    await page.waitForURL(/\/s\/[A-Za-z0-9]{10}$/);
     const firstUrl = page.url();
+    expect(await context.cookies(), "o site não grava cookie").toEqual([]);
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
     await expect(page).toHaveTitle(new RegExp(title));
     const parts = await partsList(page);
     for (const name of names) expect(parts.join("\n")).toContain(name);
-    await expect(page.getByText(/Este link expira em/)).toBeVisible();
     await waitForSceneDrawn(page);
 
     await page.getByRole("link", { name: "Montar o meu" }).click();

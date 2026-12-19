@@ -1,0 +1,35 @@
+# Só para rodar na máquina: o site e um PostgreSQL, para conferir que a imagem sobe e grava.
+#   docker compose -f docker-compose.example.yml up --build
+# e abra http://localhost:3000. No servidor, o banco fica só na rede interna, sem porta aberta, o site atrás de um
+# proxy com HTTPS (com TRUST_PROXY=1) e a senha fora do arquivo.
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      APP_URL: http://localhost:3000
+      DATABASE_URL: postgres://setupscape:troque-esta-senha@db:5432/setupscape
+      # Aqui o site atende direto, sem proxy na frente.
+      TRUST_PROXY: "0"
+      PORT: "3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: setupscape
+      POSTGRES_PASSWORD: troque-esta-senha
+      POSTGRES_DB: setupscape
+    volumes:
+      - banco:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U setupscape -d setupscape"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  banco:

@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures";
 import {
   LIGHTING_KEY,
   QUALITY_KEY,
-  THEME_COOKIE,
+  THEME_KEY,
   cameraBar,
   cameraViewButton,
   canvasStats,
@@ -41,10 +41,7 @@ async function reloadEditor(page: Page): Promise<void> {
 }
 
 test.describe("tema do site", () => {
-  test("o botão do cabeçalho alterna claro e escuro e a escolha volta ao recarregar", async ({
-    page,
-    context,
-  }) => {
+  test("o botão do cabeçalho alterna claro e escuro e a escolha volta ao recarregar", async ({ page, context }) => {
     await gotoEditor(page);
     const header = page.getByRole("banner");
     const toDark = header.getByRole("button", { name: "Ativar tema escuro" });
@@ -56,9 +53,8 @@ test.describe("tema do site", () => {
     await expect(toLight).toBeVisible();
     await expect.poll(() => pageBackground(page)).not.toBe(lightBackground);
     const darkBackground = await pageBackground(page);
-    const themeCookie = async () =>
-      (await context.cookies()).find((cookie) => cookie.name === THEME_COOKIE)?.value;
-    await expect.poll(themeCookie).toBe("escuro");
+    const savedTheme = () => storedValue(page, THEME_KEY);
+    await expect.poll(savedTheme).toBe("escuro");
 
     await reloadEditor(page);
     await expect(toLight).toBeVisible();
@@ -67,7 +63,9 @@ test.describe("tema do site", () => {
     await toLight.click();
     await expect(toDark).toBeVisible();
     await expect.poll(() => pageBackground(page)).toBe(lightBackground);
-    await expect.poll(themeCookie).toBe("claro");
+    await expect.poll(savedTheme).toBe("claro");
+    // O site não grava cookie nenhum: o tema e as outras preferências ficam no localStorage.
+    expect(await context.cookies()).toEqual([]);
     await reloadEditor(page);
     await expect(toDark).toBeVisible();
     expect(await pageBackground(page)).toBe(lightBackground);

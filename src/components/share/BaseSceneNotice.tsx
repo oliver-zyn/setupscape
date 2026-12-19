@@ -8,7 +8,7 @@ export function BaseSceneNotice({ status }: { status: BaseScene["status"] }) {
     <p className={styles.baseNotice}>
       {status === "copied"
         ? "Você está editando uma cópia de um setup compartilhado. Salvar cria um link novo; o original não muda."
-        : "Não achamos o setup para copiar: o link pode ter expirado. Comece um novo por aqui."}
+        : "Não achamos o setup para copiar: confira se o link chegou inteiro. Comece um novo por aqui."}
     </p>
   );
 }

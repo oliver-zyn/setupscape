@@ -29,9 +29,7 @@ function render(setupScene: Scene = scene()): string {
   return renderToStaticMarkup(
     <ShareCardProvider>
       <SetupPageShell
-        account={<a href="/entrar">Entrar</a>}
         heading="Meu canto"
-        notice={null}
         actions={<button type="button">Copiar link</button>}
         panelTools={null}
         panel={<PartsList groups={groups} />}

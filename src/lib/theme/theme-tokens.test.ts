@@ -232,7 +232,7 @@ function contrastGroups(palette: Palette): Record<string, Pair[]> {
     "secundário na lisa, no hover e na tinta a 4,5:1": layers.flatMap(({ forMuted }) =>
       against("text-muted", forMuted),
     ),
-    "erro e sucesso a 4,5:1": ["error", "success"].flatMap((fg) => against(fg, surfaces)),
+    "erro a 4,5:1": against("error", surfaces),
     "contorno forte a 3:1 na lisa e no hover": layers.flatMap(({ plain }) =>
       against("line-strong", plain, 3),
     ),

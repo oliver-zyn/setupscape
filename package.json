@@ -12,9 +12,10 @@
     "lint": "eslint . --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:db": "vitest run -c vitest.db.config.mts",
     "test:e2e": "playwright test",
     "test:e2e:prod": "playwright test -c playwright.prod.config.ts",
-    "limpar:expirados": "tsx --tsconfig scripts/tsconfig.server.json scripts/cleanup-expired.ts",
+    "db:migrate": "tsx --tsconfig scripts/tsconfig.server.json scripts/db-migrate.ts",
     "seed:vitrines": "tsx --tsconfig scripts/tsconfig.server.json scripts/seed-vitrines.ts"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",
     "next": "16.5.0",
+    "postgres": "^4.3.0",
     "postprocessing": "^6.39.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",

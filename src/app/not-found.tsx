@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/auth/SiteHeader";
+import { SiteHeader } from "@/components/ui/SiteHeader";
 import { ButtonLink } from "@/components/ui/Button";
 import styles from "./not-found.module.css";
 

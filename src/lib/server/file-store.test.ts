@@ -5,7 +5,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RENAME_ATTEMPTS,
-  appendLine,
   enqueueForFile,
   readTextIfExists,
   writeFileAtomic,
@@ -155,14 +154,5 @@ describe("writeFileAtomic e readTextIfExists", () => {
     const folder = path.join(dir, "uma-pasta");
     await mkdir(folder);
     await expect(readTextIfExists(folder)).rejects.toThrow();
-  });
-});
-
-describe("appendLine", () => {
-  it("acrescenta linhas sem apagar as anteriores", async () => {
-    const file = path.join(dir, "caixa", "saida.jsonl");
-    await appendLine(file, "primeira");
-    await appendLine(file, "segunda");
-    expect(await readFile(file, "utf8")).toBe("primeira\nsegunda\n");
   });
 });

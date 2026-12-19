@@ -2,17 +2,9 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { THEME_SCRIPT } from "@/lib/theme/theme";
 import RootLayout from "./layout";
-
-/** Cookies da requisição que o `cookies()` do Next devolve no teste. */
-const jar = vi.hoisted(() => new Map<string, string>());
-
-vi.mock("next/headers", () => ({
-  cookies: async () => ({
-    get: (name: string) => (jar.has(name) ? { name, value: jar.get(name) } : undefined),
-  }),
-}));
 
 interface FontOptions {
   src: string;
@@ -39,48 +31,19 @@ vi.mock("next/font/local", () => ({
 /** As classes das fontes no <html>, que definem `--font-archivo` e `--font-martian`. */
 const FONTS = 'class="fonte--font-archivo fonte--font-martian"';
 
-/** A tag de abertura do <html> que o servidor manda. */
-async function htmlTag(): Promise<string> {
-  const tree = await RootLayout({
-    children: <main />,
-    params: Promise.resolve({}),
-  } as LayoutProps<"/">);
-  return /<html[^>]*>/.exec(renderToStaticMarkup(tree))?.[0] ?? "";
+/** O HTML que o servidor manda, sem o conteúdo da página. */
+function layoutMarkup(): string {
+  return renderToStaticMarkup(RootLayout({ children: <main />, params: Promise.resolve({}) } as LayoutProps<"/">));
 }
 
-beforeEach(() => {
-  jar.clear();
-});
-
-describe("RootLayout e o cookie de tema", () => {
-  it.each(["claro", "escuro"])("cookie %s: o <html> já sai com o tema", async (theme) => {
-    jar.set("setupscape_tema", theme);
-    expect(await htmlTag()).toBe(`<html lang="pt-BR" ${FONTS} data-theme="${theme}">`);
+describe("RootLayout e o tema", () => {
+  it("o <html> sai sem tema: o servidor não sabe a escolha, que fica no navegador", () => {
+    expect(/<html[^>]*>/.exec(layoutMarkup())?.[0]).toBe(`<html lang="pt-BR" ${FONTS}>`);
   });
 
-  it("sem cookie: nenhum atributo, o CSS segue o sistema", async () => {
-    expect(await htmlTag()).toBe(`<html lang="pt-BR" ${FONTS}>`);
-  });
-
-  it.each(["", "dark", "light", "Escuro", " claro", "escuro;", "claro,escuro", "toString"])(
-    "cookie inválido %j: nenhum atributo",
-    async (value) => {
-      jar.set("setupscape_tema", value);
-      expect(await htmlTag()).toBe(`<html lang="pt-BR" ${FONTS}>`);
-    },
-  );
-
-  it("só o cookie com o nome exato vale", async () => {
-    jar.set("tema", "escuro");
-    jar.set("setupscape_tema_", "escuro");
-    jar.set("Setupscape_tema", "escuro");
-    expect(await htmlTag()).toBe(`<html lang="pt-BR" ${FONTS}>`);
-  });
-
-  it("outros cookies (como a sessão) não mexem no tema", async () => {
-    jar.set("setupscape_sessao", "abc");
-    jar.set("setupscape_tema", "escuro");
-    expect(await htmlTag()).toBe(`<html lang="pt-BR" ${FONTS} data-theme="escuro">`);
+  it("o script do tema é o primeiro do <head>, antes de qualquer pintura", () => {
+    const head = /<head>(.*?)<\/head>/.exec(layoutMarkup())?.[1] ?? "";
+    expect(head.startsWith(`<script>${THEME_SCRIPT}</script>`)).toBe(true);
   });
 });
 

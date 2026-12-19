@@ -32,11 +32,8 @@ import { PartsLabel, PartsToggle, SETUP_PANEL_TITLE } from "./PartsToggle";
 import styles from "./SetupPageShell.module.css";
 
 interface SetupPageShellProps {
-  account: ReactNode;
   /** Título do setup, ou "Setup compartilhado". */
   heading: string;
-  /** Linha discreta no topo do palco (o aviso de expiração); vazia, some. */
-  notice: ReactNode;
   /** As ações compactas ao lado do título. */
   actions: ReactNode;
   /** Ao lado do título do painel ("Copiar lista"). */
@@ -53,9 +50,7 @@ interface SetupPageShellProps {
  * no fim (o cabeçalho de 390 px não tem lugar). A luz abre na do setup, ou na preferência de quem olha.
  */
 export function SetupPageShell({
-  account,
   heading,
-  notice,
   actions,
   panelTools,
   panel,
@@ -181,14 +176,12 @@ export function SetupPageShell({
           onLightingChange={setLighting}
         />
         <ThemeToggle />
-        {account}
       </HeaderBar>
       <main className={styles.main}>
         <p role="status" className="visually-hidden">
           {announcement}
         </p>
         <div ref={band} className={styles.band}>
-          <div className={styles.notice}>{notice}</div>
           <div className={styles.heading}>
             <h1 className={styles.title} data-tamanho={headingSize(heading)}>
               {heading}

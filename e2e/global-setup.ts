@@ -8,7 +8,7 @@ const VITRINES = ["Vitrine001", "Vitrine002", "Vitrine003"];
 const ANTIGAS = ["Antiga0001"];
 
 /** Rotas que o `next dev` compila na primeira visita: aquecidas antes dos testes. */
-const WARM_UP_PATHS = ["/", "/entrar"];
+const WARM_UP_PATHS = ["/"];
 
 /**
  * Com o servidor já de pé, grava as vitrines e o setup antigo no DATA_DIR, confere que ele abre só as vitrines e
@@ -25,7 +25,7 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
     if (response.status !== 200) {
       throw new Error(
         `O servidor em ${baseURL} respondeu ${response.status} para /s/${slug}. ` +
-          "Rode npm run seed:vitrines e reinicie o servidor (ele precisa usar o mesmo DATA_DIR).",
+          "Rode npm run seed:vitrines e reinicie o servidor (ele precisa usar o mesmo DATA_DIR, sem DATABASE_URL).",
       );
     }
   }

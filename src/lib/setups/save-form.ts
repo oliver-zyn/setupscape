@@ -8,10 +8,13 @@ export type SaveSetupStatus =
   | "invalid"
   | "title_too_long"
   | "title_invalid"
+  | "rate_limited"
   | "failed";
 
 export interface SaveSetupState {
   status: SaveSetupStatus;
+  /** Só com `rate_limited`: em quantos segundos dá para salvar de novo. */
+  retryAfterSeconds?: number;
 }
 
 export const INITIAL_SAVE_SETUP_STATE: SaveSetupState = { status: "idle" };
@@ -40,7 +43,7 @@ export function fitsInSceneLimit(json: string): boolean {
   return new TextEncoder().encode(json).byteLength <= MAX_SCENE_BYTES;
 }
 
-export const SAVE_SETUP_MESSAGES: Record<Exclude<SaveSetupStatus, "idle">, string> = {
+const SAVE_SETUP_MESSAGES: Record<Exclude<SaveSetupStatus, "idle" | "rate_limited">, string> = {
   empty: "Escolha pelo menos uma peça antes de salvar.",
   too_large: "Este setup passou do tamanho que dá para salvar. Tire alguns itens e tente de novo.",
   invalid: "Não deu para salvar: o setup tem dados inválidos. Recarregue a página e tente de novo.",
@@ -49,29 +52,19 @@ export const SAVE_SETUP_MESSAGES: Record<Exclude<SaveSetupStatus, "idle">, strin
   failed: "Não deu para salvar agora. Tente de novo em instantes.",
 };
 
-export type ClaimSetupStatus =
-  | "idle"
-  | "claimed"
-  | "signed_out"
-  | "no_secret"
-  | "not_found"
-  | "forbidden"
-  | "refused"
-  | "failed";
-
-export interface ClaimSetupState {
-  status: ClaimSetupStatus;
+/** A mensagem do botão para o estado; vazia em `idle`. */
+export function saveSetupMessage(state: SaveSetupState): string {
+  if (state.status === "idle") return "";
+  if (state.status === "rate_limited") {
+    return `Você criou muitos links em pouco tempo. Tente de novo ${waitLabel(state.retryAfterSeconds)}.`;
+  }
+  return SAVE_SETUP_MESSAGES[state.status];
 }
 
-export const INITIAL_CLAIM_SETUP_STATE: ClaimSetupState = { status: "idle" };
-
-export const CLAIM_SETUP_MESSAGES: Record<Exclude<ClaimSetupStatus, "idle">, string> = {
-  claimed: "Pronto: este setup está guardado na sua conta e o link não expira mais.",
-  signed_out: "Entre na sua conta para guardar este setup.",
-  no_secret:
-    "Este navegador não tem mais a chave deste setup. Se você já o guardou em outra aba, recarregue a página.",
-  not_found: "Este setup não existe mais ou o link expirou.",
-  forbidden: "Não deu para guardar: este setup já tem dono ou a chave deste navegador não confere.",
-  refused: "Não deu para guardar por aqui. Recarregue a página do setup e tente de novo.",
-  failed: "Não deu para guardar agora. Tente de novo em instantes.",
-};
+/** "em 1 minuto", "em 12 minutos", "em 3 horas": arredondado para cima, para não prometer antes da hora. */
+export function waitLabel(seconds: number | undefined): string {
+  const minutes = Math.max(1, Math.ceil((seconds ?? 60) / 60));
+  if (minutes < 60) return minutes === 1 ? "em 1 minuto" : `em ${minutes} minutos`;
+  const hours = Math.ceil(minutes / 60);
+  return hours === 1 ? "em 1 hora" : `em ${hours} horas`;
+}

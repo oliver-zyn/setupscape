@@ -1,0 +1,18 @@
+# Só o que o build precisa: o resto fica fora do contexto da imagem.
+.git
+node_modules
+.next
+.data
+.env
+.env.*
+!.env.example
+e2e
+tools
+docs
+test-results
+playwright-report
+blob-report
+coverage
+*.tsbuildinfo
+Dockerfile
+docker-compose*.yml

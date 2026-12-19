@@ -73,10 +73,6 @@
     bottom var(--dur-panel) var(--panel-ease);
 }
 
-.notice:empty {
-  display: none;
-}
-
 /* Título à esquerda e ações à direita, na mesma linha, alinhados pela base. */
 .heading {
   display: flex;
