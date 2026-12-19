@@ -1,7 +1,7 @@
 import type { Scene } from "../scene/schema";
 import type { SavedSetup } from "./setup";
 
-export interface CreateSetupInput {
+interface CreateSetupInput {
   cena: Scene;
   /** Opcional, normalizado na gravação (`normalizeSetupTitle`); inválido lança SetupValidationError. */
   titulo?: string | null;

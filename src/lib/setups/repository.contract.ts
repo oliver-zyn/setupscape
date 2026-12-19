@@ -5,7 +5,7 @@ import { SLUG_ATTEMPTS, SetupStoreError, type SetupRepository } from "./reposito
 import { MAX_SCENE_BYTES, SetupValidationError } from "./setup";
 import { NEW_SLUG_PATTERN } from "./slug";
 
-export interface SetupRepositoryOptions {
+interface SetupRepositoryOptions {
   generateSlug?: () => string;
   logger?: Pick<Console, "warn">;
 }

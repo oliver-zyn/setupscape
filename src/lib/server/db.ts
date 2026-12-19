@@ -4,7 +4,7 @@ import postgres, { type Sql } from "postgres";
 export type { Sql };
 
 /** Conexões com o banco: poucas, porque o Postgres é dividido com outros projetos na mesma máquina. */
-export function createSql(url: string): Sql {
+function createSql(url: string): Sql {
   return postgres(url, {
     max: 5,
     idle_timeout: 30,
