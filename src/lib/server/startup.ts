@@ -49,3 +49,14 @@ export async function prepareServer(env: Env, root: string, logger: StartupLogge
     await sql.end({ timeout: 5 });
   }
 }
+
+/** A subida do servidor Node: `prepareServer` com o ambiente do processo; se algo não serve, encerra com o motivo. */
+export async function startServer(): Promise<void> {
+  try {
+    await prepareServer(process.env, process.cwd(), console);
+  } catch (error) {
+    console.error(`[setupscape] o servidor não subiu: ${error instanceof Error ? error.message : String(error)}`);
+    // Sair em vez de atender: sem banco, cada "Salvar" falharia, ou gravaria onde não devia.
+    process.exit(1);
+  }
+}
