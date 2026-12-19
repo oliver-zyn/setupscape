@@ -4,11 +4,11 @@ import { useActionState, useId, useState } from "react";
 import { saveSetupAction } from "@/app/s/actions";
 import {
   INITIAL_SAVE_SETUP_STATE,
-  SAVE_SETUP_MESSAGES,
   SCENE_FIELD,
   TITLE_FIELD,
   fitsInSceneLimit,
   readSaveTitle,
+  saveSetupMessage,
   type SaveSetupState,
   type SaveSetupStatus,
 } from "@/lib/setups/save-form";
@@ -16,24 +16,24 @@ import { Button } from "@/components/ui/Button";
 import { SETUP_IMAGE_FIELD } from "@/lib/setups/setup-image";
 import { SETUP_TITLE_MAX_LENGTH } from "@/lib/setups/title";
 import { useSceneStore, useSceneStoreApi } from "@/store/SceneStoreProvider";
+import { useViewStore } from "@/store/view-store";
 import { captureSceneImage } from "./scene-image";
 import { useOptionalShareCard } from "./ShareCardProvider";
 import styles from "./share.module.css";
 
-interface SaveSetupBarProps {
-  /** Com sessão o setup fica na conta; sem sessão, o link expira em 7 dias. */
-  signedIn: boolean;
-}
-
 const TITLE_ERRORS: readonly SaveSetupStatus[] = ["title_too_long", "title_invalid"];
+
+/** Sem conta: o link é a única forma de voltar ao setup, e qualquer pessoa com ele vê a cena. */
+const SAVE_HINT = "O link não expira. Guarde-o: quem tiver o link vê o setup.";
 
 /**
  * O formulário do "Salvar e compartilhar": manda a cena e o título e, se der certo, a action leva ao link
  * público. Cena grande demais ou título fora da regra nem saem do navegador. A imagem da prévia vai junto
  * quando dá.
  */
-export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
+export function SaveSetupBar() {
   const store = useSceneStoreApi();
+  const markSetupSaved = useViewStore((state) => state.markSetupSaved);
   const capture = useOptionalShareCard();
   const empty = useSceneStore((state) => state.scene.itens.length === 0);
   const [state, dispatch, pending] = useActionState(saveSetupAction, INITIAL_SAVE_SETUP_STATE);
@@ -46,8 +46,9 @@ export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
   const titleId = useId();
   const titleHintId = useId();
   const errorId = useId();
-  const serverStatus = state === dismissedState ? "idle" : state.status;
-  const status = clientStatus === "idle" ? serverStatus : clientStatus;
+  const serverState = state === dismissedState ? INITIAL_SAVE_SETUP_STATE : state;
+  const shown: SaveSetupState = clientStatus === "idle" ? serverState : { status: clientStatus };
+  const status = shown.status;
   const titleError = TITLE_ERRORS.includes(status);
 
   function editTitle(value: string) {
@@ -75,6 +76,8 @@ export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
     const image = capture?.snapshot ? captureSceneImage(capture.snapshot) : null;
     if (image) formData.set(SETUP_IMAGE_FIELD, image, "cena.jpg");
     else formData.delete(SETUP_IMAGE_FIELD);
+    // Marca no envio: dando certo, o servidor leva direto ao link, e este formulário não volta a rodar.
+    markSetupSaved();
     dispatch(formData);
   }
 
@@ -103,7 +106,7 @@ export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
         </p>
       </div>
       <p id={hintId} className={styles.hint}>
-        {saveHint(empty, signedIn)}
+        {empty ? "Escolha pelo menos uma peça para salvar." : SAVE_HINT}
       </p>
       <Button
         type="submit"
@@ -116,14 +119,8 @@ export function SaveSetupBar({ signedIn }: SaveSetupBarProps) {
         Criar link
       </Button>
       <p id={errorId} className={styles.error} role="alert">
-        {status === "idle" ? "" : SAVE_SETUP_MESSAGES[status]}
+        {saveSetupMessage(shown)}
       </p>
     </form>
   );
-}
-
-function saveHint(empty: boolean, signedIn: boolean): string {
-  if (empty) return "Escolha pelo menos uma peça para salvar.";
-  if (signedIn) return "O link fica salvo na sua conta.";
-  return "Sem conta, o link expira em 7 dias. Depois de salvar, dá para guardá-lo numa conta.";
 }

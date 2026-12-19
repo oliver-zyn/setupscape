@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { test as base, expect, type ConsoleMessage } from "@playwright/test";
 
 /**
@@ -21,11 +22,29 @@ const HIDE_NEXT_DEV_TOOLS = "nextjs-portal { display: none !important; }";
 /** Chave da dica da câmera livre (src/store/view-store.ts): com ela, a dica já foi vista. */
 export const CAMERA_HINT_KEY = "setupscape:dica-da-camera";
 
+interface Fixtures {
+  consoleGuard: void;
+  hideNextDevTools: void;
+  cameraHint: void;
+  cameraHintSeen: boolean;
+  clientIp: void;
+}
+
 /**
  * `test` que falha com erro, exceção ou aviso fora da lista no console, sem o botão do Next por cima e com a dica da
- * câmera já vista (as capturas não mudam); os testes da dica usam `test.use({ cameraHintSeen: false })`.
+ * câmera já vista (as capturas não mudam); os testes da dica usam `test.use({ cameraHintSeen: false })`. Cada teste
+ * vem de um IP próprio no X-Forwarded-For (o servidor roda com TRUST_PROXY=1), para o limite de links por IP valer
+ * por teste, e não para a suíte toda, que salva dezenas de vezes.
  */
-export const test = base.extend<{ consoleGuard: void; hideNextDevTools: void; cameraHint: void; cameraHintSeen: boolean }>({
+export const test = base.extend<Fixtures>({
+  clientIp: [
+    async ({ context }, use) => {
+      const [a, b, c] = randomBytes(3);
+      await context.setExtraHTTPHeaders({ "x-forwarded-for": `10.${a}.${b}.${c}` });
+      await use();
+    },
+    { auto: true },
+  ],
   cameraHintSeen: [true, { option: true }],
   cameraHint: [
     async ({ context, cameraHintSeen }, use) => {

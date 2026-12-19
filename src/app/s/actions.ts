@@ -1,32 +1,23 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth/current-user";
-import { isSameOriginRequest } from "@/lib/auth/request-origin";
 import { getSetupImageStore, getSetupRepository } from "@/lib/server/repositories";
-import {
-  claimWithEditCookie,
-  editCookieName,
-  editCookieOptions,
-  editCookiesToDrop,
-} from "@/lib/setups/edit-cookie";
 import {
   SCENE_FIELD,
   TITLE_FIELD,
   fitsInSceneLimit,
   readSaveTitle,
-  type ClaimSetupState,
   type SaveSetupState,
 } from "@/lib/setups/save-form";
+import { getSaveLimiter } from "@/lib/setups/save-limit";
 import { validateSceneForStorage } from "@/lib/setups/setup";
 import { SETUP_IMAGE_FIELD, readSetupImageField } from "@/lib/setups/setup-image";
 import { setupPath } from "@/lib/setups/share-path";
 
 /**
- * "Salvar e compartilhar": grava a cena e o título como um setup novo e vai para o link. Sem sessão, expira em 7
- * dias e o segredo de edição vai para um cookie httpOnly (nunca na URL nem no HTML), no máximo MAX_EDIT_COOKIES.
- * A imagem da prévia é opcional: sem ela, o setup é salvo do mesmo jeito.
+ * "Salvar e compartilhar": grava a cena e o título como um setup novo e vai para o link, que não expira. Só o que
+ * passa na validação conta no limite por IP. A imagem da prévia é opcional: sem ela, o setup é salvo igual.
  */
 export async function saveSetupAction(
   _previous: SaveSetupState,
@@ -51,23 +42,16 @@ export async function saveSetupAction(
     console.warn(`[setups] imagem da prévia recusada (${problem}): o setup é salvo sem ela`),
   );
 
-  const user = await getCurrentUser();
+  const turn = getSaveLimiter().tryAcquire(await headers(), process.env);
+  if (!turn.ok) {
+    console.warn("[setups] salvar recusado pelo limite de links");
+    return { status: "rate_limited", retryAfterSeconds: Math.ceil(turn.retryAfterMs / 1000) };
+  }
   let slug: string;
   try {
-    const { setup, segredo } = await getSetupRepository().create({
-      cena: parsed.scene,
-      dono_id: user?.id ?? null,
-      titulo: title.titulo,
-    });
-    slug = setup.slug;
-    const cookieName = editCookieName(slug, process.env);
-    if (segredo !== null && setup.expira_em !== null && cookieName !== null) {
-      const jar = await cookies();
-      const names = jar.getAll().map((cookie) => cookie.name);
-      for (const old of editCookiesToDrop(names, process.env)) jar.delete(old);
-      jar.set(cookieName, segredo, editCookieOptions(setup.expira_em, process.env.NODE_ENV));
-    }
+    ({ slug } = await getSetupRepository().create({ cena: parsed.scene, titulo: title.titulo }));
   } catch (error) {
+    turn.release();
     console.error("[setups] não deu para salvar o setup", error);
     return { status: "failed" };
   }
@@ -81,33 +65,5 @@ async function saveSetupImage(slug: string, image: Uint8Array): Promise<void> {
     await getSetupImageStore().save(slug, image);
   } catch (error) {
     console.error("[setups] não deu para guardar a imagem da prévia", error);
-  }
-}
-
-/**
- * "Guardar na minha conta": assume o setup com o segredo do cookie e apaga o cookie (o Next renderiza a página
- * de novo, sem o aviso de expiração). Pedido de fora do site é recusado sem mexer em nada.
- */
-export async function claimSetupAction(slug: string): Promise<ClaimSetupState> {
-  if (!isSameOriginRequest(await headers(), process.env)) {
-    console.warn("[setups] guardar na conta recusado: o pedido não veio de uma página do site");
-    return { status: "refused" };
-  }
-  // A action é chamável de fora com qualquer argumento: só texto segue.
-  if (typeof slug !== "string") return { status: "no_secret" };
-  const user = await getCurrentUser();
-  if (!user) return { status: "signed_out" };
-  try {
-    const status = await claimWithEditCookie({
-      jar: await cookies(),
-      slug,
-      donoId: user.id,
-      setups: getSetupRepository(),
-      env: process.env,
-    });
-    return { status };
-  } catch (error) {
-    console.error("[setups] não deu para guardar o setup na conta", error);
-    return { status: "failed" };
   }
 }

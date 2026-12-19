@@ -10,7 +10,9 @@ export const BASE_URL = `http://localhost:${PORT}`;
  * pé, ele é reaproveitado e nunca é encerrado pelos testes. Antes dos testes,
  * o global-setup grava as vitrines que faltam (npm run seed:vitrines). Aqui o
  * servidor é o `next dev`; `playwright.prod.config.ts` (npm run test:e2e:prod)
- * roda os mesmos testes contra o build de produção.
+ * roda os mesmos testes contra o build de produção. TRUST_PROXY=1 faz o
+ * servidor ler o IP que cada teste manda (e2e/fixtures.ts); um servidor
+ * reaproveitado sem ela junta todos os testes no limite de links de um IP.
  */
 export default defineConfig({
   testDir: "e2e",
@@ -61,5 +63,6 @@ export default defineConfig({
     url: BASE_URL,
     reuseExistingServer: true,
     timeout: 180_000,
+    env: { TRUST_PROXY: "1" },
   },
 });
