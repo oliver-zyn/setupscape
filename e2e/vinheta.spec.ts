@@ -1,8 +1,8 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import {
   QUALITY_KEY,
-  THEME_COOKIE,
+  THEME_KEY,
   gotoEditor,
   groupCard,
   openGroup,
@@ -21,8 +21,9 @@ const MIN_CORNER_DROP = 40;
 
 const ONLY_VIGNETTE_STYLE = "e2e-so-a-vinheta";
 
-async function useTheme(context: BrowserContext, baseURL: string | undefined, theme: Theme) {
-  await context.addCookies([{ name: THEME_COOKIE, value: theme, url: baseURL! }]);
+/** O tema escolhido, como se o botão do cabeçalho já tivesse sido usado. */
+function useTheme(page: Page, theme: Theme) {
+  return page.addInitScript(([key, value]) => window.localStorage.setItem(key!, value!), [THEME_KEY, theme]);
 }
 
 /** Média: a qualidade que anima os painéis (na Baixa, as transições somem). */
@@ -221,8 +222,8 @@ async function finishVignetteTransitions(page: Page) {
 
 for (const theme of ["claro", "escuro"] as const) {
   test.describe(`vinheta do palco, tema ${theme}`, () => {
-    test.beforeEach(async ({ page, context, baseURL }) => {
-      await useTheme(context, baseURL, theme);
+    test.beforeEach(async ({ page }) => {
+      await useTheme(page, theme);
       await useMediumQuality(page);
     });
 

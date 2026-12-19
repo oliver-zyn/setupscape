@@ -1,39 +1,39 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { THEME_STORAGE_KEY } from "@/lib/theme/theme";
 import { THEME_STATUS_ID, ThemeToggle } from "./ThemeToggle";
 
 /**
- * O clique do botão, com `document` e `window` de mentira: qual tema vai
- * para o <html>, qual linha vai para o `document.cookie` e o que a região
- * de anúncio passa a dizer.
+ * O clique do botão, com `document` e `window` de mentira: qual tema vai para o <html>, o que fica guardado no
+ * `localStorage` e o que a região de anúncio passa a dizer.
  */
-function browser(options: {
-  chosen?: string;
-  systemDark: boolean;
-  protocol?: "http:" | "https:";
-}) {
+function browser(options: { chosen?: string; systemDark: boolean; storageBlocked?: boolean }) {
   const dataset: Record<string, string> = {};
   if (options.chosen !== undefined) dataset.theme = options.chosen;
-  const cookies: string[] = [];
+  const saved: string[] = [];
   const status = { textContent: "" };
-  const document = {
+  vi.stubGlobal("document", {
     documentElement: { dataset },
     getElementById: (id: string) => (id === THEME_STATUS_ID ? status : null),
     get cookie() {
       return "";
     },
     set cookie(line: string) {
-      cookies.push(line);
+      throw new Error(`o tema não usa cookie: ${line}`);
     },
-  };
-  vi.stubGlobal("document", document);
+  });
   vi.stubGlobal("window", {
-    location: { protocol: options.protocol ?? "http:" },
     matchMedia: (query: string) => ({
       matches: query === "(prefers-color-scheme: dark)" && options.systemDark,
     }),
+    localStorage: {
+      setItem(key: string, value: string) {
+        if (options.storageBlocked) throw new DOMException("cota", "QuotaExceededError");
+        if (key === THEME_STORAGE_KEY) saved.push(value);
+      },
+    },
   });
-  return { dataset, cookies, status };
+  return { dataset, saved, status };
 }
 
 /** O botão é o primeiro filho; o segundo é a região de anúncio. */
@@ -41,8 +41,6 @@ function click() {
   const onClick = ThemeToggle().props.children[0].props.onClick as () => void;
   onClick();
 }
-
-const COOKIE = "Path=/; Max-Age=31536000; SameSite=Lax";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -53,14 +51,14 @@ describe("ThemeToggle: clique", () => {
     const page = browser({ systemDark: true });
     click();
     expect(page.dataset.theme).toBe("claro");
-    expect(page.cookies).toEqual([`setupscape_tema=claro; ${COOKIE}`]);
+    expect(page.saved).toEqual(["claro"]);
   });
 
   it("sem escolha e sistema claro: vai para o escuro", () => {
     const page = browser({ systemDark: false });
     click();
     expect(page.dataset.theme).toBe("escuro");
-    expect(page.cookies).toEqual([`setupscape_tema=escuro; ${COOKIE}`]);
+    expect(page.saved).toEqual(["escuro"]);
   });
 
   it("a escolha salva vale mais que o sistema", () => {
@@ -84,10 +82,7 @@ describe("ThemeToggle: clique", () => {
     click();
     click();
     expect(page.dataset.theme).toBe("claro");
-    expect(page.cookies).toEqual([
-      `setupscape_tema=escuro; ${COOKIE}`,
-      `setupscape_tema=claro; ${COOKIE}`,
-    ]);
+    expect(page.saved).toEqual(["escuro", "claro"]);
   });
 
   it("anuncia o tema que entrou, a cada clique", () => {
@@ -99,14 +94,11 @@ describe("ThemeToggle: clique", () => {
     expect(page.status.textContent).toBe("Tema claro ativado");
   });
 
-  it("Secure só quando a página está em HTTPS", () => {
-    const http = browser({ systemDark: false, protocol: "http:" });
-    click();
-    expect(http.cookies[0]).not.toContain("Secure");
-
-    const https = browser({ systemDark: false, protocol: "https:" });
-    click();
-    expect(https.cookies).toEqual([`setupscape_tema=escuro; ${COOKIE}; Secure`]);
+  it("sem como guardar, o tema troca do mesmo jeito", () => {
+    const page = browser({ systemDark: false, storageBlocked: true });
+    expect(click).not.toThrow();
+    expect(page.dataset.theme).toBe("escuro");
+    expect(page.status.textContent).toBe("Tema escuro ativado");
   });
 });
 

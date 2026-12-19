@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { cookies } from "next/headers";
 import "./globals.css";
-import { appUrlForMetadata } from "@/lib/auth/app-url";
+import { appUrlForMetadata } from "@/lib/app-url";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
-import { THEME_COOKIE_NAME, parseTheme } from "@/lib/theme/theme";
+import { THEME_SCRIPT } from "@/lib/theme/theme";
 
 /*
  * Fontes locais (OFL 1.1), variáveis em peso e largura; o `font-stretch` em faixa liga o eixo de largura dos
@@ -44,16 +43,13 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
 };
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
-  // Tema escolhido no botão do cabeçalho; sem escolha, o CSS segue o sistema.
-  const theme = parseTheme((await cookies()).get(THEME_COOKIE_NAME)?.value);
-
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="pt-BR"
-      className={`${archivo.variable} ${martianMono.variable}`}
-      data-theme={theme ?? undefined}
-    >
+    // O script do <head> põe o tema escolhido no <html> antes da hidratação: o atributo não vem do servidor.
+    <html lang="pt-BR" className={`${archivo.variable} ${martianMono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       {/* O cabeçalho fica em cada tela: no editor, por cima do palco. */}
       <body>{children}</body>
     </html>
