@@ -3,8 +3,8 @@
 # Segredos do ambiente "producao":
 #   DEPLOY_HOST         IP ou domínio da VPS
 #   DEPLOY_SSH_KEY      chave privada (ed25519) só deste app
-#   DEPLOY_KNOWN_HOSTS  linha da chave do servidor: ssh-keyscan -t ed25519 <host>
-#                       (confira a impressão digital com ssh-keygen -lf no servidor)
+#   DEPLOY_KNOWN_HOSTS  linha da chave do servidor: ssh-keyscan -t ed25519 <DEPLOY_HOST>, com o mesmo valor do
+#                       segredo (confira a impressão digital com ssh-keygen -lf no servidor)
 #
 # No servidor, a chave só roda o deploy deste app com a tag recebida: não abre shell, não faz túnel e não faz deploy
 # de outro app. Sem pull_request: o código de um fork nunca chega aos segredos nem ao packages: write.
@@ -25,6 +25,8 @@ env:
 
 jobs:
   build:
+    # O workflow_dispatch roda em qualquer branch: só a main vira imagem e vai para o servidor.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
