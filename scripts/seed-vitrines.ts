@@ -3,9 +3,8 @@
  * e2e/vitrines.json: `setups` (as vitrines, cenas válidas que o repositório precisa abrir) e `antigas` (setups de
  * versões antigas do site, que ele trata como link que não existe mais, sem quebrar).
  *
- * Acrescenta os que faltam e troca a cópia de um que mudou no JSON (pelo id); rodar de novo não muda nada. Grava
+ * Acrescenta os que faltam e troca a cópia de um que mudou no JSON (pelo slug); rodar de novo não muda nada. Grava
  * pelo mesmo arquivo e fila do repositório em arquivo, que no fim precisa abrir cada vitrine e nenhuma antiga.
- * Todos têm um dono fixo e neutro (`setupscape-vitrines`), sem conta de verdade, para não expirarem.
  *
  * DATA_DIR: a do ambiente ou, sem ela, a do .env.local. Roda com scripts/tsconfig.server.json ("server-only").
  * Uso: npm run seed:vitrines
@@ -25,7 +24,6 @@ const VITRINES_FILE = path.join(PROJECT_ROOT, "e2e", "vitrines.json");
 const UTF8_BOM = "﻿";
 
 interface RawSetup {
-  id?: unknown;
   slug?: unknown;
 }
 
@@ -74,14 +72,8 @@ async function upsert(file: string, setups: RawSetup[]): Promise<string[]> {
       const current = stored[index];
       if (current !== undefined) {
         if (isDeepStrictEqual(current, setup)) continue;
-        if (current.id !== setup.id) {
-          throw new Error(`${file} já tem outro setup com o slug ${String(setup.slug)}`);
-        }
         stored[index] = setup;
       } else {
-        if (stored.some((other) => other?.id === setup.id)) {
-          throw new Error(`${file} já tem outro setup com o id ${String(setup.id)}`);
-        }
         stored.push(setup);
       }
       written.push(String(setup.slug));

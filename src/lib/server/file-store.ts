@@ -68,17 +68,6 @@ export async function writeFileAtomic(filePath: string, content: string | Uint8A
   }
 }
 
-/** Acrescenta uma linha ao fim do arquivo, criando a pasta se preciso. */
-export async function appendLine(filePath: string, line: string): Promise<void> {
-  await mkdir(path.dirname(filePath), { recursive: true });
-  const handle = await open(filePath, "a");
-  try {
-    await handle.appendFile(`${line}\n`, "utf8");
-  } finally {
-    await handle.close();
-  }
-}
-
 /** Defender e indexador do Windows seguram o arquivo, às vezes bem mais que 200 ms: cerca de 2 s de tentativas. */
 const RENAME_RETRY_CODES = ["EPERM", "EACCES", "EBUSY"];
 export const RENAME_ATTEMPTS = 10;

@@ -1,18 +1,16 @@
-import { SiteHeader } from "@/components/auth/SiteHeader";
+import { SiteHeader } from "@/components/ui/SiteHeader";
 import { ButtonLink } from "@/components/ui/Button";
 import styles from "./page.module.css";
 
-/** Slug que não existe, inválido ou de setup sem conta que passou dos 7 dias. */
+/** Slug que não existe, inválido ou de um setup gravado numa versão antiga do site. */
 export default function SharedSetupNotFound() {
   return (
     <>
       <SiteHeader />
       <main className={styles.notFound}>
         <div className={styles.notFoundBody}>
-          <h1 className={styles.notFoundTitle}>Este setup não existe ou o link expirou</h1>
-          <p className={styles.lead}>
-            Links de setups salvos sem conta valem por 7 dias. Com conta, o link fica salvo.
-          </p>
+          <h1 className={styles.notFoundTitle}>Este setup não existe</h1>
+          <p className={styles.lead}>Confira se o link chegou inteiro. Enquanto isso, que tal montar o seu?</p>
           <ButtonLink href="/" variant="primary">
             Montar um setup
           </ButtonLink>

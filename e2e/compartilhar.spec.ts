@@ -41,7 +41,7 @@ test.describe("link compartilhado", () => {
     // Pelo pedido, não pela página: o 404 do documento sairia como erro no console do navegador.
     const response = await request.get("/s/Antiga0001");
     expect(response.status()).toBe(404);
-    expect(await response.text()).toContain("Este setup não existe ou o link expirou");
+    expect(await response.text()).toContain("Este setup não existe");
   });
 
   test("\"Montar o meu\" de um setup antigo abre o editor vazio, com o aviso", async ({ page }) => {

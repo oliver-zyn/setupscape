@@ -34,15 +34,15 @@ import { SITE_DESCRIPTION } from "@/lib/site";
 export const alt = "Setup compartilhado no Setupscape";
 export const size = { width: OG_CARD_FORMAT.width, height: OG_CARD_FORMAT.height };
 export const contentType = "image/png";
-/** Lê o setup a cada pedido: ele pode expirar ou mudar de cena. */
+/** Lê o setup a cada pedido: a prévia do slug que ainda não existe não pode ficar guardada no build. */
 export const dynamic = "force-dynamic";
 
-/** Uma hora em cache: o dono pode trocar as peças e o link sem conta expira. */
+/** Uma hora em cache: o setup não muda, mas uma falha passageira ao ler a imagem não fica presa por dias. */
 const CACHE_CONTROL = "public, max-age=3600";
 
 /**
  * Prévia do link `/s/[slug]` no visual do card, nas instâncias estáticas da Archivo (nada baixado). Sem a imagem
- * da cena, o lugar dela traz o título grande; setup inexistente ou expirado sai com a imagem genérica, nunca erro.
+ * da cena, o lugar dela traz o título grande; setup inexistente sai com a imagem genérica, nunca erro.
  */
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;

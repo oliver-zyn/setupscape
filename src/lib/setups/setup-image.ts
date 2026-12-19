@@ -71,15 +71,12 @@ export function readJpegSize(bytes: Uint8Array): { width: number; height: number
   return null;
 }
 
-/** Onde as imagens ficam; quem chama já validou os bytes e o slug. */
+/** Onde as imagens ficam, uma por setup já gravado; quem chama já validou os bytes e o slug. */
 export interface SetupImageStore {
+  /** Guarda a imagem do setup; se já havia uma, troca. */
   save(slug: string, image: Uint8Array): Promise<void>;
   /** A imagem guardada, ou null se não há. */
   get(slug: string): Promise<Uint8Array | null>;
-  /** Apaga a imagem; sem imagem, não faz nada. */
-  delete(slug: string): Promise<void>;
-  /** Slugs que têm imagem guardada (para a limpeza). */
-  listSlugs(): Promise<string[]>;
 }
 
 /** A imagem do campo já validada, ou null (o motivo vai para `onReject`); acima do teto, nem é lida. */

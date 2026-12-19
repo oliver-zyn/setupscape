@@ -1,4 +1,4 @@
-/* Setup inexistente ou expirado: o texto direto no fundo, sem palco nem cartão. */
+/* Setup inexistente: o texto direto no fundo, sem palco nem cartão. */
 .notFound {
   display: flex;
   flex: 1;

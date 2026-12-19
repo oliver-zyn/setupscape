@@ -21,7 +21,7 @@ export type OgCardContent =
       /** A cena em JPEG, conferida de novo (`validateSetupImage`); null sem imagem. */
       image: Uint8Array | null;
     }
-  /** Setup inexistente, expirado ou que não deu para ler: a imagem do site. */
+  /** Setup inexistente ou que não deu para ler: a imagem do site. */
   | { kind: "generic" };
 
 /**
