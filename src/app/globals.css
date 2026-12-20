@@ -76,7 +76,7 @@
   /* Forma do brilho do botão principal; a cor vem do acento. Menor no claro. */
   --glow-primary-shape: 0 2px 12px -4px;
 
-  /* Fora da direção, com valor por tema: o brilho do fundo e a sombra curta (veja "Apelidos" na direção). */
+  /* Apelidos com valor próprio por tema: o brilho do fundo e a sombra curta (veja "Apelidos" na direção). */
   --color-bg-glow: rgb(72 86 220 / 0.08);
   --shadow-overlay: 0 1px 3px rgb(22 24 64 / 0.12);
 

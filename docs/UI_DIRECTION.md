@@ -342,6 +342,6 @@ Alguns módulos usam nomes fora desta direção. No `globals.css`, eles são ape
 | `--gutter` | `--space-l` | 404 |
 | `--radius` | `--radius-pop` | 404 |
 | `--radius-small` | `--radius-control` | campo do título ao salvar |
-| `--button-padding`, `--button-padding-compact` | `--space-s` `--space-xl` e `--space-xs` 0.875rem | botão normal e compacto (`Button.module.css`) |
+| `--button-padding`, `--button-padding-compact` | normal: `--space-s` `--space-xl`; compacto: `--space-xs` 0.875rem | botão normal e compacto (`Button.module.css`) |
 | `--motion-fast`, `--motion-base` | 120 ms e 180 ms; zero com menos movimento e na Baixa | marcadores da cena |
 | `--motion-ease` | `--ease-standard` | marcadores da cena |
