@@ -140,7 +140,7 @@
   min-height: 0;
 }
 
-/* No computador, a lista rola sozinha, entre o cabeçalho e os ajustes. */
+/* No computador, a lista rola sozinha, sob o cabeçalho do painel. */
 .panelBody {
   flex: 1;
   min-height: 0;
@@ -149,7 +149,7 @@
   padding: var(--space-s) var(--space-l) var(--space-l);
 }
 
-/* Os ajustes depois da única divisória do painel: a qualidade e, só na gaveta, vista e luz. */
+/* Os ajustes depois da única divisória do painel: vista e luz, só na gaveta. */
 .settings {
   display: flex;
   flex: none;
