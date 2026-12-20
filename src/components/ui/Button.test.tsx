@@ -50,7 +50,7 @@ describe("Button", () => {
   it("envia o formulário só quando pedido, levando name e value", () => {
     const html = renderToStaticMarkup(
       <Button type="submit" name="guardar" value="1">
-        Entrar
+        Salvar
       </Button>,
     );
     expect(html).toContain('type="submit"');
@@ -109,8 +109,8 @@ describe("Button", () => {
   });
 
   it("só com ícone: quadrado, com o nome no aria-label", () => {
-    const html = renderToStaticMarkup(<Button variant="ghost" icon={ICON} aria-label="Esconder painéis" />);
-    expect(html).toContain('aria-label="Esconder painéis"');
+    const html = renderToStaticMarkup(<Button variant="ghost" icon={ICON} aria-label="Ajustes" />);
+    expect(html).toContain('aria-label="Ajustes"');
     expect(classesOf(html)).toEqual([styles.button, styles.ghost, styles.iconOnly]);
   });
 
@@ -139,13 +139,13 @@ describe("ButtonLink", () => {
 
   it("as classes do link são as mesmas do botão", () => {
     const link = renderToStaticMarkup(
-      <ButtonLink href="/entrar" variant="ghost" size="compact">
-        Entrar
+      <ButtonLink href="/" variant="ghost" size="compact">
+        Montar um setup
       </ButtonLink>,
     );
     const button = renderToStaticMarkup(
       <Button variant="ghost" size="compact">
-        Entrar
+        Montar um setup
       </Button>,
     );
     expect(classesOf(link)).toEqual(classesOf(button));
