@@ -323,27 +323,25 @@ O texto secundário (`--color-text-muted`) só vai sobre superfície lisa (vidro
 - Rótulo e ícone repetindo a mesma informação.
 - Cor, tamanho ou duração escritos à mão num módulo.
 
-## Do token antigo para o novo
+## Apelidos
 
-Os tokens antigos continuam no `globals.css` como apelidos dos novos só onde uma tela ainda os usa (marcadores, 404; a vista e a luz ficam no cabeçalho da /s e a qualidade no painel que se esconde). Os que ninguém usava mais saíram: `--font-size-*`, `--color-hover-tint`, `--color-swatch-outline`, `--control-height-compact`, `--motion-shift`, `--motion-ease-out` e `--color-accent-hover` (os usos foram trocados pelos tokens novos).
+Alguns módulos usam nomes fora desta direção. No `globals.css`, eles são apelidos dos tokens acima ou, sem token igual, têm valor próprio. Tela nova usa só os tokens da direção. Ao mexer num desses módulos, troque o apelido pelo token e apague o apelido que ficar sem uso.
 
-| Antigo | Novo |
-| --- | --- |
-| `--color-surface` | `--color-raised` |
-| `--color-border` | `--color-line` |
-| `--color-border-strong` | `--color-line-strong` (o `--color-swatch-outline` saiu) |
-| `--color-accent` | `--accent` |
-| `--color-accent-hover` | saiu: o botão principal ganha brilho no hover (brilho maior, no `Button.module.css`) |
-| `--color-hover-tint` | saiu: `--color-hover` |
-| `--color-overlay` | `--color-glass` |
-| `--color-overlay-border` | `--color-line` |
-| `--color-bg-glow` | sem equivalente: brilho do fundo das telas atuais, por tema (luz índigo de LED nos dois) |
-| `--shadow-overlay` | sem equivalente: valor por tema, com a tinta índigo no claro (o novo só tem `--shadow-pop`) |
-| `--font-size-*` | saíram: `-xs` virou `--text-meta`, `-small` virou `--text-ui` e `-title` (404) virou `--text-lead` |
-| `--space-1` a `--space-5` | `--space-xs`, `--space-s`, `--space-l`, `--space-xl`; `--space-5` mantém 2.5rem (o `--space-3xl` é 3rem); o `--space-1` saiu, ninguém usava |
-| `--gutter` | `--space-l` |
-| `--radius`, `--radius-small` | `--radius-pop`, `--radius-control` |
-| `--control-height` | mesmo nome, agora 36 px (era 40 px) |
-| `--control-height-compact` | saiu: `--control-height-s` (as pílulas de vista e luz do /s ficaram com 28 px) |
-| `--button-padding`, `--button-padding-compact` | `--space-s` e `--space-xl`; `--space-xs` e 0.875rem |
-| `--motion-*` | `--motion-ease` aponta para `--ease-standard`; `--motion-fast` e `--motion-base` mantêm 120 ms e 180 ms (e vão a zero com menos movimento e na Baixa); `--motion-shift` e `--motion-ease-out` saíram |
+| Apelido | Valor | Quem usa |
+| --- | --- | --- |
+| `--color-surface` | `--color-raised` | marcadores da cena, campo do título ao salvar, doca e folha do editor no celular |
+| `--color-border` | `--color-line` | 404 |
+| `--color-border-strong` | `--color-line-strong` | campo do título ao salvar |
+| `--color-overlay` | `--color-glass` | marcadores da cena |
+| `--color-overlay-border` | `--color-line` | marcadores da cena |
+| `--color-accent` | `--accent` | nenhum módulo |
+| `--color-bg-glow` | por tema: luz índigo de LED, quase transparente | brilho do fundo da página (`body::before`) |
+| `--shadow-overlay` | por tema: sombra curta, na tinta índigo no claro | marcadores da cena, aba ativa do cartão do grupo, opção marcada da barra da câmera |
+| `--space-2` | `--space-s` | campo do título ao salvar |
+| `--space-3`, `--space-4`, `--space-5` | `--space-l`, `--space-xl` e 2.5rem | 404 |
+| `--gutter` | `--space-l` | 404 |
+| `--radius` | `--radius-pop` | 404 |
+| `--radius-small` | `--radius-control` | campo do título ao salvar |
+| `--button-padding`, `--button-padding-compact` | `--space-s` `--space-xl` e `--space-xs` 0.875rem | botão normal e compacto (`Button.module.css`) |
+| `--motion-fast`, `--motion-base` | 120 ms e 180 ms; zero com menos movimento e na Baixa | marcadores da cena |
+| `--motion-ease` | `--ease-standard` | marcadores da cena |
