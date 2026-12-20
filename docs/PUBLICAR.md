@@ -50,7 +50,7 @@ Dois workflows em `.github/workflows/`:
   2. `build`: só depois dos testes. Gera a imagem com o cache do GitHub Actions e publica `ghcr.io/oliver-zyn/setupscape:sha-<7 caracteres do commit>` e `:latest` (pacote público).
   3. `deploy`: no ambiente `producao`, entra por SSH no servidor e pede o deploy da tag nova. O `GITHUB_TOKEN` fica sem permissão nenhuma (`permissions: {}`).
 
-Limites de tempo: 15 min nos testes, 30 no build e 10 no deploy.
+Limites de tempo: 15 min nos testes, 30 no build e 15 no deploy. No deploy, a trava do servidor pode esperar até 10 min por outro deploy em andamento; o resto cobre o deploy em si e as novas tentativas.
 
 **SSH.** Os segredos do ambiente `producao` são `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (a chave privada só deste app) e `DEPLOY_KNOWN_HOSTS` (a linha da chave do servidor). No servidor, a chave só roda o deploy deste app com a tag recebida: não abre shell, não faz túnel e não faz deploy de outro app. O `ssh` usa `ConnectTimeout=20`, `ServerAliveInterval=15` e `ServerAliveCountMax=4`.
 

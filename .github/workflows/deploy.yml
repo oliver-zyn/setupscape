@@ -69,7 +69,8 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # A trava do servidor espera até 10 min por outro deploy; o resto cobre o deploy e as novas tentativas.
+    timeout-minutes: 15
     environment: producao
     # Só usa o SSH: o GITHUB_TOKEN fica sem permissão nenhuma.
     permissions: {}
