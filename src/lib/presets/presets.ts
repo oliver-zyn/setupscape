@@ -10,7 +10,7 @@ import tudoBranco from "../../../data/presets/tudo-branco.json";
 import { PresetSchema, type EditorPreset, type Preset } from "./schema";
 import { presetSwatch } from "./swatch";
 
-/** Os arquivos de `data/presets`, na ordem da lista "Começar de um modelo". */
+/** Os arquivos de `data/presets`, na ordem da galeria "Setups prontos". */
 export const PRESET_FILES: readonly unknown[] = [
   roxoSonhador,
   gamerVermelho,
@@ -37,7 +37,7 @@ function parsePresets(files: readonly unknown[]): Preset[] {
 
 export const PRESETS: readonly Preset[] = parsePresets(PRESET_FILES);
 
-/** Os modelos com a amostra de cores, como a lista "Começar de um modelo" os mostra. */
+/** Os modelos com a amostra de cores, como a galeria "Setups prontos" os mostra. */
 export const EDITOR_PRESETS: readonly EditorPreset[] = PRESETS.map((preset) => ({
   ...preset,
   amostra: presetSwatch(preset.cena),

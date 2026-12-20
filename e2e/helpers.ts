@@ -17,7 +17,7 @@ export function sceneCanvas(page: Page): Locator {
 
 /**
  * Controles HTML da cena por cima do canvas: no editor, só os marcadores; no
- * /s, nenhum (vista, luz e qualidade ficam no cabeçalho e no painel).
+ * /s, nenhum (vista e luz ficam no cabeçalho e, no celular, embaixo, fora da cena).
  */
 function sceneControls(page: Page): Locator[] {
   const region = sceneRegion(page);
