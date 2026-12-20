@@ -36,7 +36,7 @@
   /* O quarto de dia: vidro, hover, linhas, sombras e vinheta na tinta índigo da parede, nunca o preto puro. */
   --color-bg: #e2e2ec;
   --color-raised: #fbfbfe;
-  /* Vidro leitoso dos painéis sobre o palco e, mais denso, do seletor. */
+  /* Vidro leitoso dos painéis sobre o palco e, mais denso, do cartão do grupo e da gaveta do /s. */
   --color-glass-tint: rgb(238 238 246 / 0.9);
   --color-glass-strong-tint: rgb(238 238 246 / 0.95);
   --color-text: #161727;
@@ -76,7 +76,7 @@
   /* Forma do brilho do botão principal; a cor vem do acento. Menor no claro. */
   --glow-primary-shape: 0 2px 12px -4px;
 
-  /* Tokens antigos, sem equivalente na direção (marcadores, 404). */
+  /* Apelidos com valor próprio por tema: o brilho do fundo e a sombra curta (veja "Apelidos" na direção). */
   --color-bg-glow: rgb(72 86 220 / 0.08);
   --shadow-overlay: 0 1px 3px rgb(22 24 64 / 0.12);
 
@@ -237,7 +237,7 @@
   --stage-vignette-radius-x: 0.7896;
   --stage-vignette-radius-y: 0.7106;
 
-  /* Apelidos dos tokens antigos que os marcadores e a 404 usam; sem token igual, o valor antigo fica. */
+  /* Apelidos fora da direção, usados por alguns módulos (veja "Apelidos" na direção). */
   --color-surface: var(--color-raised);
   --color-border: var(--color-line);
   --color-border-strong: var(--color-line-strong);
@@ -372,7 +372,7 @@
   --focus-ring:
     0 0 0 2px var(--color-raised),
     0 0 0 4px var(--accent);
-  /* Apelido de token antigo (vista, luz e qualidade da cena do /s). */
+  /* Apelido do `--accent`, sem uso nos módulos. */
   --color-accent: var(--accent);
 }
 

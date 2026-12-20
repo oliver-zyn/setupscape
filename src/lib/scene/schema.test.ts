@@ -522,7 +522,7 @@ describe("parseScene: opções do gabinete e da placa de vídeo", () => {
     );
   });
 
-  it("CPU, memória, armazenamento e fonte saíram da cena", () => {
+  it("o PC recusa as chaves cpu, ram, armazenamento, fonte e config", () => {
     for (const key of ["cpu", "ram", "armazenamento", "fonte", "config"]) {
       expect(expectError(pc({ [key]: "x" }))).toBe(`itens[0]: chave desconhecida: "${key}"`);
     }

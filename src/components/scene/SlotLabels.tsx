@@ -72,7 +72,7 @@ interface SlotLabelsProps {
   isActive: (groupId: SlotGroupId) => boolean;
   onHoverChange: (groupId: SlotGroupId, hovered: boolean) => void;
   onFocusChange: (groupId: SlotGroupId, focused: boolean) => void;
-  /** O rótulo clicado vai junto: recebe o foco de volta quando o seletor fecha. */
+  /** Marcador escolhido, com o rótulo clicado. */
   onSelect: (groupId: SlotGroupId, opener: HTMLElement) => void;
 }
 

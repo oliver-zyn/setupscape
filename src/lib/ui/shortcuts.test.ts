@@ -87,7 +87,7 @@ function elementIn(options: { ancestors?: string[]; modalOpen?: boolean; tagName
 }
 
 describe("atalhos com um diálogo aberto", () => {
-  it("com o foco num diálogo (o login ou o popover de salvar), a tecla é dele", () => {
+  it("com o foco num diálogo (a galeria de setups prontos ou o popover de salvar), a tecla é dele", () => {
     for (const ancestor of ["dialog", "role=dialog"]) {
       const target = elementIn({ ancestors: [ancestor] });
       expect(isDialogActive(target), ancestor).toBe(true);

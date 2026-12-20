@@ -139,7 +139,7 @@ npx playwright test --project=desktop   # um projeto só
 
 A direção visual fica em `docs/UI_DIRECTION.md`, com os tokens em `src/app/globals.css`. Nenhuma cor, tamanho, raio, sombra ou duração solta nos módulos: tudo pelas variáveis. Os componentes base vêm da Base UI (`@base-ui/react`, sem estilo próprio), com CSS Modules; nada de Tailwind nem de biblioteca com CSS próprio. Fontes só locais e nenhum recurso externo em tempo de execução.
 
-O `src/lib/theme/theme-tokens.test.ts` lê o `docs/UI_DIRECTION.md` e confere a tabela "Do token antigo para o novo" contra o `globals.css`: mover ou renomear o arquivo quebra o teste.
+O `src/lib/theme/theme-tokens.test.ts` lê o `docs/UI_DIRECTION.md` e confere que todo token citado nele, os apelidos inclusive, existe no `globals.css`: mover ou renomear o arquivo quebra o teste.
 
 ## Bibliotecas de terceiros
 

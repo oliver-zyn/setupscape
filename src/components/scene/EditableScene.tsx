@@ -42,7 +42,7 @@ export interface EditableSceneProps {
   selectedGroup: EditorGroupId | null;
   /** Id do cartão do grupo, para o `aria-controls` dos rótulos. */
   panelId: string;
-  /** Marcador clicado: o rótulo vai junto, para receber o foco de volta; o disco 3D, não. */
+  /** Marcador clicado, com o rótulo; o disco 3D manda `null`. */
   onSlotSelect: (groupId: SlotGroupId, opener: HTMLElement | null) => void;
   onItemSelect: (item: AssembledItem) => void;
   /** Primeiro quadro com a cena inteira (`SceneCanvas`): o palco tira o carregamento. */

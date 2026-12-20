@@ -234,7 +234,7 @@ describe("imagem do link (og)", () => {
     }
   });
 
-  it("o título vai grande (o lugar que era da lista), em até quatro linhas, entre a marca e o rodapé", () => {
+  it("o título vai grande, em até quatro linhas, entre a marca e o rodapé", () => {
     const layout = layoutFor(OG_CARD_FORMAT, { title: LONG_TITLE });
     const titles = byRole(layout, "title");
     expect(titles[0]?.size).toBeGreaterThanOrEqual(40);

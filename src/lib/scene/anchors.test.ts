@@ -23,7 +23,7 @@ const ANCHORS_120: Readonly<Record<SlotId, readonly [SlotAnchor, ...SlotAnchor[]
 };
 
 /** Tabela de encaixes da `desk_120` em docs/MODELOS_3D.md ("Mesas"). */
-const STYLE_KIT_SOCKETS = {
+const DOC_SOCKETS = {
   pc: [0.45, 0.75, -0.05],
   monitor: [0, 0.75, -0.12],
   teclado: [-0.08, 0.75, 0.15],
@@ -64,8 +64,8 @@ function group(id: SlotGroupId) {
 
 describe("âncoras dos slots", () => {
   it("segue a tabela de encaixes de docs/MODELOS_3D.md", () => {
-    for (const [slot, position] of Object.entries(STYLE_KIT_SOCKETS)) {
-      expectPosition(firstAnchor(slot as keyof typeof STYLE_KIT_SOCKETS).position, position);
+    for (const [slot, position] of Object.entries(DOC_SOCKETS)) {
+      expectPosition(firstAnchor(slot as keyof typeof DOC_SOCKETS).position, position);
     }
     expectPosition(firstAnchor("extra").position, SOCKET_EXTRA);
   });
@@ -212,7 +212,7 @@ describe("getSlotGroupMarker", () => {
   it("marca os grupos de um slot na posição do slot", () => {
     for (const id of ["pc", "monitor", "cadeira"] as const) {
       const marker = getSlotGroupMarker(group(id), FIXED);
-      expectPosition(marker.position, STYLE_KIT_SOCKETS[id]);
+      expectPosition(marker.position, DOC_SOCKETS[id]);
       expect(marker.surface).toBe(firstAnchor(id).surface);
     }
   });

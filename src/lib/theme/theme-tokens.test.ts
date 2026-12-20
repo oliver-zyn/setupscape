@@ -32,8 +32,6 @@ const ACCENT_BLOCK = "[data-accent]";
 const REDUCED_MOTION = "@media (prefers-reduced-motion: reduce)";
 /** Comentário do `:root` que separa os tokens do tema dos que não mudam. */
 const SHARED_MARKER = "Daqui para baixo";
-/** Seção da direção com os apelidos antigos, que saem quando as telas forem refeitas. */
-const ALIASES_HEADING = "## Do token antigo para o novo";
 
 /**
  * Zonas da luz por zona (`data-accent`), as mesmas que a casca do editor põe
@@ -75,11 +73,9 @@ function themedNames(css: string): string[] {
   return [...declarations(body.slice(0, cut)).keys()];
 }
 
-/** Tokens que a direção nomeia, fora a tabela dos apelidos antigos. */
+/** Tokens que a direção nomeia, os apelidos inclusive. */
 function directionTokens(doc: string): string[] {
-  const cut = doc.indexOf(ALIASES_HEADING);
-  const text = cut === -1 ? doc : doc.slice(0, cut);
-  return [...new Set([...text.matchAll(/`(--[a-z0-9-]+)`/g)].map(([, name]) => name ?? ""))];
+  return [...new Set([...doc.matchAll(/`(--[a-z0-9-]+)`/g)].map(([, name]) => name ?? ""))];
 }
 
 function parseColor(value: string | undefined): Rgba {

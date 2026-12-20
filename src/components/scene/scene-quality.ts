@@ -45,7 +45,7 @@ export function useSceneQuality(): SceneQuality {
 
 type InlineStyle = Pick<CSSStyleDeclaration, "setProperty" | "removeProperty">;
 
-/** Os dois vidros do site: o dos painéis e o mais denso, do seletor e da gaveta. */
+/** Os dois vidros do site: o dos painéis e o mais denso, do cartão do grupo e da gaveta. */
 const GLASS_COLORS = ["--color-glass", "--color-glass-strong"] as const;
 
 /**
