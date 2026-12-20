@@ -36,7 +36,7 @@ Minimalista e estilizado: formas simples, cores sólidas, sem texturas e sem det
 | Tela desligada | `screen_off` | #0b0c0f |
 | Detalhe (acento) | `accent` | #3d5afe |
 | Vidro (alfa 0,3) | `glass_tint` | #46546b |
-| Parede do quarto (padrão) | `wall` | #2b2d42 |
+| Parede do quarto (no GLB; o site pinta com a cor da cena) | `wall` | #2b2d42 |
 | Chão do quarto | `floor` | #d6d1c7 |
 | Vidro opaco da janela | `window_glass` | #d3e3ee |
 | Folhagem da planta | `leaf_green` | #4f9a66 |
