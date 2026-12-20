@@ -134,7 +134,6 @@ function OgCard({ layout, image }: { layout: ShareCardLayout; image: Uint8Array 
       {image === null ? (
         <div style={{ ...box(scene), background: CARD_COLORS.raised }} />
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element -- o ImageResponse só desenha <img>
         <img
           src={`data:${SETUP_IMAGE_TYPE};base64,${Buffer.from(image).toString("base64")}`}
           width={scene.width}
@@ -196,7 +195,6 @@ function Vignette({ area }: { area: CardBox }) {
     `<stop offset="1" stop-color="${color}" stop-opacity="${a}"/>` +
     `</radialGradient></defs><rect width="${area.width}" height="${area.height}" fill="url(#v)"/></svg>`;
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- o ImageResponse só desenha <img>
     <img
       src={`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`}
       width={area.width}

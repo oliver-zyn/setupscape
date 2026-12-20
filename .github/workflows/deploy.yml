@@ -1,4 +1,4 @@
-# Build da imagem, push no GHCR e deploy na VPS por SSH a cada push na main.
+# Testes (ci.yml), build da imagem, push no GHCR e deploy na VPS por SSH a cada push na main.
 #
 # Segredos do ambiente "producao":
 #   DEPLOY_HOST         IP ou domínio da VPS
@@ -24,10 +24,18 @@ env:
   IMAGE: ghcr.io/${{ github.repository }} # o GHCR exige minúsculas
 
 jobs:
-  build:
+  test:
     # O workflow_dispatch roda em qualquer branch: só a main vira imagem e vai para o servidor.
     if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  build:
+    needs: test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -61,8 +69,19 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # Uma tentativa leva até uns 15 min no pior caso: a trava do servidor espera até 10 min por outro deploy (de
+    # qualquer app), e o deploy em si leva uns 5 (pull, healthcheck de 90 s e, se falhar, a volta para a tag anterior).
+    # Se a conexão cair no meio, a nova tentativa pode levar outro tanto: 30 min cobrem as duas. Se o tempo estourar, o
+    # deploy no servidor vai até o fim do mesmo jeito; só o job fica vermelho.
+    timeout-minutes: 30
     environment: producao
+    # Só usa o SSH: o GITHUB_TOKEN fica sem permissão nenhuma.
+    permissions: {}
     steps:
+      # Tenta de novo só quando o ssh sai com 255 (falha de conexão). Outro código é a saída do bin/deploy, que já
+      # voltou a versão anterior: falha na hora. Repetir é seguro: o deploy no servidor roda desligado da conexão,
+      # então o que perdeu a conexão vai até o fim e solta a trava; a nova tentativa espera a trava e repete a mesma
+      # tag, que não muda nada. Um pedido mais novo do mesmo app faz o mais antigo desistir.
       - name: deploy por ssh
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
@@ -74,5 +93,18 @@ jobs:
           printf '%s\n' "$KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            "deploy@$HOST" "$APP" "$TAG"
+          for tentativa in 1 2 3; do
+            status=0
+            ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+              "deploy@$HOST" "$APP" "$TAG" || status=$?
+            if [ "$status" -ne 255 ]; then
+              exit "$status"
+            fi
+            echo "::warning::o ssh saiu com 255 (falha de conexão) na tentativa $tentativa de 3"
+            if [ "$tentativa" -lt 3 ]; then
+              sleep 15
+            fi
+          done
+          echo "::error::sem conexão com o servidor depois de 3 tentativas"
+          exit 255
