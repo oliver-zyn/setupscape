@@ -69,15 +69,19 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    # A trava do servidor espera até 10 min por outro deploy; o resto cobre o deploy e as novas tentativas.
-    timeout-minutes: 15
+    # Uma tentativa leva até uns 15 min no pior caso: a trava do servidor espera até 10 min por outro deploy (de
+    # qualquer app), e o deploy em si leva uns 5 (pull, healthcheck de 90 s e, se falhar, a volta para a tag anterior).
+    # Se a conexão cair no meio, a nova tentativa pode levar outro tanto: 30 min cobrem as duas. Se o tempo estourar, o
+    # deploy no servidor vai até o fim do mesmo jeito; só o job fica vermelho.
+    timeout-minutes: 30
     environment: producao
     # Só usa o SSH: o GITHUB_TOKEN fica sem permissão nenhuma.
     permissions: {}
     steps:
       # Tenta de novo só quando o ssh sai com 255 (falha de conexão). Outro código é a saída do bin/deploy, que já
-      # voltou a versão anterior: falha na hora. Repetir é seguro: o bin/deploy usa uma trava e, com a mesma tag, não
-      # muda nada.
+      # voltou a versão anterior: falha na hora. Repetir é seguro: o deploy no servidor roda desligado da conexão,
+      # então o que perdeu a conexão vai até o fim e solta a trava; a nova tentativa espera a trava e repete a mesma
+      # tag, que não muda nada. Um pedido mais novo do mesmo app faz o mais antigo desistir.
       - name: deploy por ssh
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}

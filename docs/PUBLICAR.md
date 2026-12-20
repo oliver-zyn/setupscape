@@ -50,11 +50,11 @@ Dois workflows em `.github/workflows/`:
   2. `build`: só depois dos testes. Gera a imagem com o cache do GitHub Actions e publica `ghcr.io/oliver-zyn/setupscape:sha-<7 caracteres do commit>` e `:latest` (pacote público).
   3. `deploy`: no ambiente `producao`, entra por SSH no servidor e pede o deploy da tag nova. O `GITHUB_TOKEN` fica sem permissão nenhuma (`permissions: {}`).
 
-Limites de tempo: 15 min nos testes, 30 no build e 15 no deploy. No deploy, a trava do servidor pode esperar até 10 min por outro deploy em andamento; o resto cobre o deploy em si e as novas tentativas.
+Limites de tempo: 15 min nos testes, 30 no build e 30 no deploy. Uma tentativa de deploy leva até uns 15 min no pior caso: a trava do servidor espera até 10 min por outro deploy (de qualquer app), e o deploy em si leva uns 5 (pull, verificação de saúde de 90 s e, se falhar, a volta para a tag anterior). Se a conexão cair no meio, a nova tentativa pode levar outro tanto: 30 min cobrem as duas. Se o tempo estourar, o deploy no servidor vai até o fim do mesmo jeito; só o job fica vermelho.
 
 **SSH.** Os segredos do ambiente `producao` são `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (a chave privada só deste app) e `DEPLOY_KNOWN_HOSTS` (a linha da chave do servidor). No servidor, a chave só roda o deploy deste app com a tag recebida: não abre shell, não faz túnel e não faz deploy de outro app. O `ssh` usa `ConnectTimeout=20`, `ServerAliveInterval=15` e `ServerAliveCountMax=4`.
 
-**Novas tentativas.** O deploy tenta até 3 vezes, com 15 s de pausa, só quando o `ssh` sai com 255 (falha de conexão). Qualquer outro código é a resposta do servidor e falha na hora: se a versão nova não passa na verificação de saúde, o servidor já voltou sozinho para a anterior. Repetir é seguro, porque o deploy no servidor usa uma trava e, com a mesma tag, não muda nada.
+**Novas tentativas.** O deploy tenta até 3 vezes, com 15 s de pausa, só quando o `ssh` sai com 255 (falha de conexão). Qualquer outro código é a resposta do servidor e falha na hora: se a versão nova não passa na verificação de saúde, o servidor já voltou sozinho para a anterior. Repetir é seguro, porque o deploy no servidor roda desligado da conexão: o que perdeu a conexão vai até o fim e solta a trava, e a nova tentativa espera a trava e repete a mesma tag, que não muda nada. Um pedido mais novo do mesmo app faz o mais antigo desistir.
 
 **Voltar uma versão.** No servidor, faça o deploy da tag anterior (`sha-…`): as tags ficam no GHCR.
 
