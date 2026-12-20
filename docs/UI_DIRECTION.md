@@ -9,7 +9,7 @@ O Setupscape é o lugar onde a pessoa monta a mesa dos sonhos e mostra para os o
 O que torna a interface nossa, e não de um template:
 
 1. **Luz por zona.** Cada grupo de peças tem uma cor, como um perfil de RGB. Quando a pessoa mexe no PC, a interface acende em azul; no monitor, em ciano; e assim por diante. A cor aparece no anel do item escolhido, na tinta do grupo aberto na doca, no anel de foco, no filete do cartão do grupo e no filete de LED sob o wordmark; na lista de peças do /s, cada grupo tem um ponto na cor dele. O botão principal fica de fora: é sempre o ciano da marca. Sem grupo escolhido, a interface fica em branco e tinta (neutra).
-2. **Largura da letra como hierarquia.** Uma família só (Archivo, variável em peso e largura). Expandida e pesada para a marca e os rótulos de seção; normal para ler; um pouco condensada para os nomes de peça, que são longos ("Gabinete torre média preto com frente de vidro") e moram em colunas estreitas. Números e medidas em monoespaçada (Martian Mono).
+2. **Largura da letra como hierarquia.** Uma família só (Archivo, variável em peso e largura). Expandida e pesada para a marca; larga para os rótulos de seção e os títulos; normal para ler; um pouco condensada para os nomes de peça, que são longos ("Gabinete torre média preto com frente de vidro") e moram em colunas estreitas. Números e medidas em monoespaçada (Martian Mono).
 3. **Pouca moldura.** O que fica sobre o palco é vidro: o cartão do grupo, a doca e a barra da câmera flutuam, com raio e sombra; o painel de peças do /s é uma coluna presa à borda, sem borda nem sombra. Dentro deles, a separação vem do vidro, do peso e do espaço, não de caixas.
 
 A ousadia fica num lugar só: a luz por zona. Todo o resto é quieto.
@@ -312,7 +312,7 @@ O texto secundário (`--color-text-muted`) só vai sobre superfície lisa (vidro
 - A mesma ação tem o mesmo nome do começo ao fim: o botão "Copiar link" vira "Link copiado".
 - Erro diz o que houve e o que fazer, sem pedir desculpa.
 - Vazio convida a agir: com o editor vazio, a galeria abre com "Comece por um setup pronto" e "Montar do zero".
-- Nada de seta escrita no texto do botão (o ícone de seta só no "Próximo" e no menu "Baixar card"), nada de texto unido por ponto do meio, nada de travessão em rótulo. A única exceção é a linha de características de uma peça (`27" · Full HD · 165 Hz · IPS`): ali o ponto do meio separa medidas, é só visual (`aria-hidden`) e o leitor de tela lê os itens separados.
+- Nada de seta escrita no texto do botão (o ícone de seta só no "Próximo" e no menu "Baixar card"), nada de texto unido por ponto do meio, nada de travessão em rótulo. A única exceção são os detalhes de uma peça na dica da lista (`2 na frente · 2 no topo · 1 atrás`): ali o ponto do meio separa os itens, é só visual (`aria-hidden`) e o leitor de tela lê os itens separados.
 
 ## O que não fazer
 
