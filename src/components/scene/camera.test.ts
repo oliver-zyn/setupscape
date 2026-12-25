@@ -263,6 +263,15 @@ describe("applyPose", () => {
 });
 
 describe("poseInStage: a vista centrada no espaço livre da interface", () => {
+  it("só com a folha ou a gaveta aberta num celular baixo o setup entra por baixo da interface", () => {
+    expect(TIGHT_LAYOUTS.map(({ name }) => name)).toEqual([
+      "editor 360×640 folha aberta",
+      "editor 390×844 folha aberta e aviso",
+      "editor 360×640 folha aberta e aviso",
+      "/s 844×390 gaveta aberta e título",
+    ]);
+  });
+
   const CARD_CLOSED = chromeLayout("editor 1280×800 cartão fechado");
   const CARD_OPEN = chromeLayout("editor 1280×800 cartão aberto");
   const LAYOUTS = [...STAGE_LAYOUTS, FOUR_SIDES];
