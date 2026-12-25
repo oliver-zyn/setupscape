@@ -72,8 +72,7 @@ interface SlotLabelsProps {
   isActive: (groupId: SlotGroupId) => boolean;
   onHoverChange: (groupId: SlotGroupId, hovered: boolean) => void;
   onFocusChange: (groupId: SlotGroupId, focused: boolean) => void;
-  /** Marcador escolhido, com o rótulo clicado. */
-  onSelect: (groupId: SlotGroupId, opener: HTMLElement) => void;
+  onSelect: (groupId: SlotGroupId) => void;
 }
 
 /**
@@ -192,7 +191,7 @@ export function SlotLabels({
             aria-label={accessibleNames.get(groupId)}
             aria-current={groupId === selectedGroup ? "true" : undefined}
             aria-controls={panelId}
-            onClick={(event) => onSelect(groupId, event.currentTarget)}
+            onClick={() => onSelect(groupId)}
             onPointerEnter={() => onHoverChange(groupId, true)}
             onPointerLeave={() => onHoverChange(groupId, false)}
             onFocus={handleFocus}

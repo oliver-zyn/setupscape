@@ -42,8 +42,8 @@ export interface EditableSceneProps {
   selectedGroup: EditorGroupId | null;
   /** Id do cartão do grupo, para o `aria-controls` dos rótulos. */
   panelId: string;
-  /** Marcador clicado, com o rótulo; o disco 3D manda `null`. */
-  onSlotSelect: (groupId: SlotGroupId, opener: HTMLElement | null) => void;
+  /** Marcador clicado, pelo rótulo ou pelo disco 3D. */
+  onSlotSelect: (groupId: SlotGroupId) => void;
   onItemSelect: (item: AssembledItem) => void;
   /** Primeiro quadro com a cena inteira (`SceneCanvas`): o palco tira o carregamento. */
   onReady?: () => void;
@@ -165,7 +165,7 @@ export function EditableScene({
             isActive={isActive}
             pointerOverSlot={hoveredGroup !== null}
             onHoverChange={handleHoverChange}
-            onSelect={(groupId) => onSlotSelect(groupId, null)}
+            onSelect={onSlotSelect}
           />
         </group>
         <LabelProjector markers={markers} onProject={setMarkerProjections} />
