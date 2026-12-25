@@ -10,14 +10,13 @@ export interface StageInsets {
 
 export const NO_INSETS: StageInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 
-/** Medidas da interface tiradas do DOM, em px (larguras dos painéis, alturas do resto). */
+/** Medidas da interface tiradas do DOM, em px (largura do painel, alturas do resto). */
 export interface ChromeSizes {
   header: number;
   /** Aviso de cópia sob o cabeçalho; 0 sem aviso. */
   notice: number;
   leftPanel: number;
-  rightPanel: number;
-  /** Gaveta recolhida: só a alça e as abas. */
+  /** Gaveta recolhida: só a alça e o cabeçalho dela. */
   drawerPeek: number;
   drawerOpen: number;
 }
@@ -26,7 +25,6 @@ export const NO_CHROME: ChromeSizes = {
   header: 0,
   notice: 0,
   leftPanel: 0,
-  rightPanel: 0,
   drawerPeek: 0,
   drawerOpen: 0,
 };
@@ -46,9 +44,9 @@ export function chromeFramed(measure: ChromeMeasure | null, drawerMode: boolean)
 }
 
 export interface ShellLayout {
-  /** Janela estreita: os painéis viram a gaveta inferior. */
+  /** Janela estreita: o painel vira a gaveta inferior. */
   drawerMode: boolean;
-  /** Painéis laterais à mostra (só fora da gaveta). */
+  /** Painel lateral à mostra (só fora da gaveta). */
   panelsOpen: boolean;
   /** Gaveta aberta (só no modo gaveta). */
   drawerOpen: boolean;
@@ -61,13 +59,7 @@ export function stageInsets(sizes: ChromeSizes, layout: ShellLayout): StageInset
     const drawer = layout.drawerOpen ? sizes.drawerOpen : sizes.drawerPeek;
     return { top, right: 0, bottom: drawer, left: 0 };
   }
-  const sides = layout.panelsOpen;
-  return {
-    top,
-    right: sides ? sizes.rightPanel : 0,
-    bottom: 0,
-    left: sides ? sizes.leftPanel : 0,
-  };
+  return { top, right: 0, bottom: 0, left: layout.panelsOpen ? sizes.leftPanel : 0 };
 }
 
 /** Menor fração do canvas que o espaço livre ocupa, mesmo numa janela apertada. */

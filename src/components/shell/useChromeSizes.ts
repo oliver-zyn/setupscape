@@ -14,8 +14,7 @@ export interface ChromeElements {
   header: RefObject<HTMLElement | null>;
   notice: RefObject<HTMLElement | null>;
   leftPanel: RefObject<HTMLElement | null>;
-  rightPanel: RefObject<HTMLElement | null>;
-  /** Alça e abas da gaveta: a altura dela recolhida. */
+  /** Alça e cabeçalho da gaveta: a altura dela recolhida. */
   drawerBar: RefObject<HTMLElement | null>;
   drawer: RefObject<HTMLElement | null>;
 }
@@ -28,8 +27,8 @@ export interface ChromeSizesState {
 }
 
 /**
- * Larguras dos painéis e alturas do resto, lidas do DOM e acompanhadas por `ResizeObserver`. O `transform` dos
- * painéis não muda as medidas: quem diz o que está à mostra é o estado. Mede de novo ao trocar de modo.
+ * Largura do painel e alturas do resto, lidas do DOM e acompanhadas por `ResizeObserver`. O `transform` do
+ * painel não muda as medidas: quem diz o que está à mostra é o estado. Mede de novo ao trocar de modo.
  */
 export function useChromeSizes(elements: ChromeElements, drawerMode: boolean): ChromeSizesState {
   const [measure, setMeasure] = useState<ChromeMeasure | null>(null);
@@ -44,7 +43,6 @@ export function useChromeSizes(elements: ChromeElements, drawerMode: boolean): C
           header: height(elements.header),
           notice: height(elements.notice),
           leftPanel: width(elements.leftPanel),
-          rightPanel: width(elements.rightPanel),
           drawerPeek: height(elements.drawerBar),
           drawerOpen: height(elements.drawer),
         },

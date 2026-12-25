@@ -26,7 +26,7 @@ function tokenPx(name: string, height: number, media?: string): number {
   return value[2] === "rem" ? amount * 16 : value[2] === "dvh" ? (amount / 100) * height : amount;
 }
 
-/** O aviso de cópia sob o cabeçalho (até três linhas no celular): altura folgada. */
+/** O aviso de cópia do editor (até três linhas no celular) ou a faixa do título do /s, sob o cabeçalho: altura folgada. */
 const NOTICE = 54;
 
 export interface StageLayout {
@@ -96,7 +96,7 @@ export function editorLayouts(): StageLayout[] {
   return layouts;
 }
 
-/** A página do setup com a interface por cima, nos tamanhos do `globals.css`: painéis ou gaveta, abertos e fechados. */
+/** A página do setup com a interface por cima, nos tamanhos do `globals.css`: painel ou gaveta, abertos e fechados. */
 function setupPageLayouts(): StageLayout[] {
   const desk = [
     { width: 900, height: 600 },
@@ -119,13 +119,12 @@ function setupPageLayouts(): StageLayout[] {
         header: tokenPx("--header-height", size.height),
         notice,
         leftPanel: tokenPx("--panel-left-width", size.height, wide),
-        rightPanel: tokenPx("--panel-right-width", size.height, wide),
         drawerPeek: 0,
         drawerOpen: 0,
       };
       for (const panelsOpen of [true, false]) {
         layouts.push({
-          name: `${size.width}×${size.height} ${panelsOpen ? "com painéis" : "sem painéis"}${notice ? " e aviso" : ""}`,
+          name: `/s ${size.width}×${size.height} painel ${panelsOpen ? "aberto" : "fechado"}${notice ? " e título" : ""}`,
           size,
           insets: stageInsets(sizes, { drawerMode: false, panelsOpen, drawerOpen: false }),
         });
@@ -136,13 +135,12 @@ function setupPageLayouts(): StageLayout[] {
         header: tokenPx("--header-height", size.height, MEDIA.drawer),
         notice,
         leftPanel: 0,
-        rightPanel: 0,
         drawerPeek: tokenPx("--drawer-peek", size.height),
         drawerOpen: tokenPx("--drawer-open", size.height),
       };
       for (const drawerOpen of [false, true]) {
         layouts.push({
-          name: `${size.width}×${size.height} gaveta ${drawerOpen ? "aberta" : "recolhida"}${notice ? " e aviso" : ""}`,
+          name: `/s ${size.width}×${size.height} gaveta ${drawerOpen ? "aberta" : "recolhida"}${notice ? " e título" : ""}`,
           size,
           insets: stageInsets(sizes, { drawerMode: true, panelsOpen: true, drawerOpen }),
         });
@@ -151,6 +149,23 @@ function setupPageLayouts(): StageLayout[] {
   }
   return layouts;
 }
+
+/** O editor e a página do setup, com a interface por cima. */
+export const CHROME_LAYOUTS: readonly StageLayout[] = [...editorLayouts(), ...setupPageLayouts()];
+
+/** Um leiaute de `CHROME_LAYOUTS` pelo nome ("editor 1280×800 cartão aberto"). */
+export function chromeLayout(name: string): StageLayout {
+  const found = CHROME_LAYOUTS.find((layout) => layout.name === name);
+  if (!found) throw new Error(`leiaute "${name}" não achado`);
+  return found;
+}
+
+/** Nenhuma tela cobre a direita hoje, mas as contas aceitam faixas nos quatro lados. */
+export const FOUR_SIDES: StageLayout = {
+  name: "faixas nos quatro lados",
+  size: { width: 1280, height: 800 },
+  insets: { top: 52, right: 268, bottom: 26, left: 300 },
+};
 
 /** Um formato sem interface por cima. */
 export function plainLayout(aspect: number): StageLayout {
@@ -162,7 +177,7 @@ export function plainLayout(aspect: number): StageLayout {
 }
 
 /** Todos os formatos: sem interface, no editor e na página do setup. */
-export const LAYOUTS: readonly StageLayout[] = [...ASPECTS.map(plainLayout), ...editorLayouts(), ...setupPageLayouts()];
+export const LAYOUTS: readonly StageLayout[] = [...ASPECTS.map(plainLayout), ...CHROME_LAYOUTS];
 
 /** Uma faixa abrindo ou fechando no mesmo canvas: de `from` a `to`. */
 export interface StageToggle {
@@ -172,8 +187,8 @@ export interface StageToggle {
   to: StageInsets;
 }
 
-/** O cartão, a folha e os painéis abrindo e fechando, e a gaveta subindo e descendo: o mesmo canvas, outra faixa. */
-export const TOGGLES: readonly StageToggle[] = [...editorLayouts(), ...setupPageLayouts()].flatMap((layout, _, all) => {
+/** O cartão, a folha e o painel abrindo e fechando, e a gaveta subindo e descendo: o mesmo canvas, outra faixa. */
+export const TOGGLES: readonly StageToggle[] = CHROME_LAYOUTS.flatMap((layout, _, all) => {
   const closed = all.find(
     (other) =>
       other !== layout &&

@@ -47,7 +47,6 @@ describe("pontos de quebra", () => {
   it("o globals.css troca os tamanhos nas mesmas media queries", () => {
     expect(mediaBody(MEDIA.drawer)).toContain("--header-height:");
     expect(mediaBody(MEDIA.wide)).toContain("--panel-left-width:");
-    expect(mediaBody(MEDIA.wide)).toContain("--panel-right-width:");
   });
 
   it("o globals.css não usa a sintaxe antiga de largura mínima ou máxima", () => {

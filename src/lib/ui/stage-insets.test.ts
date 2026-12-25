@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { chromeLayout } from "@/test/stage-layouts";
 import {
   chromeFramed,
   freeArea,
@@ -11,22 +12,21 @@ const SIZES: ChromeSizes = {
   header: 52,
   notice: 30,
   leftPanel: 300,
-  rightPanel: 268,
   drawerPeek: 88,
   drawerOpen: 464,
 };
 
-describe("stageInsets", () => {
-  it("com os painéis abertos, os lados são as larguras deles", () => {
+describe("stageInsets: a página do setup", () => {
+  it("com o painel aberto, a esquerda é a largura dele", () => {
     expect(stageInsets(SIZES, { drawerMode: false, panelsOpen: true, drawerOpen: false })).toEqual({
       top: 82,
-      right: 268,
+      right: 0,
       bottom: 0,
       left: 300,
     });
   });
 
-  it("escondidos, sobram só cabeçalho e aviso", () => {
+  it("com o painel fechado, sobram só cabeçalho e aviso", () => {
     expect(stageInsets(SIZES, { drawerMode: false, panelsOpen: false, drawerOpen: true })).toEqual({
       top: 82,
       right: 0,
@@ -35,7 +35,7 @@ describe("stageInsets", () => {
     });
   });
 
-  it("no celular, a gaveta cobre a base: recolhida, só a alça e as abas", () => {
+  it("no celular, a gaveta cobre a base: recolhida, só a alça", () => {
     expect(stageInsets(SIZES, { drawerMode: true, panelsOpen: true, drawerOpen: false })).toEqual({
       top: 82,
       right: 0,
@@ -59,7 +59,23 @@ describe("stageInsets", () => {
 });
 
 describe("freeArea", () => {
-  it("é o retângulo entre as faixas, com o centro deslocado para o lado do painel menor", () => {
+  it("no /s em 1280 com o painel aberto, é o que sobra à direita dele e abaixo do cabeçalho", () => {
+    const { size, insets } = chromeLayout("/s 1280×800 painel aberto");
+    expect(freeArea(size, insets)).toEqual({ width: 980, height: 748, centerX: 300 + 490, centerY: 52 + 374 });
+  });
+
+  it("no editor em 720 com o cartão aberto, sobram 364 px ao lado dele, acima da doca", () => {
+    const { size, insets } = chromeLayout("editor 720×600 cartão aberto");
+    expect(freeArea(size, insets)).toEqual({ width: 364, height: 436, centerX: 356 + 182, centerY: 44 + 218 });
+  });
+
+  it("no celular baixo com a folha aberta, cresce por baixo dela até um quarto da altura, rente ao cabeçalho", () => {
+    const { size, insets } = chromeLayout("editor 360×640 folha aberta");
+    expect(size.height - insets.top - insets.bottom).toBeLessThan(160);
+    expect(freeArea(size, insets)).toEqual({ width: 360, height: 160, centerX: 180, centerY: 44 + 80 });
+  });
+
+  it("com faixas nos quatro lados, é o retângulo entre elas, com o centro deslocado para o lado da menor", () => {
     const free = freeArea({ width: 1280, height: 800 }, { top: 52, right: 268, bottom: 26, left: 300 });
     expect(free.width).toBe(712);
     expect(free.height).toBe(722);
@@ -82,18 +98,12 @@ describe("freeArea", () => {
     expect(free.height).toBe(100);
   });
 
-  it("com o seletor aberto em 1280, sobram 372 px entre a coluna e o painel da cena", () => {
-    const free = freeArea({ width: 1280, height: 800 }, { top: 52, right: 268, bottom: 26, left: 640 });
-    expect(free.width).toBe(372);
-    expect(free.centerX).toBe(640 + 186);
-  });
-
   it("estreito demais, cresce por baixo da faixa mais larga e fica encostado na mais estreita", () => {
-    // 1100 px com o seletor: sobrariam 192 px; o mínimo é um quarto (275 px), rente ao painel da cena.
+    // Sobrariam 192 px; o mínimo é um quarto (275 px), rente à faixa da direita.
     const narrow = freeArea({ width: 1100, height: 800 }, { top: 52, right: 268, bottom: 26, left: 640 });
     expect(narrow.width).toBe(275);
     expect(narrow.centerX).toBe(1100 - 268 - 275 / 2);
-    // 900 px: a coluna e o painel da cena se encostam; o setup fica no quarto rente ao painel.
+    // As duas faixas se cruzam: o quarto fica rente à da direita, a mais estreita.
     const none = freeArea({ width: 900, height: 600 }, { top: 52, right: 268, bottom: 44, left: 640 });
     expect(none.width).toBe(225);
     expect(none.centerX).toBe(900 - 268 - 225 / 2);

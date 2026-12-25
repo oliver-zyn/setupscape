@@ -6,7 +6,7 @@ import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { DESK_ANCHORS } from "@/lib/scene/anchors";
 import { assembleScene, type AssembledScene } from "@/lib/scene/assembly";
 import { createEmptyScene, type SceneItem } from "@/lib/scene/schema";
-import type { StageInsets } from "@/lib/ui/stage-insets";
+import { chromeLayout, editorLayouts, FOUR_SIDES } from "@/test/stage-layouts";
 import { applyPose, CAMERA_VIEW_IDS, CAMERA_VIEWS, poseForView, poseInStage, type CameraViewId } from "./camera";
 import {
   COMPACT_SCENE_WIDTH,
@@ -184,6 +184,18 @@ describe("openShift", () => {
     }
   });
 
+  it("perto do cabeçalho ou da doca, anda até sair de baixo deles", () => {
+    const insets = { top: 40, right: 0, bottom: 50, left: 0 };
+    for (const [y, side] of [[62, "above"], [44, "left"], [138, "below"], [146, "right"]] as const) {
+      const spot = { x: 150, y, side, rect: rectAt(150, y, side, { width: 18, height: 18 }) };
+      const shift = openShift(spot, open, viewport, insets);
+      expect(shift.y, `${y}`).not.toBe(0);
+      const moved = rectAt(150 + shift.x, y + shift.y, side, open);
+      expect(moved.top, `${y}`).toBeGreaterThanOrEqual(insets.top + FOCUS_RING);
+      expect(moved.bottom, `${y}`).toBeLessThanOrEqual(viewport.height - insets.bottom - FOCUS_RING);
+    }
+  });
+
   it("mais larga que o canvas, fica presa à borda da esquerda", () => {
     const spot = { x: 100, y: 100, side: "above" as const, rect: rectAt(100, 100, "above", { width: 18, height: 18 }) };
     const shift = openShift(spot, { width: 400, height: 26 }, viewport);
@@ -288,7 +300,7 @@ const SCENES: Record<string, SceneItem[]> = {
   "cheia com dois monitores": [PC, ...monitor(2), KEYBOARD, MOUSE, CHAIR, extra("luminaria"), extra("planta"), extra("poster")],
 };
 
-/** Área da cena no editor: 1280 px de largura e 390 px (celular). */
+/** Canvas sem interface por cima, no computador e no celular. */
 const WIDE: BoxSize = { width: 912, height: 676 };
 
 const VIEWPORTS: Record<string, BoxSize> = {
@@ -401,7 +413,14 @@ describe("coveredRects e freeSceneWidth: a interface por cima do palco", () => {
   const viewport = { width: 1280, height: 800 };
 
   it("cada faixa vira um obstáculo do lado dela; faixa zerada não entra", () => {
-    expect(coveredRects({ top: 52, right: 268, bottom: 26, left: 300 }, viewport)).toEqual([
+    // O cartão do editor aberto: cabeçalho, doca com a barra da câmera e o cartão à esquerda.
+    const card = chromeLayout("editor 1280×800 cartão aberto");
+    expect(coveredRects(card.insets, card.size)).toEqual([
+      { left: 0, top: 0, right: 1280, bottom: 52 },
+      { left: 0, top: 680, right: 1280, bottom: 800 },
+      { left: 0, top: 0, right: 356, bottom: 800 },
+    ]);
+    expect(coveredRects(FOUR_SIDES.insets, viewport)).toEqual([
       { left: 0, top: 0, right: 1280, bottom: 52 },
       { left: 0, top: 774, right: 1280, bottom: 800 },
       { left: 0, top: 0, right: 300, bottom: 800 },
@@ -412,10 +431,13 @@ describe("coveredRects e freeSceneWidth: a interface por cima do palco", () => {
     ]);
   });
 
-  it("a cena estreita conta só o espaço entre os painéis", () => {
+  it("a cena estreita conta só o espaço ao lado do cartão", () => {
+    const open = chromeLayout("editor 720×600 cartão aberto");
+    const closed = chromeLayout("editor 720×600 cartão fechado");
+    expect(freeSceneWidth(open.insets, open.size)).toBe(364);
+    expect(freeSceneWidth(open.insets, open.size)).toBeLessThan(COMPACT_SCENE_WIDTH);
+    expect(freeSceneWidth(closed.insets, closed.size)).toBe(720);
     expect(freeSceneWidth({ top: 52, right: 268, bottom: 26, left: 300 }, { width: 900, height: 700 })).toBe(332);
-    expect(freeSceneWidth({ top: 52, right: 268, bottom: 26, left: 300 }, { width: 900, height: 700 })).toBeLessThan(COMPACT_SCENE_WIDTH);
-    expect(freeSceneWidth({ top: 52, right: 0, bottom: 26, left: 0 }, { width: 900, height: 700 })).toBe(900);
   });
 
   it("um marcador que cairia sob o cabeçalho desce para fora dele", () => {
@@ -429,39 +451,52 @@ describe("coveredRects e freeSceneWidth: a interface por cima do palco", () => {
     expect(spot && overlapArea(spot.rect, header[0]!)).toBe(0);
   });
 
-  /** O editor com a interface por cima: painéis no computador, gaveta no celular. */
-  const STAGES: Record<string, { viewport: BoxSize; insets: StageInsets; pointer: Pointer }> = {
-    "1280 com painéis": { viewport, insets: { top: 52, right: 268, bottom: 26, left: 300 }, pointer: "fine" },
-    "1920 com painéis": { viewport: { width: 1920, height: 1080 }, insets: { top: 52, right: 300, bottom: 26, left: 340 }, pointer: "fine" },
-    "celular com a gaveta aberta": { viewport: { width: 390, height: 844 }, insets: { top: 44, right: 0, bottom: 494, left: 0 }, pointer: "coarse" },
-  };
+  /** Só o editor tem marcadores. O cartão também abre no tablet, que é toque; a folha, só no celular. */
+  const STAGES = [...editorLayouts(), FOUR_SIDES].flatMap((layout) =>
+    (layout.name.includes("folha") ? (["coarse"] as const) : (["fine", "coarse"] as const)).map((pointer) => ({ ...layout, pointer })),
+  );
+  /** Entre o aviso e a folha sobram 96 px de altura, menos que as peças: um marcador pode ficar sob a folha. */
+  const SQUEEZED = "editor 360×640 folha aberta e aviso";
 
-  for (const [name, { viewport: stage, insets, pointer }] of Object.entries(STAGES)) {
+  function placeInStage({ size: stage, insets, pointer }: (typeof STAGES)[number], view: CameraViewId) {
+    const markers = markersOf(FULL);
+    const camera = new PerspectiveCamera(40, stage.width / stage.height, 0.05, 50);
+    applyPose(camera, poseInStage(CAMERA_VIEWS[view], stage, insets));
+    const projections = projectMarkers(markers, camera, stage);
+    const requests = requestsFor(markers, projections, { ...stage, width: freeSceneWidth(insets, stage) }, pointer);
+    const covered = coveredRects(insets, stage);
+    const spots = placeMarkers(requests, stage, covered);
+    return markers.map(({ groupId }) => {
+      const rect = spots[groupId]?.rect;
+      expect(rect, groupId).toBeDefined();
+      return { groupId, rect: rect!, own: projections[groupId]?.own, under: covered.filter((band) => overlapArea(rect!, band) > 0) };
+    });
+  }
+
+  for (const stage of STAGES.filter(({ name }) => name !== SQUEEZED)) {
     for (const view of CAMERA_VIEW_IDS) {
-      it(`${name}, vista ${view}: com a câmera centrada no espaço livre, os marcadores ficam nele, fora da interface`, () => {
-        const markers = markersOf(FULL);
-        const camera = new PerspectiveCamera(40, stage.width / stage.height, 0.05, 50);
-        applyPose(camera, poseInStage(CAMERA_VIEWS[view], stage, insets));
-        const projections = projectMarkers(markers, camera, stage);
-        const requests = requestsFor(markers, projections, { ...stage, width: freeSceneWidth(insets, stage) }, pointer);
-        const covered = coveredRects(insets, stage);
-        const spots = placeMarkers(requests, stage, covered);
-        for (const marker of markers) {
-          const rect = spots[marker.groupId]?.rect;
-          expect(rect, marker.groupId).toBeDefined();
-          for (const band of covered) {
-            expect(overlapArea(rect!, band), `${marker.groupId} sob a interface`).toBe(0);
-          }
+      it(`${stage.name} (${stage.pointer}), vista ${view}: com a câmera centrada no espaço livre, os marcadores ficam nele, fora da interface`, () => {
+        for (const { groupId, own, under } of placeInStage(stage, view)) {
+          expect(under, `${groupId} sob a interface`).toEqual([]);
           // A peça segue embaixo do marcador: a projeção já leva o deslocamento.
-          const own = projections[marker.groupId]?.own;
           if (own) {
-            expect(own.left, marker.groupId).toBeGreaterThanOrEqual(insets.left);
-            expect(own.right, marker.groupId).toBeLessThanOrEqual(stage.width - insets.right);
+            expect(own.left, groupId).toBeGreaterThanOrEqual(stage.insets.left);
+            expect(own.right, groupId).toBeLessThanOrEqual(stage.size.width - stage.insets.right);
           }
         }
       });
     }
   }
+
+  it.each(CAMERA_VIEW_IDS)(`${SQUEEZED}, vista %s: no máximo um marcador fica sob a folha, e nenhum sob o cabeçalho`, (view) => {
+    const stage = STAGES.find(({ name }) => name === SQUEEZED)!;
+    const covered = placeInStage(stage, view).filter(({ under }) => under.length > 0);
+    expect(covered.length).toBeLessThanOrEqual(1);
+    for (const { groupId, rect } of covered) {
+      expect(rect.top, groupId).toBeGreaterThanOrEqual(stage.insets.top);
+      expect(rect.bottom, groupId).toBeLessThanOrEqual(stage.size.height);
+    }
+  });
 });
 
 /* Bordas: tamanho do canvas, cena toda cheia ou vazia, peça ainda sem caixa, repetição. */

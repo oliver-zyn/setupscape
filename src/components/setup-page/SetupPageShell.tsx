@@ -89,13 +89,11 @@ export function SetupPageShell({
   const panelRef = useRef<HTMLElement>(null);
   const panelTop = useRef<HTMLDivElement>(null);
   const panelContent = useRef<HTMLDivElement>(null);
-  const noPanel = useRef<HTMLElement>(null);
   const elements = useMemo<ChromeElements>(
     () => ({
       header,
       notice: band,
       leftPanel: panelRef,
-      rightPanel: noPanel,
       drawerBar: panelTop,
       drawer: panelRef,
     }),

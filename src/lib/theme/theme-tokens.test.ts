@@ -216,7 +216,6 @@ function contrastGroups(palette: Palette): Record<string, Pair[]> {
     layers.map(([name, layer]) => pair(fg, color(fg), name, layer, minimum));
   const layers = surfaces.map((surface) => surfaceLayers(palette, surface));
   const onAccent = color("on-accent");
-  const warningSurfaces: [string, Rgba][] = [...surfaces, ["warning-bg", color("warning-bg")]];
   const stageFade = STAGE_UNDERLAYS.map(([name, under]): Layer => [
     `faixa do palco sobre ${name}`,
     over(color("stage-fade"), under),
@@ -248,11 +247,6 @@ function contrastGroups(palette: Palette): Record<string, Pair[]> {
       ...against("text", stageFade),
       ...against("text-muted", stageFade),
     ],
-    "texto no aviso a 4,5:1": [pair("text", color("text"), "warning-bg", color("warning-bg"), 4.5)],
-    // A faixa e o triângulo âmbar do aviso não são texto, mas carregam sentido: 3:1.
-    "faixa e ícone de aviso a 3:1": warningSurfaces.map(([name, surface]) =>
-      pair("warning", color("warning"), name, surface, 3),
-    ),
   };
 }
 
@@ -545,7 +539,7 @@ describe("tokens do tema", () => {
     expect(reducedMotionProblems(GLOBALS, lightTokens)).toEqual([]);
   });
 
-  it("os apelidos antigos que nenhuma tela usa mais saíram do globals.css", () => {
+  it("os tokens e apelidos que nenhuma tela usa não estão no globals.css", () => {
     const removed = [
       "--font-size-xs",
       "--font-size-small",
@@ -559,6 +553,13 @@ describe("tokens do tema", () => {
       "--motion-shift",
       "--motion-ease-out",
       "--color-accent-hover",
+      "--color-accent",
+      "--color-warning",
+      "--color-warning-bg",
+      "--text-display",
+      "--panel-right-width",
+      "--dot-ring",
+      "--dot-warning",
     ];
     const defined = new Set(definedNames(GLOBALS));
     expect(removed.filter((name) => defined.has(name))).toEqual([]);
@@ -713,12 +714,12 @@ describe("as checagens dos tokens pegam o CSS estragado", () => {
     expect(problems(changed)).toContain("o acento neutro e os derivados não valem no <html>");
   });
 
-  it("um âmbar de aviso apagado demais reprova a faixa e o ícone", () => {
-    const weak = GLOBALS.replaceAll("--color-warning: #8a5a00;", "--color-warning: #d9b46a;");
+  it("um contorno forte apagado demais no claro reprova na lisa e no hover, a 3:1", () => {
+    const weak = GLOBALS.replaceAll("--color-line-strong: #666783;", "--color-line-strong: #a9aabd;");
     expect(weak).not.toBe(GLOBALS);
     const found = problems(weak);
-    expect(found.some((problem) => problem.startsWith("claro: warning sobre raised"))).toBe(true);
-    expect(found.some((problem) => problem.startsWith("claro: warning sobre warning-bg"))).toBe(true);
+    expect(found.some((problem) => /^claro: line-strong sobre raised dá .*mínimo 3:1/.test(problem))).toBe(true);
+    expect(found.some((problem) => problem.startsWith("claro: line-strong sobre raised + hover"))).toBe(true);
   });
 
   it("os dois ícones do botão de tema à mostra no escuro reprova", () => {

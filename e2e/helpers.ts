@@ -34,7 +34,6 @@ export function sceneOverlays(page: Page): Locator[] {
     cameraBar(page),
     page.getByRole("button", { name: "Editar", exact: true }),
     page.getByRole("complementary"),
-    page.getByRole("tablist", { name: "Painéis" }),
     drawerHandle(page),
     page.getByRole("button", { name: "Open Next.js Dev Tools" }),
   ];
