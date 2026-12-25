@@ -1,6 +1,7 @@
 import { Group, Mesh, OrthographicCamera, PerspectiveCamera, Scene } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeskModelId } from "@/lib/scene/desks";
+import { chromeLayout } from "@/test/stage-layouts";
 import {
   applyPose,
   CAMERA_VIEWS,
@@ -18,12 +19,17 @@ import {
   type SnapshotRenderer,
 } from "./snapshot";
 
-/** Painéis abertos sobre a tela de 800 × 600: o editor desloca a imagem para o espaço livre. */
-const PANELS = { top: 52, right: 180, bottom: 26, left: 260 };
+/** A interface aberta por cima da tela, no editor e no /s: a imagem fica deslocada para o espaço livre. */
+const OPEN_STAGES = [
+  "editor 1280×800 cartão aberto",
+  "editor 390×844 folha aberta",
+  "/s 1280×800 painel aberto",
+  "/s 390×844 gaveta aberta",
+].map(chromeLayout);
 
 /** Renderer falso: guarda tamanho e densidade e anota cada desenho. */
-function fakeRenderer(renderImpl: (call: number) => void = () => {}) {
-  const state = { width: 800, height: 600, pixelRatio: 2 };
+function fakeRenderer(renderImpl: (call: number) => void = () => {}, size = { width: 800, height: 600 }) {
+  const state = { ...size, pixelRatio: 2 };
   const renders: { width: number; height: number; pixelRatio: number; aspect: number }[] = [];
   const canvas = { id: "canvas-da-cena" } as unknown as HTMLCanvasElement;
   const gl: SnapshotRenderer = {
@@ -45,8 +51,8 @@ function fakeRenderer(renderImpl: (call: number) => void = () => {}) {
   return { gl, state, renders, canvas };
 }
 
-function cameraOnScreen(): PerspectiveCamera {
-  const camera = new PerspectiveCamera(40, 800 / 600, 0.1, 30);
+function cameraOnScreen({ width, height } = { width: 800, height: 600 }): PerspectiveCamera {
+  const camera = new PerspectiveCamera(40, width / height, 0.1, 30);
   camera.position.set(1, 2, 3);
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
@@ -97,13 +103,13 @@ describe("drawSnapshot", () => {
     expect(renders[1]).toEqual({ width: 800, height: 600, pixelRatio: 2, aspect: 800 / 600 });
   });
 
-  it("o card sai centrado, sem o deslocamento da tela com os painéis, e a tela volta deslocada", () => {
-    const camera = cameraOnScreen();
-    applyPose(camera, poseInStage(CAMERA_VIEWS.frontal, { width: 800, height: 600 }, PANELS));
+  it.each(OPEN_STAGES)("$name: o card sai centrado, sem o deslocamento da tela, e a tela volta deslocada", ({ size, insets }) => {
+    const camera = cameraOnScreen(size);
+    applyPose(camera, poseInStage(CAMERA_VIEWS.frontal, size, insets));
     expect(camera.view?.enabled).toBe(true);
     const before = cameraState(camera);
     const projections: number[][] = [];
-    const { gl } = fakeRenderer();
+    const { gl, state } = fakeRenderer(undefined, size);
     const render = gl.render;
     gl.render = (scene, drawn) => {
       projections.push((drawn as PerspectiveCamera).projectionMatrix.toArray());
@@ -121,6 +127,7 @@ describe("drawSnapshot", () => {
     expect(cameraState(camera)).toEqual(before);
     expect(camera.view?.enabled).toBe(true);
     expect(projections[1]).toEqual(before.projection);
+    expect(state).toEqual({ ...size, pixelRatio: 2 });
   });
 
   it("quando o desenho lança, sobe o erro original e tudo volta, mesmo se o redesenho também falhar", () => {
@@ -141,15 +148,15 @@ describe("drawSnapshot", () => {
     expect(logged).toHaveBeenCalledOnce();
   });
 
-  it("se a captura lança com os painéis abertos, o deslocamento da tela volta", () => {
+  it.each(OPEN_STAGES)("$name: se a captura lança, o deslocamento da tela volta", ({ size, insets }) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const camera = cameraOnScreen();
-    applyPose(camera, poseInStage(CAMERA_VIEWS.frontal, { width: 800, height: 600 }, PANELS));
+    const camera = cameraOnScreen(size);
+    applyPose(camera, poseInStage(CAMERA_VIEWS.frontal, size, insets));
     const before = cameraState(camera);
     const viewBefore = { ...camera.view! };
     const { gl } = fakeRenderer((call) => {
       if (call === 1) throw new Error("contexto WebGL perdido");
-    });
+    }, size);
     expect(() =>
       drawSnapshot({ gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 984, 1100, vi.fn()),
     ).toThrow("contexto WebGL perdido");
@@ -526,12 +533,12 @@ describe("drawSnapshot: enquadramento das peças", () => {
     expect(cameraState(camera)).toEqual(before);
   });
 
-  it("com os painéis abertos na tela, o deslocamento da tela volta depois da captura enquadrada", () => {
-    const camera = cameraOnScreen();
-    applyPose(camera, poseInStage(CAMERA_VIEWS.frontal, { width: 800, height: 600 }, PANELS));
+  it.each(OPEN_STAGES)("$name: o deslocamento da tela volta depois da captura enquadrada", ({ size, insets }) => {
+    const camera = cameraOnScreen(size);
+    applyPose(camera, poseInStage(CAMERA_VIEWS.frontal, size, insets));
     const before = cameraState(camera);
     const viewBefore = { ...camera.view! };
-    drawSnapshot({ gl: fakeRenderer().gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 720, 630, () => null, {
+    drawSnapshot({ gl: fakeRenderer(undefined, size).gl, scene: new Scene(), camera }, CAMERA_VIEWS.frontal, 720, 630, () => null, {
       subject: SUBJECT,
       insets: { top: 0, right: 120, bottom: 0, left: 0 },
     });
