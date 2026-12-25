@@ -54,8 +54,6 @@
   /* Faixa para texto direto sobre o palco: o texto fica na parte opaca; sem ela, só no vidro. */
   --color-stage-fade: rgb(226 226 236 / 0.88);
   --color-error: #ad241c;
-  --color-warning: #8a5a00;
-  --color-warning-bg: #f7efdc;
 
   /* Luz por zona: no claro, cores de LED profundas. */
   --color-zone-neutro: #191a26;
@@ -121,7 +119,6 @@
   --text-body: 1rem;
   --text-lead: 1.25rem;
   --text-title: 2rem;
-  --text-display: clamp(2.5rem, 4vw, 3.5rem);
   --leading-tight: 1.1;
   --leading-ui: 1.35;
   --leading-body: 1.5;
@@ -178,14 +175,13 @@
   /* Tamanhos; os que mudam com a janela trocam nas media queries abaixo. */
   --header-height: 3.25rem;
   --panel-left-width: 300px;
-  --panel-right-width: 268px;
   --control-height: 2.25rem;
   --control-height-s: 1.75rem;
   /* Linha de peça com duas linhas de texto. */
   --row-height: 3.25rem;
   /* Área de toque mínima no celular. */
   --hit-min: 44px;
-  /* Gaveta do celular: recolhida (alça e abas) e aberta; alça de arrastar. */
+  /* Gaveta do celular: recolhida (alça e cabeçalho) e aberta; alça de arrastar. */
   --drawer-peek: 88px;
   --drawer-open: 55dvh;
   --handle-width: 36px;
@@ -220,11 +216,8 @@
   --color-check-on-dark: #ffffff;
   /* Controle desabilitado, sem brilho e com o motivo em texto perto. */
   --disabled-opacity: 0.45;
-  /* Ponto de estado na cor da zona: anel em repouso, cheio no escolhido. */
+  /* Ponto de cor: o do grupo na lista do /s e os da galeria. */
   --dot-size: 8px;
-  --dot-ring: 1.5px;
-  /* Triângulo âmbar de aviso, no lugar do ponto: maior, para ler como triângulo. */
-  --dot-warning: 12px;
   /* Painéis e faixas do palco começam sob o fim transparente da faixa do cabeçalho, para as duas se emendarem. */
   --panel-top: calc(var(--header-height) - var(--space-s));
 
@@ -275,8 +268,6 @@
   --color-vignette: rgb(8 8 14 / 0.6);
   --color-stage-fade: rgb(20 21 31 / 0.88);
   --color-error: #ff9a8f;
-  --color-warning: #e0a64a;
-  --color-warning-bg: #2a2418;
   --color-zone-neutro: #f1f0f7;
   --color-zone-pc: #8c9dff;
   --color-zone-monitor: #4fd3e6;
@@ -324,8 +315,6 @@
     --color-vignette: rgb(8 8 14 / 0.6);
     --color-stage-fade: rgb(20 21 31 / 0.88);
     --color-error: #ff9a8f;
-    --color-warning: #e0a64a;
-    --color-warning-bg: #2a2418;
     --color-zone-neutro: #f1f0f7;
     --color-zone-pc: #8c9dff;
     --color-zone-monitor: #4fd3e6;
@@ -372,8 +361,6 @@
   --focus-ring:
     0 0 0 2px var(--color-raised),
     0 0 0 4px var(--accent);
-  /* Apelido do `--accent`, sem uso nos módulos. */
-  --color-accent: var(--accent);
 }
 
 [data-accent="pc"] {
@@ -419,7 +406,6 @@
 @media (width >= 1600px) {
   :root {
     --panel-left-width: 340px;
-    --panel-right-width: 300px;
   }
 }
 

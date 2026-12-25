@@ -42,8 +42,6 @@ O que faz os dois serem o mesmo cômodo:
 | `--color-vignette` | `rgb(8 8 14 / 0.6)` | `rgb(22 24 48 / 0.32)` | bordas do palco (pela `--stage-vignette`) |
 | `--color-stage-fade` | `rgb(20 21 31 / 0.88)` | `rgb(226 226 236 / 0.88)` | faixa sob o texto direto sobre o palco (cabeçalho e título do /s, aviso da cópia no editor) |
 | `--color-error` | `#ff9a8f` | `#ad241c` | erro (texto, 4,5:1) |
-| `--color-warning` | `#e0a64a` | `#8a5a00` | faixa e ícone de aviso (sem uso nos módulos) |
-| `--color-warning-bg` | `#2a2418` | `#f7efdc` | fundo de aviso (sem uso nos módulos) |
 
 - Os módulos usam o vidro por `--color-glass` e `--color-glass-strong`. Os `-tint` são internos: sem `backdrop-filter`, com transparência reduzida ou na qualidade Baixa, o vidro vira a superfície lisa (`--color-raised`) trocando só esses dois.
 - O texto secundário só vai sobre superfície lisa (vidro, superfície elevada, fundo), hover e a tinta da seleção. Sobre o pressionado e sobre o botão secundário (tinta forte), só `--color-text`.
@@ -119,7 +117,6 @@ Escala (razão de ~1,25, base de interface de 14 px):
 | `--text-body` | 16 px (`1rem`) | 400 | texto de diálogo e de página sem cena |
 | `--text-lead` | 20 px (`1.25rem`) | 700 | título do cartão do grupo e da galeria, título do /s abaixo de 900 px |
 | `--text-title` | 32 px (`2rem`) | 800 | título do /s a partir de 900 px |
-| `--text-display` | `clamp(2.5rem, 4vw, 3.5rem)` | 850, largura expandida | sem uso nos módulos |
 
 Entrelinhas: `--leading-tight` 1.1 (títulos), `--leading-ui` 1.35 (painéis), `--leading-body` 1.5 (texto corrido). Linhas de texto corrido com no máximo 60 caracteres.
 
@@ -186,7 +183,6 @@ Com `prefers-reduced-motion: reduce` e na qualidade Baixa, todas as durações v
 | --- | --- |
 | `--header-height` | 52 px (44 px abaixo de 900 px) |
 | `--panel-left-width` | 300 px (340 px a partir de 1600 px; painel de peças do /s) |
-| `--panel-right-width` | 268 px (300 px a partir de 1600 px; sem uso nos módulos) |
 | `--card-width` | 340 px (cartão do grupo, no editor a partir de 720 px) |
 | `--sheet-height` | 50dvh (folha do grupo, no celular) |
 | `--dock-height` | 66 px (doca na base, no celular) |
@@ -211,8 +207,6 @@ Com `prefers-reduced-motion: reduce` e na qualidade Baixa, todas as durações v
 | `--panel-top` | `--header-height` menos `--space-s`: onde painéis e faixas do palco começam, sob o fim transparente da faixa do cabeçalho |
 | `--disabled-opacity` | 0.45 |
 | `--dot-size` | 8 px (ponto do grupo na lista do /s, pontos de cor da galeria) |
-| `--dot-ring` | 1,5 px (sem uso nos módulos) |
-| `--dot-warning` | 12 px (sem uso nos módulos) |
 
 ## Pontos de quebra
 
@@ -334,7 +328,6 @@ Alguns módulos usam nomes fora desta direção. No `globals.css`, eles são ape
 | `--color-border-strong` | `--color-line-strong` | campo do título ao salvar |
 | `--color-overlay` | `--color-glass` | marcadores da cena |
 | `--color-overlay-border` | `--color-line` | marcadores da cena |
-| `--color-accent` | `--accent` | nenhum módulo |
 | `--color-bg-glow` | por tema: luz índigo de LED, quase transparente | brilho do fundo da página (`body::before`) |
 | `--shadow-overlay` | por tema: sombra curta, na tinta índigo no claro | marcadores da cena, aba ativa do cartão do grupo, opção marcada da barra da câmera |
 | `--space-2` | `--space-s` | campo do título ao salvar |
