@@ -6,7 +6,7 @@ import { parseModelManifest, type ModelManifest } from "@/lib/models/manifest";
 import { DESK_ANCHORS } from "@/lib/scene/anchors";
 import { assembleScene, type AssembledScene } from "@/lib/scene/assembly";
 import { createEmptyScene, type SceneItem } from "@/lib/scene/schema";
-import { chromeLayout, editorLayouts } from "@/test/stage-layouts";
+import { chromeLayout, editorLayouts, FOUR_SIDES } from "@/test/stage-layouts";
 import { applyPose, CAMERA_VIEW_IDS, CAMERA_VIEWS, poseForView, poseInStage, type CameraViewId } from "./camera";
 import {
   COMPACT_SCENE_WIDTH,
@@ -408,7 +408,7 @@ describe("coveredRects e freeSceneWidth: a interface por cima do palco", () => {
       { left: 0, top: 680, right: 1280, bottom: 800 },
       { left: 0, top: 0, right: 356, bottom: 800 },
     ]);
-    expect(coveredRects({ top: 52, right: 268, bottom: 26, left: 300 }, viewport)).toEqual([
+    expect(coveredRects(FOUR_SIDES.insets, viewport)).toEqual([
       { left: 0, top: 0, right: 1280, bottom: 52 },
       { left: 0, top: 774, right: 1280, bottom: 800 },
       { left: 0, top: 0, right: 300, bottom: 800 },
@@ -440,7 +440,7 @@ describe("coveredRects e freeSceneWidth: a interface por cima do palco", () => {
   });
 
   /** Só o editor tem marcadores. O cartão também abre no tablet, que é toque; a folha, só no celular. */
-  const STAGES = editorLayouts().flatMap((layout) =>
+  const STAGES = [...editorLayouts(), FOUR_SIDES].flatMap((layout) =>
     (layout.name.includes("folha") ? (["coarse"] as const) : (["fine", "coarse"] as const)).map((pointer) => ({ ...layout, pointer })),
   );
   /** Entre o aviso e a folha sobram 96 px de altura, menos que as peças: um marcador pode ficar sob a folha. */

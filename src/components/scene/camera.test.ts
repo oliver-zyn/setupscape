@@ -20,7 +20,7 @@ import {
 import { createEmptyScene, type SceneItem } from "@/lib/scene/schema";
 import { SLOT_IDS, type SlotId } from "@/lib/scene/slots";
 import { freeArea } from "@/lib/ui/stage-insets";
-import { CHROME_LAYOUTS, chromeLayout, type StageLayout } from "@/test/stage-layouts";
+import { CHROME_LAYOUTS, chromeLayout, FOUR_SIDES, type StageLayout } from "@/test/stage-layouts";
 import {
   applyPose,
   CAMERA_VIEW_IDS,
@@ -265,12 +265,6 @@ describe("applyPose", () => {
 describe("poseInStage: a vista centrada no espaço livre da interface", () => {
   const CARD_CLOSED = chromeLayout("editor 1280×800 cartão fechado");
   const CARD_OPEN = chromeLayout("editor 1280×800 cartão aberto");
-  /** Nenhuma tela cobre a direita hoje, mas a conta aceita faixas nos quatro lados. */
-  const FOUR_SIDES: StageLayout = {
-    name: "faixas nos quatro lados",
-    size: { width: 1280, height: 800 },
-    insets: { top: 52, right: 268, bottom: 26, left: 300 },
-  };
   const LAYOUTS = [...STAGE_LAYOUTS, FOUR_SIDES];
 
   function stageCamera(cameraView: CameraView, { size, insets }: StageLayout) {

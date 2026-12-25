@@ -160,6 +160,13 @@ export function chromeLayout(name: string): StageLayout {
   return found;
 }
 
+/** Nenhuma tela cobre a direita hoje, mas as contas aceitam faixas nos quatro lados. */
+export const FOUR_SIDES: StageLayout = {
+  name: "faixas nos quatro lados",
+  size: { width: 1280, height: 800 },
+  insets: { top: 52, right: 268, bottom: 26, left: 300 },
+};
+
 /** Um formato sem interface por cima. */
 export function plainLayout(aspect: number): StageLayout {
   return {
