@@ -184,6 +184,18 @@ describe("openShift", () => {
     }
   });
 
+  it("perto do cabeçalho ou da doca, anda até sair de baixo deles", () => {
+    const insets = { top: 40, right: 0, bottom: 50, left: 0 };
+    for (const [y, side] of [[62, "above"], [44, "left"], [138, "below"], [146, "right"]] as const) {
+      const spot = { x: 150, y, side, rect: rectAt(150, y, side, { width: 18, height: 18 }) };
+      const shift = openShift(spot, open, viewport, insets);
+      expect(shift.y, `${y}`).not.toBe(0);
+      const moved = rectAt(150 + shift.x, y + shift.y, side, open);
+      expect(moved.top, `${y}`).toBeGreaterThanOrEqual(insets.top + FOCUS_RING);
+      expect(moved.bottom, `${y}`).toBeLessThanOrEqual(viewport.height - insets.bottom - FOCUS_RING);
+    }
+  });
+
   it("mais larga que o canvas, fica presa à borda da esquerda", () => {
     const spot = { x: 100, y: 100, side: "above" as const, rect: rectAt(100, 100, "above", { width: 18, height: 18 }) };
     const shift = openShift(spot, { width: 400, height: 26 }, viewport);
